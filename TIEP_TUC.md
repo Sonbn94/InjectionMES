@@ -1,4 +1,4 @@
-# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 18/11/2026, sau gói n)
+# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 18/11/2026, đã cài hết đến gói n)
 
 > Quy tắc: cập nhật file này sau mỗi lần sửa phần mềm. Nếu file dài quá ~200 dòng → tạo `TIEP_TUC_2.md`, chép mục "Trạng thái hiện tại" + "Việc còn mở" sang, ở đây chỉ để lại 1 dòng tóm tắt + đường dẫn.
 > Lịch sử chi tiết: `LICH_SU_CAP_NHAT.md` (thư mục này, mục a…z) và `..\LICH_SU_CAP_NHAT.md` (thư mục gốc). Tổng quan dự án: `..\CLAUDE.md`, `README.md`.
@@ -21,8 +21,10 @@
 
 ## 3. Trạng thái hiện tại
 - Commit mới nhất: xem `git log -1` (gói n – sắp xếp cột, phân quyền & bật/tắt chức năng, bộ lọc tra cứu).
-- Gói đã cài trên server (có DA_CAI): h (collector bù trục vít), g (SQL 14 + web), i (SQL 15 lực đẩy).
-- Gói **chờ cài**: j (SQL 16 T66 – bị 17 thay), k (SQL 17 T66 ×0.0001), l (đơn vị web), m (collector làm tròn + SQL 18 + web), n (MesWeb.exe phân quyền + SQL 19 + web).
+- **Mọi gói đã cài trên server** (đến n, 18/11 16:50, THÀNH CÔNG; không còn gói chờ).
+- Kiểm tra trên server 18/11 19:08 (Claude): 2 dịch vụ Running, collector không lỗi, hàng đợi DB 0; web 200, `/api/access` 401 khi chưa đăng nhập (đúng); `Web\wwwroot\app.js` khớp `src`; bảng `dbo.WebSetting` có, chưa lưu cấu hình (đang dùng mặc định).
+  Dữ liệu ParamCurrent: áp suất số nguyên (A-01 D32 InjPressAlarm 2548), lực kẹp Ton (50/140/200/140/180), lực đẩy 10 %, InjDelay A-01 = 0.1 s, A-02…05 = 0.01 s. A-06 (.16) EW_SOCKET từ 17:01.
+- Trên server: sqlcmd phải dùng PowerShell `sqlcmd -S "localhost\SQLEXPRESS01" -E -d MES` (từ Bash bị lỗi kết nối).
 - ConfigJson mẫu: 105 tag, `ScrewDiameter`/`PressRefDiameter` (máy .11 = D32 → áp ×1.265625).
 - Quy đổi đã xác nhận: áp kgf/cm² = (raw − 3355392)/2576.61 × (36/D)², làm tròn số nguyên; lực đẩy % = 100 − raw×100/65536 (`UWord`, Round 0); T66 dừng trước phun ×0.0001 s (raw 1000 = 0,1 s); lực kẹp D1218 ×0.1 Ton; D284 lỗi áp phun = áp suất (có bù).
 - Web: trang Tra cứu hiện tên tiếng Việt (`PLABELS` trong app.js – thêm tag mới thì thêm nhãn ở đây), tìm không dấu; trang Thay khuôn có ô Tìm khuôn.
@@ -34,8 +36,9 @@
 ## 4. Việc còn mở
 - Gia tốc user D296 (mm/s²): hệ số 1 chưa so với màn hình máy.
 - D1155: chưa rõ ý nghĩa – giữ trong FanucMatcher để dò.
-- T66 = 0,1 s: chưa đọc lại trên máy thật sau khi sửa.
-- Sau khi anh chạy CAP_NHAT.bat (j/k/l/m/n): xem `KetQua\CapNhat_TatCa_ketqua.txt`, kiểm tra web (áp suất số nguyên, lực đẩy %, dừng trước phun 0.10, lực kẹp Ton, tra cứu tiếng Việt + bộ lọc, tìm khuôn, sắp xếp cột, Phân quyền: lưu được và vai trò thấp bị ẩn/chặn đúng).
+- T66: DB đã có A-01 = 0.1 s, A-02…05 = 0.01 s → anh Sơn so với màn hình máy A-02…05 (nếu máy hiện 0.01 là đúng).
+- Anh Sơn kiểm tra trên web (cần đăng nhập, Ctrl+F5): tra cứu tiếng Việt + bộ lọc, tìm khuôn, sắp xếp cột, Phân quyền: lưu được và vai trò thấp bị ẩn/chặn đúng; InjDelay hiện 0.10 (không phải 0.10000000000000001).
+- A-06 (192.168.10.16) mất kết nối FOCAS từ 17:01 18/11 – kiểm tra máy/mạng.
 - Sumitomo / Niigata (GĐ2): xem `..\CLAUDE.md` mục Việc tiếp theo.
 
 ## 5. Thêm 1 tag mới (quy trình)

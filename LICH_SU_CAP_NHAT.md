@@ -650,3 +650,13 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-18f_gop_khuon** lúc 2026-11-18 12:53:21 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18f_gop_khuon_20261118_125320`
 
 > **Đã dọn dẹp C:\InjectionMES (bản 2)** lúc 2026-11-18 13:06:59 – THÀNH CÔNG (xóa 1 MB, chuyển 20 mục vào LuuTru).
+
+> **Đã cài gói 2026-11-18j_t66_dung_truoc_phun** lúc 2026-11-18 15:39:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18j_t66_dung_truoc_phun_20261118_153941`
+
+> **Đã cài gói 2026-11-18l_don_vi** lúc 2026-11-18 15:46:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18l_don_vi_20261118_154643`
+
+> **Đã cài gói 2026-11-18k_t66_0_1s** lúc 2026-11-18 15:46:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18k_t66_0_1s_20261118_154650`
+
+> **Đã cài gói 2026-11-18m_lam_tron_tra_cuu** lúc 2026-11-18 16:23:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18m_lam_tron_tra_cuu_20261118_162301`
+
+> **Đã cài gói 2026-11-18n_phan_quyen_sap_xep** lúc 2026-11-18 16:50:50 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18n_phan_quyen_sap_xep_20261118_165043`
