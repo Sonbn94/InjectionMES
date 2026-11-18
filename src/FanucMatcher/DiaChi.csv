@@ -46,7 +46,7 @@ PHUN,Lỗi áp phun – cài đặt,InjPressAlarm,D,284,Long,,0.00038810685,-130
 ÉP (GIỮ ÁP),TG trước đùn,PreRecTime,D,328,Long,,0.001,0,,giây,,,,
 ÉP (GIỮ ÁP),TG phun MAX,InjTimeMax,D,276,Long,,0.001,0,,giây,,,,
 ÉP (GIỮ ÁP),T.độ ép MAX,HoldSpeedMax,D,368,Long,,0.0166666667,0,2,mm/s,,,,
-ÉP (GIỮ ÁP),Dừng trước phun,InjDelay,T,66,Word,,0.001,0,3,giây,,,"T66 = ms (xác minh máy .11: raw 1000 = 1.000 s, 18/11)",
+ÉP (GIỮ ÁP),Dừng trước phun,InjDelay,T,66,Word,,0.0001,0,2,giây,,,"T66 đơn vị 0.1 ms (anh Sơn xác nhận 18/11: raw 1000 = 0.1 s)",
 ĐÙN,Đùn tay – vị trí,ManRecPos,D,496,Long,,0.001,0,,mm,,,,
 ĐÙN,Đùn tay – áp hồi,ManBackPress,D,488,Long,,0.00038810685,-1302.25063,1,kgf/cm2,x,,,
 ĐÙN,Đùn tay – T.độ quay,ManScrewRpm,D,492,Long,,0.0277777778,0,1,RPM,,,,

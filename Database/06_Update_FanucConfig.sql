@@ -107,7 +107,7 @@ DECLARE @cfg nvarchar(max) = N'{
     { "Name": "MoldOpenFull", "Source": "Pmc", "Area": "R", "Address": 884, "DataType": "Long", "Scale": 0.001, "Kind": "Setpoint" },
     { "Name": "InjPAlarmMode", "Source": "Pmc", "Area": "D", "Address": 130, "DataType": "Byte", "Kind": "Setpoint" },
     { "Name": "InjPressAlarm", "Source": "Pmc", "Area": "D", "Address": 284, "DataType": "Long", "Scale": 0.00038810685, "Offset": -1302.25063, "Kind": "Setpoint" },
-    { "Name": "InjDelay", "Source": "Pmc", "Area": "T", "Address": 66, "DataType": "Word", "Scale": 0.001, "Kind": "Setpoint" },
+    { "Name": "InjDelay", "Source": "Pmc", "Area": "T", "Address": 66, "DataType": "Word", "Scale": 0.0001, "Kind": "Setpoint" },
     { "Name": "MoldCloseSteps", "Source": "Pmc", "Area": "D", "Address": 1152, "DataType": "Byte", "Kind": "Setpoint" },
     { "Name": "MoldOpenSteps", "Source": "Pmc", "Area": "D", "Address": 1154, "DataType": "Byte", "Kind": "Setpoint" },
     { "Name": "EjectMode", "Source": "Pmc", "Area": "D", "Address": 1184, "DataType": "Byte", "Kind": "Setpoint" },

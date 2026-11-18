@@ -8,6 +8,22 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-18 (x) – "Dừng trước phun" T66: hệ số đúng ×0.0001 (raw 1000 = 0.1 s) (gói `2026-11-18k_t66_0_1s`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn xác nhận trên màn hình máy: T66 raw 1000 = **0.1 s** (đơn vị 0.1 ms). Mục (v) ×0.001 (1 s) là sai. Lúc sửa máy .11 không kết nối được (EW_SOCKET) nên chưa đọc lại.
+
+**Thay đổi**
+- Tag InjDelay T66 `"Scale": 0.0001` trong `03_SeedData.sql`, `06_Update_FanucConfig.sql`, `14_TrucVit_DiaChiMoi.sql`.
+- `Database/17_T66_0_1s.sql` (mới, gói k): tag InjDelay T66 có Scale 0.008 hoặc 0.001 → 0.0001; chạy lại không đổi gì.
+- `app.js` (src, `Web\` đang chạy, gói k, và gói j – để gói j nếu chưa cài không trả web về bản cũ): ô Dừng trước phun 2 số lẻ.
+- `src/FanucMatcher/DiaChi.csv`: Hệ số 0.0001, 2 số lẻ.
+
+**Kiểm tra**: 17 chạy thử trên tempdb (Scale 0.008 → sửa, 0.001 → sửa, 0.0001 → giữ; chạy lần 2 → 0). `node --check app.js` OK. CHƯA đọc lại máy thật.
+
+**Cách cập nhật**: chuột phải `CAP_NHAT.bat` → Run as administrator (tự kéo GitHub + cài k rồi j nếu j chưa cài). Trang Thay đổi thông số sẽ có 1 lần Dừng trước phun đổi sang 0.1 do sửa hệ số.
+
+---
+
 ## 2026-11-18 (w) – CAP_NHAT.bat chạy 1 lần: kéo GitHub + cài mọi gói (CHỜ anh làm bước khởi động 1 lần)
 
 **Lý do**: anh Sơn muốn chạy 1 file bat là xong. Trước đây phải `git stash`/`git pull`/`git stash pop` bằng tay rồi chạy CAP_NHAT.bat nhiều lần; `git stash` toàn bộ đã trả `Web\wwwroot\app.js` về bản cũ (mục v / sự cố 18/11).
@@ -27,7 +43,7 @@ rồi chuột phải `CAP_NHAT.bat` → Run as administrator. Từ lần sau ch�
 
 ---
 
-## 2026-11-18 (v) – Sửa hệ số "Dừng trước phun" T66 ×0.008 → ×0.001 (gói `2026-11-18j_t66_dung_truoc_phun`, CHỜ anh chạy CAP_NHAT.bat)
+## 2026-11-18 (v) – [SAI, xem mục x: đúng là ×0.0001] Sửa hệ số "Dừng trước phun" T66 ×0.008 → ×0.001 (gói `2026-11-18j_t66_dung_truoc_phun`, CHỜ anh chạy CAP_NHAT.bat)
 
 **Lý do**: anh Sơn so màn hình máy .11: T66 lưu **ms** (raw 1000 = 1.000 s); bản trước ra 8,00 s. Anh xác nhận **D284 lỗi áp phun có bù trục vít là đúng** (không sửa).
 

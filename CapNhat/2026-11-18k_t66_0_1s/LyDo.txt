@@ -1,0 +1,6 @@
+﻿2026-11-18 (x) – "Dừng trước phun" T66 (InjDelay): hệ số đúng ×0.0001 – raw 1000 = 0.1 s
+Lý do: anh Sơn xác nhận trên màn hình máy: T66 = 0.1 s khi raw 1000 (bản trước ×0.001 ra 1 s – sai; gói j).
+- Database\17_T66_0_1s.sql: tag InjDelay T66 có Scale 0.008 hoặc 0.001 -> 0.0001 ở mọi máy FANUC.
+- Web\wwwroot\app.js: ô Dừng trước phun 2 số lẻ (0.10).
+Cài trước hay sau gói j đều được (gói j chỉ sửa tag còn Scale 0.008; app.js trong gói j cũng đã là bản mới).
+Lưu ý: trang Thay đổi thông số sẽ có 1 lần đổi Dừng trước phun (8 hoặc 1 -> 0.1) do sửa hệ số.
