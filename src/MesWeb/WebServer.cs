@@ -98,7 +98,7 @@ namespace MesWeb
         readonly List<RouteDef> _routes = new List<RouteDef>();
         readonly string _root;
         const string Cookie = "mes_sid";
-        const int MaxBody = 2 * 1024 * 1024;
+        const int MaxBody = 8 * 1024 * 1024;      // đủ cho 2 ảnh bộ đếm khuôn (base64) trong 1 lần thay khuôn
 
         static readonly Dictionary<string, string> Mime = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -243,8 +243,18 @@ namespace MesWeb
                 result = Json.Obj("error", "Lỗi máy chủ: " + ex.Message);
             }
 
-            var bytes = Encoding.UTF8.GetBytes(Json.Write(result));
             var res = http.Response;
+            var raw = result as RawResult;
+            if (raw != null)
+            {
+                res.StatusCode = 200;
+                res.ContentType = raw.ContentType;
+                res.Headers["Cache-Control"] = "private, max-age=86400";
+                res.ContentLength64 = raw.Data.Length;
+                res.OutputStream.Write(raw.Data, 0, raw.Data.Length);
+                return;
+            }
+            var bytes = Encoding.UTF8.GetBytes(Json.Write(result));
             res.StatusCode = status;
             res.ContentType = "application/json; charset=utf-8";
             res.Headers["Cache-Control"] = "no-store";

@@ -67,6 +67,7 @@ namespace MesWeb
             w.Map("GET", "/api/users", Role.Admin, c => Sql.Query(
                 "SELECT UserId, UserName, FullName, Role, Active, MustChangePassword, CreatedAt, LastLogin FROM dbo.AppUser ORDER BY UserName"));
             w.Map("POST", "/api/users", Role.Admin, SaveUser);
+            MoldShotApi.Register(w);                                       // shot khuôn: ảnh bộ đếm, bảo dưỡng (18/11/2026)
             w.Map("GET", "/api/access", Role.Viewer, Access.Get);          // phân quyền + bật/tắt chức năng
             w.Map("POST", "/api/access", Role.Admin, Access.Save);
             w.Map("GET", "/api/audit", Role.Admin, c => Sql.Query(
@@ -334,7 +335,8 @@ namespace MesWeb
 
         // ================================================================== lắp / tháo khuôn
         /// <summary>Tên khuôn để hiển thị: "Model / Item #Số" (hoặc mã khuôn nếu chưa khai Model/Item). Bí danh bảng khuôn = md.</summary>
-        const string MoldNameSql = "CASE WHEN md.Model IS NULL AND md.Item IS NULL THEN md.Code ELSE ISNULL(md.Model, N'') + N' / ' + ISNULL(md.Item, N'') + ISNULL(N' #' + md.MoldNo, N'') END";
+        internal const string MoldNameSqlPublic = MoldNameSql;
+        const string MoldNameSql ="CASE WHEN md.Model IS NULL AND md.Item IS NULL THEN md.Code ELSE ISNULL(md.Model, N'') + N' / ' + ISNULL(md.Item, N'') + ISNULL(N' #' + md.MoldNo, N'') END";
         static readonly DateTime FarFuture = new DateTime(9999, 12, 31);
         static string Dt(object v) { return v == null || v is DBNull ? "nay" : ((DateTime)v).ToString("dd/MM/yyyy HH:mm"); }
 
@@ -422,10 +424,26 @@ namespace MesWeb
             int? mold = unmount ? (int?)null : int.Parse(c.Need("moldId"));
             string machineCode, moldName;
             CheckMoldChange(machine, mold, t, out machineCode, out moldName);
-            Sql.Exec("INSERT dbo.MoldChange (MachineId, MoldId, StartTime, Note, CreatedBy) VALUES (@m, @k, @t, @n, @u)",
-                     "@m", machine, "@k", (object)mold, "@t", t, "@n", c.S("note", ""), "@u", c.Session.UserName);
-            c.Audit(unmount ? "Tháo khuôn" : "Thay khuôn", "máy " + machineCode + (unmount ? " tháo khuôn" : " ← khuôn " + moldName) + " từ " + Dt(t));
-            return null;
+            var plan = MoldShotApi.PlanChange(c, machine, mold, t);          // số đếm + ảnh bộ đếm khuôn (kiểm tra trước khi ghi)
+            int id;
+            try
+            {
+                id = Convert.ToInt32(Sql.Scalar("INSERT dbo.MoldChange (MachineId, MoldId, StartTime, Note, CreatedBy) VALUES (@m, @k, @t, @n, @u); SELECT CAST(SCOPE_IDENTITY() AS int);",
+                         "@m", machine, "@k", (object)mold, "@t", t, "@n", c.S("note", ""), "@u", c.Session.UserName));
+            }
+            catch { MoldShotApi.Discard(plan); throw; }
+            try { MoldShotApi.Commit(plan, id, c.Session.UserName); }
+            catch
+            {
+                Sql.Exec("DELETE dbo.MoldCounter WHERE MoldChangeId = @id; DELETE dbo.MoldChange WHERE Id = @id", "@id", id);
+                MoldShotApi.Discard(plan); throw;
+            }
+            string counts = "";
+            foreach (var p in plan.Items)
+                counts += " · " + (p.Kind == "Mount" ? "đếm lắp " : "đếm tháo ") + (p.Value.HasValue ? p.Value.Value.ToString("N0", Vi) : "–") + (p.Status == "Pending" ? " (lệch " + p.Deviation + ")" : "");
+            c.Audit(unmount ? "Tháo khuôn" : "Thay khuôn", "máy " + machineCode + (unmount ? " tháo khuôn" : " ← khuôn " + moldName) + " từ " + Dt(t) + counts);
+            int pend = plan.Items.FindAll(p => p.Status == "Pending").Count;
+            return Json.Obj("ok", true, "id", id, "pending", pend);
         }
 
         /// <summary>Xóa 1 lần lắp/tháo: lần lắp trước đó trên máy sẽ kéo dài tới lần kế tiếp – không được làm khuôn đó trùng với máy khác.</summary>
@@ -444,6 +462,7 @@ namespace MesWeb
                 CheckMoldFree(Convert.ToInt32(prev.Rows[0][0]), machine, t, nx == null || nx is DBNull ? (DateTime?)null : (DateTime)nx,
                               Convert.ToString(prev.Rows[0][2]), code,
                               "Không xóa được: nếu xóa, khuôn lắp trên máy " + code + " từ " + Dt(prev.Rows[0][1]) + " sẽ được tính là vẫn lắp tiếp. ");
+            MoldShotApi.OnChangeDeleted((int)id);
             Sql.Exec("DELETE FROM dbo.MoldChange WHERE Id = @id", "@id", id);
             c.Audit("Xóa thay khuôn", "máy " + code + " lúc " + Dt(t) + " (#" + id + ")");
             return null;
@@ -513,7 +532,8 @@ namespace MesWeb
             { "mold", new Table { Name = "Mold", Title = "Khuôn", Key = "MoldId", Identity = true, OrderBy = "Model, Item, MoldNo, Code", Unique = new[] { "Code" }, Cols = new[] {
                 C("Model", "text", "Model", true), C("Item", "text", "Item", true), C("MoldNo", "text", "Số # khuôn", true),
                 C("Code", "text", "Mã khuôn (trống = tự tạo Model-Item#Số)"), C("ProductName", "text", "Sản phẩm"), C("Cavity", "int", "Số cavity", true),
-                C("StdCycleSec", "num", "Chu kỳ chuẩn (s)", true), C("Active", "bool", "Đang dùng") } } },
+                C("StdCycleSec", "num", "Chu kỳ chuẩn (s)", true), C("Active", "bool", "Đang dùng"),
+                C("NoCounter", "bool", "Không có bộ đếm shot"), C("MaintIntervalShots", "int", "Chu kỳ bảo dưỡng (shot, trống = 50 000)") } } },
             { "shift", new Table { Name = "Shift", Title = "Ca", Key = "ShiftId", Identity = true, OrderBy = "StartTime", Unique = new[] { "Name" }, Cols = new[] {
                 C("Name", "text", "Tên ca", true), C("StartTime", "time", "Bắt đầu", true), C("EndTime", "time", "Kết thúc", true), C("Active", "bool", "Đang dùng") } } },
             { "shiftbreak", new Table { Name = "ShiftBreak", Title = "Giờ nghỉ", Key = "Id", Identity = true, OrderBy = "ShiftId, StartTime", Unique = new[] { "ShiftId", "StartTime" }, Cols = new[] {

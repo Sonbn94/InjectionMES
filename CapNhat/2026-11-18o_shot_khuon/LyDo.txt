@@ -1,0 +1,8 @@
+﻿2026-11-18 (ab) – Shot khuôn: số đếm bộ đếm khuôn + ảnh khi lắp / tháo, lịch sử, cảnh báo bảo dưỡng
+Lý do: anh Sơn yêu cầu lưu shot của mỗi khuôn khi hạ / lên khuôn bằng ảnh chụp bộ đếm của kỹ thuật, có lịch sử và cảnh báo (PHUONG_AN_SHOT_KHUON.md).
+- Database\20_ShotKhuon.sql: bảng dbo.MoldCounter (số đọc + tên file ảnh), cột Mold.NoCounter / MaintIntervalShots, view vw_MoldShotInterval, vw_MoldShotStatus.
+- Web\MesWeb.exe: Thay khuôn nhận số đếm + ảnh (khuôn tháo ra bắt buộc, khuôn lắp vào nên chụp); API /api/moldshot (Shot khuôn), /api/moldcounter (số dự kiến, ảnh, tóm tắt);
+  ảnh lưu E:\MES_AnhBoDem (đổi bằng PhotoDir trong MesWeb.exe.config), tự xóa ảnh quá 3 năm; Danh mục Khuôn thêm "Không có bộ đếm shot", "Chu kỳ bảo dưỡng".
+- Web\wwwroot\app.js, app.css: Thay khuôn có khung số đếm + nút Chụp bộ đếm, hỏi lý do khi lệch; trang mới THEO DÕI -> Shot khuôn (trạng thái bảo dưỡng, lịch sử, ảnh,
+  đọc kiểm tra, ghi bảo dưỡng, trưởng ca xác nhận); Tổng quan hiện số khuôn quá hạn / sắp đến hạn / chờ xác nhận.
+Chu kỳ bảo dưỡng mặc định 50 000 shot, báo vàng từ 90 %. Lệch > 2 % và > 50 shot -> chờ trưởng ca (Tổ trưởng trở lên) xác nhận.

@@ -41,7 +41,8 @@
 - Anh Sơn kiểm tra trên web (cần đăng nhập, Ctrl+F5): tra cứu tiếng Việt + bộ lọc, tìm khuôn, sắp xếp cột, Phân quyền: lưu được và vai trò thấp bị ẩn/chặn đúng; InjDelay hiện 0.10 (không phải 0.10000000000000001).
 - A-06 (192.168.10.16) mất kết nối FOCAS từ 17:01 18/11 – kiểm tra máy/mạng.
 - **Hướng mở rộng**: `KE_HOACH_MO_RONG.md` (danh sách tính năng, đánh dấu tiến độ).
-- **Đang làm: Shot khuôn bằng ảnh bộ đếm** – phương án `PHUONG_AN_SHOT_KHUON.md`, chờ anh Sơn trả lời mục 9 rồi mới code (SQL 20 + MesWeb + app.js).
+- **Shot khuôn bằng ảnh bộ đếm**: đã code (SQL 20 + `src\MesWeb\MoldShot.cs` + app.js), gói **`2026-11-18o_shot_khuon` CHỜ anh chạy CAP_NHAT.bat**. Sau khi cài: thử chụp bộ đếm thật bằng điện thoại ở Thay khuôn, mở THEO DÕI → Shot khuôn; khai báo khuôn không có bộ đếm / chu kỳ bảo dưỡng riêng ở Danh mục → Khuôn. Ảnh ở `E:\MES_AnhBoDem` (chưa nằm trong sao lưu khác ổ). Bước sau: OCR đọc số từ ảnh.
+- Thử nghiệm trên server: khôi phục bản sao lưu `E:\MES_Backup\*.bak` thành DB `MES_THU` + chạy `MesWeb.exe /console` bản sao ở `bin\ThuWeb` (config trỏ MES_THU, cổng 8099; chạy nền bằng `tail -f /dev/null | ./MesWeb.exe /console`); xóa DB + thư mục khi xong. Server không có python/node.
 - Sumitomo / Niigata (GĐ2): xem `..\CLAUDE.md` mục Việc tiếp theo.
 
 ## 5. Thêm 1 tag mới (quy trình)

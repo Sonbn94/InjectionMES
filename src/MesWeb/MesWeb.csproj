@@ -51,6 +51,7 @@
     <Compile Include="Json.cs" />
     <Compile Include="MoldCondition.cs" />
     <Compile Include="Access.cs" />
+    <Compile Include="MoldShot.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="..\InjectionCollector\Core\MiniJson.cs">
       <Link>MiniJson.cs</Link>

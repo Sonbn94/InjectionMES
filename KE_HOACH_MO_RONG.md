@@ -4,7 +4,7 @@
 > Đánh dấu: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong (ghi gói cài).
 
 ## Nhóm 1 – Làm nhanh, dùng dữ liệu sẵn có (ưu tiên)
-- [~] **Shot khuôn khi lắp/tháo bằng ảnh bộ đếm + lịch sử + cảnh báo bảo trì khuôn** → phương án: `PHUONG_AN_SHOT_KHUON.md`
+- [~] **Shot khuôn khi lắp/tháo bằng ảnh bộ đếm + lịch sử + cảnh báo bảo trì khuôn** → phương án: `PHUONG_AN_SHOT_KHUON.md`; đã code, gói `2026-11-18o_shot_khuon` chờ cài. Sau: OCR đọc số từ ảnh.
 - [ ] **Báo lệch điều kiện đúc**: thông số đang chạy so với "Điều kiện đúc chuẩn" của khuôn, ngoài dung sai → báo đỏ trên Tổng quan.
 - [ ] **Báo tin Zalo / Telegram**: máy dừng > X phút, báo động, lệch điều kiện đúc, khuôn đến hạn bảo trì.
 - [ ] **Báo cáo ca / ngày tự động** (Excel / email): sản lượng, OEE, lỗi, dừng theo máy & khuôn.

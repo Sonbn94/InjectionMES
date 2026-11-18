@@ -62,6 +62,7 @@ namespace MesWeb
             MoldConditionApi.Register(server);          // điều kiện đúc theo khuôn + máy (18/11/2026)
             server.Start();
             MoldConditionApi.StartAuto();               // tự chụp điều kiện đúc mỗi 60 giây
+            MoldShotApi.StartCleanup();                 // xóa ảnh bộ đếm khuôn quá hạn lưu (mỗi ngày)
             Log("=== MesWeb đang chạy tại " + prefix + " ===");
             try { string cs = Sql.ConnectionString; Log("Cấu hình: " + Sql.PasswordNote); }
             catch (Exception ex) { Log("Lỗi cấu hình kết nối SQL: " + ex.Message); }

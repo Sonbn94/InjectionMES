@@ -34,6 +34,7 @@ namespace MesWeb
             P("oee", "OEE theo ca", Role.Viewer, null),
             P("downtime", "Lý do dừng", Role.Supervisor, Role.Supervisor, "nhập lý do dừng"),
             P("molds", "Thay khuôn", Role.Supervisor, Role.Supervisor, "ghi lắp / tháo khuôn, xóa"),
+            P("moldshot", "Shot khuôn", Role.Viewer, Role.Supervisor, "đọc bộ đếm, ghi bảo dưỡng, xác nhận số lệch"),
             P("rejects", "Sản phẩm lỗi", Role.Supervisor, Role.Supervisor, "nhập / xóa sản phẩm lỗi"),
             P("catalog", "Danh mục", Role.Engineer, Role.Engineer, "thêm / sửa / xóa / nhập Excel"),
             P("install", "Cài app lên điện thoại", Role.Viewer, null),
@@ -50,6 +51,7 @@ namespace MesWeb
             new[] { "*", "/api/oee", "oee" },
             new[] { "*", "/api/downtime", "downtime" },
             new[] { "W", "/api/moldchanges", "molds" },
+            new[] { "*", "/api/moldshot", "moldshot" },
             new[] { "*", "/api/rejects", "rejects" },
             new[] { "*", "/api/catalog/", "catalog" },
         };

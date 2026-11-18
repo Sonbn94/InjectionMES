@@ -8,6 +8,22 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-18 (ab) – Shot khuôn: số đếm bộ đếm khuôn + ảnh khi lắp / tháo, lịch sử, cảnh báo bảo dưỡng (gói `2026-11-18o_shot_khuon`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn: lưu shot của mỗi khuôn khi hạ / lên khuôn bằng ảnh chụp bộ đếm của kỹ thuật, có lịch sử và cảnh báo. Phương án + các điểm anh chốt: `PHUONG_AN_SHOT_KHUON.md` (mục 9). Làm trực tiếp trên server.
+
+**Thay đổi**
+- `Database/20_ShotKhuon.sql` (mới): `dbo.MoldCounter` (Kind Mount/Unmount/Check/Maint, MoldChangeId = dòng thay khuôn tạo ra, IntervalId = lần lắp, CounterValue, IsReset, MachineShots, ExpectedValue, Deviation, Status OK/Pending/Confirmed/Missing, Reason, PhotoFile, xác nhận); `Mold.NoCounter`, `Mold.MaintIntervalShots` (NULL = 50 000); `vw_MoldShotInterval` (UsedShots = lớn hơn của shot máy và chênh số đếm khuôn); `vw_MoldShotStatus` (EstValue, ShotsSinceMaint từ lần bảo dưỡng – chưa có thì từ lần đầu có dữ liệu, MaintLevel 0/1 ≥ 90 %/2 ≥ 100 %).
+- `src/MesWeb/MoldShot.cs` (mới): kiểm tra + lưu số đếm khi thay khuôn (khuôn tháo ra có bộ đếm: bắt buộc số + ảnh; khuôn lắp vào: tùy, không nhập → Missing); số lùi bị chặn trừ khi "Bộ đếm đã thay / về 0"; lệch > 2 % và > 50 shot (tháo) hoặc > 50 so với lần đọc trước (lắp) → Pending. API `GET /api/moldshot`, `/api/moldshot/{id}/history`, `POST /api/moldshot/reading` (Check/Maint), `POST /api/moldshot/confirm/{id}`, `DELETE /api/moldshot/reading/{id}`; dùng chung `GET /api/moldcounter/expect|photo/{id}|summary`. Ảnh JPEG lưu `PhotoDir` (mặc định `E:\MES_AnhBoDem\yyyy\MM\`), xem qua API có đăng nhập; tự xóa ảnh quá `PhotoKeepYears` (3) năm.
+- `Api.cs`: AddMoldChange gọi PlanChange → ghi MoldChange → ghi số đếm (lỗi thì xóa lại cả hai + ảnh); DeleteMoldChange bỏ số đọc đi kèm; Danh mục Khuôn thêm 2 cột. `WebServer.cs`: `RawResult` (trả ảnh), MaxBody 8 MB. `Access.cs`: chức năng `moldshot` (xem: Chỉ xem, ghi: Tổ trưởng). `Program.cs`: dọn ảnh mỗi ngày.
+- `app.js`/`app.css`: Thay khuôn có khung "Khuôn tháo ra" / "Khuôn lắp vào" (số dự kiến, ô số, 📷 Chụp bộ đếm – camera sau, thu nhỏ 1600 px JPEG 0.85, đọc bằng FileReader vì CSP chặn blob:), hỏi lý do khi lệch (có "Giai đoạn đầu MP – tháo bộ đếm"); trang mới **THEO DÕI → Shot khuôn** (lọc, thanh % chu kỳ, lịch sử + ảnh, Đọc kiểm tra, Ghi bảo dưỡng, Xác nhận, Xóa); Tổng quan thêm ô khuôn quá hạn / sắp đến hạn / chờ xác nhận; `dialog` có `onCancel`.
+
+**Kiểm tra**: MSBuild Release OK. Khôi phục bản sao lưu 18/11 02:00 thành DB `MES_THU` (đã xóa sau khi thử): script chạy 2 lần OK; view đúng (khuôn 1: 969 + 1 195 shot). MesWeb bản thử cổng 8099 trỏ `MES_THU`: Thay khuôn A-04 tháo F971 #8 / lắp X236 #4 với ảnh giả → 2 dòng MoldCounter + 2 file ảnh; thiếu ảnh / số lùi / ảnh không phải JPEG bị chặn; đọc lệch → Pending, Tổng quan đếm 2, xác nhận → Confirmed; ảnh trả 200 image/jpeg, chưa đăng nhập 401; trang Shot khuôn + hộp lịch sử + khổ điện thoại hiển thị đúng. CHƯA thử chụp ảnh thật bằng điện thoại.
+
+**Quay lại**: chép `Backup\2026-11-18o_shot_khuon_…\Web` vào `Web\` (dừng MesWeb trước). Bảng / cột mới để lại không ảnh hưởng bản cũ.
+
+---
+
 ## 2026-11-18 (aa) – Sắp xếp theo cột; Phân quyền & bật/tắt chức năng; bộ lọc Tra cứu; tiếng Việt mọi trang (gói `2026-11-18n_phan_quyen_sap_xep`, CHỜ anh chạy CAP_NHAT.bat)
 
 **Lý do**: anh Sơn: (1) bảng cho sắp xếp theo từng cột; (2) ẩn/hiện chức năng theo quyền, Quản trị có menu phân quyền + bật/tắt chức năng không dùng; (3) Tra cứu thông số thêm bộ lọc; (4) "Bộ thông số" vẫn hiện mã tag – đồng nhất tiếng Việt.

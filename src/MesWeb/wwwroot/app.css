@@ -260,3 +260,24 @@ a.btn.primary { color: #fff; }
   .dialog .row > input:not([type=checkbox]), .dialog .row > select { width: 100%; min-height: 42px; font-size: 16px; }
   #toast { left: 8px; right: 8px; bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
+
+/* ---- Shot khuôn: số đếm + ảnh bộ đếm (18/11/2026) */
+.counters { display: flex; flex-wrap: wrap; gap: 10px; margin: -4px 0 10px; }
+.counters:empty { display: none; }
+.cbox { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 4px; padding: 8px 10px; flex: 1 1 380px; }
+.cbox .hint { color: var(--dim); font-size: 13px; margin: 2px 0 6px; }
+.cbox .req { color: var(--alarm); font-size: 12px; font-weight: 400; }
+.crow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cpick { display: inline-flex; align-items: center; gap: 8px; }
+.cphoto { height: 56px; max-width: 110px; object-fit: cover; border: 1px solid var(--line); border-radius: 3px; }
+.cthumb { height: 40px; max-width: 70px; object-fit: cover; border-radius: 3px; cursor: zoom-in; vertical-align: middle; }
+.pbar { display: inline-block; position: relative; width: 90px; height: 16px; background: #e5e7eb; border-radius: 3px; overflow: hidden; vertical-align: middle; }
+.pbar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.pbar em { position: relative; font-style: normal; font-size: 12px; line-height: 16px; display: block; text-align: center; color: #111; }
+table.grid tr.rowbad td { background: #fee2e2; }
+.dialog.xwide { width: 1100px; }
+.dialog h4 { margin: 12px 0 6px; font-size: 15px; }
+.dialog .tablewrap { max-height: 40vh; }
+.photoview { max-width: 100%; max-height: 100%; text-align: center; }
+.photoview img { max-width: 96vw; max-height: 86vh; background: #fff; border-radius: 4px; }
+.photoview .hint { color: #fff; margin-top: 6px; }

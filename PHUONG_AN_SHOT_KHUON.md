@@ -60,10 +60,13 @@ Giai đoạn sau: báo qua Zalo/Telegram (nhóm 1 trong `KE_HOACH_MO_RONG.md`).
 4. Thêm `.gitignore` và bản sao lưu ảnh.
 5. Build MesWeb → đóng gói → `CAP_NHAT.bat` → thử trên điện thoại.
 
-## 9. Cần anh Sơn chốt
-1. Mọi khuôn đều có **bộ đếm cơ khí** trên khuôn không? Bộ đếm đếm **shot** (không phải số sản phẩm)?
-2. **Chu kỳ bảo trì** mặc định bao nhiêu shot? Có khác nhau theo từng khuôn không? (có thể nhập bằng Excel trong Danh mục)
-3. Ảnh + số **bắt buộc** khi tháo, khuyến khích khi lắp – đồng ý không?
-4. Ngưỡng lệch với bộ đếm máy: 2 % và 50 shot – được không?
-5. Ai được ghi: Trưởng ca + Kỹ thuật? Có cần QC xác nhận lần ghi lệch không?
-6. Giữ ảnh bao lâu (đề xuất 3 năm)?
+## 9. Anh Sơn đã chốt (18/11/2026) – các mục trên được điều chỉnh theo đây
+1. Hầu hết khuôn có bộ đếm, có ngoại lệ → cột `Mold.NoCounter` ("Không có bộ đếm shot"): không bắt buộc ảnh/số, chỉ tính theo shot máy.
+2. Chu kỳ bảo dưỡng theo đề xuất: mặc định **50 000 shot**, sửa riêng từng khuôn ở Danh mục (`Mold.MaintIntervalShots`); báo vàng từ 90 %.
+3. Ảnh + số **bắt buộc khi tháo**, khuyến khích khi lắp.
+4. Lệch 2 % / 50 shot; **có trường hợp tháo bộ đếm khi sản xuất giai đoạn đầu MP** → khi lệch chọn lý do (có sẵn "Giai đoạn đầu MP – tháo bộ đếm"), chờ trưởng ca xác nhận.
+   Shot tính bảo dưỡng mỗi lần lắp = **lớn hơn** của (shot máy đếm, chênh số đếm khuôn) → không tính thiếu khi tháo bộ đếm hoặc máy chưa kết nối.
+5. Chỉ cần **trưởng ca (Tổ trưởng trở lên) xác nhận** các lần ghi lệch.
+6. Giữ ảnh **3 năm** (còn dùng để OCR) → ảnh 1600 px, JPEG 0.85; tự xóa ảnh quá 3 năm (số đếm vẫn giữ).
+- Ảnh lưu ở **`E:\MES_AnhBoDem`** (ổ C: server chỉ còn ~13 GB), đổi bằng khóa `PhotoDir` trong `MesWeb.exe.config`. Bỏ ý lưu ở `Data\AnhBoDem`.
+- Khi **lắp khuôn mới lên máy đang có khuôn**: ghi luôn số đếm khuôn cũ (tháo ra) + khuôn mới (lắp vào) trong cùng 1 lần.
