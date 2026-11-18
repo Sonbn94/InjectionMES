@@ -6,6 +6,21 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-18 (u) – Sửa công thức Lực đẩy MAX D3068 / D3070 (gói `2026-11-18i_luc_day`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn đổi lực đẩy MAX trên máy .11 sang 11 % → FanucMatcher ghi D3068 = D3070: 58982 → 58326, app hiện 89,0 %. Máy lưu **phần còn lại** (100 % − giá trị cài): % = 100 − raw × 100 / 65536 (10 % = 58982, 11 % = 58326). Mục (t) ghi 90 % là sai.
+
+**Thay đổi**
+- Tag EjectForceMax / EjectForceMax2: `"Scale": -0.00152587890625, "Offset": 100` trong `03_SeedData.sql`, `06_Update_FanucConfig.sql`, `14_TrucVit_DiaChiMoi.sql` (cả bản trong gói g – gói g chưa cài thì cài luôn công thức đúng).
+- `Database/15_LucDay_DaoNguoc.sql` (mới, gói `2026-11-18i_luc_day`): máy nào đã có 2 tag này mà chưa có Offset (đã cài gói g bản đầu) → thay bằng định nghĩa đúng; chạy lại không đổi gì.
+- `src/FanucMatcher/DiaChi.csv` (+ bin\Release): Hệ số -0.00152587890625, Offset 100.
+
+**Kiểm tra**: 15 chạy thử trên tempdb (máy có tag cũ → sửa 2, máy chưa có tag → 0, chạy lần 2 → 0). Driver collector + cấu hình mới đọc thật máy .11 → EjectForceMax = 10,0 (anh đã trả máy về 10 %).
+
+**Cách cập nhật**: `git pull` trên server rồi chạy `CAP_NHAT.bat` (Run as administrator) đến khi báo không còn gói mới. Thứ tự giữa gói i và h/g không quan trọng; h phải trước g (CAP_NHAT tự lấy gói mới nhất trước: i → h → g). Nếu gói g đã cài, trang Thay đổi thông số sẽ có 1 lần đổi lực đẩy 90 → 10 do sửa công thức.
+
+---
+
 ## 2026-11-18 (t) – Bù áp suất theo đường kính trục vít + 17 địa chỉ PMC mới + app FanucMatcher (2 gói: `2026-11-18h_truc_vit_buoc1_collector` rồi `2026-11-18g_truc_vit_buoc2_db_web`, CHỜ anh chạy CAP_NHAT.bat 2 lần)
 
 **Lý do**: máy 192.168.10.11 (S-2000i 250B) trục vít **D32**, các máy khác D36 ⇒ áp suất đọc thấp hơn máy 0,790 = (32/36)² (áp giữ 869 / máy 1100). Phần bù làm sáng 18/11 nằm ở bản cũ, bản InjectionMES trên server (thư mục này) chưa có. Anh Sơn gửi thêm địa chỉ mới và yêu cầu app đối chiếu dữ liệu kiểu màn hình FANUC, chỉ FOCAS2, không database.
@@ -22,7 +37,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 - Build MSBuild VS (InjectionCollector, FanucMatcher) không lỗi/cảnh báo; `node --check app.js` OK.
 - `14_TrucVit_DiaChiMoi.sql` chạy thử trên **tempdb** của SQL Express máy anh (bảng Machine giả 4 máy, rồi xóa): máy .35 → D36 + 17 tag (105), máy .11 → D32, máy đã có D40 + InjDelay → giữ D40, thêm 16; chạy lần 2 không đổi gì. CHƯA chạy trên DB MES thật.
 - **Đọc thật máy 192.168.10.11 (chỉ đọc, 18/11 chiều)**: driver mới + cấu hình 105 tag + D32 → 105 giá trị trong 14 lần gọi FOCAS (đọc dải ≤200 byte chạy được trên máy thật). Áp giữ 1/2 = 1099,9 (máy 1100), áp trước đùn 100,0, D130 = 2 (bật), D1152 = 5, D1154 Word 261 → Byte 5, D1188 = 6 (mở hết), D1164 = R884 = 380 mm, D3068 = D3070 = 0xE666 → 90,0 %, nhiệt VP/N1/N2/N3/phễu đều = 3, D5500 = 0, D5862 = 1, T66 raw 1000 → 8,00 s.
-- CHƯA so trên màn hình máy: T66 (8,00 s hay 1,000 s?), lực đẩy 90 %, D1155 = 1 (byte cao D1154, chưa rõ nghĩa), D284 có cần bù trục vít không (đang bù như mọi áp suất: 2553,9; không bù 2017,9).
+- CHƯA so trên màn hình máy: T66 (8,00 s hay 1,000 s?), D1155 = 1 (byte cao D1154, chưa rõ nghĩa), D284 có cần bù trục vít không (đang bù như mọi áp suất: 2553,9; không bù 2017,9).
 
 **Cách cập nhật**: chép 2 gói sang `C:\InjectionMES\CapNhat\`, chuột phải `CAP_NHAT.bat` → Run as administrator **2 lần**: lần 1 cài gói h (exe collector mới – CAP_NHAT lấy gói mới nhất trước), lần 2 cài gói g (SQL + web). Phải theo thứ tự này vì collector cũ không hiểu kiểu `UWord` trong ConfigJson mới (báo cấu hình sai → máy Mất kết nối). Sau lần 2 chờ 1 phút xem `KetQua\CapNhat_ketqua.txt` (bảng KiemTra: máy .11 D32, 105 tag; giá trị tag mới). Lưu ý: trang Thay đổi thông số máy .11 sẽ có 1 lần đổi áp suất 869 → 1100 (do sửa quy đổi).
 

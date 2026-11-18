@@ -1,0 +1,6 @@
+﻿2026-11-18 (u) – Sửa công thức Lực đẩy MAX (D3068 / D3070)
+Lý do: máy lưu phần còn lại (100% − giá trị cài): màn hình 11 % = raw 58326, 10 % = raw 58982 (máy 192.168.10.11).
+Công thức đúng: % = 100 − raw × 100 / 65536 (Scale -0.00152587890625, Offset 100). Gói 2026-11-18g bản đầu ra 89-90 % (sai).
+- Database\15_LucDay_DaoNguoc.sql: thay tag EjectForceMax / EjectForceMax2 chưa có Offset bằng định nghĩa đúng. Máy chưa có tag thì không làm gì.
+Cài được trước hoặc sau 2 gói 2026-11-18h / 2026-11-18g (gói g trong repo đã sửa công thức). Chạy CAP_NHAT.bat đến khi báo không còn gói mới.
+Lưu ý: nếu gói g đã cài, trang Thay đổi thông số sẽ có 1 lần đổi lực đẩy 90 -> 10 do sửa công thức.
