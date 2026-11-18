@@ -72,6 +72,11 @@ function num(v, digits) {
   var a = Math.abs(n);
   return n.toLocaleString('vi-VN', { maximumFractionDigits: a >= 1000 ? 1 : a >= 100 ? 2 : a >= 1 ? 3 : 5 });
 }
+/** Số chữ số lẻ khi hiển thị một thông số: áp suất (tên chứa Press) và lực đẩy % = số nguyên (anh Sơn 18/11/2026); undefined = tự động. */
+function pDec(name) { return name && (/Press/.test(name) || /^EjectForce/.test(name)) ? 0 : undefined; }
+function pnum(name, v) { var d = pDec(name); return d === undefined ? num(v) : num(v, d); }
+/** Bỏ dấu tiếng Việt + chữ thường – để tìm "ap giu" ra "Áp giữ". */
+function fold(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase(); }
 function pct(v) { return v === null || v === undefined ? '' : num(v * 100, 1) + '%'; }
 
 var STATUS = [
@@ -116,7 +121,7 @@ function grid(rows, cols, opts) {
       tr.classList.toggle('sel', e.target.checked);
     } })));
     cols.forEach(function (c) {
-      var v = r[c.key], t = c.fmt ? c.fmt(v, r) : (c.num ? num(v) : (v === null || v === undefined ? '' : v));
+      var v = r[c.key], t = c.fmt ? c.fmt(v, r) : (c.num ? (c.pv ? pnum(c.pn || r.ParamName || r.tag || r.name, v) : num(v)) : (v === null || v === undefined ? '' : v));
       var td = h('td', { class: (c.num ? 'num ' : '') + (c.wrap ? 'wrap ' : '') + (c.cls ? c.cls(v, r) : ''), 'data-label': c.label || null });
       if (t && typeof t === 'object') td.appendChild(t); else td.textContent = t;
       tr.appendChild(td);
@@ -273,7 +278,7 @@ function chart(box, series, from, to) {
         var hp = valueAt(s, tHover), hx = s.step ? mouseX : px(hp[0]), hy = py(hp[1]);
         g.fillStyle = col; g.beginPath(); g.arc(hx, hy, 4, 0, 6.3); g.fill();
         g.fillStyle = '#111827'; g.font = 'bold 12.5px "Segoe UI", Arial, sans-serif'; g.textAlign = 'right';
-        g.fillText(num(hp[1]) + '  @ ' + msFmt(s.step ? tHover : hp[0], 'full').slice(0, 5) + ' ' + msFmt(s.step ? tHover : hp[0], 't'), W - MR, MT + i * paneH + 10);
+        g.fillText(pnum(s.tag || s.name, hp[1]) + '  @ ' + msFmt(s.step ? tHover : hp[0], 'full').slice(0, 5) + ' ' + msFmt(s.step ? tHover : hp[0], 't'), W - MR, MT + i * paneH + 10);
         g.font = '12px "Segoe UI", Arial, sans-serif';
       }
     });
@@ -613,7 +618,7 @@ function fanucScreen(d, onTab) {
     var pin = panel([lab('PIN ĐẨY', 'fname'), raw('EjectMode', { 0: 'TẮT', 1: '1 bước', 2: '2 bước A', 3: '2 bước B', 4: '2 bước C', 98: '2 bước D' }),
       lab('Độ trễ', 'gap'), box('EjectDelay', 2), unit('giây')], [pg,
       row([lab('Bắt đầu đẩy'), raw('EjectStartMode', { 6: 'Mở hết', 4: 'Cài đặt' }), box('EjectStartPos', 2), unit('mm'),
-        lab('Lực đẩy MAX', 'gap'), box('EjectForceMax', 1), unit('%'), box('EjectForceMax2', 1, 'sm'), unit('%')])]);
+        lab('Lực đẩy MAX', 'gap'), box('EjectForceMax', 0), unit('%'), box('EjectForceMax2', 0, 'sm'), unit('%')])]);
     return [dong, mo, pin];
   }
 
@@ -656,7 +661,7 @@ function pageLookup(page, params) {
   bar.appendChild(btn('Tải dữ liệu', load, 'primary')); bar.appendChild(btn('Xuất CSV', csv));
   page.appendChild(bar);
 
-  var filter = h('input', { type: 'text', placeholder: 'Lọc theo tên…' }), items = h('div', { class: 'items' }), count = h('div', { class: 'info' });
+  var filter = h('input', { type: 'text', placeholder: 'Tìm: tên (có/không dấu) hoặc mã…' }), items = h('div', { class: 'items' }), count = h('div', { class: 'info' });
   var plist = h('div', { class: 'plist' }, [h('h4', { text: 'Thông số (đánh dấu để xem)' }), filter, items, count, btn('Bỏ chọn tất cả', function () { checked.clear(); fill(); })]);
   var tabs = h('div', { class: 'tabs' }), view = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }), info = h('div', { class: 'info' });
   page.appendChild(h('div', { class: 'lookup' }, [plist, h('div', { style: 'flex:1;min-width:0;display:flex;flex-direction:column' }, [tabs, view, info])]));
@@ -681,14 +686,15 @@ function pageLookup(page, params) {
   TABS.forEach(function (t) { tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], onclick: function () { tab = t[0]; show(); } })); });
 
   function fill() {
-    var f = filter.value.trim().toLowerCase();
+    var f = fold(filter.value.trim()), lastG = null;
     clear(items);
     all.forEach(function (p) {
-      if (f && p.name.toLowerCase().indexOf(f) < 0) return;
-      items.appendChild(h('label', null, [h('input', { type: 'checkbox', checked: checked.has(p.name), onchange: function (e) {
+      if (f && p.key.indexOf(f) < 0) return;
+      if (p.group !== lastG) { lastG = p.group; items.appendChild(h('div', { class: 'grp', text: p.group })); }
+      items.appendChild(h('label', { title: 'Mã: ' + p.name }, [h('input', { type: 'checkbox', checked: checked.has(p.name), onchange: function (e) {
         if (e.target.checked) checked.add(p.name); else checked.delete(p.name);
         count.textContent = 'Đã chọn ' + checked.size + ' / ' + all.length + ' thông số';
-      } }), h('span', { text: p.name }), h('span', { class: 'k', text: KINDS[p.kind] || '' })]));
+      } }), h('span', { text: p.label }), h('span', { class: 'k', text: KINDS[p.kind] || '' })]));
     });
     count.textContent = 'Đã chọn ' + checked.size + ' / ' + all.length + ' thông số';
   }
@@ -699,7 +705,10 @@ function pageLookup(page, params) {
     fx = { loaded: false };
     api('GET', '/api/params/list?machine=' + machine.value).then(function (rows) {
       current = rows;
-      all = [{ name: CYCLE, kind: 'Process' }].concat(rows.map(function (r) { return { name: r.name, kind: r.kind }; }));
+      all = [{ name: CYCLE, kind: 'Process', label: CYCLE, group: 'Chu kỳ', o: -1 }].concat(rows.map(function (r) {
+        var pi = pInfo(r.name); return { name: r.name, kind: r.kind, label: pi.l, group: pi.g, o: pi.gi * 10000 + pi.o };
+      })).sort(function (a, b) { return a.o - b.o || (a.name < b.name ? -1 : 1); });
+      all.forEach(function (p) { p.key = fold(p.label + ' ' + p.name + ' ' + p.group); });
       var names = new Set(all.map(function (p) { return p.name; }));
       checked.forEach(function (n) { if (!names.has(n)) checked.delete(n); });
       fill(); data = null;
@@ -716,6 +725,7 @@ function pageLookup(page, params) {
     api('GET', '/api/params/series?' + qs({ machine: machine.value, from: from.value, to: to.value, source: source.value, names: names.join('|') })).then(function (d) {
       var byName = {}; d.series.forEach(function (s) { byName[s.name] = s; });
       d.series = names.map(function (n) { return byName[n]; }).filter(Boolean);
+      d.series.forEach(function (s) { s.tag = s.name; if (s.name !== CYCLE) s.name = pLabel(s.name); });
       data = d; show();
     }, function (e) { info.textContent = ''; fail(e); });
   }
@@ -729,7 +739,7 @@ function pageLookup(page, params) {
   }
   function colsOf(d) {
     return [{ key: 't', label: 'Thời gian', fmt: function (v) { return msFmt(v, 'full'); }, csv: function (v) { return msFmt(v, 'full'); } }]
-      .concat(d.series.map(function (s, i) { return { key: 'c' + i, label: s.name, num: true }; }));
+      .concat(d.series.map(function (s, i) { return { key: 'c' + i, label: s.name, num: true, pv: true, pn: s.tag }; }));
   }
   function csv() { if (!data) { toast('Chưa có dữ liệu để xuất.', true); return; } exportCsv('ThongSo_' + machine.options[machine.selectedIndex].text, rowsOf(data), colsOf(data)); }
 
@@ -744,8 +754,10 @@ function pageLookup(page, params) {
     }
     if (tab === 'current') {
       if (isFanucSet(current)) view.appendChild(h('div', { class: 'bar' }, [btn('← Màn hình kiểu máy FANUC', function () { fanucTab = 'inject'; show(); }, 'primary')]));
-      view.appendChild(grid(current, [{ key: 'name', label: 'Thông số' }, { key: 'kind', label: 'Loại', fmt: function (v) { return KINDS[v] || v; } },
-        { key: 'value', label: 'Giá trị', num: true }, { key: 'updatedAt', label: 'Cập nhật lúc', fmt: fmtDT }],
+      var curRows = current.map(function (r) { var pi = pInfo(r.name); return { name: r.name, label: pi.l, group: pi.g, kind: r.kind, value: r.value, updatedAt: r.updatedAt, _o: pi.gi * 10000 + pi.o }; })
+        .sort(function (a, b) { return a._o - b._o || (a.name < b.name ? -1 : 1); });
+      view.appendChild(grid(curRows, [{ key: 'group', label: 'Nhóm' }, { key: 'label', label: 'Thông số' }, { key: 'kind', label: 'Loại', fmt: function (v) { return KINDS[v] || v; } },
+        { key: 'value', label: 'Giá trị', num: true, pv: true }, { key: 'updatedAt', label: 'Cập nhật lúc', fmt: fmtDT }],
         { empty: 'Máy này chưa có thông số nào (dịch vụ thu thập chưa đọc được máy).' }));
       return;
     }
@@ -766,12 +778,12 @@ function pageLookup(page, params) {
         var sum = v.reduce(function (a, b) { return a + b; }, 0), avg = sum / n, sd = Math.sqrt(v.reduce(function (a, b) { return a + (b - avg) * (b - avg); }, 0) / n);
         var mn = Math.min.apply(null, v.length > 50000 ? v.slice(0, 50000) : v), mx = Math.max.apply(null, v.length > 50000 ? v.slice(0, 50000) : v);
         if (v.length > 50000) v.forEach(function (x) { if (x < mn) mn = x; if (x > mx) mx = x; });
-        return { name: s.name, kind: s.kind, n: s.step ? n - 1 : n, min: mn, avg: s.step ? null : avg, max: mx, range: mx - mn, sd: s.step ? null : sd, first: v[0], last: v[n - 1] };
+        return { name: s.name, tag: s.tag, kind: s.kind, n: s.step ? n - 1 : n, min: mn, avg: s.step ? null : avg, max: mx, range: mx - mn, sd: s.step ? null : sd, first: v[0], last: v[n - 1] };
       });
       view.appendChild(grid(stats, [{ key: 'name', label: 'Thông số' }, { key: 'kind', label: 'Loại', fmt: function (v) { return KINDS[v] || ''; } },
-        { key: 'n', label: 'Số điểm / số lần đổi', num: true }, { key: 'min', label: 'Nhỏ nhất', num: true }, { key: 'avg', label: 'Trung bình', num: true },
-        { key: 'max', label: 'Lớn nhất', num: true }, { key: 'range', label: 'Biên độ', num: true }, { key: 'sd', label: 'Độ lệch chuẩn', num: true },
-        { key: 'first', label: 'Giá trị đầu', num: true }, { key: 'last', label: 'Giá trị cuối', num: true }]));
+        { key: 'n', label: 'Số điểm / số lần đổi', num: true }, { key: 'min', label: 'Nhỏ nhất', num: true, pv: true }, { key: 'avg', label: 'Trung bình', num: true },
+        { key: 'max', label: 'Lớn nhất', num: true, pv: true }, { key: 'range', label: 'Biên độ', num: true, pv: true }, { key: 'sd', label: 'Độ lệch chuẩn', num: true },
+        { key: 'first', label: 'Giá trị đầu', num: true, pv: true }, { key: 'last', label: 'Giá trị cuối', num: true, pv: true }]));
     }
     if (empty.length) notes.push('không có dữ liệu: ' + empty.slice(0, 5).join(', ') + (empty.length > 5 ? '…' : ''));
     if (data.truncated) notes.push('DỮ LIỆU BỊ CẮT ở 400.000 giá trị – thu hẹp khoảng thời gian');
@@ -792,9 +804,9 @@ function pageChanges(page) {
   function history() {
     var machine = sel(L.machines, null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(168)) }), to = h('input', { type: 'date', value: dateInput(new Date()) }),
       q = h('input', { type: 'text', placeholder: 'vd. HoldPress' }), out = h('div', { class: 'split' }), info = h('div', { class: 'info' }), rows = [];
-    var cols = [{ key: 'Ts', label: 'Thời gian', fmt: fmtDT }, { key: 'Machine', label: 'Máy' }, { key: 'ParamName', label: 'Thông số' },
-      { key: 'OldValue', label: 'Giá trị cũ', num: true }, { key: 'NewValue', label: 'Giá trị mới', num: true },
-      { key: 'Delta', label: 'Chênh lệch', num: true, cls: function (v) { return v > 0 ? 'pos' : v < 0 ? 'neg' : ''; } }, { key: 'Mold', label: 'Khuôn lúc đó' }];
+    var cols = [{ key: 'Ts', label: 'Thời gian', fmt: fmtDT }, { key: 'Machine', label: 'Máy' }, { key: 'ParamName', label: 'Thông số', fmt: function (v) { return pLabel(v); }, csv: function (v) { return pLabel(v); } },
+      { key: 'OldValue', pv: true, label: 'Giá trị cũ', num: true }, { key: 'NewValue', pv: true, label: 'Giá trị mới', num: true },
+      { key: 'Delta', pv: true, label: 'Chênh lệch', num: true, cls: function (v) { return v > 0 ? 'pos' : v < 0 ? 'neg' : ''; } }, { key: 'Mold', label: 'Khuôn lúc đó' }];
     function load() {
       api('GET', '/api/params/changes?' + qs({ machine: machine.value, from: from.value + 'T00:00', to: to.value + 'T23:59:59', q: q.value.trim() })).then(function (r) {
         rows = r; clear(out);
@@ -817,7 +829,7 @@ function pageChanges(page) {
   function at() {
     var machine = sel(L.machines), t = h('input', { type: 'datetime-local', value: localInput(new Date()) }), only = h('input', { type: 'checkbox' }),
       out = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }), info = h('div', { class: 'info' }), rows = [];
-    var cols = [{ key: 'ParamName', label: 'Thông số' }, { key: 'ValueAt', label: 'Giá trị tại thời điểm', num: true }, { key: 'ValueNow', label: 'Giá trị hiện tại', num: true },
+    var cols = [{ key: 'ParamName', label: 'Thông số' }, { key: 'ValueAt', pv: true, label: 'Giá trị tại thời điểm', num: true }, { key: 'ValueNow', pv: true, label: 'Giá trị hiện tại', num: true },
       { key: 'LastChange', label: 'Lần đổi gần nhất trước đó', fmt: fmtDT }, { key: 'Differs', label: 'Khác hiện tại', fmt: function (v) { return v ? '●' : ''; }, csv: function (v) { return v ? 'x' : ''; } }];
     function show2() {
       var r = only.checked ? rows.filter(function (x) { return x.Differs; }) : rows;
@@ -868,18 +880,21 @@ var PLABELS = (function () {
   a(4, 'MoldCloseSteps', 'Số bước đóng khuôn'); a(4, 'MoldOpenSteps', 'Số bước mở khuôn');
   a(5, 'EjectMode', 'Chế độ đẩy (0 tắt,1 1 bước,2–4 2 bước A–C,98 2 bước D)'); a(5, 'EjectStartMode', 'Bắt đầu đẩy (6 mở hết, 4 cài đặt)'); a(5, 'EjectStartPos', 'Vị trí bắt đầu đẩy');
   a(5, 'EjectForceMax', 'Lực đẩy MAX % (D3068)'); a(5, 'EjectForceMax2', 'Lực đẩy MAX % (D3070)');
+  a(6, 'ShotCount', 'Bộ đếm shot của máy');
   return m;
 })();
 var PORDER = (function () { var o = {}, k = 0; Object.keys(PLABELS).forEach(function (n) { o[n] = k++; }); return o; })();
+function pLabel(n) { var x = PLABELS[n]; return x ? x[1] : n; }
 function pInfo(n) { var x = PLABELS[n]; return x ? { g: PGROUPS[x[0]], gi: x[0], l: x[1], o: PORDER[n] } : { g: 'Khác', gi: 6, l: n, o: 9999 }; }
 /** Thêm Nhóm / Tên thông số và sắp theo nhóm như màn hình máy. */
 function withLabels(rows) {
   rows.forEach(function (r) { var p = pInfo(r.ParamName); r.Group = p.g; r.Label = p.l; r._o = p.gi * 10000 + p.o; });
   return rows.sort(function (a, b) { return a._o - b._o || (a.ParamName < b.ParamName ? -1 : 1); });
 }
-function sameVal(a, b) {
+function sameVal(a, b, name) {
   var na = a === null || a === undefined, nb = b === null || b === undefined;
   if (na || nb) return na === nb;
+  if (pDec(name) === 0) return Math.round(a) === Math.round(b);     // áp suất / % so theo số nguyên
   return Math.abs(a - b) <= 1e-6;
 }
 var CSRC = { MOUNT: 'Lắp khuôn (tự động)', CHANGE: 'Đổi thông số (tự động)', MANUAL: 'Lưu tay' };
@@ -894,7 +909,7 @@ function pageCond(page, params) {
   var goMold = null, goMachine = null;           // chuyển sang tab "theo khuôn" với khuôn / máy đã chọn
 
   var lblCols = [{ key: 'Group', label: 'Nhóm' }, { key: 'Label', label: 'Thông số' }, { key: 'ParamName', label: 'Mã' }];
-  function diffCls(a, b) { return function (v, r) { return sameVal(r[a], r[b]) ? '' : 'warn'; }; }
+  function diffCls(a, b) { return function (v, r) { return sameVal(r[a], r[b], r.ParamName) ? '' : 'warn'; }; }
 
   function saveDialog(machineId, machineName, after) {
     dialog('Lưu điều kiện đúc – máy ' + machineName, [
@@ -922,9 +937,9 @@ function pageCond(page, params) {
       api('GET', '/api/cond/checkmachine?' + qs({ machine: r.MachineId, std: r.StdId, last: r.LastId })).then(function (rows) {
         withLabels(rows);
         var only = h('input', { type: 'checkbox', checked: !!r.StdId }), out = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });
-        var dc = lblCols.concat([{ key: 'NowValue', label: 'Hiện tại', num: true, cls: diffCls('NowValue', 'StdValue') }, { key: 'StdValue', label: 'Chuẩn', num: true },
-          { key: 'Diff', label: 'Lệch', num: true, cls: function (v) { return v > 0 ? 'pos' : v < 0 ? 'neg' : ''; } }, { key: 'LastValue', label: 'Phiên bản mới nhất', num: true }]);
-        rows.forEach(function (x) { x.Diff = x.NowValue !== null && x.StdValue !== null && x.StdValue !== undefined ? x.NowValue - x.StdValue : null; x.Dev = r.StdId && !sameVal(x.NowValue, x.StdValue); });
+        var dc = lblCols.concat([{ key: 'NowValue', pv: true, label: 'Hiện tại', num: true, cls: diffCls('NowValue', 'StdValue') }, { key: 'StdValue', pv: true, label: 'Chuẩn', num: true },
+          { key: 'Diff', pv: true, label: 'Lệch', num: true, cls: function (v) { return v > 0 ? 'pos' : v < 0 ? 'neg' : ''; } }, { key: 'LastValue', pv: true, label: 'Phiên bản mới nhất', num: true }]);
+        rows.forEach(function (x) { x.Diff = x.NowValue !== null && x.StdValue !== null && x.StdValue !== undefined ? x.NowValue - x.StdValue : null; x.Dev = r.StdId && !sameVal(x.NowValue, x.StdValue, x.ParamName); });
         function draw() {
           var rr = only.checked ? rows.filter(function (x) { return x.Dev; }) : rows;
           clear(out).appendChild(grid(rr, dc, { rowClass: function (x) { return x.Dev ? 'mark' : ''; }, limit: 500,
@@ -976,12 +991,12 @@ function pageCond(page, params) {
       curId = id; clear(det);
       api('GET', '/api/cond/detail?id=' + id).then(function (d) {
         var hd = d.head[0], rows = withLabels(d.rows);
-        rows.forEach(function (x) { x.Chg = hd.PrevId && !sameVal(x.Value, x.PrevValue); x.Dev = hd.StdId && hd.StdId !== hd.Id && !sameVal(x.Value, x.StdValue); });
+        rows.forEach(function (x) { x.Chg = hd.PrevId && !sameVal(x.Value, x.PrevValue, x.ParamName); x.Dev = hd.StdId && hd.StdId !== hd.Id && !sameVal(x.Value, x.StdValue, x.ParamName); });
         var only = h('input', { type: 'checkbox' }), out = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });
-        var dc = lblCols.concat([{ key: 'Value', label: 'Giá trị phiên bản #' + hd.Id, num: true, cls: diffCls('Value', 'PrevValue') },
-          { key: 'PrevValue', label: hd.PrevId ? 'Bản trước #' + hd.PrevId : 'Bản trước (không có)', num: true }]);
-        if (hd.StdId && hd.StdId !== hd.Id) dc.push({ key: 'StdValue', label: 'Chuẩn #' + hd.StdId, num: true, cls: diffCls('Value', 'StdValue') });
-        if (hd.MountedNow) dc.push({ key: 'NowValue', label: 'Hiện tại trên máy', num: true, cls: diffCls('Value', 'NowValue') });
+        var dc = lblCols.concat([{ key: 'Value', pv: true, label: 'Giá trị phiên bản #' + hd.Id, num: true, cls: diffCls('Value', 'PrevValue') },
+          { key: 'PrevValue', pv: true, label: hd.PrevId ? 'Bản trước #' + hd.PrevId : 'Bản trước (không có)', num: true }]);
+        if (hd.StdId && hd.StdId !== hd.Id) dc.push({ key: 'StdValue', pv: true, label: 'Chuẩn #' + hd.StdId, num: true, cls: diffCls('Value', 'StdValue') });
+        if (hd.MountedNow) dc.push({ key: 'NowValue', pv: true, label: 'Hiện tại trên máy', num: true, cls: diffCls('Value', 'NowValue') });
         function draw() {
           var rr = only.checked ? rows.filter(function (x) { return x.Chg || x.Dev; }) : rows;
           clear(out).appendChild(grid(rr, dc, { rowClass: function (x) { return x.Chg || x.Dev ? 'mark' : ''; }, limit: 500, empty: 'Không có thông số nào khác.' }));
@@ -1015,7 +1030,7 @@ function pageCond(page, params) {
         });
         var rows = withLabels(Object.keys(vals).map(function (n) {
           var o = { ParamName: n }; mach.forEach(function (m, i) { o['m' + i] = vals[n][m]; });
-          o.Differs = mach.some(function (m, i) { return !sameVal(o['m' + i], o.m0); }); return o;
+          o.Differs = mach.some(function (m, i) { return !sameVal(o['m' + i], o.m0, n); }); return o;
         }));
         var cc = lblCols.concat(mach.map(function (m, i) { return { key: 'm' + i, label: heads[m], num: true }; }));
         det.appendChild(h('div', { class: 'bar' }, [h('b', { text: 'So sánh khuôn ' + (molds.filter(function (m) { return String(m.id) === moldSel.value; })[0] || {}).name + ' trên ' + mach.length + ' máy' }),
@@ -1051,8 +1066,8 @@ function pageCond(page, params) {
       from = h('input', { type: 'date', value: dateInput(hoursAgo(24 * 30)) }), to = h('input', { type: 'date', value: dateInput(new Date()) }),
       q = h('input', { type: 'text', placeholder: 'vd. HoldPress', style: 'width:120px' }), out = h('div', { class: 'split' }), info = h('div', { class: 'info' }), rows = [];
     var cols = [{ key: 'Ts', label: 'Thời gian', fmt: fmtDT }, { key: 'Machine', label: 'Máy' }, { key: 'Mold', label: 'Khuôn' }, { key: 'Group', label: 'Nhóm' },
-      { key: 'Label', label: 'Thông số' }, { key: 'ParamName', label: 'Mã' }, { key: 'OldValue', label: 'Giá trị cũ', num: true }, { key: 'NewValue', label: 'Giá trị mới', num: true },
-      { key: 'Delta', label: 'Chênh lệch', num: true, cls: function (v) { return v > 0 ? 'pos' : v < 0 ? 'neg' : ''; } }];
+      { key: 'Label', label: 'Thông số' }, { key: 'ParamName', label: 'Mã' }, { key: 'OldValue', pv: true, label: 'Giá trị cũ', num: true }, { key: 'NewValue', pv: true, label: 'Giá trị mới', num: true },
+      { key: 'Delta', pv: true, label: 'Chênh lệch', num: true, cls: function (v) { return v > 0 ? 'pos' : v < 0 ? 'neg' : ''; } }];
     function load() {
       if (!moldSel.value && !machine.value) { toast('Chọn khuôn hoặc máy.', true); return; }
       api('GET', '/api/cond/changes?' + qs({ mold: moldSel.value, machine: machine.value, from: from.value + 'T00:00', to: to.value + 'T23:59:59', q: q.value.trim() })).then(function (r) {
@@ -1154,11 +1169,31 @@ function pageMolds(page) {
   var L = state.lookups, machine = sel(L.machines), act = sel([{ id: 'mount', name: 'Lắp khuôn (thay khuôn)' }, { id: 'unmount', name: 'Tháo khuôn (không lắp khuôn mới)' }]),
     mold = sel(L.molds), t = h('input', { type: 'datetime-local', value: localInput(new Date()) }), note = h('input', { type: 'text', placeholder: 'Ghi chú' });
   var cur = h('div', { class: 'hint', style: 'width:100%' }), mounted = [];
-  var moldLab = field('Khuôn', mold);
+  // tìm khuôn nhanh: gõ vài chữ (không cần dấu, nhiều từ = phải có đủ các từ) → danh sách chỉ còn khuôn khớp, tự chọn khuôn đầu tiên
+  var moldQ = h('input', { type: 'search', placeholder: 'Tìm khuôn: model, item, số #, sản phẩm…', style: 'width:230px' }), moldN = h('span', { class: 'hint' });
+  var moldLab = [h('label', { text: 'Khuôn' }), moldQ, mold, moldN];
+  function fillMolds() {
+    var words = fold(moldQ.value.trim()).split(/\s+/).filter(Boolean), keep = mold.value, byMold = {}, n = 0, all = L.molds || [];
+    mounted.forEach(function (x) { byMold[x.MoldId] = x; });
+    clear(mold);
+    if (!words.length) mold.appendChild(h('option', { value: '', text: '– chọn khuôn –' }));
+    all.forEach(function (m) {
+      var k = fold(m.name);
+      if (words.some(function (w) { return k.indexOf(w) < 0; })) return;
+      var x = byMold[m.id]; n++;
+      mold.appendChild(h('option', { value: m.id, text: m.name + (x ? '  [đang lắp ' + x.Machine + ']' : '') }));
+    });
+    if (!n) mold.appendChild(h('option', { value: '', text: 'Không có khuôn nào khớp "' + moldQ.value.trim() + '"' }));
+    if (keep && Array.from(mold.options).some(function (o) { return o.value === keep; })) mold.value = keep;
+    moldN.textContent = words.length ? n + ' / ' + all.length + ' khuôn' : all.length + ' khuôn';
+  }
+  moldQ.addEventListener('input', function () { mold.value = ''; fillMolds(); });
+  moldQ.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); mold.focus(); } });
+  fillMolds();
   var saveBtn = btn('Ghi nhận', function () {
     if (!machine.value) { toast('Chọn máy.', true); return; }
     var un = act.value === 'unmount';
-    if (!un && !mold.value) { toast('Chọn khuôn (khai báo khuôn ở Danh mục).', true); return; }
+    if (!un && !mold.value) { toast('Chọn khuôn (gõ vào ô Tìm khuôn rồi chọn trong danh sách; khuôn mới khai báo ở Danh mục).', true); return; }
     var mc = machine.options[machine.selectedIndex].text;
     if (un && !confirmBox('Ghi THÁO KHUÔN trên máy ' + mc + ' lúc ' + t.value.replace('T', ' ') + '?')) return;
     api('POST', '/api/moldchanges', { machineId: machine.value, action: act.value, moldId: un ? null : mold.value, startTime: t.value, note: note.value })
@@ -1168,11 +1203,7 @@ function pageMolds(page) {
     var un = act.value === 'unmount';
     moldLab.forEach(function (e) { e.style.display = un ? 'none' : ''; });
     saveBtn.textContent = un ? 'Ghi tháo khuôn' : 'Ghi lắp khuôn';
-    var byMold = {}; mounted.forEach(function (x) { byMold[x.MoldId] = x; });
-    Array.from(mold.options).forEach(function (o) {                 // đánh dấu khuôn đang lắp ở máy nào
-      var base = o.getAttribute('data-n') || o.textContent; o.setAttribute('data-n', base);
-      var x = byMold[o.value]; o.textContent = x ? base + '  [đang lắp ' + x.Machine + ']' : base;
-    });
+    fillMolds();                                                    // đánh dấu khuôn đang lắp ở máy nào
     var m = mounted.filter(function (x) { return String(x.MachineId) === machine.value; })[0];
     cur.textContent = machine.value ? (m ? 'Máy ' + m.Machine + ' đang lắp: ' + m.MoldName + ' (từ ' + fmtDT(m.StartTime) + ')' : 'Máy này hiện không lắp khuôn.') : '';
   }

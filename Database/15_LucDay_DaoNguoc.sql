@@ -6,8 +6,8 @@
 USE MES;
 GO
 SET NOCOUNT ON;
-DECLARE @t1 nvarchar(400) = N'{ "Name": "EjectForceMax", "Source": "Pmc", "Area": "D", "Address": 3068, "DataType": "UWord", "Scale": -0.00152587890625, "Offset": 100, "Kind": "Setpoint" }';
-DECLARE @t2 nvarchar(400) = N'{ "Name": "EjectForceMax2", "Source": "Pmc", "Area": "D", "Address": 3070, "DataType": "UWord", "Scale": -0.00152587890625, "Offset": 100, "Kind": "Setpoint" }';
+DECLARE @t1 nvarchar(400) = N'{ "Name": "EjectForceMax", "Source": "Pmc", "Area": "D", "Address": 3068, "DataType": "UWord", "Scale": -0.00152587890625, "Offset": 100, "Round": 0, "Kind": "Setpoint" }';
+DECLARE @t2 nvarchar(400) = N'{ "Name": "EjectForceMax2", "Source": "Pmc", "Area": "D", "Address": 3070, "DataType": "UWord", "Scale": -0.00152587890625, "Offset": 100, "Round": 0, "Kind": "Setpoint" }';
 DECLARE @log TABLE (Code nvarchar(20), SoTagSua int);
 DECLARE @id int, @code nvarchar(20), @cfg nvarchar(max), @k nvarchar(10), @name nvarchar(64), @n int;
 

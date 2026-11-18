@@ -24,6 +24,8 @@ namespace InjectionCollector.Drivers
         public double Scale = 1, Offset = 0;
         /// <summary>Hệ số nhân thêm sau Scale/Offset – tag áp suất = (PressRefDiameter / ScrewDiameter)², còn lại 1.</summary>
         public double Factor = 1;
+        /// <summary>Số chữ số lẻ khi làm tròn kết quả; -1 = không làm tròn (chỉ 6 số lẻ). Tag áp suất mặc định 0 (18/11/2026).</summary>
+        public int Round = -1;
         /// <summary>true = đọc mỗi chu kỳ (bộ đếm shot, tín hiệu trạng thái, thông số Process); false = đọc thưa (Setpoint, Monitor).</summary>
         public bool Fast;
 
@@ -62,7 +64,8 @@ namespace InjectionCollector.Drivers
 
         public double Apply(double raw)
         {
-            return (Scale == 1 && Offset == 0 && Factor == 1) ? raw : Math.Round((raw * Scale + Offset) * Factor, 6);
+            double v = (Scale == 1 && Offset == 0 && Factor == 1) ? raw : Math.Round((raw * Scale + Offset) * Factor, 6);
+            return Round >= 0 ? Math.Round(v, Math.Min(Round, 6), MidpointRounding.AwayFromZero) : v;
         }
     }
 
@@ -172,7 +175,10 @@ namespace InjectionCollector.Drivers
                         Scale = MiniJson.Num(t, "Scale", 1),
                         Offset = MiniJson.Num(t, "Offset", 0),
                     };
-                    if (IsPressTag(t, item)) { item.Factor = PressFactor; PressTagCount++; }
+                    bool press = IsPressTag(t, item);
+                    if (press) { item.Factor = PressFactor; PressTagCount++; }
+                    // "Round": n = làm tròn n số lẻ (vd lực đẩy % = 0); không ghi: tag áp suất làm tròn số nguyên
+                    item.Round = (int)MiniJson.Num(t, "Round", press ? 0 : -1);
                     add(item, MiniJson.Str(t, "Kind", "Process"));
                 }
 

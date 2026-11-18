@@ -8,6 +8,21 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-18 (z) – Làm tròn áp suất / % về số nguyên; Tra cứu thông số tiếng Việt; Thay khuôn có ô tìm khuôn (gói `2026-11-18m_lam_tron_tra_cuu`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn: (1) áp suất chỉ có số nguyên – làm tròn; (2) giá trị % cũng làm tròn số nguyên; (3) Tra cứu thông số hiện tên tiếng Việt, mã tag ẩn nhưng vẫn tìm được; (4) Thay khuôn phải tìm và chọn khuôn nhanh khi có rất nhiều khuôn.
+
+**Thay đổi**
+- `src/InjectionCollector/Drivers/FocasDriver.cs`: `FocasItem.Round` (-1 = không làm tròn). Tag áp suất mặc định `Round` 0 (lưu số nguyên sau khi bù trục vít); tag có `"Round": n` trong ConfigJson làm tròn n số lẻ (AwayFromZero). Collector build lại (`Collector\` + gói m).
+- `Database/18_LamTron.sql` (mới, gói m): thêm `"Round": 0` cho tag EjectForceMax / EjectForceMax2 mọi máy FANUC; mẫu 03/06/14/15 đã có sẵn. Collector cũ bỏ qua khóa này nên thứ tự cài không quan trọng.
+- `app.js` (src, `Web\`, gói m; gói j/k/l chưa cài cũng thay bằng bản này): `pDec/pnum` – tên chứa `Press` hoặc bắt đầu `EjectForce` hiện số nguyên ở mọi bảng (cột `pv: true`), biểu đồ, màn hình FANUC (lực đẩy 0 số lẻ); `sameVal(a, b, name)` so số nguyên cho các thông số này (không báo lệch 1099,9 / 1100 ở Điều kiện đúc). Tra cứu thông số: danh sách theo nhóm + tên tiếng Việt (`pInfo`), tìm bỏ dấu (`fold`) theo tên/mã/nhóm, tên tiếng Việt trên biểu đồ, bảng, thống kê, CSV, Giá trị hiện tại (thêm cột Nhóm); nhãn `ShotCount`. Thay đổi thông số: cột Thông số tiếng Việt. Thay khuôn: ô "Tìm khuôn" (nhiều từ, không dấu) lọc lại danh sách, hiện "n / tổng khuôn", Enter chuyển sang danh sách; ban đầu không chọn sẵn khuôn nào (trước đây chọn sẵn khuôn đầu tiên).
+
+**Kiểm tra**: MSBuild Release x86 OK; `FocasItem.Apply` (PowerShell 32-bit nạp exe): áp raw 6188000 ×1.265625 → 1391 (không làm tròn 1391.37), lực đẩy raw 58326 → 11. `18_LamTron.sql` chạy thử tempdb: lần 1 thêm 2 tag, lần 2 → 0. `node --check app.js` OK, thử hàm `fold/pnum/sameVal` bằng node. CHƯA mở web thật (trên server).
+
+**Lưu ý**: trang Thay đổi thông số sẽ có 1 lần đổi cho mỗi thông số áp suất đang có số lẻ (vd 1099.9 → 1100) do làm tròn.
+
+---
+
 ## 2026-11-18 (y) – Bổ sung đơn vị: lực kẹp = Ton, gia tốc user = mm/s², bật/tắt đùn 1/0 (gói `2026-11-18l_don_vi`, CHỜ anh chạy CAP_NHAT.bat)
 
 **Lý do**: anh Sơn trả lời các giá trị chưa có đơn vị: gia tốc user D296 = mm/s²; lực kẹp D1218 = Ton (ô trên màn hình FANUC web đang ghi "giây" – sai); D398 bật/tắt đùn 1 = Bật, 0 = Tắt; số bước / số shot để trống đơn vị; D1155 giữ trong FanucMatcher để dò, chưa đưa vào MES.

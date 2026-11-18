@@ -1,0 +1,8 @@
+﻿2026-11-18 (z) – Làm tròn áp suất / % về số nguyên; Tra cứu thông số tên tiếng Việt; Thay khuôn có ô tìm khuôn
+Lý do: anh Sơn yêu cầu: áp suất và giá trị % chỉ có số nguyên; tra cứu hiện tên tiếng Việt (mã tag ẩn, vẫn tìm được); thay khuôn tìm khuôn nhanh khi có nhiều khuôn.
+- Collector\InjectionCollector.exe: tag áp suất làm tròn số nguyên trước khi lưu; tag có "Round": n làm tròn n số lẻ.
+- Database\18_LamTron.sql: thêm "Round": 0 cho tag lực đẩy MAX % (EjectForceMax, EjectForceMax2).
+- Web\wwwroot\app.js: hiển thị áp suất và % số nguyên ở mọi trang (kể cả dữ liệu cũ); so chuẩn không báo lệch 1099,9 với 1100;
+  Tra cứu thông số: danh sách theo nhóm, tên tiếng Việt, tìm không cần dấu hoặc theo mã tag, biểu đồ / bảng / thống kê / giá trị hiện tại dùng tên tiếng Việt;
+  Thay đổi thông số: cột Thông số tiếng Việt; Thay khuôn: ô "Tìm khuôn" lọc danh sách (nhiều từ, không cần dấu), ban đầu chưa chọn khuôn nào.
+Lưu ý: trang Thay đổi thông số sẽ có 1 lần đổi cho mỗi thông số áp suất có số lẻ (vd 1099.9 -> 1100) do làm tròn.
