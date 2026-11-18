@@ -1,0 +1,141 @@
+﻿KIỂM TRA SERVER + DATABASE – EHS-PC-001 – 2026-11-17 17:08:27
+==== PHẦN CỨNG
+CPU: Intel(R) Pentium(R) Gold G5420 CPU @ 3.80GHz – 2 nhân / 4 luồng, tải 5%
+RAM: 11.7 GB, đang dùng 5.4 GB | Máy: To Be Filled By O.E.M. To Be Filled By O.E.M. | BIOS P4.20
+Windows: Microsoft Windows 10 Pro 64-bit build 19045 | Khởi động lúc 2026-11-17 13:40
+Ổ vật lý: Kingmax SSD 240GB SSD 224 GB – Healthy
+Ổ C: (): trống 28.7 / 106 GB
+Ổ E: (DATA): trống 86.8 / 117 GB
+Mạng: Ethernet 4 [Realtek PCIe GbE Family Controller #2] Up 1 Gbps IP=192.168.10.10
+Mạng: Wi-Fi [TP-Link Wireless USB Adapter] Up 150 Mbps IP=192.168.70.27
+Nguồn: Power Scheme GUID: fd43a34d-fe7c-4004-abb9-71318484b538  (MES Server)
+Múi giờ: SE Asia Standard Time
+
+==== DỊCH VỤ
+InjectionCollector           Running    Automatic
+MesWeb                       Running    Automatic
+MSSQL$SQLEXPRESS             Running    Automatic
+MSSQL$SQLEXPRESS01           Running    Automatic
+MSSQLServerADHelper          Stopped    Disabled
+SQLAgent$SQLEXPRESS01        Stopped    Disabled
+SQLBrowser                   Running    Automatic
+SQLTELEMETRY$SQLEXPRESS01    Running    Automatic
+SQLWriter                    Running    Automatic
+
+==== SQL SERVER
+Version Level Edition Collation AuthMode GioServer LechUTC_phut
+------- ----- ------- --------- -------- --------- ------------
+17.0.1000.7 RTM Express Edition (64-bit) SQL_Latin1_General_CP1_CI_AS Mixed 2026-11-17 17:08:32 420
+name value_in_use
+---- ------------
+max degree of parallelism 0
+min server memory (MB) 16
+max server memory (MB) 2147483647
+cpu_count RAM_MB SQL_dang_dung_MB SQL_khoi_dong
+--------- ------ ---------------- -------------
+4 11957 270 2026-11-17 13:50:35
+==== DATABASE MES
+name recovery_model_desc compatibility_level collation_name state_desc create_date
+---- ------------------- ------------------- -------------- ---------- -----------
+MES SIMPLE 170 SQL_Latin1_General_CP1_CI_AS ONLINE 2026-11-17 13:46:57
+name type_desc physical_name size_MB growth max_size
+---- --------- ------------- ------- ------ --------
+MES ROWS C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS01\MSSQL\DATA\MES.mdf 8.0 64 MB unlimited
+MES_log LOG C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS01\MSSQL\DATA\MES_log.ldf 8.0 64 MB 2097152 MB
+TongDungLuong_MB GioiHanExpress_MB
+---------------- -----------------
+8.0 51200
+==== SO DONG TUNG BANG
+Bang SoDong
+---- ------
+AlarmLog 33
+AppUser 1
+AuditLog 16
+CollectorLog 4
+Machine 20
+MachineLive 5
+Mold 1
+MoldChange 1
+OeeShift 15
+ParamChange 32
+ParamCurrent 440
+Reject 0
+Sample 621
+Shift 2
+ShiftBreak 2
+Shot 807
+StatusEvent 73
+StatusName 4
+StopReason 9
+==== MAY (dbo.Machine)
+MachineId Code Name Brand Model Area IpAddress Protocol PollIntervalMs Enabled SortOrder
+--------- ---- ---- ----- ----- ---- --------- -------- -------------- ------- ---------
+1 A-01 Máy đúc 1 FANUC ROBOSHOT S-2000i Dãy A 192.168.10.11 Focas 1000 1 1
+2 A-02 Máy đúc 2 FANUC ROBOSHOT S-2000i Dãy A 192.168.10.12 Focas 1000 1 2
+3 A-03 Máy đúc 3 FANUC ROBOSHOT S-2000i Dãy A 192.168.10.13 Focas 1000 1 3
+4 A-04 Máy đúc 4 FANUC ROBOSHOT S-2000i Dãy A 192.168.10.14 Focas 1000 1 4
+5 A-05 Máy đúc 5 FANUC ROBOSHOT S-2000i Dãy A 192.168.10.15 Focas 1000 1 5
+6 IM-06 Máy đúc 6 FANUC ROBOSHOT S-2000i Dãy A 192.168.10.16 Focas 1000 0 6
+7 IM-07 Máy đúc 7 FANUC ROBOSHOT S-2000i Dãy A 192.168.10.17 Focas 1000 0 7
+8 IM-08 Máy đúc 8 FANUC ROBOSHOT S-2000i Dãy A 192.168.10.18 Focas 1000 0 8
+9 IM-09 Máy đúc 9 FANUC ROBOSHOT S-2000i Dãy A 192.168.10.19 Focas 1000 0 9
+10 IM-10 Máy đúc 10 FANUC ROBOSHOT S-2000i Dãy A 192.168.10.20 Focas 1000 0 10
+11 IM-11 Máy đúc 11 FANUC ROBOSHOT S-2000i Dãy B 192.168.10.21 Focas 1000 0 11
+12 IM-12 Máy đúc 12 FANUC ROBOSHOT S-2000i Dãy B 192.168.10.22 Focas 1000 0 12
+13 IM-13 Máy đúc 13 FANUC ROBOSHOT S-2000i Dãy B 192.168.10.23 Focas 1000 0 13
+14 IM-14 Máy đúc 14 FANUC ROBOSHOT S-2000i Dãy B 192.168.10.24 Focas 1000 0 14
+15 IM-15 Máy đúc 15 FANUC ROBOSHOT S-2000i Dãy B 192.168.10.25 Focas 1000 0 15
+16 IM-16 Máy đúc 16 FANUC ROBOSHOT S-2000i Dãy B 192.168.10.26 Focas 1000 0 16
+17 IM-17 Máy đúc 17 FANUC ROBOSHOT S-2000i Dãy B 192.168.10.27 Focas 1000 0 17
+18 IM-18 Máy đúc 18 FANUC ROBOSHOT S-2000i Dãy B 192.168.10.28 Focas 1000 0 18
+19 IM-19 Máy đúc 19 FANUC ROBOSHOT S-2000i Dãy B 192.168.10.29 Focas 1000 0 19
+20 IM-20 Máy đúc 20 FANUC ROBOSHOT S-2000i Dãy B 192.168.10.30 Focas 1000 0 20
+SoMay DangBat
+----- -------
+20 5
+Code DoDaiConfigJson KiemTra
+---- --------------- -------
+A-01 12405 JSON hop le
+A-02 12405 JSON hop le
+A-03 12405 JSON hop le
+A-04 12405 JSON hop le
+A-05 12405 JSON hop le
+IM-06 12405 JSON hop le
+IM-07 12405 JSON hop le
+IM-08 12405 JSON hop le
+IM-09 12405 JSON hop le
+IM-10 12405 JSON hop le
+IM-11 12405 JSON hop le
+IM-12 12405 JSON hop le
+IM-13 12405 JSON hop le
+IM-14 12405 JSON hop le
+IM-15 12405 JSON hop le
+IM-16 12405 JSON hop le
+IM-17 12405 JSON hop le
+IM-18 12405 JSON hop le
+IM-19 12405 JSON hop le
+IM-20 12405 JSON hop le
+==== CA LAM VIEC
+ShiftId Name StartTime EndTime Active
+------- ---- --------- ------- ------
+1 Ca ngày 08:00:00 20:00:00 1
+2 Ca đêm 20:00:00 08:00:00 1
+==== TAI KHOAN SQL
+name type_desc is_disabled modify_date user_trong_MES
+---- --------- ----------- ----------- --------------
+mes_collector SQL_LOGIN 0 2026-11-17 13:46:58 mes_collector
+mes_grafana SQL_LOGIN 0 2026-11-17 13:46:58 mes_grafana
+mes_app SQL_LOGIN 0 2026-11-17 13:46:59 mes_app
+UserMES Role
+------- ----
+mes_collector db_datareader
+mes_collector db_datawriter
+mes_grafana db_datareader
+==== SAO LUU GAN NHAT
+Luc MB type
+--- -- ----
+name enabled
+---- -------
+syspolicy_purge_history 1
+
+Đã lưu: C:\InjectionMES\KiemTra_Server_DB.txt

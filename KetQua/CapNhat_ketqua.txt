@@ -1,0 +1,68 @@
+﻿CẬP NHẬT – 2026-11-18 12:53:20
+Gói: 2026-11-18f_gop_khuon
+Lý do / nội dung:
+   2026-11-18 (r) – Gộp 13 khuôn nhập tay cũ vào khuôn trong danh sách mới
+   Lý do: sau gói nạp khuôn (10:48) có 13 khuôn nhập tay trước đó không khớp tên khuôn mới (vd X236-BRK CAM#1 ~ SM-X236B-BRACKET_MAIN CAM#1) → 1 khuôn thật có 2 mã; anh Sơn chọn gộp.
+   - Database\13_GopKhuon.sql: ghép tự động khi chắc chắn (cùng Số #, Model cũ nằm trong Model mới, mọi từ của Item cũ có trong Item mới, BRK = BRACKET; hòa → không ghép).
+   - Chuyển lịch sử Thay khuôn + Điều kiện đúc sang khuôn mới; khuôn mới đang tạm 1/30 s thì lấy Cavity/Cycle khuôn cũ; khuôn cũ → ngừng dùng, ghi "ĐÃ GỘP → mã mới" (không xóa).
+   - Bảng dbo.MoldMerge ghi mọi thay đổi; hoàn tác: Scripts\HoanTac_GopKhuon.sql.
+   - Khuôn chưa ghép được → in danh sách + ứng viên để anh chọn (ghép tay bằng gói sau).
+1. Chạy 13_GopKhuon.sql ...
+   Changed database context to 'MES'.
+   13_GopKhuon: 13 khuôn cũ – gộp 10 khuôn; chuyển 6 lần thay khuôn, 5 phiên bản điều kiện đúc.
+      GỘP AUTO: X236-BRK CAM#1  →  SM-X236B-BRACKET_MAIN CAM#1  (Cavity 4, Cycle 26.00 s)
+      GỘP AUTO: X236-BRK CAM#3  →  SM-X236B-BRACKET_MAIN CAM#3  (Cavity 4, Cycle 26.00 s)
+      GỘP AUTO: X236-BRK CAM#4  →  SM-X236B-BRACKET_MAIN CAM#4  (Cavity 4, Cycle 26.00 s)
+      GỘP AUTO: F971-REAR MAIN BTM#1  →  SM-F971U-BRACKET_REAR MAIN BTM#1  (Cavity 4, Cycle 28.00 s)
+      GỘP AUTO: F971-REAR MAIN BTM#3  →  SM-F971U-BRACKET_REAR MAIN BTM#3  (Cavity 4, Cycle 28.00 s)
+      GỘP AUTO: F971-REAR MAIN BTM#4  →  SM-F971U-BRACKET_REAR MAIN BTM#4  (Cavity 4, Cycle 28.00 s)
+      GỘP AUTO: F971-REAR MAIN BTM#5  →  SM-F971U-BRACKET_REAR MAIN BTM#5  (Cavity 4, Cycle 28.00 s)
+      GỘP AUTO: F971-REAR MAIN BTM#6  →  SM-F971U-BRACKET_REAR MAIN BTM#6  (Cavity 4, Cycle 28.00 s)
+      GỘP AUTO: F971-REAR MAIN BTM#7  →  SM-F971U-BRACKET_REAR MAIN BTM#7  (Cavity 4, Cycle 28.00 s)
+      GỘP AUTO: F971-REAR MAIN BTM#8  →  SM-F971U-BRACKET_REAR MAIN BTM#8  (Cavity 4, Cycle 28.00 s)
+      CHƯA GỘP: X236-BRK CAM#2  (Model X236, Item BRK CAM, Số # 2) – ứng viên: không có
+      CHƯA GỘP: F971-REAR MAIN BTM#2  (Model F971, Item REAR MAIN BTM, Số # 2) – ứng viên: không có
+      CHƯA GỘP: EF-BX620 2ND-POGO LOWER#1  (Model EF-BX620 2ND, Item POGO LOWER, Số # 1) – ứng viên: không có
+3. Kiểm tra
+   Web http://localhost:8080 trả lời: 200
+   5 dòng cuối web_20261118.log:
+     2026-11-18 11:06:31 Điều kiện đúc: tự lưu A-04 #6 CHANGE (1 thông số đổi)
+     2026-11-18 11:35:57 Lỗi xử lý yêu cầu: An operation was attempted on a nonexistent network connection
+     2026-11-18 11:37:49 Lỗi xử lý yêu cầu: The semaphore timeout period has expired
+     2026-11-18 11:37:49 Lỗi xử lý yêu cầu: The semaphore timeout period has expired
+     2026-11-18 11:37:49 Lỗi xử lý yêu cầu: The semaphore timeout period has expired
+   --- Khuôn đã gộp (gói này) ---
+   KhuonCu KhuonMoi Cach SoLanLap SoDieuKien
+   ------- -------- ---- -------- ----------
+   X236-BRK CAM#1 SM-X236B-BRACKET_MAIN CAM#1 AUTO 2 1
+   X236-BRK CAM#3 SM-X236B-BRACKET_MAIN CAM#3 AUTO 0 0
+   X236-BRK CAM#4 SM-X236B-BRACKET_MAIN CAM#4 AUTO 1 0
+   F971-REAR MAIN BTM#1 SM-F971U-BRACKET_REAR MAIN BTM#1 AUTO 0 0
+   F971-REAR MAIN BTM#3 SM-F971U-BRACKET_REAR MAIN BTM#3 AUTO 0 0
+   F971-REAR MAIN BTM#4 SM-F971U-BRACKET_REAR MAIN BTM#4 AUTO 1 1
+   F971-REAR MAIN BTM#5 SM-F971U-BRACKET_REAR MAIN BTM#5 AUTO 0 0
+   F971-REAR MAIN BTM#6 SM-F971U-BRACKET_REAR MAIN BTM#6 AUTO 0 0
+   F971-REAR MAIN BTM#7 SM-F971U-BRACKET_REAR MAIN BTM#7 AUTO 0 0
+   F971-REAR MAIN BTM#8 SM-F971U-BRACKET_REAR MAIN BTM#8 AUTO 2 3
+   --- Khuôn cũ còn lại (chưa gộp) ---
+   Code Model Item MoldNo Active Cavity StdCycleSec SoLanLap
+   ---- ----- ---- ------ ------ ------ ----------- --------
+   EF-BX620 2ND-POGO LOWER#1 EF-BX620 2ND POGO LOWER 1 1 2 36.00 1
+   F971-REAR MAIN BTM#2 F971 REAR MAIN BTM 2 1 4 35.00 0
+   X236-BRK CAM#2 X236 BRK CAM 2 1 4 25.00 0
+   --- Khuôn đang lắp trên từng máy ---
+   May Khuon Cavity StdCycleSec LapLuc ShotItem
+   --- ----- ------ ----------- ------ --------
+   A-01 NULL NULL NULL NULL NULL
+   A-02 SM-F971U-BRACKET_REAR MAIN BTM#4 4 28.00 2026-11-17 01:36 2208
+   A-03 EF-BX620 2ND-POGO LOWER#1 2 36.00 2026-11-17 10:08 2033
+   A-04 SM-F971U-BRACKET_REAR MAIN BTM#8 4 28.00 2026-11-17 22:37 1598
+   A-05 SM-X236B-BRACKET_MAIN CAM#1 4 26.00 2026-11-17 17:21 2710
+   --- Khuôn lắp trùng 2 máy cùng lúc ---
+   IdA MayA IdB MayB Khuon TuA DenA TuB DenB
+   --- ---- --- ---- ----- --- ---- --- ----
+   3 A-04 4 A-05 SM-X236B-BRACKET_MAIN CAM#1 2026-11-17 13:54 2026-11-17 22:25 2026-11-17 17:21 NULL
+
+KẾT QUẢ: THÀNH CÔNG
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-18f_gop_khuon_20261118_125320\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

@@ -1,0 +1,21 @@
+﻿SƠ ĐỒ XƯỞNG – 2026-11-17 17:26:24
+1. Tạo view dbo.vw_FloorStatus (07_FloorMap.sql):
+Changed database context to 'MES'.
+07_FloorMap: xong
+   Trạng thái các máy đang thu thập:
+   MachineCode Pos Kind Txt
+   ----------- --- ---- ---
+   A-01 A01 3 ALARM 38'
+   A-02 A02 1 CHẠY
+   A-03 A03 1 CHẠY
+   A-04 A04 1 CHẠY
+   A-05 A05 1 CHẠY
+2. Grafana custom.ini: xem không cần đăng nhập (Viewer) + trang chủ = Sơ đồ xưởng
+3. Khởi động lại Grafana...
+   Xem không cần đăng nhập: OK – mở được dashboard '0. SÆ¡ Äá» xÆ°á»ng' (13 ô)
+
+ĐỊA CHỈ CHO TV (chế độ toàn màn hình, không thanh menu):
+   http://192.168.10.10:3000/d/mes-floor?orgId=1&kiosk
+   http://192.168.70.27:3000/d/mes-floor?orgId=1&kiosk
+TV nối mạng văn phòng (Wi-Fi 192.168.70.x) dùng địa chỉ 192.168.70.x; TV nối mạng máy (192.168.10.x) dùng 192.168.10.10.
+Đã lưu: C:\InjectionMES\SoDoXuong_ketqua.txt

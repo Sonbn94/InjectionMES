@@ -1,0 +1,29 @@
+﻿--- Phiên b?n
+ 
+-
+17.0.1000.7 Express Edition (64-bit)
+--- Database (MB)
+name|state_desc|MB
+----|----------|--
+MES|ONLINE|80
+--- L?n d?c/ghi g?n nh?t t? lúc SQL kh?i d?ng
+db|seek|scan|upd
+--|----|----|---
+MES|2026-11-18 09:32:07.927|2026-11-18 09:32:01.830|2026-11-18 09:32:07.927
+--- K?t n?i dang m?
+program_name|host_name|login_name|n
+------------|---------|----------|-
+go-mssqldb|EHS-PC-001|mes_grafana|5
+InjectionCollector|EHS-PC-001|mes_collector|2
+MesWeb|EHS-PC-001|mes_app|1
+SQLCMD|EHS-PC-001|EHS-PC-001\Administrator|1
+SQLServerCEIP|EHS-PC-001|NT SERVICE\SQLTELEMETRY$SQLEXPRESS01|1
+--- max server memory (MB)
+value_in_use
+------------
+2147483647
+--- SQL kh?i d?ng lúc
+create_date
+-----------
+2026-11-17 13:50:36.770
+

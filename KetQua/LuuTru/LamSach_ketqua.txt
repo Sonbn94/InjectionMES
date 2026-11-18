@@ -1,0 +1,90 @@
+﻿LÀM SẠCH SERVER – EHS-PC-001 – 2026-11-18 08:44:46
+CẢNH BÁO: làm sạch tay không chắc chắn loại bỏ hết cửa hậu. Sau khi chạy: đổi mọi mật khẩu từ máy khác, theo dõi, và nên cài lại Windows khi có thể.
+
+1. SAO LƯU DATABASE MES
+   OK: C:\MES_SaoLuu\MES_20261118_084446.bak (10.2 MB) – CHÉP RA USB rồi rút USB ra.
+
+2. DIỆT TIẾN TRÌNH MÃ ĐỘC
+   Tắt tự chạy dịch vụ UPlugPlay
+   Tắt tự chạy dịch vụ SmartCard
+   Đã diệt PID 4352 c:\windows\sqhost.exe
+   Đã diệt PID 4892 c:\windows\dell\smcard.exe
+   Đã diệt PID 5224 c:\windows\sqhost.exe
+   Đã diệt PID 5248 c:\windows\dell\rdpcIip.exe
+   Đã diệt PID 7332 C:\windows\dell\rdpciip.exe
+   Đã diệt PID 4828 c:\windows\dell\msdtc.exe
+
+3. XÓA DỊCH VỤ GIẢ
+   Xóa dịch vụ SmartCard ("c:\windows\dell\smcard.exe" --nt-service "-f" "c:\windows\dell\torrc"): [SC] DeleteService SUCCESS
+   Xóa dịch vụ UPlugPlay (c:\windows\sqhost.exe Dcomsvc): [SC] DeleteService SUCCESS
+
+4. XÓA MỤC TỰ KHỞI ĐỘNG
+   (xong)
+
+5. CÁCH LY VÀ XÓA FILE
+   Đã nén mẫu (không chạy được) vào C:\CachLy\MauMaDoc_20261118_084446.zip + danh sách SHA256 – để IT phân tích, KHÔNG giải nén trên máy này.
+   Đã xóa C:\Windows\sqhost.exe
+   Đã xóa C:\Windows\dell
+
+6. TÌM THÊM DẤU VẾT (chỉ báo cáo, không xóa)
+   Chưa ký: C:\Windows\7z.dll  (tạo 25/03/2026)
+   Chưa ký: C:\Windows\7z.exe  (tạo 25/03/2026)
+   Chưa ký: C:\Windows\mshlpda32.dll  (tạo 25/03/2026)
+   Chưa ký: C:\Windows\rdpcIip.exe  (tạo 31/07/2026)
+   Chưa ký: C:\Windows\ssldata2_old.dll  (tạo 31/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\dewarp.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\dpDbase.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\dpDevClt.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\dpFpFns.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\dpFtrEx.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\dpMatch.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\FPCom.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\fppswsk.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\fpslib.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\fpslib_m.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\genpcid10.exe  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\match.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\matchdll.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\USB.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\usb_dll.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\UVCXUControl.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\VM31BSTI.DLL  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\wd_utils.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\zkDevCtl.dll  (tạo 14/07/2026)
+   Chưa ký: C:\Windows\SysWOW64\zkfpri.dll  (tạo 14/07/2026)
+   Thư mục mới trong C:\Windows: C:\Windows\dpdrv (tạo 14/07/2026)
+   Thư mục mới trong C:\Windows: C:\Windows\PCHEALTH (tạo 03/10/2026)
+   Thư mục mới trong C:\Windows: C:\Windows\SHELLNEW (tạo 03/10/2026)
+   Thư mục mới trong C:\Windows: C:\Windows\SQL9_KB960089_ENU (tạo 08/08/2026)
+   Tài khoản trên máy (kiểm tra tài khoản lạ):
+      Administrator          bật=True  đăng nhập cuối=17/11/2026 1:41:02 PM · đổi mật khẩu=17/11/2026 1:07:33 PM
+      DefaultAccount         bật=False đăng nhập cuối= · đổi mật khẩu=
+      Guest                  bật=False đăng nhập cuối= · đổi mật khẩu=
+      WDAGUtilityAccount     bật=False đăng nhập cuối= · đổi mật khẩu=19/11/2020 2:40:56 PM
+   Nhóm Administrators: EHS-PC-001\Administrator
+   Nhóm Remote Desktop Users: 
+   Không còn kết nối Tor.
+
+7. TƯỜNG LỬA
+   Đã thêm luật chặn cổng 89 và các địa chỉ Tor đã thấy (chỉ có tác dụng khi tường lửa bật).
+   Hồ sơ đang TẮT: Private, Public
+   Bật tường lửa sẽ CHẶN mọi kết nối vào trừ: MES (8080, 8443, 3000), Remote Desktop, chia sẻ file trong mạng nội bộ,
+   và (thêm mới) SQL chấm công 1433/1434 + Paradise HRM 6900/7900 chỉ trong mạng nội bộ.
+   ĐÃ BẬT tường lửa cả 3 hồ sơ. Nếu phần mềm nào trên máy khác mất kết nối, báo Claude để thêm luật.
+   Tắt lại (khẩn cấp): Set-NetFirewallProfile -Profile Private,Public -Enabled False
+
+8. QUÉT VIRUS (Windows Defender)
+   Đã cập nhật mẫu virus.
+   Quét nhanh xong.
+   Đã bắt đầu QUÉT TOÀN BỘ chạy nền (mất vài giờ) – kết quả xem trong Windows Security → Protection history.
+
+9. KIỂM TRA LẠI
+   Cổng 89: đã đóng
+   Cổng 5053: đã đóng
+   Thư mục C:\Windows\dell : đã xóa
+   Dịch vụ MES: MesWeb=Running · InjectionCollector=Running · SQL=Running
+
+VIỆC TIẾP THEO: 1) chép C:\MES_SaoLuu ra USB · 2) khởi động lại máy rồi chạy CongCu\KIEM_TRA_NGHI_VAN.bat để xác nhận không tái nhiễm
+               3) từ máy khác: đổi mật khẩu Windows (Administrator, Huong-NguyenThi…), email, MatKhau.txt (Scripts\doi_mat_khau.bat), Grafana, web MES
+               4) báo IT kiểm tra máy 192.168.1.83 và các máy trong 192.168.70.x / 192.168.10.x
+Đã lưu: C:\InjectionMES\KetQua\LamSach_ketqua.txt

@@ -1,0 +1,842 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Data.SqlClient;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using InjectionCollector.Core;
+
+namespace MesWeb
+{
+    /// <summary>Toàn bộ API JSON của MesWeb. Quyền được kiểm tra ở server cho từng API (tham số minRole khi Map).</summary>
+    internal static class Api
+    {
+        static readonly DateTime Epoch = new DateTime(1970, 1, 1);
+        /// <summary>Mốc thời gian gửi cho biểu đồ: mili-giây tính từ 1970 theo GIỜ SERVER (trình duyệt hiển thị bằng hàm UTC nên luôn đúng giờ xưởng).</summary>
+        static long Ms(DateTime t) { return (long)(t - Epoch).TotalMilliseconds; }
+
+        public static void Register(WebServer w)
+        {
+            // ---- phiên đăng nhập
+            w.Map("GET", "/api/session", null, GetSession);
+            w.Map("POST", "/api/setup", null, Setup);
+            w.Map("POST", "/api/login", null, Login);
+            w.Map("POST", "/api/logout", null, Logout);
+            w.Map("POST", "/api/password", Role.Viewer, ChangePassword);
+
+            // ---- xem (mọi vai trò)
+            w.Map("GET", "/api/lookups", Role.Viewer, Lookups);
+            w.Map("GET", "/api/overview", Role.Viewer, c => Sql.Query(
+                "SELECT MachineId, MachineCode, Name, Area, Status, StatusMinutes, ShiftShots, ShiftParts, LastCycleSec, StdCycleSec, MoldCode, ProductName, " +
+                "OEE, Availability, Performance, Quality, AlarmText, LastError, LastUpdate, ShotCount, MoldModel, MoldItem, MoldNo, MoldStart, ItemStart, ItemShots " +
+                "FROM dbo.vw_MachineOverview ORDER BY SortOrder, MachineCode"));
+            w.Map("GET", "/api/oee", Role.Viewer, Oee);
+            w.Map("GET", "/api/params/list", Role.Viewer, ParamList);
+            w.Map("GET", "/api/shots/recent", Role.Viewer, c => Sql.Query(
+                "SELECT TOP (" + Math.Max(1, Math.Min(200, c.QInt("n") ?? 30)) + ") ShotCount, Ts, ShotDelta, CycleTimeSec FROM dbo.Shot WHERE MachineId = @m ORDER BY Ts DESC",
+                "@m", NeedMachine(c)));
+            w.Map("GET", "/api/params/series", Role.Viewer, ParamSeries);
+            w.Map("GET", "/api/params/changes", Role.Viewer, ParamChanges);
+            w.Map("GET", "/api/params/at", Role.Viewer, ParamAt);
+            w.Map("GET", "/api/alarms", Role.Viewer, Alarms);
+            w.Map("GET", "/api/downtime", Role.Viewer, Downtime);
+            w.Map("GET", "/api/moldchanges", Role.Viewer, MoldChanges);
+            w.Map("GET", "/api/molds/mounted", Role.Viewer, c => Sql.Query(
+                "SELECT i.MachineId, m.Code AS Machine, i.MoldId, " + MoldNameSql + " AS MoldName, i.StartTime FROM dbo.vw_MoldInterval i " +
+                "JOIN dbo.Machine m ON m.MachineId = i.MachineId JOIN dbo.Mold md ON md.MoldId = i.MoldId " +
+                "WHERE i.EndTime IS NULL AND i.StartTime <= SYSDATETIME() ORDER BY m.SortOrder, m.Code"));
+            w.Map("GET", "/api/rejects", Role.Viewer, c => Sql.Query(
+                "SELECT TOP (500) r.Id, r.ShiftDate, s.Name AS Shift, m.Code AS Machine, r.Qty, r.DefectType, r.Note, r.EnteredBy, r.EnteredAt " +
+                "FROM dbo.Reject r JOIN dbo.Machine m ON m.MachineId = r.MachineId JOIN dbo.Shift s ON s.ShiftId = r.ShiftId ORDER BY r.ShiftDate DESC, r.EnteredAt DESC"));
+
+            // ---- nhập liệu (Tổ trưởng trở lên)
+            w.Map("POST", "/api/downtime/reason", Role.Supervisor, SetReason);
+            w.Map("POST", "/api/moldchanges", Role.Supervisor, AddMoldChange);
+            w.Map("DELETE", "/api/moldchanges/{id}", Role.Supervisor, DeleteMoldChange);
+            w.Map("POST", "/api/rejects", Role.Supervisor, AddReject);
+            w.Map("DELETE", "/api/rejects/{id}", Role.Supervisor, c => DeleteById(c, "Reject", "Xóa dòng lỗi"));
+
+            // ---- danh mục (Kỹ thuật trở lên)
+            w.Map("GET", "/api/catalog/{table}", Role.Engineer, CatalogGet);
+            w.Map("POST", "/api/catalog/{table}", Role.Engineer, CatalogSave);
+            w.Map("POST", "/api/catalog/{table}/import", Role.Engineer, CatalogImport);
+            w.Map("DELETE", "/api/catalog/{table}/{key}", Role.Engineer, CatalogDelete);
+
+            // ---- quản trị
+            w.Map("GET", "/api/users", Role.Admin, c => Sql.Query(
+                "SELECT UserId, UserName, FullName, Role, Active, MustChangePassword, CreatedAt, LastLogin FROM dbo.AppUser ORDER BY UserName"));
+            w.Map("POST", "/api/users", Role.Admin, SaveUser);
+            w.Map("GET", "/api/audit", Role.Admin, c => Sql.Query(
+                "SELECT TOP (5000) Ts, UserName, Computer, Action, Detail FROM dbo.AuditLog WHERE Ts >= @f " +
+                "AND (@q = N'' OR UserName LIKE N'%' + @q + N'%' OR Action LIKE N'%' + @q + N'%' OR Detail LIKE N'%' + @q + N'%') ORDER BY Ts DESC",
+                "@f", c.QDate("from", DateTime.Today.AddDays(-7)), "@q", c.Q("q", "")));
+        }
+
+        // ================================================================== phiên đăng nhập
+        static object SessionInfo(Session s)
+        {
+            return Json.Obj("userName", s.UserName, "fullName", s.FullName, "role", s.Role.ToString(), "level", (int)s.Role, "mustChange", s.MustChange);
+        }
+
+        static object GetSession(Ctx c)
+        {
+            if (c.Session != null) return Json.Obj("user", SessionInfo(c.Session));
+            int users = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.AppUser"));
+            return Json.Obj("user", null, "needSetup", users == 0);
+        }
+
+        /// <summary>Lần chạy đầu tiên (bảng AppUser trống): tạo tài khoản Quản trị.</summary>
+        static object Setup(Ctx c)
+        {
+            if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.AppUser")) > 0) throw new ApiException(409, "Hệ thống đã có người dùng – hãy đăng nhập.");
+            string user = c.Need("userName"), pass = c.S("password", "");
+            string err = Passwords.CheckStrength(pass);
+            if (err != null) throw new ApiException(400, err);
+            Passwords.Create(user, c.S("fullName", ""), Role.Admin, pass, false);
+            Sql.Audit(user, c.Client, "Tạo người dùng", user + " (Admin, tài khoản đầu tiên)");
+            return null;
+        }
+
+        static object Login(Ctx c)
+        {
+            string user = c.Need("userName"), pass = c.S("password", "");
+            string key = user + "|" + c.Client;
+            int locked = LoginThrottle.LockedSeconds(key);
+            if (locked > 0) throw new ApiException(429, "Đăng nhập sai quá nhiều lần. Thử lại sau " + locked + " giây.");
+
+            var t = Sql.Query("SELECT UserId, UserName, FullName, Role, PasswordHash, Salt, Iterations, Active, MustChangePassword FROM dbo.AppUser WHERE UserName = @u", "@u", user);
+            bool ok = t.Rows.Count == 1 && Convert.ToBoolean(t.Rows[0]["Active"])
+                      && Passwords.Verify(pass, (byte[])t.Rows[0]["Salt"], Convert.ToInt32(t.Rows[0]["Iterations"]), (byte[])t.Rows[0]["PasswordHash"]);
+            if (!ok)
+            {
+                LoginThrottle.Fail(key);
+                Sql.Audit(user, c.Client, "Đăng nhập thất bại");
+                throw new ApiException(401, "Sai tên đăng nhập hoặc mật khẩu, hoặc tài khoản đã bị khóa.");
+            }
+            LoginThrottle.Success(key);
+            var r = t.Rows[0];
+            Role role;
+            Enum.TryParse(Convert.ToString(r["Role"]), true, out role);
+            var s = Sessions.Create(Convert.ToInt32(r["UserId"]), Convert.ToString(r["UserName"]), Convert.ToString(r["FullName"]), role, c.Client);
+            s.MustChange = Convert.ToBoolean(r["MustChangePassword"]);
+            Sql.Exec("UPDATE dbo.AppUser SET LastLogin = SYSDATETIME() WHERE UserId = @id", "@id", s.UserId);
+            Sql.Audit(s.UserName, c.Client, "Đăng nhập");
+            c.SetCookie = WebServer.SessionCookie(s.Token);
+            return Json.Obj("user", SessionInfo(s));
+        }
+
+        static object Logout(Ctx c)
+        {
+            if (c.Session != null) { c.Audit("Đăng xuất"); Sessions.Remove(c.Session.Token); }
+            c.SetCookie = WebServer.ClearCookie();
+            return null;
+        }
+
+        static object ChangePassword(Ctx c)
+        {
+            string old = c.S("oldPassword", ""), pw = c.S("newPassword", "");
+            var t = Sql.Query("SELECT PasswordHash, Salt, Iterations FROM dbo.AppUser WHERE UserId = @id", "@id", c.Session.UserId);
+            if (t.Rows.Count != 1 || !Passwords.Verify(old, (byte[])t.Rows[0]["Salt"], Convert.ToInt32(t.Rows[0]["Iterations"]), (byte[])t.Rows[0]["PasswordHash"]))
+                throw new ApiException(400, "Mật khẩu hiện tại không đúng.");
+            if (pw == old) throw new ApiException(400, "Mật khẩu mới phải khác mật khẩu cũ.");
+            string err = Passwords.CheckStrength(pw);
+            if (err != null) throw new ApiException(400, err);
+            Passwords.Set(c.Session.UserId, pw, false);
+            c.Session.MustChange = false;
+            c.Audit("Đổi mật khẩu");
+            return null;
+        }
+
+        // ================================================================== tra cứu
+        static object Lookups(Ctx c)
+        {
+            return Json.Obj(
+                "machines", Sql.Query("SELECT MachineId AS id, Code AS name FROM dbo.Machine ORDER BY SortOrder, Code"),
+                "molds", Sql.Query("SELECT MoldId AS id, CASE WHEN Model IS NULL AND Item IS NULL THEN Code ELSE ISNULL(Model, N'') + N' / ' + ISNULL(Item, N'') + ISNULL(N' #' + MoldNo, N'') END + " +
+                    "ISNULL(N' – ' + NULLIF(ProductName, N''), N'') + N' (' + CAST(StdCycleSec AS nvarchar(20)) + N' s)' AS name FROM dbo.Mold WHERE Active = 1 ORDER BY Model, Item, MoldNo, Code"),
+                "shifts", Sql.Query("SELECT ShiftId AS id, Name AS name FROM dbo.Shift WHERE Active = 1 ORDER BY StartTime"),
+                "reasons", Sql.Query("SELECT Code AS id, Name + CASE WHEN IsPlanned = 1 THEN N' (có kế hoạch)' ELSE N'' END AS name FROM dbo.StopReason ORDER BY Category, Name"));
+        }
+
+        static int NeedMachine(Ctx c)
+        {
+            int? m = c.QInt("machine");
+            if (!m.HasValue) throw new ApiException(400, "Chưa chọn máy.");
+            return m.Value;
+        }
+
+        static void Range(Ctx c, out DateTime from, out DateTime to, int defaultHours = 8)
+        {
+            to = c.QDate("to", DateTime.Now);
+            from = c.QDate("from", to.AddHours(-defaultHours));
+            if (to <= from) throw new ApiException(400, "Thời điểm 'Đến' phải sau 'Từ'.");
+        }
+
+        static object Oee(Ctx c)
+        {
+            DateTime from, to; Range(c, out from, out to, 24 * 7);
+            return Sql.Query(
+                "SELECT TOP (5000) ShiftDate, ShiftName, MachineCode, Shots, TotalParts, RejectParts, PlannedSec, RunSec, IdleSec, AlarmSec, OfflineSec, " +
+                "Availability, Performance, Quality, OEE FROM dbo.vw_OeeShift " +
+                "WHERE ShiftStart >= @f AND ShiftStart < @t AND (@m IS NULL OR MachineId = @m) ORDER BY ShiftStart DESC, MachineCode",
+                "@f", from, "@t", to, "@m", (object)c.QInt("machine"));
+        }
+
+        static object ParamList(Ctx c)
+        {
+            return Sql.Query("SELECT ParamName AS name, Kind AS kind, Value AS value, UpdatedAt AS updatedAt FROM dbo.ParamCurrent WHERE MachineId = @m ORDER BY ParamName",
+                             "@m", NeedMachine(c));
+        }
+
+        const string CycleName = "Chu kỳ shot (s)";
+        const int MaxPoints = 400000;
+
+        /// <summary>
+        /// Dữ liệu biểu đồ. names = danh sách tên cách nhau bởi dấu '|'.
+        ///   - Thông số cài đặt (Setpoint): dựng đường BẬC THANG từ lịch sử thay đổi (ParamChange).
+        ///   - Thông số khác: lấy theo từng shot (source=shot) hoặc mẫu định kỳ (source=sample).
+        /// </summary>
+        static object ParamSeries(Ctx c)
+        {
+            int m = NeedMachine(c);
+            DateTime from, to; Range(c, out from, out to);
+            bool byShot = c.Q("source", "shot") != "sample";
+            var names = (c.Q("names", "")).Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).Distinct().Take(40).ToList();
+            if (names.Count == 0) throw new ApiException(400, "Chưa chọn thông số.");
+
+            var kinds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (DataRow r in Sql.Query("SELECT ParamName, Kind FROM dbo.ParamCurrent WHERE MachineId = @m", "@m", m).Rows)
+                kinds[Convert.ToString(r[0])] = Convert.ToString(r[1]);
+
+            var result = new List<object>();
+            bool truncated = false;
+            var plain = new List<string>();
+            var series = new Dictionary<string, List<object>>();
+
+            foreach (var n in names)
+            {
+                string kind;
+                if (n == CycleName)
+                {
+                    var pts = new List<object>();
+                    foreach (DataRow r in Sql.Query("SELECT Ts, CycleTimeSec FROM dbo.Shot WHERE MachineId = @m AND Ts >= @f AND Ts < @t AND CycleTimeSec IS NOT NULL ORDER BY Ts",
+                                                    "@m", m, "@f", from, "@t", to).Rows)
+                        pts.Add(new object[] { Ms((DateTime)r[0]), Convert.ToDouble(r[1]) });
+                    result.Add(Json.Obj("name", n, "kind", "Process", "step", false, "points", pts));
+                }
+                else if (kinds.TryGetValue(n, out kind) && kind == "Setpoint")
+                {
+                    // giá trị tại 'from' rồi các lần đổi trong khoảng
+                    var pts = new List<object>();
+                    object v0 = Sql.Scalar(
+                        "SELECT COALESCE(" +
+                        " (SELECT TOP (1) NewValue FROM dbo.ParamChange WHERE MachineId = @m AND ParamName = @n AND Ts <= @f ORDER BY Ts DESC)," +
+                        " (SELECT TOP (1) OldValue FROM dbo.ParamChange WHERE MachineId = @m AND ParamName = @n AND Ts >  @f ORDER BY Ts ASC)," +
+                        " (SELECT Value FROM dbo.ParamCurrent WHERE MachineId = @m AND ParamName = @n))", "@m", m, "@n", n, "@f", from);
+                    if (v0 != null && !(v0 is DBNull)) pts.Add(new object[] { Ms(from), Convert.ToDouble(v0) });
+                    foreach (DataRow r in Sql.Query("SELECT Ts, NewValue FROM dbo.ParamChange WHERE MachineId = @m AND ParamName = @n AND Ts > @f AND Ts < @t AND NewValue IS NOT NULL ORDER BY Ts",
+                                                    "@m", m, "@n", n, "@f", from, "@t", to).Rows)
+                        pts.Add(new object[] { Ms((DateTime)r[0]), Convert.ToDouble(r[1]) });
+                    result.Add(Json.Obj("name", n, "kind", "Setpoint", "step", true, "points", pts));
+                }
+                else { plain.Add(n); series[n] = new List<object>(); }
+            }
+
+            if (plain.Count > 0)
+            {
+                var t = Sql.Query(
+                    "SELECT TOP (" + MaxPoints + ") s.Ts, j.[key] AS Name, TRY_CAST(j.[value] AS float) AS Val " +
+                    "FROM dbo." + (byShot ? "Shot" : "Sample") + " s CROSS APPLY OPENJSON(s.Params) j " +
+                    "JOIN OPENJSON(@names) n ON n.[value] COLLATE Latin1_General_BIN2 = j.[key] " +
+                    "WHERE s.MachineId = @m AND s.Ts >= @f AND s.Ts < @t AND s.Params IS NOT NULL ORDER BY s.Ts",
+                    "@names", Json.Write(plain), "@m", m, "@f", from, "@t", to);
+                truncated = t.Rows.Count >= MaxPoints;
+                foreach (DataRow r in t.Rows)
+                {
+                    List<object> pts;
+                    if (r["Val"] is DBNull || !series.TryGetValue(Convert.ToString(r["Name"]), out pts)) continue;
+                    pts.Add(new object[] { Ms((DateTime)r["Ts"]), Convert.ToDouble(r["Val"]) });
+                }
+                foreach (var n in plain)
+                {
+                    string kind;
+                    result.Add(Json.Obj("name", n, "kind", kinds.TryGetValue(n, out kind) ? kind : "Process", "step", false, "points", series[n]));
+                }
+            }
+            return Json.Obj("from", Ms(from), "to", Ms(to), "truncated", truncated, "series", result);
+        }
+
+        static object ParamChanges(Ctx c)
+        {
+            DateTime from, to; Range(c, out from, out to, 24 * 7);
+            return Sql.Query(
+                "SELECT TOP (20000) c.Ts, m.Code AS Machine, c.ParamName, c.OldValue, c.NewValue, c.NewValue - c.OldValue AS Delta, md.Code AS Mold " +
+                "FROM dbo.ParamChange c JOIN dbo.Machine m ON m.MachineId = c.MachineId " +
+                "OUTER APPLY (SELECT TOP (1) mc.MoldId FROM dbo.MoldChange mc WHERE mc.MachineId = c.MachineId AND mc.StartTime <= c.Ts ORDER BY mc.StartTime DESC) cm " +
+                "LEFT JOIN dbo.Mold md ON md.MoldId = cm.MoldId " +
+                "WHERE c.Ts >= @f AND c.Ts < @t AND (@m IS NULL OR c.MachineId = @m) AND (@n = N'' OR c.ParamName LIKE N'%' + @n + N'%') ORDER BY c.Ts DESC",
+                "@f", from, "@t", to, "@m", (object)c.QInt("machine"), "@n", c.Q("q", ""));
+        }
+
+        /// <summary>Bộ thông số cài đặt của máy tại một thời điểm (dựng lại từ lịch sử thay đổi).</summary>
+        static object ParamAt(Ctx c)
+        {
+            return Sql.Query(
+                "SELECT pc.ParamName, COALESCE(b.NewValue, a.OldValue, pc.Value) AS ValueAt, pc.Value AS ValueNow, b.Ts AS LastChange, " +
+                "CAST(CASE WHEN ABS(COALESCE(b.NewValue, a.OldValue, pc.Value) - pc.Value) > 1e-9 THEN 1 ELSE 0 END AS bit) AS Differs " +
+                "FROM dbo.ParamCurrent pc " +
+                "OUTER APPLY (SELECT TOP (1) c.NewValue, c.Ts FROM dbo.ParamChange c WHERE c.MachineId = pc.MachineId AND c.ParamName = pc.ParamName AND c.Ts <= @t ORDER BY c.Ts DESC) b " +
+                "OUTER APPLY (SELECT TOP (1) c.OldValue FROM dbo.ParamChange c WHERE c.MachineId = pc.MachineId AND c.ParamName = pc.ParamName AND c.Ts > @t ORDER BY c.Ts ASC) a " +
+                "WHERE pc.MachineId = @m AND pc.Kind = 'Setpoint' ORDER BY pc.ParamName",
+                "@m", NeedMachine(c), "@t", c.QDate("t", DateTime.Now));
+        }
+
+        static object Alarms(Ctx c)
+        {
+            DateTime from, to; Range(c, out from, out to, 24 * 7);
+            return Sql.Query(
+                "SELECT TOP (20000) m.Code AS Machine, a.StartTime, a.EndTime, " +
+                "CAST(DATEDIFF(second, a.StartTime, ISNULL(a.EndTime, SYSDATETIME())) / 60.0 AS decimal(9,1)) AS Minutes, a.AlarmNo, a.Message " +
+                "FROM dbo.AlarmLog a JOIN dbo.Machine m ON m.MachineId = a.MachineId " +
+                "WHERE a.StartTime >= @f AND a.StartTime < @t AND (@m IS NULL OR a.MachineId = @m) ORDER BY a.StartTime DESC",
+                "@f", from, "@t", to, "@m", (object)c.QInt("machine"));
+        }
+
+        static object Downtime(Ctx c)
+        {
+            return Sql.Query(
+                "SELECT TOP (5000) Id, MachineCode AS Machine, StartTime, EndTime, CAST(DATEDIFF(second, StartTime, EndTime) / 60.0 AS decimal(9,1)) AS Minutes, " +
+                "Status, AlarmText, ReasonName, Note FROM dbo.vw_StatusInterval WHERE Status IN (2, 3) AND StartTime >= @f " +
+                "AND (@m IS NULL OR MachineId = @m) AND DATEDIFF(second, StartTime, EndTime) >= @sec AND (@only = 0 OR ReasonCode IS NULL) ORDER BY StartTime DESC",
+                "@f", c.QDate("from", DateTime.Today.AddDays(-1)), "@m", (object)c.QInt("machine"),
+                "@sec", (c.QInt("minMinutes") ?? 3) * 60, "@only", c.Q("onlyNoReason", "1") == "1" ? 1 : 0);
+        }
+
+        // ================================================================== nhập liệu
+        static object SetReason(Ctx c)
+        {
+            string reason = c.Need("reason");
+            object idsObj;
+            var ids = c.Body.TryGetValue("ids", out idsObj) ? idsObj as List<object> : null;
+            if (ids == null || ids.Count == 0) throw new ApiException(400, "Chưa chọn dòng nào.");
+            if (ids.Count > 500) throw new ApiException(400, "Chọn tối đa 500 dòng mỗi lần.");
+            string note = c.S("note", "");
+            foreach (var o in ids)
+                Sql.Exec("UPDATE dbo.StatusEvent SET ReasonCode = @r, Note = @n, UpdatedBy = @u WHERE Id = @id AND Status IN (2, 3)",
+                         "@r", reason, "@n", note.Trim() == "" ? null : note.Trim(), "@u", c.Session.UserName, "@id", Convert.ToInt64(o));
+            c.Audit("Gán lý do dừng", ids.Count + " dòng → " + reason);
+            return null;
+        }
+
+        // ================================================================== lắp / tháo khuôn
+        /// <summary>Tên khuôn để hiển thị: "Model / Item #Số" (hoặc mã khuôn nếu chưa khai Model/Item). Bí danh bảng khuôn = md.</summary>
+        const string MoldNameSql = "CASE WHEN md.Model IS NULL AND md.Item IS NULL THEN md.Code ELSE ISNULL(md.Model, N'') + N' / ' + ISNULL(md.Item, N'') + ISNULL(N' #' + md.MoldNo, N'') END";
+        static readonly DateTime FarFuture = new DateTime(9999, 12, 31);
+        static string Dt(object v) { return v == null || v is DBNull ? "nay" : ((DateTime)v).ToString("dd/MM/yyyy HH:mm"); }
+
+        static object MoldChanges(Ctx c)
+        {
+            return Sql.Query(
+                "SELECT TOP (5000) i.Id, m.Code AS Machine, CASE WHEN i.MoldId IS NULL THEN N'Tháo khuôn' ELSE N'Lắp khuôn' END AS Action, " +
+                "md.Model, md.Item, md.MoldNo, md.Code AS Mold, md.ProductName, md.Cavity, md.StdCycleSec, i.StartTime, i.EndTime, " +
+                "CAST(DATEDIFF(minute, i.StartTime, ISNULL(i.EndTime, SYSDATETIME())) / 60.0 AS decimal(9,1)) AS Hours, i.Note, i.CreatedBy " +
+                "FROM dbo.vw_MoldInterval i JOIN dbo.Machine m ON m.MachineId = i.MachineId LEFT JOIN dbo.Mold md ON md.MoldId = i.MoldId " +
+                "WHERE (@m IS NULL OR i.MachineId = @m) AND ISNULL(i.EndTime, '99991231') >= @f AND i.StartTime < @t " +
+                "AND (@q = N'' OR md.Code LIKE N'%' + @q + N'%' OR md.Model LIKE N'%' + @q + N'%' OR md.Item LIKE N'%' + @q + N'%' OR md.ProductName LIKE N'%' + @q + N'%') " +
+                "ORDER BY i.StartTime DESC, i.Id DESC",
+                "@m", (object)c.QInt("machine"), "@f", c.QDate("from", new DateTime(2000, 1, 1)), "@t", c.QDate("to", FarFuture), "@q", c.Q("q", "").Trim());
+        }
+
+        /// <summary>
+        /// Khuôn @mold có đang lắp trên máy KHÁC trong khoảng [from, to) không – 1 khuôn không thể lắp trên 2 máy cùng lúc.
+        /// </summary>
+        static void CheckMoldFree(int mold, int machine, DateTime from, DateTime? to, string moldName, string machineCode, string prefix)
+        {
+            var r = Sql.Query(
+                "SELECT TOP (1) m.Code, i.StartTime, i.EndTime FROM dbo.vw_MoldInterval i JOIN dbo.Machine m ON m.MachineId = i.MachineId " +
+                "WHERE i.MoldId = @k AND i.MachineId <> @m AND i.StartTime < @to AND ISNULL(i.EndTime, '99991231') > @f ORDER BY i.StartTime",
+                "@k", mold, "@m", machine, "@f", from, "@to", to ?? FarFuture);
+            if (r.Rows.Count == 0) return;
+            var x = r.Rows[0];
+            string other = Convert.ToString(x[0]);
+            throw new ApiException(409, prefix + "Khuôn " + moldName + (x[2] is DBNull
+                ? " đang lắp trên máy " + other + " (từ " + Dt(x[1]) + "). Ghi \"Tháo khuôn\" trên máy " + other + " trước rồi mới lắp sang máy " + machineCode + "."
+                : " đã lắp trên máy " + other + " từ " + Dt(x[1]) + " đến " + Dt(x[2]) + " – trùng thời gian. Một khuôn không thể lắp trên 2 máy cùng lúc."));
+        }
+
+        /// <summary>Kiểm tra 1 lần lắp (mold có giá trị) hoặc tháo khuôn (mold = null) trên máy tại thời điểm t.</summary>
+        static void CheckMoldChange(int machine, int? mold, DateTime t, out string machineCode, out string moldName)
+        {
+            moldName = null;
+            if (t > DateTime.Now.AddMinutes(10)) throw new ApiException(400, "Thời điểm thay khuôn không được ở tương lai.");
+            object mc = Sql.Scalar("SELECT Code FROM dbo.Machine WHERE MachineId = @m", "@m", machine);
+            if (mc == null || mc is DBNull) throw new ApiException(400, "Máy không tồn tại.");
+            machineCode = Convert.ToString(mc);
+            if (mold.HasValue)
+            {
+                var k = Sql.Query("SELECT " + MoldNameSql + ", md.Active FROM dbo.Mold md WHERE md.MoldId = @k", "@k", mold.Value);
+                if (k.Rows.Count == 0) throw new ApiException(400, "Khuôn không tồn tại.");
+                moldName = Convert.ToString(k.Rows[0][0]);
+                if (!Convert.ToBoolean(k.Rows[0][1])) throw new ApiException(400, "Khuôn " + moldName + " đang ở trạng thái ngừng sử dụng (Danh mục → Khuôn).");
+            }
+            if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.MoldChange WHERE MachineId = @m AND StartTime = @t", "@m", machine, "@t", t)) > 0)
+                throw new ApiException(409, "Máy " + machineCode + " đã có 1 lần lắp/tháo khuôn đúng lúc " + Dt(t) + ". Nhập sai thì xóa dòng đó trước.");
+
+            var prev = Sql.Query("SELECT TOP (1) i.MoldId, i.StartTime, " + MoldNameSql + " FROM dbo.MoldChange i LEFT JOIN dbo.Mold md ON md.MoldId = i.MoldId " +
+                                 "WHERE i.MachineId = @m AND i.StartTime < @t ORDER BY i.StartTime DESC, i.Id DESC", "@m", machine, "@t", t);
+            var next = Sql.Query("SELECT TOP (1) i.MoldId, i.StartTime FROM dbo.MoldChange i WHERE i.MachineId = @m AND i.StartTime > @t ORDER BY i.StartTime, i.Id",
+                                 "@m", machine, "@t", t);
+            object prevMold = prev.Rows.Count > 0 ? prev.Rows[0][0] : DBNull.Value;
+            DateTime? nextStart = next.Rows.Count > 0 ? (DateTime?)next.Rows[0][1] : null;
+
+            if (!mold.HasValue)
+            {
+                if (prevMold is DBNull)
+                    throw new ApiException(409, "Lúc " + Dt(t) + " máy " + machineCode + " không lắp khuôn nào – không có gì để tháo.");
+            }
+            else if (!(prevMold is DBNull) && Convert.ToInt32(prevMold) == mold.Value)
+                throw new ApiException(409, "Khuôn " + moldName + " đã đang lắp trên máy " + machineCode + " từ " + Dt(prev.Rows[0][1]) + ".");
+
+            if (next.Rows.Count > 0)
+            {
+                object nm = next.Rows[0][0];
+                if (!mold.HasValue && nm is DBNull)
+                    throw new ApiException(409, "Lần ghi kế tiếp trên máy " + machineCode + " (" + Dt(nm == null ? null : next.Rows[0][1]) + ") cũng là tháo khuôn – không thể tháo 2 lần liên tiếp.");
+                if (mold.HasValue && !(nm is DBNull) && Convert.ToInt32(nm) == mold.Value)
+                    throw new ApiException(409, "Lần ghi kế tiếp trên máy " + machineCode + " (" + Dt(next.Rows[0][1]) + ") cũng là lắp khuôn " + moldName + " – xóa dòng đó trước nếu cần nhập lại.");
+            }
+            if (mold.HasValue) CheckMoldFree(mold.Value, machine, t, nextStart, moldName, machineCode, "");
+        }
+
+        static object AddMoldChange(Ctx c)
+        {
+            DateTime t;
+            if (!DateTime.TryParse(c.Need("startTime"), CultureInfo.InvariantCulture, DateTimeStyles.None, out t)) throw new ApiException(400, "Thời điểm không hợp lệ.");
+            t = t.AddSeconds(-t.Second);
+            int machine = int.Parse(c.Need("machineId"));
+            bool unmount = c.S("action", "mount") == "unmount";
+            int? mold = unmount ? (int?)null : int.Parse(c.Need("moldId"));
+            string machineCode, moldName;
+            CheckMoldChange(machine, mold, t, out machineCode, out moldName);
+            Sql.Exec("INSERT dbo.MoldChange (MachineId, MoldId, StartTime, Note, CreatedBy) VALUES (@m, @k, @t, @n, @u)",
+                     "@m", machine, "@k", (object)mold, "@t", t, "@n", c.S("note", ""), "@u", c.Session.UserName);
+            c.Audit(unmount ? "Tháo khuôn" : "Thay khuôn", "máy " + machineCode + (unmount ? " tháo khuôn" : " ← khuôn " + moldName) + " từ " + Dt(t));
+            return null;
+        }
+
+        /// <summary>Xóa 1 lần lắp/tháo: lần lắp trước đó trên máy sẽ kéo dài tới lần kế tiếp – không được làm khuôn đó trùng với máy khác.</summary>
+        static object DeleteMoldChange(Ctx c)
+        {
+            long id;
+            if (!long.TryParse(c.Route["id"], out id)) throw new ApiException(400, "Mã không hợp lệ.");
+            var d = Sql.Query("SELECT i.MachineId, i.StartTime, m.Code FROM dbo.MoldChange i JOIN dbo.Machine m ON m.MachineId = i.MachineId WHERE i.Id = @id", "@id", id);
+            if (d.Rows.Count == 0) throw new ApiException(404, "Không tìm thấy dòng cần xóa.");
+            int machine = Convert.ToInt32(d.Rows[0][0]); DateTime t = (DateTime)d.Rows[0][1]; string code = Convert.ToString(d.Rows[0][2]);
+            var prev = Sql.Query("SELECT TOP (1) i.MoldId, i.StartTime, " + MoldNameSql + " FROM dbo.MoldChange i LEFT JOIN dbo.Mold md ON md.MoldId = i.MoldId " +
+                                 "WHERE i.MachineId = @m AND i.Id <> @id AND (i.StartTime < @t OR (i.StartTime = @t AND i.Id < @id)) ORDER BY i.StartTime DESC, i.Id DESC",
+                                 "@m", machine, "@id", id, "@t", t);
+            object nx = Sql.Scalar("SELECT TOP (1) StartTime FROM dbo.MoldChange WHERE MachineId = @m AND Id <> @id AND StartTime > @t ORDER BY StartTime", "@m", machine, "@id", id, "@t", t);
+            if (prev.Rows.Count > 0 && !(prev.Rows[0][0] is DBNull))
+                CheckMoldFree(Convert.ToInt32(prev.Rows[0][0]), machine, t, nx == null || nx is DBNull ? (DateTime?)null : (DateTime)nx,
+                              Convert.ToString(prev.Rows[0][2]), code,
+                              "Không xóa được: nếu xóa, khuôn lắp trên máy " + code + " từ " + Dt(prev.Rows[0][1]) + " sẽ được tính là vẫn lắp tiếp. ");
+            Sql.Exec("DELETE FROM dbo.MoldChange WHERE Id = @id", "@id", id);
+            c.Audit("Xóa thay khuôn", "máy " + code + " lúc " + Dt(t) + " (#" + id + ")");
+            return null;
+        }
+
+        static object AddReject(Ctx c)
+        {
+            DateTime d;
+            if (!DateTime.TryParse(c.Need("shiftDate"), CultureInfo.InvariantCulture, DateTimeStyles.None, out d)) throw new ApiException(400, "Ngày không hợp lệ.");
+            int qty = int.Parse(c.Need("qty"));
+            if (qty <= 0 || qty > 1000000) throw new ApiException(400, "Số lượng lỗi phải lớn hơn 0.");
+            int machine = int.Parse(c.Need("machineId")), shift = int.Parse(c.Need("shiftId"));
+            CheckReject(machine, shift, d.Date, qty);
+            Sql.Exec("INSERT dbo.Reject (MachineId, ShiftDate, ShiftId, Qty, DefectType, Note, EnteredBy) VALUES (@m, @d, @s, @q, @t, @n, @u)",
+                     "@m", machine, "@d", d.Date, "@s", shift, "@q", qty, "@t", c.S("defectType", ""), "@n", c.S("note", ""), "@u", c.Session.UserName);
+            c.Audit("Nhập lỗi", "máy " + machine + " " + d.ToString("dd/MM/yyyy") + " ca " + shift + ": " + qty + " " + c.S("defectType", ""));
+            return null;
+        }
+
+        /// <summary>Số lỗi nhập (cộng các lần đã nhập) không được vượt số sản phẩm máy làm ra trong ca đó; ca chưa bắt đầu thì chưa nhập được.</summary>
+        static void CheckReject(int machine, int shift, DateTime date, int qty)
+        {
+            var s = Sql.Query("SELECT Name, StartTime, EndTime, Active FROM dbo.Shift WHERE ShiftId = @s", "@s", shift);
+            if (s.Rows.Count == 0) throw new ApiException(400, "Ca không tồn tại.");
+            TimeSpan st = (TimeSpan)s.Rows[0][1], en = (TimeSpan)s.Rows[0][2];
+            DateTime a = date + st, b = (en <= st ? date.AddDays(1) : date) + en;
+            if (a > DateTime.Now) throw new ApiException(400, Convert.ToString(s.Rows[0][0]) + " ngày " + date.ToString("dd/MM/yyyy") + " chưa bắt đầu – chưa nhập lỗi được.");
+            long parts = Convert.ToInt64(Sql.Scalar(
+                "SELECT ISNULL(SUM(CAST(s.ShotDelta AS bigint) * ISNULL(md.Cavity, 1)), 0) FROM dbo.Shot s " +
+                "OUTER APPLY (SELECT TOP (1) mc.MoldId FROM dbo.MoldChange mc WHERE mc.MachineId = s.MachineId AND mc.StartTime <= s.Ts ORDER BY mc.StartTime DESC, mc.Id DESC) cm " +
+                "LEFT JOIN dbo.Mold md ON md.MoldId = cm.MoldId WHERE s.MachineId = @m AND s.Ts >= @a AND s.Ts < @b", "@m", machine, "@a", a, "@b", b));
+            long done = Convert.ToInt64(Sql.Scalar("SELECT ISNULL(SUM(CAST(Qty AS bigint)), 0) FROM dbo.Reject WHERE MachineId = @m AND ShiftDate = @d AND ShiftId = @s",
+                                                   "@m", machine, "@d", date, "@s", shift));
+            if (done + qty > parts)
+                throw new ApiException(400, "Tổng số lỗi (" + (done + qty).ToString("N0", Vi) + (done > 0 ? ", gồm " + done.ToString("N0", Vi) + " đã nhập trước" : "") +
+                                            ") vượt số sản phẩm máy làm ra trong ca (" + parts.ToString("N0", Vi) + "). Kiểm tra lại máy, ngày, ca.");
+        }
+        static readonly CultureInfo Vi = new CultureInfo("vi-VN");
+
+        static object DeleteById(Ctx c, string table, string action)
+        {
+            long id;
+            if (!long.TryParse(c.Route["id"], out id)) throw new ApiException(400, "Mã không hợp lệ.");
+            int n = Sql.Exec("DELETE FROM dbo." + table + " WHERE Id = @id", "@id", id);       // tên bảng là hằng trong mã, không lấy từ người dùng
+            if (n == 0) throw new ApiException(404, "Không tìm thấy dòng cần xóa.");
+            c.Audit(action, table + " #" + id);
+            return null;
+        }
+
+        // ================================================================== danh mục
+        class Col { public string Name, Type, Label; public string[] Options; public bool Required; }
+        class Table { public string Name, Title, Key; public bool Identity; public Col[] Cols; public string OrderBy; public string[] Unique; }
+
+        static Col C(string name, string type, string label, bool required = false, params string[] options)
+        {
+            return new Col { Name = name, Type = type, Label = label, Required = required, Options = options };
+        }
+
+        /// <summary>Danh sách bảng và cột được phép sửa – tên bảng/cột trong câu SQL chỉ lấy từ đây.</summary>
+        static readonly Dictionary<string, Table> Tables = new Dictionary<string, Table>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "machine", new Table { Name = "Machine", Title = "Máy", Key = "MachineId", Identity = true, OrderBy = "SortOrder, Code", Unique = new[] { "Code" }, Cols = new[] {
+                C("Code", "text", "Mã máy", true), C("Name", "text", "Tên"), C("Brand", "text", "Hãng", true), C("Model", "text", "Model"), C("Area", "text", "Khu vực"),
+                C("IpAddress", "text", "Địa chỉ IP"), C("Protocol", "select", "Giao thức", true, "Focas", "Euromap63", "ModbusIO", "None"),
+                C("PollIntervalMs", "int", "Chu kỳ đọc (ms)", true), C("Enabled", "bool", "Bật thu thập"), C("SortOrder", "int", "Thứ tự", true),
+                C("ConfigJson", "json", "ConfigJson") } } },
+            { "mold", new Table { Name = "Mold", Title = "Khuôn", Key = "MoldId", Identity = true, OrderBy = "Model, Item, MoldNo, Code", Unique = new[] { "Code" }, Cols = new[] {
+                C("Model", "text", "Model", true), C("Item", "text", "Item", true), C("MoldNo", "text", "Số # khuôn", true),
+                C("Code", "text", "Mã khuôn (trống = tự tạo Model-Item#Số)"), C("ProductName", "text", "Sản phẩm"), C("Cavity", "int", "Số cavity", true),
+                C("StdCycleSec", "num", "Chu kỳ chuẩn (s)", true), C("Active", "bool", "Đang dùng") } } },
+            { "shift", new Table { Name = "Shift", Title = "Ca", Key = "ShiftId", Identity = true, OrderBy = "StartTime", Unique = new[] { "Name" }, Cols = new[] {
+                C("Name", "text", "Tên ca", true), C("StartTime", "time", "Bắt đầu", true), C("EndTime", "time", "Kết thúc", true), C("Active", "bool", "Đang dùng") } } },
+            { "shiftbreak", new Table { Name = "ShiftBreak", Title = "Giờ nghỉ", Key = "Id", Identity = true, OrderBy = "ShiftId, StartTime", Unique = new[] { "ShiftId", "StartTime" }, Cols = new[] {
+                C("ShiftId", "int", "Mã ca (ShiftId)", true), C("Name", "text", "Tên"), C("StartTime", "time", "Bắt đầu", true), C("EndTime", "time", "Kết thúc", true) } } },
+            { "stopreason", new Table { Name = "StopReason", Title = "Lý do dừng", Key = "Code", Identity = false, OrderBy = "Category, Code", Unique = new[] { "Code" }, Cols = new[] {
+                C("Code", "text", "Mã", true), C("Name", "text", "Tên lý do", true), C("Category", "text", "Nhóm"), C("IsPlanned", "bool", "Có kế hoạch (không tính vào OEE)") } } },
+        };
+
+        static Table TableOf(Ctx c)
+        {
+            Table t;
+            if (!Tables.TryGetValue(c.Route["table"], out t)) throw new ApiException(404, "Không có danh mục này.");
+            return t;
+        }
+
+        static object CatalogGet(Ctx c)
+        {
+            var t = TableOf(c);
+            var cols = t.Cols.Select(x => (object)Json.Obj("name", x.Name, "type", x.Type, "label", x.Label, "required", x.Required, "options", x.Options)).ToList();
+            string list = string.Join(", ", new[] { t.Key }.Concat(t.Cols.Where(x => x.Name != t.Key).Select(x => x.Name)));
+            return Json.Obj("title", t.Title, "key", t.Key, "identity", t.Identity, "columns", cols, "unique", t.Unique,
+                            "rows", Sql.Query("SELECT " + list + " FROM dbo." + t.Name + " ORDER BY " + t.OrderBy));
+        }
+
+        static object Convert1(Col col, object v)
+        {
+            string s = v == null ? "" : (v is bool ? ((bool)v ? "true" : "false") : Convert.ToString(v, CultureInfo.InvariantCulture)).Trim();
+            if (col.Type == "bool") return s == "true" || s == "1";
+            if (s == "")
+            {
+                if (col.Required) throw new ApiException(400, "Chưa nhập: " + col.Label);
+                return null;
+            }
+            try
+            {
+                switch (col.Type)
+                {
+                    case "int": return (int)double.Parse(s, CultureInfo.InvariantCulture);
+                    case "num": return double.Parse(s.Replace(',', '.'), CultureInfo.InvariantCulture);
+                    case "time": return TimeSpan.Parse(s, CultureInfo.InvariantCulture);
+                    case "select":
+                        if (!col.Options.Contains(s)) throw new FormatException();
+                        return s;
+                    case "json":
+                        MiniJson.Parse(s);              // kiểm tra cú pháp trước khi lưu
+                        return s;
+                    default: return s;
+                }
+            }
+            catch (ApiException) { throw; }
+            catch (Exception ex) { throw new ApiException(400, col.Label + ": giá trị không hợp lệ" + (col.Type == "json" ? " – " + ex.Message : ".")); }
+        }
+
+        static string Friendly(SqlException ex)
+        {
+            switch (ex.Number)
+            {
+                case 547: return "Không thực hiện được vì dòng này đang được dữ liệu khác sử dụng (hoặc giá trị ngoài phạm vi cho phép).";
+                case 2627: case 2601: return "Mã đã tồn tại – không được trùng.";
+                default: return null;
+            }
+        }
+
+        // ================================================================== kiểm tra logic danh mục
+        /// <summary>Kiểm tra logic từng danh mục (sau khi đã đổi kiểu). key = null khi thêm mới.</summary>
+        static void Validate(Table t, Dictionary<string, object> v, string key)
+        {
+            int? id = string.IsNullOrEmpty(key) || !t.Identity ? (int?)null : int.Parse(key);
+            Func<string, object> g = n => { object o; return v.TryGetValue(n, out o) ? o : null; };
+            switch (t.Name)
+            {
+                case "Machine":
+                {
+                    string ip = Convert.ToString(g("IpAddress") ?? "").Trim(), proto = Convert.ToString(g("Protocol"));
+                    bool en = g("Enabled") is bool && (bool)g("Enabled");
+                    if (ip != "")
+                    {
+                        System.Net.IPAddress a;
+                        var p = ip.Split('.');
+                        if (p.Length != 4 || !System.Net.IPAddress.TryParse(ip, out a)) throw new ApiException(400, "Địa chỉ IP không hợp lệ: " + ip + " (dạng 192.168.10.11).");
+                    }
+                    if (en && (proto == "Focas" || proto == "ModbusIO") && ip == "") throw new ApiException(400, "Máy dùng giao thức " + proto + " phải có địa chỉ IP trước khi bật thu thập.");
+                    if (en && ip != "")
+                    {
+                        object o = Sql.Scalar("SELECT TOP (1) Code FROM dbo.Machine WHERE Enabled = 1 AND LTRIM(RTRIM(IpAddress)) = @ip AND (@id IS NULL OR MachineId <> @id)", "@ip", ip, "@id", (object)id);
+                        if (o != null && !(o is DBNull)) throw new ApiException(409, "IP " + ip + " đang dùng cho máy " + o + " (đang bật thu thập) – 2 máy không thể cùng 1 IP.");
+                    }
+                    if (id.HasValue && !en)
+                    { /* tắt thu thập: cho phép, khuôn vẫn giữ trạng thái lắp */ }
+                    break;
+                }
+                case "Mold":
+                {
+                    bool active = g("Active") is bool && (bool)g("Active");
+                    if (id.HasValue && !active)
+                    {
+                        object o = Sql.Scalar("SELECT TOP (1) m.Code FROM dbo.vw_MoldInterval i JOIN dbo.Machine m ON m.MachineId = i.MachineId " +
+                                              "WHERE i.MoldId = @k AND i.EndTime IS NULL AND i.StartTime <= SYSDATETIME()", "@k", id.Value);
+                        if (o != null && !(o is DBNull)) throw new ApiException(409, "Khuôn đang lắp trên máy " + o + " – ghi \"Tháo khuôn\" (trang Thay khuôn) trước khi ngừng sử dụng.");
+                    }
+                    break;
+                }
+                case "Shift":
+                {
+                    TimeSpan st = (TimeSpan)g("StartTime"), en = (TimeSpan)g("EndTime");
+                    if (st == en) throw new ApiException(400, "Giờ bắt đầu và kết thúc ca không được trùng nhau.");
+                    bool[] me = Mask(st, en);
+                    bool active = g("Active") is bool && (bool)g("Active");
+                    if (active)
+                        foreach (DataRow r in Sql.Query("SELECT Name, StartTime, EndTime FROM dbo.Shift WHERE Active = 1 AND (@id IS NULL OR ShiftId <> @id)", "@id", (object)id).Rows)
+                            if (Overlap(me, Mask((TimeSpan)r[1], (TimeSpan)r[2])))
+                                throw new ApiException(409, "Trùng giờ với " + r[0] + " (" + Hm((TimeSpan)r[1]) + "–" + Hm((TimeSpan)r[2]) + "). Các ca đang dùng không được chồng giờ nhau.");
+                    if (id.HasValue)
+                        foreach (DataRow r in Sql.Query("SELECT ISNULL(Name, N'Giờ nghỉ'), StartTime, EndTime FROM dbo.ShiftBreak WHERE ShiftId = @id", "@id", id.Value).Rows)
+                            if (!Inside(Mask((TimeSpan)r[1], (TimeSpan)r[2]), me))
+                                throw new ApiException(409, r[0] + " (" + Hm((TimeSpan)r[1]) + "–" + Hm((TimeSpan)r[2]) + ") sẽ nằm ngoài giờ ca mới – sửa giờ nghỉ trước.");
+                    break;
+                }
+                case "ShiftBreak":
+                {
+                    int sid = Convert.ToInt32(g("ShiftId"));
+                    TimeSpan st = (TimeSpan)g("StartTime"), en = (TimeSpan)g("EndTime");
+                    if (st == en) throw new ApiException(400, "Giờ bắt đầu và kết thúc giờ nghỉ không được trùng nhau.");
+                    var s = Sql.Query("SELECT Name, StartTime, EndTime FROM dbo.Shift WHERE ShiftId = @s", "@s", sid);
+                    if (s.Rows.Count == 0) throw new ApiException(400, "Không có ca với mã " + sid + " (xem cột ID ở tab Ca).");
+                    bool[] mb = Mask(st, en);
+                    if (!Inside(mb, Mask((TimeSpan)s.Rows[0][1], (TimeSpan)s.Rows[0][2])))
+                        throw new ApiException(400, "Giờ nghỉ phải nằm trong giờ của " + s.Rows[0][0] + " (" + Hm((TimeSpan)s.Rows[0][1]) + "–" + Hm((TimeSpan)s.Rows[0][2]) + ").");
+                    foreach (DataRow r in Sql.Query("SELECT ISNULL(Name, N'giờ nghỉ khác'), StartTime, EndTime FROM dbo.ShiftBreak WHERE ShiftId = @s AND (@id IS NULL OR Id <> @id)", "@s", sid, "@id", (object)id).Rows)
+                        if (Overlap(mb, Mask((TimeSpan)r[1], (TimeSpan)r[2])))
+                            throw new ApiException(409, "Trùng với " + r[0] + " (" + Hm((TimeSpan)r[1]) + "–" + Hm((TimeSpan)r[2]) + ") của cùng ca.");
+                    break;
+                }
+            }
+        }
+        static string Hm(TimeSpan t) { return t.Hours.ToString("00") + ":" + t.Minutes.ToString("00"); }
+        /// <summary>Các phút trong ngày [st, en) thuộc khoảng (qua nửa đêm nếu en &lt;= st).</summary>
+        static bool[] Mask(TimeSpan st, TimeSpan en)
+        {
+            var m = new bool[1440];
+            int a = (int)st.TotalMinutes % 1440, b = (int)en.TotalMinutes % 1440;
+            for (int i = a; i != b; i = (i + 1) % 1440) m[i] = true;
+            return m;
+        }
+        static bool Overlap(bool[] x, bool[] y) { for (int i = 0; i < 1440; i++) if (x[i] && y[i]) return true; return false; }
+        static bool Inside(bool[] x, bool[] y) { for (int i = 0; i < 1440; i++) if (x[i] && !y[i]) return false; return true; }
+
+        /// <summary>
+        /// Khuôn quản lý theo Model + Item + Số #: cùng Model + Item = cùng mặt hàng, số # phân biệt khuôn.
+        /// Mã khuôn để trống thì tự tạo "Model-Item#Số"; không cho trùng bộ (Model, Item, Số #).
+        /// </summary>
+        static void PrepareMold(Dictionary<string, object> vals, string key)
+        {
+            Func<string, string> get = n => { object v; return vals.TryGetValue(n, out v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture).Trim() : ""; };
+            string model = get("Model"), item = get("Item"), no = get("MoldNo").TrimStart('#').Trim();
+            vals["MoldNo"] = no;
+            if (model == "" || item == "" || no == "") return;                 // Convert1 báo thiếu
+            if (get("Code") == "") vals["Code"] = model + "-" + item + "#" + no;
+            if (get("Code").Length > 100) throw new ApiException(400, "Mã khuôn tối đa 100 ký tự.");
+            object dup = Sql.Scalar("SELECT TOP (1) Code FROM dbo.Mold WHERE UPPER(LTRIM(RTRIM(Model))) = UPPER(@a) AND UPPER(LTRIM(RTRIM(Item))) = UPPER(@b) " +
+                                    "AND UPPER(LTRIM(RTRIM(MoldNo))) = UPPER(@c) AND (@k IS NULL OR MoldId <> @k)",
+                                    "@a", model, "@b", item, "@c", no, "@k", string.IsNullOrEmpty(key) ? null : (object)int.Parse(key));
+            if (dup != null && !(dup is DBNull))
+                throw new DupException("Đã có khuôn " + model + " / " + item + " #" + no + " (mã " + dup + ").");
+        }
+
+        class DupException : ApiException { public DupException(string m) : base(409, m) { } }
+
+        /// <summary>
+        /// Thêm nhiều dòng (từ file Excel/CSV hoặc dán từ Excel). Chỉ THÊM MỚI:
+        /// dòng trùng mã với dòng đã có (hoặc trùng dòng trước đó trong file) bị bỏ qua – không thêm, không sửa.
+        /// Mỗi dòng xử lý riêng; dòng lỗi không làm hỏng các dòng khác.
+        /// </summary>
+        static object CatalogImport(Ctx c)
+        {
+            var t = TableOf(c);
+            object rowsObj;
+            var rows = c.Body.TryGetValue("rows", out rowsObj) ? rowsObj as List<object> : null;
+            if (rows == null || rows.Count == 0) throw new ApiException(400, "Không có dòng dữ liệu nào.");
+            if (rows.Count > 2000) throw new ApiException(400, "Tối đa 2.000 dòng mỗi lần.");
+            var cols = t.Cols.Where(x => !(t.Identity && x.Name == t.Key)).ToList();
+            var added = new List<object>(); var skipped = new List<object>(); var errors = new List<object>();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var src = rows[i] as Dictionary<string, object>;
+                int line = i + 1;
+                object lineObj; if (src != null && src.TryGetValue("__line", out lineObj)) int.TryParse(Convert.ToString(lineObj), out line);
+                string label = "";
+                try
+                {
+                    if (src == null) throw new ApiException(400, "Dòng không hợp lệ.");
+                    label = string.Join(" / ", (t.Unique ?? new[] { cols[0].Name }).Select(u => { object o; return src.TryGetValue(u, out o) && o != null ? Convert.ToString(o, CultureInfo.InvariantCulture) : ""; }));
+                    if (t.Name == "Mold" && label.Trim() == "") { object mo, it, no; src.TryGetValue("Model", out mo); src.TryGetValue("Item", out it); src.TryGetValue("MoldNo", out no); label = mo + " / " + it + " #" + no; }
+                    var vals = new Dictionary<string, object>(src, StringComparer.OrdinalIgnoreCase);
+                    if (t.Name == "Mold") PrepareMold(vals, null);
+                    var args = new List<object>(); var conv = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var col in cols)
+                    {
+                        object v; vals.TryGetValue(col.Name, out v);
+                        object cv = Convert1(col, v);
+                        conv[col.Name] = cv; args.Add("@" + col.Name); args.Add(cv);
+                    }
+                    label = string.Join(" / ", (t.Unique ?? new[] { cols[0].Name }).Select(u => Convert.ToString(conv.ContainsKey(u) ? conv[u] : "", CultureInfo.InvariantCulture)));
+                    bool dupFound = false;
+                    if (t.Unique != null && t.Unique.All(u => conv.ContainsKey(u) && conv[u] != null))
+                    {
+                        var ua = new List<object>();
+                        for (int k = 0; k < t.Unique.Length; k++) { ua.Add("@u" + k); ua.Add(conv[t.Unique[k]]); }
+                        object n = Sql.Scalar("SELECT COUNT(*) FROM dbo." + t.Name + " WHERE " +
+                                              string.Join(" AND ", t.Unique.Select((u, k) => u + " = @u" + k)), ua.ToArray());
+                        if (Convert.ToInt32(n) > 0) throw new DupException("Đã có " + label + " – bỏ qua.");
+                    }
+                    if (!dupFound) Validate(t, conv, null);
+                    try
+                    {
+                        Sql.Exec("INSERT dbo." + t.Name + " (" + string.Join(", ", cols.Select(x => x.Name)) + ") VALUES (" + string.Join(", ", cols.Select(x => "@" + x.Name)) + ")", args.ToArray());
+                    }
+                    catch (SqlException ex)
+                    {
+                        if (ex.Number == 2627 || ex.Number == 2601) throw new DupException("Trùng mã đã có – bỏ qua.");
+                        string f = Friendly(ex);
+                        throw new ApiException(400, f ?? ex.Message);
+                    }
+                    added.Add(Json.Obj("line", line, "label", label));
+                }
+                catch (DupException ex) { skipped.Add(Json.Obj("line", line, "label", label, "message", ex.Message)); }
+                catch (ApiException ex) { errors.Add(Json.Obj("line", line, "label", label, "message", ex.Message)); }
+                catch (Exception ex) { errors.Add(Json.Obj("line", line, "label", label, "message", ex.Message)); }
+            }
+            c.Audit("Nhập danh mục từ file", t.Title + ": thêm " + added.Count + ", bỏ qua trùng " + skipped.Count + ", lỗi " + errors.Count);
+            return Json.Obj("added", added, "skipped", skipped, "errors", errors);
+        }
+
+        static object CatalogSave(Ctx c)
+        {
+            var t = TableOf(c);
+            object valsObj;
+            var vals = c.Body.TryGetValue("values", out valsObj) ? valsObj as Dictionary<string, object> : null;
+            if (vals == null) throw new ApiException(400, "Thiếu dữ liệu.");
+            string key = c.S("key");                   // null/"" = thêm mới
+            bool isNew = string.IsNullOrEmpty(key);
+
+            if (t.Name == "Mold") PrepareMold(vals, key);
+            var cols = t.Cols.Where(x => t.Identity || isNew || x.Name != t.Key).ToList();     // không đổi mã của dòng đã có
+            var args = new List<object>(); var conv = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            foreach (var col in cols)
+            {
+                object v; vals.TryGetValue(col.Name, out v);
+                object cv = Convert1(col, v);
+                conv[col.Name] = cv; args.Add("@" + col.Name); args.Add(cv);
+            }
+            Validate(t, conv, isNew ? null : key);
+            try
+            {
+                if (isNew)
+                    Sql.Exec("INSERT dbo." + t.Name + " (" + string.Join(", ", cols.Select(x => x.Name)) + ") VALUES (" + string.Join(", ", cols.Select(x => "@" + x.Name)) + ")", args.ToArray());
+                else
+                {
+                    args.Add("@__key"); args.Add(t.Identity ? (object)int.Parse(key) : key);
+                    int n = Sql.Exec("UPDATE dbo." + t.Name + " SET " + string.Join(", ", cols.Select(x => x.Name + " = @" + x.Name)) + " WHERE " + t.Key + " = @__key", args.ToArray());
+                    if (n == 0) throw new ApiException(404, "Không tìm thấy dòng cần sửa.");
+                }
+            }
+            catch (SqlException ex)
+            {
+                string f = Friendly(ex);
+                if (f != null) throw new ApiException(409, f);
+                throw;
+            }
+            object label; vals.TryGetValue(t.Cols[0].Name, out label);
+            c.Audit("Sửa danh mục", t.Title + (isNew ? " + " : " ~ ") + Convert.ToString(label));
+            return null;
+        }
+
+        static object CatalogDelete(Ctx c)
+        {
+            var t = TableOf(c);
+            string key = c.Route["key"];
+            try
+            {
+                int n = Sql.Exec("DELETE FROM dbo." + t.Name + " WHERE " + t.Key + " = @k", "@k", t.Identity ? (object)int.Parse(key) : key);
+                if (n == 0) throw new ApiException(404, "Không tìm thấy dòng cần xóa.");
+            }
+            catch (SqlException ex)
+            {
+                string f = Friendly(ex);
+                if (f != null) throw new ApiException(409, f + (t.Name == "Machine" ? " Muốn ngừng một máy, hãy bỏ dấu 'Bật thu thập'." : ""));
+                throw;
+            }
+            c.Audit("Sửa danh mục", t.Title + " − " + key);
+            return null;
+        }
+
+        // ================================================================== người dùng
+        static object SaveUser(Ctx c)
+        {
+            Role role;
+            if (!Enum.TryParse(c.Need("role"), true, out role)) throw new ApiException(400, "Vai trò không hợp lệ.");
+            string pass = c.S("password", ""), full = c.S("fullName", "");
+            bool active = c.S("active", "true") == "true";
+            string idText = c.S("userId");
+
+            if (string.IsNullOrEmpty(idText))
+            {
+                string user = c.Need("userName");
+                string err = Passwords.CheckStrength(pass);
+                if (err != null) throw new ApiException(400, err);
+                if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.AppUser WHERE UserName = @u", "@u", user)) > 0) throw new ApiException(409, "Tên đăng nhập đã tồn tại.");
+                Passwords.Create(user, full, role, pass, true);
+                c.Audit("Tạo người dùng", user + " (" + role + ")");
+                return null;
+            }
+
+            int id = int.Parse(idText);
+            if (id == c.Session.UserId && (role != Role.Admin || !active)) throw new ApiException(400, "Không thể tự hạ quyền hoặc khóa chính tài khoản đang đăng nhập.");
+            if (pass != "")
+            {
+                string err = Passwords.CheckStrength(pass);
+                if (err != null) throw new ApiException(400, err);
+            }
+            int n = Sql.Exec("UPDATE dbo.AppUser SET FullName = @f, Role = @r, Active = @a WHERE UserId = @id", "@f", full, "@r", role.ToString(), "@a", active, "@id", id);
+            if (n == 0) throw new ApiException(404, "Không tìm thấy người dùng.");
+            if (pass != "") Passwords.Set(id, pass, true);
+            if (id != c.Session.UserId && (!active || pass != "")) Sessions.RemoveUser(id);       // buộc đăng nhập lại
+            c.Audit("Sửa người dùng", "#" + id + " → " + role + (active ? "" : ", khóa") + (pass != "" ? ", đặt lại mật khẩu" : ""));
+            return null;
+        }
+    }
+}

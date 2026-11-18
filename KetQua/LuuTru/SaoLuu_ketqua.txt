@@ -1,0 +1,25 @@
+﻿CÀI SAO LƯU – 2026-11-17 17:09:07
+1. Nơi lưu dữ liệu MES:
+TenFile Loai DuongDan MB
+------- ---- -------- --
+MES ROWS C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS01\MSSQL\DATA\MES.mdf 8.0
+MES_log LOG C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS01\MSSQL\DATA\MES_log.ldf 8.0
+2. Cho tác vụ sao lưu (chạy bằng tài khoản SYSTEM) quyền sao lưu + dọn dữ liệu cũ của database MES:
+Changed database context to 'MES'.
+ 
+-
+OK: SYSTEM la db_owner cua MES (chi database MES)
+3. Thư mục E:\MES_Backup + quyền ghi cho dịch vụ SQL Server 2025:
+processed file: E:\MES_Backup Successfully processed 1 files; Failed processing 0 files
+4. Đặt lịch 02:00 mỗi đêm:
+SUCCESS: The scheduled task "InjectionMES Backup" has successfully been created.
+5. Chạy thử ngay...
+   Kết quả tác vụ: 0 (0 = thành công), chạy lúc 11/17/2026 17:09:09, lần tới 11/18/2026 02:00:00
+   File sao lưu: E:\MES_Backup\MES_20261117_1709.bak (7.9 MB)
+   Kiểm tra file đọc lại được: The backup set on file 1 is valid.
+
+Lịch sử sao lưu (5 lần gần nhất):
+Msg 156, Level 15, State 1, Server EHS-PC-001\SQLEXPRESS01, Line 1
+Incorrect syntax near the keyword 'File'.
+
+Đã lưu: C:\InjectionMES\SaoLuu_ketqua.txt

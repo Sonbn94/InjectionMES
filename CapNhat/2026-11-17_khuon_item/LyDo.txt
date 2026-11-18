@@ -1,0 +1,6 @@
+﻿2026-11-17 – Khuôn quản lý theo Model / Item / Số # + Shot item trên Tổng quan xưởng
+Lý do: anh Sơn yêu cầu thêm số shot tính từ khi thay khuôn sang item khác, đặt cạnh Shot ca; khuôn quản lý theo Model, Item, số #.
+- Database\08_MoldItem.sql: bảng Mold thêm Model, Item, MoldNo, ItemKey; Code dài 100; index IX_Shot_Machine_Ts; vw_MachineOverview thêm MoldModel, MoldItem, MoldNo, MoldStart, ItemStart, ItemShots.
+- Web\MesWeb.exe: API tổng quan/thay khuôn/danh mục khuôn (tự tạo mã, chống trùng Model+Item+Số #) + gồm sửa lỗi Chu kỳ shot.
+- Web\wwwroot\app.js, app.css: ô Shot item cạnh Shot ca; dòng khuôn hiện Model / Item #Số; trang Thay khuôn thêm cột.
+Đổi khuôn khác số # của cùng Model + Item: KHÔNG đếm lại. Đổi sang Model/Item khác: đếm lại từ 0.

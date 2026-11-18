@@ -1,0 +1,333 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using InjectionCollector.Core;
+using InjectionCollector.Drivers;
+
+namespace InjectionCollector
+{
+    /// <summary>
+    /// Một luồng riêng cho một máy: kết nối, đọc định kỳ, phát hiện shot, xác định trạng thái, đẩy dữ liệu vào Db.
+    ///
+    /// Quy tắc trạng thái:
+    ///   Mất kết nối : không đọc được máy
+    ///   Lỗi         : máy báo alarm / emergency (hoặc tín hiệu lỗi)
+    ///   Dừng        : có kết nối, không lỗi, nhưng chế độ tay hoặc không ra shot trong "cửa sổ chạy"
+    ///   Chạy        : có shot mới trong cửa sổ chạy = max(2 × chu kỳ chuẩn, 30 s) (120 s nếu chưa khai báo khuôn)
+    /// </summary>
+    public class MachineRunner
+    {
+        const int MaxShotJump = 500;               // bộ đếm nhảy quá số này => coi là đặt lại, không tính shot
+        const int LiveWriteEverySec = 5;
+        const int ParamCurrentEverySec = 30;
+
+        public readonly MachineInfo Info;
+        readonly Db _db;
+        Thread _thread;
+        volatile bool _stop;
+
+        IMachineDriver _driver;
+        long? _lastCounter;
+        DateTime? _lastShot;
+        MachineStatus _status = MachineStatus.Offline;
+        DateTime _since = DateTime.Now;
+        bool _statusKnown;
+        double? _stdCycle;
+        DateTime _stdLoaded = DateTime.MinValue;
+        DateTime _lastLive = DateTime.MinValue;
+        string _lastError, _alarmText, _paramsJson;
+        double? _lastCycle;
+
+        // thông số cài đặt, mẫu định kỳ, cảnh báo
+        Dictionary<string, double> _setLast = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, double> _setPending = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, AlarmItem> _activeAlarms = new Dictionary<string, AlarmItem>();
+        DateTime _lastParamCurrent = DateTime.MinValue, _lastSample = DateTime.MinValue;
+        int _sampleSec = 60;
+
+        public MachineRunner(MachineInfo info, Db db) { Info = info; _db = db; }
+
+        public void Start()
+        {
+            _stop = false;
+            _thread = new Thread(Loop) { IsBackground = true, Name = "M-" + Info.Code };
+            _thread.Start();
+        }
+
+        public void RequestStop() { _stop = true; }
+        public void Join(int ms) { if (_thread != null) _thread.Join(ms); }
+
+        IMachineDriver CreateDriver()
+        {
+            switch ((Info.Protocol ?? "").ToLowerInvariant())
+            {
+                case "focas": return new FocasDriver(Info.IpAddress, Info.ConfigJson);
+                case "euromap63": return new Em63Driver(Info.ConfigJson);
+                case "modbusio": return new ModbusIoDriver(Info.IpAddress, Info.ConfigJson);
+                default: throw new NotSupportedException("Giao thức không hỗ trợ: " + Info.Protocol);
+            }
+        }
+
+        void Sleep(int ms)
+        {
+            DateTime until = DateTime.Now.AddMilliseconds(ms);
+            while (!_stop && DateTime.Now < until) Thread.Sleep(Math.Min(200, Math.Max(1, (int)(until - DateTime.Now).TotalMilliseconds)));
+        }
+
+        void Loop()
+        {
+            Log.Info(Info.Code + ": bắt đầu (" + Info.Protocol + " " + Info.IpAddress + ")");
+            try
+            {
+                long? c; DateTime? ls; byte? st; DateTime? since, lastUpdate;
+                _db.LoadLive(Info.MachineId, out c, out ls, out st, out since, out lastUpdate);
+                _lastCounter = c; _lastShot = ls;
+                if (st.HasValue) { _status = (MachineStatus)st.Value; _since = since ?? DateTime.Now; _statusKnown = true; }
+                // Dịch vụ đã dừng một lúc (tắt server, cập nhật...): khoảng đó không biết máy làm gì,
+                // ghi là "Mất kết nối" từ lần cập nhật cuối để không bị tính nhầm là Chạy khi tính OEE.
+                if (_statusKnown && _status != MachineStatus.Offline && lastUpdate.HasValue
+                    && (DateTime.Now - lastUpdate.Value).TotalSeconds > 120)
+                {
+                    _status = MachineStatus.Offline; _since = lastUpdate.Value;
+                    _db.EnqueueStatus(Info.MachineId, _since, MachineStatus.Offline, null);
+                    Log.Info(Info.Code + ": dịch vụ không chạy từ " + _since.ToString("dd/MM HH:mm:ss") + " – ghi khoảng này là Mất kết nối");
+                }
+            }
+            catch (Exception ex) { Log.Warn(Info.Code + ": không đọc được MachineLive – " + ex.Message, Info.MachineId); }
+            try { _setLast = _db.LoadSetpoints(Info.MachineId); } catch { }
+            _db.EnqueueAlarmEnd(Info.MachineId, DateTime.Now, null, null);      // đóng cảnh báo còn mở từ lần chạy trước
+            try
+            {
+                var cfg = MiniJson.Parse(string.IsNullOrWhiteSpace(Info.ConfigJson) ? "{}" : Info.ConfigJson) as Dictionary<string, object>;
+                _sampleSec = (int)MiniJson.Num(cfg, "SampleIntervalSec", 60);
+            }
+            catch { }
+
+            try { _driver = CreateDriver(); }
+            catch (Exception ex)
+            {
+                Log.Error(Info.Code + ": cấu hình sai – " + ex.Message, Info.MachineId);
+                SetStatus(MachineStatus.Offline, null, "Cấu hình sai: " + ex.Message);
+                return;
+            }
+
+            int failCount = 0;
+            while (!_stop)
+            {
+                if (!_driver.IsConnected)
+                {
+                    try
+                    {
+                        _driver.Connect();
+                        Log.Info(Info.Code + ": đã kết nối");
+                        _lastError = null;
+                        failCount = 0;
+                    }
+                    catch (DllNotFoundException)
+                    {
+                        Error("Thiếu Fwlib32.dll / fwlibe1.dll cạnh InjectionCollector.exe");
+                        Sleep(60000); continue;
+                    }
+                    catch (Exception ex)
+                    {
+                        Error("Kết nối thất bại: " + ex.Message);
+                        Sleep(Math.Min(60000, 10000 * Math.Min(++failCount, 6)));
+                        continue;
+                    }
+                }
+
+                try
+                {
+                    Process(_driver.Read());
+                }
+                catch (Exception ex)
+                {
+                    Error("Lỗi đọc: " + ex.Message);
+                    try { _driver.Disconnect(); } catch { }
+                    Sleep(5000);
+                    continue;
+                }
+                Sleep(Math.Max(200, Info.PollIntervalMs));
+            }
+
+            try { _driver.Dispose(); } catch { }
+            Log.Info(Info.Code + ": dừng");
+        }
+
+        void Error(string msg)
+        {
+            if (msg != _lastError) Log.Warn(Info.Code + ": " + msg, Info.MachineId);
+            _lastError = msg;
+            if (_activeAlarms.Count > 0)
+            {
+                _db.EnqueueAlarmEnd(Info.MachineId, DateTime.Now, null, null);
+                _activeAlarms.Clear();
+            }
+            SetStatus(MachineStatus.Offline, null, msg);
+        }
+
+        void Process(Reading r)
+        {
+            DateTime now = DateTime.Now;
+            bool wroteShot = false;
+
+            // ---- bộ đếm shot
+            long? counter = r.ShotCounter;
+            if (r.ExtraShots > 0) counter = (_lastCounter ?? 0) + r.ExtraShots;
+            else if (!counter.HasValue) counter = _lastCounter;
+
+            if (counter.HasValue)
+            {
+                int shots = 0;
+                if (_lastCounter.HasValue)
+                {
+                    long d = counter.Value - _lastCounter.Value;
+                    if (d > 0 && d <= MaxShotJump) shots = (int)d;
+                    else if (d < 0 && counter.Value > 0 && counter.Value <= 5) shots = (int)counter.Value;   // máy vừa đặt lại bộ đếm
+                    else if (d != 0) Log.Warn(Info.Code + ": bộ đếm shot đổi từ " + _lastCounter + " thành " + counter + " – lấy làm mốc mới", Info.MachineId);
+                }
+                _lastCounter = counter;
+
+                if (shots > 0)
+                {
+                    double? cycle = r.CycleTimeSec;
+                    if (!cycle.HasValue && shots == 1 && _lastShot.HasValue)
+                    {
+                        double s = (now - _lastShot.Value).TotalSeconds;
+                        if (s > 0 && s < 3600) cycle = Math.Round(s, 2);
+                    }
+                    _lastCycle = cycle ?? _lastCycle;
+                    var perShot = r.Values.Where(kv => !IsSet(r, kv.Key) && !IsMon(r, kv.Key)).ToList();
+                    _paramsJson = perShot.Count > 0 ? JsonOut.Object(perShot) : null;
+                    _db.EnqueueShot(Info.MachineId, now, counter, shots, cycle, _paramsJson);
+                    _lastShot = now;
+                    wroteShot = true;
+                }
+            }
+
+            // ---- chu kỳ chuẩn của khuôn hiện tại (làm mới mỗi phút)
+            if ((now - _stdLoaded).TotalSeconds > 60)
+            {
+                try { _stdCycle = _db.LoadStdCycle(Info.MachineId); } catch { }
+                _stdLoaded = now;
+            }
+            double window = _stdCycle.HasValue ? Math.Max(2 * _stdCycle.Value, 30) : 120;
+
+            // ---- trạng thái
+            MachineStatus st;
+            if (r.Alarm == true) st = MachineStatus.Alarm;
+            else if (r.AutoMode == false) st = MachineStatus.Idle;
+            else if (_lastShot.HasValue && (now - _lastShot.Value).TotalSeconds <= window) st = MachineStatus.Running;
+            else st = MachineStatus.Idle;
+
+            _lastError = null;
+            bool changed = SetStatus(st, r.Alarm == true ? r.AlarmText : null, null);
+
+            if (!changed && (wroteShot || (now - _lastLive).TotalSeconds >= LiveWriteEverySec))
+                WriteLive();
+
+            TrackSetpoints(r, now);
+            TrackAlarms(r, now);
+
+            if (r.Values.Count > 0)
+            {
+                // giá trị hiện tại của MỌI thông số
+                if ((now - _lastParamCurrent).TotalSeconds >= ParamCurrentEverySec)
+                {
+                    _lastParamCurrent = now;
+                    var kinds = r.Values.Keys.Where(k => IsSet(r, k) || IsMon(r, k))
+                                 .Select(k => new KeyValuePair<string, string>(k, IsSet(r, k) ? "Setpoint" : "Monitor"));
+                    _db.EnqueueParamCurrent(Info.MachineId, JsonOut.Object(r.Values), JsonOut.StringMap(kinds));
+                }
+                // mẫu định kỳ theo thời gian (không phụ thuộc shot)
+                if (_sampleSec > 0 && (now - _lastSample).TotalSeconds >= _sampleSec)
+                {
+                    _lastSample = now;
+                    var vals = r.Values.Where(kv => !IsSet(r, kv.Key)).ToList();
+                    if (vals.Count > 0) _db.EnqueueSample(Info.MachineId, now, JsonOut.Object(vals));
+                }
+            }
+        }
+
+        static bool IsSet(Reading r, string name) { return r.Setpoints != null && r.Setpoints.Contains(name); }
+        static bool IsMon(Reading r, string name) { return r.Monitors != null && r.Monitors.Contains(name); }
+
+        /// <summary>
+        /// Ghi lịch sử thay đổi thông số cài đặt. Giá trị mới phải xuất hiện ở 2 lần đọc liên tiếp
+        /// mới được ghi nhận (tránh nhiễu khi đọc đúng lúc máy đang cập nhật).
+        /// </summary>
+        void TrackSetpoints(Reading r, DateTime now)
+        {
+            if (r.Setpoints == null || r.Setpoints.Count == 0 || !r.SlowRefreshed) return;
+            foreach (var name in r.Setpoints)
+            {
+                double v;
+                if (!r.Values.TryGetValue(name, out v) || double.IsNaN(v)) continue;
+                double old;
+                if (!_setLast.TryGetValue(name, out old))
+                {
+                    _setLast[name] = v;                     // lần đầu thấy thông số này: lấy làm mốc
+                    _lastParamCurrent = DateTime.MinValue;
+                    continue;
+                }
+                if (Math.Abs(v - old) <= 1e-9) { _setPending.Remove(name); continue; }
+                double pend;
+                if (_setPending.TryGetValue(name, out pend) && Math.Abs(pend - v) <= 1e-9)
+                {
+                    _db.EnqueueParamChange(Info.MachineId, now, name, old, v);
+                    _setLast[name] = v;
+                    _setPending.Remove(name);
+                    _lastParamCurrent = DateTime.MinValue;  // cập nhật ngay bảng giá trị hiện tại
+                }
+                else _setPending[name] = v;
+            }
+        }
+
+        /// <summary>Ghi từng cảnh báo: lúc xuất hiện và lúc hết.</summary>
+        void TrackAlarms(Reading r, DateTime now)
+        {
+            List<AlarmItem> cur = r.Alarms;
+            if (cur == null)
+            {
+                cur = new List<AlarmItem>();
+                if (r.Alarm == true) cur.Add(new AlarmItem { Message = string.IsNullOrEmpty(r.AlarmText) ? "ALARM" : r.AlarmText });
+            }
+            var keys = new HashSet<string>(cur.Select(a => a.Key));
+            foreach (var k in _activeAlarms.Keys.Where(k => !keys.Contains(k)).ToList())
+            {
+                var a = _activeAlarms[k];
+                _db.EnqueueAlarmEnd(Info.MachineId, now, a.No, a.Message ?? "");
+                _activeAlarms.Remove(k);
+            }
+            foreach (var a in cur)
+            {
+                if (_activeAlarms.ContainsKey(a.Key)) continue;
+                _activeAlarms[a.Key] = a;
+                _db.EnqueueAlarmStart(Info.MachineId, now, a.No, a.Message);
+            }
+        }
+
+        /// <returns>true nếu trạng thái thay đổi (đã ghi live).</returns>
+        bool SetStatus(MachineStatus st, string alarmText, string error)
+        {
+            bool changed = !_statusKnown || st != _status;
+            if (changed)
+            {
+                _status = st; _since = DateTime.Now; _statusKnown = true;
+                _db.EnqueueStatus(Info.MachineId, _since, st, alarmText);
+            }
+            _alarmText = alarmText;
+            if (changed || (DateTime.Now - _lastLive).TotalSeconds >= LiveWriteEverySec)
+                WriteLive(error);
+            return changed;
+        }
+
+        void WriteLive(string error = null)
+        {
+            _lastLive = DateTime.Now;
+            _db.EnqueueLive(Info.MachineId, _status, _since, _lastCounter, _lastShot, _lastCycle, _alarmText,
+                            error ?? _lastError, _paramsJson);
+        }
+    }
+}

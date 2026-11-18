@@ -1,0 +1,5 @@
+﻿2026-11-17 (c) – Tháo khuôn; kiểm tra lắp trùng khuôn; tìm lịch sử thay khuôn theo máy; kiểm tra logic các mục nhập liệu khác
+Lý do: anh Sơn yêu cầu thêm chức năng tháo khuôn (không lắp khuôn mới); không cho 1 khuôn lắp trên 2 máy cùng lúc; kiểm tra logic tương tự ở các mục khác; tìm lịch sử thay khuôn theo máy.
+- Database\09_MoldMount.sql: MoldChange.MoldId cho phép trống (= tháo khuôn); view vw_MoldInterval (từ lúc – đến lúc); Shot item đếm lại khi tháo khuôn; in danh sách khuôn đang bị lắp trùng trong dữ liệu cũ.
+- Web: trang Thay khuôn (Lắp / Tháo, hiện khuôn đang lắp, lọc lịch sử theo máy / khuôn / ngày); kiểm tra lắp, tháo, xóa; kiểm tra Danh mục (IP máy, ca, giờ nghỉ, ngừng dùng khuôn) và Sản phẩm lỗi.
+- Collector\InjectionCollector.exe: chu kỳ chuẩn = không có khi máy đã tháo khuôn (trước đây lấy nhầm khuôn cũ).

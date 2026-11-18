@@ -1,0 +1,73 @@
+﻿DỌN DẸP C:\InjectionMES (bản 2) – 2026-11-18 13:06:56
+SẼ XÓA:
+           36 KB  CapNhat\2026-11-18b_so_do_bo_khuon\Grafana
+          228 KB  CapNhat\2026-11-18e_dieu_kien_duc\Web
+          277 KB  CapNhat\2026-11-18_app_dien_thoai\Web
+           43 KB  CapNhat\2026-11-18_so_do_khuon\Grafana
+           29 KB  Backup\2026-11-18_so_do_khuon_20261118_092329
+          195 KB  Backup\2026-11-18_app_dien_thoai_20261118_082736
+          175 KB  Backup\2026-11-17d_man_hinh_fanuc_20261117_225104
+   Tổng: 1.0 MB
+SẼ CHUYỂN:
+   Web\MesWeb.exe.config.bak_20261118_083129  →  Backup\CauHinh_Web\
+   Web\MesWeb.exe.config.bak_20261118_083514  →  Backup\CauHinh_Web\
+   Web\MesWeb.exe.config.bak_20261118_091036  →  Backup\CauHinh_Web\
+   KetQua\Cong80_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\Grafana_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\Https_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\KiemTraHttps_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\KiemTra_MoiTruong.txt  →  KetQua\LuuTru\
+   KetQua\KiemTra_Server_DB.txt  →  KetQua\LuuTru\
+   KetQua\LamSach_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\NghiVan_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\Port_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\QuetHeThong_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\SaoLuu_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\SoDoXuong_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\SuaSQL_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\ToiUu2_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\QuetHeThong  →  KetQua\LuuTru\
+   Data\DanhSachKhuon_DaNap.csv  →  Data\LuuTru\
+   Data\TongHop_Khuon_DienCavityCycle.xlsx  →  Data\LuuTru\
+SẼ ĐỒNG BỘ bin\Release = bản đang chạy (Web: MesWeb.exe, MesWeb.exe.config, wwwroot\ ; Collector: exe, config, *.dll)
+GIỮ BACKUP:
+   Backup\2026-11-17c_thao_khuon_20261117_223201
+   Backup\2026-11-18e_dieu_kien_duc_20261118_103259
+   Backup\2026-11-18b_so_do_bo_khuon_20261118_093307
+GIỮ NGUYÊN: MatKhau.txt, README.md, LICH_SU_CAP_NHAT.md, CAP_NHAT.bat, Web\ + Collector\ đang chạy, Database\, Scripts\, CongCu\, src\, Grafana\, Data\ (trừ 2 file trên), ToiUu2_KhoiPhuc.ps1, InjectionMES-CA.cer.
+   - đã xóa CapNhat\2026-11-18b_so_do_bo_khuon\Grafana
+   - đã xóa CapNhat\2026-11-18e_dieu_kien_duc\Web
+   - đã xóa CapNhat\2026-11-18_app_dien_thoai\Web
+   - đã xóa CapNhat\2026-11-18_so_do_khuon\Grafana
+   - đã xóa Backup\2026-11-18_so_do_khuon_20261118_092329
+   - đã xóa Backup\2026-11-18_app_dien_thoai_20261118_082736
+   - đã xóa Backup\2026-11-17d_man_hinh_fanuc_20261117_225104
+   > Web\MesWeb.exe.config.bak_20261118_083129 → Backup\CauHinh_Web\
+   > Web\MesWeb.exe.config.bak_20261118_083514 → Backup\CauHinh_Web\
+   > Web\MesWeb.exe.config.bak_20261118_091036 → Backup\CauHinh_Web\
+   > KetQua\Cong80_ketqua.txt → KetQua\LuuTru\
+   > KetQua\Grafana_ketqua.txt → KetQua\LuuTru\
+   > KetQua\Https_ketqua.txt → KetQua\LuuTru\
+   > KetQua\KiemTraHttps_ketqua.txt → KetQua\LuuTru\
+   > KetQua\KiemTra_MoiTruong.txt → KetQua\LuuTru\
+   > KetQua\KiemTra_Server_DB.txt → KetQua\LuuTru\
+   > KetQua\LamSach_ketqua.txt → KetQua\LuuTru\
+   > KetQua\NghiVan_ketqua.txt → KetQua\LuuTru\
+   > KetQua\Port_ketqua.txt → KetQua\LuuTru\
+   > KetQua\QuetHeThong_ketqua.txt → KetQua\LuuTru\
+   > KetQua\SaoLuu_ketqua.txt → KetQua\LuuTru\
+   > KetQua\SoDoXuong_ketqua.txt → KetQua\LuuTru\
+   > KetQua\SuaSQL_ketqua.txt → KetQua\LuuTru\
+   > KetQua\ToiUu2_ketqua.txt → KetQua\LuuTru\
+   > KetQua\QuetHeThong → KetQua\LuuTru\
+   > Data\DanhSachKhuon_DaNap.csv → Data\LuuTru\
+   > Data\TongHop_Khuon_DienCavityCycle.xlsx → Data\LuuTru\
+   bin\Release đã đồng bộ với bản đang chạy.
+   Dịch vụ MesWeb: Running
+   Dịch vụ InjectionCollector: Running
+   Dịch vụ Grafana: Running
+   Web :8080 trả lời 200
+   Dung lượng C:\InjectionMES: 44.9 MB → 44.0 MB
+
+KẾT QUẢ: THÀNH CÔNG
+Đã lưu: C:\InjectionMES\KetQua\DonDep_ketqua.txt

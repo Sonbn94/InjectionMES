@@ -1,0 +1,113 @@
+﻿KIỂM TRA HTTPS 8443 – EHS-PC-001 – 2026-11-18 08:47:00
+IP server: 192.168.10.10, 192.168.70.250
+
+1. DỊCH VỤ MesWeb
+   Trạng thái: Running
+   UrlPrefix = http://+:8080/;https://+:8443/
+   10 dòng cuối web_20261118.log:
+     2026-11-18 08:27:36 === MesWeb đã dừng ===
+     2026-11-18 08:27:38 === MesWeb đang chạy tại http://+:8080/ ===
+     2026-11-18 08:27:38 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-18 08:31:29 === MesWeb đã dừng ===
+     2026-11-18 08:31:29 === MesWeb đang chạy tại http://+:8080/;https://+:8443/ ===
+     2026-11-18 08:31:29 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-18 08:31:56 Lỗi xử lý yêu cầu: The specified network name is no longer available
+     2026-11-18 08:35:14 === MesWeb đã dừng ===
+     2026-11-18 08:35:14 === MesWeb đang chạy tại http://+:8080/;https://+:8443/ ===
+     2026-11-18 08:35:14 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+
+2. HTTP.SYS
+   URL đang được nghe (servicestate):
+     HTTPS://+:8443/
+     HTTP://+:8080/
+   iplisten (trống = nghe mọi IP – đúng):
+     (trống)
+   Gắn chứng chỉ (sslcert) cho cổng 8443:
+     IP:port                      : 0.0.0.0:8443
+     Certificate Hash             : 2b296f3e372ed3c4e9dceae149715dad2dce7201
+     Application ID               : {6f1d2c3a-8e4b-4f5a-9c1d-1a2b3c4d5e6f}
+     Certificate Store Name       : MY
+     Verify Client Certificate Revocation : Enabled
+     Verify Revocation Using Cached Client Certificate Only : Disabled
+     Usage Check                  : Enabled
+     Revocation Freshness Time    : 0
+     URL Retrieval Timeout        : 0
+     Ctl Identifier               : (null)
+     Ctl Store Name               : (null)
+     DS Mapper Usage              : Disabled
+     Negotiate Client Certificate : Disabled
+     Reject Connections           : Disabled
+     Disable HTTP2                : Not Set
+     Disable QUIC                 : Not Set
+     Disable TLS1.2               : Not Set
+     Disable TLS1.3               : Not Set
+     Disable OCSP Stapling        : Not Set
+     Enable Token Binding         : Not Set
+     Log Extended Events          : Not Set
+     Disable Legacy TLS Versions  : Not Set
+     Enable Session Ticket        : Not Set
+     Extended Properties:
+     PropertyId                   : 0
+     Receive Window               : 1048576
+     Extended Properties:
+     PropertyId                   : 1
+     Max Settings Per Frame       : 2796202
+     Max Settings Per Minute      : 4294967295
+     Extended Properties:
+     PropertyId                   : 2
+     Extended Properties:
+     PropertyId                   : 3
+     Chứng chỉ: CN=EHS-PC-001 · khóa riêng: True · hết hạn 26/01/2029
+     SAN: DNS Name=EHS-PC-001, DNS Name=localhost, IP Address=192.168.10.10, IP Address=192.168.70.250
+
+3. CỔNG ĐANG NGHE
+   LocalAddress LocalPort OwningProcess
+   ------------ --------- -------------
+   ::                8443             4
+   ::                8080             4
+
+4. TƯỜNG LỬA
+   InterfaceAlias Name                 NetworkCategory
+   -------------- ----                 ---------------
+   Ethernet 4     Unidentified network          Public
+   Wi-Fi          KB BUFFING                   Private
+   Name    Enabled DefaultInboundAction
+   ----    ------- --------------------
+   Domain     True        NotConfigured
+   Private   False        NotConfigured
+   Public    False        NotConfigured
+   Luật: Message Queuing TCP Inbound · bật=True · Allow · cổng Any · từ Any · profile Any
+   Luật: Message Queuing UDP Inbound · bật=True · Allow · cổng Any · từ Any · profile Any
+   Luật: MES - Ping LAN · bật=True · Allow · cổng RPC · từ LocalSubnet · profile Any
+   Luật: InjectionMES Web 8080 · bật=True · Allow · cổng 8080 · từ LocalSubnet · profile Any
+   Luật: InjectionMES Web 8443 · bật=True · Allow · cổng 8443 · từ LocalSubnet · profile Any
+   Luật CHẶN có thể ảnh hưởng 8443:
+     KakaoTalk (Private)
+     KakaoTalk (Private)
+     signplugin_viettel-ca_v5 is only used for Token Viettel (Public)
+     signplugin_viettel-ca_v5 is only used for Token Viettel (Public)
+     xwin_mobax.exe (Public)
+     xwin_mobax.exe (Public)
+   Dịch vụ FortiClient:
+     FortiClient Service Scheduler: Running
+
+5. THỬ KẾT NỐI TỪ CHÍNH SERVER QUA TỪNG IP
+   localhost:8443  TCP: mở · TLS OK (Tls12) · cert CN=EHS-PC-001 · lỗi xác thực: None · GET / → LỖI The underlying connection was closed: An unexpected error occurred on a send.
+   192.168.10.10:8443  TCP: mở · TLS OK (Tls12) · cert CN=EHS-PC-001 · lỗi xác thực: None · GET / → LỖI The underlying connection was closed: An unexpected error occurred on a send.
+   192.168.70.250:8443  TCP: mở · TLS OK (Tls12) · cert CN=EHS-PC-001 · lỗi xác thực: None · GET / → LỖI The underlying connection was closed: An unexpected error occurred on a send.
+   http://192.168.10.10:8080/ → 200
+   http://192.168.70.250:8080/ → 200
+
+6. LOG LỖI HTTP.SYS (HTTPERR) – 25 dòng gần nhất có 8443
+   (không có dòng nào – điện thoại/máy khác CHƯA HỀ tới được cổng 8443, hoặc không lỗi)
+   Kết nối 8443 đang có (máy nào đã tới được):
+   (không có)
+
+7. KẾT LUẬN
+   PHÍA SERVER BÌNH THƯỜNG: MesWeb nghe 8443, chứng chỉ gắn đúng, TLS trả lời qua mọi IP của server.
+   Nếu điện thoại/máy khác vẫn không vào được → nguyên nhân nằm ở MẠNG hoặc ở THIẾT BỊ:
+   - Gõ đúng https:// (không phải http://) và đúng IP mạng văn phòng 192.168.70.250 (192.168.10.10 là mạng máy, điện thoại không tới được).
+   - Điện thoại phải cùng Wi-Fi văn phòng; Wi-Fi/FortiGate có thể bật "cách ly client" hoặc chỉ cho phép một số cổng.
+   - Báo "không an toàn / NET::ERR_CERT_AUTHORITY_INVALID" = cổng ĐÃ MỞ, chỉ là chưa cài chứng chỉ ca.cer trên điện thoại.
+
+Đã lưu: C:\InjectionMES\KetQua\KiemTraHttps_ketqua.txt

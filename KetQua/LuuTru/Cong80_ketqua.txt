@@ -1,0 +1,34 @@
+﻿MES TRÊN CỔNG 80 – EHS-PC-001 – 2026-11-18 09:10:36
+1. AI ĐANG TRẢ LỜI http://localhost/ (cổng 80)
+   Unable to connect to the remote server
+
+2. SITE IIS
+   SITE "Default Web Site" (id:1,bindings:http/*:8090:,state:Started)
+   APP "Default Web Site/" (applicationPool:DefaultAppPool)
+   VDIR "Default Web Site/" (physicalPath:C:\WebSecurityRegisterInOut)
+   Site giữ cổng 80: không có
+   http.sys đang nghe:
+     HTTP://*:5357/7436668B-ADAE-4EB3-BEFC-69EAB3AA9506/
+     HTTP://*:8090/
+     HTTP://+:8080/
+     HTTPS://+:8443/
+
+3. CHUYỂN SITE IIS SANG CỔNG 8090
+   Không có site IIS nào ở cổng 80.
+
+4. MesWeb NHẬN THÊM CỔNG 80
+   UrlPrefix = http://+:80/;http://+:8080/;https://+:8443/  (bản cũ: MesWeb.exe.config.bak_20261118_091036)
+   Dịch vụ MesWeb: Running
+
+5. KIỂM TRA
+   http://localhost/          → 200 · InjectionMES
+   http://localhost:8080/     → 200 · InjectionMES
+   http://localhost:8090/     → 200 · Security | Log in
+   log: 2026-11-18 09:10:55 === MesWeb đã dừng ===
+   log: 2026-11-18 09:10:56 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+   log: 2026-11-18 09:10:56 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+
+ĐỊA CHỈ MES: http://192.168.70.250  (vẫn dùng được :8080 và https://192.168.70.250:8443)
+Trang /login cũ (IIS): http://192.168.70.250:8090
+Quay lại: chép MesWeb.exe.config.bak_20261118_091036 thành MesWeb.exe.config + khởi động lại MesWeb; IIS: chép KetQua\applicationHost_20261118_091036.config.bak về C:\Windows\System32\inetsrv\config\applicationHost.config
+Đã lưu: C:\InjectionMES\KetQua\Cong80_ketqua.txt

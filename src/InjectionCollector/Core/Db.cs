@@ -1,0 +1,391 @@
+﻿using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Data;
+using System.Data.SqlClient;
+using System.Threading;
+
+namespace InjectionCollector.Core
+{
+    /// <summary>
+    /// Truy cập SQL Server. Lệnh ghi (shot, trạng thái, live) được xếp hàng và ghi bởi MỘT thread riêng,
+    /// nên các luồng đọc máy không bao giờ bị chặn khi database chậm hoặc mất kết nối.
+    /// Khi database lỗi, hàng đợi giữ tối đa MaxQueue lệnh rồi ghi bù.
+    /// </summary>
+    public class Db
+    {
+        const int MaxQueue = 200000;
+        readonly string _cs;
+        readonly BlockingCollection<Action<SqlConnection>> _queue = new BlockingCollection<Action<SqlConnection>>();
+        Thread _writer;
+        volatile bool _stop;
+        int _dropped;
+
+        public Db(string connectionString) { _cs = connectionString; }
+        public int QueueLength { get { return _queue.Count; } }
+
+        public SqlConnection Open()
+        {
+            var c = new SqlConnection(_cs);
+            c.Open();
+            return c;
+        }
+
+        // ------------------------------------------------------------ đọc (đồng bộ)
+        public List<MachineInfo> LoadMachines()
+        {
+            var list = new List<MachineInfo>();
+            using (var c = Open())
+            using (var cmd = new SqlCommand(
+                "SELECT MachineId, Code, IpAddress, Protocol, ConfigJson, PollIntervalMs FROM dbo.Machine " +
+                "WHERE Enabled = 1 AND Protocol <> 'None' ORDER BY SortOrder, Code", c))
+            using (var r = cmd.ExecuteReader())
+            {
+                while (r.Read())
+                    list.Add(new MachineInfo
+                    {
+                        MachineId = r.GetInt32(0),
+                        Code = r.GetString(1),
+                        IpAddress = r.IsDBNull(2) ? "" : r.GetString(2),
+                        Protocol = r.GetString(3),
+                        ConfigJson = r.IsDBNull(4) ? "{}" : r.GetString(4),
+                        PollIntervalMs = r.GetInt32(5),
+                    });
+            }
+            return list;
+        }
+
+        /// <summary>Bộ đếm shot và thời điểm shot cuối đã lưu (để không mất shot khi khởi động lại dịch vụ).</summary>
+        public void LoadLive(int machineId, out long? shotCount, out DateTime? lastShot, out byte? status, out DateTime? since, out DateTime? lastUpdate)
+        {
+            shotCount = null; lastShot = null; status = null; since = null; lastUpdate = null;
+            using (var c = Open())
+            using (var cmd = new SqlCommand("SELECT ShotCount, LastShotTime, Status, StatusSince, LastUpdate FROM dbo.MachineLive WHERE MachineId = @m", c))
+            {
+                cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
+                using (var r = cmd.ExecuteReader())
+                    if (r.Read())
+                    {
+                        if (!r.IsDBNull(0)) shotCount = r.GetInt64(0);
+                        if (!r.IsDBNull(1)) lastShot = r.GetDateTime(1);
+                        status = r.GetByte(2);
+                        since = r.GetDateTime(3);
+                        lastUpdate = r.GetDateTime(4);
+                    }
+            }
+        }
+
+        /// <summary>Chu kỳ chuẩn (giây) của khuôn đang chạy trên máy, null nếu chưa khai báo khuôn.</summary>
+        public double? LoadStdCycle(int machineId)
+        {
+            using (var c = Open())
+            using (var cmd = new SqlCommand(
+                // LEFT JOIN: lần ghi gần nhất là THÁO KHUÔN (MoldId NULL) => máy không có khuôn => null
+                "SELECT TOP (1) md.StdCycleSec FROM dbo.MoldChange mc LEFT JOIN dbo.Mold md ON md.MoldId = mc.MoldId " +
+                "WHERE mc.MachineId = @m AND mc.StartTime <= SYSDATETIME() ORDER BY mc.StartTime DESC, mc.Id DESC", c))
+            {
+                cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
+                object o = cmd.ExecuteScalar();
+                return o == null || o is DBNull ? (double?)null : Convert.ToDouble(o);
+            }
+        }
+
+        /// <summary>Giá trị cài đặt đã biết (để không ghi nhầm "thay đổi" khi dịch vụ khởi động lại).</summary>
+        public Dictionary<string, double> LoadSetpoints(int machineId)
+        {
+            var d = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            using (var c = Open())
+            using (var cmd = new SqlCommand("SELECT ParamName, Value FROM dbo.ParamCurrent WHERE MachineId = @m AND Kind = 'Setpoint' AND Value IS NOT NULL", c))
+            {
+                cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
+                using (var r = cmd.ExecuteReader())
+                    while (r.Read()) d[r.GetString(0)] = r.GetDouble(1);
+            }
+            return d;
+        }
+
+        public void CalcOee()
+        {
+            using (var c = Open())
+            using (var cmd = new SqlCommand("dbo.usp_CalcOee", c) { CommandType = CommandType.StoredProcedure, CommandTimeout = 300 })
+                cmd.ExecuteNonQuery();
+        }
+
+        // ------------------------------------------------------------ ghi (xếp hàng)
+        public void EnqueueShot(int machineId, DateTime ts, long? counter, int delta, double? cycle, string paramsJson)
+        {
+            Enqueue(c =>
+            {
+                using (var cmd = new SqlCommand(
+                    "INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec, Params) VALUES (@m, @t, @n, @d, @c, @p)", c))
+                {
+                    cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
+                    cmd.Parameters.Add("@t", SqlDbType.DateTime2).Value = ts;
+                    cmd.Parameters.Add("@n", SqlDbType.BigInt).Value = (object)counter ?? DBNull.Value;
+                    cmd.Parameters.Add("@d", SqlDbType.Int).Value = delta;
+                    cmd.Parameters.Add("@c", SqlDbType.Real).Value = cycle.HasValue ? (object)(float)cycle.Value : DBNull.Value;
+                    cmd.Parameters.Add("@p", SqlDbType.NVarChar, -1).Value = (object)paramsJson ?? DBNull.Value;
+                    cmd.ExecuteNonQuery();
+                }
+            });
+        }
+
+        public void EnqueueStatus(int machineId, DateTime ts, MachineStatus st, string alarmText)
+        {
+            Enqueue(c =>
+            {
+                using (var cmd = new SqlCommand(
+                    "INSERT dbo.StatusEvent (MachineId, StartTime, Status, AlarmText) VALUES (@m, @t, @s, @a)", c))
+                {
+                    cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
+                    cmd.Parameters.Add("@t", SqlDbType.DateTime2).Value = ts;
+                    cmd.Parameters.Add("@s", SqlDbType.TinyInt).Value = (byte)st;
+                    cmd.Parameters.Add("@a", SqlDbType.NVarChar, 200).Value = (object)Trunc(alarmText, 200) ?? DBNull.Value;
+                    cmd.ExecuteNonQuery();
+                }
+            });
+        }
+
+        public void EnqueueLive(int machineId, MachineStatus st, DateTime since, long? counter, DateTime? lastShot,
+                                double? lastCycle, string alarmText, string lastError, string paramsJson)
+        {
+            DateTime now = DateTime.Now;
+            Enqueue(c =>
+            {
+                using (var cmd = new SqlCommand(
+                    "UPDATE dbo.MachineLive SET Status=@s, StatusSince=@since, ShotCount=@n, LastShotTime=@ls, LastCycleSec=@lc, " +
+                    "AlarmText=@a, LastError=@e, ParamsJson=@p, LastUpdate=@u WHERE MachineId=@m; " +
+                    "IF @@ROWCOUNT = 0 INSERT dbo.MachineLive (MachineId, Status, StatusSince, ShotCount, LastShotTime, LastCycleSec, " +
+                    "AlarmText, LastError, ParamsJson, LastUpdate) VALUES (@m, @s, @since, @n, @ls, @lc, @a, @e, @p, @u);", c))
+                {
+                    cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
+                    cmd.Parameters.Add("@s", SqlDbType.TinyInt).Value = (byte)st;
+                    cmd.Parameters.Add("@since", SqlDbType.DateTime2).Value = since;
+                    cmd.Parameters.Add("@n", SqlDbType.BigInt).Value = (object)counter ?? DBNull.Value;
+                    cmd.Parameters.Add("@ls", SqlDbType.DateTime2).Value = (object)lastShot ?? DBNull.Value;
+                    cmd.Parameters.Add("@lc", SqlDbType.Real).Value = lastCycle.HasValue ? (object)(float)lastCycle.Value : DBNull.Value;
+                    cmd.Parameters.Add("@a", SqlDbType.NVarChar, 200).Value = (object)Trunc(alarmText, 200) ?? DBNull.Value;
+                    cmd.Parameters.Add("@e", SqlDbType.NVarChar, 300).Value = (object)Trunc(lastError, 300) ?? DBNull.Value;
+                    cmd.Parameters.Add("@p", SqlDbType.NVarChar, -1).Value = (object)paramsJson ?? DBNull.Value;
+                    cmd.Parameters.Add("@u", SqlDbType.DateTime2).Value = now;
+                    cmd.ExecuteNonQuery();
+                }
+            });
+        }
+
+        public void EnqueueParamChange(int machineId, DateTime ts, string name, double? oldValue, double newValue)
+        {
+            Enqueue(c =>
+            {
+                using (var cmd = new SqlCommand(
+                    "INSERT dbo.ParamChange (MachineId, Ts, ParamName, OldValue, NewValue) VALUES (@m, @t, @n, @o, @v)", c))
+                {
+                    cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
+                    cmd.Parameters.Add("@t", SqlDbType.DateTime2).Value = ts;
+                    cmd.Parameters.Add("@n", SqlDbType.NVarChar, 100).Value = Trunc(name, 100);
+                    cmd.Parameters.Add("@o", SqlDbType.Float).Value = (object)oldValue ?? DBNull.Value;
+                    cmd.Parameters.Add("@v", SqlDbType.Float).Value = newValue;
+                    cmd.ExecuteNonQuery();
+                }
+            });
+        }
+
+        /// <summary>Cập nhật giá trị hiện tại của mọi thông số. valuesJson = {"tên":giá trị}, kindsJson = {"tên":"Setpoint"|"Monitor"}.</summary>
+        public void EnqueueParamCurrent(int machineId, string valuesJson, string kindsJson)
+        {
+            DateTime now = DateTime.Now;
+            Enqueue(c =>
+            {
+                using (var cmd = new SqlCommand(
+                    "MERGE dbo.ParamCurrent AS t USING (" +
+                    " SELECT v.[key] AS n, TRY_CAST(v.[value] AS float) AS val, ISNULL(k.[value], 'Process') AS kind" +
+                    " FROM OPENJSON(@v) v LEFT JOIN OPENJSON(@k) k ON k.[key] = v.[key] COLLATE DATABASE_DEFAULT) AS s" +
+                    " ON t.MachineId = @m AND t.ParamName = s.n COLLATE DATABASE_DEFAULT" +
+                    " WHEN MATCHED THEN UPDATE SET Value = s.val, Kind = s.kind, UpdatedAt = @u" +
+                    " WHEN NOT MATCHED THEN INSERT (MachineId, ParamName, Kind, Value, UpdatedAt) VALUES (@m, s.n, s.kind, s.val, @u);", c))
+                {
+                    cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
+                    cmd.Parameters.Add("@v", SqlDbType.NVarChar, -1).Value = valuesJson;
+                    cmd.Parameters.Add("@k", SqlDbType.NVarChar, -1).Value = kindsJson;
+                    cmd.Parameters.Add("@u", SqlDbType.DateTime2).Value = now;
+                    cmd.ExecuteNonQuery();
+                }
+            }, important: false);
+        }
+
+        public void EnqueueSample(int machineId, DateTime ts, string paramsJson)
+        {
+            Enqueue(c =>
+            {
+                using (var cmd = new SqlCommand(
+                    "IF NOT EXISTS (SELECT 1 FROM dbo.Sample WHERE MachineId = @m AND Ts = @t) " +
+                    "INSERT dbo.Sample (MachineId, Ts, Params) VALUES (@m, @t, @p)", c))
+                {
+                    cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
+                    cmd.Parameters.Add("@t", SqlDbType.DateTime2).Value = new DateTime(ts.Ticks - ts.Ticks % TimeSpan.TicksPerSecond);
+                    cmd.Parameters.Add("@p", SqlDbType.NVarChar, -1).Value = paramsJson;
+                    cmd.ExecuteNonQuery();
+                }
+            }, important: false);
+        }
+
+        public void EnqueueAlarmStart(int machineId, DateTime ts, int? no, string message)
+        {
+            Enqueue(c =>
+            {
+                using (var cmd = new SqlCommand("INSERT dbo.AlarmLog (MachineId, StartTime, AlarmNo, Message) VALUES (@m, @t, @n, @msg)", c))
+                {
+                    cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
+                    cmd.Parameters.Add("@t", SqlDbType.DateTime2).Value = ts;
+                    cmd.Parameters.Add("@n", SqlDbType.Int).Value = (object)no ?? DBNull.Value;
+                    cmd.Parameters.Add("@msg", SqlDbType.NVarChar, 200).Value = Trunc(string.IsNullOrEmpty(message) ? "ALARM" : message, 200);
+                    cmd.ExecuteNonQuery();
+                }
+            });
+        }
+
+        /// <summary>Đóng cảnh báo đang mở. message = null: đóng mọi cảnh báo đang mở của máy.</summary>
+        public void EnqueueAlarmEnd(int machineId, DateTime ts, int? no, string message)
+        {
+            Enqueue(c =>
+            {
+                using (var cmd = new SqlCommand(
+                    "UPDATE dbo.AlarmLog SET EndTime = @t WHERE MachineId = @m AND EndTime IS NULL AND StartTime <= @t " +
+                    "AND (@msg IS NULL OR (Message = @msg AND ISNULL(AlarmNo, -1) = ISNULL(@n, -1)))", c))
+                {
+                    cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
+                    cmd.Parameters.Add("@t", SqlDbType.DateTime2).Value = ts;
+                    cmd.Parameters.Add("@n", SqlDbType.Int).Value = (object)no ?? DBNull.Value;
+                    cmd.Parameters.Add("@msg", SqlDbType.NVarChar, 200).Value = message == null ? (object)DBNull.Value : Trunc(message == "" ? "ALARM" : message, 200);
+                    cmd.ExecuteNonQuery();
+                }
+            });
+        }
+
+        public void EnqueueLog(string level, int? machineId, string message)
+        {
+            Enqueue(c =>
+            {
+                using (var cmd = new SqlCommand("INSERT dbo.CollectorLog (MachineId, Level, Message) VALUES (@m, @l, @msg)", c))
+                {
+                    cmd.Parameters.Add("@m", SqlDbType.Int).Value = (object)machineId ?? DBNull.Value;
+                    cmd.Parameters.Add("@l", SqlDbType.VarChar, 10).Value = level;
+                    cmd.Parameters.Add("@msg", SqlDbType.NVarChar, 500).Value = Trunc(message, 500);
+                    cmd.ExecuteNonQuery();
+                }
+            }, important: false);
+        }
+
+        static string Trunc(string s, int n) { return s == null || s.Length <= n ? s : s.Substring(0, n); }
+
+        void Enqueue(Action<SqlConnection> a, bool important = true)
+        {
+            if (_queue.Count >= MaxQueue)
+            {
+                if (!important) return;
+                Action<SqlConnection> old;
+                _queue.TryTake(out old);                  // bỏ lệnh cũ nhất
+                if (Interlocked.Increment(ref _dropped) % 1000 == 1)
+                    Log.Error("Hàng đợi database đầy – đang bỏ bớt dữ liệu cũ. Kiểm tra SQL Server!");
+            }
+            _queue.Add(a);
+        }
+
+        // ------------------------------------------------------------ thread ghi
+        public void StartWriter()
+        {
+            _stop = false;
+            _writer = new Thread(WriterLoop) { IsBackground = true, Name = "DbWriter" };
+            _writer.Start();
+        }
+
+        public void StopWriter(int waitMs)
+        {
+            _stop = true;
+            if (_writer != null) _writer.Join(waitMs);
+        }
+
+        const int BatchSize = 200;
+
+        static void Exec(SqlConnection c, string sql)
+        {
+            using (var cmd = new SqlCommand(sql, c)) cmd.ExecuteNonQuery();
+        }
+
+        static bool IsDataError(Exception ex, SqlConnection conn)
+        {
+            var se = ex as SqlException;
+            return se != null && se.Class < 17 && conn != null && conn.State == ConnectionState.Open;
+        }
+
+        /// <summary>
+        /// Ghi theo LÔ: gom tối đa 200 lệnh đang chờ vào một transaction (1 lần ghi log của SQL Server thay vì 200).
+        /// Lô lỗi do dữ liệu -> hủy lô, ghi lại từng lệnh và bỏ đúng lệnh hỏng. Mất kết nối -> giữ nguyên lô, 5 giây sau thử lại.
+        /// </summary>
+        void WriterLoop()
+        {
+            SqlConnection conn = null;
+            var batch = new List<Action<SqlConnection>>();
+            DateTime lastErrLog = DateTime.MinValue;
+
+            while (!_stop || _queue.Count > 0 || batch.Count > 0)
+            {
+                try
+                {
+                    if (batch.Count == 0)
+                    {
+                        Action<SqlConnection> first;
+                        if (!_queue.TryTake(out first, 500)) continue;
+                        batch.Add(first);
+                        Action<SqlConnection> more;
+                        while (batch.Count < BatchSize && _queue.TryTake(out more)) batch.Add(more);
+                    }
+                    if (conn == null || conn.State != ConnectionState.Open)
+                    {
+                        if (conn != null) conn.Dispose();
+                        conn = Open();
+                    }
+
+                    if (batch.Count == 1) batch[0](conn);
+                    else
+                    {
+                        Exec(conn, "BEGIN TRANSACTION");
+                        foreach (var a in batch) a(conn);
+                        Exec(conn, "COMMIT TRANSACTION");
+                    }
+                    batch.Clear();
+                }
+                catch (Exception ex)
+                {
+                    if (IsDataError(ex, conn))
+                    {
+                        try { Exec(conn, "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION"); } catch { }
+                        // ghi lại từng lệnh để chỉ bỏ lệnh hỏng
+                        bool lost = false;
+                        for (int i = 0; i < batch.Count && !lost; i++)
+                        {
+                            try { batch[i](conn); batch[i] = null; }
+                            catch (Exception ex2)
+                            {
+                                if (IsDataError(ex2, conn)) { Log.Warn("Bỏ 1 lệnh ghi lỗi: " + ex2.Message); batch[i] = null; }
+                                else lost = true;                       // mất kết nối giữa chừng: giữ các lệnh còn lại
+                            }
+                        }
+                        batch.RemoveAll(a => a == null);
+                        if (!lost) continue;
+                    }
+                    if ((DateTime.Now - lastErrLog).TotalSeconds > 60)
+                    {
+                        Log.Warn("Mất kết nối SQL Server: " + ex.Message + " – giữ " + (_queue.Count + batch.Count) + " lệnh chờ ghi");
+                        lastErrLog = DateTime.Now;
+                    }
+                    try { if (conn != null) conn.Dispose(); } catch { }
+                    conn = null;
+                    if (_stop) break;
+                    Thread.Sleep(5000);
+                }
+            }
+            if (conn != null) conn.Dispose();
+        }
+    }
+}

@@ -1,0 +1,4 @@
+﻿2026-11-17 (d) – Tra cứu thông số → Giá trị hiện tại: màn hình kiểu FANUC ROBOSHOT
+Lý do: anh Sơn yêu cầu bảng Giá trị hiện tại của máy Fanuc hiển thị giống màn hình data trên máy (ảnh PHUN/LẤY NHỰA, NHIỆT ĐỘ, KHUÔN/PIN ĐẨY).
+- Web\wwwroot\app.js, app.css: 3 trang PHUN-LẤY NHỰA / NHIỆT ĐỘ / KHUÔN-PIN ĐẨY + TẤT CẢ THÔNG SỐ, cột HIỆN TẠI, bảng shot gần nhất; ô đổi trong 24 giờ viền cam; ô xám = máy không cung cấp qua FOCAS; tự làm mới 15 giây.
+- Web\MesWeb.exe: API mới GET /api/shots/recent (shot gần nhất của máy).

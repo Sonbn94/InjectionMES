@@ -1,0 +1,100 @@
+﻿TỐI ƯU SERVER ĐỢT 2 – EHS-PC-001 – 2026-11-18 10:21:35
+
+0. TRƯỚC KHI SỬA
+   RAM dùng 6.5 GB · 184 tiến trình
+   Bảo vệ IIS :8090   HTTP 200
+   Grafana :3000      HTTP 200
+   MES :80            HTTP 200
+   MES :8080          HTTP 200
+   Đã tạo điểm khôi phục 'Truoc ToiUu2 20261118_102135'.
+
+1. GỠ PHẦN MỀM KHÔNG DÙNG
+   FortiClient : không thấy trình gỡ (msiexec.exe) – bỏ qua
+   FortiClient không gỡ được tự động → tắt dịch vụ thay thế (gỡ tay: Settings > Apps > FortiClient).
+   Fingerprint Reader Driver (FPSensor) : không thấy trình gỡ (C:\Program Files (x86)\FPSensor\unins000.exe) – bỏ qua
+   Nmap : không thấy trình gỡ (C:\Program Files (x86)\Nmap\uninstall.exe) – bỏ qua
+   Npcap : không thấy trình gỡ (C:\Program Files\Npcap\uninstall.exe) – bỏ qua
+   Gỡ máy in EPSON L1800 Series
+   Gỡ driver EPSON L1800 Series
+
+2. TẮT DỊCH VỤ KHÔNG CẦN CHO SERVER
+   Tắt igfxCUIService2.0.0.0                  Intel(R) HD Graphics Control Panel Service  (trước: Start=2, giờ: Stopped)
+   Tắt TabletInputService                     Touch Keyboard and Handwriting Panel Service  (trước: Start=3, giờ: Running)
+   Tắt SSDPSRV                                SSDP Discovery  (trước: Start=3, giờ: Stopped)
+   Tắt FDResPub                               Function Discovery Resource Publication  (trước: Start=3, giờ: Stopped)
+   Tắt fdPHost                                Function Discovery Provider Host  (trước: Start=3, giờ: Stopped)
+   Tắt PcaSvc                                 Program Compatibility Assistant Service  (trước: Start=3, giờ: Stopped)
+   Tắt DPS                                    Diagnostic Policy Service  (trước: Start=2, giờ: Stopped)
+   Tắt WdiServiceHost                         Diagnostic Service Host  (trước: Start=3, giờ: Stopped)
+   Tắt WdiSystemHost                          Diagnostic System Host  (trước: Start=3, giờ: Stopped)
+   Tắt MSMQ                                   Message Queuing  (trước: Start=2, giờ: Stopped)
+   Tắt NetTcpPortSharing                      Net.Tcp Port Sharing Service  (trước: Start=2, giờ: Stopped)
+   Tắt mẫu CDPUserSvc (có hiệu lực sau khi khởi động lại)
+   Tắt mẫu WpnUserService (có hiệu lực sau khi khởi động lại)
+
+3. KHỞI ĐỘNG CÙNG WINDOWS
+   Bỏ flvga_tray  (HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run)
+   Bỏ Windows Usb Display  (HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run)
+   Bỏ MicrosoftEdgeAutoLaunch_04190EB8CDB66006882B01DBA33F6172  (HKEY_USERS\.DEFAULT\Software\Microsoft\Windows\CurrentVersion\Run)
+   Bỏ OneDriveSetup  (HKEY_USERS\S-1-5-19\Software\Microsoft\Windows\CurrentVersion\Run)
+   Bỏ OneDriveSetup  (HKEY_USERS\S-1-5-20\Software\Microsoft\Windows\CurrentVersion\Run)
+   Bỏ MicrosoftEdgeAutoLaunch_98769996E24836F99EC8617644423B4C  (HKEY_USERS\S-1-5-21-1249610326-895052804-806800756-500\Software\Microsoft\Windows\CurrentVersion\Run)
+   Bỏ OneDriveSetup  (HKEY_USERS\S-1-5-80-1421082958-2220363263-3887300755-450899232-919288563\Software\Microsoft\Windows\CurrentVersion\Run)
+   Bỏ OneDriveSetup  (HKEY_USERS\S-1-5-80-3167104152-538753850-3740562306-3444611804-2930262530\Software\Microsoft\Windows\CurrentVersion\Run)
+   Bỏ OneDriveSetup  (HKEY_USERS\S-1-5-80-3404462892-1987791245-2451609587-3755554482-3689831200\Software\Microsoft\Windows\CurrentVersion\Run)
+   Bỏ OneDriveSetup  (HKEY_USERS\S-1-5-80-3575018351-2371077539-2092805764-3459875447-3459532471\Software\Microsoft\Windows\CurrentVersion\Run)
+   Bỏ OneDriveSetup  (HKEY_USERS\S-1-5-80-663494318-1253572787-242506873-826177433-4241614374\Software\Microsoft\Windows\CurrentVersion\Run)
+   Bỏ OneDriveSetup  (HKEY_USERS\S-1-5-80-684135558-66954648-645343295-865517114-2956913369\Software\Microsoft\Windows\CurrentVersion\Run)
+   Bỏ OneDriveSetup  (HKEY_USERS\S-1-5-82-3006700770-424185619-1745488364-794895919-4004696415\Software\Microsoft\Windows\CurrentVersion\Run)
+   Dừng WinUsbDisplay (đã ngốn ~1600 s CPU, máy không có màn hình USB nào).
+   Edge: tắt Startup Boost và chạy nền (chính sách máy).
+   Tìm kiếm Start: tắt Cortana/Bing.
+
+4. TÁC VỤ LẬP LỊCH THỪA
+   Tắt tác vụ \OneDrive Reporting Task-S-1-5-21-1249610326-895052804-806800756-1002
+   Tắt tác vụ \OneDrive Reporting Task-S-1-5-21-1249610326-895052804-806800756-500
+   Tắt tác vụ \OneDrive Standalone Update Task-S-1-5-21-1249610326-895052804-806800756-1001
+   Tắt tác vụ \OneDrive Standalone Update Task-S-1-5-21-1249610326-895052804-806800756-1002
+   Tắt tác vụ \OneDrive Startup Task-S-1-5-21-1249610326-895052804-806800756-1002
+   Tắt tác vụ \OneDrive Startup Task-S-1-5-21-1249610326-895052804-806800756-500
+   Tắt tác vụ \MicrosoftEdgeUpdateTaskMachineCore
+   Tắt tác vụ \MicrosoftEdgeUpdateTaskMachineUA
+   Tắt tác vụ \PlatformExperiencesHelper_Daily
+   Tắt tác vụ \PlatformExperiencesHelper_Metrics
+   Tắt tác vụ \PlatformExperiencesHelper_OnUnlock
+   Tắt tác vụ \update-S-1-5-21-1249610326-895052804-806800756-500
+   Tắt tác vụ \update-sys
+   Tắt tác vụ \User_Feed_Synchronization-{6927D9F3-7A5A-423C-A8C4-527662432439}
+   Tắt tác vụ \GoogleSystem\GoogleUpdater\GoogleUpdaterTaskSystem159.0.8140.0{5F1E6BFE-1A7E-4F81-A104-7F44C06C7F45}
+   Tắt tác vụ \GoogleUserPEH\RunPlatformExperienceHelper_Daily
+   Giữ: InjectionMES Backup, MES_CapNhatMauVirus, Intel PTT.
+
+5. GRAFANA: CHỈ NẠP PLUGIN MSSQL (bỏ 13 plugin datasource không dùng)
+   OK: Grafana chạy, sơ đồ xưởng HTTP 200, plugin MSSQL chạy. Tiến trình plugin: 14 → 1
+
+6. KIỂM TRA SAU KHI SỬA
+   [OK]   Bảo vệ IIS :8090   HTTP trước 200 → sau 200
+   [OK]   Grafana :3000      HTTP trước 200 → sau 200
+   [OK]   MES :80            HTTP trước 200 → sau 200
+   [OK]   MES :8080          HTTP trước 200 → sau 200
+   [OK]   MSSQL$SQLEXPRESS01 (Running, Automatic)
+   [OK]   MSSQL$SQLEXPRESS (Running, Automatic)
+   [OK]   SQLBrowser (Running, Automatic)
+   [OK]   InjectionCollector (Running, Automatic)
+   [OK]   MesWeb (Running, Automatic)
+   [OK]   Grafana (Running, Automatic)
+   [OK]   W3SVC (Running, Automatic)
+   [OK]   TermService (Running, Automatic)
+   [OK]   UltraViewService (Running, Automatic)
+   [OK]   LanmanServer (Running, Automatic)
+   [OK]   WinDefend (Running, Automatic)
+   [OK]   W32Time (Running, Automatic)
+   [OK]   Schedule (Running, Automatic)
+   Thu thập dữ liệu: 5 máy dang g?i d? li?u / 20 máy trong so d?
+
+   RAM dùng: 6.5 GB → 6.27 GB · tiến trình: 184 → 161
+   (Giảm thêm sau khi KHỞI ĐỘNG LẠI máy: dịch vụ mẫu theo người dùng, driver đã gỡ.)
+
+HOÀN TẤT – KHÔNG LỖI. Nên khởi động lại máy lúc tiện, rồi chạy CongCu\QUET_HE_THONG.bat để đối chiếu.
+Quay lại: chuột phải C:\InjectionMES\KetQua\ToiUu2_KhoiPhuc.ps1 → Run with PowerShell (quyền admin), hoặc System Restore 'Truoc ToiUu2 20261118_102135'.
+Đã lưu: C:\InjectionMES\KetQua\ToiUu2_ketqua.txt

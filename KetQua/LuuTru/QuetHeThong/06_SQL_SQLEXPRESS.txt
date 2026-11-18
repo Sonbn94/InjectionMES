@@ -1,0 +1,25 @@
+﻿--- Phiên b?n
+ 
+-
+9.00.3077.00 Express Edition
+--- Database (MB)
+name|state_desc|MB
+----|----------|--
+MES|ONLINE|2
+SecurityRegisterInOutVendor|ONLINE|5
+--- L?n d?c/ghi g?n nh?t t? lúc SQL kh?i d?ng
+db|seek|scan|upd
+--|----|----|---
+--- K?t n?i dang m?
+program_name|host_name|login_name|n
+------------|---------|----------|-
+SQLCMD|EHS-PC-001|EHS-PC-001\Administrator|1
+--- max server memory (MB)
+value_in_use
+------------
+2147483647
+--- SQL kh?i d?ng lúc
+create_date
+-----------
+2026-11-17 13:41:17.547
+

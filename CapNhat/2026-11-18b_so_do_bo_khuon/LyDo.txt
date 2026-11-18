@@ -1,0 +1,4 @@
+﻿2026-11-18 – Sơ đồ xưởng: QUAY LẠI giao diện ô màu như cũ, BỎ khuôn và shot item, giữ bố cục máy anh Sơn đã sửa
+Lý do: anh Sơn không muốn hiện khuôn/shot trên sơ đồ, chỉ giữ layout các máy.
+- Grafana\dashboards\00-so-do-xuong.json (version 3): đúng file anh xuất (ô stat màu, truy vấn và tùy chọn giữ nguyên), chỉ đổi sang định dạng v1; bỏ bảng 'Khuôn đang chạy & shot item', bỏ cột Khuôn ở 'Máy cần chú ý'.
+- Database\10_FloorMold.sql: xóa view vw_FloorCell, trả vw_FloorStatus về như 07_FloorMap.sql (nhẹ hơn, không đọc khuôn/shot).

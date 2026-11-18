@@ -1,0 +1,22 @@
+# Grafana – nguồn dữ liệu SQL Server cho InjectionMES
+# Chép file này vào: C:\Program Files\GrafanaLabs\grafana\conf\provisioning\datasources\
+# (Scripts\setup_grafana.bat làm việc này và tự thay __MK_GRAFANA__ bằng dòng GRAFANA= trong MatKhau.txt).
+# KHÔNG sửa mật khẩu ở đây.
+# SQL Server 2025 instance SQLEXPRESS01 nghe TCP cổng 14330 (cổng 1433 đã do SQL 2005 của Wise Eye dùng).
+apiVersion: 1
+datasources:
+  - name: MES
+    type: mssql
+    uid: mes-mssql
+    url: localhost:14330
+    user: mes_grafana
+    isDefault: true
+    editable: true
+    jsonData:
+      database: MES
+      maxOpenConns: 10
+      maxIdleConns: 5
+      connMaxLifetime: 14400
+      encrypt: "false"
+    secureJsonData:
+      password: "__MK_GRAFANA__"

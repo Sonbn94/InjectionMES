@@ -1,0 +1,4 @@
+﻿2026-11-17 – Danh mục: Sao chép dòng có sẵn, Nhập nhiều dòng từ Excel/CSV/dán, Tải file mẫu, Xuất ra Excel
+Lý do: anh Sơn yêu cầu tạo mới danh mục bằng cách copy hạng mục đã có hoặc tải từ file lên (cả 3 cách: file Excel, CSV, dán từ Excel; có file mẫu tải về). Khi nhập: dòng trùng bỏ qua, không sửa, không thêm; sửa là chức năng riêng.
+- Web\MesWeb.exe: API mới POST /api/catalog/{bảng}/import (chỉ thêm mới, kiểm tra trùng theo mã từng bảng, từng dòng báo kết quả).
+- Web\wwwroot\app.js, app.css: nút Sửa / Sao chép / Xóa ở mỗi dòng; Nhập nhiều dòng; Tải file mẫu (.xlsx); Xuất ra Excel.

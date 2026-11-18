@@ -1,0 +1,99 @@
+﻿using System;
+using System.Configuration;
+using System.IO;
+using System.Linq;
+using System.ServiceProcess;
+using System.Text;
+
+namespace MesWeb
+{
+    /// <summary>Windows Service chạy máy chủ web InjectionMES.</summary>
+    public class MesWebService : ServiceBase
+    {
+        WebServer _server;
+
+        public MesWebService()
+        {
+            ServiceName = "MesWeb";
+            CanStop = true; CanShutdown = true;
+        }
+
+        protected override void OnStart(string[] args) { _server = Program.StartServer(); }
+        protected override void OnStop() { if (_server != null) _server.Stop(); Program.Log("=== MesWeb đã dừng ==="); }
+        protected override void OnShutdown() { OnStop(); }
+    }
+
+    internal static class Program
+    {
+        static readonly object LogLock = new object();
+        static DateTime _cleaned = DateTime.MinValue;
+
+        public static void Log(string msg)
+        {
+            string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + msg;
+            lock (LogLock)
+            {
+                try
+                {
+                    string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs");
+                    Directory.CreateDirectory(dir);
+                    if (_cleaned != DateTime.Today)
+                    {
+                        _cleaned = DateTime.Today;
+                        foreach (var f in Directory.GetFiles(dir, "web_*.log"))
+                            if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-30)) try { File.Delete(f); } catch { }
+                    }
+                    File.AppendAllText(Path.Combine(dir, "web_" + DateTime.Now.ToString("yyyyMMdd") + ".log"), line + Environment.NewLine, Encoding.UTF8);
+                }
+                catch { }
+                if (Environment.UserInteractive) Console.WriteLine(line);
+            }
+        }
+
+        public static WebServer StartServer()
+        {
+            string prefix = ConfigurationManager.AppSettings["UrlPrefix"];
+            if (string.IsNullOrWhiteSpace(prefix)) prefix = "http://+:8080/";
+            int hours;
+            if (int.TryParse(ConfigurationManager.AppSettings["SessionHours"], out hours) && hours > 0) Sessions.Hours = hours;
+
+            var server = new WebServer(prefix, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wwwroot"));
+            Api.Register(server);
+            MoldConditionApi.Register(server);          // điều kiện đúc theo khuôn + máy (18/11/2026)
+            server.Start();
+            MoldConditionApi.StartAuto();               // tự chụp điều kiện đúc mỗi 60 giây
+            Log("=== MesWeb đang chạy tại " + prefix + " ===");
+            try { string cs = Sql.ConnectionString; Log("Cấu hình: " + Sql.PasswordNote); }
+            catch (Exception ex) { Log("Lỗi cấu hình kết nối SQL: " + ex.Message); }
+            return server;
+        }
+
+        /// <summary>
+        /// Chạy như Windows Service (mặc định) hoặc chạy thử trong cửa sổ console:  MesWeb.exe /console
+        /// </summary>
+        static int Main(string[] args)
+        {
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Log("Lỗi không xử lý: " + e.ExceptionObject);
+            bool console = Environment.UserInteractive || args.Any(a => a.Equals("/console", StringComparison.OrdinalIgnoreCase));
+            if (!console)
+            {
+                ServiceBase.Run(new MesWebService());
+                return 0;
+            }
+            Console.OutputEncoding = Encoding.UTF8;
+            WebServer server;
+            try { server = StartServer(); }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Không khởi động được: " + ex.Message);
+                Console.WriteLine("Nếu lỗi 'Access is denied': chạy bằng quyền Administrator.");
+                Console.ReadLine();
+                return 1;
+            }
+            Console.WriteLine("Nhấn Enter để dừng...");
+            Console.ReadLine();
+            server.Stop();
+            return 0;
+        }
+    }
+}

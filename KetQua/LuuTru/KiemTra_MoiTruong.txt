@@ -1,0 +1,81 @@
+﻿KIỂM TRA MÔI TRƯỜNG – EHS-PC-001 – 2026-11-17 13:46:54
+Microsoft Windows 10 Pro build 19045, RAM 11.7 GB
+.NET Framework 4 Release = 533325  ->  OK (>= 4.7)
+Ổ C: trống 26.6 GB / 106 GB
+Ổ E: trống 86.8 GB / 117 GB
+- .\BARTENDER: SQL 2019 (15.0.2000.5) Express Edition | dịch vụ MSSQL$BARTENDER StartPending/Automatic | Đăng nhập: CHỈ Windows (cần Mixed) | TCP bật port='' dyn='29600' | Data: C:\Program Files\Microsoft SQL Server\MSSQL15.BARTENDER\MSSQL
+- .\SQLEXPRESS01: SQL 2025 (17.0.1000.7) Express Edition | dịch vụ MSSQL$SQLEXPRESS01 Running/Automatic | Đăng nhập: CHỈ Windows (cần Mixed) | TCP TẮT port='' dyn='0' | Data: C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS01\MSSQL
+- .\SQLEXPRESS: SQL 2005 (9.2.3042.00) Express Edition | dịch vụ MSSQL$SQLEXPRESS Running/Automatic | Đăng nhập: Mixed (OK) | TCP bật port='1433' dyn='63249' | Data: C:\Program Files (x86)\Microsoft SQL Server\MSSQL.1\MSSQL
+>>> Instance dùng cho MES: .\SQLEXPRESS01 (SQL 2025)
+1433 <- PID 4360 sqlservr.exe "C:\Program Files (x86)\Microsoft SQL Server\MSSQL.1\MSSQL\Binn\sqlservr.exe" -sSQLEXPRESS
+sqlservr nghe cổng 63249: "C:\Program Files (x86)\Microsoft SQL Server\MSSQL.1\MSSQL\Binn\sqlservr.exe" -sSQLEXPRESS
+sqlservr nghe cổng 1433: "C:\Program Files (x86)\Microsoft SQL Server\MSSQL.1\MSSQL\Binn\sqlservr.exe" -sSQLEXPRESS
+sqlservr nghe cổng 63249: "C:\Program Files (x86)\Microsoft SQL Server\MSSQL.1\MSSQL\Binn\sqlservr.exe" -sSQLEXPRESS
+sqlservr nghe cổng 1433: "C:\Program Files (x86)\Microsoft SQL Server\MSSQL.1\MSSQL\Binn\sqlservr.exe" -sSQLEXPRESS
+- C:\Program Files (x86)\Microsoft SQL Server\90\Tools\binn\SQLCMD.EXE  v2005.090.3042.00   <== lệnh "sqlcmd" đang gọi file này
+- C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\170\Tools\Binn\SQLCMD.EXE  v2019.0150.2000.05 ((SQLServer).190924-2033)
+- C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\180\Tools\Binn\SQLCMD.EXE  v2025.0170.1000.07 ((sql2025_rtm).251021-1808)
+- C:\Program Files (x86)\Microsoft SQL Server\90\Tools\Binn\SQLCMD.EXE  v2005.090.3042.00   <== lệnh "sqlcmd" đang gọi file này
+>>> sqlcmd tốt nhất: C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\180\Tools\Binn\SQLCMD.EXE (v2025)
+--- C:\Program Files (x86)\Microsoft SQL Server\90\Tools\binn\SQLCMD.EXE -S .\SQLEXPRESS01 -E (mặc định)
+Microsoft SQL Server 2025 (RTM) - 17.0.1000.7 (X64) 
+	Oct 21 2025 12:05:57 
+	Copyright (C) 2025 Microsoft Corporation
+	Express Edition (64-bit) on Windows 10 Pro 10.0 <X64> (Build 19045: )
+IsMixed=0
+--- C:\Program Files (x86)\Microsoft SQL Server\90\Tools\binn\SQLCMD.EXE ... -C (tin chứng chỉ tự ký)
+SQLCMD.EXE : Sqlcmd: 'C': Unknown Option. Enter '-?' for help.
+At C:\InjectionMES\Scripts\KiemTra_MoiTruong.ps1:13 char:43
++ function Run($exe, [string[]]$a) { try { (& $exe @a 2>&1 | Out-String ...
++                                           ~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Sqlcmd: 'C': Un... '-?' for help.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+--- C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\180\Tools\Binn\SQLCMD.EXE -S .\SQLEXPRESS01 -E (mặc định)
+SQLCMD.EXE : Sqlcmd: Error: Microsoft ODBC Driver 18 for SQL Server : SSL Provider: The certificate chain was issued 
+by an authority that is not trusted.
+At C:\InjectionMES\Scripts\KiemTra_MoiTruong.ps1:13 char:43
++ function Run($exe, [string[]]$a) { try { (& $exe @a 2>&1 | Out-String ...
++                                           ~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Sqlcmd: Error: ...is not trusted.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+.
+Sqlcmd: Error: Microsoft ODBC Driver 18 for SQL Server : Client unable to establish connection. For solutions related 
+to encryption errors, see https://go.microsoft.com/fwlink/?linkid=2226722.
+--- C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\180\Tools\Binn\SQLCMD.EXE ... -C (tin chứng chỉ tự ký)
+Microsoft SQL Server 2025 (RTM) - 17.0.1000.7 (X64) 
+	Oct 21 2025 12:05:57 
+	Copyright (C) 2025 Microsoft Corporation
+	Express Edition (64-bit) on Windows 10 Pro 10.0 <X64> (Build 19045: )
+
+IsMixed=0
+InjectionCollector: chưa cài
+MesWeb: chưa cài
+Grafana: chưa cài
+SQLBrowser: Running/Automatic
+MatKhau.txt: có
+E:\MES_Backup: có
+=== 01_Schema.sql
+Changed database context to 'MES'.
+01_Schema: xong
+=== 02_Oee_Views.sql
+Changed database context to 'MES'.
+02_Oee_Views: xong
+=== 03_SeedData.sql
+Changed database context to 'MES'.
+03_SeedData: xong
+=== 04_Users.sql
+Changed database context to 'master'.
+Changed database context to 'MES'.
+04_Users: xong
+=== 05_Upgrade_v2.sql
+Changed database context to 'MES'.
+Changed database context to 'master'.
+Changed database context to 'MES'.
+05_Upgrade_v2: xong
+=== 06_Update_FanucConfig.sql
+Changed database context to 'MES'.
+06_Update_FanucConfig: ─æ├ú cß║¡p nhß║¡t 0 m├íy
+>>> CÀI DATABASE THÀNH CÔNG
+
+Đã lưu: C:\InjectionMES\KiemTra_MoiTruong.txt

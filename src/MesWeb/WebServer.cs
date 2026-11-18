@@ -1,0 +1,292 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Text;
+using System.Threading;
+using InjectionCollector.Core;
+
+namespace MesWeb
+{
+    /// <summary>Lỗi trả về cho trình duyệt dạng {"error": "..."} kèm mã HTTP.</summary>
+    internal class ApiException : Exception
+    {
+        public readonly int Status;
+        public ApiException(int status, string message) : base(message) { Status = status; }
+    }
+
+    /// <summary>Ngữ cảnh một yêu cầu API.</summary>
+    internal class Ctx
+    {
+        public HttpListenerContext Http;
+        public Session Session;
+        public Dictionary<string, object> Body = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, string> Route = new Dictionary<string, string>();
+        public string Client;
+        public string SetCookie;
+
+        Dictionary<string, string> _query;
+
+        /// <summary>
+        /// Tham số trên URL, giải mã UTF-8 từ RawUrl. KHÔNG dùng Request.QueryString: trên .NET Framework
+        /// nó giải mã theo Encoding.Default (mã ANSI của Windows) khi GET không có charset, làm hỏng chữ có dấu
+        /// (VD "Chu kỳ shot (s)" → "Chu ká»³ shot (s)", nên biểu đồ chu kỳ không có dữ liệu). Mono dùng UTF-8 nên không lộ lỗi.
+        /// </summary>
+        public string Q(string name, string def = null)
+        {
+            if (_query == null)
+            {
+                _query = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                string raw = Http.Request.RawUrl ?? "";
+                int i = raw.IndexOf('?');
+                if (i >= 0)
+                    foreach (string part in raw.Substring(i + 1).Split('&'))
+                    {
+                        if (part.Length == 0) continue;
+                        int e = part.IndexOf('=');
+                        string k = WebUtility.UrlDecode(e < 0 ? part : part.Substring(0, e));
+                        string val = e < 0 ? "" : WebUtility.UrlDecode(part.Substring(e + 1));
+                        if (!_query.ContainsKey(k)) _query[k] = val;
+                    }
+            }
+            string v;
+            return _query.TryGetValue(name, out v) && !string.IsNullOrEmpty(v) ? v : def;
+        }
+
+        public int? QInt(string name)
+        {
+            int v;
+            return int.TryParse(Q(name), out v) ? v : (int?)null;
+        }
+
+        public DateTime QDate(string name, DateTime def)
+        {
+            DateTime v;
+            return DateTime.TryParse(Q(name), CultureInfo.InvariantCulture, DateTimeStyles.None, out v) ? v : def;
+        }
+
+        public string S(string name, string def = null)
+        {
+            object v;
+            if (!Body.TryGetValue(name, out v) || v == null) return def;
+            return v is bool ? ((bool)v ? "true" : "false") : Convert.ToString(v, CultureInfo.InvariantCulture);
+        }
+
+        public string Need(string name)
+        {
+            string v = S(name);
+            if (string.IsNullOrWhiteSpace(v)) throw new ApiException(400, "Thiếu thông tin: " + name);
+            return v.Trim();
+        }
+
+        public void Audit(string action, string detail = null)
+        {
+            Sql.Audit(Session == null ? null : Session.UserName, Client, action, detail);
+        }
+    }
+
+    /// <summary>
+    /// Máy chủ web tự chứa (HttpListener của .NET Framework – không cần IIS, không cần thư viện ngoài):
+    /// phục vụ giao diện trong thư mục wwwroot và API JSON dưới /api/.
+    /// </summary>
+    internal class WebServer
+    {
+        class RouteDef { public string Method; public string[] Parts; public Role? MinRole; public Func<Ctx, object> Handler; }
+
+        readonly HttpListener _listener = new HttpListener();
+        readonly List<RouteDef> _routes = new List<RouteDef>();
+        readonly string _root;
+        const string Cookie = "mes_sid";
+        const int MaxBody = 2 * 1024 * 1024;
+
+        static readonly Dictionary<string, string> Mime = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { ".html", "text/html; charset=utf-8" }, { ".js", "application/javascript; charset=utf-8" },
+            { ".css", "text/css; charset=utf-8" }, { ".svg", "image/svg+xml" }, { ".png", "image/png" },
+            { ".ico", "image/x-icon" }, { ".json", "application/json; charset=utf-8" },
+            { ".webmanifest", "application/manifest+json; charset=utf-8" },   // cài web-app lên điện thoại
+            { ".cer", "application/x-x509-ca-cert" }                         // chứng chỉ gốc HTTPS để điện thoại tin cậy
+        };
+
+        public WebServer(string urlPrefix, string wwwroot)
+        {
+            _root = Path.GetFullPath(wwwroot);
+            // nhiều địa chỉ cách nhau bởi ';'  (VD "http://+:8080/;https://+:8443/")
+            foreach (var p in urlPrefix.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                _listener.Prefixes.Add(p.Trim());
+        }
+
+        /// <summary>Đăng ký API. pattern dạng "/api/rejects/{id}". minRole = null: không cần đăng nhập.</summary>
+        public void Map(string method, string pattern, Role? minRole, Func<Ctx, object> handler)
+        {
+            _routes.Add(new RouteDef { Method = method, Parts = pattern.Trim('/').Split('/'), MinRole = minRole, Handler = handler });
+        }
+
+        public void Start()
+        {
+            _listener.Start();
+            _listener.BeginGetContext(OnContext, null);
+        }
+
+        public void Stop() { try { _listener.Stop(); _listener.Close(); } catch { } }
+
+        void OnContext(IAsyncResult ar)
+        {
+            HttpListenerContext http;
+            try { http = _listener.EndGetContext(ar); }
+            catch { return; }                                   // listener đã dừng
+            try { _listener.BeginGetContext(OnContext, null); } catch { }
+            ThreadPool.QueueUserWorkItem(_ => Handle(http));
+        }
+
+        void Handle(HttpListenerContext http)
+        {
+            try
+            {
+                var res = http.Response;
+                res.Headers["X-Content-Type-Options"] = "nosniff";
+                res.Headers["X-Frame-Options"] = "DENY";
+                res.Headers["Referrer-Policy"] = "same-origin";
+                res.Headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'";
+
+                string path = http.Request.Url.AbsolutePath;
+                if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)) HandleApi(http, path);
+                else HandleStatic(http, path);
+            }
+            catch (Exception ex)
+            {
+                Program.Log("Lỗi xử lý yêu cầu: " + ex.Message);
+            }
+            finally
+            {
+                try { http.Response.Close(); } catch { }
+            }
+        }
+
+        // ------------------------------------------------------------------ API
+        void HandleApi(HttpListenerContext http, string path)
+        {
+            var req = http.Request;
+            int status = 200;
+            object result;
+            var ctx = new Ctx { Http = http, Client = req.RemoteEndPoint == null ? "?" : req.RemoteEndPoint.Address.ToString() };
+            try
+            {
+                var parts = path.Trim('/').Split('/');
+                RouteDef route = null;
+                bool pathKnown = false;
+                foreach (var r in _routes)
+                {
+                    if (r.Parts.Length != parts.Length) continue;
+                    var vars = new Dictionary<string, string>();
+                    bool ok = true;
+                    for (int i = 0; i < parts.Length && ok; i++)
+                    {
+                        if (r.Parts[i].StartsWith("{")) vars[r.Parts[i].Trim('{', '}')] = Uri.UnescapeDataString(parts[i]);
+                        else ok = string.Equals(r.Parts[i], parts[i], StringComparison.OrdinalIgnoreCase);
+                    }
+                    if (!ok) continue;
+                    pathKnown = true;
+                    if (r.Method != req.HttpMethod) continue;
+                    route = r; ctx.Route = vars; break;
+                }
+                if (route == null) throw new ApiException(pathKnown ? 405 : 404, "Không có API này.");
+
+                // Lệnh thay đổi dữ liệu phải do chính trang web của hệ thống gửi (chống giả mạo yêu cầu từ trang khác)
+                if (req.HttpMethod != "GET" && req.Headers["X-MES"] != "1") throw new ApiException(403, "Yêu cầu không hợp lệ.");
+
+                var ck = req.Cookies[Cookie];
+                ctx.Session = Sessions.Get(ck == null ? null : ck.Value);
+                if (route.MinRole.HasValue)
+                {
+                    if (ctx.Session == null) throw new ApiException(401, "Chưa đăng nhập hoặc phiên đã hết hạn.");
+                    if (ctx.Session.Role < route.MinRole.Value) throw new ApiException(403, "Tài khoản không có quyền thực hiện thao tác này.");
+                }
+
+                if (ctx.Session != null && ctx.Session.MustChange && route.MinRole.HasValue && !path.EndsWith("/password", StringComparison.OrdinalIgnoreCase))
+                    throw new ApiException(403, "Phải đổi mật khẩu trước khi sử dụng.");
+
+                if (req.HasEntityBody)
+                {
+                    if (req.ContentLength64 > MaxBody) throw new ApiException(413, "Dữ liệu gửi lên quá lớn.");
+                    string text;
+                    using (var sr = new StreamReader(req.InputStream, Encoding.UTF8)) text = sr.ReadToEnd();
+                    if (text.Length > MaxBody) throw new ApiException(413, "Dữ liệu gửi lên quá lớn.");
+                    if (text.Trim().Length > 0)
+                    {
+                        Dictionary<string, object> body;
+                        try { body = MiniJson.Parse(text) as Dictionary<string, object>; }
+                        catch (Exception) { throw new ApiException(400, "Dữ liệu gửi lên không phải JSON hợp lệ."); }
+                        if (body != null) ctx.Body = body;
+                    }
+                }
+                result = route.Handler(ctx) ?? Json.Obj("ok", true);
+            }
+            catch (ApiException ex) { status = ex.Status; result = Json.Obj("error", ex.Message); }
+            catch (System.Data.SqlClient.SqlException ex)
+            {
+                status = 500;
+                Program.Log("SQL lỗi [" + path + "]: " + ex.Message);
+                result = Json.Obj("error", "Lỗi cơ sở dữ liệu: " + ex.Message);
+            }
+            catch (Exception ex)
+            {
+                status = 500;
+                Program.Log("Lỗi [" + path + "]: " + ex);
+                result = Json.Obj("error", "Lỗi máy chủ: " + ex.Message);
+            }
+
+            var bytes = Encoding.UTF8.GetBytes(Json.Write(result));
+            var res = http.Response;
+            res.StatusCode = status;
+            res.ContentType = "application/json; charset=utf-8";
+            res.Headers["Cache-Control"] = "no-store";
+            if (ctx.SetCookie != null) res.Headers.Add("Set-Cookie", ctx.SetCookie);
+            res.ContentLength64 = bytes.Length;
+            res.OutputStream.Write(bytes, 0, bytes.Length);
+        }
+
+        public static string SessionCookie(string token)
+        {
+            // Max-Age: app trên điện thoại (iOS) đóng/mở lại vẫn giữ đăng nhập; phiên ở server vẫn hết hạn sau SessionHours không dùng
+            return Cookie + "=" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + (30 * 24 * 3600);
+        }
+
+        public static string ClearCookie()
+        {
+            return Cookie + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0";
+        }
+
+        public static string TokenOf(Ctx c)
+        {
+            var ck = c.Http.Request.Cookies[Cookie];
+            return ck == null ? null : ck.Value;
+        }
+
+        // ------------------------------------------------------------------ file tĩnh
+        void HandleStatic(HttpListenerContext http, string path)
+        {
+            var res = http.Response;
+            if (http.Request.HttpMethod != "GET" && http.Request.HttpMethod != "HEAD") { res.StatusCode = 405; return; }
+            if (path == "/" || path == "") path = "/index.html";
+            string rel = Uri.UnescapeDataString(path).TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
+            string full = Path.GetFullPath(Path.Combine(_root, rel));
+            string ext = Path.GetExtension(full);
+            // chỉ phục vụ file nằm TRONG wwwroot và có đuôi cho phép
+            if (!full.StartsWith(_root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !Mime.ContainsKey(ext) || !File.Exists(full))
+            {
+                res.StatusCode = 404;
+                var nf = Encoding.UTF8.GetBytes("Không tìm thấy.");
+                res.ContentType = "text/plain; charset=utf-8";
+                res.OutputStream.Write(nf, 0, nf.Length);
+                return;
+            }
+            var data = File.ReadAllBytes(full);
+            res.ContentType = Mime[ext];
+            res.Headers["Cache-Control"] = "no-cache";
+            res.ContentLength64 = data.Length;
+            if (http.Request.HttpMethod == "GET") res.OutputStream.Write(data, 0, data.Length);
+        }
+    }
+}

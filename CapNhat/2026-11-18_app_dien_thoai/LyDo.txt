@@ -1,0 +1,5 @@
+﻿2026-11-18 – Cài app MES lên điện thoại Android / iPhone (web-app) để nhập liệu
+Lý do: anh Sơn yêu cầu cài được app lên Android và iOS để nhập liệu MES (chọn cách web-app cài từ trình duyệt; màn hình: Tổng quan, Lý do dừng, Thay/tháo khuôn, Sản phẩm lỗi).
+- Web\wwwroot: giao diện điện thoại (thanh tiêu đề + menu trượt, thanh 5 nút dưới cùng, ô nhập to, bảng thành thẻ, bấm thẻ để đánh dấu); trang "Cài app lên điện thoại"; manifest.webmanifest, sw.js, biểu tượng app.
+- Web\MesWeb.exe: phục vụ .webmanifest/.cer; nghe nhiều địa chỉ (HTTP + HTTPS); giữ đăng nhập khi đóng/mở app.
+- HTTPS (cho Android chạy toàn màn hình): chạy riêng CongCu\CAI_HTTPS.bat.

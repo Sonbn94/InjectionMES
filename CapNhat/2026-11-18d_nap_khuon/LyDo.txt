@@ -1,0 +1,5 @@
+﻿2026-11-18 – Nạp danh sách khuôn + Cavity / Cycle chuẩn từ Kế hoạch 2026 V1
+Lý do: anh Sơn yêu cầu lấy cavity + cycle chuẩn từ "Kế hoạch 2026 V1.xlsx" và cập nhật khuôn lên database (chỉ sheet đang hiện của danh sách khuôn).
+- Database\11_DanhSachKhuon.sql: 185 khuôn, 131 có cavity/cycle theo kế hoạch, 54 tạm 1 / 30 s.
+- Thêm khuôn chưa có; khuôn đã có cùng Model+Item+Số # → cập nhật Cavity/Cycle. Khuôn cũ khác tên giữ nguyên.
+- Bảng đối chiếu: Data\TongHop_Khuon_CavityCycle_KeHoach.xlsx.

@@ -1,0 +1,6 @@
+﻿2026-11-18 – ĐIỀU KIỆN ĐÚC theo khuôn + số máy: lưu bộ thông số cài đặt, điều kiện chuẩn, lịch sử thay đổi theo khuôn và máy
+Lý do: anh Sơn yêu cầu lưu trữ thông số thiết bị, điều kiện đúc theo khuôn và lịch sử thay đổi theo khuôn và số máy.
+Đã chọn: tự động lưu + kỹ sư duyệt chuẩn; lưu theo cặp khuôn + máy; thông số = thông số cài đặt đọc từ máy.
+- Database\12_MoldCondition.sql: bảng MoldCondition (phiên bản), MoldConditionValue (giá trị), thủ tục usp_MoldConditionSnapshot; quyền cho mes_app.
+- Web\MesWeb.exe: API /api/cond/* (MoldCondition.cs mới) + tự lưu mỗi 60 giây khi máy chạy ổn định.
+- Web\wwwroot\app.js: trang mới THEO DÕI → "Điều kiện đúc" (3 tab: Hiện tại so với chuẩn / Điều kiện đúc theo khuôn / Lịch sử thay đổi theo khuôn – máy).

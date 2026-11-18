@@ -1,0 +1,17 @@
+﻿CÀI GRAFANA – 2026-11-17 17:09:29
+1. Dùng file cài có sẵn: C:\Users\Administrator\AppData\Local\Temp\grafana_13.3.1_windows_amd64.msi
+   SHA256: AB2EC0D8277E7861F62FB03663E2E24F3C3FEBC929B41B18A5A0E873C95D0BA0
+   Chữ ký số: NotSigned 
+   Gói MSI: GrafanaOSS 13.3.1.0 – nhà sản xuất: Grafana Labs
+   msiexec mã thoát: 0 (0 hoặc 3010 = thành công)
+2. Đã ghi nguồn dữ liệu MES (localhost:14330, user mes_grafana) và nạp dashboard từ C:\InjectionMES\Grafana\dashboards
+3. Đã tạo custom.ini (cổng 3000, tắt gửi thống kê/kiểm tra cập nhật).
+4. Tường lửa: mở cổng 3000 cho mạng LAN.
+5. Khởi động lại Grafana, chờ tối đa 90 giây...
+   Grafana chạy: phiên bản 13.3.1, database ok
+   Kiểm tra nguồn dữ liệu MES: OK – Database Connection OK
+   Dashboard đã nạp: 1. Tá»ng quan xÆ°á»ng | 2. OEE | 3. Chi tiáº¿t mÃ¡y
+
+Mở trình duyệt: http://localhost:3000  (máy khác: http://<IP>:3000, IP server: 192.168.10.10 / 192.168.70.27)
+Lần đầu đăng nhập admin / admin rồi ĐỔI MẬT KHẨU NGAY.
+Đã lưu: C:\InjectionMES\Grafana_ketqua.txt

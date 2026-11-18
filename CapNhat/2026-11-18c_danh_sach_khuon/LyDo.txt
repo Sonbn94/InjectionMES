@@ -1,0 +1,4 @@
+﻿2026-11-18 – Nạp danh sách khuôn từ Data\danh sách khuôn .xlsx vào bảng Mold
+Lý do: anh Sơn yêu cầu cập nhật database với danh sách khuôn trong C:\InjectionMES\Data.
+- Database\11_DanhSachKhuon.sql: gộp 16 sheet, bỏ trùng theo Asset + Số # -> 423 khuôn; chỉ thêm mới, giữ nguyên khuôn cũ và lịch sử thay khuôn.
+- Cavity = 1, chu kỳ chuẩn = 30 s (tạm); khuôn đã trả khách -> ngừng dùng. ProductName = khách hàng | Asset.

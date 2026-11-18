@@ -1,0 +1,259 @@
+﻿
+QUÉT HỆ THỐNG – EHS-PC-001 – 2026-11-18 09:29:39
+Windows: Microsoft Windows 10 Pro build 19045 | Chạy liên tục: 0 ngày 19 giờ
+CPU 99% | RAM dùng 6.9/11.7 GB | Commit 7.6/22.7 GB
+Ổ C: trống 24.9/106 GB
+Ổ E: trống 86.8/117 GB
+
+=== 1. Tiến trình (RAM nhiều nhất) ===
+     2370 MB  x13 claude  [Anthropic]
+      955 MB  x74 svchost  [Microsoft Corporation]
+      524 MB  x1  MsMpEng  []
+      442 MB  x2  sqlservr  [Microsoft Corporation]
+      332 MB  x1  grafana  []
+      306 MB  x1  explorer  [Microsoft Corporation]
+      257 MB  x1  SearchApp  [Microsoft Corporation]
+      234 MB  x2  UltraViewer_Desktop  [DucFabulous Co,ltd]
+      126 MB  x1  dwm  [Microsoft Corporation]
+      119 MB  x4  RuntimeBroker  [Microsoft Corporation]
+      102 MB  x1  w3wp  [Microsoft Corporation]
+       82 MB  x1  Registry  []
+       80 MB  x1  powershell  [Microsoft Corporation]
+       76 MB  x1  StartMenuExperienceHost  []
+       73 MB  x1  ShellExperienceHost  [Microsoft Corporation]
+       64 MB  x2  NVDisplay.Container  []
+       61 MB  x1  sqlceip  [Microsoft Corporation]
+       55 MB  x4  conhost  [Microsoft Corporation]
+       51 MB  x1  TextInputHost  [Microsoft Corporation]
+       50 MB  x1  LocalServiceControl  []
+       36 MB  x1  MesWeb  [KB Tech]
+       35 MB  x1  uv_x64  []
+       34 MB  x3  dllhost  [Microsoft Corporation]
+       30 MB  x1  FCDBLog  [Fortinet Inc.]
+       30 MB  x2  taskhostw  [Microsoft Corporation]
+
+=== 2. Dịch vụ không phải Microsoft / đang chạy ===
+  Running  Auto   CoworkVMService  (Claude)  [] OK: Anthropic
+  Running  Auto   Grafana  (Grafana)  [] KHÔNG KÝ (NotSigned)
+  Running  Auto   NVDisplay.ContainerLocalSystem  (NVIDIA Display Container LS)  [] OK: NVIDIA Corporation
+  Running  Auto   UltraViewService  (UltraViewer Service)  [] OK: DUC FABULOUS CO.
+  Running  Manual cphs  (Intel(R) Content Protection HECI Service)  [] OK: Microsoft Windows Hardware Compatibility Publisher
+  Running  Auto   DpHost  (User Authentication Manager)  [DigitalPersona, Inc.] KHÔNG KÝ (NotSigned)
+  Running  Auto   FA_Scheduler  (FortiClient Service Scheduler)  [Fortinet Inc.] OK: Fortinet Technologies (Canada) Inc.
+  Running  Auto   FoxitReaderUpdateService  (Foxit Reader Update Service)  [Foxit Software Inc.] OK: FOXIT SOFTWARE INC.
+  Stopped  Auto   GoogleUpdaterService159.0.8140.0  (Google Updater Service (GoogleUpdaterService159.0.8140.0))  [Google LLC] OK: Google LLC
+  Stopped  Auto   GoogleUpdaterInternalService159.0.8140.0  (Google Updater Internal Service (GoogleUpdaterInternalService159.0.8140.0))  [Google LLC] OK: Google LLC
+  Running  Auto   cplspcon  (Intel(R) Content Protection HDCP Service)  [Intel Corporation] OK: Microsoft Windows Hardware Compatibility Publisher
+  Running  Auto   jhi_service  (Intel(R) Dynamic Application Loader Host Interface Service)  [Intel Corporation] OK: Microsoft Windows Hardware Compatibility Publisher
+  Running  Auto   igfxCUIService2.0.0.0  (Intel(R) HD Graphics Control Panel Service)  [Intel Corporation] OK: Microsoft Windows Hardware Compatibility Publisher
+  Running  Auto   WMIRegistrationService  (Intel(R) Management Engine WMI Provider Registration)  [Intel Corporation] OK: Microsoft Windows Hardware Compatibility Publisher
+  Stopped  Auto   Intel(R) TPM Provisioning Service  (Intel(R) TPM Provisioning Service)  [Intel(R) Corporation] OK: Microsoft Windows Hardware Compatibility Publisher
+  Running  Auto   InjectionCollector  (InjectionMES Collector)  [KB Tech] KHÔNG KÝ (NotSigned)
+  Running  Auto   MesWeb  (InjectionMES Web)  [KB Tech] KHÔNG KÝ (NotSigned)
+  Running  Auto   EPSON_PM_RPCV4_06  (EPSON V3 Service4(06))  [Seiko Epson Corporation] OK: Microsoft Windows Hardware Compatibility Publisher
+  Running  Auto   iZHost  (iZHost)  [ZKSoftware Inc] KHÔNG KÝ (NotSigned)
+  Tổng: 112 dịch vụ đang chạy, 81 Automatic.
+
+=== 3. Khởi động cùng Windows (Run / Startup folder) ===
+  [Bật] EvnSignerClient  <NT AUTHORITY\SYSTEM>  C:\Program Files (x86)\EvnSignerClient\EvnSignerClient.exe  | KHÔNG KÝ (NotSigned)
+  [Bật] MicrosoftEdgeAutoLaunch_04190EB8CDB66006882B01DBA33F6172  <NT AUTHORITY\SYSTEM>  "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --no-startup-window --win-session-start  | OK: Microsoft Corporation
+  [Bật] OneDriveSetup  <NT AUTHORITY\LOCAL SERVICE>  C:\Windows\SysWOW64\OneDriveSetup.exe /thfirstsetup  | OK: Microsoft Windows
+  [Bật] OneDriveSetup  <NT AUTHORITY\NETWORK SERVICE>  C:\Windows\SysWOW64\OneDriveSetup.exe /thfirstsetup  | OK: Microsoft Windows
+  [Bật] UniKey  <EHS-PC-001\Administrator>  C:\MISA JSC\MISA SME 2023\Unikey\42RC4\UniKeyNT.exe  | KHÔNG KÝ (NotSigned)
+  [Bật] MicrosoftEdgeAutoLaunch_98769996E24836F99EC8617644423B4C  <EHS-PC-001\Administrator>  "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --win-session-start  | OK: Microsoft Corporation
+  [Bật] OneDriveSetup  <NT Service\SQLTELEMETRY$BARTENDER>  C:\Windows\SysWOW64\OneDriveSetup.exe /thfirstsetup  | OK: Microsoft Windows
+  [Bật] OneDriveSetup  <NT Service\SQLTELEMETRY$SQL2019>  C:\Windows\SysWOW64\OneDriveSetup.exe /thfirstsetup  | OK: Microsoft Windows
+  [Bật] OneDriveSetup  <NT SERVICE\SQLTELEMETRY$SQLEXPRESS01>  C:\Windows\SysWOW64\OneDriveSetup.exe /thfirstsetup  | OK: Microsoft Windows
+  [Bật] OneDriveSetup  <NT Service\MSSQLFDLauncher$SQL2019>  C:\Windows\SysWOW64\OneDriveSetup.exe /thfirstsetup  | OK: Microsoft Windows
+  [Bật] OneDriveSetup  <NT Service\MSSQL$SQL2019>  C:\Windows\SysWOW64\OneDriveSetup.exe /thfirstsetup  | OK: Microsoft Windows
+  [Bật] OneDriveSetup  <NT SERVICE\MSSQL$SQLEXPRESS01>  C:\Windows\SysWOW64\OneDriveSetup.exe /thfirstsetup  | OK: Microsoft Windows
+  [Bật] EvnSignerClient  <.DEFAULT>  C:\Program Files (x86)\EvnSignerClient\EvnSignerClient.exe  | KHÔNG KÝ (NotSigned)
+  [Bật] MicrosoftEdgeAutoLaunch_04190EB8CDB66006882B01DBA33F6172  <.DEFAULT>  "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --no-startup-window --win-session-start  | OK: Microsoft Corporation
+  [Bật] SecurityHealth  <Public>  %windir%\system32\SecurityHealthSystray.exe  | OK: Microsoft Windows
+  [Bật] flvga_tray  <Public>  C:\Program Files\Fresco Logic\Fresco Logic USB Display Driver\FL2000\x64\flvga_tray.exe i  | OK: Microsoft Windows Hardware Compatibility Publisher
+  [Bật] Windows Usb Display  <Public>  C:\Program Files\USB Display\WinUsbDisplay.exe  | KHÔNG KÝ (NotSigned)
+
+=== 4. Tác vụ lập lịch không phải của Windows ===
+  Ready    \EPSON L1800 Series Invitation {D30953F6-45FA-43D8-B4C0-F7DA91EA6DC5}  [Daily]  -> C:\Windows\system32\spool\DRIVERS\x64\3\E_YTSLWE.EXE /EXE:"{D30953F6-45FA-43D8-B4C0-F7DA91EA6DC5}" /F:"Invitation"  | OK: Microsoft Windows Hardware Compatibility Publisher
+  Ready    \EPSON L1800 Series Update {D30953F6-45FA-43D8-B4C0-F7DA91EA6DC5}  [Daily]  -> C:\Windows\system32\spool\DRIVERS\x64\3\E_YTSLWE.EXE /EXE:"{D30953F6-45FA-43D8-B4C0-F7DA91EA6DC5}" /F:"Update"  | OK: Microsoft Windows Hardware Compatibility Publisher
+  Ready    \InjectionMES Backup  [Daily]  -> C:\InjectionMES\Database\backup_database.bat   | KHÔNG KÝ (UnknownError)
+  Ready    \Intel PTT EK Recertification  [Event]  -> "C:\Windows\System32\DriverStore\FileRepository\iclsclient.inf_amd64_fc84dfa25a6a7727\lib\IntelPTTEKRecertification.exe"   | OK: Microsoft Windows Hardware Compatibility Publisher
+  Ready    \MES_CapNhatMauVirus  [Daily]  -> powershell.exe -NoProfile -WindowStyle Hidden -Command "Update-MpSignature -UpdateSource MMPC"  | 
+  Ready    \MicrosoftEdgeUpdateTaskMachineCore  [Logon,Daily]  -> C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe /c  | OK: Microsoft Corporation
+  Ready    \MicrosoftEdgeUpdateTaskMachineUA  [Daily]  -> C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe /ua /installsource scheduler  | OK: Microsoft Corporation
+  Ready    \npcapwatchdog  [Boot]  -> C:\Program Files\Npcap\CheckStatus.bat   | KHÔNG KÝ (UnknownError)
+  Ready    \OneDrive Reporting Task-S-1-5-21-1249610326-895052804-806800756-1002  [Time]  -> %localappdata%\Microsoft\OneDrive\OneDriveStandaloneUpdater.exe /reporting  | 
+  Ready    \OneDrive Reporting Task-S-1-5-21-1249610326-895052804-806800756-500  [Time]  -> %localappdata%\Microsoft\OneDrive\OneDriveStandaloneUpdater.exe /reporting  | 
+  Ready    \OneDrive Standalone Update Task-S-1-5-21-1249610326-895052804-806800756-1001  [Time]  -> %localappdata%\Microsoft\OneDrive\OneDriveStandaloneUpdater.exe   | 
+  Ready    \OneDrive Standalone Update Task-S-1-5-21-1249610326-895052804-806800756-1002  [Time]  -> %localappdata%\Microsoft\OneDrive\OneDriveStandaloneUpdater.exe   | 
+  Ready    \OneDrive Startup Task-S-1-5-21-1249610326-895052804-806800756-1002  [Logon]  -> C:\Users\Huong-NguyenThi\AppData\Local\Microsoft\OneDrive\26.204.1019.0007\OneDriveLauncher.exe /startInstances  | OK: Microsoft Corporation
+  Ready    \OneDrive Startup Task-S-1-5-21-1249610326-895052804-806800756-500  [Logon]  -> C:\Users\Administrator\AppData\Local\Microsoft\OneDrive\26.178.0913.0007\OneDriveLauncher.exe /startInstances  | 
+  Ready    \PlatformExperiencesHelper_Daily  [Daily]  -> C:\Program Files (x86)\Microsoft\Edge\Application\PlatformExperiencesHelper\platform_experiences_helper.exe   | OK: Microsoft Corporation
+  Ready    \PlatformExperiencesHelper_Metrics  [Daily]  -> C:\Program Files (x86)\Microsoft\Edge\Application\PlatformExperiencesHelper\platform_experiences_helper.exe --edge-upload-metrics  | OK: Microsoft Corporation
+  Ready    \PlatformExperiencesHelper_OnUnlock  [SessionStateChange]  -> C:\Program Files (x86)\Microsoft\Edge\Application\PlatformExperiencesHelper\platform_experiences_helper.exe   | OK: Microsoft Corporation
+  Ready    \update-S-1-5-21-1249610326-895052804-806800756-500  [Daily]  -> C:\Program Files (x86)\Skillbrains\Updater\Updater.exe -runmode=checkupdate  | OK: OOO Lightshot
+  Ready    \update-sys  [Daily]  -> C:\Program Files (x86)\Skillbrains\Updater\Updater.exe -runmode=checkupdate  | OK: OOO Lightshot
+  Ready    \User_Feed_Synchronization-{6927D9F3-7A5A-423C-A8C4-527662432439}  [Daily]  -> C:\Windows\system32\msfeedssync.exe sync  | OK: Microsoft Windows
+  Disabled \Agent Activation Runtime\S-1-5-21-1249610326-895052804-806800756-1002  [Logon]  -> C:\Windows\System32\AgentActivationRuntimeStarter.exe   | OK: Microsoft Windows
+  Ready    \GoogleSystem\GoogleUpdater\GoogleUpdaterTaskSystem159.0.8140.0{5F1E6BFE-1A7E-4F81-A104-7F44C06C7F45}  [Logon,Daily]  -> "C:\Program Files (x86)\Google\GoogleUpdater\159.0.8140.0\updater.exe" --wake --system  | OK: Google LLC
+  Ready    \GoogleUserPEH\RunPlatformExperienceHelper_Daily  [Daily]  -> "C:\Program Files\Google\Chrome\Application\PlatformExperienceHelper\platform_experience_helper.exe"   | OK: Google LLC
+
+=== 5. Ứng dụng đã cài (Win32) ===
+  68 ứng dụng (đã bỏ các bản vá Office). Xem 05_UngDung.csv
+
+=== 6. SQL Server: database, bộ nhớ, ai đang kết nối ===
+  .\SQLEXPRESS01  (MSSQL17.SQLEXPRESS01) dịch vụ Running/Auto, RAM 407 MB
+      --- Phiên b?n
+       
+      -
+      17.0.1000.7 Express Edition (64-bit)
+      --- Database (MB)
+      name|state_desc|MB
+      ----|----------|--
+      MES|ONLINE|80
+      --- L?n d?c/ghi g?n nh?t t? lúc SQL kh?i d?ng
+      db|seek|scan|upd
+      --|----|----|---
+      MES|2026-11-18 09:32:07.927|2026-11-18 09:32:01.830|2026-11-18 09:32:07.927
+      --- K?t n?i dang m?
+      program_name|host_name|login_name|n
+      ------------|---------|----------|-
+      go-mssqldb|EHS-PC-001|mes_grafana|5
+      InjectionCollector|EHS-PC-001|mes_collector|2
+      MesWeb|EHS-PC-001|mes_app|1
+      SQLCMD|EHS-PC-001|EHS-PC-001\Administrator|1
+      SQLServerCEIP|EHS-PC-001|NT SERVICE\SQLTELEMETRY$SQLEXPRESS01|1
+      --- max server memory (MB)
+      value_in_use
+      ------------
+      2147483647
+      --- SQL kh?i d?ng lúc
+      create_date
+      -----------
+      2026-11-17 13:50:36.770
+      
+  .\SQLEXPRESS  (MSSQL.1) dịch vụ Running/Auto, RAM 34.6 MB
+      --- Phiên b?n
+       
+      -
+      9.00.3077.00 Express Edition
+      --- Database (MB)
+      name|state_desc|MB
+      ----|----------|--
+      MES|ONLINE|2
+      SecurityRegisterInOutVendor|ONLINE|5
+      --- L?n d?c/ghi g?n nh?t t? lúc SQL kh?i d?ng
+      db|seek|scan|upd
+      --|----|----|---
+      --- K?t n?i dang m?
+      program_name|host_name|login_name|n
+      ------------|---------|----------|-
+      SQLCMD|EHS-PC-001|EHS-PC-001\Administrator|1
+      --- max server memory (MB)
+      value_in_use
+      ------------
+      2147483647
+      --- SQL kh?i d?ng lúc
+      create_date
+      -----------
+      2026-11-17 13:41:17.547
+      
+
+=== 7. IIS (web server Windows) ===
+  --- Sites
+  SITE "Default Web Site" (id:1,bindings:http/*:8090:,state:Started)
+  --- Apps
+  APP "Default Web Site/" (applicationPool:DefaultAppPool)
+  --- AppPools
+  APPPOOL "DefaultAppPool" (MgdVersion:v4.0,MgdMode:Integrated,state:Started)
+  APPPOOL "Classic .NET AppPool" (MgdVersion:v2.0,MgdMode:Classic,state:Started)
+  APPPOOL ".NET v2.0 Classic" (MgdVersion:v2.0,MgdMode:Classic,state:Started)
+  APPPOOL ".NET v2.0" (MgdVersion:v2.0,MgdMode:Integrated,state:Started)
+  APPPOOL ".NET v4.5 Classic" (MgdVersion:v4.0,MgdMode:Classic,state:Started)
+  APPPOOL ".NET v4.5" (MgdVersion:v4.0,MgdMode:Integrated,state:Started)
+  --- Worker process
+  log: C:\inetpub\logs\LogFiles\W3SVC1\u_ex261118.log  2026-11-18 09:11  5 KB
+  log: C:\inetpub\logs\LogFiles\W3SVC1\u_ex261117.log  2026-11-17 17:39  23 KB
+  log: C:\inetpub\logs\LogFiles\W3SVC1\u_ex261030.log  2026-10-30 11:45  52 KB
+  log: C:\inetpub\logs\LogFiles\W3SVC1\u_ex261029.log  2026-10-30 01:01  15 KB
+  log: C:\inetpub\logs\LogFiles\W3SVC1\u_ex261028.log  2026-10-29 04:51  16 KB
+
+=== 8. Cổng TCP đang lắng nghe ===
+  80     ::              System 
+  135    ::              svchost RpcEptMapper,RpcSs
+  139    192.168.10.10   System 
+  445    ::              System 
+  999    0.0.0.0         FortiProxy 
+  1433   0.0.0.0         sqlservr MSSQL$SQLEXPRESS
+  1801   ::              mqsvc MSMQ
+  2103   ::              mqsvc MSMQ
+  2105   ::              mqsvc MSMQ
+  2107   ::              mqsvc MSMQ
+  3000   ::              grafana 
+  3389   0.0.0.0         svchost TermService
+  5040   0.0.0.0         svchost CDPSvc
+  5357   ::              System 
+  8080   ::              System 
+  8090   ::              System 
+  8443   ::              System 
+  10000  127.0.0.1       gpx_grafana_cloudwatch_datasource_windows_amd64 
+  10001  127.0.0.1       gpx_grafana_elasticsearch_datasource_windows_amd64 
+  10002  127.0.0.1       gpx_grafana-prometheus-datasource_windows_amd64 
+  10003  127.0.0.1       gpx_grafana_cloudmonitoring_datasource_windows_amd64 
+  10004  127.0.0.1       gpx_grafana-zipkin-datasource_windows_amd64 
+  10005  127.0.0.1       gpx_grafana_postgresql_datasource_windows_amd64 
+  10006  127.0.0.1       gpx_grafana-pyroscope-datasource_windows_amd64 
+  10007  127.0.0.1       gpx_grafana_influxdb_datasource_windows_amd64 
+  10008  127.0.0.1       gpx_grafana-jaeger-datasource_windows_amd64 
+  10009  127.0.0.1       gpx_grafana-loki-datasource_windows_amd64 
+  10010  127.0.0.1       gpx_grafana-mssql-datasource_windows_amd64 
+  10011  127.0.0.1       gpx_grafana-mysql-datasource_windows_amd64 
+  10012  127.0.0.1       gpx_grafana-opentsdb-datasource_windows_amd64 
+  10013  127.0.0.1       gpx_grafana-tempo-datasource_windows_amd64 
+  14330  ::              sqlservr MSSQL$SQLEXPRESS01
+  23882  ::              services 
+  33686  127.0.0.1       LocalServiceControl 
+
+=== 9. Tính năng Windows đang bật ===
+  IIS-ApplicationDevelopment, IIS-ApplicationInit, IIS-ASP, IIS-ASPNET, IIS-ASPNET45, IIS-CommonHttpFeatures, IIS-DefaultDocument, IIS-DirectoryBrowsing, IIS-HealthAndDiagnostics, IIS-HttpCompressionStatic, IIS-HttpErrors, IIS-HttpLogging, IIS-IIS6ManagementCompatibility, IIS-ISAPIExtensions, IIS-ISAPIFilter, IIS-LegacySnapIn, IIS-ManagementConsole, IIS-Metabase, IIS-NetFxExtensibility, IIS-NetFxExtensibility45, IIS-Performance, IIS-RequestFiltering, IIS-Security, IIS-ServerSideIncludes, IIS-StaticContent, IIS-WebServer, IIS-WebServerManagementTools, IIS-WebServerRole, IIS-WebSockets, Internet-Explorer-Optional-amd64, MediaPlayback, Microsoft-RemoteDesktopConnection, Microsoft-SnippingTool, MicrosoftWindowsPowerShellV2, MicrosoftWindowsPowerShellV2Root, MSMQ-Container, MSMQ-Server, MSRDC-Infrastructure, NetFx3, NetFx4-AdvSrvs, NetFx4Extended-ASPNET45, Printing-Foundation-Features, Printing-Foundation-InternetPrinting-Client, Printing-PrintToPDFServices-Features, Printing-XPSServices-Features, SearchEngine-Client-Package, SmbDirect, WCF-Services45, WCF-TCP-PortSharing45, WindowsMediaPlayer, WorkFolders-Client
+
+=== 10. Màn hình / thiết bị ===
+  GPU: Intel(R) UHD Graphics 610 | 1366x768 | trạng thái OK
+  Màn hình: Generic PnP Monitor (OK)
+
+=== 11. File KHÔNG có chữ ký số đang chạy hoặc tự khởi động (cần xem kỹ) ===
+  Dịch vụ     DpHost [Running/Auto]  C:\Program Files (x86)\FPSensor\bin\DpHost.exe
+  Dịch vụ     Grafana [Running/Auto]  "C:\Program Files\GrafanaLabs\svc-13.3.1.0\nssm.exe"
+  Dịch vụ     InjectionCollector [Running/Auto]  "C:\InjectionMES\Collector\InjectionCollector.exe"
+  Dịch vụ     iZHost [Running/Auto]  "C:\Program Files (x86)\FPSensor\bin\iZHost.exe"
+  Dịch vụ     MesWeb [Running/Auto]  "C:\InjectionMES\Web\MesWeb.exe"
+  Khởi động   EvnSignerClient  C:\Program Files (x86)\EvnSignerClient\EvnSignerClient.exe
+  Khởi động   UniKey  C:\MISA JSC\MISA SME 2023\Unikey\42RC4\UniKeyNT.exe
+  Khởi động   Windows Usb Display  C:\Program Files\USB Display\WinUsbDisplay.exe
+  Tác vụ      \InjectionMES Backup  C:\InjectionMES\Database\backup_database.bat 
+  Tác vụ      \npcapwatchdog  C:\Program Files\Npcap\CheckStatus.bat 
+  Tiến trình  DpHost PID 3912  C:\Program Files (x86)\FPSensor\bin\DpHost.exe
+  Tiến trình  gpx_grafana_cloudmonitoring_datasource_windows_amd64 PID 2360  C:\Program Files\GrafanaLabs\grafana\data\plugins\stackdriver\gpx_grafana_cloudmonitoring_datasource_windows_amd64.exe
+  Tiến trình  gpx_grafana_cloudwatch_datasource_windows_amd64 PID 2544  C:\Program Files\GrafanaLabs\grafana\data\plugins\cloudwatch\gpx_grafana_cloudwatch_datasource_windows_amd64.exe
+  Tiến trình  gpx_grafana_elasticsearch_datasource_windows_amd64 PID 12444  C:\Program Files\GrafanaLabs\grafana\data\plugins\elasticsearch\gpx_grafana_elasticsearch_datasource_windows_amd64.exe
+  Tiến trình  gpx_grafana_influxdb_datasource_windows_amd64 PID 8628  C:\Program Files\GrafanaLabs\grafana\data\plugins-bundled\influxdb\gpx_grafana_influxdb_datasource_windows_amd64.exe
+  Tiến trình  gpx_grafana_postgresql_datasource_windows_amd64 PID 9316  C:\Program Files\GrafanaLabs\grafana\data\plugins-bundled\grafana-postgresql-datasource\gpx_grafana_postgresql_datasource_windows_amd64.exe
+  Tiến trình  gpx_grafana-jaeger-datasource_windows_amd64 PID 12464  C:\Program Files\GrafanaLabs\grafana\data\plugins-bundled\jaeger\gpx_grafana-jaeger-datasource_windows_amd64.exe
+  Tiến trình  gpx_grafana-loki-datasource_windows_amd64 PID 7620  C:\Program Files\GrafanaLabs\grafana\data\plugins-bundled\loki\gpx_grafana-loki-datasource_windows_amd64.exe
+  Tiến trình  gpx_grafana-mssql-datasource_windows_amd64 PID 10792  C:\Program Files\GrafanaLabs\grafana\data\plugins-bundled\mssql\gpx_grafana-mssql-datasource_windows_amd64.exe
+  Tiến trình  gpx_grafana-mysql-datasource_windows_amd64 PID 10664  C:\Program Files\GrafanaLabs\grafana\data\plugins-bundled\mysql\gpx_grafana-mysql-datasource_windows_amd64.exe
+  Tiến trình  gpx_grafana-opentsdb-datasource_windows_amd64 PID 11628  C:\Program Files\GrafanaLabs\grafana\data\plugins-bundled\opentsdb\gpx_grafana-opentsdb-datasource_windows_amd64.exe
+  Tiến trình  gpx_grafana-prometheus-datasource_windows_amd64 PID 11436  C:\Program Files\GrafanaLabs\grafana\data\plugins\prometheus\gpx_grafana-prometheus-datasource_windows_amd64.exe
+  Tiến trình  gpx_grafana-pyroscope-datasource_windows_amd64 PID 11700  C:\Program Files\GrafanaLabs\grafana\data\plugins-bundled\grafana-pyroscope-datasource\gpx_grafana-pyroscope-datasource_windows_amd64.exe
+  Tiến trình  gpx_grafana-tempo-datasource_windows_amd64 PID 10780  C:\Program Files\GrafanaLabs\grafana\data\plugins-bundled\tempo\gpx_grafana-tempo-datasource_windows_amd64.exe
+  Tiến trình  gpx_grafana-zipkin-datasource_windows_amd64 PID 11376  C:\Program Files\GrafanaLabs\grafana\data\plugins\zipkin\gpx_grafana-zipkin-datasource_windows_amd64.exe
+  Tiến trình  grafana PID 3188  C:\Program Files\GrafanaLabs\grafana\bin\grafana.exe
+  Tiến trình  InjectionCollector PID 12528  C:\InjectionMES\Collector\InjectionCollector.exe
+  Tiến trình  iZHost PID 2964  C:\Program Files (x86)\FPSensor\bin\iZHost.exe
+  Tiến trình  MesWeb PID 2872  C:\InjectionMES\Web\MesWeb.exe
+  Tiến trình  nssm PID 11676  C:\Program Files\GrafanaLabs\svc-13.3.1.0\nssm.exe
+  Tiến trình  UniKeyNT PID 6516  C:\MISA JSC\MISA SME 2023\Unikey\42RC4\UniKeyNT.exe
+  Tiến trình  WinUsbDisplay PID 8392  C:\Program Files\USB Display\WinUsbDisplay.exe
+
+XONG. Tóm tắt: C:\InjectionMES\KetQua\QuetHeThong_ketqua.txt | Chi tiết CSV: C:\InjectionMES\KetQua\QuetHeThong
+Quay lại Claude, nhắn "đã quét xong" để nhận danh sách đề xuất tắt.

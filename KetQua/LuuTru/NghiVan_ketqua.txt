@@ -1,0 +1,478 @@
+﻿KIỂM TRA CHƯƠNG TRÌNH NGHI VẤN – EHS-PC-001 – 2026-11-18 08:36:30
+1. DỊCH VỤ LIÊN QUAN
+   Name        : PlugPlay
+   DisplayName : Plug and Play
+   State       : Running
+   StartMode   : Manual
+   StartName   : LocalSystem
+   PathName    : C:\Windows\system32\svchost.exe -k DcomLaunch -p
+   Description : Enables a computer to recognize and adapt to hardware changes with little or no user input. Stopping or disabling this service will result in system instability.
+   ProcessId   : 976
+
+   Name        : SCardSvr
+   DisplayName : Smart Card
+   State       : Running
+   StartMode   : Manual
+   StartName   : NT AUTHORITY\LocalService
+   PathName    : C:\Windows\system32\svchost.exe -k LocalServiceAndNoImpersonation
+   Description : Manages access to smart cards read by this computer. If this service is stopped, this computer will be unable to read smart cards. If this service is disabled, any services that explicitly depend on it will fail to start.
+   ProcessId   : 8356
+
+   Name        : SmartCard
+   DisplayName : Smart Card Policy
+   State       : Running
+   StartMode   : Auto
+   StartName   : LocalSystem
+   PathName    : "c:\windows\dell\smcard.exe" --nt-service "-f" "c:\windows\dell\torrc"
+   Description : Allows the system to be configured to lock the user desktop upon smart card removal.
+   ProcessId   : 4892
+
+   Name        : UPlugPlay
+   DisplayName : UPlug-and-Play Host
+   State       : Running
+   StartMode   : Auto
+   StartName   : LocalSystem
+   PathName    : c:\windows\sqhost.exe Dcomsvc
+   Description : Enables a computer to recognize and adapt to hardware changes with little or no user input. Stopping or disabling this service will result in system instability.
+   ProcessId   : 4352
+
+2. FILE
+   C:\Windows\sqhost.exe
+      Kích thước 245993 byte · tạo 07/24/2026 08:17:07 · sửa 07/24/2026 08:16:46
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'sqhost.exe' · Mô tả: 'Host Process for Windows Service' · Tên gốc: 'sqhost.exe'
+      Chữ ký số: NotSigned 
+      SHA256: F585C5FCA959F09B6603FE010053F155CA3FB3E18EA368B57E00D40F038BEA86
+   C:\Windows\dell\smcard.exe
+      Kích thước 8914944 byte · tạo 09/15/2026 07:53:26 · sửa 01/01/2000 07:00:00
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: NotSigned 
+      SHA256: 798125AD050EEFCA64638677B42D20C0DE47356CFE84E90F31AF35D58D307E94
+   C:\Program Files (x86)\LocalServiceComponents\LocalServiceControl.exe
+      Kích thước 514888 byte · tạo 09/05/2024 16:21:13 · sửa 04/15/2026 15:01:50
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: Valid – CN="Hangzhou Hikvision Digital Technology Co., Ltd.", O="Hangzhou Hikvision Digital Technology Co., Ltd.", L=Hangzhou, S=Zhejiang, C=CN
+      SHA256: BDC89A5EFCBD075746449AEE3CA40FD3C3CCDDC926BED87BE76BC68FB969B3EC
+   C:\Windows\dell\7z.dll
+      Kích thước 914432 byte · tạo 03/25/2026 15:09:47 · sửa 03/25/2026 15:09:48
+      Công ty: 'Igor Pavlov' · Sản phẩm: '7-Zip' · Mô tả: '7z Standalone Plugin' · Tên gốc: '7za.dll'
+      Chữ ký số: NotSigned 
+      SHA256: A1E1D1F0FFF4FCCCFBDFA313F3BDFEA4D3DFE2C2D9174A615BBC39A0A6929338
+   C:\Windows\dell\7z.exe
+      Kích thước 163840 byte · tạo 03/25/2026 15:09:46 · sửa 03/25/2026 15:09:47
+      Công ty: 'Igor Pavlov' · Sản phẩm: '7-Zip' · Mô tả: '7-Zip Console' · Tên gốc: '7z.exe'
+      Chữ ký số: NotSigned 
+      SHA256: AC9674FEB8F2FAD20C1E046DE67F899419276AE79A60E8CC021A4BF472AE044F
+   C:\Windows\dell\api-ms-win-core-file-l1-2-0.dll
+      Kích thước 11616 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: F56B749C01CC82118FFE538674DF22A1F4EF7A07E94E559D25F55CE104E7B095
+   C:\Windows\dell\api-ms-win-core-file-l2-1-0.dll
+      Kích thước 11616 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: A8B79E230A81102735996500DD00D34BFA77955C11D87C0F9C967EC85003E116
+   C:\Windows\dell\api-ms-win-core-localization-l1-2-0.dll
+      Kích thước 14176 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 9BF2BFF3ADCB1FB5707794B18320D7113F45446DD505EEE43ABBF8835CD73A44
+   C:\Windows\dell\api-ms-win-core-processthreads-l1-1-1.dll
+      Kích thước 12128 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: CFCEFC5AF3F7A37242DCDBFEBEDBB954A0D21D93175441BCE680A1A4C1C9FEF3
+   C:\Windows\dell\api-ms-win-core-synch-l1-2-0.dll
+      Kích thước 12128 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 05482DBB67F005E0B61BBD44CE04818254FFECB765F836324BBCB3DD174524FE
+   C:\Windows\dell\api-ms-win-core-timezone-l1-1-0.dll
+      Kích thước 11616 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 0006C449FDED67CB7CD9DFB4FA9310CE5103CA3B1344AF72052509C8B1CD4AD2
+   C:\Windows\dell\api-ms-win-crt-conio-l1-1-0.dll
+      Kích thước 12640 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 5B679B8119BB5D53107C40C63DF667BAEF62DE75418C3E6B540FDBAFCCEDDCA6
+   C:\Windows\dell\api-ms-win-crt-convert-l1-1-0.dll
+      Kích thước 15712 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 9CE840D9A67C4700D271F27A8E5163EDA506CE46C85B501687955B55FCB3D136
+   C:\Windows\dell\api-ms-win-crt-environment-l1-1-0.dll
+      Kích thước 12128 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 69E2E6459EA24237D5FCFC429ACBC80BBB5852044A1B79F0AA6B544C4F770D95
+   C:\Windows\dell\api-ms-win-crt-filesystem-l1-1-0.dll
+      Kích thước 13664 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 8B018F12E560D1179F1AD72811DBF7C60743061BEDFA332A6562CF3DB5CB413F
+   C:\Windows\dell\api-ms-win-crt-heap-l1-1-0.dll
+      Kích thước 12640 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: BAC9384BA44857279AC04865686941243EA4FAC9C08C3D29FEB1B53D92E76EDF
+   C:\Windows\dell\api-ms-win-crt-locale-l1-1-0.dll
+      Kích thước 12128 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 3927A4B0B4591989F8C7B25E747286B359618B4DE6F7680B2230C1CFB0D12782
+   C:\Windows\dell\api-ms-win-crt-math-l1-1-0.dll
+      Kích thước 22368 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: A2DBFC1A5BAA66E257A4ACC63289FA73ADBA893F837E2B304097AB829BAB257A
+   C:\Windows\dell\api-ms-win-crt-private-l1-1-0.dll
+      Kích thước 66400 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 1CAA06BA419A05129A54E085AA80AA8BBE533C7276574036F75627C421CC436D
+   C:\Windows\dell\api-ms-win-crt-runtime-l1-1-0.dll
+      Kích thước 16224 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 096139CDEAA408C3E3BD393A7188CBD6C296C3FE4E4CC15DA113286A3F713DBD
+   C:\Windows\dell\api-ms-win-crt-stdio-l1-1-0.dll
+      Kích thước 17760 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 51C54EBAEC17C1216E0FCD926A2DC8A377CF278127E4FBF6CD26E0FDA51C23E1
+   C:\Windows\dell\api-ms-win-crt-string-l1-1-0.dll
+      Kích thước 17760 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 083B8B0E45864B12C60417DD3C5FE88B68FFC45A245D50DF84F2A55B1DFCAB38
+   C:\Windows\dell\api-ms-win-crt-time-l1-1-0.dll
+      Kích thước 14176 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 7A69214583D61CCA3B8D765B488D6DA070FCCDCC02B76EE4C66AEB809F88C1DA
+   C:\Windows\dell\api-ms-win-crt-utility-l1-1-0.dll
+      Kích thước 12128 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'ApiSet Stub DLL' · Tên gốc: 'apisetstub'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: 44D5822D611FE29CB8530FE4BB86EAA8F9F2E135504E2304F8AB4AD6E37B8D36
+   C:\Windows\dell\cached-certs
+      Kích thước 20852 byte · tạo 03/25/2026 15:15:11 · sửa 10/30/2026 14:04:28
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: BE7D16F3B1042AAD55CE78F45C9D811E1FE8AC5D536D7BAD4BC47AB08B5B332C
+   C:\Windows\dell\cached-microdesc-consensus
+      Kích thước 3410486 byte · tạo 03/25/2026 15:15:12 · sửa 11/18/2026 07:56:23
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 0F081EE9E4C9FD37CE661B5858E4C42414FCDD0F7EBF53E35588F16659F1C1A0
+   C:\Windows\dell\cached-microdescs
+      Kích thước 4911561 byte · tạo 03/25/2026 15:45:05 · sửa 11/17/2026 13:08:18
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: BAB954AE1F30EE655954554796DDF139FCFA01F714C356B74F36135370BD2B1B
+   C:\Windows\dell\cached-microdescs.new
+      Kích thước 167807 byte · tạo 03/25/2026 15:16:10 · sửa 11/18/2026 07:57:21
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 263B6F9B9BA1A1F6C24645521EE3B9F3E91CE47D29C09056F503D3925B2111ED
+   C:\Windows\dell\Desktop.dat
+      Kích thước 64 byte · tạo 10/16/2026 18:21:22 · sửa 10/29/2026 01:14:48
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: E26DE8831192FF8EEB8F80D4A3C5B1D8B6ECA7C2C8A9BBB3067143918676C121
+   C:\Windows\dell\install.cmd
+      Kích thước 678 byte · tạo 10/30/2026 14:01:41 · sửa 10/30/2026 09:39:10
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 91867A37AE4725FDD9339DC212A8CB582ABE7171C402FCD94834D821A10D214A
+   C:\Windows\dell\libcrypto-1_1.dll
+      Kích thước 1781914 byte · tạo 03/25/2026 15:09:58 · sửa 01/22/2020 17:59:23
+      Công ty: 'The OpenSSL Project, https://www.openssl.org/' · Sản phẩm: 'The OpenSSL Toolkit' · Mô tả: 'OpenSSL library' · Tên gốc: 'libcrypto'
+      Chữ ký số: NotSigned 
+      SHA256: ADCA39F496EFD541BD706B26CFBC969F43EBC44581F2B69BF140CC666E281CA3
+   C:\Windows\dell\libcurl.dll
+      Kích thước 177664 byte · tạo 03/25/2026 15:10:00 · sửa 01/21/2020 06:09:51
+      Công ty: 'The curl library, https://curl.haxx.se/' · Sản phẩm: 'The curl library' · Mô tả: 'libcurl Shared Library' · Tên gốc: 'libcurl.dll'
+      Chữ ký số: NotSigned 
+      SHA256: 4BA5D21777A68DDF0F058EE9840D77A7CCCB460D634EAFB11F2EFDF62AA85FB2
+   C:\Windows\dell\libevent-2-1-7.dll
+      Kích thước 458642 byte · tạo 03/25/2026 15:10:00 · sửa 03/26/2021 23:57:35
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: NotSigned 
+      SHA256: 73EC8F2A728E7BB5915BC2FC57495483C00B9C86518EF3DDD5E0004141D3C986
+   C:\Windows\dell\libevent_core-2-1-7.dll
+      Kích thước 377228 byte · tạo 03/25/2026 15:10:00 · sửa 03/26/2021 23:57:35
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: NotSigned 
+      SHA256: 76E9F4E8CD606D986A146A09D9219BE8D53C0504C11027DFBCA66BE6CB7408BB
+   C:\Windows\dell\libevent_extra-2-1-7.dll
+      Kích thước 284109 byte · tạo 03/25/2026 15:10:00 · sửa 03/26/2021 23:57:35
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: NotSigned 
+      SHA256: 8C9716420D38E18C2A5717ED61200FBCF350340E639567AEE85C192C25E41A87
+   C:\Windows\dell\libgcc_s_sjlj-1.dll
+      Kích thước 292880 byte · tạo 03/25/2026 15:10:00 · sửa 01/22/2020 17:59:23
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: NotSigned 
+      SHA256: 63269FBA5E803500DC74ED82FA72B50C7EFA3948633ECE46D354544E37058E0F
+   C:\Windows\dell\libssl-1_1.dll
+      Kích thước 450373 byte · tạo 03/25/2026 15:10:00 · sửa 01/22/2020 17:59:23
+      Công ty: 'The OpenSSL Project, https://www.openssl.org/' · Sản phẩm: 'The OpenSSL Toolkit' · Mô tả: 'OpenSSL library' · Tên gốc: 'libssl'
+      Chữ ký số: NotSigned 
+      SHA256: 06494D4205DFDFE226AFDBDB8826E0438E4589FCF4B4472146AB8817EABB6E8A
+   C:\Windows\dell\libssp-0.dll
+      Kích thước 90333 byte · tạo 03/25/2026 15:09:58 · sửa 01/22/2020 17:59:23
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: NotSigned 
+      SHA256: 2E8F53DCA79A15621E842D121F759B8D9FE022F8BEC0DC3D09F5FA8115E2B192
+   C:\Windows\dell\libwinpthread-1.dll
+      Kích thước 189241 byte · tạo 03/25/2026 15:10:00 · sửa 03/26/2021 23:57:35
+      Công ty: 'MingW-W64 Project. All rights reserved.' · Sản phẩm: '' · Mô tả: 'POSIX WinThreads for Windows' · Tên gốc: 'WinPthreadGC'
+      Chữ ký số: NotSigned 
+      SHA256: 95C4DF43B4C594B02D98E8F71679F6AF41C897865734F704384F8BEC0E015E94
+   C:\Windows\dell\lock
+      Kích thước 0 byte · tạo 03/25/2026 15:15:04 · sửa 11/17/2026 13:41:03
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: NotSigned 
+      SHA256: 
+   C:\Windows\dell\log_notice.log
+      Kích thước 3206102 byte · tạo 03/25/2026 15:15:04 · sửa 11/18/2026 08:35:15
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: NotSigned 
+      SHA256: 
+   C:\Windows\dell\miWalk.exe
+      Kích thước 594432 byte · tạo 03/25/2026 16:55:23 · sửa 02/05/2023 06:38:11
+      Công ty: 'mshlp' · Sản phẩm: 'mshlp' · Mô tả: 'mshlp' · Tên gốc: 'mshlp'
+      Chữ ký số: NotSigned 
+      SHA256: AF000BC9F397975604EC0FFD36FF414005EA49CA97EC176EADD14072CECCAC00
+   C:\Windows\dell\miWalk32.exe
+      Kích thước 505344 byte · tạo 03/25/2026 15:09:58 · sửa 02/05/2023 06:40:47
+      Công ty: 'mshlp' · Sản phẩm: 'mshlp' · Mô tả: 'mshlp' · Tên gốc: 'mshlp.exe'
+      Chữ ký số: NotSigned 
+      SHA256: 314D2F1CB70C025AB0BA9DE8C13914BDA674B8F0A23E54454374D14D57FD2786
+   C:\Windows\dell\Mono.Security2.dll
+      Kích thước 298496 byte · tạo 04/28/2026 19:29:12 · sửa 09/01/2014 14:18:18
+      Công ty: 'MONO development team' · Sản phẩm: 'MONO CLI' · Mô tả: ' ' · Tên gốc: 'Mono.Security.dll'
+      Chữ ký số: NotSigned 
+      SHA256: BBC0A655D5CF4C91264FB39E1F7E9EC0477311C6DB9161E8CA64BEDAE6B05A54
+   C:\Windows\dell\Mono.Security4.dll
+      Kích thước 300544 byte · tạo 04/28/2026 19:29:12 · sửa 09/01/2014 14:18:18
+      Công ty: 'MONO development team' · Sản phẩm: 'MONO CLI' · Mô tả: ' ' · Tên gốc: 'Mono.Security.dll'
+      Chữ ký số: NotSigned 
+      SHA256: 643247D3F2CC2FB3AC920E2682652C465A6DC7DB80859427685394DCEB92AC94
+   C:\Windows\dell\msdtc.exe
+      Kích thước 171520 byte · tạo 07/07/2026 08:24:22 · sửa 12/19/2025 03:48:36
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: NotSigned 
+      SHA256: C0F71E86D71F799EF6FC493E85BF1DB5B1202B8EAD301718D55544E8151CB4C2
+   C:\Windows\dell\msdtc.log
+      Kích thước 15 byte · tạo 03/25/2026 15:15:04 · sửa 11/18/2026 08:28:00
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 947FF413D7015F5B5CF88EC73E3D823AB691616C928E575C743889BF21FA39BD
+   C:\Windows\dell\msvcr100.dll
+      Kích thước 356176 byte · tạo 03/25/2026 15:10:00 · sửa 01/21/2020 06:09:51
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Visual Studio® 2010' · Mô tả: 'Microsoft® C Runtime Library' · Tên gốc: 'msvcr100_clr0400.dll'
+      Chữ ký số: NotSigned 
+      SHA256: F68BC81F7FB535F3A1BF90B03445DE2CA304CD463D9EE81E26E035AB2640F457
+   C:\Windows\dell\net192.168.1.83.map
+      Kích thước 255 byte · tạo 03/26/2026 18:39:03 · sửa 11/17/2026 12:48:11
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 0677860B324BD472C1ED377E30F01D6797454769D15E2AB11029C086C865DCCD
+   C:\Windows\dell\net192.168.10.10.map
+      Kích thước 255 byte · tạo 11/17/2026 12:59:24 · sửa 11/18/2026 08:27:30
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 41F916EC1475347A78E3FC3D0B5E6F8B6181729EC5A0604096E3DE659AA83234
+   C:\Windows\dell\net192.168.70.250.map
+      Kích thước 511 byte · tạo 11/17/2026 17:35:22 · sửa 11/18/2026 08:19:47
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 3EBB9A6FCEBCFCE67DA3D15FA85B2D56A31003F52727342BE3EBB50CB9BD10B9
+   C:\Windows\dell\net192.168.70.27.map
+      Kích thước 511 byte · tạo 11/17/2026 14:21:05 · sửa 11/17/2026 17:02:36
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 4DCD27E92C4CC058290864E5674A61B5421C8F3CCC341283ABE8E234BBF1E94C
+   C:\Windows\dell\netwalker
+      Kích thước 1773480 byte · tạo 07/07/2026 08:24:03 · sửa 10/30/2026 09:39:17
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 3B4CAD8AA3EBB4D62394AF09991DD06A5EC2F5B62BFE01FB324558A3457408E4
+   C:\Windows\dell\Npgsql2.dll
+      Kích thước 407552 byte · tạo 04/28/2026 19:29:12 · sửa 01/08/2021 03:44:53
+      Công ty: 'Npgsql Development Team' · Sản phẩm: 'Npgsql' · Mô tả: 'Npgsql - .Net Data Provider for PostgreSQL' · Tên gốc: 'Npgsql.dll'
+      Chữ ký số: NotSigned 
+      SHA256: E06E792922022614D54A8011235C2EAE5BA6759593C3A1B695F96AC63ECC7F62
+   C:\Windows\dell\Npgsql4.dll
+      Kích thước 352256 byte · tạo 04/28/2026 19:29:12 · sửa 01/09/2021 07:33:19
+      Công ty: 'Npgsql Development Team' · Sản phẩm: 'Npgsql' · Mô tả: 'Npgsql - .Net Data Provider for PostgreSQL' · Tên gốc: 'Npgsql.dll'
+      Chữ ký số: NotSigned 
+      SHA256: 21667FBBB477775331AD4037E26CD0346E1B846FEA542EDDA3696C2F1F5DA278
+   C:\Windows\dell\rdpcIip.exe
+      Kích thước 344064 byte · tạo 07/24/2026 08:17:05 · sửa 10/30/2026 09:39:16
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'rdpcIip.exe' · Mô tả: 'RDP Clipboard Monitor' · Tên gốc: 'rdpcIip.exe'
+      Chữ ký số: NotSigned 
+      SHA256: 74EF7514B565E5315D5AD2FFDBF4334FEA4C464B55A0471BB8FF18B3284ED745
+   C:\Windows\dell\smcard.exe
+      Kích thước 8914944 byte · tạo 09/15/2026 07:53:26 · sửa 01/01/2000 07:00:00
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: NotSigned 
+      SHA256: 798125AD050EEFCA64638677B42D20C0DE47356CFE84E90F31AF35D58D307E94
+   C:\Windows\dell\sqhost.exe
+      Kích thước 245760 byte · tạo 10/22/2026 07:20:39 · sửa 10/30/2026 09:39:12
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'sqhost.exe' · Mô tả: 'Host Process for Windows Service' · Tên gốc: 'sqhost.exe'
+      Chữ ký số: NotSigned 
+      SHA256: 981D0D0F5CAECA27F9B03B0A32FE3EA68EFAC62E715776A73777EC8B20CDBB07
+   C:\Windows\dell\ssldata2.dll
+      Kích thước 517 byte · tạo 03/25/2026 15:09:40 · sửa 11/17/2026 17:56:31
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 2C13B6815441BE96043FD0CE7BA744C83B15D0E841CE5CB5F4E970CDAE9FA5AB
+   C:\Windows\dell\ssldata2_old.dll
+      Kích thước 517 byte · tạo 03/25/2026 15:10:02 · sửa 11/17/2026 13:34:48
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 2C13B6815441BE96043FD0CE7BA744C83B15D0E841CE5CB5F4E970CDAE9FA5AB
+   C:\Windows\dell\state
+      Kích thước 13902 byte · tạo 10/24/2026 23:20:31 · sửa 11/18/2026 08:32:22
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: AD523BE2E9E1A8A25C01B15425B5E5B5AB6E3BAC070A90C3875C5C4FB2ED2FC0
+   C:\Windows\dell\svhost.7z
+      Kích thước 513570 byte · tạo 04/28/2026 19:28:40 · sửa 04/28/2026 19:28:52
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: F8BFB9BDDEC4F93A7E49D0FE0336298E26D936672E9D9C44DA59B9B7D5B5A29C
+   C:\Windows\dell\svhost.exe
+      Kích thước 815104 byte · tạo 04/28/2026 19:28:53 · sửa 11/04/2025 07:49:25
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: NotSigned 
+      SHA256: 54F050EAADBF691FDD0C07285D02056C841D9DB476FB1E4ACA21961D70D52740
+   C:\Windows\dell\tor-gencert.exe
+      Kích thước 225280 byte · tạo 03/25/2026 15:10:00 · sửa 04/01/2021 13:20:37
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: NotSigned 
+      SHA256: AABDA820ED8EB8FC6A4769AE709571FBB35EAB43EBFBFD7BA6124B585EF59887
+   C:\Windows\dell\torrc
+      Kích thước 339 byte · tạo 03/25/2026 15:15:04 · sửa 03/25/2026 15:15:04
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: A5A08A7F4507D74B93DC8A145377E3F0A7D9E57E0527394D6D7604C000E71CF6
+   C:\Windows\dell\ucrtbase.dll
+      Kích thước 901264 byte · tạo 10/30/2026 14:01:45 · sửa 07/18/2015 20:08:32
+      Công ty: 'Microsoft Corporation' · Sản phẩm: 'Microsoft® Windows® Operating System' · Mô tả: 'Microsoft® C Runtime Library' · Tên gốc: 'ucrtbase.dll'
+      Chữ ký số: Valid – CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US
+      SHA256: AB2BBEC93FA2AF707D9C55B3DB442DDE6561D1799E53E74C7F6345252989798C
+   C:\Windows\dell\unverified-microdesc-consensus
+      Kích thước 3593377 byte · tạo 03/25/2026 15:15:10 · sửa 07/06/2026 13:40:41
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 45BA3861DD46CCCA9F63179F4C7BE4462BCECEF79FD3927B346C62F53B803057
+   C:\Windows\dell\updates1.7z
+      Kích thước 2949385 byte · tạo 03/25/2026 15:09:44 · sửa 10/30/2026 09:39:10
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: E2BB5EC2466E43B618A9B0638E7A225541200A031BFBD14BDA0F6287DE5FB2D3
+   C:\Windows\dell\updates2.7z
+      Kích thước 2709617 byte · tạo 03/25/2026 15:09:48 · sửa 10/30/2026 09:39:10
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 4C86F1B47FA152E8792160B5CC0C605B1E2DF5694E28EE0670526D808AD2455F
+   C:\Windows\dell\uplugplay
+      Kích thước 448964 byte · tạo 07/07/2026 08:24:02 · sửa 10/30/2026 09:39:10
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: DD3554F0498B9BC18E8B608CDE12C8BA1B75E347AC763DF3699607AE06CD9CC9
+   C:\Windows\dell\walker.ini
+      Kích thước 576 byte · tạo 04/28/2026 19:29:12 · sửa 10/28/2026 14:57:38
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 157E655AAAEB563232821495E97702DF53616D7A730430A812FA519C4D73A8A0
+   C:\Windows\dell\walker_updater.cmd
+      Kích thước 1167 byte · tạo 10/22/2026 06:29:34 · sửa 10/30/2026 10:42:42
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: UnknownError 
+      SHA256: 45ADCAB1C773D123D8C87275B41FB43310B2082AAD0B1FF3540E5E22922C6990
+   C:\Windows\dell\windrlver.exe
+      Kích thước 309248 byte · tạo 03/25/2026 15:09:58 · sửa 10/30/2026 09:39:09
+      Công ty: '' · Sản phẩm: '' · Mô tả: '' · Tên gốc: ''
+      Chữ ký số: NotSigned 
+      SHA256: DC05C62598A040A0DAFCDA64813307B1DD1BF8046FC9A3B2574D2A2E37BFAD8A
+   C:\Windows\dell\zlib1.dll
+      Kích thước 66048 byte · tạo 03/25/2026 15:10:00 · sửa 03/26/2021 23:57:35
+      Công ty: '' · Sản phẩm: 'zlib' · Mô tả: 'zlib data compression library' · Tên gốc: 'zlib1.dll'
+      Chữ ký số: NotSigned 
+      SHA256: 7B7FB81E6402F15A28DE47BD118B729014433E3E329B2C5248BFED39AF4A5F99
+
+3. TIẾN TRÌNH + KẾT NỐI RA NGOÀI
+   PID 4352 sqhost.exe · bắt đầu 11/17/2026 13:41:02 · cha: services.exe (768)
+      Lệnh: c:\windows\sqhost.exe Dcomsvc
+      TCP Listen      0.0.0.0:89 → 0.0.0.0:0
+      UDP 0.0.0.0:65478
+      UDP 0.0.0.0:65477
+      UDP 0.0.0.0:65109
+      UDP 0.0.0.0:63601
+      UDP 0.0.0.0:59048
+      UDP 0.0.0.0:58077
+      UDP 0.0.0.0:57069
+      UDP 0.0.0.0:57068
+      UDP 0.0.0.0:57067
+      UDP 0.0.0.0:57066
+      UDP 0.0.0.0:55075
+      UDP 0.0.0.0:54089
+      UDP 0.0.0.0:54088
+      UDP 0.0.0.0:53684
+      UDP 0.0.0.0:53683
+      UDP 0.0.0.0:53682
+      UDP 0.0.0.0:53681
+      UDP 0.0.0.0:53680
+      UDP 0.0.0.0:53679
+      UDP 0.0.0.0:53273
+      UDP 0.0.0.0:53272
+      UDP 0.0.0.0:53033
+      UDP 0.0.0.0:49180
+   PID 4892 smcard.exe · bắt đầu 11/17/2026 13:41:02 · cha: services.exe (768)
+      Lệnh: "c:\windows\dell\smcard.exe" --nt-service "-f" "c:\windows\dell\torrc"
+      TCP Established 192.168.70.250:56936 → 164.132.64.24:9200
+      TCP Established 127.0.0.1:49675 → 127.0.0.1:49674
+      TCP Established 127.0.0.1:49674 → 127.0.0.1:49675
+      TCP Established 192.168.70.250:48684 → 91.214.191.60:443
+      TCP Established 192.168.70.250:45639 → 192.42.116.57:443
+      TCP Established 127.0.0.1:23875 → 127.0.0.1:23874
+      TCP Established 127.0.0.1:23874 → 127.0.0.1:23875
+      TCP Listen      127.0.0.1:5053 → 0.0.0.0:0
+   PID 5224 sqhost.exe · bắt đầu 11/17/2026 13:41:02 · cha: sqhost.exe (4352)
+      Lệnh: c:\windows\sqhost.exe -watchdog
+   PID 12020 LocalServiceControl.exe · bắt đầu 11/17/2026 13:41:28 · cha:  (11924)
+      Lệnh: "C:\Program Files (x86)\LocalServiceComponents\LocalServiceControl.exe" 
+      TCP Listen      127.0.0.1:33686 → 0.0.0.0:0
+   Cổng 23882 (services.exe):
+      Listen :::23882 → :::0
+      Listen 0.0.0.0:23882 → 0.0.0.0:0
+      Cấu hình dải cổng RPC: mặc định
+
+4. TỰ KHỞI ĐỘNG (Run, Scheduled Task) có liên quan
+   [HKLM] SecurityHealth = C:\Windows\system32\SecurityHealthSystray.exe
+   [HKLM] flvga_tray = C:\Program Files\Fresco Logic\Fresco Logic USB Display Driver\FL2000\x64\flvga_tray.exe i
+   [HKLM] Windows Usb Display = C:\Program Files\USB Display\WinUsbDisplay.exe
+   [HKLM] LocalServiceControl = "C:\Program Files (x86)\LocalServiceComponents\LocalServiceControl.exe"
+   [HKCU] UniKey = C:\MISA JSC\MISA SME 2023\Unikey\42RC4\UniKeyNT.exe
+   [HKCU] MicrosoftEdgeAutoLaunch_98769996E24836F99EC8617644423B4C = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --win-session-start
+   Task \OneDrive Startup Task-S-1-5-21-1249610326-895052804-806800756-1002 [Ready] → C:\Users\Huong-NguyenThi\AppData\Local\Microsoft\OneDrive\26.204.1019.0007\OneDriveLauncher.exe /startInstances
+   Task \OneDrive Startup Task-S-1-5-21-1249610326-895052804-806800756-500 [Ready] → C:\Users\Administrator\AppData\Local\Microsoft\OneDrive\26.178.0913.0007\OneDriveLauncher.exe /startInstances
+
+5. ĐIỀU HƯỚNG (DNS / hosts / proxy)
+   DNS Wi-Fi: 96.45.45.45, 96.45.45.46
+   File hosts: không có dòng nào (bình thường)
+   WinHTTP:  Current WinHTTP proxy settings: Direct access (no proxy server). 
+
+6. PHẦN MỀM DIỆT VIRUS
+   Defender: bật=True · bảo vệ thời gian thực=True · quét nhanh gần nhất 11/18/2026 04:55:56 · quét toàn bộ gần nhất  · mẫu virus 11/17/2026 19:41:14
+   Đăng ký với Windows: Windows Defender
+   Đăng ký với Windows: FortiClient AntiVirus
+
+Đã lưu: C:\InjectionMES\KetQua\NghiVan_ketqua.txt

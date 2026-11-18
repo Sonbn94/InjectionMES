@@ -1,0 +1,6 @@
+﻿2026-11-18 (r) – Gộp 13 khuôn nhập tay cũ vào khuôn trong danh sách mới
+Lý do: sau gói nạp khuôn (10:48) có 13 khuôn nhập tay trước đó không khớp tên khuôn mới (vd X236-BRK CAM#1 ~ SM-X236B-BRACKET_MAIN CAM#1) → 1 khuôn thật có 2 mã; anh Sơn chọn gộp.
+- Database\13_GopKhuon.sql: ghép tự động khi chắc chắn (cùng Số #, Model cũ nằm trong Model mới, mọi từ của Item cũ có trong Item mới, BRK = BRACKET; hòa → không ghép).
+- Chuyển lịch sử Thay khuôn + Điều kiện đúc sang khuôn mới; khuôn mới đang tạm 1/30 s thì lấy Cavity/Cycle khuôn cũ; khuôn cũ → ngừng dùng, ghi "ĐÃ GỘP → mã mới" (không xóa).
+- Bảng dbo.MoldMerge ghi mọi thay đổi; hoàn tác: Scripts\HoanTac_GopKhuon.sql.
+- Khuôn chưa ghép được → in danh sách + ứng viên để anh chọn (ghép tay bằng gói sau).

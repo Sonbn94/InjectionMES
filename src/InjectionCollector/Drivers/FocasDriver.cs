@@ -1,0 +1,395 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using InjectionCollector.Core;
+
+namespace InjectionCollector.Drivers
+{
+    public enum FocasSource { Pmc, Macro, Param }
+    /// <summary>MsSec: 2 Word liền nhau – Word thấp = ms, Word cao = giây (timer ROBOSHOT, vd làm nguội T264) => giây + ms/1000.</summary>
+    public enum FocasDataType { Byte, Word, Long, Float, Double, MsSec }
+
+    /// <summary>Một giá trị cần đọc (tag riêng lẻ hoặc một phần tử của Blocks).</summary>
+    public class FocasItem
+    {
+        public string Name;
+        public FocasSource Source = FocasSource.Pmc;
+        public string Area = "D";
+        public int Address;
+        public short Axis;
+        /// <summary>0..7 = lấy 1 bit của byte PMC (kết quả 0/1); -1 = cả giá trị.</summary>
+        public int Bit = -1;
+        public FocasDataType DataType = FocasDataType.Word;
+        public double Scale = 1, Offset = 0;
+        /// <summary>true = đọc mỗi chu kỳ (bộ đếm shot, tín hiệu trạng thái, thông số Process); false = đọc thưa (Setpoint, Monitor).</summary>
+        public bool Fast;
+
+        public int Size
+        {
+            get
+            {
+                if (Bit >= 0) return 1;
+                switch (DataType)
+                {
+                    case FocasDataType.Byte: return 1;
+                    case FocasDataType.Word: return 2;
+                    case FocasDataType.Double: return 8;
+                    default: return 4;      // Long, Float, MsSec
+                }
+            }
+        }
+
+        /// <summary>Giải mã từ các byte thô của PMC (little-endian) rồi áp Scale/Offset.</summary>
+        public double Decode(byte[] buf, int o)
+        {
+            double raw;
+            if (Bit >= 0) return (buf[o] >> Bit) & 1;
+            switch (DataType)
+            {
+                case FocasDataType.Byte: raw = buf[o]; break;
+                case FocasDataType.Word: raw = BitConverter.ToInt16(buf, o); break;
+                case FocasDataType.Long: raw = BitConverter.ToInt32(buf, o); break;
+                case FocasDataType.Float: raw = BitConverter.ToSingle(buf, o); break;
+                case FocasDataType.MsSec: raw = BitConverter.ToUInt16(buf, o + 2) + BitConverter.ToUInt16(buf, o) / 1000.0; break;
+                default: raw = BitConverter.ToDouble(buf, o); break;
+            }
+            return Apply(raw);
+        }
+
+        public double Apply(double raw)
+        {
+            return (Scale == 1 && Offset == 0) ? raw : Math.Round(raw * Scale + Offset, 6);
+        }
+    }
+
+    /// <summary>Một lần gọi pmc_rdpmcrng: đọc liền một dải byte chứa nhiều giá trị.</summary>
+    public class PmcRange
+    {
+        public string Area;
+        public int Start, Length;
+        public readonly List<FocasItem> Items = new List<FocasItem>();
+    }
+
+    /// <summary>
+    /// Máy FANUC ROBOSHOT qua FOCAS2 Ethernet (Fwlib32.dll, TCP 8193).
+    ///
+    /// Tối ưu số lần hỏi máy:
+    ///   - Các tag PMC cùng vùng, nằm gần nhau được GỘP vào một lần đọc dải byte (tối đa 200 byte/lần, khe hở ≤ 48 byte).
+    ///     88 tag của ROBOSHOT S-2000i ≈ 11 lần đọc thay vì 88.
+    ///   - Nhóm NHANH (bộ đếm shot, tín hiệu tự động/lỗi, thông số Process) đọc mỗi chu kỳ;
+    ///     nhóm CHẬM (Setpoint, Monitor) chỉ đọc mỗi "SetpointIntervalSec" giây (mặc định 5), các chu kỳ giữa dùng giá trị đã nhớ.
+    ///
+    /// ConfigJson:
+    /// { "Port":8193, "TimeoutSec":5, "UseCncStatus":true, "ReadAlarmMessages":true, "SetpointIntervalSec":5,
+    ///   "ShotCounterTag":"ShotCount", "CycleTimeTag":"", "AutoModeTag":"", "AlarmTag":"",
+    ///   "Tags":[ {"Name":"ShotCount","Source":"Pmc","Area":"D","Address":8232,"DataType":"Long"},
+    ///            {"Name":"Auto","Source":"Pmc","Area":"F","Address":0,"Bit":7,"DataType":"Byte"},
+    ///            {"Name":"InjSpeed1","Source":"Pmc","Area":"D","Address":132,"DataType":"Long","Scale":0.0166666667,"Kind":"Setpoint"} ],
+    ///   "Blocks":[ {"Prefix":"D","Area":"D","Start":1000,"Count":50,"DataType":"Long","Kind":"Setpoint"} ] }
+    /// </summary>
+    public class FocasDriver : IMachineDriver
+    {
+        public const int MaxRangeBytes = 200, MaxGapBytes = 48;
+
+        readonly string _ip;
+        readonly HashSet<string> _warnedBad = new HashSet<string>();   // địa chỉ đơn lẻ đã báo lỗi (chỉ báo 1 lần)
+        readonly ushort _port;
+        readonly int _timeout, _slowSec;
+        readonly bool _useCncStatus;
+        readonly string _shotTag, _cycleTag, _autoTag, _alarmTag;
+        readonly HashSet<string> _setpoints = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        readonly HashSet<string> _monitors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        readonly List<FocasItem> _other = new List<FocasItem>();                 // Macro / Param: đọc từng cái
+        List<PmcRange> _fast, _slow;
+        readonly Dictionary<string, double> _slowCache = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        DateTime _lastSlow = DateTime.MinValue;
+        bool _readAlarmMsg;
+        ushort _h;
+
+        public bool IsConnected { get; protected set; }
+        /// <summary>Số lần gọi FOCAS của lần Read() gần nhất (để theo dõi hiệu quả gộp).</summary>
+        public int LastCallCount { get; private set; }
+        public int FastRangeCount { get { return _fast.Count; } }
+        public int SlowRangeCount { get { return _slow.Count; } }
+
+        public FocasDriver(string ip, string configJson)
+        {
+            _ip = ip;
+            var cfg = MiniJson.Parse(string.IsNullOrWhiteSpace(configJson) ? "{}" : configJson) as Dictionary<string, object>;
+            _port = (ushort)MiniJson.Num(cfg, "Port", 8193);
+            _timeout = (int)MiniJson.Num(cfg, "TimeoutSec", 5);
+            _slowSec = Math.Max(0, (int)MiniJson.Num(cfg, "SetpointIntervalSec", 5));
+            _useCncStatus = MiniJson.Str(cfg, "UseCncStatus", "true").ToLowerInvariant() != "false";
+            _readAlarmMsg = MiniJson.Str(cfg, "ReadAlarmMessages", "true").ToLowerInvariant() != "false";
+            _shotTag = MiniJson.Str(cfg, "ShotCounterTag", "");
+            _cycleTag = MiniJson.Str(cfg, "CycleTimeTag", "");
+            _autoTag = MiniJson.Str(cfg, "AutoModeTag", "");
+            _alarmTag = MiniJson.Str(cfg, "AlarmTag", "");
+            var signal = new HashSet<string>(new[] { _shotTag, _cycleTag, _autoTag, _alarmTag }, StringComparer.OrdinalIgnoreCase);
+
+            var pmc = new List<FocasItem>();
+            Action<FocasItem, string> add = (it, kind) =>
+            {
+                bool set = kind.Equals("Setpoint", StringComparison.OrdinalIgnoreCase);
+                bool mon = kind.Equals("Monitor", StringComparison.OrdinalIgnoreCase);
+                if (set) _setpoints.Add(it.Name); else if (mon) _monitors.Add(it.Name);
+                it.Fast = signal.Contains(it.Name) || !(set || mon);
+                if (it.Source == FocasSource.Pmc) { Focas2.PmcAreaCode(it.Area); pmc.Add(it); }   // kiểm tra tên vùng ngay
+                else _other.Add(it);
+            };
+
+            var tags = MiniJson.Arr(cfg, "Tags");
+            if (tags != null)
+                foreach (var o in tags)
+                {
+                    var t = o as Dictionary<string, object>;
+                    if (t == null) continue;
+                    add(new FocasItem
+                    {
+                        Name = MiniJson.Str(t, "Name", "Tag" + pmc.Count),
+                        Source = MiniJson.Enum(t, "Source", FocasSource.Pmc),
+                        Area = MiniJson.Str(t, "Area", "D").Trim().ToUpperInvariant(),
+                        Address = (int)MiniJson.Num(t, "Address", 0),
+                        Axis = (short)MiniJson.Num(t, "Axis", 0),
+                        Bit = (int)MiniJson.Num(t, "Bit", -1),
+                        DataType = MiniJson.Enum(t, "DataType", FocasDataType.Word),
+                        Scale = MiniJson.Num(t, "Scale", 1),
+                        Offset = MiniJson.Num(t, "Offset", 0),
+                    }, MiniJson.Str(t, "Kind", "Process"));
+                }
+
+            var blocks = MiniJson.Arr(cfg, "Blocks");
+            if (blocks != null)
+                foreach (var o in blocks)
+                {
+                    var b = o as Dictionary<string, object>;
+                    if (b == null) continue;
+                    string area = MiniJson.Str(b, "Area", "D").Trim().ToUpperInvariant();
+                    string prefix = MiniJson.Str(b, "Prefix", area), kind = MiniJson.Str(b, "Kind", "Monitor");
+                    var type = MiniJson.Enum(b, "DataType", FocasDataType.Long);
+                    int start = (int)MiniJson.Num(b, "Start", 0), count = Math.Max(0, Math.Min(2000, (int)MiniJson.Num(b, "Count", 0)));
+                    double scale = MiniJson.Num(b, "Scale", 1);
+                    int sz = new FocasItem { DataType = type }.Size;
+                    for (int i = 0; i < count; i++)
+                        add(new FocasItem { Name = prefix + (start + i * sz), Area = area, Address = start + i * sz, DataType = type, Scale = scale }, kind);
+                }
+
+            _fast = BuildPlan(pmc.Where(i => i.Fast));
+            _slow = BuildPlan(pmc.Where(i => !i.Fast));
+        }
+
+        /// <summary>Gộp các giá trị cùng vùng, gần nhau thành ít dải đọc nhất.</summary>
+        public static List<PmcRange> BuildPlan(IEnumerable<FocasItem> items)
+        {
+            var plan = new List<PmcRange>();
+            foreach (var g in items.GroupBy(i => i.Area))
+            {
+                PmcRange cur = null;
+                foreach (var it in g.OrderBy(i => i.Address))
+                {
+                    int end = it.Address + it.Size;
+                    if (cur != null && it.Address - (cur.Start + cur.Length) <= MaxGapBytes && end - cur.Start <= MaxRangeBytes)
+                    {
+                        cur.Length = Math.Max(cur.Length, end - cur.Start);
+                        cur.Items.Add(it);
+                    }
+                    else
+                    {
+                        cur = new PmcRange { Area = g.Key, Start = it.Address, Length = it.Size };
+                        cur.Items.Add(it);
+                        plan.Add(cur);
+                    }
+                }
+            }
+            return plan;
+        }
+
+        // ------------------------------------------------------------------ kết nối
+        public virtual void Connect()
+        {
+            Disconnect();
+            short rc = Focas2.cnc_allclibhndl3(_ip, _port, _timeout, out _h);
+            if (rc != Focas2.EW_OK) throw new FocasException("cnc_allclibhndl3 " + _ip, rc);
+            IsConnected = true;
+            _lastSlow = DateTime.MinValue;      // đọc lại toàn bộ ngay sau khi kết nối
+        }
+
+        public virtual void Disconnect()
+        {
+            if (!IsConnected) return;
+            try { Focas2.cnc_freelibhndl(_h); } catch { }
+            IsConnected = false;
+        }
+
+        void Fail()
+        {
+            try { Focas2.cnc_freelibhndl(_h); } catch { }
+            IsConnected = false;
+        }
+
+        static bool IsConnLost(short rc) { return rc == -8 || rc == -16; }
+
+        // ------------------------------------------------------------------ đọc
+        /// <summary>Đọc 'length' byte từ vùng PMC, bắt đầu ở 'start'. (virtual để kiểm thử không cần máy)</summary>
+        protected virtual byte[] ReadPmcBytes(string area, int start, int length)
+        {
+            LastCallCount++;
+            var buf = new byte[8 + length];
+            short rc = Focas2.pmc_rdpmcrng(_h, Focas2.PmcAreaCode(area), 0,
+                (ushort)start, (ushort)(start + length - 1), (ushort)buf.Length, buf);
+            if (rc != Focas2.EW_OK) throw new FocasException("pmc_rdpmcrng " + area + start + "–" + (start + length - 1), rc);
+            var data = new byte[length];
+            Buffer.BlockCopy(buf, 8, data, 0, length);
+            return data;
+        }
+
+        /// <summary>
+        /// Đọc các dải của một kế hoạch. Dải nào lỗi không phải do mất kết nối (vd. chứa địa chỉ không tồn tại)
+        /// thì được tách thành từng giá trị riêng – một địa chỉ sai không làm mất các giá trị bên cạnh.
+        /// </summary>
+        void ReadPlan(ref List<PmcRange> plan, IDictionary<string, double> into)
+        {
+            List<PmcRange> replaced = null;
+            for (int i = 0; i < plan.Count; i++)
+            {
+                var rg = plan[i];
+                try
+                {
+                    var data = ReadPmcBytes(rg.Area, rg.Start, rg.Length);
+                    foreach (var it in rg.Items) into[it.Name] = it.Decode(data, it.Address - rg.Start);
+                }
+                catch (FocasException ex)
+                {
+                    if (IsConnLost(ex.Code)) { Fail(); throw; }
+                    if (rg.Items.Count <= 1)                                // giá trị đơn lẻ sai địa chỉ: bỏ qua (báo 1 lần)
+                    {
+                        string key = rg.Area + rg.Start;
+                        if (_warnedBad.Add(key))
+                            Log.Warn("FOCAS " + _ip + ": không đọc được " + rg.Items[0].Name + " (" + rg.Area + rg.Start + ") – " + ex.Message + ". Bỏ qua giá trị này, kiểm tra địa chỉ trong ConfigJson.");
+                        continue;
+                    }
+                    Log.Warn("FOCAS " + _ip + ": đọc dải " + rg.Area + rg.Start + "–" + (rg.Start + rg.Length - 1) + " (" + rg.Length + " byte, "
+                        + rg.Items.Count + " giá trị) lỗi – " + ex.Message + ". Chuyển sang đọc từng giá trị riêng cho dải này.");
+                    if (replaced == null) replaced = new List<PmcRange>(plan.Take(i));
+                    foreach (var it in rg.Items)
+                    {
+                        var single = new PmcRange { Area = it.Area, Start = it.Address, Length = it.Size };
+                        single.Items.Add(it);
+                        replaced.Add(single);
+                    }
+                    continue;
+                }
+                if (replaced != null) replaced.Add(rg);
+            }
+            if (replaced != null) plan = replaced;          // lần sau đọc theo kế hoạch đã tách
+        }
+
+        public Reading Read()
+        {
+            LastCallCount = 0;
+            var r = new Reading { Setpoints = _setpoints, Monitors = _monitors };
+            DateTime now = DateTime.Now;
+            bool doSlow = (now - _lastSlow).TotalSeconds >= _slowSec;
+
+            ReadPlan(ref _fast, r.Values);
+            if (doSlow)
+            {
+                ReadPlan(ref _slow, _slowCache);
+                _lastSlow = now;
+            }
+            foreach (var it in _other)
+            {
+                if (!it.Fast && !doSlow) continue;
+                try
+                {
+                    double v = it.Apply(it.Source == FocasSource.Macro ? ReadMacro((short)it.Address) : ReadParam((short)it.Address, it.Axis, it.DataType));
+                    if (it.Fast) r.Values[it.Name] = v; else _slowCache[it.Name] = v;
+                }
+                catch (FocasException ex)
+                {
+                    if (IsConnLost(ex.Code)) { Fail(); throw; }
+                }
+            }
+            foreach (var kv in _slowCache) r.Values[kv.Key] = kv.Value;
+            r.SlowRefreshed = doSlow;
+
+            if (_useCncStatus) ReadCncStatus(r);
+
+            double x;
+            if (_shotTag != "" && r.Values.TryGetValue(_shotTag, out x) && !double.IsNaN(x)) r.ShotCounter = (long)Math.Round(x);
+            if (_cycleTag != "" && r.Values.TryGetValue(_cycleTag, out x) && x > 0) r.CycleTimeSec = x;
+            if (_autoTag != "" && r.Values.TryGetValue(_autoTag, out x)) r.AutoMode = x != 0;
+            if (_alarmTag != "" && r.Values.TryGetValue(_alarmTag, out x) && x != 0) { r.Alarm = true; r.AlarmText = r.AlarmText ?? _alarmTag; }
+            return r;
+        }
+
+        protected virtual void ReadCncStatus(Reading r)
+        {
+            LastCallCount++;
+            var b = new byte[18];
+            short rc = Focas2.cnc_statinfo(_h, b);
+            if (IsConnLost(rc)) { Fail(); throw new FocasException("cnc_statinfo", rc); }
+            if (rc != Focas2.EW_OK) return;
+            short emg = BitConverter.ToInt16(b, 12), alm = BitConverter.ToInt16(b, 14);
+            r.Alarm = emg != 0 || alm != 0;
+            if (r.Alarm == true) r.AlarmText = emg != 0 ? "EMERGENCY" : "ALARM";
+            if (r.Alarm == true && _readAlarmMsg) ReadAlarmMessages(r, emg != 0);
+        }
+
+        /// <summary>Đọc nội dung cảnh báo (nếu bộ điều khiển hỗ trợ cnc_rdalmmsg2).</summary>
+        void ReadAlarmMessages(Reading r, bool emergency)
+        {
+            try
+            {
+                LastCallCount++;
+                short num = 10;
+                var buf = new byte[76 * 10];
+                short rc = Focas2.cnc_rdalmmsg2(_h, -1, ref num, buf);
+                if (IsConnLost(rc)) return;                                   // lần đọc sau sẽ phát hiện mất kết nối
+                if (rc != Focas2.EW_OK) { _readAlarmMsg = false; return; }    // không hỗ trợ -> thôi không gọi nữa
+                r.Alarms = new List<AlarmItem>();
+                if (emergency) r.Alarms.Add(new AlarmItem { Message = "EMERGENCY" });
+                for (int i = 0; i < num && i < 10; i++)
+                {
+                    int o = i * 76;
+                    int len = Math.Max(0, Math.Min(64, (int)BitConverter.ToInt16(buf, o + 10)));
+                    string msg = System.Text.Encoding.Default.GetString(buf, o + 12, len).Trim('\0', ' ');
+                    r.Alarms.Add(new AlarmItem { No = BitConverter.ToInt32(buf, o), Message = msg == "" ? "ALARM" : msg });
+                }
+                if (r.Alarms.Count == 0) r.Alarms = null;
+                else if (!emergency) r.AlarmText = r.Alarms[0].No + " " + r.Alarms[0].Message;
+            }
+            catch (EntryPointNotFoundException) { _readAlarmMsg = false; }
+        }
+
+        double ReadMacro(short number)
+        {
+            LastCallCount++;
+            var b = new byte[10];
+            short rc = Focas2.cnc_rdmacro(_h, number, 10, b);
+            if (rc != Focas2.EW_OK) throw new FocasException("cnc_rdmacro #" + number, rc);
+            int val = BitConverter.ToInt32(b, 4);
+            short dec = BitConverter.ToInt16(b, 8);
+            if (val == 0 && dec == -1) return double.NaN;
+            return val / Math.Pow(10, dec);
+        }
+
+        double ReadParam(short number, short axis, FocasDataType type)
+        {
+            LastCallCount++;
+            var b = new byte[12];
+            int size = type == FocasDataType.Double ? 8 : 4;
+            short rc = Focas2.cnc_rdparam(_h, number, axis, (short)(4 + size), b);
+            if (rc != Focas2.EW_OK) throw new FocasException("cnc_rdparam " + number, rc);
+            switch (type)
+            {
+                case FocasDataType.Byte: return b[4];
+                case FocasDataType.Word: return BitConverter.ToInt16(b, 4);
+                case FocasDataType.Double: return BitConverter.ToDouble(b, 4);
+                default: return BitConverter.ToInt32(b, 4);
+            }
+        }
+
+        public void Dispose() { Disconnect(); }
+    }
+}

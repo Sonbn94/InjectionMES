@@ -1,0 +1,5 @@
+﻿2026-11-18 – Sơ đồ xưởng Grafana: bố cục mới của anh Sơn + KHUÔN ĐANG CHẠY + SHOT ITEM
+Lý do: anh Sơn sửa bố cục sơ đồ trên Grafana (file xuất "0. Sơ đồ xưởng-1794967721690.json", định dạng v2) và muốn hiện thêm khuôn đang chạy, số shot item của từng máy.
+- Database\10_FloorMold.sql: vw_FloorStatus thêm cột khuôn/Shot item; view mới vw_FloorCell (3 dòng/máy).
+- Grafana\dashboards\00-so-do-xuong.json: chuyển bố cục mới về định dạng v1 (uid mes-floor); ô máy thành bảng 3 dòng: máy + trạng thái / khuôn (Item #số) / shot item, tô màu cả ô theo trạng thái; bảng "Máy cần chú ý" thêm cột Khuôn; bảng mới "Khuôn đang chạy & shot item".
+- File xuất tay trong Grafana\dashboards được chuyển ra Grafana\BanXuat\ (tránh nạp trùng dashboard).

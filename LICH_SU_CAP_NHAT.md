@@ -1,0 +1,520 @@
+﻿# LỊCH SỬ CẬP NHẬT – InjectionMES
+
+Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, nội dung thay đổi/thêm, cách cập nhật, đã kiểm tra gì, cách quay lại.
+
+**Cách cập nhật chung (từ 17/11/2026):** mỗi bản cập nhật là 1 gói trong `C:\InjectionMES\CapNhat\<ngày_tên>\` (có `LyDo.txt`). Chuột phải `C:\InjectionMES\CAP_NHAT.bat` → Run as administrator: tự chạy SQL, sao lưu bản cũ vào `Backup\`, dừng dịch vụ → thay file (đồng thời cập nhật `bin\Release`) → chạy lại → kiểm tra → ghi `KetQua\CapNhat_ketqua.txt` và dòng "Đã cài" vào file này.
+
+---
+
+## 2026-11-18 (s) – Dọn dẹp C:\InjectionMES bản 2 (CHỜ anh chạy DON_DEP.bat)
+
+**Lý do**: anh Sơn yêu cầu làm sạch, dọn dẹp lại thư mục server. Sau đợt dọn 17/11 (mục 2026-11-17 e) đã có thêm 7 gói cập nhật, 6 bản sao lưu, 3 file `MesWeb.exe.config.bak_*`, ~20 file kết quả công cụ bảo mật/tối ưu, file của gói hoãn; `bin\Release\Web\MesWeb.exe.config` còn bản cũ (chưa có HTTPS/cổng 80) → `install_service.bat` sẽ cài lại cấu hình cũ.
+
+**Thay đổi**: `Scripts\DonDep.ps1` viết lại (bản 2), `DON_DEP.bat` giữ nguyên. Liệt kê trước, gõ Y mới làm:
+- XÓA: Web\ / Collector\ / Grafana\ trong gói CapNhat đã cài (giữ LyDo, DA_CAI, *.sql); Backup giữ 2 lần gần nhất + lần gần nhất có Web / Collector / Grafana, bỏ thư mục rỗng; log > 60 ngày; *.tmp, Thumbs.db, ~$*.
+- CHUYỂN: `Web\MesWeb.exe.config.bak_*` → `Backup\CauHinh_Web\`; kết quả công cụ (Port, NghiVan, LamSach, Cong80, Https, QuetHeThong, ToiUu2…) → `KetQua\LuuTru\` (giữ CapNhat_ketqua, DonDep_ketqua, ToiUu2_KhoiPhuc.ps1, InjectionMES-CA.cer); `Data\DanhSachKhuon_DaNap.csv`, `Data\TongHop_Khuon_DienCavityCycle.xlsx` (gói hoãn c) → `Data\LuuTru\`.
+- ĐỒNG BỘ `bin\Release` = bản đang chạy (thêm MesWeb.exe.config, InjectionCollector.exe.config, dll).
+- Kiểm tra sau: dịch vụ MesWeb / InjectionCollector / Grafana, web :8080, dung lượng trước/sau; thêm dòng "Đã dọn dẹp" vào file này.
+- Không đụng: MatKhau.txt, Web\ + Collector\ đang chạy, Database, Scripts, CongCu, src, Grafana (gồm BanXuat), Data còn lại (kể cả `danh sách khuôn .zip`).
+
+**Kiểm tra**: rà tay cú pháp (ngoặc cân, không có biến trùng tên khác hoa/thường). CHƯA chạy trên Windows.
+
+**Quay lại**: file chuyển nằm trong các thư mục `LuuTru` / `Backup\CauHinh_Web` – chép lại chỗ cũ nếu cần. File đã xóa là bản sao (gói đã cài / sao lưu cũ) – bản đang chạy không bị đụng.
+
+---
+
+## 2026-11-18 (r) – Gộp 13 khuôn nhập tay cũ vào khuôn danh sách mới (gói `2026-11-18f_gop_khuon`, ĐÃ CÀI 12:53 THÀNH CÔNG – gộp 10/13)
+
+**Lý do**: gói nạp khuôn (mục q) đã cài 10:48: thêm 185 khuôn, cập nhật 0 → 13 khuôn anh nhập tay trước đó (khách trống, vd `X236-BRK CAM#1`) không khớp tên khuôn mới (`SM-X236B-BRACKET_MAIN CAM#1`) → 1 khuôn thật có 2 mã, lịch sử lắp khuôn + điều kiện đúc nằm ở mã cũ, cavity/cycle chuẩn nằm ở mã mới. Anh Sơn chọn gộp.
+
+**Thêm mới**
+- `CapNhat\2026-11-18f_gop_khuon\Database\13_GopKhuon.sql`:
+  - Bảng mới `dbo.MoldMerge` (khuôn cũ/mới, ProductName + Active cũ, Cavity/Cycle khuôn mới trước khi gộp, danh sách Id MoldChange + MoldCondition đã chuyển, AUTO/MANUAL, UndoneAt).
+  - Ghép TỰ ĐỘNG khi: cùng Số # (bỏ `#`, khoảng trắng); Model cũ bỏ `SM-`/`-` nằm trong Model mới (≥3 ký tự, vd X236 ~ SM-X236B); mọi từ của Item cũ có trong Item mới (`_ - ( )` = khoảng trắng; BRK/BRKT = BRACKET; BOTTOM = BTM); nhiều ứng viên → lấy khuôn thừa ít từ nhất, vẫn hòa → không ghép; khuôn mới đã có lịch sử lắp / điều kiện đúc riêng → bỏ qua (tránh 1 khuôn 2 máy). Ghép TAY: điền `@manual` (mã cũ, mã mới) – dùng cho gói sau.
+  - Gộp trong 1 transaction: chuyển `MoldChange.MoldId`, `MoldCondition.MoldId` sang khuôn mới; khuôn mới đang tạm Cavity 1 / Cycle 30 s mà khuôn cũ khác → lấy của khuôn cũ; khuôn cũ `Active = 0`, ProductName `ĐÃ GỘP → <mã mới>` (không xóa). Có bảng khác tham chiếu dbo.Mold → dừng (RAISERROR) chưa gộp.
+  - In: danh sách GỘP, BỎ QUA, CHƯA GỘP (kèm ứng viên) vào `KetQua\CapNhat_ketqua.txt`.
+- `KiemTra.sql`: khuôn đã gộp, khuôn cũ còn lại, khuôn đang lắp từng máy (Cavity/Cycle/Shot item), khuôn lắp trùng 2 máy (X236 A-04/A-05).
+- `Scripts\HoanTac_GopKhuon.sql`: hoàn tác (trả MoldChange/MoldCondition, Active/ProductName khuôn cũ, Cavity/Cycle khuôn mới; ghi UndoneAt); `@OldCode` để hoàn tác 1 khuôn.
+- Không thêm vào `install_database.bat` (chỉ là chuyển dữ liệu; cài mới không có khuôn cũ).
+
+**Kiểm tra**: sqlglot (T-SQL) đọc được các câu lệnh; mô phỏng luật ghép bằng Python trên 185 khuôn: X236 BRK CAM #1 → SM-X236B-BRACKET_MAIN CAM#1 (không lẫn #1/R2567617), F971 REAR MAIN BTM #4/#8 → SM-F971U-…#4/#8, BX620 POGO LOWER #1 → EF-BX620-BRACKET_POGO LOWER#1 (không lấy LOWER 2ND), DX625 POGO #1 → hòa LOWER/UPPER → không ghép. CHƯA chạy SQL thật (không có SQL Server trong sandbox) – 13 khuôn cũ thật chưa biết tên → xem kết quả.
+
+**Chưa xử lý**: dòng lắp trùng X236-BRK CAM#1 trên A-04 + A-05 (dữ liệu cũ) – KiemTra sẽ in, anh xác nhận máy đúng rồi sửa ở trang Thay khuôn.
+
+**Kết quả 12:53**: gộp 10 khuôn (X236-BRK CAM#1/#3/#4 → SM-X236B-BRACKET_MAIN CAM#…; F971-REAR MAIN BTM#1,3–8 → SM-F971U-BRACKET_REAR MAIN BTM#…), chuyển 6 lần thay khuôn + 5 phiên bản điều kiện đúc. Chưa gộp 3: `X236-BRK CAM#2`, `F971-REAR MAIN BTM#2` (danh sách mới không có Số # 2), `EF-BX620 2ND-POGO LOWER#1` (Model ghi "EF-BX620 2ND" – nhiều khả năng là `EF-BX620-BRACKET_POGO LOWER 2ND#1`, đang lắp trên A-03 → chờ anh xác nhận để ghép tay). Còn dòng lắp trùng SM-X236B-BRACKET_MAIN CAM#1: A-04 (Id 3, 17/11 13:54–22:25) và A-05 (Id 4, từ 17/11 17:21).
+
+**Quay lại**: chạy `Scripts\HoanTac_GopKhuon.sql` bằng sqlcmd (lệnh ở đầu file). Bảng MoldMerge để lại không ảnh hưởng.
+
+---
+
+## 2026-11-18 (q) – Nạp khuôn + Cavity / Cycle chuẩn từ Kế hoạch 2026 V1 (gói `2026-11-18d_nap_khuon`, ĐÃ CÀI 10:48 THÀNH CÔNG – thêm 185, tổng 198 khuôn)
+
+**Lý do**: anh Sơn yêu cầu lấy cavity + cycle time chuẩn từ `Data\Kế hoạch 2026 V1.xlsx`, điền cho danh sách khuôn và cập nhật database; chỉ dùng các sheet đang hiện của `danh sách khuôn .xlsx` (bỏ sheet ẩn).
+
+**Dữ liệu**
+- Khuôn: 3 sheet đang hiện `SEOWON 2026` (78), `SAMKWANG.` (99), `UIL` (8) = **185 khuôn** (bỏ trùng ASSET NO + SỐ #).
+- Cavity/Cycle: sheet `Tổng hợp Sản xuất` + `Lệnh SX` của kế hoạch, công đoạn Injection*. Ghép tay theo Model (bỏ SM-/hậu tố, vd `F966` = SM-F966U) + Item (vd `HOME KEY BRK TOP` = `KEY BRACKET_HOME TOP`) → **131 khuôn có số liệu**; 54 khuôn không có trong kế hoạch → tạm Cavity 1 / Cycle 30 s (ô đỏ trong file).
+- Khác màu khác cycle: EF-BX620 POGO UPPER (32/36 → 36), EF-DX625 CASE FRONT UK/US (34/42 → 42). SM-F741U BRACKET_DAMPER cavity 32 theo kế hoạch – cần kiểm tra.
+
+**Thêm mới**
+- `CapNhat\2026-11-18d_nap_khuon\Database\11_DanhSachKhuon.sql`: khuôn chưa có (Code / Model+Item+Số #) → INSERT (Code `Model-Item#Số`, ProductName `Khách | Asset`); khuôn đã có cùng Model+Item+Số # và có số liệu kế hoạch → UPDATE Cavity, StdCycleSec. `KiemTra.sql`, `LyDo.txt`.
+- `Data\TongHop_Khuon_CavityCycle_KeHoach.xlsx`: bảng đối chiếu (cột O = Model/Item trong kế hoạch).
+- Gói `2026-11-18c_danh_sach_khuon` (423 khuôn gồm sheet ẩn) đã hoãn bằng DA_CAI.txt – không dùng.
+
+**Kiểm tra**: sqlglot parse; kiểm tra trùng mã, độ dài cột. CHƯA chạy SQL thật.
+
+**Lần chạy 1 (10:46) LỖI** – Msg 1046 "Subqueries are not allowed in this context": `PRINT` có `(SELECT COUNT(*) …)` (T-SQL không cho truy vấn con trong PRINT) → lỗi biên dịch, cả batch không chạy, DB chưa đổi. Sửa `11_DanhSachKhuon.sql`: đếm vào biến `@n`, `@total` trước rồi PRINT. Gói chưa có DA_CAI → anh chạy lại CAP_NHAT.bat. **Quy tắc T-SQL**: không đặt truy vấn con trong PRINT/DECLARE…= (dùng SELECT @x = …).
+
+**Quay lại**: `DELETE dbo.Mold WHERE ProductName LIKE N'%| Asset %' AND MoldId NOT IN (SELECT MoldId FROM dbo.MoldChange WHERE MoldId IS NOT NULL)` (sao lưu DB trước).
+
+---
+
+## 2026-11-18 (p) – ĐIỀU KIỆN ĐÚC theo khuôn + số máy (gói `2026-11-18e_dieu_kien_duc`, ĐÃ CÀI 10:33 THÀNH CÔNG – đã tự lưu A-02…A-05)
+
+**Lý do**: anh Sơn yêu cầu thêm tính năng lưu trữ thông số thiết bị, điều kiện đúc theo khuôn và lịch sử thay đổi theo khuôn và số máy. Đã hỏi, anh chọn: **tự động lưu + kỹ sư duyệt chuẩn**; lưu theo **cặp khuôn + số máy**; thông số = **thông số cài đặt đọc từ máy** (Kind = Setpoint, ~90 thông số qua FOCAS).
+
+**Thêm / thay đổi**
+- MỚI `Database\12_MoldCondition.sql` (số 11 để dành cho gói nạp danh sách khuôn): bảng `MoldCondition` (Id, MoldId, MachineId, Ts, ValidFrom, Source MOUNT/CHANGE/MANUAL, ParamCount, ChangedCount, IsStd, StdBy, StdAt, Note, CreatedBy), `MoldConditionValue` (ConditionId, ParamName, Value; xóa theo phiên bản), thủ tục `usp_MoldConditionSnapshot @MachineId, @Force, @User, @Note`. Tự lưu khi: máy đang lắp khuôn, thông số cập nhật trong 5 phút, không đổi thông số trong 2 phút, đã ra ≥ 3 shot từ lúc lắp khuôn / lần đổi cuối, và bộ thông số khác phiên bản gần nhất của cặp khuôn + máy (nhiều lần đổi liền nhau gom thành 1 phiên bản). Quyền mes_app: EXECUTE thủ tục, UPDATE (IsStd, StdBy, StdAt, Note) – không sửa được giá trị đã lưu.
+- MỚI `src\MesWeb\MoldCondition.cs`: API `GET /api/cond/molds|list|detail|compare|check|checkmachine|changes`, `POST /api/cond/snapshot|std|note` (Kỹ thuật trở lên; ghi Nhật ký thao tác); Timer 60 giây gọi thủ tục, ghi log `Điều kiện đúc: tự lưu …` vào `Web\Logs`. `Program.cs` đăng ký API + bật Timer; `MesWeb.csproj` thêm file.
+- `wwwroot\app.js`: trang mới **THEO DÕI → Điều kiện đúc** (`pageCond`), nhãn tiếng Việt + nhóm cho các thông số FANUC (`PLABELS`):
+  1. *Hiện tại so với chuẩn*: máy đang lắp khuôn, có chuẩn chưa, số thông số lệch chuẩn; chi tiết Hiện tại / Chuẩn / Lệch / Bản mới nhất; nút **Lưu bộ hiện tại…** (kèm tùy chọn đặt làm chuẩn).
+  2. *Điều kiện đúc theo khuôn*: chọn khuôn (ô lọc) + máy → danh sách phiên bản; xem bộ thông số so với bản trước / chuẩn / hiện tại; **Đặt làm chuẩn / Bỏ chuẩn**, Ghi chú, Xuất CSV; **So sánh các máy** (mỗi máy bản chuẩn hoặc mới nhất).
+  3. *Lịch sử thay đổi theo khuôn / máy*: ParamChange + khuôn đang lắp lúc đổi, lọc khuôn / máy / ngày / tên thông số, tổng theo máy + khuôn.
+- `Database\install_database.bat`: thêm 12_MoldCondition.sql.
+
+**Kiểm tra**: build Mono 0 lỗi (MesWeb.exe 107520 byte; bản gốc build lại = 88576 byte giống exe đang chạy); harness Mono gọi 10 API với QueryOverride, 12 câu SQL qua sqlglot (T-SQL) không lỗi cú pháp; Playwright + máy chủ giả: 3 tab trên desktop 1500px và điện thoại 390px không lỗi JS. **CHƯA**: chạy SQL thật / thủ tục trên SQL Server, tự lưu với máy thật. Nhãn tiếng Việt suy ra từ tên tag – cần đối chiếu.
+
+**Quay lại**: chép `Backup\2026-11-18e_dieu_kien_duc_<giờ>\Web\*` về `Web\` (dừng MesWeb trước). Bảng mới để lại không ảnh hưởng; muốn xóa: `DROP PROCEDURE dbo.usp_MoldConditionSnapshot; DROP TABLE dbo.MoldConditionValue; DROP TABLE dbo.MoldCondition;`.
+
+---
+
+## 2026-11-18 (o) – Nạp danh sách khuôn từ Data\danh sách khuôn .xlsx (gói `2026-11-18c_danh_sach_khuon`, HOÃN – thay bằng gói d, mục q)
+
+**Lý do**: anh Sơn yêu cầu cập nhật database với danh sách khuôn trong `C:\InjectionMES\Data`.
+
+**Cách xử lý file** (anh chọn: gộp tất cả, bỏ trùng; giữ nguyên khuôn cũ): 16 sheet (AGU, SAMKWANG, SEOWON, SILICON, UIL + các bản (2)/(3), Sheet2) = 1125 dòng → bỏ trùng theo ASSET NO + SỐ #, tên lấy theo sheet mới nhất → **423 khuôn** (SEOWON 218, SAMKWANG 126, SILICON 37, AGU 23, UIL 19). Sheet `AGU.` bị đảo cột Asset/Số # → đã đổi lại. Chuẩn hóa tên Item cùng Model (`DECO FRONT CARDLE` → `DECO_FRONT CRADLE`, `KEY BRACKET POW` → `KEY BRACKET_POW`…). 6 khuôn khác Asset nhưng trùng Model/Item/Số # → Số # thêm `/Asset` (vd `SM-X236B-BRACKET_MAIN CAM#1/R2567617`). Khuôn không có Số # → Số # = Asset.
+
+**Thêm mới**
+- `CapNhat\2026-11-18c_danh_sach_khuon\Database\11_DanhSachKhuon.sql`: INSERT dbo.Mold chỉ khi chưa có Code và chưa có Model+Item+Số #; Code = `Model-Item#Số`; ProductName = `Khách | Asset xxx`; Cavity = 1; **StdCycleSec = 30 (tạm)**; vị trí "Trả ngày…" → Active = 0 (84 khuôn). Chạy lại được.
+- `KiemTra.sql`: số khuôn theo khách. `Data\DanhSachKhuon_DaNap.csv`: danh sách đã nạp (kèm số shot, vị trí, sheet nguồn) để anh soát.
+
+**Kiểm tra**: script Python kiểm tra không trùng Code / Model+Item+Số #, độ dài cột (Model/Item ≤50, Số # ≤10, Code ≤100). CHƯA chạy SQL thật.
+
+**Lưu ý**: khuôn anh nhập tay trước (vd `X236-BRK CAM#1`) giữ nguyên → có thể trùng thực tế với khuôn mới; cần sửa chu kỳ chuẩn + cavity thật trong Danh mục → Khuôn để OEE đúng.
+
+**Quay lại**: `DELETE dbo.Mold WHERE ProductName LIKE N'%| Asset %' AND MoldId NOT IN (SELECT MoldId FROM dbo.MoldChange WHERE MoldId IS NOT NULL)` (sao lưu DB trước).
+
+---
+
+## 2026-11-18 (n) – Tối ưu server đợt 2: gỡ phần mềm thừa, tắt dịch vụ/khởi động/tác vụ, Grafana chỉ nạp MSSQL (ĐÃ CHẠY 10:21 – không lỗi; FortiClient/FPSensor/Nmap/Npcap chưa gỡ được do không thấy trình gỡ)
+
+**Lý do**: kết quả `KetQua\QuetHeThong_ketqua.txt` (09:29): RAM 6,9/11,7 GB; 13 plugin datasource Grafana không dùng chạy thành 13 tiến trình (~283 MB); `WinUsbDisplay` ngốn ~1600 s CPU dù máy không có màn hình USB; còn dịch vụ cập nhật nền, NVIDIA (máy chỉ có Intel UHD 610), FortiClient mở cổng 999, MSMQ mở 1801/2103/2105/2107, OneDriveSetup/Edge tự chạy. Instance SQL2019/BARTENDER không còn. Anh Sơn chọn **gỡ hết** FortiClient, đầu đọc vân tay, máy in EPSON L1800, Nmap/Npcap; giữ Claude (tự tắt app khi xong).
+
+**Thêm mới**
+- `Scripts\ToiUuServer2.ps1` + `CongCu\TOI_UU_SERVER.bat`:
+  0) đo RAM + HTTP (MES :80/:8080, IIS bảo vệ :8090, Grafana) trước khi sửa; tạo điểm khôi phục.
+  1) gỡ FortiClient (msiexec /qn), FPSensor (DpHost/iZHost), Nmap, Npcap; gỡ máy in + driver EPSON (bật Spooler tạm rồi trả lại Disabled); không gỡ được thì tắt dịch vụ.
+  2) Disabled: Foxit/Google/Edge update, wuauserv (đang bị trả về Manual), NVIDIA container, Intel HDCP/HECI/CUI/DAL, SQL CEIP, WIA, CDP, push notification, bàn phím cảm ứng, SSDP/Function Discovery, PCA, chẩn đoán (DPS/WDI), MSMQ, Net.Tcp Port Sharing.
+  3) bỏ khởi động: OneDriveSetup (mọi tài khoản dịch vụ), Edge AutoLaunch, flvga_tray, Windows Usb Display; chính sách Edge không chạy nền; tắt Cortana/Bing trong tìm kiếm.
+  4) tắt tác vụ: OneDrive, Edge update, PlatformExperiencesHelper, Google updater/PEH, Lightshot updater, RSS feed, EPSON, npcapwatchdog.
+  5) Grafana `custom.ini` thêm `[plugins] disable_plugins = …` (chỉ giữ MSSQL); kiểm tra health + sơ đồ xưởng + plugin MSSQL, lỗi thì trả lại custom.ini cũ.
+  6) kiểm tra lại HTTP, 13 dịch vụ quan trọng, số máy đang gửi dữ liệu; web bảo vệ :8090 hỏng sau khi tắt MSMQ thì tự bật lại MSMQ.
+- Giữ: SQLEXPRESS (Wise Eye + SecurityRegisterInOutVendor) + SQLBrowser, IIS, MISA/UniKey/EvnSigner/LocalServiceControl, UltraViewer, RDP, Defender, Claude, Audio/Themes.
+
+**Thay đổi**: `Scripts\CaiSoDoXuong.ps1` ghi lại custom.ini có kèm mục `[plugins]` (chạy lại không làm mất tối ưu).
+
+**Kiểm tra**: chưa chạy trên máy thật – xem `KetQua\ToiUu2_ketqua.txt`.
+
+**Quay lại**: `KetQua\ToiUu2_KhoiPhuc.ps1` (Run as administrator: trả kiểu khởi động dịch vụ, tác vụ, mục Run, custom.ini) hoặc System Restore "Truoc ToiUu2 …". Phần mềm đã gỡ phải cài lại tay.
+
+---
+
+## 2026-11-18 (m) – Sơ đồ xưởng: QUAY LẠI giao diện ô màu cũ, BỎ khuôn + shot item, giữ bố cục máy (gói `2026-11-18b_so_do_bo_khuon`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: sau khi cài gói `2026-11-18_so_do_khuon` (mục k, đã cài 09:27 thành công), anh Sơn muốn quay lại giao diện như cũ, bỏ khuôn và shot item, chỉ giữ layout các máy anh đã sửa.
+
+**Thay đổi**
+- `Grafana\dashboards\00-so-do-xuong.json` (version 3): chuyển nguyên file anh xuất (`Grafana\BanXuat\0. Sơ đồ xưởng-1794967721690.json`) sang định dạng v1 – các ô KHU A/B là ô stat màu như cũ, truy vấn SQL và tùy chọn hiển thị giống hệt file anh xuất (đã so từng ô). Bỏ bảng "Khuôn đang chạy & shot item" (id 16), bỏ cột Khuôn ở "Máy cần chú ý". 13 ô.
+- `Database\10_FloorMold.sql` (ghi đè bản mục k): xóa view `vw_FloorCell`, trả `vw_FloorStatus` về đúng như `07_FloorMap.sql` (không còn JOIN vw_MachineOverview → nhẹ hơn).
+- `Scripts\CaiSoDoXuong.ps1`, `Database\install_database.bat`: trả về như trước mục k (install_database vẫn thêm 07_FloorMap.sql, không có 10). Giữ bước Grafana mới trong `Scripts\CapNhat.ps1`.
+
+**Kiểm tra**: JSON hợp lệ, so khớp SQL/tùy chọn từng ô với file xuất; sqlglot phân tích view. CHƯA chạy SQL thật – xem `KetQua\CapNhat_ketqua.txt`.
+
+**Quay lại** (nếu muốn hiện lại khuôn/shot): chép `Backup\2026-11-18b_so_do_bo_khuon_<giờ>\Grafana\*` về `Grafana\`, chạy lại bản 10_FloorMold.sql của mục k (bản sao ở `E:\Claude\OUTPUTS\Lay du lieu may duc Roboshot\so_do_khuon_20261118\`).
+
+---
+
+## 2026-11-18 (l) – Công cụ quét hệ thống để tối ưu server (CHỜ anh chạy CongCu\QUET_HE_THONG.bat)
+
+**Lý do**: anh Sơn yêu cầu quét các chương trình khởi động, ứng dụng và dịch vụ đang chạy để tắt bớt, máy chỉ làm server thu thập dữ liệu. Đợt tối ưu 17/11 (`E:\Claude\OUTPUTS\Roboshot_MES\ToiUu_Server`) làm trước khi cài MES và trước vụ mã độc 18/11 → cần quét lại trạng thái hiện tại. Từ nay công cụ đặt trong `C:\InjectionMES`.
+
+**Thêm mới**
+- `Scripts\QuetHeThong.ps1` (CHỈ ĐỌC): tiến trình theo RAM (kèm dịch vụ trong từng tiến trình), dịch vụ (hãng + chữ ký số), khởi động cùng Windows (Run/Startup, trạng thái bật/tắt trong Task Manager), tác vụ lập lịch ngoài `\Microsoft\`, ứng dụng Win32 + app Store, từng bản SQL Server (database, dung lượng, lần đọc/ghi gần nhất, chương trình đang kết nối, max server memory), IIS (site/app pool/log), cổng đang mở + kết nối ra ngoài, tính năng Windows, màn hình/thiết bị; mục 11 gom mọi file **không có chữ ký số** đang chạy hoặc tự khởi động.
+- `CongCu\QUET_HE_THONG.bat`: tự xin quyền Administrator rồi chạy script trên.
+- Kết quả: `KetQua\QuetHeThong_ketqua.txt` + CSV chi tiết trong `KetQua\QuetHeThong\` (mỗi lần quét ghi đè).
+
+**Kiểm tra**: chưa chạy trên máy thật. **Quay lại**: không cần (không thay đổi hệ thống).
+
+---
+
+## 2026-11-18 (k) – Sơ đồ xưởng Grafana: bố cục mới + khuôn đang chạy + shot item (gói `2026-11-18_so_do_khuon`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn sửa bố cục "0. Sơ đồ xưởng" trên Grafana và xuất file `Grafana\dashboards\0. Sơ đồ xưởng-1794967721690.json` (định dạng v2 của Grafana 13: A01–A07 / A08–A11 / A12–A18 / A21–A25, B01–B11 / B12–B14, bỏ A19–A20, bỏ ô chú thích). Yêu cầu: cập nhật dashboard theo file mới, thêm khuôn đang chạy và số shot item của từng máy.
+
+**Thay đổi / thêm**
+- MỚI `Database\10_FloorMold.sql`: `vw_FloorStatus` giữ cột cũ + `MoldCode, MoldModel, MoldItem, MoldNo, MoldStart, MoldText, ItemShots, ShiftShots` (LEFT JOIN `vw_MachineOverview`); `MoldText` = `Item #Số` (chưa khai Item → mã khuôn). View mới `vw_FloorCell`: 3 dòng/máy, `Cell = <mã màu>|<chữ>` (1 "A04 CHẠY" / 2 khuôn / 3 "966 shot"); mã màu 1/2/3/0, khác → 9.
+- `Grafana\dashboards\00-so-do-xuong.json` (uid `mes-floor`, version 2): chuyển bố cục mới v2 → v1 (giữ vị trí/kích thước từng ô). 6 ô khu A/B đổi stat → **bảng 3 dòng không tiêu đề**, SQL PIVOT trên `vw_FloorCell` (vị trí chưa có máy hiện "A08 CHƯA CÀI"); ánh xạ regex `1\|(.*)` → màu + chữ `$1` để tô màu cả cột theo trạng thái. "Máy cần chú ý" thêm cột Khuôn. Ô mới id 16 "Khuôn đang chạy & shot item" (x5 y22 w19 h5): Máy, Trạng thái, Model, Item, Số #, Mã khuôn, Lắp lúc, Shot item, Shot ca.
+- `Scripts\CapNhat.ps1`: thêm bước **2b Grafana** – gói có `Grafana\` thì sao lưu + chép vào `C:\InjectionMES\Grafana`, chuyển file .json không đúng mẫu `NN-ten.json` trong `Grafana\dashboards` ra `Grafana\BanXuat\` (file xuất tay v2 nằm trong thư mục provisioning có thể bị nạp trùng), khởi động lại Grafana, kiểm tra `/api/dashboards/uid/<uid>`.
+- `Scripts\CaiSoDoXuong.ps1`: sau 07 chạy thêm 10_FloorMold.sql (chạy lại 07 sẽ không làm hỏng sơ đồ). `Database\install_database.bat`: thêm 07_FloorMap.sql và 10_FloorMold.sql.
+
+**Kiểm tra**: sqlglot phân tích cú pháp T-SQL của view và 14 truy vấn panel; JSON hợp lệ. **CHƯA**: chạy SQL thật, hiển thị thật trên Grafana 13 (chiều cao 3 dòng trong ô cao 5, màu chữ trên nền cam) – xem `KetQua\CapNhat_ketqua.txt` và màn hình TV sau khi cài.
+
+**Quay lại**: chép `Backup\2026-11-18_so_do_khuon_<giờ>\Grafana\*` vào `C:\InjectionMES\Grafana` rồi khởi động lại Grafana (view mới không ảnh hưởng dashboard cũ). File xuất của anh còn ở `Grafana\BanXuat\`.
+
+---
+
+## 2026-11-18 (j) – Kết quả MES_CONG_80 lần 1 (lỗi) + sửa script
+
+**Kết quả** (`KetQua\Cong80_ketqua.txt` 09:05)
+- Trang `/login` ở cổng 80 = site IIS **Default Web Site**, thư mục `C:\WebSecurityRegisterInOut`, tiêu đề "Security | Log in" (phần mềm đăng ký ra/vào của bảo vệ).
+- Đã làm được: site này chuyển sang **cổng 8090** (`http://192.168.70.250:8090` trả lời 200 "Security | Log in"); mở tường lửa 8090 và 80 trong mạng nội bộ.
+- **Lỗi**: MES chưa nhận cổng 80 – `MesWeb.exe.config` không đổi (vẫn `http://+:8080/;https://+:8443/`, MES vẫn chạy bình thường ở 8080/8443). Nguyên nhân: trong script biến `$r` (kết quả kiểm tra web) ghi đè biến `$R` (thư mục `C:\InjectionMES`) vì PowerShell không phân biệt chữ hoa/thường → đường dẫn file cấu hình sai. Cùng lý do: bản sao lưu `applicationHost.config` KHÔNG được tạo (IIS tự lưu lịch sử cấu hình ở `C:\inetpub\history`), dòng ghi lịch sử tự động không được ghi.
+
+**Sửa**
+- `Scripts\MesCong80.ps1`: biến thư mục gốc đổi thành `$Root`, kết quả web đổi thành `$resp`; dừng nếu không thấy file cấu hình. Chạy lại an toàn: site IIS đã ở 8090 nên chỉ còn bước cho MES nhận cổng 80.
+- `Scripts\CaiHttps.ps1`: cùng lỗi ở bước 5 (chỉ làm thiếu dòng log + dòng lịch sử) → đổi `$r` thành `$resp`.
+- Rà các script khác: `LamSach.ps1` cũng dính (chỉ làm thiếu dòng lịch sử cuối, các bước làm sạch không ảnh hưởng).
+
+**Cách làm tiếp**: chạy lại `CongCu\MES_CONG_80.bat` → Y.
+
+**Quay lại**: IIS về cổng 80: `C:\Windows\System32\inetsrv\appcmd.exe set site "Default Web Site" /bindings:http/*:80:` (sau khi bỏ cổng 80 khỏi UrlPrefix của MesWeb).
+
+---
+
+## 2026-11-18 (i) – Vào http://192.168.70.250 tự mở MES
+
+**Lý do**: anh Sơn: gõ IP server (cổng 80) tự chuyển sang trang `/login` không phải của MES; muốn địa chỉ này mở thẳng MES. Cổng 80 đang do IIS giữ (dịch vụ W3SVC).
+
+**Thêm mới**: `CongCu\MES_CONG_80.bat` + `Scripts\MesCong80.ps1` → `KetQua\Cong80_ketqua.txt`:
+1. Liệt kê ai đang trả lời cổng 80 (trang chuyển tới đâu), các site/ứng dụng IIS, địa chỉ http.sys đang nghe – chỉ xem.
+2. Gõ Y: sao lưu cấu hình IIS (`KetQua\applicationHost_<giờ>.config.bak`) → site IIS đang ở cổng 80 chuyển sang **cổng 8090** (trang /login cũ vẫn vào được: `http://192.168.70.250:8090`, mở tường lửa nội bộ) → `MesWeb.exe.config` thêm `http://+:80/` (bản cũ `.bak_<giờ>`), luật tường lửa `InjectionMES Web 80` (LocalSubnet) → khởi động lại MesWeb → kiểm tra :80, :8080, :8090.
+
+**Sau khi chạy**: MES mở bằng `http://192.168.70.250` (vẫn dùng được `:8080` và `https://192.168.70.250:8443`).
+
+**Quay lại**: chép `Web\MesWeb.exe.config.bak_<giờ>` thành `MesWeb.exe.config`, khởi động lại MesWeb; IIS: chép file `.config.bak` về `C:\Windows\System32\inetsrv\config\applicationHost.config`.
+
+---
+
+## 2026-11-18 (h) – Kết quả làm sạch bước 1 + script làm sạch bước 2
+
+**Kết quả `CongCu\LAM_SACH.bat`** (08:44, `KetQua\LamSach_ketqua.txt`)
+- Sao lưu DB: `C:\MES_SaoLuu\MES_20261118_084446.bak` (10.2 MB).
+- Diệt tiến trình: sqhost.exe (2), smcard.exe (Tor), **rdpcIip.exe (2), msdtc.exe trong C:\Windows\dell** (đang chạy ngầm).
+- Xóa dịch vụ giả `SmartCard`, `UPlugPlay`; xóa `C:\Windows\sqhost.exe`, `C:\Windows\dell` (mẫu nén ở `C:\CachLy\`).
+- Tường lửa đã BẬT cả 3 hồ sơ; cổng 89, 5053 đã đóng; không còn kết nối Tor; dịch vụ MES chạy bình thường; Defender đang quét toàn bộ chạy nền.
+- Còn sót (chưa ký, cùng đợt): `C:\Windows\rdpcIip.exe` (31/07), `C:\Windows\ssldata2_old.dll` (31/07), `C:\Windows\mshlpda32.dll`, `7z.exe`, `7z.dll` (25/03).
+- Không phải mã độc: `SysWOW64\dp*.dll, zk*.dll, FPCom.dll, fpslib*.dll, match*.dll…` + `C:\Windows\dpdrv` (14/07) = thư viện máy chấm công vân tay ZKTeco; `C:\Windows\SQL9_KB960089_ENU` = bản vá SQL 2005.
+- Tài khoản: chỉ có `Administrator` (đổi mật khẩu 17/11 13:07); không thấy tài khoản `Huong-NguyenThi` dù còn hồ sơ người dùng → cần anh Sơn xác nhận.
+
+**Thêm mới**: `CongCu\LAM_SACH_2.bat` + `Scripts\LamSach2.ps1` → `KetQua\LamSach2_ketqua.txt`: tìm chương trình đang nạp + registry trỏ tới 5 file còn sót (chỉ báo, không xóa registry), nén mẫu vào `C:\CachLy\`, xóa file (bị khóa thì xóa khi khởi động lại), liệt kê `PCHEALTH`, `SHELLNEW`, `dpdrv`, trạng thái tường lửa/Defender/tái nhiễm.
+
+**Lưu ý**: có phiên làm việc khác cùng ghi file này (mục g) – mỗi lần ghi phải đọc bản mới nhất trước.
+
+---
+
+## 2026-11-18 (g) – Công cụ kiểm tra cổng HTTPS 8443
+
+**Lý do**: anh Sơn báo cổng HTTPS 8443 chưa mở. Claude đọc kết quả có sẵn: phía server đều đúng (MesWeb nghe `http://+:8080/;https://+:8443/`, http.sys nghe 8443, chứng chỉ gắn `0.0.0.0:8443`, luật tường lửa "InjectionMES Web 8443" LocalSubnet, `https://localhost:8443/` → 200) nhưng mới chỉ thử bằng localhost, chưa thử qua IP thật.
+
+**Thêm mới** (chỉ đọc, không thay đổi gì): `CongCu\KIEM_TRA_HTTPS.bat` + `Scripts\KiemTraHttps.ps1` → `KetQua\KiemTraHttps_ketqua.txt`: dịch vụ + UrlPrefix + log MesWeb; http.sys (URL đăng ký, iplisten, sslcert, chứng chỉ còn/hết hạn/SAN có đủ IP); cổng LISTEN; tường lửa (profile, luật MES, luật chặn, FortiClient); thử TCP + bắt tay TLS + GET qua **từng IP** của server; log HTTPERR của http.sys và các máy đã kết nối tới 8443; kết luận tự động.
+
+**Cách chạy**: chuột phải `CongCu\KIEM_TRA_HTTPS.bat` → Run as administrator. Quay lại: xóa 2 file trên.
+
+**Kết quả 08:47**: phía server ĐÚNG – MesWeb đăng ký `HTTPS://+:8443/`, chứng chỉ CN=EHS-PC-001 (SAN có 192.168.10.10 + 192.168.70.250, có khóa riêng, hết hạn 26/01/2029), TCP + bắt tay TLS 1.2 qua cả 3 địa chỉ thành công; HTTP 8080 qua 2 IP → 200; tường lửa có luật 8443. HTTPERR trống, không có kết nối 8443 nào từ máy khác.
+
+**Sửa công cụ (08:50)**: bước GET báo "unexpected error occurred on a send" là lỗi của chính công cụ (scriptblock `ServerCertificateValidationCallback` chạy ở luồng không có runspace), không phải lỗi server – `CaiHttps.ps1` GET không dùng callback vẫn được 200. Đã bỏ callback trong `Scripts\KiemTraHttps.ps1`.
+
+---
+
+## 2026-11-18 (f) – Script làm sạch server sau xâm nhập
+
+**Lý do**: anh Sơn yêu cầu làm sạch máy (Claude đã khuyến nghị cài lại Windows là an toàn nhất; anh chọn làm sạch tại chỗ).
+
+**Thêm mới**: `CongCu\LAM_SACH.bat` + `Scripts\LamSach.ps1` (gõ Y mới chạy) → `KetQua\LamSach_ketqua.txt`:
+1. Sao lưu database MES (COPY_ONLY, CHECKSUM) → `C:\MES_SaoLuu\MES_<giờ>.bak`.
+2. Tắt tự chạy + diệt tiến trình mã độc (sqhost, smcard, miWalk, rdpcIip, windrlver, svhost, mọi chương trình trong `C:\Windows\dell`).
+3. Xóa dịch vụ giả `UPlugPlay`, `SmartCard` và mọi dịch vụ trỏ vào file mã độc (không đụng dịch vụ thật PlugPlay, SCardSvr).
+4. Xóa tự khởi động liên quan: Run/RunOnce (máy + từng người dùng), tác vụ hẹn giờ, WMI, cửa hậu màn hình đăng nhập (IFEO sethc/utilman/osk…).
+5. Nén mẫu mã độc + danh sách SHA256 vào `C:\CachLy\` cho IT, rồi xóa `C:\Windows\sqhost.exe` và thư mục `C:\Windows\dell`.
+6. Báo cáo (không xóa): file chương trình chưa ký tạo từ 01/03/2026 trong thư mục hệ thống, thư mục mới trong C:\Windows, tài khoản Windows / nhóm Administrators / Remote Desktop Users, kết nối Tor còn sót.
+7. Tường lửa: chặn cổng 89 và các địa chỉ Tor đã thấy; HỎI trước khi bật hồ sơ Private/Public (thêm luật nội bộ cho SQL chấm công 1433/1434, Paradise HRM 6900/7900; MES 8080/8443/3000, RDP, chia sẻ file đã có luật).
+8. Defender: cập nhật mẫu, quét nhanh, chạy nền quét toàn bộ.
+9. Kiểm tra lại cổng 89/5053, thư mục mã độc, dịch vụ MES.
+
+**Lưu ý**: làm sạch tay không bảo đảm hết cửa hậu → sau đó khởi động lại, chạy lại `KIEM_TRA_NGHI_VAN.bat`, đổi mọi mật khẩu từ máy khác, báo IT; nên cài lại Windows khi có thể.
+
+**Quay lại**: không áp dụng (xóa mã độc). Tắt tường lửa khẩn cấp: `Set-NetFirewallProfile -Profile Private,Public -Enabled False`.
+
+---
+
+## 2026-11-18 (e) – ⚠ XÁC NHẬN SERVER BỊ XÂM NHẬP (kết quả KetQua\NghiVan_ketqua.txt 08:36)
+
+**Bằng chứng**
+- `SmartCard` = `C:\Windows\dell\smcard.exe --nt-service -f c:\windows\dell\torrc` → chương trình **Tor** đổi tên (thư mục có `torrc`, `cached-microdesc-consensus`, `tor-gencert.exe`), đang kết nối ra 164.132.64.24:9200, 91.214.191.60:443, 192.42.116.57:443 – cửa hậu cho người ngoài truy cập ngược vào máy.
+- `UPlugPlay` = `C:\Windows\sqhost.exe Dcomsvc` (+ tiến trình `-watchdog`), không chữ ký số, giả "Microsoft Corporation", nghe TCP 89 + ~23 cổng UDP.
+- `C:\Windows\dell`: `netwalker`, `walker.ini`, `walker_updater.cmd`, `miWalk.exe`, `miWalk32.exe` (trùng tên mã độc tống tiền NetWalker), `rdpcIip.exe` (giả rdpclip.exe), `msdtc.exe`, `svhost.exe`, `windrlver.exe`, `install.cmd`, `*.7z`, `Desktop.dat`, `Npgsql*.dll`, `Mono.Security*.dll`, bản đồ mạng đã quét `net192.168.70.250.map`, `net192.168.70.27.map`, `net192.168.10.10.map` (mạng máy đúc), `net192.168.1.83.map`.
+- File từ 25/03/2026 (7-Zip), 24/07 (sqhost.exe), 15/09 (smcard.exe), 30/10. Defender + FortiClient bật nhưng không phát hiện; Defender chưa từng quét toàn bộ.
+- Bình thường: DNS FortiGuard 96.45.45.45/46, hosts sạch, không proxy; `LocalServiceControl.exe` ký Hikvision (phần mềm camera).
+
+**Đánh giá**: máy bị chiếm quyền cao nhất ít nhất từ 03/2026, có cửa hậu Tor, đã quét mạng văn phòng + mạng máy đúc → nguy cơ mã hóa tống tiền và lây lan.
+
+---
+
+## 2026-11-18 (d) – Kết quả kiểm tra cổng + công cụ kiểm tra chương trình nghi vấn
+
+**Lý do**
+Kết quả `KetQua\Port_ketqua.txt` (18/11 08:32) cho thấy server mở nhiều cổng không thuộc MES, có 2 chương trình rất đáng ngờ, tường lửa Windows bị tắt ở mạng Private/Public.
+
+**Phát hiện chính**
+- Nghi phần mềm độc hại: dịch vụ `UPlugPlay` chạy `C:\Windows\sqhost.exe` nghe cổng **89** mọi card mạng; dịch vụ `SmartCard` chạy `C:\Windows\dell\smcard.exe` (127.0.0.1:5053). Tên giả dịch vụ Windows (thật là PlugPlay, SCardSvr); Windows/Dell không đặt file ở các chỗ này.
+- Tường lửa: chỉ bật hồ sơ Domain; **Private (Wi-Fi văn phòng) và Public (mạng máy đúc) đang TẮT** → mọi cổng đều vào được từ 2 mạng.
+- Không thuộc MES: IIS (80/443), SQL Server 2005 chấm công (1433 + SQL Browser 1434, mọi card mạng), Remote Desktop 3389, MSMQ (1801, 2103, 2105, 2107), Paradise HRM (luật 6900/7900), FortiClient (999), luật `SMEUDP22019`, chương trình cá nhân (BlueStacks, Zalo, MobaXterm X server, iVMS-4200, BarTender).
+- Không có: chuyển hướng cổng portproxy, NAT, định tuyến.
+- Cổng MES: 8080, 8443, 3000 (đã có luật LocalSubnet), SQL MES 14330 (chỉ dùng nội bộ).
+
+**Thêm mới** (CHỈ ĐỌC): `CongCu\KIEM_TRA_NGHI_VAN.bat` + `Scripts\KiemTra_NghiVan.ps1` → `KetQua\NghiVan_ketqua.txt`: cấu hình dịch vụ, chữ ký số, SHA256, ngày tạo file nghi vấn, tiến trình cha + kết nối ra ngoài, mục tự khởi động, DNS/hosts/proxy, trạng thái diệt virus.
+
+**Chưa thay đổi gì trên server.** Đóng cổng / bật tường lửa / gỡ chương trình chờ anh Sơn quyết định.
+
+---
+
+## 2026-11-18 (c) – Công cụ kiểm tra cổng mạng đang mở
+
+**Lý do**
+Anh Sơn thấy server có điều hướng cổng không phục vụ MES, cần biết server đang mở những cổng nào.
+
+**Thêm mới** (CHỈ ĐỌC, không thay đổi cấu hình): `CongCu\KIEM_TRA_PORT.bat` + `Scripts\KiemTra_Port.ps1` → `KetQua\Port_ketqua.txt`: card mạng/IP, cổng TCP/UDP đang nghe kèm chương trình + dịch vụ, chuyển hướng cổng (`netsh portproxy`), NAT / định tuyến / chia sẻ Internet, địa chỉ web đăng ký với Windows (http.sys), luật tường lửa cho phép vào, các kết nối đang mở từ máy khác.
+
+---
+
+## 2026-11-18 (b) – IP server cố định 192.168.70.250
+
+**Lý do**
+Anh Sơn đã đặt IP cố định cho server trong mạng văn phòng: **192.168.70.250** (trước đây 192.168.70.27, cấp động). Sửa mọi chỗ ghi địa chỉ server.
+
+**Nội dung thay đổi**
+- `src\MesWeb\wwwroot\app.js` (và bản trong gói `CapNhat\2026-11-18_app_dien_thoai`): trang *Cài app lên điện thoại* hiện địa chỉ chuẩn `http://192.168.70.250:8080` / `https://192.168.70.250:8443`, nhắc cài app từ địa chỉ chuẩn (app ghi nhớ địa chỉ lúc cài).
+- `Scripts\CaiHttps.ps1`: cảnh báo nếu server chưa có IP 192.168.70.250 (chứng chỉ HTTPS phải ghi đúng IP).
+- `Scripts\CaiSoDoXuong.ps1`: địa chỉ TV văn phòng `http://192.168.70.250:3000/d/mes-floor?orgId=1&kiosk`.
+- `Scripts\install_service.bat`, `README.md`: địa chỉ truy cập `http://192.168.70.250:8080`; IP tĩnh server: văn phòng 192.168.70.250, mạng máy đúc 192.168.10.10.
+- Không phải sửa: kết nối SQL (`.\SQLEXPRESS01`), Grafana (`localhost`), tường lửa (theo mạng nội bộ), IP các máy đúc (192.168.10.x).
+
+**Việc cần làm tay**: TV sơ đồ xưởng và các trình duyệt đã lưu địa chỉ cũ 192.168.70.27 → đổi sang 192.168.70.250.
+
+**Cách cập nhật**: nằm trong gói `2026-11-18_app_dien_thoai` (chưa cài) → chạy `C:\InjectionMES\CAP_NHAT.bat`, rồi `CongCu\CAI_HTTPS.bat` (sau khi IP mới đã có hiệu lực).
+
+---
+
+## 2026-11-18 – Cài app MES lên điện thoại Android / iPhone để nhập liệu
+
+**Lý do**
+Anh Sơn yêu cầu cài được app lên Android và iOS để nhập liệu cho MES. Đã chọn: **web-app cài từ trình duyệt** (không qua CH Play / App Store, server cập nhật thì app tự mới); màn hình cần: Tổng quan xưởng, Nhập lý do dừng, Thay / tháo khuôn, Nhập sản phẩm lỗi.
+
+**Nội dung thay đổi / thêm**
+- Giao diện điện thoại (màn hình rộng ≤ 760 px): thanh tiêu đề tối + nút ☰ mở menu trượt; **thanh 5 nút dưới cùng**: Tổng quan · Lý do dừng · Thay khuôn · SP lỗi · Menu (chỉ hiện trang tài khoản được phép); ô nhập/nút to (chữ 16 px, iPhone không tự phóng to); bảng hiển thị thành **thẻ** từng dòng; trang Lý do dừng **bấm vào thẻ để đánh dấu**; hộp thoại, Tra cứu thông số xếp dọc. Giao diện máy tính giữ nguyên.
+- Trang mới **"Cài app lên điện thoại"** (menu ĐIỆN THOẠI, mọi vai trò): hướng dẫn iPhone (Safari → Chia sẻ → Thêm vào MH chính), Android (Chrome → ⋮ → Cài đặt ứng dụng; có nút "Cài app ngay" khi Chrome cho phép), tải chứng chỉ HTTPS.
+- Web-app: `manifest.webmanifest` (tên MES, biểu tượng, toàn màn hình), `sw.js` (khi dùng HTTPS: lưu giao diện để mở nhanh, API luôn hỏi server), biểu tượng `icon-192/512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`; `index.html` thêm thẻ meta cho iOS/Android.
+- `src\MesWeb\WebServer.cs`: phục vụ `.webmanifest`, `.cer`; `UrlPrefix` nhận nhiều địa chỉ cách nhau `;`; cookie đăng nhập giữ 30 ngày (đóng/mở app không phải đăng nhập lại; phiên vẫn hết hạn sau 12 giờ không dùng).
+- MỚI `CongCu\CAI_HTTPS.bat` + `Scripts\CaiHttps.ps1`: tạo chứng chỉ gốc *InjectionMES Local CA* (10 năm) + chứng chỉ server (800 ngày, ghi tên máy + các IP), gắn cổng **8443**, mở tường lửa nội bộ, sửa `MesWeb.exe.config` (`http://+:8080/;https://+:8443/`, có bản .bak), xuất `Web\wwwroot\ca.cer` cho điện thoại tải; kết quả `KetQua\Https_ketqua.txt`. Chạy lại khi đổi IP server hoặc trước khi chứng chỉ server hết hạn.
+
+**Vì sao cần HTTPS**: iPhone cài được ngay qua HTTP (chạy toàn màn hình). Android qua HTTP chỉ tạo lối tắt mở trong Chrome; muốn chạy như app thật phải dùng địa chỉ HTTPS và cài chứng chỉ gốc 1 lần trên mỗi điện thoại.
+
+**Kiểm tra**: build Mono 0 lỗi; giao diện chạy thử với trình duyệt giả lập iPhone 13 (Tổng quan, Lý do dừng, Thay khuôn, SP lỗi, Cài app, menu) và máy tính (không đổi). Chưa: trên điện thoại thật, script HTTPS trên Windows.
+
+**Cách cập nhật**: (1) `C:\InjectionMES\CAP_NHAT.bat` (gói `2026-11-18_app_dien_thoai`); (2) nếu dùng Android: `C:\InjectionMES\CongCu\CAI_HTTPS.bat`.
+
+**Quay lại bản cũ**: dừng MesWeb, chép `Backup\2026-11-18_app_dien_thoai_<giờ>\Web\*` vào `Web\`; nếu đã bật HTTPS: trả `Web\MesWeb.exe.config` từ file `.bak_…`, chạy lại MesWeb.
+
+---
+
+## 2026-11-17 (e) – Dọn dẹp thư mục C:\InjectionMES
+
+**Lý do**
+Anh Sơn yêu cầu làm sạch thư mục C:\InjectionMES (nhiều file kết quả, công cụ chạy 1 lần, bản sao lưu, nhật ký cài đặt 46 MB nằm ở thư mục gốc; `bin\Release` còn bản 13/11 – chạy `install_service.bat` sẽ cài lại bản cũ).
+
+**Bố cục mới**
+- Thư mục gốc chỉ còn: `CAP_NHAT.bat`, `DON_DEP.bat`, `LICH_SU_CAP_NHAT.md`, `MatKhau.txt`, `README.md`, `InjectionMES.sln` + các thư mục.
+- `KetQua\` (MỚI): mọi file kết quả của script (`CapNhat_ketqua.txt`, `Grafana_ketqua.txt`, `SaoLuu_ketqua.txt`, `SoDoXuong_ketqua.txt`, `SuaSQL_ketqua.txt`, `KiemTra_MoiTruong.txt`, `KiemTra_Server_DB.txt`, `DonDep_ketqua.txt`).
+- `CongCu\` (MỚI): các .bat cài đặt/kiểm tra 1 lần `CAI_GRAFANA`, `CAI_SAO_LUU`, `CAI_SO_DO_XUONG`, `KIEM_TRA_MOI_TRUONG`, `KIEM_TRA_SERVER_DB` (đường dẫn đã sửa trỏ `..\Scripts\`).
+- `Backup\`: giữ 2 lần cập nhật gần nhất. `CapNhat\<gói đã cài>\`: giữ LyDo.txt, DA_CAI.txt, *.sql; bỏ file chương trình (bản đang chạy ở Web\, Collector\; bản cũ ở Backup\).
+- `bin\Release\` = bản đang chạy.
+
+**Nội dung thay đổi / thêm**
+- MỚI `DON_DEP.bat` + `Scripts\DonDep.ps1`: liệt kê những gì sẽ xóa / chuyển (kèm dung lượng), **gõ Y mới thực hiện**; xóa `Grafana_msi.log`, `Web\MesWeb_old.exe`, file chương trình trong gói đã cài, bản sao lưu cũ (giữ 2), các .bat công cụ ở thư mục gốc; chuyển file kết quả vào `KetQua\`; cập nhật `bin\Release`; ghi `KetQua\DonDep_ketqua.txt`.
+- `Scripts\CapNhat.ps1`: kết quả ghi `KetQua\CapNhat_ketqua.txt`; sau khi thay chương trình tự cập nhật `bin\Release`. `CAP_NHAT.bat`: sửa đường dẫn kết quả.
+- `Scripts\CaiGrafana.ps1`, `CaiSaoLuu.ps1`, `CaiSoDoXuong.ps1`, `KiemTra_MoiTruong.ps1`, `KiemTra_Server_DB.ps1`, `SuaSQL2025.ps1`: ghi kết quả vào `KetQua\`.
+- Không đụng tới: MatKhau.txt, Database\, src\, Grafana\, dịch vụ đang chạy, Logs, database.
+
+**Cách thực hiện**: chuột phải `C:\InjectionMES\DON_DEP.bat` → Run as administrator → xem danh sách → gõ `Y` → Enter.
+
+**Quay lại**: file đã xóa không khôi phục được (đều là bản thừa: nhật ký cài, bản sao lưu cũ, bản chương trình đã có ở chỗ khác). Đường dẫn script cũ: các .bat công cụ nay ở `CongCu\`.
+
+---
+
+## 2026-11-17 (d) – Giá trị hiện tại kiểu màn hình FANUC ROBOSHOT
+
+**Lý do**
+Anh Sơn yêu cầu: bảng *Giá trị hiện tại* của trang Tra cứu thông số, với máy Fanuc, hiển thị giống màn hình data trên máy (theo ảnh màn hình PHUN/LẤY NHỰA, NHIỆT ĐỘ, KHUÔN/PIN ĐẨY của máy S-2000i 300B).
+
+**Nội dung thay đổi / thêm**
+- Tra cứu thông số → tab *Giá trị hiện tại*: máy có bộ thông số ROBOSHOT tự hiện màn hình kiểu FANUC: đầu màn hình (model máy, khuôn Model / Item #Số, ngày giờ), các trang **PHUN – LẤY NHỰA** (Phun: số bước, gia tốc, áp phun MAX, tốc độ phun theo bước, điểm đổi phun, kiểu chuyển đổi + vị trí V-P; Ép: áp + thời gian từng bước, trước đùn; TG phun MAX, T.độ ép MAX; Đùn tay, áp hồi, tốc độ quay; Đùn: áp hồi, tốc độ quay, vị trí chuyển đổi theo bước, lượng đùn, xả áp, tốc độ xả áp, làm lạnh), **NHIỆT ĐỘ** (VP, N1, N2, N3, KD cài đặt), **KHUÔN – PIN ĐẨY** (Đóng: vị trí, bảo vệ, chạm K, thời gian bảo vệ, TG mở, lực kẹp; Mở: vị trí mở hết, 3/2/1; Pin đẩy: độ trễ, thời gian đợi lùi/tiến), **TẤT CẢ THÔNG SỐ** (bảng cũ); cột **HIỆN TẠI** (trạng thái, bộ đếm shot, TG chu kỳ, chu kỳ chuẩn, Shot ca, Shot item, OEE) và **bảng 30 shot gần nhất** (số shot, thời điểm, chu kỳ).
+- Ô có viền cam = thông số vừa đổi trong 24 giờ (rê chuột xem giá trị cũ → mới, thời điểm); ô xám "—" = máy không cung cấp qua FOCAS (nhiệt độ thực, tốc độ đóng/mở khuôn, vị trí/tốc độ pin đẩy, giá trị đo từng shot như áp đỉnh, đệm…). Rê chuột trên ô để xem tên tag. Tự làm mới 15 giây.
+- File: `src\MesWeb\wwwroot\app.js` (`isFanucSet`, `fanucScreen`, `pageLookup`), `app.css`; `src\MesWeb\Api.cs` (API `GET /api/shots/recent`); `Web\MesWeb.exe` build lại.
+- `Scripts\CapNhat.ps1`: đặt mã UTF-8 cho kết quả sqlcmd (dòng thông báo có dấu trong `CapNhat_ketqua.txt` trước đây bị lỗi chữ "?").
+
+**Cần đối chiếu trên máy**: một số ô gán theo suy luận từ ảnh: Vị trí chuyển đổi đùn (RecPos / RecSwitchPos), Lực/moment kẹp (ClampForce), thời gian đợi pin đẩy (EjectFwdTime / EjectRetWait), mã Gia tốc / Kiểu chuyển đổi / Bật-tắt đùn (hiện mã số). Áp suất trên máy 250B cần kiểm tra hệ số.
+
+**Kiểm tra**: build Mono 0 lỗi; giao diện chạy thử bằng trình duyệt với giá trị lấy từ ảnh màn hình máy. Chưa: với dữ liệu thật.
+
+**Cách cập nhật**: chạy `C:\InjectionMES\CAP_NHAT.bat` (gói `2026-11-17d_man_hinh_fanuc`, không đổi database).
+
+**Quay lại bản cũ**: dừng MesWeb, chép `C:\InjectionMES\Backup\2026-11-17d_man_hinh_fanuc_<giờ>\Web\*` vào `Web\`, chạy lại MesWeb.
+
+---
+
+## 2026-11-17 (c) – Tháo khuôn · chống lắp trùng khuôn · lọc lịch sử thay khuôn · kiểm tra logic nhập liệu
+
+**Lý do**
+Anh Sơn yêu cầu: (1) chức năng tháo khuôn khi không lắp khuôn mới; (2) khi thay khuôn kiểm tra khuôn có đang lắp ở máy khác không, không cho lắp trùng / sai logic, và kiểm tra logic dạng này ở các mục khác; (3) tìm lịch sử thay khuôn theo máy.
+
+**Trang Thay khuôn**
+- Thao tác: **Lắp khuôn (thay khuôn)** hoặc **Tháo khuôn (không lắp khuôn mới)**. Hiện khuôn máy đang lắp; danh sách khuôn ghi rõ `[đang lắp A-xx]`.
+- Lịch sử: lọc theo **máy**, khuôn (mã / model / item / sản phẩm), từ ngày – đến ngày; có cột Thao tác, Từ lúc, **Đến lúc**, Số giờ; tối đa 5.000 dòng; xuất CSV.
+- Khi LẮP bị từ chối nếu: khuôn đang lắp (hoặc đã lắp trùng thời gian) trên máy khác → phải ghi Tháo khuôn ở máy kia trước; khuôn đã đang lắp trên chính máy đó; khuôn ngừng sử dụng; thời điểm ở tương lai; máy đã có 1 lần lắp/tháo đúng thời điểm đó; lần ghi kế tiếp cũng là chính khuôn này.
+- Khi THÁO bị từ chối nếu: lúc đó máy không lắp khuôn nào; lần ghi kế tiếp cũng là tháo.
+- Khi XÓA 1 dòng bị từ chối nếu xóa xong khuôn lắp trước đó sẽ bị tính là vẫn lắp tiếp, trùng với máy khác.
+- Shot item đếm lại cả khi tháo khuôn rồi lắp lại.
+
+**Kiểm tra logic các mục khác**
+- Danh mục Máy: IP đúng dạng; máy Focas/ModbusIO bật thu thập phải có IP; 2 máy đang bật thu thập không được cùng IP.
+- Danh mục Khuôn: không cho đặt "ngừng sử dụng" khi khuôn đang lắp trên máy.
+- Danh mục Ca: giờ bắt đầu ≠ kết thúc; các ca đang dùng không chồng giờ nhau (tính cả ca qua đêm); đổi giờ ca không được để giờ nghỉ nằm ngoài ca.
+- Danh mục Giờ nghỉ: ca phải tồn tại; giờ nghỉ nằm trong giờ ca; không chồng với giờ nghỉ khác của cùng ca.
+- Sản phẩm lỗi: ca chưa bắt đầu thì chưa nhập được; tổng lỗi (cộng các lần đã nhập) không vượt số sản phẩm máy làm ra trong ca (shot × cavity).
+- Nhập nhiều dòng từ file cũng áp dụng các kiểm tra trên (dòng sai → LỖI).
+- Người dùng: đã có sẵn (không tự hạ quyền / tự khóa chính mình).
+
+**Nội dung thay đổi / thêm**
+- `Database\09_MoldMount.sql` (MỚI): `MoldChange.MoldId` cho phép NULL (= tháo khuôn; tạm bỏ rồi tạo lại khóa ngoại + index); index `IX_MoldChange_Mold`; view `vw_MoldInterval`; `vw_MachineOverview` (tháo khuôn → Shot item đếm lại); in ra các khuôn đang bị lắp trùng trong dữ liệu cũ. `install_database.bat` thêm 09 (và sửa lại xuống dòng CRLF).
+- `src\MesWeb\Api.cs`: `MoldChanges` (lọc), `/api/molds/mounted`, `CheckMoldChange`, `CheckMoldFree`, `DeleteMoldChange`, `CheckReject`, `Validate` (Máy/Khuôn/Ca/Giờ nghỉ).
+- `src\MesWeb\wwwroot\app.js`, `app.css`: trang Thay khuôn mới.
+- `src\InjectionCollector\Core\Db.cs` + `Collector\InjectionCollector.exe`: chu kỳ chuẩn = trống khi máy đã tháo khuôn (trước đây lấy nhầm khuôn cũ để xét trạng thái Chạy/Dừng). Dịch vụ thu thập dừng vài giây khi cập nhật.
+
+**Kiểm tra**
+Đã: build Mono 0 lỗi (Web + Collector x86); giao diện Thay khuôn chạy thử với dữ liệu giả. Chưa: các câu SQL kiểm tra trên SQL Server thật – xem `CapNhat_ketqua.txt`.
+
+**Cách cập nhật**: chạy `C:\InjectionMES\CAP_NHAT.bat` (gói `2026-11-17c_thao_khuon`).
+
+**Quay lại bản cũ**: dừng MesWeb và InjectionCollector, chép `C:\InjectionMES\Backup\2026-11-17c_thao_khuon_<giờ>\Web\*` vào `Web\`, `...\Collector\*` vào `Collector\`, chạy lại 2 dịch vụ. Cột MoldId cho phép trống không ảnh hưởng bản cũ (trừ dòng "tháo khuôn" bản cũ sẽ không hiển thị).
+
+---
+
+## 2026-11-17 (b) – Danh mục: Sao chép, Nhập nhiều dòng (Excel / CSV / dán), File mẫu, Xuất Excel
+
+**Lý do**
+Anh Sơn yêu cầu tạo mới các danh mục bằng cách copy hạng mục đã có hoặc tải từ file lên – có đủ 3 cách (file Excel, CSV, copy-dán từ Excel), tải file mẫu từ web về điền rồi tải lên. Khi thêm mới: dòng trùng thì bỏ qua (không sửa, không thêm); sửa là chức năng riêng.
+
+**Nội dung thay đổi / thêm** (trang *Danh mục*, mọi bảng: Máy, Khuôn, Ca, Giờ nghỉ, Lý do dừng)
+- Mỗi dòng có nút **Sửa** · **Sao chép** · **Xóa** (bấm vào dòng vẫn mở Sửa).
+- **Sao chép**: mở form thêm mới đã điền sẵn giá trị dòng cũ; tự xóa trống ô mã (Khuôn: Số # và Mã khuôn; Máy: Mã máy, IP và tắt "Bật thu thập"; Lý do dừng: Mã; Ca: Tên ca).
+- **Nhập nhiều dòng (Excel/CSV/dán)**: chọn file .xlsx hoặc .csv, hoặc dán vùng ô copy từ Excel → xem trước → Thêm. Nhận cột theo tiêu đề của file mẫu (bỏ dấu *), báo cột không nhận ra; dán không có tiêu đề thì đọc theo thứ tự cột file mẫu. Ô Đúng/Sai: 1/0, x, có. Giờ trong Excel tự đổi thành HH:mm. Tối đa 2.000 dòng/lần.
+- **Chỉ thêm mới**: trùng mã với dòng đã có hoặc trùng dòng trước trong cùng file → *Bỏ qua (trùng)*; dòng sai dữ liệu → *LỖI* kèm lý do; các dòng khác vẫn được thêm. Mã trùng theo: Máy = Mã máy; Khuôn = Mã khuôn và bộ Model + Item + Số #; Ca = Tên ca; Giờ nghỉ = Mã ca + Giờ bắt đầu; Lý do dừng = Mã. Ghi Nhật ký thao tác "Nhập danh mục từ file".
+- **Tải file mẫu** (.xlsx, dòng tiêu đề, cột * bắt buộc) và **Xuất ra Excel** (toàn bộ danh mục, cùng định dạng – sửa/thêm dòng rồi tải lên lại được, dòng đã có tự bỏ qua).
+- File: `src\MesWeb\Api.cs` (API `POST /api/catalog/{bảng}/import`, `CatalogImport`, danh sách cột khóa `Unique` từng bảng), `src\MesWeb\wwwroot\app.js` (đọc/ghi .xlsx không cần thư viện, đọc CSV/dán, hộp nhập, nút dòng), `app.css`; `Web\MesWeb.exe` build lại.
+
+**Kiểm tra**
+Đã: build Mono 0 lỗi; thử logic nhập (tự tạo mã khuôn, bỏ "#", trùng → bỏ qua, thiếu cột/sai số/sai giờ → lỗi riêng dòng); trình duyệt: tải file mẫu và xuất Excel mở được bằng thư viện Excel, đọc file .xlsx tạo bằng Excel-lib, dán dữ liệu có dấu ngoặc kép, sao chép dòng. Chưa: trên server thật với SQL Server.
+
+**Cách cập nhật**: chạy `C:\InjectionMES\CAP_NHAT.bat` (gói `2026-11-17b_danhmuc_nhap`, không đổi database).
+
+**Quay lại bản cũ**: dừng MesWeb, chép `C:\InjectionMES\Backup\2026-11-17b_danhmuc_nhap_<giờ>\Web\*` vào `C:\InjectionMES\Web\`, chạy lại MesWeb.
+
+---
+
+## 2026-11-17 – Khuôn quản lý theo Model / Item / Số # + "Shot item" trên Tổng quan xưởng
+
+**Lý do**
+Anh Sơn yêu cầu: cạnh *Shot ca* thêm số shot tính từ khi thay khuôn sang item khác. Khuôn quản lý theo Model, Item, số # khuôn; khuôn cùng Model + Item làm cùng mặt hàng, số # phân biệt các khuôn của cùng item.
+
+**Quy tắc đếm Shot item**
+- Thay sang khuôn có Model/Item KHÁC → đếm lại từ 0 (tính từ thời điểm thay khuôn ghi ở trang *Thay khuôn*).
+- Thay sang khuôn khác số # nhưng cùng Model + Item → KHÔNG đếm lại.
+- Khuôn cũ chưa khai Model/Item: mỗi khuôn coi là 1 item riêng.
+
+**Nội dung thay đổi / thêm**
+- `Database\08_MoldItem.sql` (MỚI): bảng `Mold` thêm `Model`, `Item`, `MoldNo` (số #), cột tính `ItemKey`; `Code` dài tối đa 100; index `IX_Shot_Machine_Ts`; view `vw_MachineOverview` thêm `MoldModel, MoldItem, MoldNo, MoldStart, ItemStart, ItemShots` (giữ nguyên cột cũ cho Grafana).
+- `Database\install_database.bat`: chạy thêm `08_MoldItem.sql`.
+- `src\MesWeb\Api.cs`: API tổng quan trả thêm cột item; danh sách thay khuôn có Model/Item/Số #; danh mục Khuôn: nhập Model, Item, Số # (bắt buộc), Mã khuôn để trống thì tự tạo `Model-Item#Số`, báo lỗi nếu trùng bộ Model + Item + Số #; danh sách chọn khuôn hiện `Model / Item #Số – sản phẩm (chu kỳ)`.
+- `src\MesWeb\wwwroot\app.js`, `app.css`: ô **Shot item** cạnh Shot ca (rê chuột xem thời điểm bắt đầu item); dòng khuôn hiện `Model / Item #Số`; trang Thay khuôn thêm cột Model, Item, Số #.
+- `MesWeb.exe` build lại (đã gồm sửa lỗi Chu kỳ shot – thay cho `MesWeb_new.exe`/`CAP_NHAT_WEB.bat`, script tự xóa 2 file tạm này).
+- MỚI: `CAP_NHAT.bat` + `Scripts\CapNhat.ps1` – cập nhật tự động dùng cho mọi lần sau.
+
+**Kiểm tra**
+Đã: build Mono 0 lỗi; giao diện Tổng quan chạy thử bằng trình duyệt với dữ liệu giả (không lỗi JS). Chưa: script SQL trên SQL Server thật, script cập nhật trên Windows – xem `CapNhat_ketqua.txt` sau khi chạy.
+
+**Sau khi cài**
+Danh mục → Khuôn: điền Model, Item, Số # cho các khuôn đang có. Trang Thay khuôn: ghi nhận khuôn đang chạy trên từng máy (nếu chưa có).
+
+**Quay lại bản cũ**
+Dừng MesWeb, chép `C:\InjectionMES\Backup\2026-11-17_khuon_item_<giờ>\Web\*` vào `C:\InjectionMES\Web\`, chạy lại MesWeb. Các cột mới trong database không ảnh hưởng bản cũ.
+
+---
+
+## 2026-11-17 – Sửa lỗi biểu đồ/bảng "Chu kỳ shot (s)" trống trên MesWeb
+
+**Lý do**
+Trang *Tra cứu thông số* không hiện biểu đồ và bảng dữ liệu chu kỳ. Server đọc tham số URL bằng `Request.QueryString`, trên Windows/.NET Framework giải mã chữ có dấu theo mã ANSI → tên "Chu kỳ shot (s)" bị sai → không lấy được dữ liệu. Lỗi cũng ảnh hưởng ô tìm kiếm có dấu ở trang *Thay đổi thông số*.
+
+**Nội dung thay đổi**
+- `src\MesWeb\WebServer.cs`: hàm `Ctx.Q` tự đọc `RawUrl` và giải mã UTF-8 (`WebUtility.UrlDecode`).
+- `Web\MesWeb.exe`: build lại từ mã đã sửa (bản mới tạm đặt là `Web\MesWeb_new.exe`).
+
+**Thêm mới**
+- `CAP_NHAT_WEB.bat`: tự dừng dịch vụ MesWeb → lưu bản cũ thành `MesWeb_old.exe` → thay bản mới → khởi động lại → in trạng thái.
+
+**Cách cập nhật**
+Chuột phải `C:\InjectionMES\CAP_NHAT_WEB.bat` → *Run as administrator* → thấy `STATE : 4 RUNNING`.
+
+**Kiểm tra**
+Đã: build 0 lỗi; thử đọc tham số có dấu đúng (môi trường Mono). Chưa: chạy trên Windows thật – sau khi cập nhật mở web → Tra cứu thông số → tích "Chu kỳ shot (s)" → Tải dữ liệu.
+
+**Quay lại bản cũ**
+Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe`, khởi động lại (`sc start MesWeb`).
+
+> **Đã cài gói 2026-11-17_khuon_item** lúc 2026-11-17 22:05:26 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-17_khuon_item_20261117_220519`
+
+> **Đã cài gói 2026-11-17b_danhmuc_nhap** lúc 2026-11-17 22:17:25 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-17b_danhmuc_nhap_20261117_221719`
+
+> **Đã cài gói 2026-11-17c_thao_khuon** lúc 2026-11-17 22:32:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-17c_thao_khuon_20261117_223201`
+
+> **Đã cài gói 2026-11-17d_man_hinh_fanuc** lúc 2026-11-17 22:51:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-17d_man_hinh_fanuc_20261117_225104`
+
+> **Đã dọn dẹp C:\InjectionMES** lúc 2026-11-17 22:59:27 – THÀNH CÔNG (giải phóng khoảng 45.4 MB).
+
+> **MES nhận cổng 80** lúc 2026-11-18 09:11:03 – xem KetQua\Cong80_ketqua.txt.
+
+> **Đã cài gói 2026-11-18_so_do_khuon** lúc 2026-11-18 09:27:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18_so_do_khuon_20261118_092329`
+
+> **Đã quét hệ thống** lúc 2026-11-18 09:32:35 – xem KetQua\QuetHeThong_ketqua.txt.
+
+> **Đã cài gói 2026-11-18b_so_do_bo_khuon** lúc 2026-11-18 09:36:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18b_so_do_bo_khuon_20261118_093307`
+
+> **Đã chạy tối ưu server đợt 2** lúc 2026-11-18 10:23:50 – KHÔNG LỖI, RAM 6.5 → 6.27 GB – xem KetQua\ToiUu2_ketqua.txt.
+
+> **Đã cài gói 2026-11-18e_dieu_kien_duc** lúc 2026-11-18 10:33:06 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18e_dieu_kien_duc_20261118_103259`
+
+> **Đã cài gói 2026-11-18d_nap_khuon** lúc 2026-11-18 10:48:27 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18d_nap_khuon_20261118_104826`
+
+> **Đã cài gói 2026-11-18f_gop_khuon** lúc 2026-11-18 12:53:21 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18f_gop_khuon_20261118_125320`
+
+> **Đã dọn dẹp C:\InjectionMES (bản 2)** lúc 2026-11-18 13:06:59 – THÀNH CÔNG (xóa 1 MB, chuyển 20 mục vào LuuTru).

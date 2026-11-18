@@ -1,0 +1,10 @@
+@echo off
+net session >nul 2>&1
+if %errorlevel% neq 0 (
+  powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+  exit /b
+)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0SuaSQL2025.ps1"
+echo.
+echo Xong - bao Claude doc C:\InjectionMES\SuaSQL_ketqua.txt
+pause

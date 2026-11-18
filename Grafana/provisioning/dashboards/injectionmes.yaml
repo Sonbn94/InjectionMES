@@ -1,0 +1,12 @@
+# Grafana – tự nạp các dashboard trong C:\InjectionMES\Grafana\dashboards
+# Chép file này vào: C:\Program Files\GrafanaLabs\grafana\conf\provisioning\dashboards\
+apiVersion: 1
+providers:
+  - name: InjectionMES
+    folder: InjectionMES
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    updateIntervalSeconds: 60
+    options:
+      path: C:/InjectionMES/Grafana/dashboards
