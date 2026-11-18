@@ -361,3 +361,5 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Ket qua CAP_NHAT.bat (Scripts/CapNhatTatCa.ps1) tren server
+KetQua/CapNhat_TatCa_ketqua.txt

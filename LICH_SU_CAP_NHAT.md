@@ -4,6 +4,27 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 **Cách cập nhật chung (từ 17/11/2026):** mỗi bản cập nhật là 1 gói trong `C:\InjectionMES\CapNhat\<ngày_tên>\` (có `LyDo.txt`). Chuột phải `C:\InjectionMES\CAP_NHAT.bat` → Run as administrator: tự chạy SQL, sao lưu bản cũ vào `Backup\`, dừng dịch vụ → thay file (đồng thời cập nhật `bin\Release`) → chạy lại → kiểm tra → ghi `KetQua\CapNhat_ketqua.txt` và dòng "Đã cài" vào file này.
 
+**Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
+
+---
+
+## 2026-11-18 (w) – CAP_NHAT.bat chạy 1 lần: kéo GitHub + cài mọi gói (CHỜ anh làm bước khởi động 1 lần)
+
+**Lý do**: anh Sơn muốn chạy 1 file bat là xong. Trước đây phải `git stash`/`git pull`/`git stash pop` bằng tay rồi chạy CAP_NHAT.bat nhiều lần; `git stash` toàn bộ đã trả `Web\wwwroot\app.js` về bản cũ (mục v / sự cố 18/11).
+
+**Thay đổi**
+- `CAP_NHAT.bat`: tự xin quyền Admin, gọi `Scripts\CapNhatTatCa.ps1` (cả khối lệnh đọc 1 lần nên git cập nhật chính file bat cũng không sao).
+- `Scripts\CapNhatTatCa.ps1` (mới):
+  1. `git fetch`; nếu server lệch nhánh/có commit riêng → DỪNG. Chỉ xử lý file thay đổi giữa bản cũ và bản mới: file nhật ký (`LICH_SU_CAP_NHAT.md`, `KetQua\*`) cất riêng rồi ghép lại (không ghép được → lấy bản GitHub, dòng cũ còn trong `git stash list`); file chương trình đã đổi trên server mà giống hệt bản mới (vd exe đang chạy) → giữ nguyên, không ghi lại; khác cả bản cũ lẫn bản mới → DỪNG, báo danh sách, không đổi gì. Không dùng `git pull`/`git stash` toàn bộ/`reset --hard`.
+  2. Gọi `Scripts\CapNhat.ps1 -Pkg <gói>` cho từng gói chưa có `DA_CAI.txt`, mới nhất trước; gói lỗi (SQL lỗi / DA_CAI ghi "CÓ LỖI") → dừng. Gộp kết quả từng gói vào `KetQua\CapNhat_TatCa_ketqua.txt`.
+- `.gitignore`: bỏ qua `KetQua/CapNhat_TatCa_ketqua.txt`.
+
+**Kiểm tra** (bản clone giả lập server trong thư mục tạm): HEAD cũ 78558a7 + exe mới + dòng "Đã cài" thêm + KetQua sửa → cập nhật lên 0687234, ghi 19 file, giữ exe, LICH_SU có cả mục mới lẫn dòng "Đã cài"; chạy lại → "Đã là bản mới nhất"; app.js sửa tay → DỪNG, không đổi gì; vòng cài với CapNhat.ps1 giả: cài j → i → h → g, gói lỗi thì dừng. CHƯA chạy trên server thật (Admin, git trên server).
+
+**Khởi động 1 lần trên server** (server đang có CAP_NHAT.bat cũ): PowerShell (Admin):
+`cd C:\InjectionMES; git fetch origin; git checkout origin/master -- CAP_NHAT.bat Scripts/CapNhatTatCa.ps1`
+rồi chuột phải `CAP_NHAT.bat` → Run as administrator. Từ lần sau chỉ cần chạy CAP_NHAT.bat.
+
 ---
 
 ## 2026-11-18 (v) – Sửa hệ số "Dừng trước phun" T66 ×0.008 → ×0.001 (gói `2026-11-18j_t66_dung_truoc_phun`, CHỜ anh chạy CAP_NHAT.bat)
