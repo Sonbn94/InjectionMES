@@ -8,6 +8,7 @@
 - Repo: `E:\DATA DQS\Inno\Fanuc Robotshot\InjectionMES` = clone của server `C:\InjectionMES`; remote `https://github.com/Sonbn94/InjectionMES`, nhánh `master`.
 - Máy trạm: MSBuild `D:\DQS_DuLieu\VisualStudio\MSBuild\Current\Bin\MSBuild.exe` (build `src\InjectionCollector\InjectionCollector.csproj` `-p:Configuration=Release -p:Platform=x86` → `bin\Release\Collector\`); SQL `.\TEW_SQLEXPRESS` chỉ để thử script trên **tempdb**; FOCAS đọc được máy .11 (D32) và .35 (lúc được lúc EW_SOCKET).
 - Server: SQL `.\SQLEXPRESS01`, DB `MES`; dịch vụ InjectionCollector + MesWeb (cổng 8080).
+- **Từ 18/11/2026 tối: Claude chạy thẳng trên SERVER (`C:\InjectionMES`, máy INJ-MES-SERVER)** – sửa code ở đây rồi tự commit + push. Git dùng tên repo-local "InjectionMES Server". MSBuild server: `C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe`. sqlcmd: dùng PowerShell `sqlcmd -S "localhost\SQLEXPRESS01" -E -d MES`. Vẫn đóng gói `CapNhat\` như mục 2 rồi chạy `CAP_NHAT.bat` (Run as administrator) để cài – không chép đè `Web\`/`Collector\` khi dịch vụ đang chạy.
 
 ## 2. Cách cập nhật server (đã chốt)
 1. Sửa `src\…` → build nếu đổi C#.
