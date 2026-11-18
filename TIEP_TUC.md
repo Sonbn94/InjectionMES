@@ -40,6 +40,8 @@
 - T66: DB đã có A-01 = 0.1 s, A-02…05 = 0.01 s → anh Sơn so với màn hình máy A-02…05 (nếu máy hiện 0.01 là đúng).
 - Anh Sơn kiểm tra trên web (cần đăng nhập, Ctrl+F5): tra cứu tiếng Việt + bộ lọc, tìm khuôn, sắp xếp cột, Phân quyền: lưu được và vai trò thấp bị ẩn/chặn đúng; InjDelay hiện 0.10 (không phải 0.10000000000000001).
 - A-06 (192.168.10.16) mất kết nối FOCAS từ 17:01 18/11 – kiểm tra máy/mạng.
+- **Hướng mở rộng**: `KE_HOACH_MO_RONG.md` (danh sách tính năng, đánh dấu tiến độ).
+- **Đang làm: Shot khuôn bằng ảnh bộ đếm** – phương án `PHUONG_AN_SHOT_KHUON.md`, chờ anh Sơn trả lời mục 9 rồi mới code (SQL 20 + MesWeb + app.js).
 - Sumitomo / Niigata (GĐ2): xem `..\CLAUDE.md` mục Việc tiếp theo.
 
 ## 5. Thêm 1 tag mới (quy trình)
