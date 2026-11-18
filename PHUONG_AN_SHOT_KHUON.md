@@ -49,7 +49,7 @@
 
 Giai đoạn sau: báo qua Zalo/Telegram (nhóm 1 trong `KE_HOACH_MO_RONG.md`).
 
-## 7. Đọc số tự động từ ảnh (OCR) – để sau
+## 7. Đọc số tự động từ ảnh (OCR) – để sau (phương án chi tiết: `PHUONG_AN_OCR_BO_DEM.md`)
 - Giai đoạn đầu: kỹ thuật **nhập tay** số đọc được, ảnh dùng làm bằng chứng, có đối chiếu với shot máy. Cách này đơn giản và chắc chắn.
 - Sau này có thể thêm OCR (Tesseract chạy trên server, không cần internet) để tự điền sẵn số, người dùng chỉ xác nhận. Cần ảnh thật của các loại bộ đếm để thử độ chính xác trước.
 
