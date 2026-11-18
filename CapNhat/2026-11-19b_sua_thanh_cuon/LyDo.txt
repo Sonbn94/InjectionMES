@@ -1,0 +1,10 @@
+﻿2026-11-19 (b) – Sửa thanh cuộn ngang của bảng bị tụt xuống cuối trang; rà lỗi giao diện mọi trang
+Lý do: anh Sơn: thanh cuộn ngang không dính trên trang, phải kéo xuống tận cùng mới thấy; kiểm tra toàn bộ, không để lỗi giao diện kiểu này.
+- Web\wwwroot\app.js, app.css (chỉ giao diện):
+  * Danh mục: lỗi do gói 19a – sau khi tải lại, khung bảng mất min-height:0 nên bảng giãn hết cỡ, cả trang cuộn. Nay bảng cuộn trong khung riêng,
+    thanh cuộn ngang luôn ở đáy màn hình; vẫn giữ vị trí cuộn (dọc + ngang) sau khi sửa / xóa.
+  * Màn hình cỡ tablet (761–820 px, menu nằm trên): khung chính bị nội dung kéo dài -> mọi bảng (OEE, Shot khuôn, Thay khuôn, Danh mục, Thay đổi thông số…) tụt thanh cuộn ngang. Đã sửa.
+  * Thay đổi thông số (tablet) và Tra cứu – Giá trị hiện tại: cột phải thiếu min-height:0. Đã sửa.
+  * Điện thoại: màn hình FANUC (rộng 980 px) nay cuộn trong khung cao vừa màn hình, thanh cuộn ngang luôn thấy được.
+  * Hộp "Sửa nhiều dòng" trên điện thoại: ô "Đổi" cùng hàng tên cột, ô nhập xuống dòng.
+Đã rà tự động 25 trang/tab ở 5 cỡ màn hình (1024×768, 1366×650, 1920×1080, tablet 768×1024, điện thoại 375×812): không còn thanh cuộn ngang bị khuất, không tràn ngang.

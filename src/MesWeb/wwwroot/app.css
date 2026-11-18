@@ -22,7 +22,7 @@ button, input, select, textarea { font: inherit; }
 .userbox .who small { color: #9ca3af; }
 .userbox button { width: 100%; margin-top: 4px; background: var(--side-hover); color: #fff; border: 0; padding: 6px; cursor: pointer; border-radius: 3px; }
 .userbox button:hover { background: #4b5563; }
-.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }   /* min-height:0: khung chính không bị nội dung kéo dài (thanh cuộn ngang của bảng luôn trong màn hình) */
 .header { background: #fff; border-bottom: 1px solid var(--line); padding: 11px 18px; font-size: 20px; font-weight: 700; flex: none; }
 .page { flex: 1; overflow: auto; padding: 14px 18px; display: flex; flex-direction: column; min-height: 0; }
 
@@ -59,7 +59,7 @@ table.grid tr.click { cursor: pointer; }
 .pos { color: var(--alarm); } .neg { color: var(--accent); }
 .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; color: #fff; }
 .split { display: flex; gap: 10px; flex: 1; min-height: 0; }
-.split > .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.split > .grow { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .split > .sidecol { width: 340px; flex: none; display: flex; flex-direction: column; }
 .sidecol h4 { margin: 0 0 6px; font-size: 14px; }
 
@@ -310,3 +310,10 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 .bulkrow textarea { min-height: 60px; }
 .bar.catbar { position: sticky; top: -14px; z-index: 5; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
 @media (max-width: 760px) { .bar.catbar { top: -10px; gap: 6px; padding: 6px; } .bar.catbar > .btn { flex: 1 1 28%; min-height: 38px; font-size: 14px; padding: 6px 4px; } .bar.catbar > .selcount { flex: 1 1 100%; min-width: 0; font-size: 12px; } }
+/* màn hình FANUC (rộng cố định ~980 px): cuộn trong khung riêng; điện thoại giới hạn chiều cao để thanh cuộn ngang luôn trong màn hình */
+.fscroll { flex: 1; overflow: auto; min-height: 0; }
+@media (max-width: 760px) { .fscroll { max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); -webkit-overflow-scrolling: touch; } }
+@media (max-width: 760px) {
+  .dialog .row.bulkrow > label:not(.bulkuse) { width: auto; flex: 1 1 0; }
+  .dialog .row.bulkrow > input:not([type=checkbox]), .dialog .row.bulkrow > select, .dialog .row.bulkrow > textarea { flex: 1 1 100%; width: 100%; }
+}

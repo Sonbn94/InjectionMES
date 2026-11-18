@@ -8,7 +8,24 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (a) – Danh mục: giữ vị trí sau khi sửa / xóa; chọn nhiều dòng để Sửa / Sao chép / Xóa (gói `2026-11-19a_danh_muc_chon_nhieu`, CHỜ anh chạy CAP_NHAT.bat)
+## 2026-11-19 (b) – Sửa thanh cuộn ngang bị tụt xuống cuối trang; rà lỗi giao diện mọi trang (gói `2026-11-19b_sua_thanh_cuon`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn: thanh cuộn ngang của bảng không dính trên trang, phải kéo xuống tận cùng mới thấy; kiểm tra toàn bộ, không để lỗi giao diện kiểu này tồn tại.
+
+**Nguyên nhân + sửa** (chỉ `app.js` / `app.css`):
+- Danh mục (lỗi do gói 19a của em): sau khi tải lại, `body.style.minHeight = ''` xóa luôn `min-height:0` của khung → bảng giãn hết chiều cao, `.page` cuộn, thanh cuộn ngang nằm cuối bảng. Nay trả về `'0'`.
+- Cỡ tablet 761–820 px (menu nằm trên, `.shell` dạng cột): `.main` thiếu `min-height:0` → bị nội dung kéo dài → OEE, Shot khuôn, Thay khuôn, Danh mục, Thay đổi thông số đều tụt thanh cuộn ngang. Thêm `min-height:0` cho `.main` (mọi cỡ màn hình).
+- `.split > .grow` (Thay đổi thông số) và cột phải của Tra cứu thiếu `min-height:0` → thêm.
+- Điện thoại: màn hình FANUC (rộng cố định 980 px) để trong `.fscroll`, giới hạn `max-height: 100dvh - 170px` → cuộn 2 chiều trong khung, thanh cuộn ngang thấy được khi cuộn tới.
+- Hộp "Sửa nhiều dòng" trên điện thoại: ô "Đổi" + tên cột cùng hàng, ô nhập xuống dòng.
+
+**Kiểm tra**: bản sao CSDL thật + MesWeb bản thử cổng 8099; script rà tự động (chỉ ở bản thử) đi qua 25 trang/tab, kiểm: phần tử cuộn ngang mà cao hơn vùng nhìn thấy (không bao giờ thấy thanh cuộn ngang), cả trang / khung trang tràn ngang, nút / ô nhập tràn khỏi màn hình. Kết quả trước sửa: 1024×768 lỗi Danh mục sau khi lưu; tablet 768×1024 lỗi 8 trang/tab; điện thoại lỗi Tra cứu – Giá trị hiện tại. Sau sửa: 1024×768, 1366×650, 1920×1080, 768×1024, 375×812 – 0 lỗi; Danh mục sau khi lưu: bảng cuộn trong khung (463 px), giữ vị trí dọc 1500 / ngang 300; hộp lịch sử Shot khuôn và hộp Sửa nhiều dòng trên điện thoại không tràn. Chưa kiểm tra trên điện thoại thật.
+
+**Quay lại**: chép `Backup\2026-11-19b_sua_thanh_cuon_…\Web\wwwroot` vào `Web\wwwroot\`.
+
+---
+
+## 2026-11-19 (a) – Danh mục: giữ vị trí sau khi sửa / xóa; chọn nhiều dòng để Sửa / Sao chép / Xóa (gói `2026-11-19a_danh_muc_chon_nhieu`, đã cài – lỗi thanh cuộn ngang sửa ở gói 19b)
 
 **Lý do**: anh Sơn: sửa, xóa ở Danh mục thì danh sách tự trôi về đầu, không giữ ở chỗ vừa thao tác; muốn làm kiểu Ecount ERP – ô tích ở đầu dòng, nút sửa / xóa / sao chép nhiều mục cùng lúc.
 
