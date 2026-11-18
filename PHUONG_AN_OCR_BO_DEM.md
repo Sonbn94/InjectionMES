@@ -72,3 +72,6 @@ Nối tiếp `PHUONG_AN_SHOT_KHUON.md` mục 7. Gói shot khuôn (`2026-11-18o_s
 2. Có cho **gửi ảnh vùng số ra ngoài (Claude API)** làm dự phòng không? Nếu có cần khóa API của công ty.
 3. Có bắt **khoanh vùng số** sau khi chụp không, hay để tùy (đề xuất: hiện sẵn, cho bỏ qua)?
 4. Làm ngay bước 1 với ảnh anh gửi, hay đợi dùng gói shot khuôn 2–4 tuần lấy ảnh thật rồi mới làm?
+
+## 10. Anh Sơn đã chốt (18/11/2026)
+- Câu 4: **đợi ảnh thật** từ gói shot khuôn (dùng 2–4 tuần, ≥ 150 ảnh) rồi mới làm bước 1 (đo thử). Câu 1–3 trả lời khi có ảnh.
