@@ -1,4 +1,4 @@
-# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 18/11/2026, sau gói m)
+# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 18/11/2026, sau gói n)
 
 > Quy tắc: cập nhật file này sau mỗi lần sửa phần mềm. Nếu file dài quá ~200 dòng → tạo `TIEP_TUC_2.md`, chép mục "Trạng thái hiện tại" + "Việc còn mở" sang, ở đây chỉ để lại 1 dòng tóm tắt + đường dẫn.
 > Lịch sử chi tiết: `LICH_SU_CAP_NHAT.md` (thư mục này, mục a…z) và `..\LICH_SU_CAP_NHAT.md` (thư mục gốc). Tổng quan dự án: `..\CLAUDE.md`, `README.md`.
@@ -20,19 +20,22 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
-- Commit mới nhất: xem `git log -1` (gói m – làm tròn + tra cứu tiếng Việt + tìm khuôn).
+- Commit mới nhất: xem `git log -1` (gói n – sắp xếp cột, phân quyền & bật/tắt chức năng, bộ lọc tra cứu).
 - Gói đã cài trên server (có DA_CAI): h (collector bù trục vít), g (SQL 14 + web), i (SQL 15 lực đẩy).
-- Gói **chờ cài**: j (SQL 16 T66 – bị 17 thay), k (SQL 17 T66 ×0.0001), l (đơn vị web), m (collector làm tròn + SQL 18 + web).
+- Gói **chờ cài**: j (SQL 16 T66 – bị 17 thay), k (SQL 17 T66 ×0.0001), l (đơn vị web), m (collector làm tròn + SQL 18 + web), n (MesWeb.exe phân quyền + SQL 19 + web).
 - ConfigJson mẫu: 105 tag, `ScrewDiameter`/`PressRefDiameter` (máy .11 = D32 → áp ×1.265625).
 - Quy đổi đã xác nhận: áp kgf/cm² = (raw − 3355392)/2576.61 × (36/D)², làm tròn số nguyên; lực đẩy % = 100 − raw×100/65536 (`UWord`, Round 0); T66 dừng trước phun ×0.0001 s (raw 1000 = 0,1 s); lực kẹp D1218 ×0.1 Ton; D284 lỗi áp phun = áp suất (có bù).
 - Web: trang Tra cứu hiện tên tiếng Việt (`PLABELS` trong app.js – thêm tag mới thì thêm nhãn ở đây), tìm không dấu; trang Thay khuôn có ô Tìm khuôn.
+- Phân quyền: `src\MesWeb\Access.cs` (danh sách chức năng `Pages` + `RouteMap` API → chức năng); cấu hình ở `dbo.WebSetting` dòng `Access`; web `canView/canEdit`, trang Quản trị → Phân quyền & tính năng. Thêm trang mới: thêm vào `PAGES` (app.js) + `Access.Pages` + `RouteMap` nếu có API riêng.
+- Bảng: `grid()` trong app.js tự sắp xếp khi bấm tiêu đề cột (`sort: false` để tắt, `sortBy` để sắp theo giá trị khác).
+- Thử giao diện không cần server: máy chủ giả node (đã dùng 18/11, không lưu trong repo) – phục vụ `src\MesWeb\wwwroot` + trả JSON mẫu cho `/api/*`.
 - App `src\FanucMatcher` (đối chiếu địa chỉ FOCAS, `DiaChi.csv`) – dùng khi thêm địa chỉ mới.
 
 ## 4. Việc còn mở
 - Gia tốc user D296 (mm/s²): hệ số 1 chưa so với màn hình máy.
 - D1155: chưa rõ ý nghĩa – giữ trong FanucMatcher để dò.
 - T66 = 0,1 s: chưa đọc lại trên máy thật sau khi sửa.
-- Sau khi anh chạy CAP_NHAT.bat (j/k/l/m): xem `KetQua\CapNhat_TatCa_ketqua.txt`, kiểm tra web (áp suất số nguyên, lực đẩy %, dừng trước phun 0.10, lực kẹp Ton, tra cứu tiếng Việt, tìm khuôn).
+- Sau khi anh chạy CAP_NHAT.bat (j/k/l/m/n): xem `KetQua\CapNhat_TatCa_ketqua.txt`, kiểm tra web (áp suất số nguyên, lực đẩy %, dừng trước phun 0.10, lực kẹp Ton, tra cứu tiếng Việt + bộ lọc, tìm khuôn, sắp xếp cột, Phân quyền: lưu được và vai trò thấp bị ẩn/chặn đúng).
 - Sumitomo / Niigata (GĐ2): xem `..\CLAUDE.md` mục Việc tiếp theo.
 
 ## 5. Thêm 1 tag mới (quy trình)

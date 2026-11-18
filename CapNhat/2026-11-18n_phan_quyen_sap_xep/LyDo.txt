@@ -1,0 +1,8 @@
+﻿2026-11-18 (aa) – Sắp xếp theo cột ở mọi bảng; Phân quyền & bật/tắt chức năng; bộ lọc Tra cứu thông số; tên tiếng Việt mọi trang
+Lý do: anh Sơn yêu cầu: bảng sắp xếp được theo từng cột; ẩn/hiện chức năng theo quyền, Quản trị có menu phân quyền và bật/tắt chức năng không dùng; Tra cứu có thêm bộ lọc; "Bộ thông số" và các trang còn hiện mã tag -> tiếng Việt.
+- Database\19_PhanQuyen.sql: bảng dbo.WebSetting (lưu cấu hình phân quyền). Chưa có bảng => web vẫn chạy với quyền mặc định.
+- Web\MesWeb.exe: API /api/access (xem / lưu phân quyền); máy chủ chặn API của chức năng đang tắt hoặc vai trò không được phép; Thay đổi thông số tìm theo tên tiếng Việt.
+- Web\wwwroot\app.js, app.css: bấm tiêu đề cột để sắp xếp tăng / giảm; menu Quản trị -> Phân quyền & tính năng; menu và nút nhập/sửa ẩn theo quyền;
+  Tra cứu: lọc theo nhóm, loại, chỉ thông số đã chọn, "Chọn hết (đang lọc)", chọn khoảng thời gian theo lần lắp khuôn, bảng "chỉ dòng có thay đổi", Giá trị hiện tại theo bộ lọc;
+  Bộ thông số tại một thời điểm / lịch sử thay đổi / Điều kiện đúc: tên tiếng Việt, bỏ cột mã tag.
+Mặc định giữ nguyên quyền cũ. Đăng nhập Quản trị -> menu Phân quyền & tính năng để chỉnh.

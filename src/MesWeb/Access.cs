@@ -1,0 +1,218 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using InjectionCollector.Core;
+
+namespace MesWeb
+{
+    /// <summary>
+    /// Phân quyền theo chức năng (trang) + bật/tắt chức năng (18/11/2026).
+    /// Cấu hình lưu ở dbo.WebSetting (Name = 'Access', Value = JSON); chưa có bảng / chưa lưu => quyền mặc định như cũ.
+    /// Server kiểm tra ở mọi API gắn với một chức năng (RouteMap): GET cần quyền Xem, lệnh ghi cần quyền Sửa.
+    /// Quản trị luôn được dùng mọi chức năng đang BẬT; Người dùng / Nhật ký / Phân quyền chỉ Quản trị, không tắt được.
+    /// </summary>
+    internal static class Access
+    {
+        internal class PageDef
+        {
+            public string Id, Title, EditNote;
+            public Role View;
+            public Role? Edit;
+        }
+
+        static PageDef P(string id, string title, Role view, Role? edit, string editNote = null)
+        { return new PageDef { Id = id, Title = title, View = view, Edit = edit, EditNote = editNote }; }
+
+        /// <summary>Các chức năng cấu hình được (thứ tự = menu). Mặc định giống phân quyền cũ.</summary>
+        public static readonly PageDef[] Pages =
+        {
+            P("overview", "Tổng quan xưởng", Role.Viewer, null),
+            P("lookup", "Tra cứu thông số", Role.Viewer, null),
+            P("changes", "Thay đổi thông số", Role.Viewer, null),
+            P("cond", "Điều kiện đúc", Role.Viewer, Role.Engineer, "lưu điều kiện, đặt chuẩn, ghi chú"),
+            P("alarms", "Cảnh báo máy", Role.Viewer, null),
+            P("oee", "OEE theo ca", Role.Viewer, null),
+            P("downtime", "Lý do dừng", Role.Supervisor, Role.Supervisor, "nhập lý do dừng"),
+            P("molds", "Thay khuôn", Role.Supervisor, Role.Supervisor, "ghi lắp / tháo khuôn, xóa"),
+            P("rejects", "Sản phẩm lỗi", Role.Supervisor, Role.Supervisor, "nhập / xóa sản phẩm lỗi"),
+            P("catalog", "Danh mục", Role.Engineer, Role.Engineer, "thêm / sửa / xóa / nhập Excel"),
+            P("install", "Cài app lên điện thoại", Role.Viewer, null),
+        };
+
+        /// <summary>API gắn với chức năng: phương thức ("*" = mọi, "W" = chỉ lệnh ghi), tiền tố đường dẫn, mã chức năng.
+        /// API dùng chung nhiều trang (lookups, overview, params/list, params/changes, molds/mounted, moldchanges GET…) không gắn – giữ quyền gốc.</summary>
+        static readonly string[][] RouteMap =
+        {
+            new[] { "*", "/api/params/series", "lookup" },
+            new[] { "*", "/api/params/at", "changes" },
+            new[] { "*", "/api/cond/", "cond" },
+            new[] { "*", "/api/alarms", "alarms" },
+            new[] { "*", "/api/oee", "oee" },
+            new[] { "*", "/api/downtime", "downtime" },
+            new[] { "W", "/api/moldchanges", "molds" },
+            new[] { "*", "/api/rejects", "rejects" },
+            new[] { "*", "/api/catalog/", "catalog" },
+        };
+
+        internal class Cfg
+        {
+            public bool On = true;
+            public HashSet<Role> View = new HashSet<Role>(), Edit = new HashSet<Role>();
+        }
+
+        static readonly object _lock = new object();
+        static Dictionary<string, Cfg> _cache;
+        static DateTime _loaded;
+
+        static IEnumerable<Role> From(Role min) { return Enum.GetValues(typeof(Role)).Cast<Role>().Where(r => r >= min); }
+
+        static Dictionary<string, Cfg> Defaults()
+        {
+            var d = new Dictionary<string, Cfg>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in Pages)
+            {
+                var c = new Cfg();
+                foreach (var r in From(p.View)) c.View.Add(r);
+                if (p.Edit.HasValue) foreach (var r in From(p.Edit.Value)) c.Edit.Add(r);
+                d[p.Id] = c;
+            }
+            return d;
+        }
+
+        /// <summary>Cấu hình hiện hành (nhớ 15 giây). Lỗi đọc (chưa có bảng) => mặc định.</summary>
+        public static Dictionary<string, Cfg> Current
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    if (_cache != null && (DateTime.Now - _loaded).TotalSeconds < 15) return _cache;
+                    var d = Defaults();
+                    try
+                    {
+                        var v = Sql.Scalar("IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL SELECT Value FROM dbo.WebSetting WHERE Name = N'Access'") as string;
+                        if (!string.IsNullOrEmpty(v)) Merge(d, MiniJson.Parse(v) as Dictionary<string, object>);
+                    }
+                    catch (Exception) { /* chưa cài 19_PhanQuyen.sql – dùng mặc định */ }
+                    _cache = d; _loaded = DateTime.Now;
+                    return d;
+                }
+            }
+        }
+
+        static HashSet<Role> Roles(object o)
+        {
+            var s = new HashSet<Role>();
+            var list = o as List<object>;
+            if (list != null)
+                foreach (var x in list)
+                {
+                    Role r;
+                    if (x is string && Enum.TryParse((string)x, true, out r) && r != Role.Admin) s.Add(r);
+                }
+            s.Add(Role.Admin);
+            return s;
+        }
+
+        /// <summary>Ghép cấu hình đã lưu { "pages": { "lookup": { "on": true, "view": [...], "edit": [...] } } } vào mặc định.</summary>
+        static void Merge(Dictionary<string, Cfg> d, Dictionary<string, object> j)
+        {
+            var pages = j == null ? null : MiniJson.Obj(j, "pages");
+            if (pages == null) return;
+            foreach (var p in Pages)
+            {
+                object o;
+                if (!pages.TryGetValue(p.Id, out o)) continue;
+                var x = o as Dictionary<string, object>;
+                if (x == null) continue;
+                var c = d[p.Id];
+                object on;
+                if (x.TryGetValue("on", out on) && on is bool) c.On = (bool)on;
+                if (x.ContainsKey("view")) c.View = Roles(x["view"]);
+                if (x.ContainsKey("edit")) c.Edit = p.Edit.HasValue ? Roles(x["edit"]) : new HashSet<Role>();
+                foreach (var r in c.Edit) c.View.Add(r);          // được sửa thì phải được xem
+            }
+        }
+
+        /// <summary>Mã chức năng của một API (null = API dùng chung, chỉ kiểm tra quyền gốc).</summary>
+        public static string PageForRoute(string method, string path)
+        {
+            foreach (var m in RouteMap)
+            {
+                if (m[0] == "W" && method == "GET") continue;
+                if (path.StartsWith(m[1], StringComparison.OrdinalIgnoreCase)) return m[2];
+            }
+            return null;
+        }
+
+        public static bool Allowed(string page, string method, Role role)
+        {
+            Cfg c;
+            if (!Current.TryGetValue(page, out c)) return role == Role.Admin;
+            if (!c.On) return false;
+            if (role == Role.Admin) return true;
+            return method == "GET" ? c.View.Contains(role) : c.Edit.Contains(role);
+        }
+
+        static List<string> Names(HashSet<Role> s) { return s.OrderBy(r => r).Select(r => r.ToString()).ToList(); }
+
+        /// <summary>GET /api/access – mọi người đăng nhập (để web ẩn/hiện menu).</summary>
+        public static object Get(Ctx c)
+        {
+            var cur = Current;
+            var list = new List<object>();
+            foreach (var p in Pages)
+            {
+                var x = cur[p.Id];
+                list.Add(Json.Obj("id", p.Id, "title", p.Title, "on", x.On, "view", Names(x.View), "edit", Names(x.Edit),
+                    "hasEdit", p.Edit.HasValue, "editNote", p.EditNote,
+                    "defView", p.View.ToString(), "defEdit", p.Edit.HasValue ? p.Edit.Value.ToString() : null));
+            }
+            return Json.Obj("pages", list);
+        }
+
+        /// <summary>POST /api/access – Quản trị lưu cấu hình. body { pages: [ { id, on, view: [...], edit: [...] } ] } hoặc { reset: true }.</summary>
+        public static object Save(Ctx c)
+        {
+            object reset;
+            string json;
+            if (c.Body.TryGetValue("reset", out reset) && reset is bool && (bool)reset) json = null;
+            else
+            {
+                var arr = c.Body.ContainsKey("pages") ? c.Body["pages"] as List<object> : null;
+                if (arr == null) throw new ApiException(400, "Thiếu danh sách chức năng.");
+                var d = Defaults();
+                var pages = new Dictionary<string, object>();
+                foreach (var o in arr)
+                {
+                    var x = o as Dictionary<string, object>;
+                    if (x == null) continue;
+                    string id = MiniJson.Str(x, "id", "");
+                    var def = Pages.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
+                    if (def == null) continue;
+                    var view = Roles(x.ContainsKey("view") ? x["view"] : null);
+                    var edit = def.Edit.HasValue ? Roles(x.ContainsKey("edit") ? x["edit"] : null) : new HashSet<Role>();
+                    foreach (var r in edit) view.Add(r);
+                    object on;
+                    pages[def.Id] = Json.Obj("on", !(x.TryGetValue("on", out on) && on is bool) || (bool)on, "view", Names(view), "edit", Names(edit));
+                }
+                json = Json.Write(Json.Obj("pages", pages));
+            }
+            try
+            {
+                if (json == null) Sql.Exec("DELETE dbo.WebSetting WHERE Name = N'Access'");
+                else Sql.Exec(
+                    "UPDATE dbo.WebSetting SET Value = @v, UpdatedAt = SYSDATETIME(), UpdatedBy = @u WHERE Name = N'Access'; " +
+                    "IF @@ROWCOUNT = 0 INSERT dbo.WebSetting (Name, Value, UpdatedAt, UpdatedBy) VALUES (N'Access', @v, SYSDATETIME(), @u);",
+                    "@v", json, "@u", c.Session.UserName);
+            }
+            catch (System.Data.SqlClient.SqlException ex)
+            {
+                throw new ApiException(500, "Chưa lưu được – cần chạy Database\\19_PhanQuyen.sql (" + ex.Message + ")");
+            }
+            lock (_lock) _cache = null;
+            Sql.Audit(c.Session.UserName, c.Client, "Phân quyền", json == null ? "Trả về mặc định" : json);
+            return Get(c);
+        }
+    }
+}

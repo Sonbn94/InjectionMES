@@ -67,6 +67,8 @@ namespace MesWeb
             w.Map("GET", "/api/users", Role.Admin, c => Sql.Query(
                 "SELECT UserId, UserName, FullName, Role, Active, MustChangePassword, CreatedAt, LastLogin FROM dbo.AppUser ORDER BY UserName"));
             w.Map("POST", "/api/users", Role.Admin, SaveUser);
+            w.Map("GET", "/api/access", Role.Viewer, Access.Get);          // phân quyền + bật/tắt chức năng
+            w.Map("POST", "/api/access", Role.Admin, Access.Save);
             w.Map("GET", "/api/audit", Role.Admin, c => Sql.Query(
                 "SELECT TOP (5000) Ts, UserName, Computer, Action, Detail FROM dbo.AuditLog WHERE Ts >= @f " +
                 "AND (@q = N'' OR UserName LIKE N'%' + @q + N'%' OR Action LIKE N'%' + @q + N'%' OR Detail LIKE N'%' + @q + N'%') ORDER BY Ts DESC",
@@ -275,8 +277,9 @@ namespace MesWeb
                 "FROM dbo.ParamChange c JOIN dbo.Machine m ON m.MachineId = c.MachineId " +
                 "OUTER APPLY (SELECT TOP (1) mc.MoldId FROM dbo.MoldChange mc WHERE mc.MachineId = c.MachineId AND mc.StartTime <= c.Ts ORDER BY mc.StartTime DESC) cm " +
                 "LEFT JOIN dbo.Mold md ON md.MoldId = cm.MoldId " +
-                "WHERE c.Ts >= @f AND c.Ts < @t AND (@m IS NULL OR c.MachineId = @m) AND (@n = N'' OR c.ParamName LIKE N'%' + @n + N'%') ORDER BY c.Ts DESC",
-                "@f", from, "@t", to, "@m", (object)c.QInt("machine"), "@n", c.Q("q", ""));
+                "WHERE c.Ts >= @f AND c.Ts < @t AND (@m IS NULL OR c.MachineId = @m) AND (@n = N'' OR c.ParamName LIKE N'%' + @n + N'%') " +
+                "AND (@ns = N'' OR c.ParamName IN (SELECT value FROM STRING_SPLIT(@ns, N'|'))) ORDER BY c.Ts DESC",
+                "@f", from, "@t", to, "@m", (object)c.QInt("machine"), "@n", c.Q("q", ""), "@ns", c.Q("names", ""));
         }
 
         /// <summary>Bộ thông số cài đặt của máy tại một thời điểm (dựng lại từ lịch sử thay đổi).</summary>

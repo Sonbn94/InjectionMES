@@ -8,6 +8,21 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-18 (aa) – Sắp xếp theo cột; Phân quyền & bật/tắt chức năng; bộ lọc Tra cứu; tiếng Việt mọi trang (gói `2026-11-18n_phan_quyen_sap_xep`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn: (1) bảng cho sắp xếp theo từng cột; (2) ẩn/hiện chức năng theo quyền, Quản trị có menu phân quyền + bật/tắt chức năng không dùng; (3) Tra cứu thông số thêm bộ lọc; (4) "Bộ thông số" vẫn hiện mã tag – đồng nhất tiếng Việt.
+
+**Thay đổi**
+- `Database/19_PhanQuyen.sql` (mới): bảng `dbo.WebSetting(Name, Value, UpdatedAt, UpdatedBy)` + quyền mes_app. Dòng `Access` = JSON `{pages:{id:{on,view[],edit[]}}}`.
+- `src/MesWeb/Access.cs` (mới): danh sách chức năng + quyền mặc định (= quyền cũ); `RouteMap` gắn API với chức năng (params/series→lookup, params/at→changes, cond/*, alarms, oee, downtime, moldchanges ghi→molds, rejects, catalog/*); `Allowed`: chức năng tắt → chặn mọi người; Quản trị luôn được; GET cần Xem, lệnh ghi cần Sửa. API dùng chung (lookups, overview, params/list, params/changes, molds/mounted, moldchanges GET) giữ quyền gốc. Chưa có bảng → mặc định. Nhớ cấu hình 15 s.
+- `WebServer.cs`: API gắn chức năng kiểm tra theo `Access.Allowed` thay cho MinRole. `Api.cs`: `GET/POST /api/access`; `params/changes` nhận `names` (danh sách mã, `STRING_SPLIT`) để tìm theo tên tiếng Việt.
+- `app.js`/`app.css`: `grid` sắp xếp khi bấm tiêu đề cột (tăng → giảm → bỏ; ô trống cuối; so tiếng Việt có số; nhớ theo bảng trong `SORTS`; `c.sortBy`); `canView/canEdit` từ `/api/access` ẩn menu, thanh nhập liệu và nút Xóa ở Lý do dừng / Thay khuôn / Sản phẩm lỗi / Danh mục / Điều kiện đúc; trang **Phân quyền & tính năng** (Quản trị; bảng Bật / Được xem / Được nhập-sửa theo vai trò, Lưu, Hủy, Trả về mặc định). Tra cứu: lọc nhóm, loại, "chỉ đã chọn", "Chọn hết (đang lọc)", ô "Theo khuôn" (đặt Từ–Đến theo lần lắp khuôn), Bảng dữ liệu "chỉ dòng có thay đổi", Giá trị hiện tại theo bộ lọc; CSS nhóm trong danh sách (trước đây thiếu). Bộ thông số tại 1 thời điểm: Nhóm + tên tiếng Việt; lịch sử thay đổi: bảng đếm tiếng Việt, ô tìm theo tên tiếng Việt; Điều kiện đúc: bỏ cột Mã.
+- Gói j/k/l/m chưa cài: thay app.js + app.css bằng bản này.
+
+**Kiểm tra**: MSBuild MesWeb Release OK; `19_PhanQuyen.sql` chạy 2 lần trên tempdb OK; `node --check`; máy chủ giả (node, dữ liệu mẫu) + trình duyệt: lọc nhóm Giữ áp + Chọn hết + Tải → bảng 3 cột tiếng Việt, áp số nguyên, sắp xếp ▲; Giá trị hiện tại lọc 3/12; lịch sử thay đổi tìm "ap giu"; bộ thông số Nhóm/tên VN; tìm khuôn "m105 it" → 1/300; Phân quyền: tắt OEE + cho Chỉ xem xem Thay khuôn → vai trò Chỉ xem không thấy OEE, Thay khuôn không có thanh nhập/nút Xóa. CHƯA chạy với SQL thật (lưu phân quyền vào WebSetting, kiểm tra chặn API ở server).
+
+---
+
 ## 2026-11-18 (z) – Làm tròn áp suất / % về số nguyên; Tra cứu thông số tiếng Việt; Thay khuôn có ô tìm khuôn (gói `2026-11-18m_lam_tron_tra_cuu`, CHỜ anh chạy CAP_NHAT.bat)
 
 **Lý do**: anh Sơn: (1) áp suất chỉ có số nguyên – làm tròn; (2) giá trị % cũng làm tròn số nguyên; (3) Tra cứu thông số hiện tên tiếng Việt, mã tag ẩn nhưng vẫn tìm được; (4) Thay khuôn phải tìm và chọn khuôn nhanh khi có rất nhiều khuôn.
