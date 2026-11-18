@@ -1,0 +1,6 @@
+﻿2026-11-18 (ad) – Nạp mã tài sản (mã QR) cho mọi khuôn từ số Asset
+Lý do: anh Sơn: mã QR trên khuôn chính là số Asset -> cập nhật tất cả dữ liệu.
+- Database\22_NapMaTaiSan.sql: Mold.AssetCode = số Asset đang ghi trong ô Sản phẩm ("<Khách> | Asset <số>", nạp từ danh sách khuôn).
+  184 khuôn, không trùng, khớp 100 % với Data\LuuTru\DanhSachKhuon_DaNap.csv. Ô Sản phẩm giữ nguyên.
+  Không ghi đè mã đã gán tay; số trùng / đã thuộc khuôn khác thì không gán và in ra để kiểm tra. Chạy lại được.
+Còn 2 khuôn đang dùng chưa có số Asset: F971-REAR MAIN BTM#2, EF-BX620 2ND-POGO LOWER#1 -> quét tem để gán hoặc nhập ở Danh mục -> Khuôn.

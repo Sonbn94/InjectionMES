@@ -8,7 +8,19 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-18 (ac) – Quét QR khuôn / máy đúc; camera có khung ngắm (gói `2026-11-18p_qr_khuon_may`, CHỜ anh chạy CAP_NHAT.bat)
+## 2026-11-18 (ad) – Nạp mã tài sản (mã QR) cho mọi khuôn từ số Asset (gói `2026-11-18q_nap_ma_tai_san`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn: mã QR trên khuôn chính là số Asset → cập nhật tất cả dữ liệu.
+
+**Thay đổi**: `Database/22_NapMaTaiSan.sql` (mới): `Mold.AssetCode` = số Asset đang nằm trong ô Sản phẩm (`<Khách> | Asset <số>`, nạp từ danh sách khuôn – `11_DanhSachKhuon.sql`). Ô Sản phẩm **giữ nguyên**, vì `13_GopKhuon.sql` nhận khuôn trong danh sách nhờ chữ `| Asset` – bỏ đi thì chạy lại 13 sẽ gộp nhầm. Không ghi đè mã đã gán tay; số trùng / số đã thuộc khuôn khác → không gán, in danh sách. Chạy lại được.
+
+**Kiểm tra**: bản sao CSDL thật lúc 21:xx 18/11 (`BACKUP … COPY_ONLY` → `MES_THU`, đã xóa): gán 184 khuôn, lần chạy thứ 2 gán 0; không có số trùng / sai dạng; đối chiếu `Data\LuuTru\DanhSachKhuon_DaNap.csv` theo mã khuôn: 184/184 khớp. Dòng CSV `SM-X236B-BRACKET_MAIN CAM#1/R2567617` không còn trong MES (khuôn #174 bị xóa ở Danh mục 18/11 13:55 bởi admin) → không thêm lại. Còn 2 khuôn đang dùng chưa có số Asset: `F971-REAR MAIN BTM#2` (khuôn nhập tay, danh sách không có #2), `EF-BX620 2ND-POGO LOWER#1` (nhập tay; có thể trùng với `EF-BX620-BRACKET_POGO LOWER 2ND#1` – J16775) → quét tem để gán hoặc nhập ở Danh mục → Khuôn. 7 khuôn cũ đã gộp (ngừng dùng) không cần mã.
+
+**Quay lại**: `UPDATE dbo.Mold SET AssetCode = NULL` (chỉ cột mã tài sản, không đụng gì khác).
+
+---
+
+## 2026-11-18 (ac) – Quét QR khuôn / máy đúc; camera có khung ngắm (gói `2026-11-18p_qr_khuon_may`, đã cài)
 
 **Lý do**: anh Sơn: khuôn có tem QR mã tài sản (VD R2679BD8), máy đúc có tem QR mã máy (A-01…) → quét để chọn / xác nhận khuôn, máy; chụp bộ đếm và quét QR có khung ở giữa cho dễ ngắm. Có khuôn không có tem QR hoặc không có bộ đếm → QR không bắt buộc ở đâu cả, vẫn chọn tay như cũ.
 
