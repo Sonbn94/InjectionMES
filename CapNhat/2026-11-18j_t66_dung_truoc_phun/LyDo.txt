@@ -1,0 +1,5 @@
+﻿2026-11-18 (v) – Sửa hệ số "Dừng trước phun" T66 (InjDelay): ×0.008 -> ×0.001
+Lý do: anh Sơn so màn hình máy .11: T66 lưu ms, raw 1000 = 1.000 s (bản trước hiện 8.00 s – sai). D284 (lỗi áp phun, có bù trục vít) đã đúng.
+- Database\16_T66_DungTruocPhun.sql: tag InjDelay T66 có Scale 0.008 -> 0.001 ở mọi máy FANUC.
+- Web\wwwroot\app.js: ô Dừng trước phun hiện 3 số lẻ (1.000).
+Lưu ý: trang Thay đổi thông số sẽ có 1 lần đổi Dừng trước phun 8 -> 1 do sửa hệ số. Collector tự nạp cấu hình mới trong 60 giây.

@@ -29,7 +29,7 @@ Cấu hình (IP, trục vít, chu kỳ, file địa chỉ) tự lưu ở `FanucM
 
 ## DiaChi.csv mặc định (18/11/2026)
 109 dòng: toàn bộ bản đồ đã xác minh của RoboshotCollector + địa chỉ mới anh Sơn gửi 18/11 (ghi chú "mới 18/11"):
-D130 lỗi áp phun bật/tắt (2/0), D284 lỗi áp phun cài đặt, T66 dừng trước phun (đoán ×0,008 s như T68 – cần xác minh),
+D130 lỗi áp phun bật/tắt (2/0), D284 lỗi áp phun cài đặt, T66 dừng trước phun (ms ×0,001 s – xác minh máy .11: raw 1000 = 1,000 s),
 D1152 / D1154 số bước đóng / mở khuôn (đọc Byte; D1155 = byte cao, đang = 1, chưa rõ), D1184 chế độ pin đẩy, D1188 chế độ bắt đầu đẩy, D1164 vị trí bắt đầu đẩy (mở hết chuyển sang R884 – cùng giá trị),
 D3068 / D3070 lực đẩy MAX % (UWord, máy lưu 100 % − giá trị: % = 100 − raw×100/65536, xác minh máy .11: 10 % = 58982, 11 % = 58326; D3070 đổi cùng D3068), D5500 nhiệt trục vít, D5862 nhiệt đồng bộ, D5518 / D5548 / D5558 / D5568 / D5608 bật/tắt nhiệt VP / N1 / N2 / N3 / phễu (N1–phễu chưa có ánh xạ – điền khi biết).
 

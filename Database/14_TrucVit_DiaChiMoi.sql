@@ -22,7 +22,7 @@ DECLARE @new TABLE (Ord int PRIMARY KEY, Name nvarchar(64) NOT NULL, J nvarchar(
 INSERT @new VALUES
     (1, N'InjPAlarmMode', N'{ "Name": "InjPAlarmMode", "Source": "Pmc", "Area": "D", "Address": 130, "DataType": "Byte", "Kind": "Setpoint" }'),
     (2, N'InjPressAlarm', N'{ "Name": "InjPressAlarm", "Source": "Pmc", "Area": "D", "Address": 284, "DataType": "Long", "Scale": 0.00038810685, "Offset": -1302.25063, "Kind": "Setpoint" }'),
-    (3, N'InjDelay', N'{ "Name": "InjDelay", "Source": "Pmc", "Area": "T", "Address": 66, "DataType": "Word", "Scale": 0.008, "Kind": "Setpoint" }'),
+    (3, N'InjDelay', N'{ "Name": "InjDelay", "Source": "Pmc", "Area": "T", "Address": 66, "DataType": "Word", "Scale": 0.001, "Kind": "Setpoint" }'),
     (4, N'MoldCloseSteps', N'{ "Name": "MoldCloseSteps", "Source": "Pmc", "Area": "D", "Address": 1152, "DataType": "Byte", "Kind": "Setpoint" }'),
     (5, N'MoldOpenSteps', N'{ "Name": "MoldOpenSteps", "Source": "Pmc", "Area": "D", "Address": 1154, "DataType": "Byte", "Kind": "Setpoint" }'),
     (6, N'EjectMode', N'{ "Name": "EjectMode", "Source": "Pmc", "Area": "D", "Address": 1184, "DataType": "Byte", "Kind": "Setpoint" }'),

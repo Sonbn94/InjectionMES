@@ -6,6 +6,22 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-18 (v) – Sửa hệ số "Dừng trước phun" T66 ×0.008 → ×0.001 (gói `2026-11-18j_t66_dung_truoc_phun`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn so màn hình máy .11: T66 lưu **ms** (raw 1000 = 1.000 s); bản trước ra 8,00 s. Anh xác nhận **D284 lỗi áp phun có bù trục vít là đúng** (không sửa).
+
+**Thay đổi**
+- Tag InjDelay T66: `"Scale": 0.001` trong `03_SeedData.sql`, `06_Update_FanucConfig.sql`, `14_TrucVit_DiaChiMoi.sql` (gói g đã cài – giữ nguyên bản trong gói).
+- `Database/16_T66_DungTruocPhun.sql` (mới, trong gói j): tag InjDelay ở T66 có Scale 0.008 → thay bằng định nghĩa đúng; chạy lại không đổi gì.
+- `src/MesWeb/wwwroot/app.js` + `Web/wwwroot/app.js` (bản đang chạy) + gói j: ô Dừng trước phun 3 số lẻ.
+- `src/FanucMatcher/DiaChi.csv`: Hệ số 0.001, 3 số lẻ.
+
+**Kiểm tra**: 16 chạy thử trên tempdb (tag cũ → sửa, tag khác địa chỉ → giữ, chạy lần 2 → 0); driver collector đọc thật máy .11 → InjDelay = 1 (s). `node --check app.js` OK.
+
+**Cách cập nhật** (trên server): `git pull origin master` – nếu báo vướng `LICH_SU_CAP_NHAT.md` thì `git stash push LICH_SU_CAP_NHAT.md` trước (KHÔNG stash cả thư mục). Rồi chạy `CAP_NHAT.bat` (Run as administrator). Trang Thay đổi thông số sẽ có 1 lần Dừng trước phun 8 → 1 do sửa hệ số.
+
+---
+
 ## 2026-11-18 (u) – Sửa công thức Lực đẩy MAX D3068 / D3070 (gói `2026-11-18i_luc_day`, CHỜ anh chạy CAP_NHAT.bat)
 
 **Lý do**: anh Sơn đổi lực đẩy MAX trên máy .11 sang 11 % → FanucMatcher ghi D3068 = D3070: 58982 → 58326, app hiện 89,0 %. Máy lưu **phần còn lại** (100 % − giá trị cài): % = 100 − raw × 100 / 65536 (10 % = 58982, 11 % = 58326). Mục (t) ghi 90 % là sai.
@@ -37,7 +53,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 - Build MSBuild VS (InjectionCollector, FanucMatcher) không lỗi/cảnh báo; `node --check app.js` OK.
 - `14_TrucVit_DiaChiMoi.sql` chạy thử trên **tempdb** của SQL Express máy anh (bảng Machine giả 4 máy, rồi xóa): máy .35 → D36 + 17 tag (105), máy .11 → D32, máy đã có D40 + InjDelay → giữ D40, thêm 16; chạy lần 2 không đổi gì. CHƯA chạy trên DB MES thật.
 - **Đọc thật máy 192.168.10.11 (chỉ đọc, 18/11 chiều)**: driver mới + cấu hình 105 tag + D32 → 105 giá trị trong 14 lần gọi FOCAS (đọc dải ≤200 byte chạy được trên máy thật). Áp giữ 1/2 = 1099,9 (máy 1100), áp trước đùn 100,0, D130 = 2 (bật), D1152 = 5, D1154 Word 261 → Byte 5, D1188 = 6 (mở hết), D1164 = R884 = 380 mm, D3068 = D3070 = 0xE666 → 90,0 %, nhiệt VP/N1/N2/N3/phễu đều = 3, D5500 = 0, D5862 = 1, T66 raw 1000 → 8,00 s.
-- CHƯA so trên màn hình máy: T66 (8,00 s hay 1,000 s?), D1155 = 1 (byte cao D1154, chưa rõ nghĩa), D284 có cần bù trục vít không (đang bù như mọi áp suất: 2553,9; không bù 2017,9).
+- CHƯA so trên màn hình máy (cập nhật: T66 = ms – mục (v); D284 bù trục vít đúng): D1155 = 1 (byte cao D1154, chưa rõ nghĩa), D284 có cần bù trục vít không (đang bù như mọi áp suất: 2553,9; không bù 2017,9).
 
 **Cách cập nhật**: chép 2 gói sang `C:\InjectionMES\CapNhat\`, chuột phải `CAP_NHAT.bat` → Run as administrator **2 lần**: lần 1 cài gói h (exe collector mới – CAP_NHAT lấy gói mới nhất trước), lần 2 cài gói g (SQL + web). Phải theo thứ tự này vì collector cũ không hiểu kiểu `UWord` trong ConfigJson mới (báo cấu hình sai → máy Mất kết nối). Sau lần 2 chờ 1 phút xem `KetQua\CapNhat_ketqua.txt` (bảng KiemTra: máy .11 D32, 105 tag; giá trị tag mới). Lưu ý: trang Thay đổi thông số máy .11 sẽ có 1 lần đổi áp suất 869 → 1100 (do sửa quy đổi).
 

@@ -554,7 +554,7 @@ function fanucScreen(d, onTab) {
     var mid = panel(null, [
       row([lab('TG phun MAX'), box('InjTimeMax', 3), unit('giây'), lab('Lỗi áp phun', 'gap'), raw('InjPAlarmMode', { 0: 'TẮT', 2: 'BẬT' }), box('InjPressAlarm', 0), unit('kgf/cm2')]),
       row([lab('T.độ ép MAX'), box('HoldSpeedMax', 1), unit('mm/s')]),
-      row([lab('Dừng trc phun'), V.InjDelay === undefined ? na('Dừng trước phun') : box('InjDelay', 2), unit('giây')]),
+      row([lab('Dừng trc phun'), V.InjDelay === undefined ? na('Dừng trước phun') : box('InjDelay', 3), unit('giây')]),
       h('div', { class: 'fsep' }),
       row([lab('Đùn tay'), box('ManRecPos', 2), unit('mm')]),
       row([lab('Áp hồi'), box('ManBackPress', 0), unit('kgf/cm2')]),
