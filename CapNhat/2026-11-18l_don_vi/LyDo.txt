@@ -1,0 +1,4 @@
+﻿2026-11-18 (y) – Đơn vị trên web: lực kẹp = Ton, gia tốc user = mm/s²
+Lý do: anh Sơn bổ sung đơn vị còn thiếu/sai. Ô lực kẹp trên màn hình FANUC đang ghi "giây" (sai).
+- Web\wwwroot\app.js: lực kẹp ClampForce đơn vị Ton; gia tốc user InjAccel mm/s²; nhãn bảng thông số.
+Chỉ đổi giao diện – không đổi database, không đổi giá trị.

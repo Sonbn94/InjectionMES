@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-18 (y) – Bổ sung đơn vị: lực kẹp = Ton, gia tốc user = mm/s², bật/tắt đùn 1/0 (gói `2026-11-18l_don_vi`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn trả lời các giá trị chưa có đơn vị: gia tốc user D296 = mm/s²; lực kẹp D1218 = Ton (ô trên màn hình FANUC web đang ghi "giây" – sai); D398 bật/tắt đùn 1 = Bật, 0 = Tắt; số bước / số shot để trống đơn vị; D1155 giữ trong FanucMatcher để dò, chưa đưa vào MES.
+
+**Thay đổi**: `app.js` (src, `Web\`, gói l; app.js trong gói j/k chưa cài cũng thay bằng bản này): lực kẹp `Ton`, gia tốc user `mm/s²`, nhãn bảng thông số. `src/FanucMatcher/DiaChi.csv`: ClampForce Ton, InjAccel mm/s2 (hệ số 1 – chưa so giá trị màn hình), RecOnOff ánh xạ `0=Tắt;1=Bật`. Không đổi database / giá trị.
+
+**Kiểm tra**: `node --check app.js` OK.
+
+---
+
 ## 2026-11-18 (x) – "Dừng trước phun" T66: hệ số đúng ×0.0001 (raw 1000 = 0.1 s) (gói `2026-11-18k_t66_0_1s`, CHỜ anh chạy CAP_NHAT.bat)
 
 **Lý do**: anh Sơn xác nhận trên màn hình máy: T66 raw 1000 = **0.1 s** (đơn vị 0.1 ms). Mục (v) ×0.001 (1 s) là sai. Lúc sửa máy .11 không kết nối được (EW_SOCKET) nên chưa đọc lại.

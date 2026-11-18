@@ -541,7 +541,7 @@ function fanucScreen(d, onTab) {
     g.appendChild(lab('')); cols.forEach(function (k) { g.appendChild(h('span', { class: 'fh', text: k })); }); g.appendChild(lab(''));
     g.appendChild(lab('Tốc độ phun')); cols.forEach(function (k) { g.appendChild(box('InjSpeed' + k, 1)); }); g.appendChild(unit('mm/s'));
     g.appendChild(lab('Điểm đổi phun')); cols.forEach(function (k) { g.appendChild(k > 1 ? box('InjPos' + (k - 1), 2) : lab('')); }); g.appendChild(unit('mm'));
-    var phun = panel([lab('PHUN', 'fname')].concat(steps('InjSteps', 10), [lab('Gia tốc', 'gap'), raw('InjAccelMode'), box('InjAccel', 0, 'sm'),
+    var phun = panel([lab('PHUN', 'fname')].concat(steps('InjSteps', 10), [lab('Gia tốc', 'gap'), raw('InjAccelMode'), box('InjAccel', 0, 'sm'), unit('mm/s²'),
       lab('Áp phun MAX', 'gap'), box('InjPressMax', 0), unit('kgf/cm2')]), [g,
       row([lab('Kiểu chuyển đổi'), raw('SwitchMode', { 0: 'Ch.đổi vị trí' }), box('VPPos', 2), unit('mm')])]);
 
@@ -599,7 +599,7 @@ function fanucScreen(d, onTab) {
     cg.appendChild(lab('T.độ')); cg.appendChild(lab('')); cg.appendChild(na('Tốc độ đóng')); cg.appendChild(lab('')); cg.appendChild(na('Tốc độ bảo vệ')); cg.appendChild(na('Tốc độ chạm K')); cg.appendChild(unit('mm/s'));
     var dong = panel([lab('ĐÓNG', 'fname'), box('MoldCloseSteps', 0, 'sm'), lab('bước')], [cg,
       row([lab('Bảo vệ – thời gian'), box('MoldProtectTime', 2), unit('giây')]),
-      row([lab('TG mở (K)'), box('MoldOpenDelay', 2), unit('giây'), lab('Lực / moment kẹp', 'gap'), box('ClampForce', 1)])]);
+      row([lab('TG mở (K)'), box('MoldOpenDelay', 2), unit('giây'), lab('Lực / moment kẹp', 'gap'), box('ClampForce', 1), unit('Ton')])]);
     var og = h('div', { class: 'fgrid', style: 'grid-template-columns:90px 80px 26px 80px 80px 80px 40px' });
     ['', 'Mở hết', '', '3', '2', '1', ''].forEach(function (t) { og.appendChild(h('span', { class: 'fh', text: t })); });
     og.appendChild(lab('V.trí')); og.appendChild(box('MoldOpenFull', 2)); og.appendChild(lab('')); og.appendChild(box('MoldOpenPos3', 2)); og.appendChild(box('MoldOpenPos2', 2)); og.appendChild(box('MoldOpenPos1', 2)); og.appendChild(unit('mm'));
@@ -845,7 +845,7 @@ var PGROUPS = ['Phun', 'Giữ áp', 'Lấy nhựa / làm nguội', 'Nhiệt đ�
 var PLABELS = (function () {
   var m = {}, i;
   function a(g, n, l) { m[n] = [g, l]; }
-  a(0, 'InjAccel', 'Gia tốc phun'); a(0, 'InjAccelMode', 'Chế độ gia tốc phun'); a(0, 'InjSteps', 'Số bước phun'); a(0, 'SwitchMode', 'Chế độ chuyển V-P');
+  a(0, 'InjAccel', 'Gia tốc phun user (mm/s²)'); a(0, 'InjAccelMode', 'Chế độ gia tốc phun'); a(0, 'InjSteps', 'Số bước phun'); a(0, 'SwitchMode', 'Chế độ chuyển V-P');
   for (i = 1; i <= 10; i++) a(0, 'InjSpeed' + i, 'Tốc độ phun ' + i);
   for (i = 1; i <= 9; i++) a(0, 'InjPos' + i, 'Vị trí đổi tốc độ phun ' + i);
   a(0, 'VPPos', 'Vị trí chuyển V-P'); a(0, 'InjPressMax', 'Áp phun tối đa'); a(0, 'InjTimeMax', 'Thời gian phun tối đa'); a(0, 'HoldSpeedMax', 'Tốc độ giữ áp tối đa');
@@ -857,7 +857,7 @@ var PLABELS = (function () {
   a(2, 'RecSwitchPos', 'Vị trí chuyển lấy nhựa'); a(2, 'RecStroke', 'Hành trình lấy nhựa'); a(2, 'Decompress', 'Hút lui'); a(2, 'DecompSpeed', 'Tốc độ hút lui');
   a(2, 'ManRecPos', 'Vị trí lấy nhựa (tay)'); a(2, 'ManBackPress', 'Áp lưng (tay)'); a(2, 'ManScrewRpm', 'Tốc độ trục vít (tay)'); a(2, 'CoolTime', 'Thời gian làm nguội');
   a(3, 'TempNozzle', 'Nhiệt độ vòi phun'); a(3, 'TempN1', 'Nhiệt độ xi lanh N1'); a(3, 'TempN2', 'Nhiệt độ xi lanh N2'); a(3, 'TempN3', 'Nhiệt độ xi lanh N3'); a(3, 'TempHopper', 'Nhiệt độ họng liệu');
-  a(4, 'ClampForce', 'Lực kẹp'); a(4, 'MoldOpenDelay', 'Trễ mở khuôn'); a(4, 'MoldProtectTime', 'Thời gian bảo vệ khuôn'); a(4, 'MoldClosePos1', 'Vị trí đóng khuôn 1');
+  a(4, 'ClampForce', 'Lực kẹp (Ton)'); a(4, 'MoldOpenDelay', 'Trễ mở khuôn'); a(4, 'MoldProtectTime', 'Thời gian bảo vệ khuôn'); a(4, 'MoldClosePos1', 'Vị trí đóng khuôn 1');
   a(4, 'MoldProtectPos', 'Vị trí bảo vệ khuôn'); a(4, 'MoldTouchPos', 'Vị trí chạm khuôn'); a(4, 'MoldOpenPos1', 'Vị trí mở khuôn 1'); a(4, 'MoldOpenPos2', 'Vị trí mở khuôn 2');
   a(4, 'MoldOpenPos3', 'Vị trí mở khuôn 3'); a(4, 'MoldOpenFull', 'Vị trí mở hết');
   a(5, 'EjectFwdTime', 'Đẩy – đợi tiến'); a(5, 'EjectDelay', 'Đẩy – trễ'); a(5, 'EjectRetWait', 'Đẩy – đợi lùi');
