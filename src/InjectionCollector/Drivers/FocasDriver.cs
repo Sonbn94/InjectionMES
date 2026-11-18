@@ -7,7 +7,8 @@ namespace InjectionCollector.Drivers
 {
     public enum FocasSource { Pmc, Macro, Param }
     /// <summary>MsSec: 2 Word liền nhau – Word thấp = ms, Word cao = giây (timer ROBOSHOT, vd làm nguội T264) => giây + ms/1000.</summary>
-    public enum FocasDataType { Byte, Word, Long, Float, Double, MsSec }
+    /// <summary>UWord: Word không dấu 0..65535 (vd lực đẩy MAX D3068 = 0xE666 = 90 % với Scale 100/65536).</summary>
+    public enum FocasDataType { Byte, Word, Long, Float, Double, MsSec, UWord }
 
     /// <summary>Một giá trị cần đọc (tag riêng lẻ hoặc một phần tử của Blocks).</summary>
     public class FocasItem
@@ -21,6 +22,8 @@ namespace InjectionCollector.Drivers
         public int Bit = -1;
         public FocasDataType DataType = FocasDataType.Word;
         public double Scale = 1, Offset = 0;
+        /// <summary>Hệ số nhân thêm sau Scale/Offset – tag áp suất = (PressRefDiameter / ScrewDiameter)², còn lại 1.</summary>
+        public double Factor = 1;
         /// <summary>true = đọc mỗi chu kỳ (bộ đếm shot, tín hiệu trạng thái, thông số Process); false = đọc thưa (Setpoint, Monitor).</summary>
         public bool Fast;
 
@@ -32,7 +35,7 @@ namespace InjectionCollector.Drivers
                 switch (DataType)
                 {
                     case FocasDataType.Byte: return 1;
-                    case FocasDataType.Word: return 2;
+                    case FocasDataType.Word: case FocasDataType.UWord: return 2;
                     case FocasDataType.Double: return 8;
                     default: return 4;      // Long, Float, MsSec
                 }
@@ -48,6 +51,7 @@ namespace InjectionCollector.Drivers
             {
                 case FocasDataType.Byte: raw = buf[o]; break;
                 case FocasDataType.Word: raw = BitConverter.ToInt16(buf, o); break;
+                case FocasDataType.UWord: raw = BitConverter.ToUInt16(buf, o); break;
                 case FocasDataType.Long: raw = BitConverter.ToInt32(buf, o); break;
                 case FocasDataType.Float: raw = BitConverter.ToSingle(buf, o); break;
                 case FocasDataType.MsSec: raw = BitConverter.ToUInt16(buf, o + 2) + BitConverter.ToUInt16(buf, o) / 1000.0; break;
@@ -58,7 +62,7 @@ namespace InjectionCollector.Drivers
 
         public double Apply(double raw)
         {
-            return (Scale == 1 && Offset == 0) ? raw : Math.Round(raw * Scale + Offset, 6);
+            return (Scale == 1 && Offset == 0 && Factor == 1) ? raw : Math.Round((raw * Scale + Offset) * Factor, 6);
         }
     }
 
@@ -86,6 +90,10 @@ namespace InjectionCollector.Drivers
     ///            {"Name":"Auto","Source":"Pmc","Area":"F","Address":0,"Bit":7,"DataType":"Byte"},
     ///            {"Name":"InjSpeed1","Source":"Pmc","Area":"D","Address":132,"DataType":"Long","Scale":0.0166666667,"Kind":"Setpoint"} ],
     ///   "Blocks":[ {"Prefix":"D","Area":"D","Start":1000,"Count":50,"DataType":"Long","Kind":"Setpoint"} ] }
+    ///
+    /// Bù áp suất theo đường kính trục vít (18/11/2026): mã áp suất trong PMC tỉ lệ với LỰC trục phun, hệ số 2576.61
+    /// hiệu chuẩn trên trục vít D36. "ScrewDiameter": 32 (máy 192.168.10.11) => mọi tag áp suất × (36/32)² = 1.2656.
+    /// Tag áp suất = có "Press": true, hoặc (không ghi "Press") Offset là mã áp suất -1302.25 hoặc "Unit" chứa "kgf".
     /// </summary>
     public class FocasDriver : IMachineDriver
     {
@@ -111,6 +119,11 @@ namespace InjectionCollector.Drivers
         public int LastCallCount { get; private set; }
         public int FastRangeCount { get { return _fast.Count; } }
         public int SlowRangeCount { get { return _slow.Count; } }
+        /// <summary>Đường kính trục vít khai báo (0 = không bù), đường kính chuẩn, hệ số áp suất và số tag được bù.</summary>
+        public double ScrewDiameter { get; private set; }
+        public double PressRefDiameter { get; private set; }
+        public double PressFactor { get; private set; }
+        public int PressTagCount { get; private set; }
 
         public FocasDriver(string ip, string configJson)
         {
@@ -125,6 +138,9 @@ namespace InjectionCollector.Drivers
             _cycleTag = MiniJson.Str(cfg, "CycleTimeTag", "");
             _autoTag = MiniJson.Str(cfg, "AutoModeTag", "");
             _alarmTag = MiniJson.Str(cfg, "AlarmTag", "");
+            ScrewDiameter = MiniJson.Num(cfg, "ScrewDiameter", 0);
+            PressRefDiameter = MiniJson.Num(cfg, "PressRefDiameter", 36);
+            PressFactor = ScrewDiameter > 0 && PressRefDiameter > 0 ? Math.Pow(PressRefDiameter / ScrewDiameter, 2) : 1;
             var signal = new HashSet<string>(new[] { _shotTag, _cycleTag, _autoTag, _alarmTag }, StringComparer.OrdinalIgnoreCase);
 
             var pmc = new List<FocasItem>();
@@ -144,7 +160,7 @@ namespace InjectionCollector.Drivers
                 {
                     var t = o as Dictionary<string, object>;
                     if (t == null) continue;
-                    add(new FocasItem
+                    var item = new FocasItem
                     {
                         Name = MiniJson.Str(t, "Name", "Tag" + pmc.Count),
                         Source = MiniJson.Enum(t, "Source", FocasSource.Pmc),
@@ -155,7 +171,9 @@ namespace InjectionCollector.Drivers
                         DataType = MiniJson.Enum(t, "DataType", FocasDataType.Word),
                         Scale = MiniJson.Num(t, "Scale", 1),
                         Offset = MiniJson.Num(t, "Offset", 0),
-                    }, MiniJson.Str(t, "Kind", "Process"));
+                    };
+                    if (IsPressTag(t, item)) { item.Factor = PressFactor; PressTagCount++; }
+                    add(item, MiniJson.Str(t, "Kind", "Process"));
                 }
 
             var blocks = MiniJson.Arr(cfg, "Blocks");
@@ -176,6 +194,15 @@ namespace InjectionCollector.Drivers
 
             _fast = BuildPlan(pmc.Where(i => i.Fast));
             _slow = BuildPlan(pmc.Where(i => !i.Fast));
+        }
+
+        /// <summary>"Press": true/false nếu có; không thì tag áp suất = Offset mã áp suất ROBOSHOT (-1302.25) hoặc Unit chứa "kgf".</summary>
+        static bool IsPressTag(Dictionary<string, object> t, FocasItem it)
+        {
+            object v;
+            if (t.TryGetValue("Press", out v) && v is bool) return (bool)v;
+            if (it.Bit < 0 && Math.Abs(it.Offset + 1302.25063) < 0.01) return true;
+            return MiniJson.Str(t, "Unit", "").IndexOf("kgf", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         /// <summary>Gộp các giá trị cùng vùng, gần nhau thành ít dải đọc nhất.</summary>

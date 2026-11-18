@@ -1,0 +1,4 @@
+﻿2026-11-18 (t) BƯỚC 1/2 – InjectionCollector mới: bù áp suất theo đường kính trục vít + kiểu UWord
+Cài gói này TRƯỚC (CAP_NHAT.bat lấy gói mới nhất = gói này), rồi chạy CAP_NHAT.bat LẦN 2 để cài gói 2026-11-18g_truc_vit_buoc2_db_web.
+- Collector\InjectionCollector.exe: đọc "ScrewDiameter"/"PressRefDiameter" trong ConfigJson, nhân mọi tag áp suất với (36/D)^2; kiểu dữ liệu UWord (Word không dấu); log "trục vít D.. => .. tag áp suất x.." khi khởi động máy.
+- Chạy được với ConfigJson hiện tại (chưa có ScrewDiameter => không bù, giống bản cũ). Phải cài trước bước 2 vì bản cũ không hiểu "UWord" (sẽ báo cấu hình sai).

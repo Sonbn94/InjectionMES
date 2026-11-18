@@ -111,6 +111,10 @@ namespace InjectionCollector
                 SetStatus(MachineStatus.Offline, null, "Cấu hình sai: " + ex.Message);
                 return;
             }
+            var fd = _driver as FocasDriver;
+            if (fd != null)
+                Log.Info(Info.Code + ": trục vít " + (fd.ScrewDiameter > 0 ? "D" + fd.ScrewDiameter : "chưa khai báo (không bù)")
+                    + (fd.PressFactor != 1 ? " (chuẩn D" + fd.PressRefDiameter + ") => " + fd.PressTagCount + " tag áp suất x" + fd.PressFactor.ToString("0.0000") : ""));
 
             int failCount = 0;
             while (!_stop)

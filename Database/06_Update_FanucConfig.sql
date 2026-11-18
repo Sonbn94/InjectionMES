@@ -7,6 +7,8 @@ SET NOCOUNT ON;
 DECLARE @cfg nvarchar(max) = N'{
   "Port": 8193,
   "TimeoutSec": 5,
+  "ScrewDiameter": 36,
+  "PressRefDiameter": 36,
   "UseCncStatus": true,
   "ShotCounterTag": "ShotCount",
   "CycleTimeTag": "",
@@ -102,7 +104,24 @@ DECLARE @cfg nvarchar(max) = N'{
     { "Name": "MoldOpenPos1", "Source": "Pmc", "Area": "R", "Address": 872, "DataType": "Long", "Scale": 0.001, "Kind": "Setpoint" },
     { "Name": "MoldOpenPos2", "Source": "Pmc", "Area": "R", "Address": 876, "DataType": "Long", "Scale": 0.001, "Kind": "Setpoint" },
     { "Name": "MoldOpenPos3", "Source": "Pmc", "Area": "R", "Address": 880, "DataType": "Long", "Scale": 0.001, "Kind": "Setpoint" },
-    { "Name": "MoldOpenFull", "Source": "Pmc", "Area": "D", "Address": 1164, "DataType": "Long", "Scale": 0.001, "Kind": "Setpoint" }
+    { "Name": "MoldOpenFull", "Source": "Pmc", "Area": "R", "Address": 884, "DataType": "Long", "Scale": 0.001, "Kind": "Setpoint" },
+    { "Name": "InjPAlarmMode", "Source": "Pmc", "Area": "D", "Address": 130, "DataType": "Byte", "Kind": "Setpoint" },
+    { "Name": "InjPressAlarm", "Source": "Pmc", "Area": "D", "Address": 284, "DataType": "Long", "Scale": 0.00038810685, "Offset": -1302.25063, "Kind": "Setpoint" },
+    { "Name": "InjDelay", "Source": "Pmc", "Area": "T", "Address": 66, "DataType": "Word", "Scale": 0.008, "Kind": "Setpoint" },
+    { "Name": "MoldCloseSteps", "Source": "Pmc", "Area": "D", "Address": 1152, "DataType": "Byte", "Kind": "Setpoint" },
+    { "Name": "MoldOpenSteps", "Source": "Pmc", "Area": "D", "Address": 1154, "DataType": "Byte", "Kind": "Setpoint" },
+    { "Name": "EjectMode", "Source": "Pmc", "Area": "D", "Address": 1184, "DataType": "Byte", "Kind": "Setpoint" },
+    { "Name": "EjectStartMode", "Source": "Pmc", "Area": "D", "Address": 1188, "DataType": "Byte", "Kind": "Setpoint" },
+    { "Name": "EjectStartPos", "Source": "Pmc", "Area": "D", "Address": 1164, "DataType": "Long", "Scale": 0.001, "Kind": "Setpoint" },
+    { "Name": "EjectForceMax", "Source": "Pmc", "Area": "D", "Address": 3068, "DataType": "UWord", "Scale": 0.00152587890625, "Kind": "Setpoint" },
+    { "Name": "EjectForceMax2", "Source": "Pmc", "Area": "D", "Address": 3070, "DataType": "UWord", "Scale": 0.00152587890625, "Kind": "Setpoint" },
+    { "Name": "HeatScrewOn", "Source": "Pmc", "Area": "D", "Address": 5500, "DataType": "Word", "Kind": "Setpoint" },
+    { "Name": "HeatSyncMode", "Source": "Pmc", "Area": "D", "Address": 5862, "DataType": "Word", "Kind": "Setpoint" },
+    { "Name": "HeatNozzleOn", "Source": "Pmc", "Area": "D", "Address": 5518, "DataType": "Word", "Kind": "Setpoint" },
+    { "Name": "HeatN1On", "Source": "Pmc", "Area": "D", "Address": 5548, "DataType": "Word", "Kind": "Setpoint" },
+    { "Name": "HeatN2On", "Source": "Pmc", "Area": "D", "Address": 5558, "DataType": "Word", "Kind": "Setpoint" },
+    { "Name": "HeatN3On", "Source": "Pmc", "Area": "D", "Address": 5568, "DataType": "Word", "Kind": "Setpoint" },
+    { "Name": "HeatHopperOn", "Source": "Pmc", "Area": "D", "Address": 5608, "DataType": "Word", "Kind": "Setpoint" }
   ],
   "Blocks": []
 }';

@@ -6,6 +6,30 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-18 (t) – Bù áp suất theo đường kính trục vít + 17 địa chỉ PMC mới + app FanucMatcher (2 gói: `2026-11-18h_truc_vit_buoc1_collector` rồi `2026-11-18g_truc_vit_buoc2_db_web`, CHỜ anh chạy CAP_NHAT.bat 2 lần)
+
+**Lý do**: máy 192.168.10.11 (S-2000i 250B) trục vít **D32**, các máy khác D36 ⇒ áp suất đọc thấp hơn máy 0,790 = (32/36)² (áp giữ 869 / máy 1100). Phần bù làm sáng 18/11 nằm ở bản cũ, bản InjectionMES trên server (thư mục này) chưa có. Anh Sơn gửi thêm địa chỉ mới và yêu cầu app đối chiếu dữ liệu kiểu màn hình FANUC, chỉ FOCAS2, không database.
+
+**Thay đổi**
+- `src/InjectionCollector/Drivers/FocasDriver.cs`: `ScrewDiameter` / `PressRefDiameter` trong ConfigJson, `FocasItem.Factor` = (36/D)² cho tag áp suất (`"Press": true`, hoặc Offset -1302.25063, hoặc Unit chứa kgf); kiểu dữ liệu mới `UWord` (Word không dấu). `MachineRunner.cs`: log đường kính + hệ số khi khởi động máy.
+- `Database/03_SeedData.sql`, `06_Update_FanucConfig.sql`: mẫu cấu hình 105 tag, `ScrewDiameter` 36; `MoldOpenFull` D1164 → R884 (cùng giá trị).
+- `Database/14_TrucVit_DiaChiMoi.sql` (mới, thêm vào `install_database.bat`): mọi máy Focas – ScrewDiameter 36 nếu chưa có, máy IP .11 (192.168.10.11 / 192.168.1.11) = 32 (bảng `@ds`), PressRefDiameter 36, MoldOpenFull → R884, thêm 17 tag nếu chưa có tên; in bảng máy / D / số tag.
+- Tag mới (Kind Setpoint): InjPAlarmMode D130 Byte (2 bật/0 tắt), InjPressAlarm D284 (áp), InjDelay T66 ×0.008, MoldCloseSteps D1152 Byte, MoldOpenSteps D1154 Byte, EjectMode D1184 Byte, EjectStartMode D1188 Byte, EjectStartPos D1164 ×0.001, EjectForceMax D3068 / EjectForceMax2 D3070 UWord ×100/65536 (%), HeatScrewOn D5500, HeatSyncMode D5862, HeatNozzleOn D5518, HeatN1On D5548, HeatN2On D5558, HeatN3On D5568, HeatHopperOn D5608.
+- `src/MesWeb/wwwroot/app.js`: màn hình FANUC hiện lỗi áp phun, dừng trước phun, số bước đóng/mở, chế độ/vị trí bắt đầu/lực đẩy pin, bật/tắt nhiệt từng vùng + nhiệt trục vít/đồng bộ; nhãn tiếng Việt cho bảng thông số.
+- **App mới `src/FanucMatcher/`** (WinForms .NET 4.7 x86, FOCAS chỉ đọc, không DB, không nằm trong InjectionMES.sln – build riêng bằng `build.bat`): màn hình kiểu FANUC theo nhóm, bảng địa chỉ sửa được lưu `DiaChi.csv` (108 dòng mặc định), cột Giá trị máy để so ✓/✗, hiện B/W/L/hex cùng địa chỉ, ô trục vít D, log `Log\ThayDoi_*.csv`, `TheoShot_*.csv`, `SoKhop_*.csv`.
+
+**Kiểm tra**
+- Build MSBuild VS (InjectionCollector, FanucMatcher) không lỗi/cảnh báo; `node --check app.js` OK.
+- `14_TrucVit_DiaChiMoi.sql` chạy thử trên **tempdb** của SQL Express máy anh (bảng Machine giả 4 máy, rồi xóa): máy .35 → D36 + 17 tag (105), máy .11 → D32, máy đã có D40 + InjDelay → giữ D40, thêm 16; chạy lần 2 không đổi gì. CHƯA chạy trên DB MES thật.
+- **Đọc thật máy 192.168.10.11 (chỉ đọc, 18/11 chiều)**: driver mới + cấu hình 105 tag + D32 → 105 giá trị trong 14 lần gọi FOCAS (đọc dải ≤200 byte chạy được trên máy thật). Áp giữ 1/2 = 1099,9 (máy 1100), áp trước đùn 100,0, D130 = 2 (bật), D1152 = 5, D1154 Word 261 → Byte 5, D1188 = 6 (mở hết), D1164 = R884 = 380 mm, D3068 = D3070 = 0xE666 → 90,0 %, nhiệt VP/N1/N2/N3/phễu đều = 3, D5500 = 0, D5862 = 1, T66 raw 1000 → 8,00 s.
+- CHƯA so trên màn hình máy: T66 (8,00 s hay 1,000 s?), lực đẩy 90 %, D1155 = 1 (byte cao D1154, chưa rõ nghĩa), D284 có cần bù trục vít không (đang bù như mọi áp suất: 2553,9; không bù 2017,9).
+
+**Cách cập nhật**: chép 2 gói sang `C:\InjectionMES\CapNhat\`, chuột phải `CAP_NHAT.bat` → Run as administrator **2 lần**: lần 1 cài gói h (exe collector mới – CAP_NHAT lấy gói mới nhất trước), lần 2 cài gói g (SQL + web). Phải theo thứ tự này vì collector cũ không hiểu kiểu `UWord` trong ConfigJson mới (báo cấu hình sai → máy Mất kết nối). Sau lần 2 chờ 1 phút xem `KetQua\CapNhat_ketqua.txt` (bảng KiemTra: máy .11 D32, 105 tag; giá trị tag mới). Lưu ý: trang Thay đổi thông số máy .11 sẽ có 1 lần đổi áp suất 869 → 1100 (do sửa quy đổi).
+
+**Quay lại**: bản cũ InjectionCollector.exe / app.js trong `Backup\<tên gói>_<giờ>\`. Nếu trả exe cũ SAU khi đã chạy bước 2 thì phải xóa 2 tag EjectForceMax / EjectForceMax2 (kiểu `UWord`) khỏi ConfigJson, nếu không collector cũ báo cấu hình sai. Exe mới chạy được với ConfigJson cũ.
+
+---
+
 ## 2026-11-18 (s) – Dọn dẹp C:\InjectionMES bản 2 (CHỜ anh chạy DON_DEP.bat)
 
 **Lý do**: anh Sơn yêu cầu làm sạch, dọn dẹp lại thư mục server. Sau đợt dọn 17/11 (mục 2026-11-17 e) đã có thêm 7 gói cập nhật, 6 bản sao lưu, 3 file `MesWeb.exe.config.bak_*`, ~20 file kết quả công cụ bảo mật/tối ưu, file của gói hoãn; `bin\Release\Web\MesWeb.exe.config` còn bản cũ (chưa có HTTPS/cổng 80) → `install_service.bat` sẽ cài lại cấu hình cũ.

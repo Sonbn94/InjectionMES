@@ -552,9 +552,9 @@ function fanucScreen(d, onTab) {
     var ep = panel([lab('ÉP', 'fname')].concat(steps('HoldSteps', 6)), [hg], 'half');
 
     var mid = panel(null, [
-      row([lab('TG phun MAX'), box('InjTimeMax', 3), unit('giây'), lab('Lỗi áp phun', 'gap'), na('Lỗi áp phun')]),
+      row([lab('TG phun MAX'), box('InjTimeMax', 3), unit('giây'), lab('Lỗi áp phun', 'gap'), raw('InjPAlarmMode', { 0: 'TẮT', 2: 'BẬT' }), box('InjPressAlarm', 0), unit('kgf/cm2')]),
       row([lab('T.độ ép MAX'), box('HoldSpeedMax', 1), unit('mm/s')]),
-      row([lab('Dừng trc phun'), na('Dừng trước phun'), unit('giây')]),
+      row([lab('Dừng trc phun'), V.InjDelay === undefined ? na('Dừng trước phun') : box('InjDelay', 2), unit('giây')]),
       h('div', { class: 'fsep' }),
       row([lab('Đùn tay'), box('ManRecPos', 2), unit('mm')]),
       row([lab('Áp hồi'), box('ManBackPress', 0), unit('kgf/cm2')]),
@@ -584,8 +584,11 @@ function fanucScreen(d, onTab) {
     g.appendChild(lab('H.tại')); Z.forEach(function (z) { g.appendChild(na('Nhiệt độ thực ' + z[0])); }); g.appendChild(unit('°C'));
     g.appendChild(lab('Cài đặt')); Z.forEach(function (z) { g.appendChild(box(z[1], 1)); }); g.appendChild(unit('°C'));
     g.appendChild(lab('Gi.hạn')); Z.forEach(function (z) { g.appendChild(na('Giới hạn ' + z[0])); }); g.appendChild(unit('°C'));
+    var OF = { 2: 'TẮT', 3: 'BẬT' }, ON = { VP: ['HeatNozzleOn', OF], N1: ['HeatN1On', OF], N2: ['HeatN2On', OF], N3: ['HeatN3On', OF], KD: ['HeatHopperOn', OF] };
+    g.appendChild(lab('Bật/tắt')); Z.forEach(function (z) { g.appendChild(raw(ON[z[0]][0], ON[z[0]][1])); }); g.appendChild(lab(''));
     var barrel = h('div', { class: 'fbarrel' }, Z.map(function (z) { return h('div', { class: 'z' + (z[0] === 'KD' ? ' kd' : '') }, [h('b', { text: z[0] }), h('span', { text: V[z[1]] === undefined ? '—' : f(V[z[1]], 1) + '°' })]); }));
-    return [panel([lab('NHIỆT ĐỘ – Vòi / nòng', 'fname')], [barrel, g])];
+    return [panel([lab('NHIỆT ĐỘ – Vòi / nòng', 'fname'), lab('Nhiệt trục vít', 'gap'), raw('HeatScrewOn', { 0: 'TẮT', 1: 'BẬT' }),
+      lab('Đồng bộ', 'gap'), raw('HeatSyncMode', { 0: 'TẮT', 1: 'BẬT', 11: 'Tăng điện thấp 70%', 21: 'Tăng điện thấp 50%' })], [barrel, g])];
   }
 
   // ---------------- trang KHUÔN / PIN ĐẨY
@@ -594,20 +597,23 @@ function fanucScreen(d, onTab) {
     ['', 'Mở hết', '1', '', 'Bảo vệ', 'Chạm K', ''].forEach(function (t) { cg.appendChild(h('span', { class: 'fh', text: t })); });
     cg.appendChild(lab('V.trí')); cg.appendChild(box('MoldOpenFull', 2)); cg.appendChild(box('MoldClosePos1', 2)); cg.appendChild(lab('')); cg.appendChild(box('MoldProtectPos', 2)); cg.appendChild(box('MoldTouchPos', 2)); cg.appendChild(unit('mm'));
     cg.appendChild(lab('T.độ')); cg.appendChild(lab('')); cg.appendChild(na('Tốc độ đóng')); cg.appendChild(lab('')); cg.appendChild(na('Tốc độ bảo vệ')); cg.appendChild(na('Tốc độ chạm K')); cg.appendChild(unit('mm/s'));
-    var dong = panel([lab('ĐÓNG', 'fname')], [cg,
+    var dong = panel([lab('ĐÓNG', 'fname'), box('MoldCloseSteps', 0, 'sm'), lab('bước')], [cg,
       row([lab('Bảo vệ – thời gian'), box('MoldProtectTime', 2), unit('giây')]),
       row([lab('TG mở (K)'), box('MoldOpenDelay', 2), unit('giây'), lab('Lực / moment kẹp', 'gap'), box('ClampForce', 1)])]);
     var og = h('div', { class: 'fgrid', style: 'grid-template-columns:90px 80px 26px 80px 80px 80px 40px' });
     ['', 'Mở hết', '', '3', '2', '1', ''].forEach(function (t) { og.appendChild(h('span', { class: 'fh', text: t })); });
     og.appendChild(lab('V.trí')); og.appendChild(box('MoldOpenFull', 2)); og.appendChild(lab('')); og.appendChild(box('MoldOpenPos3', 2)); og.appendChild(box('MoldOpenPos2', 2)); og.appendChild(box('MoldOpenPos1', 2)); og.appendChild(unit('mm'));
     og.appendChild(lab('T.độ')); og.appendChild(na('Tốc độ mở hết')); og.appendChild(lab('')); og.appendChild(na('Tốc độ mở 3')); og.appendChild(na('Tốc độ mở 2')); og.appendChild(na('Tốc độ mở 1')); og.appendChild(unit('mm/s'));
-    var mo = panel([lab('MỞ', 'fname')], [og]);
+    var mo = panel([lab('MỞ', 'fname'), box('MoldOpenSteps', 0, 'sm'), lab('bước')], [og]);
     var pg = h('div', { class: 'fgrid', style: 'grid-template-columns:70px 90px 40px 70px 90px 40px' });
     ['', 'Lùi lại', '', '', 'Tiến', ''].forEach(function (t) { pg.appendChild(h('span', { class: 'fh', text: t })); });
     pg.appendChild(lab('V.trí')); pg.appendChild(na('Vị trí lùi pin')); pg.appendChild(unit('mm')); pg.appendChild(lab('V.trí')); pg.appendChild(na('Vị trí tiến pin')); pg.appendChild(unit('mm'));
     pg.appendChild(lab('T.độ')); pg.appendChild(na('Tốc độ lùi pin')); pg.appendChild(unit('mm/s')); pg.appendChild(lab('T.độ')); pg.appendChild(na('Tốc độ tiến pin')); pg.appendChild(unit('mm/s'));
     pg.appendChild(lab('Đợi')); pg.appendChild(box('EjectRetWait', 2)); pg.appendChild(unit('giây')); pg.appendChild(lab('Đợi')); pg.appendChild(box('EjectFwdTime', 2)); pg.appendChild(unit('giây'));
-    var pin = panel([lab('PIN ĐẨY', 'fname'), lab('Độ trễ', 'gap'), box('EjectDelay', 2), unit('giây')], [pg]);
+    var pin = panel([lab('PIN ĐẨY', 'fname'), raw('EjectMode', { 0: 'TẮT', 1: '1 bước', 2: '2 bước A', 3: '2 bước B', 4: '2 bước C', 98: '2 bước D' }),
+      lab('Độ trễ', 'gap'), box('EjectDelay', 2), unit('giây')], [pg,
+      row([lab('Bắt đầu đẩy'), raw('EjectStartMode', { 6: 'Mở hết', 4: 'Cài đặt' }), box('EjectStartPos', 2), unit('mm'),
+        lab('Lực đẩy MAX', 'gap'), box('EjectForceMax', 1), unit('%'), box('EjectForceMax2', 1, 'sm'), unit('%')])]);
     return [dong, mo, pin];
   }
 
@@ -855,6 +861,13 @@ var PLABELS = (function () {
   a(4, 'MoldProtectPos', 'Vị trí bảo vệ khuôn'); a(4, 'MoldTouchPos', 'Vị trí chạm khuôn'); a(4, 'MoldOpenPos1', 'Vị trí mở khuôn 1'); a(4, 'MoldOpenPos2', 'Vị trí mở khuôn 2');
   a(4, 'MoldOpenPos3', 'Vị trí mở khuôn 3'); a(4, 'MoldOpenFull', 'Vị trí mở hết');
   a(5, 'EjectFwdTime', 'Đẩy – đợi tiến'); a(5, 'EjectDelay', 'Đẩy – trễ'); a(5, 'EjectRetWait', 'Đẩy – đợi lùi');
+  // địa chỉ mới 18/11/2026
+  a(0, 'InjPAlarmMode', 'Lỗi áp phun – chế độ (2 bật, 0 tắt)'); a(0, 'InjPressAlarm', 'Lỗi áp phun – cài đặt'); a(1, 'InjDelay', 'Dừng trước phun');
+  a(3, 'HeatScrewOn', 'Nhiệt trục vít bật/tắt (1 bật)'); a(3, 'HeatSyncMode', 'Điều khiển nhiệt đồng bộ (0/1/11/21)'); a(3, 'HeatNozzleOn', 'Nhiệt vòi phun bật/tắt (3 bật, 2 tắt)');
+  a(3, 'HeatN1On', 'Nhiệt N1 bật/tắt (3 bật, 2 tắt)'); a(3, 'HeatN2On', 'Nhiệt N2 bật/tắt (3 bật, 2 tắt)'); a(3, 'HeatN3On', 'Nhiệt N3 bật/tắt (3 bật, 2 tắt)'); a(3, 'HeatHopperOn', 'Nhiệt họng liệu bật/tắt (3 bật, 2 tắt)');
+  a(4, 'MoldCloseSteps', 'Số bước đóng khuôn'); a(4, 'MoldOpenSteps', 'Số bước mở khuôn');
+  a(5, 'EjectMode', 'Chế độ đẩy (0 tắt,1 1 bước,2–4 2 bước A–C,98 2 bước D)'); a(5, 'EjectStartMode', 'Bắt đầu đẩy (6 mở hết, 4 cài đặt)'); a(5, 'EjectStartPos', 'Vị trí bắt đầu đẩy');
+  a(5, 'EjectForceMax', 'Lực đẩy MAX % (D3068)'); a(5, 'EjectForceMax2', 'Lực đẩy MAX % (D3070)');
   return m;
 })();
 var PORDER = (function () { var o = {}, k = 0; Object.keys(PLABELS).forEach(function (n) { o[n] = k++; }); return o; })();

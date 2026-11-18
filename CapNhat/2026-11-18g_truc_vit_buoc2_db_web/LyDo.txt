@@ -1,0 +1,6 @@
+﻿2026-11-18 (t) BƯỚC 2/2 – ConfigJson: đường kính trục vít + 17 địa chỉ PMC mới; web hiện các giá trị mới
+CHỈ cài sau khi đã cài gói 2026-11-18h_truc_vit_buoc1_collector (CAP_NHAT.bat lần 1).
+Lý do: máy 192.168.10.11 trục vít D32 (các máy khác D36) => áp suất đọc thấp hơn màn hình 0,790 = (32/36)^2 (áp giữ 869 / máy 1100). Thêm các địa chỉ anh Sơn gửi 18/11.
+- Database\14_TrucVit_DiaChiMoi.sql: mọi máy FANUC: ScrewDiameter = 36 (máy .11 = 32), MoldOpenFull D1164 -> R884 (cùng giá trị), thêm tag mới nếu chưa có: D130 lỗi áp phun bật/tắt, D284 lỗi áp phun cài đặt, T66 dừng trước phun, D1152/D1154 số bước đóng/mở khuôn, D1184 chế độ pin đẩy, D1188 chế độ bắt đầu đẩy, D1164 vị trí bắt đầu đẩy, D3068/D3070 lực đẩy MAX %, D5500 nhiệt trục vít, D5862 nhiệt đồng bộ, D5518/D5548/D5558/D5568/D5608 bật/tắt nhiệt VP/N1/N2/N3/phễu.
+- Web\wwwroot\app.js: màn hình FANUC + bảng thông số hiện các giá trị mới.
+Lưu ý: trang Thay đổi thông số của máy .11 sẽ có 1 lần đổi áp suất (869 -> 1100...) do sửa quy đổi, không phải máy đổi cài đặt. Collector tự nạp cấu hình mới trong 60 giây.
