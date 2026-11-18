@@ -1,0 +1,10 @@
+﻿2026-11-19 (a) – Danh mục: giữ vị trí sau khi sửa / xóa; tích chọn nhiều dòng để Sửa / Sao chép / Xóa cùng lúc (kiểu Ecount ERP)
+Lý do: anh Sơn: sửa, xóa ở Danh mục thì danh sách trôi về đầu; muốn có ô tích đầu dòng + nút sửa, xóa, sao chép nhiều mục.
+- Web\wwwroot\app.js, app.css (chỉ giao diện, không đổi MesWeb.exe / SQL):
+  * Tải lại sau khi thêm / sửa / xóa: giữ nguyên vị trí cuộn và các dòng đang chọn; dòng vừa sửa / thêm tô vàng vài giây.
+  * Ô tích ở đầu mỗi dòng, ô trên cùng = chọn tất cả. Thanh nút dính trên cùng khi cuộn: Thêm mới, Sửa, Sao chép, Xóa, Bỏ chọn, "Đã chọn N dòng".
+  * Sửa 1 dòng = hộp sửa như cũ; nhiều dòng = hộp "Sửa N dòng": tích "Đổi" ở cột muốn sửa, nhập giá trị mới -> áp cho mọi dòng,
+    cột không tích giữ nguyên (mã / số # / IP / mã tài sản riêng từng dòng không có trong hộp này).
+  * Sao chép nhiều dòng: mở lần lượt hộp "Thêm từ bản sao" (1/N, 2/N…), nút "Lưu & tiếp", Hủy = dừng. Khuôn: bỏ trống Số #, mã khuôn, mã tài sản.
+  * Xóa nhiều dòng: hỏi 1 lần (liệt kê dòng), xóa từng dòng; dòng đang được dữ liệu khác dùng báo lỗi riêng, các dòng khác vẫn xóa.
+  * Bấm vào dòng vẫn = sửa dòng đó. Bỏ cột nút Sửa / Sao chép / Xóa ở từng dòng.

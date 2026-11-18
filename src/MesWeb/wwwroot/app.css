@@ -302,3 +302,11 @@ td.good { color: var(--run); font-weight: 700; }
 .cambar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: #000; }
 .cambar .btn { min-height: 44px; padding: 8px 16px; }
 .cambar .btn.camshot { font-size: 18px; padding: 8px 28px; }
+/* ---- danh mục: chọn nhiều dòng kiểu Ecount (19/11/2026) */
+table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
+@keyframes rowflash { 0%, 35% { background: #fde68a; } 100% { background: transparent; } }
+.selcount { font-size: 13px; color: var(--dim); min-width: 120px; }
+.dialog .row.bulkrow > label.bulkuse { flex: none; width: 64px; font-size: 13px; color: var(--dim); display: inline-flex; align-items: center; gap: 4px; }
+.bulkrow textarea { min-height: 60px; }
+.bar.catbar { position: sticky; top: -14px; z-index: 5; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+@media (max-width: 760px) { .bar.catbar { top: -10px; gap: 6px; padding: 6px; } .bar.catbar > .btn { flex: 1 1 28%; min-height: 38px; font-size: 14px; padding: 6px 4px; } .bar.catbar > .selcount { flex: 1 1 100%; min-width: 0; font-size: 12px; } }

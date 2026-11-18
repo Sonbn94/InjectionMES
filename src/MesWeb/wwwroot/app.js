@@ -102,6 +102,8 @@ var SORTS = {};      // cột đang sắp xếp của từng loại bảng (nh�
 function grid(rows, cols, opts) {
   opts = opts || {};
   var limit = opts.limit || 2000, selected = new Set();
+  if (opts.select && opts.preselect) rows.forEach(function (r) { if (opts.preselect(r)) selected.add(r); });   // giữ dòng đã chọn khi tải lại
+  function changed() { if (opts.onSelect) opts.onSelect(Array.from(selected)); }
   var table = h('table', { class: 'grid' });
   var head = h('tr'), ths = [];
   var sid = opts.sortId || cols.map(function (c) { return c.key + ':' + c.label; }).join('|'), st = SORTS[sid] || null;
@@ -112,7 +114,8 @@ function grid(rows, cols, opts) {
         tr.firstChild.firstChild.checked = e.target.checked; tr.classList.toggle('sel', e.target.checked);
         if (e.target.checked) selected.add(rows[i]);
       });
-    } })));
+      changed();
+    }, title: 'Chọn / bỏ chọn tất cả' })));
   }
   cols.forEach(function (c, ci) {
     var canSort = !!c.label && c.sort !== false && !opts.noSort;
@@ -148,6 +151,7 @@ function grid(rows, cols, opts) {
       if (opts.select) tr.appendChild(h('td', null, h('input', { type: 'checkbox', checked: selected.has(r), onchange: function (e) {
         if (e.target.checked) selected.add(r); else selected.delete(r);
         tr.classList.toggle('sel', e.target.checked);
+        changed();
       } })));
       cols.forEach(function (c) {
         var v = r[c.key], t = c.fmt ? c.fmt(v, r) : (c.num ? (c.pv ? pnum(c.pn || r.ParamName || r.tag || r.name, v) : num(v)) : (v === null || v === undefined ? '' : v));
@@ -167,6 +171,7 @@ function grid(rows, cols, opts) {
   table.appendChild(body);
   var wrap = h('div', { class: 'tablewrap' }, rows.length ? table : h('div', { class: 'empty', text: opts.empty || 'Không có dữ liệu.' }));
   wrap.selected = function () { return Array.from(selected); };
+  wrap.clearSel = function () { selected.clear(); table.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.checked = false; }); table.querySelectorAll('tr.sel').forEach(function (t) { t.classList.remove('sel'); }); changed(); };
   wrap.note = rows.length > limit ? 'Hiển thị ' + limit + ' / ' + rows.length + ' dòng – xuất CSV để có đủ.' : '';
   return wrap;
 }
@@ -1973,13 +1978,14 @@ function pageCatalog(page) {
   function editCols(meta) { return meta.columns.filter(function (c) { return !(meta.identity && c.name === meta.key); }); }
 
   /** row = null: thêm mới · row + copy: thêm mới từ bản sao của dòng đã có · row: sửa dòng đó. */
-  function edit(meta, row, copy) {
+  function edit(meta, row, copy, more) {
+    more = more || {};
     var isNew = !row || copy, uniq = meta.unique || [];
     var fields = meta.columns.map(function (c) {
       var v = row ? row[c.name] : (c.type === 'bool' ? true : c.name === 'PollIntervalMs' ? 1000 : c.name === 'SortOrder' ? 0 : c.name === 'Cavity' ? 1 : c.name === 'Brand' ? 'FANUC' : '');
       if (copy) {
         if (uniq.indexOf(c.name) >= 0 && !(cur === 'shiftbreak')) v = '';                       // mã phải nhập mới
-        if (cur === 'mold' && (c.name === 'MoldNo' || c.name === 'Code')) v = '';                // khuôn: nhập số # mới, mã tự tạo
+        if (cur === 'mold' && (c.name === 'MoldNo' || c.name === 'Code' || c.name === 'AssetCode')) v = '';   // khuôn: nhập số # mới, mã tự tạo, mã tài sản riêng
         if (cur === 'machine' && (c.name === 'IpAddress')) v = '';
         if (cur === 'machine' && c.name === 'Enabled') v = false;                              // máy mới: bật thu thập sau khi kiểm tra
       }
@@ -1988,11 +1994,14 @@ function pageCatalog(page) {
         readonly: !isNew && !meta.identity && c.name === meta.key };
     });
     var lab = row ? (row.Code || row.Name || row[meta.columns[0].name]) : '';
-    dialog((copy ? 'Thêm từ bản sao "' + lab + '" – ' : isNew ? 'Thêm – ' : 'Sửa – ') + meta.title, fields, function (v) {
+    dialog((more.step ? '(' + more.step + ') ' : '') + (copy ? 'Thêm từ bản sao "' + lab + '" – ' : isNew ? 'Thêm – ' : 'Sửa – ') + meta.title, fields, function (v) {
       return api('POST', '/api/catalog/' + cur, { key: isNew ? null : String(row[meta.key]), values: v }).then(function () {
+        if (!isNew) flashKeys.add(String(row[meta.key]));
         toast((isNew ? 'Đã thêm.' : 'Đã lưu.') + (cur === 'machine' ? ' Dịch vụ thu thập tự áp dụng trong vòng 1 phút.' : '')); load(); refreshLookups();
+        if (more.onDone) setTimeout(more.onDone, 0);
       });
-    }, { wide: cur === 'machine', note: copy ? 'Đã chép giá trị của dòng cũ – nhập mã mới' + (cur === 'mold' ? ' (Số # khuôn; mã khuôn để trống sẽ tự tạo)' : cur === 'machine' ? ', IP; "Bật thu thập" đang tắt' : '') + ' rồi bấm Lưu.' : null });
+    }, { wide: cur === 'machine', okText: more.step ? 'Lưu & tiếp' : null,
+         note: copy ? 'Đã chép giá trị của dòng cũ – nhập mã mới' + (cur === 'mold' ? ' (Số # khuôn; mã khuôn và mã tài sản để trống / nhập mới)' : cur === 'machine' ? ', IP; "Bật thu thập" đang tắt' : '') + ' rồi bấm Lưu.' + (more.step ? ' Hủy = dừng sao chép các dòng còn lại.' : '') : null });
   }
   function refreshLookups() { api('GET', '/api/lookups').then(function (l) { state.lookups = l; }, function () { }); }
 
@@ -2062,26 +2071,136 @@ function pageCatalog(page) {
     }
   }
 
+  // ---- thao tác nhiều dòng kiểu Ecount: tích ô đầu dòng → Sửa / Sao chép / Xóa cho tất cả dòng đã chọn (19/11/2026)
+  var selKeys = new Set(), flashKeys = new Set(), lastTab = null;
+  function keyOf(meta, r) { return String(r[meta.key]); }
+  function labelOf(meta, r) { return r.Code || r.Name || r[meta.columns[0].name]; }
+  /** Sửa nhiều dòng cùng lúc: chọn cột muốn đổi (tích "Đổi"), nhập giá trị mới → áp cho mọi dòng đã chọn; cột không tích giữ nguyên từng dòng. */
+  function bulkEdit(meta, rows) {
+    var skip = (meta.unique || []).concat([meta.key], cur === 'mold' ? ['MoldNo', 'Code', 'AssetCode'] : cur === 'machine' ? ['IpAddress'] : []);
+    var cols = editCols(meta).filter(function (c) { return skip.indexOf(c.name) < 0; });
+    var use = {}, inp = {}, err = h('div', { class: 'err' }), bodyEl = h('div', { class: 'body' });
+    bodyEl.appendChild(h('div', { class: 'note', text: 'Áp cho ' + rows.length + ' dòng: ' + rows.slice(0, 8).map(function (r) { return labelOf(meta, r); }).join(', ') + (rows.length > 8 ? '…' : '') +
+      '. Tích "Đổi" ở cột muốn sửa rồi nhập giá trị mới; cột không tích giữ nguyên từng dòng. Mã / số riêng của từng dòng sửa từng dòng một.' }));
+    cols.forEach(function (c) {
+      var first = rows[0][c.name], same = rows.every(function (r) { return String(r[c.name]) === String(first); });
+      var i = c.type === 'select' ? sel(c.options.map(function (o) { return { id: o, name: o }; }), same ? first : null)
+        : c.type === 'bool' ? h('input', { type: 'checkbox', checked: same && !!first })
+        : c.type === 'json' ? h('textarea', { spellcheck: 'false', value: same && first ? first : '' })
+        : h('input', { type: c.type === 'int' || c.type === 'num' ? 'number' : (c.type === 'time' ? 'time' : 'text'), step: c.type === 'num' ? 'any' : null,
+                       value: same && first !== null && first !== undefined ? first : '', placeholder: same ? '' : '(các dòng khác nhau)' });
+      var u = h('input', { type: 'checkbox', title: 'Đổi cột này cho mọi dòng đã chọn' });
+      i.addEventListener('input', function () { u.checked = true; }); i.addEventListener('change', function () { u.checked = true; });
+      use[c.name] = u; inp[c.name] = i;
+      bodyEl.appendChild(h('div', { class: 'row bulkrow' }, [h('label', { class: 'bulkuse' }, [u, ' Đổi']), h('label', { text: c.label + (c.required ? ' *' : '') }), i]));
+    });
+    var ok = btn('Lưu ' + rows.length + ' dòng', save, 'primary');
+    var ov = h('div', { class: 'overlay' }, h('div', { class: 'dialog wide' }, [h('h3', { text: 'Sửa ' + rows.length + ' dòng – ' + meta.title }), bodyEl, err,
+      h('div', { class: 'foot' }, [btn('Hủy', function () { ov.remove(); }), ok])]));
+    document.body.appendChild(ov);
+    function save() {
+      var ch = {}; cols.forEach(function (c) { if (use[c.name].checked) ch[c.name] = c.type === 'bool' ? inp[c.name].checked : inp[c.name].value; });
+      if (!Object.keys(ch).length) { err.textContent = 'Chưa tích "Đổi" ở cột nào.'; return; }
+      ok.disabled = true; err.textContent = '';
+      runEach(rows, function (r) {
+        var v = {}; meta.columns.forEach(function (c) { v[c.name] = r[c.name]; });
+        Object.keys(ch).forEach(function (k) { v[k] = ch[k]; });
+        return api('POST', '/api/catalog/' + cur, { key: keyOf(meta, r), values: v });
+      }, 'Sửa').then(function (res) {
+        ok.disabled = false;
+        res.done.forEach(function (r) { flashKeys.add(keyOf(meta, r)); });
+        if (!res.errors.length) ov.remove(); else err.textContent = res.errors.length + ' dòng lỗi – xem thông báo.';
+        load(); refreshLookups();
+      });
+    }
+  }
+  /** Chạy lần lượt cho từng dòng; trả {done, errors}. Lỗi từng dòng không dừng các dòng khác. */
+  function runEach(rows, fn, verb) {
+    var done = [], errors = [];
+    return rows.reduce(function (p, r) {
+      return p.then(function () { return fn(r).then(function () { done.push(r); }, function (e) { errors.push({ r: r, m: e.message }); }); });
+    }, Promise.resolve()).then(function () {
+      var meta = state._catMeta;
+      if (errors.length) toast(verb + ' xong ' + done.length + ' dòng, LỖI ' + errors.length + ' dòng: ' + errors.slice(0, 4).map(function (x) { return labelOf(meta, x.r) + ' – ' + x.m; }).join(' · ') + (errors.length > 4 ? ' …' : ''), true);
+      else toast(verb + ' xong ' + done.length + ' dòng.');
+      return { done: done, errors: errors };
+    });
+  }
+  function bulkDelete(meta, rows) {
+    var names = rows.slice(0, 10).map(function (r) { return '• ' + labelOf(meta, r); }).join('\n') + (rows.length > 10 ? '\n… và ' + (rows.length - 10) + ' dòng khác' : '');
+    if (!confirmBox('Xóa ' + rows.length + ' dòng khỏi danh mục ' + meta.title + '?\n' + names + '\n\nKhông hoàn tác được. Dòng đang được dữ liệu khác dùng sẽ không xóa được (ngừng sử dụng thay vì xóa).')) return;
+    runEach(rows, function (r) { return api('DELETE', '/api/catalog/' + cur + '/' + encodeURIComponent(r[meta.key])); }, 'Xóa').then(function (res) {
+      res.done.forEach(function (r) { selKeys.delete(keyOf(meta, r)); });
+      load(); refreshLookups();
+    });
+  }
+  /** Sao chép nhiều dòng: mở lần lượt hộp "Thêm từ bản sao" cho từng dòng (mã mới phải nhập riêng); Hủy = dừng. */
+  function bulkCopy(meta, rows) {
+    var i = 0;
+    (function next() {
+      if (i >= rows.length) return;
+      var r = rows[i++];
+      edit(meta, r, true, { step: i + ' / ' + rows.length, onDone: next });
+    })();
+  }
+
   function load() {
+    var tabChanged = lastTab !== cur; lastTab = cur;
+    if (tabChanged) { selKeys.clear(); flashKeys.clear(); }
+    // nhớ vị trí cuộn (bảng trên máy tính, cả trang trên điện thoại) để tải lại không nhảy về đầu
+    var oldWrap = body.querySelector('.tablewrap'), pageEl = body.closest('.page');
+    var pos = tabChanged ? null : { t: oldWrap ? oldWrap.scrollTop : 0, l: oldWrap ? oldWrap.scrollLeft : 0, p: pageEl ? pageEl.scrollTop : 0, w: window.scrollY };
+    var oldKeys = state._catMeta && !tabChanged ? new Set(state._catMeta.rows.map(function (r) { return String(r[state._catMeta.key]); })) : null;
     tabs.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-id') === cur); });
     api('GET', '/api/catalog/' + cur).then(function (meta) {
+      state._catMeta = meta;
+      if (oldKeys) meta.rows.forEach(function (r) { var k = keyOf(meta, r); if (!oldKeys.has(k)) flashKeys.add(k); });   // dòng vừa thêm
+      var still = new Set(meta.rows.map(function (r) { return keyOf(meta, r); }));
+      Array.from(selKeys).forEach(function (k) { if (!still.has(k)) selKeys.delete(k); });
+      var minH = body.offsetHeight; if (pos) body.style.minHeight = minH + 'px';   // tránh trang co lại rồi mất vị trí cuộn
       clear(body);
-      var act = { key: '__act', label: '', fmt: function (v, r) { return h('span', { class: 'acts' }, [
-        btn('Sửa', function () { edit(meta, r); }),
-        btn('Sao chép', function () { edit(meta, r, true); }),
-        btn('Xóa', function () {
-          if (confirmBox('Xóa dòng "' + (r.Code || r.Name || r[meta.columns[0].name]) + '" khỏi danh mục ' + meta.title + '?')) api('DELETE', '/api/catalog/' + cur + '/' + encodeURIComponent(r[meta.key])).then(function () { load(); refreshLookups(); }, fail);
-        }, 'danger')]); } };
       var ce = canEdit('catalog');
-      var cols = (ce ? [act] : []).concat([{ key: meta.key, label: meta.identity ? 'ID' : 'Mã' }]).concat(meta.columns.filter(function (c) { return c.name !== meta.key; }).map(function (c) {
+      var cols = [{ key: meta.key, label: meta.identity ? 'ID' : 'Mã' }].concat(meta.columns.filter(function (c) { return c.name !== meta.key; }).map(function (c) {
         return { key: c.name, label: c.label, num: c.type === 'int' || c.type === 'num',
           fmt: c.type === 'bool' ? function (v) { return v ? '✓' : ''; } : c.type === 'json' ? function (v) { return v ? (v.length > 60 ? v.slice(0, 60).replace(/\s+/g, ' ') + '…' : v) : ''; } : null };
       }));
-      body.appendChild(h('div', { class: 'bar' }, [ce ? btn('Thêm mới', function () { edit(meta, null); }, 'primary') : null,
+      var nSel = h('span', { class: 'selcount' }), bEdit, bCopy, bDel, bNone, g;
+      function picked() { return g ? g.selected() : []; }
+      function upd(list) {
+        selKeys.clear(); list.forEach(function (r) { selKeys.add(keyOf(meta, r)); });
+        var n = list.length;
+        nSel.textContent = n ? 'Đã chọn ' + n + ' dòng' : 'Tích ô đầu dòng để chọn';
+        [bEdit, bCopy, bDel, bNone].forEach(function (b) { if (b) b.disabled = !n; });
+        if (bEdit) bEdit.textContent = n > 1 ? 'Sửa ' + n + ' dòng' : 'Sửa';
+        if (bCopy) bCopy.textContent = n > 1 ? 'Sao chép ' + n + ' dòng' : 'Sao chép';
+        if (bDel) bDel.textContent = n > 1 ? 'Xóa ' + n + ' dòng' : 'Xóa';
+      }
+      if (ce) {
+        bEdit = btn('Sửa', function () { var p = picked(); if (p.length === 1) edit(meta, p[0]); else if (p.length) bulkEdit(meta, p); });
+        bCopy = btn('Sao chép', function () { var p = picked(); if (p.length) bulkCopy(meta, p); });
+        bDel = btn('Xóa', function () { var p = picked(); if (p.length) bulkDelete(meta, p); }, 'danger');
+        bNone = btn('Bỏ chọn', function () { if (g) g.clearSel(); });
+      }
+      // thanh thao tác dính trên cùng khi cuộn (danh sách dài, nhất là trên điện thoại)
+      if (ce) body.appendChild(h('div', { class: 'bar catbar' }, [btn('Thêm mới', function () { edit(meta, null); }, 'primary'), bEdit, bCopy, bDel, bNone, nSel]));
+      body.appendChild(h('div', { class: 'bar' }, [
         ce ? btn('Nhập nhiều dòng (Excel/CSV/dán)', function () { importDlg(meta); }) : null, ce ? btn('Tải file mẫu', function () { template(meta); }) : null, btn('Xuất ra Excel', function () { exportAll(meta); }),
-        h('span', { class: 'hint', text: 'Sửa: bấm "Sửa" hoặc bấm vào dòng · Sao chép: tạo dòng mới từ dòng có sẵn.'
+        h('span', { class: 'hint', text: (ce ? 'Tích ô đầu dòng (ô trên cùng = chọn tất cả) rồi bấm Sửa / Sao chép / Xóa · bấm vào dòng = sửa dòng đó.' : '')
         + (cur === 'machine' ? ' Bật "Bật thu thập" sau khi đã nhập đúng IP và ConfigJson.' : cur === 'mold' ? ' Chu kỳ chuẩn và số cavity dùng để tính OEE.' : cur === 'shift' ? ' Ca qua đêm: giờ kết thúc nhỏ hơn giờ bắt đầu.' : '') })]));
-      body.appendChild(grid(meta.rows, cols, ce ? { onRow: function (r) { edit(meta, r); } } : {}));
+      g = grid(meta.rows, cols, ce ? {
+        select: true, onRow: function (r) { edit(meta, r); }, sortId: 'catalog-' + cur,
+        preselect: function (r) { return selKeys.has(keyOf(meta, r)); }, onSelect: upd,
+        rowClass: function (r) { return flashKeys.has(keyOf(meta, r)) ? 'flash' : ''; }
+      } : { sortId: 'catalog-' + cur });
+      body.appendChild(g);
+      if (ce) upd(g.selected());
+      // trả lại vị trí cuộn; nếu không có (đổi tab) thì đưa dòng vừa thêm vào tầm nhìn
+      var w = body.querySelector('.tablewrap');
+      if (pos) { if (w) { w.scrollTop = pos.t; w.scrollLeft = pos.l; } if (pageEl) pageEl.scrollTop = pos.p; window.scrollTo(0, pos.w); }
+      body.style.minHeight = '';
+      var fl = body.querySelector('tr.flash');
+      if (fl && oldKeys && meta.rows.length > oldKeys.size) fl.scrollIntoView({ block: 'nearest' });
+      setTimeout(function () { flashKeys.clear(); }, 0);
     }, fail);
   }
   load();

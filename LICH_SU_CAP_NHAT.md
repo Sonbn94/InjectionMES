@@ -8,7 +8,22 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-18 (ad) – Nạp mã tài sản (mã QR) cho mọi khuôn từ số Asset (gói `2026-11-18q_nap_ma_tai_san`, CHỜ anh chạy CAP_NHAT.bat)
+## 2026-11-19 (a) – Danh mục: giữ vị trí sau khi sửa / xóa; chọn nhiều dòng để Sửa / Sao chép / Xóa (gói `2026-11-19a_danh_muc_chon_nhieu`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn: sửa, xóa ở Danh mục thì danh sách tự trôi về đầu, không giữ ở chỗ vừa thao tác; muốn làm kiểu Ecount ERP – ô tích ở đầu dòng, nút sửa / xóa / sao chép nhiều mục cùng lúc.
+
+**Thay đổi** (chỉ `app.js` / `app.css`, không đổi MesWeb.exe / SQL):
+- Nguyên nhân trôi: tải lại xóa bảng → khung cuộn (`.page`) co lại → vị trí về 0. Nay nhớ vị trí cuộn (`.page`, bảng, cửa sổ) + giữ chiều cao trong lúc vẽ lại rồi trả về; giữ các dòng đang chọn (theo khóa); dòng vừa sửa / thêm tô vàng (`tr.flash`).
+- `grid()`: thêm `preselect`, `onSelect`, `clearSel()` (dùng chung cho mọi bảng có ô chọn).
+- Danh mục: ô chọn đầu dòng + chọn tất cả; thanh nút dính trên cùng (`.catbar`): Thêm mới / Sửa / Sao chép / Xóa / Bỏ chọn / "Đã chọn N dòng". Sửa nhiều dòng: hộp có ô "Đổi" từng cột, chỉ ghi cột được tích (gửi lại đủ giá trị của từng dòng qua `POST /api/catalog/{bảng}` như sửa 1 dòng → vẫn qua mọi kiểm tra của server); bỏ các cột riêng từng dòng (mã, Số #, IP, mã tài sản). Sao chép nhiều dòng: lần lượt từng hộp "Thêm từ bản sao" (1/N…, "Lưu & tiếp", Hủy = dừng). Xóa nhiều dòng: xác nhận 1 lần, lỗi từng dòng báo riêng.
+
+**Kiểm tra**: bản sao CSDL thật (`MES_THU`, đã xóa) + MesWeb bản thử cổng 8099: Khuôn – cuộn xuống 3000 px, sửa 3 khuôn đổi "Chu kỳ bảo dưỡng" = 60 000 → chỉ cột đó đổi, vẫn ở 3000 px, 3 dòng tô vàng, vẫn chọn; sửa 1 dòng (bấm vào dòng) ở 2000 px → giữ 2000 px; sao chép 2 khuôn (Số # 99) → 2 hộp lần lượt, thêm 2 khuôn; xóa 2 khuôn đó → giữ vị trí, bỏ chọn; xóa 2 khuôn đã có lịch sử → báo lỗi từng dòng, không xóa. Khổ điện thoại: thanh nút dính dưới tiêu đề (~120 px). CHƯA thử trên điện thoại thật.
+
+**Quay lại**: chép `Backup\2026-11-19a_danh_muc_chon_nhieu_…\Web\wwwroot` vào `Web\wwwroot\`.
+
+---
+
+## 2026-11-18 (ad) – Nạp mã tài sản (mã QR) cho mọi khuôn từ số Asset (gói `2026-11-18q_nap_ma_tai_san`, đã cài)
 
 **Lý do**: anh Sơn: mã QR trên khuôn chính là số Asset → cập nhật tất cả dữ liệu.
 
