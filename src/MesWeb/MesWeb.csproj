@@ -52,6 +52,7 @@
     <Compile Include="MoldCondition.cs" />
     <Compile Include="Access.cs" />
     <Compile Include="MoldShot.cs" />
+    <Compile Include="Qr.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="..\InjectionCollector\Core\MiniJson.cs">
       <Link>MiniJson.cs</Link>
@@ -72,6 +73,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="wwwroot\manifest.webmanifest">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="wwwroot\jsQR.js">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="wwwroot\sw.js">

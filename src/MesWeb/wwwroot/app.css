@@ -281,3 +281,24 @@ table.grid tr.rowbad td { background: #fee2e2; }
 .photoview { max-width: 100%; max-height: 100%; text-align: center; }
 .photoview img { max-width: 96vw; max-height: 86vh; background: #fff; border-radius: 4px; }
 .photoview .hint { color: #fff; margin-top: 6px; }
+/* ---- camera có khung ngắm + quét QR (18/11/2026) */
+td.good { color: var(--run); font-weight: 700; }
+.btn.qr { white-space: nowrap; }
+.qrver { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.qrmark { font-size: 13px; color: var(--dim); }
+.qrmark.ok { color: var(--run); font-weight: 700; }
+.qrmark.bad { color: var(--alarm); font-weight: 700; }
+.camera { position: fixed; inset: 0; z-index: 90; background: #000; display: flex; flex-direction: column; color: #fff; }
+.camview { position: relative; flex: 1; overflow: hidden; }
+.camview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.camguide { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 3px solid #fff; border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(0,0,0,.5); pointer-events: none; }
+.camguide.sq { width: 62vmin; height: 62vmin; }
+.camguide.rect { width: 88%; max-width: 720px; aspect-ratio: 5 / 2; }
+.camguide.sq i { position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: rgba(34,197,94,.9); animation: camscan 1.8s ease-in-out infinite; }
+.camguide.rect i { position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed rgba(255,255,255,.55); }
+@keyframes camscan { 0%, 100% { top: 8%; } 50% { top: 92%; } }
+.cammsg { text-align: center; padding: 10px 14px; font-size: 15px; background: #000; }
+.cambar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: #000; }
+.cambar .btn { min-height: 44px; padding: 8px 16px; }
+.cambar .btn.camshot { font-size: 18px; padding: 8px 28px; }

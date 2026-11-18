@@ -1267,7 +1267,38 @@ function pageMolds(page) {
   var cur = h('div', { class: 'hint', style: 'width:100%' }), mounted = [];
   // tìm khuôn nhanh: gõ vài chữ (không cần dấu, nhiều từ = phải có đủ các từ) → danh sách chỉ còn khuôn khớp, tự chọn khuôn đầu tiên
   var moldQ = h('input', { type: 'search', placeholder: 'Tìm khuôn: model, item, số #, sản phẩm…', style: 'width:230px' }), moldN = h('span', { class: 'hint' });
-  var moldLab = [h('label', { text: 'Khuôn' }), moldQ, mold, moldN];
+  // quét QR (18/11/2026): tem trên máy = mã máy (A-01…), tem trên khuôn = mã tài sản (R2679BD8…). Không có tem: chọn tay như cũ.
+  var qrPicked = null;                                              // khuôn vừa chọn bằng QR → khung "Khuôn lắp vào" tự xác nhận
+  function pickMachine(id, name) {
+    machine.value = String(id); machine.dispatchEvent(new Event('change')); toast('Đã chọn máy ' + name + '.');
+  }
+  function pickMold(r) {
+    if (!r.active) { toast('Khuôn ' + r.name + ' đang ngừng sử dụng (Danh mục → Khuôn).', true); return; }
+    if (act.value === 'unmount') { act.value = 'mount'; act.dispatchEvent(new Event('change')); }
+    moldQ.value = ''; fillMolds(); mold.value = String(r.id);
+    if (mold.value !== String(r.id)) { toast('Khuôn ' + r.name + ' chưa có trong danh sách – tải lại trang (khuôn mới khai báo).', true); return; }
+    qrPicked = { id: r.id, text: r.text };
+    mold.dispatchEvent(new Event('change'));
+    toast('Đã chọn khuôn ' + r.name + (r.mounted ? ' (đang lắp ' + r.mounted + ')' : '') + '.');
+  }
+  var machineQr = qrIcon('▦ QR máy', function () {
+    scanQr('machine', 'Quét tem QR trên máy đúc').then(function (r) {
+      if (r.kind === 'machine') pickMachine(r.id, r.name);
+      else if (r.kind === 'mold') toast('Đây là QR khuôn ' + r.name + ' – quét tem QR trên máy đúc (hoặc bấm "QR khuôn").', true);
+      else toast('QR "' + r.text + '" không khớp mã máy nào (Danh mục → Máy). Chọn máy trong danh sách.', true);
+    }).catch(function (e) { if (e) fail(e); });
+  });
+  var moldQr = qrIcon('▦ QR khuôn', function () {
+    scanQr('mold', 'Quét tem QR trên khuôn').then(function (r) {
+      if (r.kind === 'mold') { pickMold(r); return; }
+      if (r.kind === 'machine') { pickMachine(r.id, r.name); toast('Đây là QR máy – đã chọn máy ' + r.name + '. Quét tiếp tem trên khuôn.'); return; }
+      if (r.installed === false) { toast('Chưa cài Database\\21_MaTaiSan.sql – chưa dùng được QR khuôn.', true); return; }
+      if (!mold.value) { toast('QR "' + r.text + '" chưa gán cho khuôn nào. Chọn khuôn trong danh sách rồi quét lại để gán mã (hoặc khai báo ở Danh mục → Khuôn).', true); return; }
+      var name = mold.options[mold.selectedIndex].text.split('  [')[0];
+      return assignQr(r, mold.value, name, null).then(function (okd) { if (okd) { qrPicked = { id: Number(mold.value), text: r.text }; loadExpect(); } });
+    }).catch(function (e) { if (e) fail(e); });
+  });
+  var moldLab = [h('label', { text: 'Khuôn' }), moldQ, moldQr, mold, moldN];
   function fillMolds() {
     var words = fold(moldQ.value.trim()).split(/\s+/).filter(Boolean), keep = mold.value, byMold = {}, n = 0, all = L.molds || [];
     mounted.forEach(function (x) { byMold[x.MoldId] = x; });
@@ -1309,12 +1340,12 @@ function pageMolds(page) {
     if (un && !confirmBox('Ghi THÁO KHUÔN trên máy ' + mc + ' lúc ' + t.value.replace('T', ' ') + '?')) return;
     askReasons(checks).then(function () {
       var body = { machineId: machine.value, action: act.value, moldId: un ? null : mold.value, startTime: t.value, note: note.value };
-      if (useOld) { body.oldValue = oldBox.value(); body.oldPhoto = oldBox.photo(); body.oldReset = oldBox.reset(); body.oldReason = oldBox.reason; }
-      if (useNew) { body.newValue = newBox.value(); body.newPhoto = newBox.photo(); body.newReset = newBox.reset(); body.newReason = newBox.reason; }
+      if (useOld) { body.oldValue = oldBox.value(); body.oldPhoto = oldBox.photo(); body.oldReset = oldBox.reset(); body.oldReason = oldBox.reason; body.oldQr = oldBox.qr(); }
+      if (useNew) { body.newValue = newBox.value(); body.newPhoto = newBox.photo(); body.newReset = newBox.reset(); body.newReason = newBox.reason; body.newQr = newBox.qr(); }
       saveBtn.disabled = true;
       return api('POST', '/api/moldchanges', body).then(function (r) {
         toast((un ? 'Đã ghi tháo khuôn.' : 'Đã ghi nhận lắp khuôn.') + (r && r.pending ? ' Số đếm lệch – chờ trưởng ca xác nhận (trang Shot khuôn).' : ''));
-        note.value = ''; oldBox.clear(); newBox.clear(); refresh(); reload(); loadExpect();
+        note.value = ''; oldBox.clear(); newBox.clear(); qrPicked = null; refresh(); reload(); loadExpect();
       });
     }).catch(function (e) { if (e) fail(e); }).then(function () { saveBtn.disabled = false; });
   }, 'primary');
@@ -1329,7 +1360,7 @@ function pageMolds(page) {
   }
   function refresh() { api('GET', '/api/molds/mounted').then(function (r) { mounted = r; showState(); }, fail); }
   machine.addEventListener('change', showState); act.addEventListener('change', showState);
-  if (canEdit('molds')) page.appendChild(h('div', { class: 'bar' }, [].concat(field('Máy', machine), field('Thao tác', act), moldLab, field('Từ lúc', t), [note, saveBtn, cur])));
+  if (canEdit('molds')) page.appendChild(h('div', { class: 'bar' }, [].concat(field('Máy', machine), [machineQr], field('Thao tác', act), moldLab, field('Từ lúc', t), [note, saveBtn, cur])));
 
   // ---- số đếm shot trên khuôn + ảnh bộ đếm (18/11/2026): khuôn tháo ra (bắt buộc) và khuôn lắp vào (khuyến khích)
   var oldBox = counterBox('Khuôn tháo ra', true), newBox = counterBox('Khuôn lắp vào', false), exp = null, expSeq = 0;
@@ -1343,12 +1374,15 @@ function pageMolds(page) {
       exp = r;
       var o = r.old, n = r['new'], same = o && n && o.moldId === n.moldId;
       oldBox.show(!!o && !same);
-      if (o && !same) oldBox.info(o.name, o.noCounter ? 'Khuôn không có bộ đếm – không bắt buộc.'
+      if (o && !same) oldBox.info(o, o.noCounter ? 'Khuôn không có bộ đếm – không cần số đếm / ảnh (shot tính theo máy). Có tem QR thì quét để xác nhận.'
         : 'Lắp từ ' + fmtDT(o.since) + (o.mountValue !== null ? ' · lúc lắp đếm ' + num(o.mountValue) : ' · chưa có số lúc lắp') +
           ' · máy đếm ' + num(o.machineShots) + ' shot' + (o.expected !== null ? ' → dự kiến ≈ ' + num(o.expected) : ''), !o.noCounter);
       newBox.show(!!n && !same);
-      if (n && !same) newBox.info(n.name, n.noCounter ? 'Khuôn không có bộ đếm – không bắt buộc.'
-        : n.lastValue !== null ? 'Lần đọc trước: ' + num(n.lastValue) + ' (' + fmtDT(n.lastReadAt) + ')' : 'Chưa có lần đọc nào – nên chụp để có mốc ban đầu.', false);
+      if (n && !same) {
+        newBox.info(n, n.noCounter ? 'Khuôn không có bộ đếm – không cần số đếm / ảnh (shot tính theo máy). Có tem QR thì quét để xác nhận.'
+          : n.lastValue !== null ? 'Lần đọc trước: ' + num(n.lastValue) + ' (' + fmtDT(n.lastReadAt) + ')' : 'Chưa có lần đọc nào – nên chụp để có mốc ban đầu.', false);
+        if (qrPicked) newBox.presetQr(qrPicked.id, qrPicked.text);
+      }
       if (same) cur.textContent += ' · Lắp lại đúng khuôn đang lắp: không cần số đếm.';
     }, function (e) { if (seq === expSeq) { exp = null; oldBox.show(false); newBox.show(false); if (e.status !== 503) fail(e); } });
   }
@@ -1377,48 +1411,249 @@ function pageMolds(page) {
 var SHOT_REASONS = ['Giai đoạn đầu MP – tháo bộ đếm', 'Bộ đếm hỏng / kẹt', 'Lần đọc trước ghi nhầm', 'Máy chưa kết nối / mất dữ liệu shot', 'Khác'];
 function cnum(s) { return Number(String(s).replace(/[^\d]/g, '')); }
 
-/** Chụp ảnh (camera sau trên điện thoại) → thu nhỏ cạnh dài 1600 px, JPEG 0.85 (đủ rõ để đọc số / OCR sau này). */
-function photoPicker(onChange) {
-  var data = null, file = h('input', { type: 'file', accept: 'image/*', capture: 'environment', style: 'display:none' });
-  var img = h('img', { class: 'cphoto', alt: '', style: 'display:none' });
-  var b = btn('📷 Chụp bộ đếm', function () { file.click(); });
-  file.addEventListener('change', function () {
-    var f = file.files && file.files[0]; if (!f) return;
-    b.disabled = true; b.textContent = 'Đang xử lý ảnh…';
-    // đọc bằng FileReader (data:) – CSP của web chỉ cho ảnh 'self' và data:, không cho blob:
+// ============================================================ Camera có khung ngắm + quét QR (18/11/2026)
+// Trang mở bằng HTTPS (https://<server>:8443, app đã cài) → camera trực tiếp trong trang, có khung vuông (QR) / chữ nhật (bộ đếm),
+// tự nhận QR, bật đèn flash nếu máy hỗ trợ. Mở bằng HTTP → trình duyệt không cho dùng camera trực tiếp: dùng app camera của điện thoại
+// (không có khung), QR đọc từ ảnh vừa chụp. Giải mã QR: BarcodeDetector có sẵn (Chrome Android), không có thì jsQR.js (iPhone, máy khác).
+var _jsqr = null, _bdet;
+function loadJsQR() {
+  if (window.jsQR) return Promise.resolve(window.jsQR);
+  if (!_jsqr) _jsqr = new Promise(function (ok, no) {
+    var s = h('script', { src: 'jsQR.js' });
+    s.onload = function () { window.jsQR ? ok(window.jsQR) : no(new Error('Không tải được bộ đọc QR.')); };
+    s.onerror = function () { _jsqr = null; no(new Error('Không tải được bộ đọc QR (jsQR.js).')); };
+    document.head.appendChild(s);
+  });
+  return _jsqr;
+}
+function qrDetector() {
+  if (_bdet === undefined) { _bdet = null; try { if ('BarcodeDetector' in window) _bdet = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { _bdet = null; } }
+  return _bdet;
+}
+/** Đọc QR trong canvas → Promise<chuỗi | null>. thorough = thử cả QR đảo màu (ảnh tĩnh). */
+function decodeQR(cv, thorough) {
+  var d = qrDetector();
+  var first = d ? d.detect(cv).then(function (r) { return r && r.length ? r[0].rawValue : null; }, function () { _bdet = null; return undefined; }) : Promise.resolve(undefined);
+  return first.then(function (v) {
+    if (v) return v;
+    if (v === null && !thorough) return null;                      // BarcodeDetector chạy được, chưa thấy QR: khung sau thử tiếp
+    return loadJsQR().then(function (jsQR) {
+      var x = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height);
+      var r = jsQR(x.data, cv.width, cv.height, { inversionAttempts: thorough ? 'attemptBoth' : 'dontInvert' });
+      return r && r.data ? r.data : null;
+    });
+  });
+}
+/** Ảnh (File) → canvas đã thu nhỏ cạnh dài maxSide. Đọc bằng FileReader (data:) – CSP chỉ cho ảnh 'self' và data:, không cho blob:. */
+function fileToCanvas(f, maxSide) {
+  return new Promise(function (ok, no) {
     var im = new Image(), fr = new FileReader();
-    function bad() { b.disabled = false; b.textContent = '📷 Chụp bộ đếm'; file.value = ''; toast('Không đọc được ảnh.', true); }
+    function bad() { no(new Error('Không đọc được ảnh.')); }
     im.onload = function () {
-      var k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      var k = Math.min(1, maxSide / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
       c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
       c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      data = c.toDataURL('image/jpeg', 0.85);
-      img.src = data; img.style.display = ''; b.disabled = false; b.textContent = '📷 Chụp lại'; file.value = '';
-      if (onChange) onChange(data);
+      ok(c);
     };
     im.onerror = bad; fr.onerror = bad;
     fr.onload = function () { im.src = fr.result; };
     fr.readAsDataURL(f);
   });
-  return { el: h('span', { class: 'cpick' }, [b, file, img]), get: function () { return data; },
+}
+function liveCameraOk() { return !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+
+/**
+ * Mở camera. opts.mode: 'qr' (trả Promise<chuỗi QR>) | 'photo' (trả Promise<data URL JPEG cạnh dài 1600 px, 0.85>). opts.title: dòng hướng dẫn.
+ * Hủy → reject(null). Gọi ngay trong sự kiện bấm nút (để mở được app camera khi trang chạy HTTP).
+ */
+function camera(opts) {
+  return liveCameraOk() ? cameraLive(opts) : cameraFile(opts, false);
+}
+/** Không có camera trực tiếp: app camera của điện thoại (input file). needTap = phải bấm thêm 1 nút (khi không còn trong sự kiện bấm của người dùng). */
+function cameraFile(opts, needTap) {
+  var qr = opts.mode === 'qr';
+  return new Promise(function (ok, no) {
+    var file = h('input', { type: 'file', accept: 'image/*', capture: 'environment', style: 'display:none' }), ov = null;
+    document.body.appendChild(file);
+    function done() { file.remove(); if (ov) ov.remove(); }
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0]; done();
+      if (!f) { no(null); return; }
+      fileToCanvas(f, qr ? 1400 : 1600).then(function (c) {
+        if (!qr) { ok(c.toDataURL('image/jpeg', 0.85)); return; }
+        return decodeQR(c, true).then(function (t) {
+          if (t) return t;
+          // thử lại phần giữa ảnh, phóng to (tem QR nhỏ trong ảnh)
+          var z = document.createElement('canvas'), w = Math.round(c.width * 0.6), hh = Math.round(c.height * 0.6);
+          z.width = w; z.height = hh; z.getContext('2d').drawImage(c, (c.width - w) / 2, (c.height - hh) / 2, w, hh, 0, 0, w, hh);
+          return decodeQR(z, true);
+        }).then(function (t) {
+          if (t) ok(t); else { toast('Không thấy mã QR trong ảnh – chụp gần hơn, tem nằm giữa ảnh, đủ sáng.', true); no(null); }
+        });
+      }).catch(function (e) { toast(e.message, true); no(null); });
+    });
+    if (!needTap) { file.click(); return; }
+    ov = h('div', { class: 'overlay' }, h('div', { class: 'dialog' }, [h('h3', { text: qr ? 'Quét mã QR' : 'Chụp ảnh' }),
+      h('div', { class: 'body' }, h('div', { class: 'note', text: 'Không mở được camera trong trang – dùng camera của điện thoại.' })),
+      h('div', { class: 'foot' }, [btn('Hủy', function () { done(); no(null); }), btn('📷 Mở camera', function () { file.click(); }, 'primary')])]));
+    document.body.appendChild(ov);
+  });
+}
+function cameraLive(opts) {
+  var qr = opts.mode === 'qr';
+  return new Promise(function (ok, no) {
+    var stream = null, track = null, closed = false, timer = null, torch = false;
+    var video = h('video', { autoplay: '', playsinline: '' }); video.muted = true; video.setAttribute('muted', '');
+    var guide = h('div', { class: 'camguide ' + (qr ? 'sq' : 'rect') }, h('i'));
+    var msg = h('div', { class: 'cammsg', text: opts.title || (qr ? 'Đưa tem QR vào giữa khung vuông – tự nhận, không cần bấm' : 'Đưa dãy số bộ đếm vào trong khung, giữ yên rồi bấm Chụp') });
+    var torchBtn = btn('💡 Đèn', function () {
+      torch = !torch;
+      track.applyConstraints({ advanced: [{ torch: torch }] }).then(function () { torchBtn.classList.toggle('primary', torch); }, function () { torch = false; });
+    });
+    torchBtn.style.display = 'none';
+    var shotBtn = qr ? null : btn('📷 Chụp', capture, 'primary camshot');
+    var fileBtn = btn(qr ? 'Chụp bằng app camera' : 'App camera', function () { stop(); cameraFile(opts, false).then(ok, no); });
+    var ov = h('div', { class: 'camera' }, [h('div', { class: 'camview' }, [video, guide]), msg,
+      h('div', { class: 'cambar' }, [btn('Hủy', cancel), torchBtn, fileBtn, shotBtn])]);
+    document.body.appendChild(ov);
+    function onKey(e) { if (e.key === 'Escape') cancel(); }
+    document.addEventListener('keydown', onKey);
+    function stop() {
+      closed = true; clearTimeout(timer); document.removeEventListener('keydown', onKey);
+      if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+      ov.remove();
+    }
+    function cancel() { stop(); no(null); }
+    /** Vùng khung ngắm tính theo điểm ảnh của video (video hiển thị kiểu object-fit: cover). */
+    function guideRect(margin) {
+      var vw = video.videoWidth, vh = video.videoHeight, r = video.getBoundingClientRect(), g = guide.getBoundingClientRect();
+      var s = Math.max(r.width / vw, r.height / vh), ox = (r.width - vw * s) / 2, oy = (r.height - vh * s) / 2;
+      var x = (g.left - r.left - ox) / s, y = (g.top - r.top - oy) / s, w = g.width / s, hh = g.height / s, m = margin || 0;
+      x -= w * m; y -= hh * m; w *= 1 + 2 * m; hh *= 1 + 2 * m;
+      x = Math.max(0, x); y = Math.max(0, y); w = Math.min(vw - x, w); hh = Math.min(vh - y, hh);
+      return { x: x, y: y, w: w, h: hh };
+    }
+    function scan() {
+      if (closed) return;
+      if (!video.videoWidth) { timer = setTimeout(scan, 200); return; }
+      var g = guideRect(0.15), k = Math.min(1, 640 / Math.max(g.w, g.h)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(g.w * k)); c.height = Math.max(1, Math.round(g.h * k));
+      c.getContext('2d').drawImage(video, g.x, g.y, g.w, g.h, 0, 0, c.width, c.height);
+      decodeQR(c, false).then(function (t) {
+        if (closed) return;
+        if (t) { if (navigator.vibrate) try { navigator.vibrate(80); } catch (e) { } stop(); ok(t); }
+        else timer = setTimeout(scan, 150);
+      }, function (e) { if (!closed) { msg.textContent = e.message; timer = setTimeout(scan, 1000); } });
+    }
+    function capture() {
+      if (!video.videoWidth) return;
+      var vw = video.videoWidth, vh = video.videoHeight, k = Math.min(1, 1600 / Math.max(vw, vh)), c = document.createElement('canvas');
+      c.width = Math.round(vw * k); c.height = Math.round(vh * k);
+      c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+      var data = c.toDataURL('image/jpeg', 0.85);
+      stop(); ok(data);
+    }
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } }).then(function (s) {
+      if (closed) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      stream = s; track = s.getVideoTracks()[0];
+      video.srcObject = s;
+      var p = video.play(); if (p && p.catch) p.catch(function () { });
+      try { var caps = track.getCapabilities ? track.getCapabilities() : {}; if (caps.torch) torchBtn.style.display = ''; } catch (e) { }
+      if (qr) scan();
+    }, function (e) {
+      if (closed) return;
+      stop();
+      toast('Không mở được camera trong trang' + (e && e.name === 'NotAllowedError' ? ' (chưa cho phép dùng camera)' : '') + ' – dùng camera của điện thoại.', true);
+      cameraFile(opts, true).then(ok, no);
+    });
+  });
+}
+
+/** Quét QR rồi tra trên server. want: 'mold' | 'machine'. Trả Promise<{kind, id, name, code, active, mounted, text}>; hủy → reject(null). */
+function scanQr(want, title) {
+  return camera({ mode: 'qr', title: title }).then(function (text) {
+    return api('GET', '/api/qr/resolve?' + qs({ text: text, want: want }));
+  });
+}
+function qrIcon(text, onclick, cls) { var b = btn(text || '▦ QR', onclick, 'qr ' + (cls || '')); b.title = 'Quét mã QR bằng camera'; return b; }
+
+/** Hỏi gán mã QR vừa quét (chưa gán cho khuôn nào) cho khuôn moldId. Promise<true | false>. */
+function assignQr(r, moldId, moldName, oldAsset) {
+  if (!r.code) { toast('QR "' + r.text + '" không phải mã tài sản hợp lệ.', true); return Promise.resolve(false); }
+  var replace = !!oldAsset && oldAsset !== r.code;
+  if (!confirmBox('Mã QR ' + r.code + ' chưa gán cho khuôn nào.\n' + (replace ? 'Khuôn ' + moldName + ' đang có mã ' + oldAsset + ' – THAY bằng ' + r.code + '?' : 'Gán mã này cho khuôn ' + moldName + '?'))) return Promise.resolve(false);
+  return api('POST', '/api/qr/assign', { moldId: moldId, code: r.code, replace: replace }).then(function () { toast('Đã gán mã ' + r.code + ' cho ' + moldName + '.'); return true; });
+}
+
+/** Chụp ảnh bộ đếm (camera sau, khung chữ nhật) → JPEG cạnh dài 1600 px, 0.85 (đủ rõ để đọc số / OCR sau này). */
+function photoPicker(onChange) {
+  var data = null, img = h('img', { class: 'cphoto', alt: '', style: 'display:none' });
+  var b = btn('📷 Chụp bộ đếm', function () {
+    camera({ mode: 'photo' }).then(function (d) {
+      data = d; img.src = d; img.style.display = ''; b.textContent = '📷 Chụp lại';
+      if (onChange) onChange(d);
+    }, function (e) { if (e) fail(e); });
+  });
+  return { el: h('span', { class: 'cpick' }, [b, img]), get: function () { return data; },
            clear: function () { data = null; img.removeAttribute('src'); img.style.display = 'none'; b.textContent = '📷 Chụp bộ đếm'; } };
 }
 
-/** Khung nhập số đếm khuôn: tên khuôn, số dự kiến, ô số, chụp ảnh, "bộ đếm đã thay / về 0". */
+/**
+ * Nút "Quét QR xác nhận khuôn" (không bắt buộc): khuôn có mã tài sản → quét để chứng minh đúng khuôn; khuôn chưa có mã → quét tem để gán.
+ * Khuôn không có tem QR: bỏ qua, vẫn ghi bình thường.
+ */
+function qrVerifier() {
+  var mold = null, text = null, mark = h('span', { class: 'qrmark' });
+  var b = qrIcon('▦ Quét QR khuôn', function () {
+    if (!mold) return;
+    scanQr('mold', 'Quét tem QR trên khuôn ' + mold.name).then(function (r) {
+      if (r.kind === 'mold' && String(r.id) === String(mold.id)) { set(r.text); mold.asset = r.code; toast('Đúng khuôn ' + mold.name + '.'); return; }
+      if (r.kind === 'mold') { set(null); mark.textContent = '✗ QR là khuôn ' + r.name + ' – KHÔNG phải ' + mold.name; mark.className = 'qrmark bad'; toast('Sai khuôn: QR là ' + r.name + '.', true); return; }
+      if (r.kind === 'machine') { toast('Đây là QR máy ' + r.name + ' – quét tem QR dán trên khuôn.', true); return; }
+      if (!canEdit('molds')) { toast('QR "' + r.text + '" chưa gán cho khuôn nào – nhờ Tổ trưởng / Kỹ thuật gán.', true); return; }
+      return assignQr(r, mold.id, mold.name, mold.asset).then(function (okd) { if (okd) { mold.asset = r.code; set(r.text); } });
+    }).catch(function (e) { if (e) fail(e); });
+  });
+  function set(t) {
+    text = t;
+    mark.className = 'qrmark' + (t ? ' ok' : '');
+    mark.textContent = t ? '✓ Đã quét QR – đúng khuôn' : mold && !mold.asset ? 'Khuôn chưa có mã QR (không bắt buộc – có tem thì quét để gán)' : '';
+  }
+  return {
+    el: h('span', { class: 'qrver' }, [b, mark]),
+    /** m = {id, name, asset}; giữ kết quả quét nếu vẫn là khuôn đó. */
+    setMold: function (m) { var same = mold && m && String(mold.id) === String(m.id); mold = m; if (!same) set(null); else set(text); },
+    preset: function (moldId, t) { if (mold && String(mold.id) === String(moldId)) set(t); },
+    get: function () { return text; }, clear: function () { set(null); }
+  };
+}
+
+/** Khung nhập số đếm khuôn: tên khuôn, số dự kiến, ô số, chụp ảnh, "bộ đếm đã thay / về 0", quét QR xác nhận khuôn. */
 function counterBox(title, required) {
   var head = h('b'), info = h('div', { class: 'hint' }), val = h('input', { type: 'text', inputmode: 'numeric', placeholder: 'Số đếm shot trên khuôn', style: 'width:170px' });
-  var rs = h('input', { type: 'checkbox' }), pick = photoPicker(), req = h('span', { class: 'req' });
+  var rs = h('input', { type: 'checkbox' }), pick = photoPicker(), req = h('span', { class: 'req' }), qv = qrVerifier();
+  var rsLab = h('label', { class: 'hint' }, [rs, ' Bộ đếm đã thay / về 0']);
   val.addEventListener('input', function () { var d = val.value.replace(/[^\d]/g, ''); val.value = d ? Number(d).toLocaleString('vi-VN') : ''; });
   var el = h('div', { class: 'cbox', style: 'display:none' }, [h('div', null, [title + ': ', head, req]), info,
-    h('div', { class: 'crow' }, [val, pick.el, h('label', { class: 'hint' }, [rs, ' Bộ đếm đã thay / về 0'])])]);
+    h('div', { class: 'crow' }, [val, pick.el, rsLab]), h('div', { class: 'crow' }, qv.el)]);
   var o = {
     el: el, reason: null,
     show: function (on) { el.style.display = on ? '' : 'none'; },
     visible: function () { return el.style.display !== 'none'; },
-    info: function (name, text, isReq) { head.textContent = name; info.textContent = text; req.textContent = isReq ? ' (bắt buộc số + ảnh)' : required ? '' : ' (nên chụp)'; },
+    /** m = {moldId, name, asset, noCounter}: khuôn không có bộ đếm → ẩn ô số / reset, ảnh tùy chọn. */
+    info: function (m, text, isReq) {
+      if (o.moldId !== undefined && String(o.moldId) !== String(m.moldId)) { val.value = ''; rs.checked = false; pick.clear(); o.reason = null; }   // đổi khuôn: bỏ số / ảnh của khuôn trước
+      o.moldId = m.moldId;
+      head.textContent = m.name; info.textContent = text;
+      req.textContent = isReq ? ' (bắt buộc số + ảnh)' : m.noCounter ? '' : required ? '' : ' (nên chụp)';
+      val.style.display = rsLab.style.display = m.noCounter ? 'none' : '';
+      if (m.noCounter) { val.value = ''; rs.checked = false; }
+      qv.setMold({ id: m.moldId, name: m.name, asset: m.asset });
+    },
     value: function () { return val.value.replace(/[^\d]/g, ''); }, photo: pick.get, reset: function () { return rs.checked; },
+    qr: qv.get, presetQr: qv.preset,
     focus: function () { val.focus(); },
-    clear: function () { val.value = ''; rs.checked = false; pick.clear(); o.reason = null; }
+    clear: function () { val.value = ''; rs.checked = false; pick.clear(); qv.clear(); o.reason = null; }
   };
   return o;
 }
@@ -1443,9 +1678,10 @@ function moldLabel(r) { return r.Model || r.Item ? (r.Model || '') + ' / ' + (r.
 
 function pageMoldShot(page) {
   var q = h('input', { type: 'search', placeholder: 'Tìm khuôn…', style: 'width:200px' }), only = sel([{ id: '', name: 'Tất cả khuôn' }, { id: 'warn', name: 'Sắp đến hạn + quá hạn' },
-    { id: 'pend', name: 'Có số chờ xác nhận / thiếu số' }, { id: 'mounted', name: 'Đang lắp trên máy' }]), all = [], edit = canEdit('moldshot');
+    { id: 'pend', name: 'Có số chờ xác nhận / thiếu số' }, { id: 'mounted', name: 'Đang lắp trên máy' }, { id: 'noqr', name: 'Chưa có mã QR' }]), all = [], edit = canEdit('moldshot');
   var cols = [
     { key: 'Model', label: 'Khuôn', fmt: function (v, r) { return moldLabel(r); }, sortBy: function (v, r) { return moldLabel(r); } },
+    { key: 'AssetCode', label: 'Mã QR' },
     { key: 'ProductName', label: 'Sản phẩm', wrap: true },
     { key: 'Machine', label: 'Đang lắp', fmt: function (v, r) { return v ? v + ' (từ ' + fmtD(r.MountedSince) + ')' : ''; } },
     { key: 'LastValue', label: 'Số đọc gần nhất', num: true, fmt: function (v, r) { return r.NoCounter ? 'không có bộ đếm' : v === null ? '–' : num(v) + ' (' + fmtD(r.LastReadAt) + ')'; } },
@@ -1462,9 +1698,9 @@ function pageMoldShot(page) {
   function show() {
     var words = fold(q.value.trim()).split(/\s+/).filter(Boolean), f = only.value;
     var rows = all.filter(function (r) {
-      var k = fold([moldLabel(r), r.Code, r.ProductName, r.Machine].join(' '));
+      var k = fold([moldLabel(r), r.Code, r.AssetCode, r.ProductName, r.Machine].join(' '));
       if (words.some(function (w) { return k.indexOf(w) < 0; })) return false;
-      return f === 'warn' ? r.MaintLevel > 0 : f === 'pend' ? r.PendingCount + r.MissingCount > 0 : f === 'mounted' ? !!r.Machine : true;
+      return f === 'warn' ? r.MaintLevel > 0 : f === 'pend' ? r.PendingCount + r.MissingCount > 0 : f === 'mounted' ? !!r.Machine : f === 'noqr' ? !r.AssetCode : true;
     });
     clear(out); out.appendChild(grid(rows, cols, { onRow: history, rowClass: function (r) { return r.MaintLevel === 2 ? 'rowbad' : ''; }, sortId: 'moldshot' }));
     var c = [0, 0, 0]; all.forEach(function (r) { c[r.MaintLevel]++; });
@@ -1472,9 +1708,17 @@ function pageMoldShot(page) {
       ' · * = chưa có mốc bảo dưỡng, tính từ lần đầu có dữ liệu · bấm 1 khuôn để xem lịch sử, ảnh, ghi bảo dưỡng · shot dùng tính BD = lớn hơn của (shot máy, chênh số đếm khuôn)';
     show.rows = rows;
   }
-  function load() { api('GET', '/api/moldshot').then(function (r) { all = r; show(); }, fail); }
+  function load() { return api('GET', '/api/moldshot').then(function (r) { all = r; show(); }, fail); }
   q.addEventListener('input', show); only.addEventListener('change', show);
-  page.appendChild(h('div', { class: 'bar' }, [q, only, btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ShotKhuon', show.rows, cols); })]));
+  // quét tem QR trên khuôn → mở lịch sử khuôn đó
+  var qrFind = qrIcon('▦ QR khuôn', function () {
+    scanQr('mold', 'Quét tem QR trên khuôn').then(function (r) {
+      if (r.kind !== 'mold') { toast(r.kind === 'machine' ? 'Đây là QR máy ' + r.name + ' – quét tem trên khuôn.' : 'QR "' + r.text + '" chưa gán cho khuôn nào. Mở khuôn trong bảng → "Gán mã QR".', true); return; }
+      var row = all.filter(function (x) { return String(x.MoldId) === String(r.id); })[0];
+      if (row) { q.value = ''; show(); history(row); } else toast('Khuôn ' + r.name + ' không có trong bảng (ngừng sử dụng, chưa có dữ liệu).', true);
+    }).catch(function (e) { if (e) fail(e); });
+  });
+  page.appendChild(h('div', { class: 'bar' }, [q, qrFind, only, btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ShotKhuon', show.rows, cols); })]));
   page.appendChild(out); page.appendChild(info);
   load();
 
@@ -1495,6 +1739,7 @@ function pageMoldShot(page) {
           { key: 'Status', label: 'Trạng thái', fmt: function (v) { return MS_STATUS[v] || v; }, cls: function (v) { return v === 'Pending' || v === 'Missing' ? 'warn' : ''; } },
           { key: 'Reason', label: 'Lý do / ghi chú', wrap: true, fmt: function (v, r) { return [v, r.Note, r.ConfirmedBy ? 'XN: ' + r.ConfirmedBy + (r.ConfirmNote ? ' – ' + r.ConfirmNote : '') : ''].filter(Boolean).join(' · '); } },
           { key: 'CreatedBy', label: 'Người ghi' },
+          { key: 'QrVerified', label: 'QR', fmt: function (v) { return v ? '✓' : ''; }, cls: function (v) { return v ? 'good' : ''; } },
           { key: 'HasPhoto', label: 'Ảnh', sort: false, fmt: function (v, r) { return v ? h('img', { class: 'cthumb', src: '/api/moldcounter/photo/' + r.Id, alt: 'ảnh', loading: 'lazy',
               onclick: function () { viewPhoto(r); } }) : ''; } },
           { key: 'Id', label: '', sort: false, fmt: function (v, r) {
@@ -1510,24 +1755,40 @@ function pageMoldShot(page) {
       }, fail);
     }
     function addReading(kind) {
-      var pick = photoPicker(), d = dialog((kind === 'Maint' ? 'Ghi bảo dưỡng – ' : 'Đọc kiểm tra bộ đếm – ') + moldLabel(m), [
+      var pick = photoPicker(), qv = qrVerifier(), d = dialog((kind === 'Maint' ? 'Ghi bảo dưỡng – ' : 'Đọc kiểm tra bộ đếm – ') + moldLabel(m), [
         { name: 'value', label: 'Số đếm shot', value: '' }, { name: 'readAt', label: 'Lúc', type: 'datetime-local', value: localInput(new Date()) },
         { name: 'reset', label: 'Bộ đếm đã thay / về 0', type: 'bool' }, { name: 'note', label: 'Ghi chú', value: '' }],
         function (v) {
           if (!m.NoCounter && !pick.get()) throw new Error('Chụp ảnh bộ đếm.');
-          return api('POST', '/api/moldshot/reading', { moldId: m.MoldId, kind: kind, value: v.value, readAt: v.readAt, reset: v.reset, note: v.note, photo: pick.get() })
+          return api('POST', '/api/moldshot/reading', { moldId: m.MoldId, kind: kind, value: v.value, readAt: v.readAt, reset: v.reset, note: v.note, photo: pick.get(), qr: qv.get() })
             .then(function (r) { toast(r.status === 'Pending' ? 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ xác nhận.' : 'Đã ghi.'); reload(); load(); });
-        }, { note: kind === 'Maint' ? 'Sau khi ghi, shot tính bảo dưỡng của khuôn bắt đầu lại từ 0.' : 'Số dự kiến = lần đọc trước + shot máy đếm từ đó.' });
-      var bd = d.inputs.value.closest('.body'); bd.appendChild(h('div', { class: 'row' }, [h('label', { text: 'Ảnh bộ đếm' }), pick.el]));
+        }, { note: (kind === 'Maint' ? 'Sau khi ghi, shot tính bảo dưỡng của khuôn bắt đầu lại từ 0.' : 'Số dự kiến = lần đọc trước + shot máy đếm từ đó.') +
+             (m.NoCounter ? ' Khuôn không có bộ đếm: không cần số / ảnh.' : '') });
+      var bd = d.inputs.value.closest('.body');
+      if (m.NoCounter) [d.inputs.value, d.inputs.reset].forEach(function (x) { x.closest('.row').style.display = 'none'; });
+      bd.appendChild(h('div', { class: 'row' }, [h('label', { text: 'Ảnh bộ đếm' }), pick.el]));
+      bd.appendChild(h('div', { class: 'row' }, [h('label', { text: 'Xác nhận khuôn' }), qv.el]));
+      qv.setMold({ id: m.MoldId, name: moldLabel(m), asset: m.AssetCode });
     }
+    function setQr() {
+      scanQr('mold', 'Quét tem QR dán trên khuôn ' + moldLabel(m)).then(function (r) {
+        if (r.kind === 'mold' && String(r.id) === String(m.MoldId)) { toast('Khuôn này đã có mã ' + r.code + '.'); return; }
+        if (r.kind === 'mold') { toast('Mã này đang gán cho khuôn ' + r.name + '. Sửa ở Danh mục → Khuôn nếu gán nhầm.', true); return; }
+        if (r.kind === 'machine') { toast('Đây là QR máy ' + r.name + '.', true); return; }
+        return assignQr(r, m.MoldId, moldLabel(m), m.AssetCode).then(function (okd) { if (okd) { m.AssetCode = r.code; title.textContent = titleText(); load(); } });
+      }).catch(function (e) { if (e) fail(e); });
+    }
+    function titleText() { return 'Shot khuôn – ' + moldLabel(m) + (m.AssetCode ? ' · QR ' + m.AssetCode : ' · chưa có mã QR'); }
+    var title = h('h3', { text: titleText() });
     function confirmReading(r) {
       dialog('Trưởng ca xác nhận số đếm', [{ name: 'reason', label: 'Lý do', type: 'select', options: SHOT_REASONS.map(function (s) { return { id: s, name: s }; }), value: r.Reason && SHOT_REASONS.indexOf(r.Reason.split(':')[0]) >= 0 ? r.Reason.split(':')[0] : SHOT_REASONS[0] },
         { name: 'note', label: 'Ghi chú xác nhận', value: '' }],
         function (v) { return api('POST', '/api/moldshot/confirm/' + r.Id, { reason: r.Reason ? null : v.reason, note: v.note }).then(function () { toast('Đã xác nhận.'); reload(); load(); }); },
         { note: (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + ': số đọc ' + (r.CounterValue === null ? '–' : num(r.CounterValue)) + (r.ExpectedValue !== null ? ', dự kiến ' + num(r.ExpectedValue) : '') + (r.Reason ? ' · lý do: ' + r.Reason : ''), okText: 'Xác nhận' });
     }
-    var dlg = h('div', { class: 'dialog wide xwide' }, [h('h3', { text: 'Shot khuôn – ' + moldLabel(m) }), body,
-      h('div', { class: 'foot' }, [edit ? btn('Đọc kiểm tra', function () { addReading('Check'); }) : null, edit ? btn('Ghi bảo dưỡng', function () { addReading('Maint'); }) : null, btn('Đóng', close, 'primary')])]);
+    var dlg = h('div', { class: 'dialog wide xwide' }, [title, body,
+      h('div', { class: 'foot' }, [edit && canEdit('molds') ? qrIcon(m.AssetCode ? '▦ Đổi mã QR' : '▦ Gán mã QR', setQr) : null,
+        edit && !m.NoCounter ? btn('Đọc kiểm tra', function () { addReading('Check'); }) : null, edit ? btn('Ghi bảo dưỡng', function () { addReading('Maint'); }) : null, btn('Đóng', close, 'primary')])]);
     ov = h('div', { class: 'overlay' }, dlg);
     document.body.appendChild(ov);
     reload();

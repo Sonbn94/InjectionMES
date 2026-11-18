@@ -52,7 +52,7 @@ Nối tiếp `PHUONG_AN_SHOT_KHUON.md` mục 7. Gói shot khuôn (`2026-11-18o_s
 6. (Tùy chọn, mục C) Nếu độ tin < ngưỡng và bật `OcrCloud=1` trong `MesWeb.exe.config`: gửi **ảnh đã cắt** (nhỏ, không có người) tới Claude Haiku, chỉ hỏi "dãy số trên bộ đếm là gì", thời gian chờ tối đa 5 s; lỗi mạng thì bỏ qua, giữ kết quả A.
 - Windows OCR gọi từ .NET 4.8 qua tham chiếu `Windows.winmd` + `System.Runtime.WindowsRuntime` (không cần NuGet). Dịch vụ chạy tài khoản hệ thống vẫn dùng được – sẽ thử bằng bản `bin\ThuWeb` trước.
 
-## 7. Dữ liệu (`Database\21_OcrBoDem.sql`, chạy lại nhiều lần không sao)
+## 7. Dữ liệu (`Database\22_OcrBoDem.sql`, chạy lại nhiều lần không sao)
 - Thêm cột `dbo.MoldCounter`: `OcrValue bigint NULL`, `OcrConfidence decimal(4,3) NULL`, `OcrEngine varchar(20) NULL` (`win` / `tess` / `cloud`), `OcrMs int NULL`, `CropBox varchar(40) NULL` (vùng khoanh). "OCR đúng" = `OcrValue = CounterValue`.
 - Thêm cột `dbo.Mold`: `CounterDigits tinyint NULL` (số chữ số của bộ đếm), `CounterType varchar(10) NULL` (`Mech` / `LCD`) – sửa ở Danh mục → Khuôn, không bắt buộc.
 - View `vw_OcrAccuracy`: theo tuần / theo khuôn / theo cách đọc: số lần, % đúng, % sửa tay, thời gian TB.

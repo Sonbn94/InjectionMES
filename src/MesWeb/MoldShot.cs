@@ -65,7 +65,8 @@ namespace MesWeb
             return Safe(() => Sql.Query(
                 "SELECT s.MoldId, s.Code, s.Model, s.Item, s.MoldNo, s.ProductName, s.Cavity, s.Active, s.NoCounter, s.MaintIntervalShots, " +
                 "s.LastValue, s.LastReadAt, s.LastKind, s.EstValue, s.MaintAt, s.MaintValue, s.BaseAt, s.NoMaintBase, s.ShotsSinceMaint, s.MaintPct, s.MaintLevel, " +
-                "s.PendingCount, s.MissingCount, s.MountedMachineId, m.Code AS Machine, s.MountedSince " +
+                "s.PendingCount, s.MissingCount, s.MountedMachineId, m.Code AS Machine, s.MountedSince, " +
+                (QrApi.Installed() ? "(SELECT md.AssetCode FROM dbo.Mold md WHERE md.MoldId = s.MoldId)" : "CAST(NULL AS nvarchar(30))") + " AS AssetCode " +
                 "FROM dbo.vw_MoldShotStatus s LEFT JOIN dbo.Machine m ON m.MachineId = s.MountedMachineId " +
                 "WHERE s.Active = 1 OR s.LastReadAt IS NOT NULL OR s.MountedMachineId IS NOT NULL " +
                 "ORDER BY s.MaintLevel DESC, s.MaintPct DESC, s.Model, s.Item, s.MoldNo"));
@@ -77,7 +78,7 @@ namespace MesWeb
             return Safe(() => Json.Obj(
                 "readings", Sql.Query(
                     "SELECT r.Id, r.Kind, r.ReadAt, r.CounterValue, r.IsReset, r.MachineShots, r.ExpectedValue, r.Deviation, r.Status, r.Reason, " +
-                    "CASE WHEN r.PhotoFile IS NULL THEN 0 ELSE 1 END AS HasPhoto, r.Note, r.CreatedBy, r.CreatedAt, r.ConfirmedBy, r.ConfirmedAt, r.ConfirmNote, " +
+                    "CASE WHEN r.PhotoFile IS NULL THEN 0 ELSE 1 END AS HasPhoto, " + (QrApi.HasVerifyColumn() ? "r.QrVerified" : "CAST(NULL AS bit) AS QrVerified") + ", r.Note, r.CreatedBy, r.CreatedAt, r.ConfirmedBy, r.ConfirmedAt, r.ConfirmNote, " +
                     "m.Code AS Machine FROM dbo.MoldCounter r LEFT JOIN dbo.Machine m ON m.MachineId = r.MachineId " +
                     "WHERE r.MoldId = @k ORDER BY r.ReadAt DESC, r.Id DESC", "@k", mold),
                 "intervals", Sql.Query(
@@ -114,14 +115,14 @@ namespace MesWeb
                 if (prev != null)
                 {
                     var p = PlanUnmount(prev, t, null, false);
-                    old = Json.Obj("moldId", prev.MoldId, "name", prev.MoldName, "noCounter", prev.NoCounter, "mountValue", p.MountValue,
+                    old = Json.Obj("moldId", prev.MoldId, "name", prev.MoldName, "noCounter", prev.NoCounter, "asset", QrApi.AssetOf(prev.MoldId), "mountValue", p.MountValue,
                                    "machineShots", p.MachineShots, "expected", p.Expected, "lastValue", p.LastValue, "lastReadAt", p.LastReadAt, "since", prev.Start);
                 }
                 if (mold.HasValue)
                 {
                     var k = MoldInfo(mold.Value);
                     var last = LastReading(mold.Value, t);
-                    neu = Json.Obj("moldId", mold.Value, "name", k.Name, "noCounter", k.NoCounter,
+                    neu = Json.Obj("moldId", mold.Value, "name", k.Name, "noCounter", k.NoCounter, "asset", QrApi.AssetOf(mold.Value),
                                    "lastValue", last == null ? null : last[0], "lastReadAt", last == null ? null : last[1]);
                 }
                 return Json.Obj("old", old, "new", neu);
@@ -138,6 +139,7 @@ namespace MesWeb
             public int MoldId; public string Kind; public int? IntervalId, MachineId; public DateTime ReadAt;
             public long? Value, MountValue, MachineShots, Expected, LastValue; public object LastReadAt;
             public bool Reset; public string Status = "OK", Reason, Photo, Note;
+            public bool? QrOk;                                   // đã quét QR trên khuôn và đúng khuôn (21_MaTaiSan.sql)
             public long? Deviation { get { return Value.HasValue && Expected.HasValue ? Value - Expected : null; } }
         }
 
@@ -237,6 +239,7 @@ namespace MesWeb
                 }
                 var p = PlanUnmount(prev, t, v, Flag(c, "oldReset"));
                 p.Reason = Trim(c.S("oldReason"), 100); p.Note = Trim(c.S("note"), 300);
+                p.QrOk = QrApi.Verify(c.S("oldQr"), prev.MoldId, prev.MoldName + " (khuôn tháo ra)");
                 if (prev.NoCounter && !v.HasValue) p.Status = "OK";
                 else Evaluate(p, "khuôn tháo ra");
                 p.Photo = SavePhoto(photo, prev.MoldId, t, "T");
@@ -249,7 +252,9 @@ namespace MesWeb
                                       Reset = Flag(c, "newReset"), Reason = Trim(c.S("newReason"), 100), Note = Trim(c.S("note"), 300) };
                 var last = LastReading(newMold.Value, t);
                 if (last != null) { p.LastValue = Convert.ToInt64(last[0]); p.LastReadAt = last[1]; p.Expected = p.LastValue; }
-                if (k.NoCounter && !p.Value.HasValue) { if (string.IsNullOrEmpty(c.S("newPhoto"))) return plan; p.Status = "OK"; }
+                p.QrOk = QrApi.Verify(c.S("newQr"), newMold.Value, k.Name + " (khuôn lắp vào)");
+                // khuôn không có bộ đếm, không số, không ảnh: chỉ ghi khi có quét QR xác nhận
+                if (k.NoCounter && !p.Value.HasValue) { if (string.IsNullOrEmpty(c.S("newPhoto")) && p.QrOk == null) return plan; p.Status = "OK"; }
                 else Evaluate(p, "khuôn lắp vào");
                 p.Photo = SavePhoto(c.S("newPhoto"), newMold.Value, t, "L");
                 plan.Items.Add(p);
@@ -282,8 +287,9 @@ namespace MesWeb
 
         static void Insert(Pending p, int? changeId, string user)
         {
+            bool qr = p.QrOk.HasValue && QrApi.HasVerifyColumn();
             Sql.Exec("INSERT dbo.MoldCounter (MoldId, Kind, MoldChangeId, IntervalId, MachineId, ReadAt, CounterValue, IsReset, MachineShots, ExpectedValue, Deviation, " +
-                     "Status, Reason, PhotoFile, Note, CreatedBy) VALUES (@k, @kind, @c, @i, @m, @t, @v, @r, @ms, @e, @d, @s, @rs, @p, @n, @u)",
+                     "Status, Reason, PhotoFile, Note, CreatedBy" + (qr ? ", QrVerified" : "") + ") VALUES (@k, @kind, @c, @i, @m, @t, @v, @r, @ms, @e, @d, @s, @rs, @p, @n, @u" + (qr ? ", 1" : "") + ")",
                      "@k", p.MoldId, "@kind", p.Kind, "@c", (object)changeId, "@i", (object)p.IntervalId, "@m", (object)p.MachineId, "@t", p.ReadAt,
                      "@v", (object)p.Value, "@r", p.Reset, "@ms", (object)p.MachineShots, "@e", (object)p.Expected, "@d", (object)p.Deviation,
                      "@s", p.Status, "@rs", (object)p.Reason, "@p", (object)p.Photo, "@n", (object)p.Note, "@u", user);
@@ -340,6 +346,7 @@ namespace MesWeb
                                   Reason = Trim(c.S("reason"), 100), Note = Trim(c.S("note"), 300) };
             if (!p.Value.HasValue && !(kind == "Maint" && k.NoCounter)) throw new ApiException(400, "Nhập số đếm shot.");
             if (!k.NoCounter && string.IsNullOrEmpty(c.S("photo"))) throw new ApiException(400, "Chụp ảnh bộ đếm.");
+            p.QrOk = QrApi.Verify(c.S("qr"), mold, k.Name);
             var last = LastReading(mold, t);
             if (last != null)
             {

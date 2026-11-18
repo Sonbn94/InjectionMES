@@ -1,0 +1,12 @@
+﻿2026-11-18 (ac) – Quét QR khuôn / máy đúc; camera có khung ngắm khi chụp bộ đếm / quét QR
+Lý do: anh Sơn: khuôn có tem QR mã tài sản (VD R2679BD8), máy đúc có tem QR mã máy -> quét để chọn / xác nhận; chụp bộ đếm và quét QR có khung ở giữa cho dễ ngắm.
+Khuôn không có tem QR hoặc không có bộ đếm: vẫn chọn tay / ghi như cũ, QR không bắt buộc ở đâu cả.
+- Database\21_MaTaiSan.sql: cột Mold.AssetCode (mã tài sản, viết HOA, không trùng – MesWeb kiểm tra), MoldCounter.QrVerified (1 = đã quét QR đúng khuôn khi ghi số).
+- Web\MesWeb.exe: API /api/qr/resolve (chuỗi QR -> khuôn theo mã tài sản / máy theo mã máy), /api/qr/assign (gán mã QR vừa quét cho khuôn);
+  ghi số đếm nhận oldQr/newQr/qr: QR sai khuôn -> chặn; Danh mục Khuôn thêm "Mã tài sản"; Shot khuôn trả AssetCode, lịch sử có QrVerified.
+- Web\wwwroot\app.js, app.css, jsQR.js (thư viện đọc QR mã nguồn mở, Apache-2.0, chạy trong mạng nội bộ):
+  camera trong trang (cần mở bằng https://<server>:8443 – app đã cài) có khung vuông (QR, tự nhận) / chữ nhật (bộ đếm, bấm Chụp), nút đèn flash;
+  mở bằng HTTP thì dùng app camera của điện thoại (không có khung), QR đọc từ ảnh chụp.
+  Thay khuôn: nút "QR máy", "QR khuôn" (chọn khuôn + tự xác nhận), mỗi khung số đếm có "Quét QR khuôn"; QR chưa gán -> hỏi gán cho khuôn đang chọn.
+  Shot khuôn: nút "QR khuôn" mở lịch sử, cột "Mã QR", lọc "Chưa có mã QR", "Gán / Đổi mã QR", Đọc kiểm tra / Ghi bảo dưỡng có quét QR.
+  Khuôn không có bộ đếm: ẩn ô số / reset, không bắt ảnh, ẩn "Đọc kiểm tra". Đổi khuôn trong khung số đếm thì bỏ số + ảnh của khuôn trước.

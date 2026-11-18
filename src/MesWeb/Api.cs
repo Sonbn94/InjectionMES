@@ -68,6 +68,7 @@ namespace MesWeb
                 "SELECT UserId, UserName, FullName, Role, Active, MustChangePassword, CreatedAt, LastLogin FROM dbo.AppUser ORDER BY UserName"));
             w.Map("POST", "/api/users", Role.Admin, SaveUser);
             MoldShotApi.Register(w);                                       // shot khuôn: ảnh bộ đếm, bảo dưỡng (18/11/2026)
+            QrApi.Register(w);                                             // quét QR khuôn (mã tài sản) / máy đúc (mã máy) (18/11/2026)
             w.Map("GET", "/api/access", Role.Viewer, Access.Get);          // phân quyền + bật/tắt chức năng
             w.Map("POST", "/api/access", Role.Admin, Access.Save);
             w.Map("GET", "/api/audit", Role.Admin, c => Sql.Query(
@@ -533,7 +534,8 @@ namespace MesWeb
                 C("Model", "text", "Model", true), C("Item", "text", "Item", true), C("MoldNo", "text", "Số # khuôn", true),
                 C("Code", "text", "Mã khuôn (trống = tự tạo Model-Item#Số)"), C("ProductName", "text", "Sản phẩm"), C("Cavity", "int", "Số cavity", true),
                 C("StdCycleSec", "num", "Chu kỳ chuẩn (s)", true), C("Active", "bool", "Đang dùng"),
-                C("NoCounter", "bool", "Không có bộ đếm shot"), C("MaintIntervalShots", "int", "Chu kỳ bảo dưỡng (shot, trống = 50 000)") } } },
+                C("NoCounter", "bool", "Không có bộ đếm shot"), C("MaintIntervalShots", "int", "Chu kỳ bảo dưỡng (shot, trống = 50 000)"),
+                C("AssetCode", "text", "Mã tài sản (tem QR trên khuôn, trống = chưa có)") } } },
             { "shift", new Table { Name = "Shift", Title = "Ca", Key = "ShiftId", Identity = true, OrderBy = "StartTime", Unique = new[] { "Name" }, Cols = new[] {
                 C("Name", "text", "Tên ca", true), C("StartTime", "time", "Bắt đầu", true), C("EndTime", "time", "Kết thúc", true), C("Active", "bool", "Đang dùng") } } },
             { "shiftbreak", new Table { Name = "ShiftBreak", Title = "Giờ nghỉ", Key = "Id", Identity = true, OrderBy = "ShiftId, StartTime", Unique = new[] { "ShiftId", "StartTime" }, Cols = new[] {
@@ -693,6 +695,17 @@ namespace MesWeb
             if (model == "" || item == "" || no == "") return;                 // Convert1 báo thiếu
             if (get("Code") == "") vals["Code"] = model + "-" + item + "#" + no;
             if (get("Code").Length > 100) throw new ApiException(400, "Mã khuôn tối đa 100 ký tự.");
+            if (vals.ContainsKey("AssetCode"))                                 // mã tài sản (tem QR): viết HOA, không trùng khuôn khác
+            {
+                string asset = QrApi.NormalizeAsset(get("AssetCode"));
+                vals["AssetCode"] = asset;
+                if (asset != "")
+                {
+                    object used = Sql.Scalar("SELECT TOP (1) Code FROM dbo.Mold WHERE AssetCode = @a AND (@k IS NULL OR MoldId <> @k)",
+                                             "@a", asset, "@k", string.IsNullOrEmpty(key) ? null : (object)int.Parse(key));
+                    if (used != null && !(used is DBNull)) throw new ApiException(409, "Mã tài sản " + asset + " đã gán cho khuôn " + used + ".");
+                }
+            }
             object dup = Sql.Scalar("SELECT TOP (1) Code FROM dbo.Mold WHERE UPPER(LTRIM(RTRIM(Model))) = UPPER(@a) AND UPPER(LTRIM(RTRIM(Item))) = UPPER(@b) " +
                                     "AND UPPER(LTRIM(RTRIM(MoldNo))) = UPPER(@c) AND (@k IS NULL OR MoldId <> @k)",
                                     "@a", model, "@b", item, "@c", no, "@k", string.IsNullOrEmpty(key) ? null : (object)int.Parse(key));

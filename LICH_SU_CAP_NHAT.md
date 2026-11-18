@@ -8,7 +8,23 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-18 (ab) – Shot khuôn: số đếm bộ đếm khuôn + ảnh khi lắp / tháo, lịch sử, cảnh báo bảo dưỡng (gói `2026-11-18o_shot_khuon`, CHỜ anh chạy CAP_NHAT.bat)
+## 2026-11-18 (ac) – Quét QR khuôn / máy đúc; camera có khung ngắm (gói `2026-11-18p_qr_khuon_may`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn: khuôn có tem QR mã tài sản (VD R2679BD8), máy đúc có tem QR mã máy (A-01…) → quét để chọn / xác nhận khuôn, máy; chụp bộ đếm và quét QR có khung ở giữa cho dễ ngắm. Có khuôn không có tem QR hoặc không có bộ đếm → QR không bắt buộc ở đâu cả, vẫn chọn tay như cũ.
+
+**Thay đổi**
+- `Database/21_MaTaiSan.sql` (mới): `Mold.AssetCode nvarchar(30)` (viết HOA; không trùng do MesWeb kiểm tra – không dùng filtered index vì bắt QUOTED_IDENTIFIER ON cho mọi script sqlcmd sửa dbo.Mold); `MoldCounter.QrVerified bit`.
+- `src/MesWeb/Qr.cs` (mới): `GET /api/qr/resolve?text=&want=mold|machine` – tìm khuôn theo mã tài sản (hoặc mã khuôn), máy theo mã máy (không phân biệt hoa thường, bỏ qua `-`/khoảng trắng); QR là link thì lấy đoạn cuối đường dẫn / tham số; chưa gán thì trả mã gợi ý. `POST /api/qr/assign` (Tổ trưởng): gán mã cho khuôn – trùng khuôn khác bị chặn, đổi mã cũ phải xác nhận. `Verify()`: QR gửi kèm số đếm phải đúng khuôn, sai → lỗi 400.
+- `MoldShot.cs`: nhận `oldQr`/`newQr` (Thay khuôn), `qr` (Đọc kiểm tra / Bảo dưỡng) → `QrVerified = 1`; khuôn không có bộ đếm lắp vào có quét QR thì vẫn ghi 1 dòng; Expect trả `asset`; Shot khuôn trả `AssetCode`, lịch sử trả `QrVerified`. `Api.cs`: Danh mục Khuôn thêm "Mã tài sản" (chuẩn hóa + chặn trùng).
+- `app.js`/`app.css` + `wwwroot/jsQR.js` (jsQR 1.4.0, Apache-2.0, tải từ cdn.jsdelivr.net, anh Sơn đồng ý): camera trong trang khi mở HTTPS – khung vuông (QR, tự nhận, rung khi đọc được) / khung chữ nhật 5:2 (bộ đếm, bấm Chụp), nút đèn flash nếu máy hỗ trợ, nút chuyển sang app camera; HTTP / không mở được camera → app camera điện thoại, QR đọc từ ảnh (cả ảnh rồi phần giữa phóng to, thử QR đảo màu). Giải mã: BarcodeDetector (Chrome Android) hoặc jsQR. Thay khuôn: "QR máy", "QR khuôn" (chọn khuôn + khung "Khuôn lắp vào" tự ✓), "Quét QR khuôn" trong mỗi khung số đếm (sai khuôn báo đỏ; chưa có mã → hỏi gán). Shot khuôn: "QR khuôn" mở lịch sử, cột "Mã QR", lọc "Chưa có mã QR", "Gán / Đổi mã QR", cột QR ✓ trong lịch sử. Khuôn không có bộ đếm: ẩn ô số / reset, ẩn "Đọc kiểm tra". Đổi khuôn trong khung số đếm thì bỏ số + ảnh của khuôn trước (trước đây ảnh khuôn cũ còn lại).
+
+**Kiểm tra**: MSBuild Release OK. DB thử `MES_THU` (bản sao lưu 18/11 02:00, đã xóa sau khi thử): SQL 20 + 21 chạy 2 lần OK. API: `a01` → máy A-01; mã chưa gán → gợi ý mã (cả dạng link); gán R2679BD8 cho khuôn 1 → tra ra khuôn 1; gán trùng / đổi mã không xác nhận / mã sai dạng bị chặn; tháo khuôn với QR khuôn khác → 400, QR đúng → `QrVerified = 1`; khuôn không có bộ đếm lắp không ảnh / không QR → không có dòng số đếm. Giao diện (trình duyệt trên server, camera giả bằng canvas, giải mã QR giả): khung vuông / chữ nhật hiện đúng cả khổ điện thoại, chụp ra ảnh, "QR khuôn" chọn khuôn + tự ✓, quét sai khuôn báo đỏ, lưu lắp khuôn → `QrVerified = 1`; Shot khuôn: gán mã cho khuôn không có bộ đếm, ghi bảo dưỡng có QR. **CHƯA thử camera + tem QR thật trên điện thoại** (server không có camera; jsQR chỉ thử tải được, chưa giải mã ảnh QR thật).
+
+**Quay lại**: chép `Backup\2026-11-18p_qr_khuon_may_…\Web` vào `Web\` (dừng MesWeb trước). Cột mới để lại không ảnh hưởng bản cũ.
+
+---
+
+## 2026-11-18 (ab) – Shot khuôn: số đếm bộ đếm khuôn + ảnh khi lắp / tháo, lịch sử, cảnh báo bảo dưỡng (gói `2026-11-18o_shot_khuon`, đã cài 18/11 20:08)
 
 **Lý do**: anh Sơn: lưu shot của mỗi khuôn khi hạ / lên khuôn bằng ảnh chụp bộ đếm của kỹ thuật, có lịch sử và cảnh báo. Phương án + các điểm anh chốt: `PHUONG_AN_SHOT_KHUON.md` (mục 9). Làm trực tiếp trên server.
 
