@@ -1,4 +1,4 @@
-# PHƯƠNG ÁN – Đọc số bộ đếm shot khuôn từ ảnh (OCR) – bản 2 (19/11/2026, chờ anh Sơn duyệt)
+# PHƯƠNG ÁN – Đọc số bộ đếm shot khuôn từ ảnh (OCR) – bản 2 (19/11/2026, anh Sơn: ĐỂ SAU)
 
 Nối tiếp `PHUONG_AN_SHOT_KHUON.md` mục 7. Gói shot khuôn đã cài (18/11): kỹ thuật chụp ảnh bộ đếm + nhập tay số. Phương án này **tự điền sẵn số đọc từ ảnh**, kỹ thuật chỉ nhìn lại rồi bấm Lưu.
 Bản 1 (18/11) đề xuất dùng Windows OCR; đo thử ngày 19/11 trên ảnh thật cho thấy **không dùng được** (mục 2) → bản này đổi cách đọc.
@@ -78,3 +78,4 @@ ShotLine "Mold Sensor 2nd Gen" có QR + số serial riêng → **có thể** có
 ## 8. Lịch sử quyết định
 - 18/11/2026 (bản 1): anh chốt **đợi ảnh thật** (≥ 150 ảnh) rồi mới đo thử.
 - 19/11/2026 (bản 2): anh yêu cầu làm phương án + đề xuất triển khai; đo thử trên 2 ảnh thật → bỏ Windows OCR, chuyển sang bộ đọc 7 đoạn định vị bằng QR bộ đếm; đề xuất làm "chụp chuẩn" trước để có ảnh tốt.
+- 19/11/2026: anh trả lời **"Để sau"** – chưa làm bước 1; các câu mục 7 còn mở.
