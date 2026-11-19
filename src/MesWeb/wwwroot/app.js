@@ -2223,14 +2223,15 @@ var QRGEN = (function () {
   }
   return { make: make, canvas: canvas };
 })();
-/** Tem dán máy: mã QR + mã máy chữ to + tên (nếu có) bên dưới → canvas. */
-function machineLabel(code, name, px) {
+/** Tem dán: mã QR + mã chữ to + dòng tên (nếu có) + dòng phụ (nếu có) bên dưới → canvas. */
+function machineLabel(code, name, px, name2) {
   px = px || 8;
-  var q = QRGEN.canvas(code, px), W = q.width, H = q.height + Math.round(W * 0.42), c = document.createElement('canvas'); c.width = W; c.height = H;
+  var q = QRGEN.canvas(code, px), W = q.width, extra = name2 ? Math.round(W * 0.13) : 0, H = q.height + Math.round(W * 0.42) + extra, c = document.createElement('canvas'); c.width = W; c.height = H;
   var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(q, 0, 0);
   g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = 'bold ' + Math.round(W * 0.2) + 'px Arial, sans-serif'; g.fillText(code, W / 2, q.height + W * 0.1, W * 0.94);
   if (name && name !== code) { g.font = Math.round(W * 0.09) + 'px Arial, sans-serif'; g.fillText(name, W / 2, q.height + W * 0.29, W * 0.94); }
+  if (name2) { g.font = Math.round(W * 0.075) + 'px Arial, sans-serif'; g.fillText(name2, W / 2, q.height + W * 0.41, W * 0.94); }
   g.strokeStyle = '#999'; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2);
   return c;
 }
@@ -2372,7 +2373,7 @@ function parseDelimited(text) {
 }
 
 /** Ghép dữ liệu bảng (dòng đầu = tiêu đề) với cột danh mục → [{__line, Cột: giá trị}] + cột không nhận ra. */
-var QR_COLS = ['nội dung qr', 'tem qr (in dán lên máy)'];   // cột thêm khi xuất Excel danh mục Máy – nhập lại thì bỏ qua
+var QR_COLS = ['nội dung qr', 'tem qr (in dán lên máy)', 'tem qr (in dán lên khuôn)'];   // cột thêm khi xuất Excel danh mục Máy / Khuôn – nhập lại thì bỏ qua
 function mapCatalogRows(meta, cols, table) {
   var norm = function (s) { return String(s === null || s === undefined ? '' : s).replace(/\*/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); };
   table = table.filter(function (r) { return r.some(function (x) { return String(x).trim() !== ''; }); });
@@ -2448,39 +2449,50 @@ function pageCatalog(page) {
     return makeXlsx(meta.title, data, cols.map(function (c) { return c.type === 'json' ? 60 : Math.max(12, Math.min(40, c.label.length + 4)); }));
   }
   function template(meta) { download(sheetOf(meta, []), 'Mau_' + FILENAME[cur] + '.xlsx'); toast('Đã tải file mẫu. Cột có dấu * là bắt buộc; ô Đúng/Sai ghi 1 hoặc 0.'); }
+  /** Tem QR theo danh mục (19/11/2026): Máy – nội dung QR = mã máy; Khuôn – nội dung QR = mã tài sản (web quét để chọn khuôn). */
+  var QRSPEC = {
+    machine: { what: 'máy', where: 'máy', val: function (r) { return r.Code; }, l1: function (r) { return r.Name; }, l2: function () { return ''; },
+      note: 'Tem gồm mã QR + mã máy. Web quét tem này để chọn máy (Thay khuôn, Lý do dừng → QR máy).' },
+    mold: { what: 'khuôn', where: 'khuôn', val: function (r) { return r.AssetCode; },
+      l1: function (r) { return [r.Model, r.Item].filter(Boolean).join(' / ') + (r.MoldNo ? ' #' + r.MoldNo : ''); }, l2: function (r) { return String(r.ProductName || '').split('|')[0].trim(); },
+      note: 'Tem gồm mã QR (= mã tài sản) + mã tài sản + Model / Item #số. Web quét tem này để chọn khuôn (Thay khuôn → QR khuôn, Shot khuôn). Khuôn chưa có mã tài sản: không có tem.' }
+  };
+  function qrLabel(sp, r, px) { return machineLabel(sp.val(r), sp.l1(r), px, sp.l2(r)); }
   function exportAll(meta) {
-    if (cur !== 'machine') { download(sheetOf(meta, meta.rows), 'DanhMuc_' + FILENAME[cur] + '.xlsx'); return; }
-    // Máy: thêm cột "Nội dung QR" (= mã máy – web quét tem này để chọn máy) và "Tem QR" (ảnh tem in dán lên máy, ~3,2 cm)
-    var cols = editCols(meta), qc = cols.length, imgs = [], hts = {};
-    var data = [cols.map(function (c) { return c.label + (c.required ? ' *' : ''); }).concat(['Nội dung QR', 'Tem QR (in dán lên máy)'])].concat(meta.rows.map(function (r, i) {
-      if (r.Code) {
-        var lab = machineLabel(r.Code, r.Name, 4), w = 120, hh = Math.round(w * lab.height / lab.width);
+    var sp = QRSPEC[cur];
+    if (!sp) { download(sheetOf(meta, meta.rows), 'DanhMuc_' + FILENAME[cur] + '.xlsx'); return; }
+    // thêm cột "Nội dung QR" và "Tem QR" (ảnh tem in dán, ~3,2 cm)
+    var cols = editCols(meta), qc = cols.length, imgs = [], hts = {}, n = 0;
+    var data = [cols.map(function (c) { return c.label + (c.required ? ' *' : ''); }).concat(['Nội dung QR', 'Tem QR (in dán lên ' + sp.where + ')'])].concat(meta.rows.map(function (r, i) {
+      var v = sp.val(r);
+      if (v) {
+        var lab = qrLabel(sp, r, 4), w = 120, hh = Math.round(w * lab.height / lab.width); n++;
         imgs.push({ row: i + 1, col: qc + 1, png: canvasPng(lab), w: w, h: hh }); hts[i + 1] = Math.ceil((hh + 8) * 0.75);
       }
-      return cols.map(function (c) { var v = r[c.name]; return c.type === 'bool' ? (v ? 1 : 0) : v; }).concat([r.Code || '', '']);
+      return cols.map(function (c) { var x = r[c.name]; return c.type === 'bool' ? (x ? 1 : 0) : x; }).concat([v || '', '']);
     }));
     var widths = cols.map(function (c) { return c.type === 'json' ? 60 : Math.max(12, Math.min(40, c.label.length + 4)); }).concat([14, 20]);
     download(makeXlsx(meta.title, data, widths, { images: imgs, rowHeights: hts }), 'DanhMuc_' + FILENAME[cur] + '.xlsx');
-    toast('Đã xuất Excel kèm tem QR từng máy – in trang tính rồi cắt dán lên máy (hoặc dùng nút "In tem QR").');
+    toast('Đã xuất Excel kèm tem QR (' + n + ' / ' + meta.rows.length + ' ' + sp.what + ') – in trang tính rồi cắt dán (hoặc dùng nút "In tem QR").');
   }
-  /** In tem QR dán lên máy đúc: rows = máy đã tích (không tích = tất cả). Nội dung QR = mã máy. */
-  function printMachineQr(rows) {
-    if (!rows.length) { toast('Chưa có máy nào.', true); return; }
-    dialog('In tem QR máy đúc (' + rows.length + ' máy)', [
-      { name: 'size', label: 'Cỡ tem', type: 'select', options: [{ id: '40', name: '4 cm' }, { id: '50', name: '5 cm' }, { id: '60', name: '6 cm' }, { id: '80', name: '8 cm' }], value: '50' },
-      { name: 'copies', label: 'Số tem mỗi máy', type: 'select', options: [1, 2, 3, 4].map(function (n) { return { id: String(n), name: String(n) }; }), value: '1' }],
+  /** In tem QR: rows = dòng đã tích (không tích = tất cả). */
+  function printQr(rows) {
+    var sp = QRSPEC[cur], ok = rows.filter(function (r) { return sp.val(r); });
+    if (!ok.length) { toast('Không có ' + sp.what + ' nào có mã QR' + (cur === 'mold' ? ' (mã tài sản)' : '') + '.', true); return; }
+    dialog('In tem QR ' + sp.what + ' (' + ok.length + ' ' + sp.what + ')', [
+      { name: 'size', label: 'Cỡ tem', type: 'select', options: [{ id: '30', name: '3 cm' }, { id: '40', name: '4 cm' }, { id: '50', name: '5 cm' }, { id: '60', name: '6 cm' }, { id: '80', name: '8 cm' }], value: cur === 'mold' ? '40' : '50' },
+      { name: 'copies', label: 'Số tem mỗi ' + sp.what, type: 'select', options: [1, 2, 3, 4].map(function (n) { return { id: String(n), name: String(n) }; }), value: '1' }],
       function (v) {
         var sheet = h('div', { class: 'printsheet' }), mm = Number(v.size);
-        rows.forEach(function (r) {
-          if (!r.Code) return;
-          var src = machineLabel(r.Code, r.Name, 10).toDataURL('image/png');
-          for (var k = 0; k < Number(v.copies); k++) sheet.appendChild(h('img', { src: src, alt: r.Code, style: 'width:' + mm + 'mm' }));
+        ok.forEach(function (r) {
+          var src = qrLabel(sp, r, 10).toDataURL('image/png');
+          for (var k = 0; k < Number(v.copies); k++) sheet.appendChild(h('img', { src: src, alt: sp.val(r), style: 'width:' + mm + 'mm' }));
         });
         document.body.appendChild(sheet); document.body.classList.add('printing');
         function done() { document.body.classList.remove('printing'); sheet.remove(); window.removeEventListener('afterprint', done); }
         window.addEventListener('afterprint', done);
         setTimeout(function () { window.print(); setTimeout(done, 60000); }, 300);
-      }, { note: 'Tem gồm mã QR + mã máy. Web quét tem này để chọn máy (Thay khuôn → QR máy). Nên in giấy decal / ép plastic, dán chỗ khô, dễ thấy.', okText: 'In' });
+      }, { note: sp.note + (rows.length > ok.length ? ' Bỏ qua ' + (rows.length - ok.length) + ' ' + sp.what + ' chưa có mã.' : '') + ' Nên in giấy decal / ép plastic.', okText: 'In' });
   }
 
   // ---- nhập nhiều dòng: file .xlsx / .csv hoặc dán từ Excel. Chỉ thêm mới, dòng trùng bỏ qua.
@@ -2651,7 +2663,7 @@ function pageCatalog(page) {
       if (ce) body.appendChild(h('div', { class: 'bar catbar' }, [btn('Thêm mới', function () { edit(meta, null); }, 'primary'), bEdit, bCopy, bDel, bNone, nSel]));
       body.appendChild(h('div', { class: 'bar' }, [
         ce ? btn('Nhập nhiều dòng (Excel/CSV/dán)', function () { importDlg(meta); }) : null, ce ? btn('Tải file mẫu', function () { template(meta); }) : null, btn('Xuất ra Excel', function () { exportAll(meta); }),
-        cur === 'machine' ? qrIcon('▦ In tem QR', function () { var p = g ? g.selected() : []; printMachineQr(p.length ? p : meta.rows); }) : null,
+        QRSPEC[cur] ? qrIcon('▦ In tem QR', function () { var p = g ? g.selected() : []; printQr(p.length ? p : meta.rows); }) : null,
         h('span', { class: 'hint', text: (ce ? 'Tích ô đầu dòng (ô trên cùng = chọn tất cả) rồi bấm Sửa / Sao chép / Xóa · bấm vào dòng = sửa dòng đó.' : '')
         + (cur === 'machine' ? ' Bật "Bật thu thập" sau khi đã nhập đúng IP và ConfigJson.' : cur === 'mold' ? ' Chu kỳ chuẩn và số cavity dùng để tính OEE.' : cur === 'shift' ? ' Ca qua đêm: giờ kết thúc nhỏ hơn giờ bắt đầu.' : '') })]));
       catQ.placeholder = cur === 'mold' ? MOLD_Q : 'Tìm trong mọi cột…';

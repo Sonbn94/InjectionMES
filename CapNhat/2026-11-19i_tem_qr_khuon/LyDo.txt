@@ -1,0 +1,7 @@
+﻿2026-11-19 (i) – Tem QR khuôn: Danh mục → Khuôn xuất Excel kèm tem QR + nút In tem QR
+Lý do: anh Sơn: "tạo cho tôi file qr của danh sách khuôn hiện có trong database".
+* Danh mục → Khuôn → "Xuất ra Excel": thêm cột "Nội dung QR" (= mã tài sản) và "Tem QR (in dán lên khuôn)" có ảnh tem trong ô.
+  Nhập lại file này thì 2 cột QR được bỏ qua.
+* Nút "▦ In tem QR" (như Danh mục → Máy): in tem các khuôn đã tích (không tích = tất cả), cỡ 3/4/5/6/8 cm.
+* Tem khuôn: QR + mã tài sản chữ to + "Model / Item #số" + khách hàng. Khuôn chưa có mã tài sản: không có tem.
+* File làm sẵn từ dữ liệu 19/11: TemQR\TemQR_Khuon_20261119.xlsx (184 khuôn đang dùng) và TemQR_Khuon_20261119.pdf (A4, tem 4,4 cm).

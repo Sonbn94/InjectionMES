@@ -8,7 +8,10 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (h) – QR máy ở Lý do dừng; tách nhập liệu / lịch sử (gói `2026-11-19h_tach_nhap_lieu_lich_su`, chờ cài)
+## 2026-11-19 (i) – Tem QR khuôn (gói `2026-11-19i_tem_qr_khuon`, chờ cài)
+- `app.js`: `QRSPEC` (machine: mã máy; mold: mã tài sản) dùng chung cho `exportAll` / `printQr`; `machineLabel(code, name, px, name2)` thêm dòng phụ (khách hàng). File làm sẵn `TemQR\TemQR_Khuon_20261119.xlsx` + `.pdf` (184 khuôn đang dùng, sinh bằng Chrome headless từ dữ liệu MES – chỉ đọc). Đã thử: jsQR đọc ngược đúng, `/api/qr/resolve` ra đúng khuôn, Excel thật mở được 184 ảnh.
+
+## 2026-11-19 (h) – QR máy ở Lý do dừng; tách nhập liệu / lịch sử (gói `2026-11-19h_tach_nhap_lieu_lich_su`, đã cài)
 - `app.js`: `machineQrBtn(select)` (Lý do dừng, Sản phẩm lỗi; Lý do dừng đổi máy là tự tải); `entryTabs(page, canIn, title)` + `listPage({lazy})`: tab Nhập liệu / Lịch sử ở Thay khuôn và Sản phẩm lỗi, lịch sử chỉ tải khi mở tab. Đã thử trên bản sao (khung 375 px).
 
 ## 2026-11-19 (g) – iPhone không thấy khung quét QR (gói `2026-11-19g_khung_quet_ios`, đã cài 19/11 11:07)
@@ -819,3 +822,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-19f_o_nhap_so_toi_gian** lúc 2026-11-19 11:01:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19f_o_nhap_so_toi_gian_20261119_110138`
 
 > **Đã cài gói 2026-11-19g_khung_quet_ios** lúc 2026-11-19 11:07:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19g_khung_quet_ios_20261119_110742`
+
+> **Đã cài gói 2026-11-19h_tach_nhap_lieu_lich_su** lúc 2026-11-19 11:14:58 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19h_tach_nhap_lieu_lich_su_20261119_111441`

@@ -1,26 +1,26 @@
-﻿CẬP NHẬT – 2026-11-19 11:07:42
-Gói: 2026-11-19g_khung_quet_ios
+﻿CẬP NHẬT – 2026-11-19 11:14:41
+Gói: 2026-11-19h_tach_nhap_lieu_lich_su
 Lý do / nội dung:
-   2026-11-19 (g) – iPhone: không thấy khung quét QR
-   Lý do: anh Sơn: "trên IOS khi vào quét QR k thấy hiển thị vùng cần quét".
-   * app.css: khung ngắm camera vẽ trên lớp riêng (z-index + translate3d) để Safari không vẽ video đè lên khung; bỏ "inset" và
-     "aspect-ratio" (iOS cũ chưa hỗ trợ → màn camera / khung không có kích thước); vùng tối quanh khung dùng 100vmax thay 9999px.
-   * app.js: video thêm webkit-playsinline. Mở trang bằng HTTP (iPhone không cho camera trực tiếp → dùng app camera, KHÔNG có khung):
-     lần đầu mỗi phiên hiện nhắc mở https://<server>:8443 (Menu → Cài app lên điện thoại) để có khung quét tự nhận.
+   2026-11-19 (h) – Quét QR máy ở Lý do dừng; tách màn nhập liệu khỏi lịch sử
+   Lý do: anh Sơn: "chỗ tìm kiếm máy để nhập lý do dừng cho phép quét QR để tìm máy"; "các mục nhập liệu như thay khuôn, nhập liệu chỉ cho
+     hiển thị các mục để nhập liệu, muốn tra lịch sử thì đưa ra chỗ khác để việc nhập liệu dễ dàng hơn".
+   * Lý do dừng: nút "▦ QR máy" cạnh ô Máy – quét tem trên máy đúc là chọn máy; chọn / quét máy là tự tải danh sách (không cần bấm Tải).
+   * Thay khuôn: 2 tab "✎ Nhập liệu" (chỉ ô nhập + số đếm khuôn) và "☰ Lịch sử thay khuôn" (bộ lọc + bảng, chỉ tải khi mở tab).
+   * Sản phẩm lỗi: tương tự 2 tab "✎ Nhập liệu" / "☰ Lịch sử nhập lỗi"; thêm nút "▦ QR máy".
+   * Người chỉ có quyền xem: không có tab, chỉ thấy lịch sử như trước. Chỉ đổi app.js.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19g_khung_quet_ios_20261119_110742\Web
-   + wwwroot\app.css
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19h_tach_nhap_lieu_lich_su_20261119_111441\Web
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261119.log:
-     2026-11-19 11:01:40 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
-     2026-11-19 11:01:40 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-19 11:07:42 === MesWeb đã dừng ===
      2026-11-19 11:07:45 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
      2026-11-19 11:07:45 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-19 11:14:51 === MesWeb đã dừng ===
+     2026-11-19 11:14:54 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+     2026-11-19 11:14:54 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19g_khung_quet_ios_20261119_110742\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19h_tach_nhap_lieu_lich_su_20261119_111441\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
