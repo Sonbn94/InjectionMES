@@ -8,6 +8,17 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-19 (m) – MatKhau.txt ra khỏi git: CAP_NHAT không bao giờ xóa / ghi đè MatKhau.txt; file mẫu; bộ cài máy mới (không có gói – chỉ script)
+**Lý do**: đánh giá dự án 19/11: `MatKhau.txt` (3 mật khẩu) nằm trong git. Nếu gỡ nó khỏi git ngay thì `CapNhatTatCa.ps1` bản cũ sẽ **xóa file trên server** (file bị gỡ trong bản mới → `Remove-Item`) → dịch vụ hỏng khi khởi động lại. Anh Sơn chốt làm đợt 1 trước.
+- `Scripts\CapNhatTatCa.ps1`: thêm `$KeepLocal = @('MatKhau.txt')`. File trong danh sách đã có trên server thì: không tính là xung đột khi server sửa khác GitHub, không ghi đè khi GitHub đổi, không xóa khi GitHub gỡ khỏi git (ghi "Giữ nguyên file riêng của server: …" vào kết quả).
+- **Kiểm tra**: repo giả lập (origin + bản "server" có MatKhau.txt sửa riêng) – 3 lần chạy `CapNhatTatCa.ps1 -Root <giả lập> -SkipInstall`: GitHub sửa MatKhau.txt → giữ bản server, file khác cập nhật; GitHub gỡ MatKhau.txt khỏi git → file server còn nguyên; lần cập nhật thường sau đó → vẫn còn. Chưa chạy trên server thật.
+- **Đợt 2 bị đẩy lên**: 13:03 anh Sơn đã xóa `MatKhau.txt` trên GitHub (commit `4bab38c`). `CapNhatTatCa.ps1` CŨ trên server sẽ xóa file khi kéo bản đó → Claude đã sao lưu `C:\InjectionMES\MatKhau.txt` → `E:\MES_Backup\MatKhau\MatKhau_20261119.txt` (so hash khớp) và làm luôn đợt 2:
+  - MỚI `MatKhau.mau.txt` (3 dòng để trống → script nào cũng dừng nếu chưa điền, không cài nhầm mật khẩu mẫu); `.gitignore` thêm `MatKhau.txt`.
+  - `Scripts\CaiDatMayChuMoi.ps1`: chưa có `MatKhau.txt` → tạo từ mẫu rồi dừng, nhắc chép từ máy cũ / điền. Lỗi bắt được khi thử: `$MkFile` và `$mkFile` là CÙNG biến trong PowerShell → điều kiện viết lại theo đường dẫn. Đã chạy đúng đoạn mã của script trên thư mục tạm: lần 1 tạo từ mẫu + dừng, lần 2 "thiếu dòng COLLECTOR", điền 3 mật khẩu thử → "đủ 3 mật khẩu hợp lệ". Cú pháp 2 script: 0 lỗi.
+  - `HUONG_DAN_CAI_DAT.md`, `README.md`: MatKhau.txt không nằm trong git, mẫu + nơi sao lưu.
+- **Cài**: TRƯỚC khi chạy `CAP_NHAT.bat`, `Scripts\CapNhatTatCa.ps1` trên server phải là bản mới (bản cũ đang chạy sẽ xóa MatKhau.txt). Nếu lỡ mất: chép `E:\MES_Backup\MatKhau\MatKhau_20261119.txt` về `C:\InjectionMES\MatKhau.txt`. Sau đó **nên đổi 3 mật khẩu** (`doi_mat_khau.bat`) – bản cũ vẫn còn trong lịch sử git.
+- **Quay lại**: `git revert` commit này.
+
 ## 2026-11-19 (l) – Tổng hợp tính năng; gom gói cập nhật; bộ cài máy chủ mới (không có gói – chỉ tài liệu + script)
 **Lý do**: anh Sơn: "tổng hợp lại các tính năng và thu gọn lại các bản cập nhật, sắp xếp lại các script để setup lại lên máy chủ mới khi cần".
 - MỚI `TINH_NANG.md` (mọi tính năng theo trang / điện thoại / QR / lưu trữ / thu thập FANUC) và `HUONG_DAN_CAI_DAT.md` (cài máy chủ mới từng bước, sơ đồ thư mục, bảng công cụ). `README.md` thêm dòng trỏ sang 2 file này.

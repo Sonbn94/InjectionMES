@@ -1,0 +1,24 @@
+# =====================================================================
+#  InjectionMES - FILE MAT KHAU MAU
+#  Chep file nay thanh MatKhau.txt (cung thu muc), dien 3 mat khau o 3 dong cuoi.
+#  MatKhau.txt KHONG nam trong git (.gitignore) - chi de tren server, khong gui qua Zalo/email.
+#  Moi chuong trinh tu doc MatKhau.txt:
+#    - install_database.bat   : tao tai khoan SQL voi cac mat khau nay
+#    - dich vu InjectionCollector va MesWeb : doc khi khoi dong
+#    - CaiGrafana.ps1         : ghi mat khau vao cau hinh Grafana
+#
+#  Quy tac mat khau: 8-64 ky tu, chi gom chu KHONG DAU, so va cac ky tu  @ # _ . -
+#                    khong co dau cach, khong dung ' " ; % ! $
+#
+#  DOI MAT KHAU SAU KHI DA CAI: sua MatKhau.txt roi chay
+#    Scripts\doi_mat_khau.bat  (chuot phai -> Run as administrator)
+# =====================================================================
+
+# Dich vu thu thap du lieu (tai khoan SQL mes_collector)
+COLLECTOR=
+
+# Trang web MesWeb (tai khoan SQL mes_app)
+APP=
+
+# Grafana (tai khoan SQL mes_grafana, chi doc)
+GRAFANA=

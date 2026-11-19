@@ -29,7 +29,7 @@ Có **2 trường hợp**, cả hai đều chạy cùng một file `CAI_DAT_MAY_
    ```
    Không có Internet thì chép nguyên thư mục `C:\InjectionMES` từ máy cũ (hoặc USB).
    - `Collector\` và `Web\` đã có sẵn file chạy, **không cần build**.
-5. **Mật khẩu:** chép `MatKhau.txt` từ máy cũ.
+5. **Mật khẩu:** chép `MatKhau.txt` từ máy cũ (bản sao: `E:\MES_Backup\MatKhau\`). File này **không có trong git**; máy mới chưa có thì bộ cài tạo từ `MatKhau.mau.txt` để điền.
    - Khi khôi phục dữ liệu thì **phải dùng đúng file của máy cũ** để các tài khoản SQL khớp.
    - Cài mới thì tự đặt 3 dòng `COLLECTOR=`, `APP=`, `GRAFANA=`: dài 8–64 ký tự, chỉ gồm chữ không dấu, số và `@ # _ . -`.
 6. **Chuyển máy:** chép file sao lưu mới nhất `E:\MES_Backup\MES_yyyyMMdd_HHmm.bak` từ máy cũ sang máy mới, đặt vào `E:\MES_Backup\`.
@@ -97,7 +97,7 @@ C:\InjectionMES\
 ├─ CAI_DAT_MAY_CHU_MOI.bat   ★ cài máy chủ mới / cài lại (Scripts\CaiDatMayChuMoi.ps1)
 ├─ CAP_NHAT.bat              ★ cập nhật bản mới (GitHub + gói CapNhat\)
 ├─ DON_DEP.bat                 dọn file thừa, log cũ, bản sao lưu cũ (liệt kê trước, gõ Y mới làm)
-├─ MatKhau.txt               ★ mật khẩu 3 tài khoản SQL – file DUY NHẤT chứa mật khẩu (hiện có trong repo GitHub – repo phải để riêng tư)
+├─ MatKhau.txt               ★ mật khẩu 3 tài khoản SQL – file DUY NHẤT chứa mật khẩu (KHÔNG nằm trong git từ 19/11/2026; mẫu: MatKhau.mau.txt)
 ├─ HUONG_DAN_CAI_DAT.md · TINH_NANG.md · README.md · LICH_SU_CAP_NHAT.md · TIEP_TUC.md
 ├─ Collector\  Web\            chương trình đang chạy (2 dịch vụ) – CAP_NHAT ghi vào đây
 ├─ Database\                   01…23_*.sql, THU_TU_CAI_DAT.txt (thứ tự cài), install_database.bat, backup_database.bat, 99_SelfTest.sql

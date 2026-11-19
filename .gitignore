@@ -363,3 +363,6 @@ MigrationBackup/
 FodyWeavers.xsd
 # Ket qua CAP_NHAT.bat (Scripts/CapNhatTatCa.ps1) tren server
 KetQua/CapNhat_TatCa_ketqua.txt
+
+# Mat khau that chi de tren server (mau: MatKhau.mau.txt)
+MatKhau.txt

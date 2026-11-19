@@ -29,7 +29,13 @@ $loi = 0
 W '1. KIỂM TRA MÔI TRƯỜNG' Cyan
 if ($PSScriptRoot -ne "$R\Scripts") { Stop-All "Thư mục chương trình phải là $R (đang ở $(Split-Path $PSScriptRoot)). Chép / clone lại đúng chỗ." }
 $mkFile = if ($MkFile) { $MkFile } else { "$R\MatKhau.txt" }; $MK = @{}
-if (-not (Test-Path $mkFile)) { Stop-All "Chưa có $mkFile (3 dòng COLLECTOR=, APP=, GRAFANA=)." }
+if (-not (Test-Path $mkFile)) {
+  if ($mkFile -eq "$R\MatKhau.txt" -and (Test-Path "$R\MatKhau.mau.txt")) {   # ($MkFile và $mkFile là CÙNG biến trong PowerShell)
+    Copy-Item "$R\MatKhau.mau.txt" $mkFile
+    Stop-All "Đã tạo $mkFile từ mẫu (MatKhau.txt không nằm trong git). Chép MatKhau.txt từ máy cũ đè lên, hoặc điền 3 dòng COLLECTOR=, APP=, GRAFANA= rồi chạy lại."
+  }
+  Stop-All "Chưa có $mkFile (3 dòng COLLECTOR=, APP=, GRAFANA=)."
+}
 Get-Content $mkFile -Encoding UTF8 | Where-Object { $_ -match '^\s*(COLLECTOR|APP|GRAFANA)\s*=\s*(\S+)\s*$' } | ForEach-Object { $MK[$Matches[1]] = $Matches[2] }
 foreach ($k in 'COLLECTOR', 'APP', 'GRAFANA') {
   if (-not $MK[$k]) { Stop-All "MatKhau.txt thiếu dòng $k=..." }

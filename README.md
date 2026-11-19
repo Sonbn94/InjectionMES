@@ -15,7 +15,7 @@ Hệ thống chạy trên **một server Windows** đặt tại xưởng:
 ```
 InjectionMES/
 ├─ InjectionMES.sln
-├─ MatKhau.txt      ★ FILE MẬT KHẨU DUY NHẤT (3 tài khoản SQL) – mọi script và 2 dịch vụ đọc file này
+├─ MatKhau.txt      ★ FILE MẬT KHẨU DUY NHẤT (3 tài khoản SQL) – mọi script và 2 dịch vụ đọc file này. KHÔNG nằm trong git (mẫu: MatKhau.mau.txt)
 ├─ Database/        01_Schema.sql … 06_Update_FanucConfig.sql, 99_SelfTest.sql, apply_passwords.sql,
 │                   install_database.bat, backup_database.bat
 ├─ src/InjectionCollector/   dịch vụ thu thập (+ lib\ Fwlib32.dll, fwlibe1.dll …)

@@ -8,6 +8,8 @@
 #       giống hệt bản GitHub mới  -> giữ nguyên, không ghi lại (exe đang chạy bị khóa)
 #       khác bản GitHub mới       -> DỪNG, không ghi đè, báo Claude.
 #   - Còn lại: chỉ ghi các file thay đổi giữa bản cũ và bản mới.
+#   - File riêng của server ($KeepLocal, vd MatKhau.txt): đã có trên server thì KHÔNG BAO GIỜ ghi đè / xóa,
+#     kể cả khi GitHub đổi hoặc gỡ file đó khỏi git (19/11/2026, chuẩn bị đưa MatKhau.txt ra khỏi git).
 # Kết quả: C:\InjectionMES\KetQua\CapNhat_TatCa_ketqua.txt (gồm cả kết quả từng gói).
 param([string]$Mode = '', [string]$Root = 'C:\InjectionMES', [switch]$SkipInstall)
 $ErrorActionPreference = 'Continue'
@@ -16,6 +18,8 @@ $Out = "$Root\KetQua\CapNhat_TatCa_ketqua.txt"
 New-Item "$Root\KetQua" -ItemType Directory -Force | Out-Null
 Set-Content $Out "CẬP NHẬT TẤT CẢ – $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" -Encoding UTF8
 function W($t) { Write-Host $t; Add-Content $Out $t -Encoding UTF8 }
+
+$KeepLocal = @('MatKhau.txt')   # file riêng của server: có rồi thì không ghi đè / xóa
 
 $script:gitExit = 0
 function G {
@@ -41,6 +45,7 @@ function Update-FromGit {
     $same = @(); $bad = @(); $logs = @()
     foreach ($d in $dirty) {
         if ($changed -notcontains $d) { continue }                         # bản mới không đụng file này -> giữ nguyên thay đổi trên server
+        if ($KeepLocal -contains $d) { continue }                          # file riêng của server -> giữ, không tính là xung đột
         if (& $isLog $d) { $logs += $d; continue }
         $mine = "$(G hash-object -- $d)".Trim()
         $theirs = "$(G rev-parse "${new}:$d")".Trim()
@@ -63,6 +68,7 @@ function Update-FromGit {
     $n = 0
     foreach ($f in $changed) {
         if ($same -contains $f) { continue }                              # đã đúng bản mới (vd exe đang chạy)
+        if ($KeepLocal -contains $f -and (Test-Path (Join-Path $Root $f))) { W "   Giữ nguyên file riêng của server: $f"; continue }
         G cat-file -e "${new}:$f" | Out-Null
         if ($gitExit -eq 0) {
             $o = G checkout -- $f
