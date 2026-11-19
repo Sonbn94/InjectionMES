@@ -1,0 +1,7 @@
+﻿2026-11-19 (p) – Hộp thoại: tiêu đề + thông tin + nút luôn hiện, chỉ phần giữa cuộn
+Lý do: anh Sơn (ảnh điện thoại sau khi cài gói o): lịch sử Shot khuôn phải kéo xuống cuối mới thấy nút chức năng, thông tin khuôn bên trên cũng trôi mất khi cuộn.
+- Web\wwwroot\app.css (chỉ giao diện): mọi hộp thoại nổi xếp dọc: tiêu đề + nút (Lưu/Hủy/Đóng...) cố định, chỉ phần thân cuộn. Có đường kẻ trên hàng nút.
+- Web\wwwroot\app.js: hộp thoại lịch sử Shot khuôn – dòng thông tin khuôn (sản phẩm, số đọc gần nhất, ước tính, shot từ lần BD) chuyển lên ngay dưới tiêu đề, không cuộn theo bảng.
+Đã thử trên bản sao DB (MES_THU, web cổng 8099): 375×812 cuộn bảng tới cuối – tiêu đề, thông tin khuôn, 4 nút vẫn nằm yên; hộp thoại "Đọc kiểm tra" mở chồng lên cũng có nút Hủy/Lưu luôn hiện.
+Rà tự động mọi trang/tab + hộp thoại lịch sử khuôn ở 5 cỡ (375×812, 768×1024, 1024×768, 1366×650, 1920×1080): không lỗi.
+Sau khi cài: Ctrl+F5 (máy tính) hoặc tải lại trang trên điện thoại.

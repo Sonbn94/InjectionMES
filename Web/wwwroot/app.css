@@ -119,6 +119,12 @@ table.access tr.off td { opacity: .5; }
 .dialog textarea { font: 13px Consolas, monospace; height: 320px; white-space: pre; }
 .dialog .err { color: var(--alarm); min-height: 20px; font-size: 13px; padding: 0 18px; }
 .dialog .foot { padding: 10px 18px 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+/* Hộp thoại nổi: tiêu đề + nút luôn hiện, chỉ phần thân cuộn (19/11) */
+.overlay .dialog { display: flex; flex-direction: column; }
+.overlay .dialog > * { flex: none; }
+.overlay .dialog > .body { flex: 0 1 auto; min-height: 0; overflow: auto; }
+.dialog > .note { margin: 0; padding: 2px 18px 6px; }
+.overlay .dialog > .foot { border-top: 1px solid var(--line); }
 .loginwrap { height: 100%; display: flex; align-items: center; justify-content: center; }
 .loginwrap .dialog { box-shadow: 0 4px 24px rgba(0,0,0,.12); border: 1px solid var(--line); }
 .loginwrap h3 { color: var(--accent); font-size: 26px; }

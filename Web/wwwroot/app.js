@@ -2189,13 +2189,13 @@ function pageMoldShot(page, params) {
   });
 
   function history(m) {
-    var body = h('div', { class: 'body' }), ov;
+    var body = h('div', { class: 'body' }), sub = h('div', { class: 'note' }), ov;   // sub: thông tin khuôn đứng yên dưới tiêu đề, chỉ phần bảng cuộn (19/11)
     function close() { ov.remove(); }
     function reload() {
       api('GET', '/api/moldshot/' + m.MoldId + '/history').then(function (d) {
         clear(body);
-        body.appendChild(h('div', { class: 'note', text: (m.ProductName || '') + ' · số đọc gần nhất ' + (m.LastValue === null ? '–' : num(m.LastValue)) +
-          ' · ước tính ' + (m.EstValue === null ? '–' : num(m.EstValue)) + ' · shot từ lần BD ' + num(m.ShotsSinceMaint) + ' / ' + num(m.MaintIntervalShots) }));
+        sub.textContent = (m.ProductName || '') + ' · số đọc gần nhất ' + (m.LastValue === null ? '–' : num(m.LastValue)) +
+          ' · ước tính ' + (m.EstValue === null ? '–' : num(m.EstValue)) + ' · shot từ lần BD ' + num(m.ShotsSinceMaint) + ' / ' + num(m.MaintIntervalShots);
         body.appendChild(h('h4', { text: 'Các lần đọc bộ đếm' }));
         body.appendChild(grid(d.readings, [
           { key: 'ReadAt', label: 'Lúc', fmt: fmtDT }, { key: 'Kind', label: 'Loại', fmt: function (v) { return MS_KIND[v] || v; } }, { key: 'Machine', label: 'Máy' },
@@ -2253,7 +2253,7 @@ function pageMoldShot(page, params) {
         function (v) { return api('POST', '/api/moldshot/confirm/' + r.Id, { reason: r.Reason ? null : v.reason, note: v.note }).then(function () { toast('Đã xác nhận.'); reload(); load(); }); },
         { note: (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + ': số đọc ' + (r.CounterValue === null ? '–' : num(r.CounterValue)) + (r.ExpectedValue !== null ? ', dự kiến ' + num(r.ExpectedValue) : '') + (r.Reason ? ' · lý do: ' + r.Reason : ''), okText: 'Xác nhận' });
     }
-    var dlg = h('div', { class: 'dialog wide xwide' }, [title, body,
+    var dlg = h('div', { class: 'dialog wide xwide' }, [title, sub, body,
       h('div', { class: 'foot' }, [edit && canEdit('molds') ? qrIcon(m.AssetCode ? '▦ Đổi mã QR' : '▦ Gán mã QR', setQr) : null,
         edit && !m.NoCounter ? btn('Đọc kiểm tra', function () { addReading('Check'); }) : null, edit ? btn('Ghi bảo dưỡng', function () { addReading('Maint'); }) : null, btn('Đóng', close, 'primary')])]);
     ov = h('div', { class: 'overlay' }, dlg);

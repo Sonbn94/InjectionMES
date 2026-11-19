@@ -8,7 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (o) – Hộp thoại trên điện thoại: bảng thẻ tràn, đè phần dưới (gói `2026-11-19o_sua_hop_thoai_dien_thoai`, chờ cài)
+## 2026-11-19 (p) – Hộp thoại: tiêu đề + nút luôn hiện, chỉ phần thân cuộn (gói `2026-11-19p_hop_thoai_nut_co_dinh`)
+**Lý do**: ảnh điện thoại anh Sơn sau gói (o): lịch sử Shot khuôn phải kéo xuống cuối mới thấy nút, thông tin khuôn trôi mất khi cuộn.
+- `app.css`: `.overlay .dialog` = flex dọc; con `flex: none`, riêng `> .body` co lại và `overflow: auto` → tiêu đề, `.err`, `.foot` luôn hiện (mọi hộp thoại nổi; trang đăng nhập `.loginwrap` không đổi). `.foot` có kẻ trên. `.dialog > .note` có lề 18px.
+- `app.js` (`history()` trong Shot khuôn): dòng thông tin khuôn tách khỏi `.body` thành `sub` nằm giữa tiêu đề và thân.
+- **Kiểm tra**: MES_THU + web 8099: 375×812 cuộn thân tới cuối (1479/556 px) – tiêu đề, thông tin, 4 nút đứng yên; hộp thoại "Đọc kiểm tra" chồng lên: Hủy/Lưu trong màn hình; `__audit` hộp thoại + `__runAudit` mọi trang/tab ở 5 cỡ: 0 lỗi. Đã xóa MES_THU, web thử, .bak.
+- **Quay lại**: chép `app.css`, `app.js` trong `Backup\` của lần cài.
+
+## 2026-11-19 (o) – Hộp thoại trên điện thoại: bảng thẻ tràn, đè phần dưới (gói `2026-11-19o_sua_hop_thoai_dien_thoai`, đã cài 19/11 15:02)
 **Lý do**: ảnh điện thoại anh Sơn – Shot khuôn → lịch sử khuôn J27789: thẻ "Các lần đọc bộ đếm" đè lên "Các lần lắp khuôn".
 - Nguyên nhân: `.dialog .tablewrap { max-height: 40vh }` (gói shot khuôn 18/11) nằm sau khối `@media (max-width: 760px)` nên vẫn áp dụng trên điện thoại, nơi `.tablewrap` là `overflow: visible` (bảng → thẻ) → thẻ tràn khỏi khung 40vh.
 - `app.css`: trong `@media (max-width: 760px)` cuối file thêm `.dialog .tablewrap { max-height: none; }` – mọi hộp thoại có bảng.
