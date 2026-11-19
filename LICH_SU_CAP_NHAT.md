@@ -8,7 +8,28 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (d) – Tem QR khuôn = mã tài sản + "01" vẫn nhận đúng khuôn; nút hộp thoại không tràn trên điện thoại (gói `2026-11-19d_qr_duoi_01`, CHỜ anh chạy CAP_NHAT.bat)
+## 2026-11-19 (e) – Lưu ảnh bộ đếm làm dữ liệu huấn luyện đọc số; tem QR máy đúc trong Excel + In tem QR (gói `2026-11-19e_du_lieu_ocr_tem_qr_may`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn: "lưu ảnh bộ đếm để lấy dữ liệu training model offline"; "thêm cột dữ liệu mã QR của máy đúc trong dữ liệu excel, có thể xuất excel ra và in dán lên máy đúc".
+
+**Thay đổi**:
+- `Database\23_DuLieuOcr.sql`: `MoldCounter` thêm `CounterSerial`, `CropFile`, `Glare`, `Sharp`, `Geo`; index serial; view `vw_OcrDataset` (nhãn = `CounterValue`, `NhanTinCay` = OK/Confirmed). **Đã lỡ chạy lên MES thật lúc thử (script có `USE MES`)** – chỉ thêm cột trống / view, chạy lại không đổi gì; web cũ không dùng các cột này.
+- app.js (`analyzeCounter`, `findQRs`, `pickSensorQr`, `cropLcd`, `lcdQuality`, `manualCrop`, `ocrBody`): sau khi chụp tìm tem QR bộ đếm (chữ bắt đầu "CSC"), cắt + nắn thẳng vùng số theo tem (đơn vị cạnh QR: ngang -3.2…-0.1, dọc -0.8…1.1 – bao cả ShotLine Mold Sensor và Samsung Digital Shot Counter), đo lóa (> 2 % điểm trắng → nhắc chụp lại) / độ nét; nút "✎ Khoanh vùng số" (chạm 2 góc) cho bộ đếm cơ không có tem. `photoPicker(onChange, assetFn)` có `anaEl`, `ocr()`; gửi `crop/serial/glare/sharp/geo` (tiền tố `old`/`new` ở Thay khuôn).
+- `MoldShot.cs`: `ReadOcr` lưu `<ảnh>_so.jpg` (≤ 512 KB, JPEG) + ghi cột (Insert trả `SCOPE_IDENTITY`); dọn ảnh 3 năm bỏ qua `_so.jpg`; `/api/moldcounter/photo/{id}?crop=1`; lịch sử trả `HasCrop`, `CounterSerial`, `Glare`. Lỗi phân tích / thiếu dữ liệu không bao giờ chặn việc ghi số.
+- `CongCu\XuatDuLieuOCR.ps1` + `XUAT_DU_LIEU_OCR.bat`: xuất `E:\MES_DuLieuOCR\DuLieuOCR_<ngày giờ>\` (`anh\`, `vungso\`, `nhan.csv`, `DOC_TOI.txt`); tham số `-TuNgay`, `-Db`, `-AnhDir`.
+- Tem QR máy: bộ tạo QR `QRGEN` (byte, mức M, phiên bản 1–6) + `machineLabel`; `makeXlsx(…, opts)` chèn ảnh PNG vào ô (`images`, `rowHeights`); Danh mục → Máy: Excel thêm cột "Nội dung QR" + "Tem QR (in dán lên máy)" (nhập lại thì bỏ qua 2 cột này – `QR_COLS`), nút "▦ In tem QR" (cỡ 4/5/6/8 cm, số tem/máy; in bằng `body.printing` + `@media print`).
+
+**Kiểm tra** (bản sao CSDL sáng 19/11 `MES_THU` + MesWeb bản thử 8099, thư mục ảnh riêng `E:\MES_Thu\Anh`; đã xóa hết):
+- 6 ảnh thật (18–19/11): 3 bộ đếm có tem QR (ShotLine ×2, Samsung DSC ×1) tự cắt đúng màn số; 2 bộ đếm cơ (PRACTICABLE, PROGRESSIVE) báo không có tem → khoanh tay ra ảnh cắt 384×208; 1 ảnh lóa / tem nhỏ → nhắc chụp lại. Thời gian phân tích 0,5–1,6 s (máy chủ).
+- Đọc kiểm tra + Thay khuôn (khuôn tháo ra + lắp vào): DB có serial, CropFile, Glare, Sharp, Geo; file `_so.jpg` ~11 KB. SQL 23 chạy 2 lần không lỗi. Công cụ xuất: 5 mẫu, 3 ảnh vùng số, `nhan.csv` đúng.
+- Bộ tạo QR: 22 chuỗi (1–99 ký tự, tiếng Việt, đường link) tạo rồi jsQR đọc lại đúng 22/22. Excel thật (16.0) mở file mẫu: ảnh tem ở ô D2, 90×128 pt. In tem: 19 máy × 2 = 38 tem 50 mm. `/api/qr/resolve?text=A-01` → máy A-01. Khổ điện thoại 375 px không tràn.
+- CHƯA thử: chụp thật bằng điện thoại, in thật ra giấy, Excel bản đầy đủ 19 máy mở bằng Excel (chỉ kiểm cấu trúc XML).
+
+**Quay lại**: chép `Backup\2026-11-19e_du_lieu_ocr_tem_qr_may_…\Web` vào `Web\` (dừng MesWeb trước). Cột SQL mới để nguyên không hại.
+
+---
+
+## 2026-11-19 (d) – Tem QR khuôn = mã tài sản + "01" vẫn nhận đúng khuôn; nút hộp thoại không tràn trên điện thoại (gói `2026-11-19d_qr_duoi_01`, đã cài)
 
 **Lý do**: anh Sơn gửi ảnh điện thoại (Shot khuôn → hộp lịch sử khuôn): hàng nút cuối hộp thoại bị cắt mất nút "Đổi mã QR". Tem QR trên khuôn: có cái đúng mã tài sản, có cái = mã tài sản + "01" (VD tài sản J4321 → QR J432101).
 
@@ -778,3 +799,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-19c_tim_kiem_moi_thong_tin** lúc 2026-11-19 07:56:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19c_tim_kiem_moi_thong_tin_20261119_075602`
 
 > **Đã cài gói 2026-11-19b_sua_thanh_cuon** lúc 2026-11-19 07:56:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19b_sua_thanh_cuon_20261119_075617`
+
+> **Đã cài gói 2026-11-19d_qr_duoi_01** lúc 2026-11-19 08:24:09 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19d_qr_duoi_01_20261119_082315`

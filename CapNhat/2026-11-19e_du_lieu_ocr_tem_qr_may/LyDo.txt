@@ -1,0 +1,18 @@
+﻿2026-11-19 (e) – Lưu ảnh bộ đếm làm dữ liệu huấn luyện đọc số (offline); tem QR máy đúc: cột QR trong Excel + In tem QR
+Lý do: anh Sơn: "lưu ảnh bộ đếm để lấy dữ liệu training model offline"; "thêm cột dữ liệu mã QR của máy đúc trong dữ liệu excel,
+  có thể xuất excel ra và in dán lên máy đúc".
+1) Dữ liệu huấn luyện đọc số bộ đếm (Database\23_DuLieuOcr.sql + MesWeb.exe + app.js/app.css):
+  * Sau khi chụp bộ đếm (Thay khuôn, Đọc kiểm tra, Ghi bảo dưỡng): web tự tìm tem QR của bộ đếm (bắt đầu "CSC" – ShotLine Mold Sensor,
+    Samsung Digital Shot Counter), cắt + nắn thẳng vùng màn số, hiện ảnh cắt to ngay dưới nút chụp để nhìn số mà nhập; đo lóa / độ nét.
+  * Vùng số bị lóa → nhắc chụp lại (vẫn ghi được). Bộ đếm cơ không có tem QR (PRACTICABLE, PROGRESSIVE…) → nút "✎ Khoanh vùng số":
+    chạm 2 góc dãy số trên ảnh. Nút này cũng dùng khi vùng tự cắt bị lệch.
+  * Server lưu ảnh vùng số cạnh ảnh gốc (đuôi _so.jpg, KHÔNG bị xóa sau 3 năm) + cột mới MoldCounter: CounterSerial, CropFile,
+    Glare, Sharp, Geo (tọa độ). Nhãn = số người nhập. View dbo.vw_OcrDataset.
+  * Xuất bộ dữ liệu: CongCu\XUAT_DU_LIEU_OCR.bat → E:\MES_DuLieuOCR\DuLieuOCR_<ngày giờ>\ (anh\, vungso\, nhan.csv, DOC_TOI.txt). Chỉ đọc.
+  * Không tìm được / lỗi phân tích: KHÔNG chặn việc ghi số – chỉ thiếu ảnh cắt.
+2) Tem QR máy đúc (app.js, app.css):
+  * Danh mục → Máy → "Xuất ra Excel": thêm cột "Nội dung QR" (= mã máy) và "Tem QR (in dán lên máy)" có ảnh tem (QR + mã máy + tên) trong ô.
+    Nhập lại file này thì 2 cột QR được bỏ qua.
+  * Nút "▦ In tem QR": in tem các máy đã tích (không tích = tất cả), chọn cỡ 4/5/6/8 cm và số tem mỗi máy.
+  * Web quét tem này ở Thay khuôn → "QR máy" để chọn máy (nội dung QR = mã máy, đã có từ gói p).
+  * Bộ tạo QR viết sẵn trong app.js (không cần tải thư viện ngoài), đã kiểm tra đọc ngược bằng jsQR.

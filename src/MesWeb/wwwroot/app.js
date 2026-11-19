@@ -1360,8 +1360,8 @@ function pageMolds(page) {
     if (un && !confirmBox('Ghi THÁO KHUÔN trên máy ' + mc + ' lúc ' + t.value.replace('T', ' ') + '?')) return;
     askReasons(checks).then(function () {
       var body = { machineId: machine.value, action: act.value, moldId: un ? null : mold.value, startTime: t.value, note: note.value };
-      if (useOld) { body.oldValue = oldBox.value(); body.oldPhoto = oldBox.photo(); body.oldReset = oldBox.reset(); body.oldReason = oldBox.reason; body.oldQr = oldBox.qr(); }
-      if (useNew) { body.newValue = newBox.value(); body.newPhoto = newBox.photo(); body.newReset = newBox.reset(); body.newReason = newBox.reason; body.newQr = newBox.qr(); }
+      if (useOld) { body.oldValue = oldBox.value(); body.oldPhoto = oldBox.photo(); body.oldReset = oldBox.reset(); body.oldReason = oldBox.reason; body.oldQr = oldBox.qr(); if (body.oldPhoto) ocrBody(body, oldBox.ocr(), 'old'); }
+      if (useNew) { body.newValue = newBox.value(); body.newPhoto = newBox.photo(); body.newReset = newBox.reset(); body.newReason = newBox.reason; body.newQr = newBox.qr(); if (body.newPhoto) ocrBody(body, newBox.ocr(), 'new'); }
       saveBtn.disabled = true;
       return api('POST', '/api/moldchanges', body).then(function (r) {
         toast((un ? 'Đã ghi tháo khuôn.' : 'Đã ghi nhận lắp khuôn.') + (r && r.pending ? ' Số đếm lệch – chờ trưởng ca xác nhận (trang Shot khuôn).' : ''));
@@ -1605,17 +1605,222 @@ function assignQr(r, moldId, moldName, oldAsset) {
   return api('POST', '/api/qr/assign', { moldId: moldId, code: r.code, replace: replace }).then(function () { toast('Đã gán mã ' + r.code + ' cho ' + moldName + '.'); return true; });
 }
 
-/** Chụp ảnh bộ đếm (camera sau, khung chữ nhật) → JPEG cạnh dài 1600 px, 0.85 (đủ rõ để đọc số / OCR sau này). */
-function photoPicker(onChange) {
-  var data = null, img = h('img', { class: 'cphoto', alt: '', style: 'display:none' });
+// ============================================================ Dữ liệu huấn luyện đọc số bộ đếm (19/11/2026)
+// Bộ đếm ShotLine "Mold Sensor": màn số LCD + tem QR (số serial) ngay bên phải. Sau khi chụp: tìm tem QR bộ đếm trong ảnh →
+// tính vùng màn số theo vị trí / kích thước / độ nghiêng của tem → cắt + nắn thẳng → đo lóa, độ nét. Ảnh cắt + số người nhập
+// = 1 mẫu huấn luyện (server lưu đuôi _so.jpg, giữ mãi). Không tìm được thì vẫn ghi bình thường, chỉ nhắc chụp lại.
+// Vùng màn số tính theo đơn vị cạnh tem QR, đo trên ảnh thật 18–19/11, bao cả 2 loại có tem QR: ShotLine "Mold Sensor" (màn số ngang tem)
+// và Samsung "Digital Shot Counter" (màn số cao hơn tem): ngang từ -3.2 đến -0.1, dọc từ -0.8 đến 1.1.
+// Bộ đếm cơ (PRACTICABLE, PROGRESSIVE…) không có tem QR → người chụp bấm "Khoanh vùng số", chạm 2 góc dãy số.
+var LCD_A = [-3.2, -0.1], LCD_B = [-0.8, 1.1], LCD_W = 384, GLARE_WARN = 0.02;
+/** Đọc data URL → canvas. */
+function dataToCanvas(d) {
+  return new Promise(function (ok, no) {
+    var im = new Image();
+    im.onload = function () { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); ok(c); };
+    im.onerror = function () { no(new Error('Không đọc được ảnh.')); };
+    im.src = d;
+  });
+}
+/** Mọi tem QR trong ảnh → Promise<[{text, pts: [tl, tr, br, bl]}]> (tọa độ ảnh gốc). Che tem đã thấy rồi tìm tiếp; tem nhỏ: phóng ×2 từng phần ảnh. */
+function findQRs(cv) {
+  var out = [], det = qrDetector();
+  var first = det ? det.detect(cv).then(function (r) {
+    (r || []).forEach(function (x) { if (x.rawValue && x.cornerPoints && x.cornerPoints.length === 4) out.push({ text: x.rawValue, pts: x.cornerPoints.map(function (p) { return { x: p.x, y: p.y }; }) }); });
+  }, function () { }) : Promise.resolve();
+  return first.then(function () { return loadJsQR(); }).then(function (jsQR) {
+    function same(a, b) { return a.text === b.text && Math.abs(a.pts[0].x - b.pts[0].x) < 20 && Math.abs(a.pts[0].y - b.pts[0].y) < 20; }
+    function region(sx, sy, sw, sh, k) {
+      var c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+      var g = c.getContext('2d'); g.drawImage(cv, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      function mask(pts) {
+        var xs = pts.map(function (p) { return (p.x - sx) * k; }), ys = pts.map(function (p) { return (p.y - sy) * k; });
+        var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), m = (x1 - x0) * 0.2;
+        g.fillStyle = '#808080'; g.fillRect(x0 - m, y0 - m, x1 - x0 + 2 * m, y1 - y0 + 2 * m);
+      }
+      out.forEach(function (q) { mask(q.pts); });
+      for (var n = 0; n < 4; n++) {
+        var r = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
+        if (!r || !r.data) break;
+        var L = r.location, q = { text: r.data, pts: [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner].map(function (p) { return { x: sx + p.x / k, y: sy + p.y / k }; }) };
+        if (!out.some(function (o) { return same(o, q); })) out.push(q);
+        mask(q.pts);
+      }
+    }
+    if (!out.length) region(0, 0, cv.width, cv.height, 1);
+    return out;
+  }).then(function () {
+    if (out.some(function (q) { return /^CSC/i.test(q.text); }) || out.length >= 2) return out;
+    // tem bộ đếm nhỏ (~5 % chiều rộng ảnh): phóng ×2 từng phần (3×2 ô chồng nhau) rồi tìm lại
+    return loadJsQR().then(function (jsQR) {
+      var W = cv.width, H = cv.height, tw = W * 0.45, th = H * 0.6;
+      [[0, 0], [0.275, 0], [0.55, 0], [0, 0.4], [0.275, 0.4], [0.55, 0.4]].forEach(function (t) {
+        if (out.some(function (q) { return /^CSC/i.test(q.text); })) return;
+        var sx = W * t[0], sy = H * t[1], c = document.createElement('canvas'); c.width = Math.round(tw * 2); c.height = Math.round(th * 2);
+        var g = c.getContext('2d'); g.drawImage(cv, sx, sy, tw, th, 0, 0, c.width, c.height);
+        out.forEach(function (q) {
+          var xs = q.pts.map(function (p) { return (p.x - sx) * 2; }), ys = q.pts.map(function (p) { return (p.y - sy) * 2; });
+          var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), m = (x1 - x0) * 0.2;
+          g.fillStyle = '#808080'; g.fillRect(x0 - m, y0 - m, x1 - x0 + 2 * m, y1 - y0 + 2 * m);
+        });
+        var r = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
+        if (r && r.data) {
+          var L = r.location, q = { text: r.data, pts: [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner].map(function (p) { return { x: sx + p.x / 2, y: sy + p.y / 2 }; }) };
+          if (!out.some(function (o) { return o.text === q.text; })) out.push(q);
+        }
+      });
+      return out;
+    });
+  });
+}
+function isPlateQr(text, asset) {
+  var t = String(text || '').trim().toUpperCase(), a = String(asset || '').trim().toUpperCase();
+  return !!a && (t === a || t === a + '01');
+}
+/** Tem QR của bộ đếm: chữ bắt đầu CSC (ShotLine, Samsung Digital Shot Counter). Tem khác (bảng tên khuôn, tem máy…) không dùng để cắt vùng số. */
+function pickSensorQr(qrs) {
+  var c = qrs.filter(function (q) { return /^CSC/i.test(q.text); });
+  if (!c.length) return null;
+  function size(q) { return Math.hypot(q.pts[1].x - q.pts[0].x, q.pts[1].y - q.pts[0].y); }
+  return c.sort(function (a, b) { return size(a) - size(b); })[0];
+}
+/** Cắt + nắn thẳng vùng màn số từ tem QR bộ đếm → { canvas, lcd: 4 góc trong ảnh gốc }. */
+function cropLcd(cv, q) {
+  var tl = q.pts[0], tr = q.pts[1], bl = q.pts[3];
+  var u = { x: tr.x - tl.x, y: tr.y - tl.y }, v = { x: bl.x - tl.x, y: bl.y - tl.y };
+  function P(a, b) { return { x: tl.x + a * u.x + b * v.x, y: tl.y + a * u.y + b * v.y }; }
+  var A = LCD_A[1] - LCD_A[0], B = LCD_B[1] - LCD_B[0], P0 = P(LCD_A[0], LCD_B[0]);
+  var W = LCD_W, H = Math.max(40, Math.round(W * (B * Math.hypot(v.x, v.y)) / (A * Math.hypot(u.x, u.y))));
+  var a = A * u.x / W, b = A * u.y / W, c = B * v.x / H, d = B * v.y / H, det = a * d - b * c;
+  var out = document.createElement('canvas'); out.width = W; out.height = H;
+  var g = out.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  var m11 = d / det, m21 = -c / det, m12 = -b / det, m22 = a / det;
+  g.setTransform(m11, m12, m21, m22, -(m11 * P0.x + m21 * P0.y), -(m12 * P0.x + m22 * P0.y));
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(cv, 0, 0);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  return { canvas: out, lcd: [P(LCD_A[0], LCD_B[0]), P(LCD_A[1], LCD_B[0]), P(LCD_A[1], LCD_B[1]), P(LCD_A[0], LCD_B[1])] };
+}
+/** Lóa (tỉ lệ điểm gần trắng ở phần giữa vùng số) + độ nét (phương sai Laplace trên ảnh xám). */
+function lcdQuality(c) {
+  var W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data, gray = new Float32Array(W * H);
+  for (var i = 0; i < W * H; i++) gray[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  var hot = 0, n = 0, s = 0, s2 = 0, m = 0;
+  for (var y = Math.round(H * 0.25); y < Math.round(H * 0.85); y++) for (var x = Math.round(W * 0.08); x < Math.round(W * 0.92); x++) { n++; if (gray[y * W + x] > 240) hot++; }
+  for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) {
+    var L = 4 * gray[y * W + x] - gray[y * W + x - 1] - gray[y * W + x + 1] - gray[(y - 1) * W + x] - gray[(y + 1) * W + x];
+    s += L; s2 += L * L; m++;
+  }
+  return { glare: n ? hot / n : 0, sharp: m ? s2 / m - (s / m) * (s / m) : 0 };
+}
+/** Phân tích ảnh bộ đếm vừa chụp. asset = mã tài sản khuôn đang chọn (để nhận tem khuôn). → Promise<kết quả | null> (không bao giờ reject). */
+function analyzeCounter(dataUrl, asset) {
+  return dataToCanvas(dataUrl).then(function (cv) {
+    return findQRs(cv).then(function (qrs) {
+      var r ={ serial: null, crop: null, glare: null, sharp: null, geo: null, plate: null, msg: '', level: 'ok' };
+      qrs.forEach(function (q) { if (isPlateQr(q.text, asset)) r.plate = q.text; });
+      var s = pickSensorQr(qrs, asset);
+      var geo = { v: 1, w: cv.width, h: cv.height, qrs: qrs.map(function (q) { return { t: q.text.slice(0, 60), p: q.pts.map(function (p) { return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]; }) }; }) };
+      if (!s) {
+        r.level = 'warn'; r.msg = 'Không thấy tem QR của bộ đếm (bộ đếm cơ không có tem) – bấm "Khoanh vùng số" rồi chạm 2 góc dãy số trên ảnh. Bộ đếm có tem QR thì chụp lại gần hơn. Vẫn ghi được.';
+        r.geo = JSON.stringify(geo).slice(0, 600); return r;
+      }
+      var k = cropLcd(cv, s), qa = lcdQuality(k.canvas);
+      r.serial = s.text.slice(0, 60); r.crop = k.canvas.toDataURL('image/jpeg', 0.92);
+      r.glare = Math.round(qa.glare * 10000) / 10000; r.sharp = Math.round(qa.sharp * 10) / 10;
+      geo.lcd = k.lcd.map(function (p) { return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]; }); geo.sensor = r.serial;
+      var txt = JSON.stringify(geo); if (txt.length > 600) { delete geo.qrs; txt = JSON.stringify(geo); } r.geo = txt;
+      var other = qrs.filter(function (q) { return q !== s && /^[A-Z]\d{4,}/i.test(q.text) && asset && !isPlateQr(q.text, asset); })[0];
+      if (r.glare > GLARE_WARN) { r.level = 'warn'; r.msg = 'Màn số bị LÓA – nên chụp lại, nghiêng máy một chút cho hết vệt sáng (vẫn ghi được).'; }
+      else if (other) { r.level = 'warn'; r.msg = 'Ảnh có tem khuôn ' + other.text + ' – khác mã khuôn đang chọn (' + asset + '). Kiểm tra lại khuôn.'; }
+      else r.msg = 'Đã cắt vùng số (bộ đếm ' + r.serial + '). Nhìn ảnh cắt để nhập đúng số – ảnh + số này dùng để dạy máy đọc số.';
+      return r;
+    });
+  }).catch(function () { return null; });
+}
+/** Khoanh vùng số bằng tay: hiện ảnh, chạm góc trên-trái rồi góc dưới-phải dãy số → Promise<kết quả như analyzeCounter> (hủy → null). */
+function manualCrop(dataUrl, prev) {
+  return dataToCanvas(dataUrl).then(function (cv) {
+    return new Promise(function (ok) {
+      var view = document.createElement('canvas'), pts = [], k = 1;
+      var msg = h('div', { class: 'cammsg', text: 'Chạm GÓC TRÊN-TRÁI của dãy số' });
+      var ov = h('div', { class: 'camera' }, [h('div', { class: 'camview' }, view), msg, h('div', { class: 'cambar' }, [btn('Hủy', function () { ov.remove(); ok(null); }), btn('Chạm lại', function () { pts = []; draw(); })])]);
+      document.body.appendChild(ov);
+      var area = ov.querySelector('.camview').getBoundingClientRect();
+      k = Math.min(area.width / cv.width, area.height / cv.height, 1); view.width = Math.round(cv.width * k); view.height = Math.round(cv.height * k);
+      view.style.cssText = 'display:block;margin:auto;max-width:100%;max-height:100%;touch-action:none';
+      function draw() {
+        var g = view.getContext('2d'); g.drawImage(cv, 0, 0, view.width, view.height); g.strokeStyle = '#22c55e'; g.lineWidth = 3; g.fillStyle = '#22c55e';
+        pts.forEach(function (p) { g.beginPath(); g.arc(p.x * k, p.y * k, 6, 0, 7); g.fill(); });
+        if (pts.length === 2) g.strokeRect(pts[0].x * k, pts[0].y * k, (pts[1].x - pts[0].x) * k, (pts[1].y - pts[0].y) * k);
+        msg.textContent = pts.length === 2 ? 'Đang cắt vùng số…' : pts.length ? 'Chạm GÓC DƯỚI-PHẢI của dãy số' : 'Chạm GÓC TRÊN-TRÁI của dãy số';
+      }
+      draw();
+      view.addEventListener('pointerdown', function (e) {
+        var r = view.getBoundingClientRect(), s = view.width / r.width;
+        pts.push({ x: (e.clientX - r.left) * s / k, y: (e.clientY - r.top) * s / k });
+        if (pts.length < 2) { draw(); return; }
+        draw();
+        var x0 = Math.min(pts[0].x, pts[1].x), y0 = Math.min(pts[0].y, pts[1].y), w = Math.abs(pts[1].x - pts[0].x), hh = Math.abs(pts[1].y - pts[0].y);
+        if (w < 10 || hh < 5) { pts = []; draw(); toast('Vùng quá nhỏ – chạm lại 2 góc.', true); return; }
+        // nới 8 % mỗi bên cho chắc lấy đủ số
+        x0 = Math.max(0, x0 - w * 0.08); y0 = Math.max(0, y0 - hh * 0.15); w = Math.min(cv.width - x0, w * 1.16); hh = Math.min(cv.height - y0, hh * 1.3);
+        var out = document.createElement('canvas'); out.width = LCD_W; out.height = Math.max(40, Math.min(400, Math.round(LCD_W * hh / w)));
+        var g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, x0, y0, w, hh, 0, 0, out.width, out.height);
+        var qa = lcdQuality(out), geo = prev && prev.geo ? JSON.parse(prev.geo) : { v: 1, w: cv.width, h: cv.height };
+        geo.manual = [x0, y0, x0 + w, y0 + hh].map(function (v) { return Math.round(v * 10) / 10; }); delete geo.lcd;
+        var res = { serial: prev ? prev.serial : null, plate: prev ? prev.plate : null, crop: out.toDataURL('image/jpeg', 0.92),
+                    glare: Math.round(qa.glare * 10000) / 10000, sharp: Math.round(qa.sharp * 10) / 10, geo: JSON.stringify(geo).slice(0, 600), level: 'ok',
+                    msg: 'Đã khoanh vùng số bằng tay. Nhìn ảnh cắt để nhập đúng số – ảnh + số này dùng để dạy máy đọc số.' };
+        if (res.glare > GLARE_WARN) { res.level = 'warn'; res.msg = 'Vùng số bị LÓA – nên chụp lại, nghiêng máy một chút cho hết vệt sáng (vẫn ghi được).'; }
+        setTimeout(function () { ov.remove(); ok(res); }, 250);
+      });
+    });
+  }).catch(function () { return null; });
+}
+/** Trường gửi kèm ảnh cho server (pre = '' | 'old' | 'new'). */
+function ocrBody(o, r, pre) {
+  if (!r) return o;
+  function k(n) { return pre ? pre + n : n.charAt(0).toLowerCase() + n.slice(1); }
+  o[k('Crop')] = r.crop; o[k('Serial')] = r.serial; o[k('Geo')] = r.geo;
+  o[k('Glare')] = r.glare === null ? null : String(r.glare); o[k('Sharp')] = r.sharp === null ? null : String(r.sharp);
+  return o;
+}
+
+/**
+ * Chụp ảnh bộ đếm (camera sau, khung chữ nhật) → JPEG cạnh dài 1600 px, 0.85. Sau khi chụp: tự tìm tem QR bộ đếm, cắt vùng màn số (phóng to cho dễ đọc),
+ * nhắc chụp lại nếu lóa / không thấy tem. assetFn() = mã tài sản khuôn đang chọn. ocr() = kết quả phân tích (gửi kèm, xem ocrBody).
+ */
+function photoPicker(onChange, assetFn) {
+  var data = null, ana = null, seq = 0, img = h('img', { class: 'cphoto', alt: '', style: 'display:none' });
+  var crop = h('img', { class: 'ccrop', alt: 'Vùng số', style: 'display:none' }), note = h('div', { class: 'cnote' });
+  var mbtn = btn('✎ Khoanh vùng số', function () {
+    if (!data) return;
+    var my = seq;
+    manualCrop(data, ana).then(function (r) { if (!r || my !== seq) return; ana = r; show(r); });
+  });
+  mbtn.title = 'Chạm 2 góc dãy số trên ảnh – dùng cho bộ đếm cơ (không có tem QR) hoặc khi vùng tự cắt bị lệch';
+  var box = h('div', { class: 'cana', style: 'display:none' }, [crop, h('div', { class: 'cnote-wrap' }, [note, mbtn])]);
+  function show(r) {
+    if (r.crop) { crop.src = r.crop; crop.style.display = ''; } else crop.style.display = 'none';
+    note.className = 'cnote ' + (r.level === 'warn' ? 'warn' : 'ok'); note.textContent = r.msg;
+  }
   var b = btn('📷 Chụp bộ đếm', function () {
     camera({ mode: 'photo' }).then(function (d) {
-      data = d; img.src = d; img.style.display = ''; b.textContent = '📷 Chụp lại';
+      data = d; ana = null; img.src = d; img.style.display = ''; b.textContent = '📷 Chụp lại';
+      box.style.display = ''; crop.style.display = 'none'; note.className = 'cnote'; note.textContent = 'Đang tìm vùng số trong ảnh…';
+      var my = ++seq;
+      analyzeCounter(d, assetFn ? assetFn() : null).then(function (r) {
+        if (my !== seq) return;
+        ana = r;
+        if (!r) { note.className = 'cnote'; note.textContent = 'Không phân tích được ảnh – có thể bấm "Khoanh vùng số".'; return; }
+        show(r);
+      });
       if (onChange) onChange(d);
     }, function (e) { if (e) fail(e); });
   });
-  return { el: h('span', { class: 'cpick' }, [b, img]), get: function () { return data; },
-           clear: function () { data = null; img.removeAttribute('src'); img.style.display = 'none'; b.textContent = '📷 Chụp bộ đếm'; } };
+  return { el: h('span', { class: 'cpick' }, [b, img]), anaEl: box, get: function () { return data; }, ocr: function () { return ana; },
+           clear: function () { seq++; data = null; ana = null; img.removeAttribute('src'); img.style.display = 'none'; box.style.display = 'none'; b.textContent = '📷 Chụp bộ đếm'; } };
 }
 
 /**
@@ -1651,11 +1856,11 @@ function qrVerifier() {
 /** Khung nhập số đếm khuôn: tên khuôn, số dự kiến, ô số, chụp ảnh, "bộ đếm đã thay / về 0", quét QR xác nhận khuôn. */
 function counterBox(title, required) {
   var head = h('b'), info = h('div', { class: 'hint' }), val = h('input', { type: 'text', inputmode: 'numeric', placeholder: 'Số đếm shot trên khuôn', style: 'width:170px' });
-  var rs = h('input', { type: 'checkbox' }), pick = photoPicker(), req = h('span', { class: 'req' }), qv = qrVerifier();
+  var asset = null, rs = h('input', { type: 'checkbox' }), pick = photoPicker(null, function () { return asset; }), req = h('span', { class: 'req' }), qv = qrVerifier();
   var rsLab = h('label', { class: 'hint' }, [rs, ' Bộ đếm đã thay / về 0']);
   val.addEventListener('input', function () { var d = val.value.replace(/[^\d]/g, ''); val.value = d ? Number(d).toLocaleString('vi-VN') : ''; });
   var el = h('div', { class: 'cbox', style: 'display:none' }, [h('div', null, [title + ': ', head, req]), info,
-    h('div', { class: 'crow' }, [val, pick.el, rsLab]), h('div', { class: 'crow' }, qv.el)]);
+    h('div', { class: 'crow' }, [val, pick.el, rsLab]), pick.anaEl, h('div', { class: 'crow' }, qv.el)]);
   var o = {
     el: el, reason: null,
     show: function (on) { el.style.display = on ? '' : 'none'; },
@@ -1663,14 +1868,14 @@ function counterBox(title, required) {
     /** m = {moldId, name, asset, noCounter}: khuôn không có bộ đếm → ẩn ô số / reset, ảnh tùy chọn. */
     info: function (m, text, isReq) {
       if (o.moldId !== undefined && String(o.moldId) !== String(m.moldId)) { val.value = ''; rs.checked = false; pick.clear(); o.reason = null; }   // đổi khuôn: bỏ số / ảnh của khuôn trước
-      o.moldId = m.moldId;
+      o.moldId = m.moldId; asset = m.asset || null;
       head.textContent = m.name; info.textContent = text;
       req.textContent = isReq ? ' (bắt buộc số + ảnh)' : m.noCounter ? '' : required ? '' : ' (nên chụp)';
       val.style.display = rsLab.style.display = m.noCounter ? 'none' : '';
       if (m.noCounter) { val.value = ''; rs.checked = false; }
       qv.setMold({ id: m.moldId, name: m.name, asset: m.asset });
     },
-    value: function () { return val.value.replace(/[^\d]/g, ''); }, photo: pick.get, reset: function () { return rs.checked; },
+    value: function () { return val.value.replace(/[^\d]/g, ''); }, photo: pick.get, ocr: pick.ocr, reset: function () { return rs.checked; },
     qr: qv.get, presetQr: qv.preset,
     focus: function () { val.focus(); },
     clear: function () { val.value = ''; rs.checked = false; pick.clear(); qv.clear(); o.reason = null; }
@@ -1774,18 +1979,19 @@ function pageMoldShot(page) {
       }, fail);
     }
     function addReading(kind) {
-      var pick = photoPicker(), qv = qrVerifier(), d = dialog((kind === 'Maint' ? 'Ghi bảo dưỡng – ' : 'Đọc kiểm tra bộ đếm – ') + moldLabel(m), [
+      var pick = photoPicker(null, function () { return m.AssetCode; }), qv = qrVerifier(), d = dialog((kind === 'Maint' ? 'Ghi bảo dưỡng – ' : 'Đọc kiểm tra bộ đếm – ') + moldLabel(m), [
         { name: 'value', label: 'Số đếm shot', value: '' }, { name: 'readAt', label: 'Lúc', type: 'datetime-local', value: localInput(new Date()) },
         { name: 'reset', label: 'Bộ đếm đã thay / về 0', type: 'bool' }, { name: 'note', label: 'Ghi chú', value: '' }],
         function (v) {
           if (!m.NoCounter && !pick.get()) throw new Error('Chụp ảnh bộ đếm.');
-          return api('POST', '/api/moldshot/reading', { moldId: m.MoldId, kind: kind, value: v.value, readAt: v.readAt, reset: v.reset, note: v.note, photo: pick.get(), qr: qv.get() })
+          return api('POST', '/api/moldshot/reading', ocrBody({ moldId: m.MoldId, kind: kind, value: v.value, readAt: v.readAt, reset: v.reset, note: v.note, photo: pick.get(), qr: qv.get() }, pick.get() ? pick.ocr() : null, ''))
             .then(function (r) { toast(r.status === 'Pending' ? 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ xác nhận.' : 'Đã ghi.'); reload(); load(); });
         }, { note: (kind === 'Maint' ? 'Sau khi ghi, shot tính bảo dưỡng của khuôn bắt đầu lại từ 0.' : 'Số dự kiến = lần đọc trước + shot máy đếm từ đó.') +
              (m.NoCounter ? ' Khuôn không có bộ đếm: không cần số / ảnh.' : '') });
       var bd = d.inputs.value.closest('.body');
       if (m.NoCounter) [d.inputs.value, d.inputs.reset].forEach(function (x) { x.closest('.row').style.display = 'none'; });
       bd.appendChild(h('div', { class: 'row' }, [h('label', { text: 'Ảnh bộ đếm' }), pick.el]));
+      bd.appendChild(pick.anaEl);
       bd.appendChild(h('div', { class: 'row' }, [h('label', { text: 'Xác nhận khuôn' }), qv.el]));
       qv.setMold({ id: m.MoldId, name: moldLabel(m), asset: m.AssetCode });
     }
@@ -1814,8 +2020,10 @@ function pageMoldShot(page) {
   }
   function viewPhoto(r) {
     var ov = h('div', { class: 'overlay', onclick: function () { ov.remove(); } }, h('div', { class: 'photoview' }, [
+      r.HasCrop ? h('img', { class: 'pvcrop', src: '/api/moldcounter/photo/' + r.Id + '?crop=1', alt: 'Vùng số' }) : null,
       h('img', { src: '/api/moldcounter/photo/' + r.Id, alt: 'Ảnh bộ đếm' }),
-      h('div', { class: 'hint', text: (MS_KIND[r.Kind] || r.Kind) + ' · ' + fmtDT(r.ReadAt) + ' · số ghi ' + (r.CounterValue === null ? '–' : num(r.CounterValue)) + ' · bấm để đóng' })]));
+      h('div', { class: 'hint', text: (MS_KIND[r.Kind] || r.Kind) + ' · ' + fmtDT(r.ReadAt) + ' · số ghi ' + (r.CounterValue === null ? '–' : num(r.CounterValue)) +
+        (r.CounterSerial ? ' · bộ đếm ' + r.CounterSerial : '') + (r.Glare > GLARE_WARN ? ' · vùng số bị lóa' : '') + ' · bấm để đóng' })]));
     document.body.appendChild(ov);
   }
 }
@@ -1838,17 +2046,116 @@ function pageRejects(page) {
 }
 
 // ------------------------------------------------------------ Danh mục
+// ============================================================ Tạo mã QR (19/11/2026) – in tem QR máy đúc, không cần thư viện ngoài
+// Chuẩn QR: chế độ byte (UTF-8), mức sửa lỗi M, phiên bản 1–6 (tối đa 106 byte – đủ cho mã máy / mã khuôn).
+var QRGEN = (function () {
+  var EXP = [], LOG = [];
+  (function () { var x = 1; for (var i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11D; } for (i = 255; i < 512; i++) EXP[i] = EXP[i - 255]; })();
+  function mul(a, b) { return a && b ? EXP[LOG[a] + LOG[b]] : 0; }
+  function gen(n) { var g = [1]; for (var i = 0; i < n; i++) { var ng = []; for (var k = 0; k <= g.length; k++) ng.push(0); for (var j = 0; j < g.length; j++) { ng[j] ^= g[j]; ng[j + 1] ^= mul(g[j], EXP[i]); } g = ng; } return g; }
+  function ecc(data, n) { var g = gen(n), r = []; for (var i = 0; i < n; i++) r.push(0); data.forEach(function (b) { var f = b ^ r.shift(); r.push(0); for (var i = 0; i < n; i++) r[i] ^= mul(g[i + 1], f); }); return r; }
+  // phiên bản 1..6, mức M: số byte sửa lỗi mỗi khối, số khối, tổng số byte
+  var EC = [0, 10, 16, 26, 18, 24, 16], BLK = [0, 1, 1, 1, 2, 2, 4], TOT = [0, 26, 44, 70, 100, 134, 172], ALIGN = [0, 0, 18, 22, 26, 30, 34];
+  function make(text) {
+    var bytes = Array.prototype.slice.call(new TextEncoder().encode(String(text))), ver = 0;
+    for (var v = 1; v <= 6; v++) if (TOT[v] - EC[v] * BLK[v] >= bytes.length + 2) { ver = v; break; }
+    if (!ver) throw new Error('Nội dung QR quá dài (tối đa 106 byte).');
+    var cap = TOT[ver] - EC[ver] * BLK[ver], bits = [];
+    function put(val, n) { for (var i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); }
+    put(4, 4); put(bytes.length, 8); bytes.forEach(function (b) { put(b, 8); });
+    put(0, Math.min(4, cap * 8 - bits.length)); while (bits.length % 8) bits.push(0);
+    var data = []; for (var i = 0; i < bits.length; i += 8) { var b = 0; for (var k = 0; k < 8; k++) b = (b << 1) | bits[i + k]; data.push(b); }
+    for (var p = 0; data.length < cap; p++) data.push(p % 2 ? 0x11 : 0xEC);
+    // chia khối (phiên bản 1–6 mức M: các khối bằng nhau), xen kẽ
+    var nb = BLK[ver], bl = cap / nb, blocks = [], ecs = [], all = [];
+    for (i = 0; i < nb; i++) { blocks.push(data.slice(i * bl, (i + 1) * bl)); ecs.push(ecc(blocks[i], EC[ver])); }
+    for (i = 0; i < bl; i++) for (k = 0; k < nb; k++) all.push(blocks[k][i]);
+    for (i = 0; i < EC[ver]; i++) for (k = 0; k < nb; k++) all.push(ecs[k][i]);
+    var size = 17 + 4 * ver, M = [], F = [];
+    for (var y = 0; y < size; y++) { M.push([]); F.push([]); for (var x = 0; x < size; x++) { M[y].push(false); F[y].push(false); } }
+    function set(x, y, d) { M[y][x] = d; F[y][x] = true; }
+    function finder(cx, cy) { for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) { var X = cx + dx, Y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (X >= 0 && X < size && Y >= 0 && Y < size) set(X, Y, d !== 2 && d !== 4); } }
+    for (i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    if (ver >= 2) { var a = ALIGN[ver]; for (dy = -2; dy <= 2; dy++) for (dx = -2; dx <= 2; dx++) set(a + dx, a + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+    function format(mask) {
+      var d = (0 << 3) | mask, r = d; for (var k = 0; k < 10; k++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      var f = ((d << 10) | r) ^ 0x5412; function bit(i) { return ((f >>> i) & 1) === 1; }
+      for (var i = 0; i <= 5; i++) set(8, i, bit(i));
+      set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+      for (i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+      for (i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i));
+      for (i = 8; i < 15; i++) set(8, size - 15 + i, bit(i));
+      set(8, size - 8, true);
+    }
+    format(0);
+    var n = 0;
+    for (var right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (var vert = 0; vert < size; vert++) for (var j = 0; j < 2; j++) {
+        x = right - j; var up = ((right + 1) & 2) === 0; y = up ? size - 1 - vert : vert;
+        if (!F[y][x]) { M[y][x] = n < all.length * 8 && ((all[n >>> 3] >>> (7 - (n & 7))) & 1) === 1; n++; }
+      }
+    }
+    var MASKS = [function (x, y) { return (x + y) % 2 === 0; }, function (x, y) { return y % 2 === 0; }, function (x) { return x % 3 === 0; }, function (x, y) { return (x + y) % 3 === 0; },
+      function (x, y) { return (Math.floor(y / 2) + Math.floor(x / 3)) % 2 === 0; }, function (x, y) { return x * y % 2 + x * y % 3 === 0; },
+      function (x, y) { return (x * y % 2 + x * y % 3) % 2 === 0; }, function (x, y) { return ((x + y) % 2 + x * y % 3) % 2 === 0; }];
+    function apply(m) { for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) if (!F[y][x] && MASKS[m](x, y)) M[y][x] = !M[y][x]; }
+    function penalty() {
+      var p = 0, dark = 0, x, y;
+      for (y = 0; y < size; y++) for (var dir = 0; dir < 2; dir++) {
+        var run = 1, line = '';
+        for (x = 0; x < size; x++) {
+          var c = dir ? M[x][y] : M[y][x]; line += c ? '1' : '0';
+          if (x > 0 && c === (dir ? M[x - 1][y] : M[y][x - 1])) { run++; if (run === 5) p += 3; else if (run > 5) p++; } else run = 1;
+        }
+        var re = /(?=(10111010000|00001011101))/g; while (re.exec(line)) { p += 40; re.lastIndex++; }
+      }
+      for (y = 0; y < size - 1; y++) for (x = 0; x < size - 1; x++) { var c0 = M[y][x]; if (c0 === M[y][x + 1] && c0 === M[y + 1][x] && c0 === M[y + 1][x + 1]) p += 3; }
+      for (y = 0; y < size; y++) for (x = 0; x < size; x++) if (M[y][x]) dark++;
+      return p + Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10;
+    }
+    var best = 0, bestP = Infinity;
+    for (var m = 0; m < 8; m++) { apply(m); format(m); var pp = penalty(); if (pp < bestP) { bestP = pp; best = m; } apply(m); }
+    apply(best); format(best);
+    return { size: size, version: ver, dark: function (x, y) { return M[y][x]; } };
+  }
+  /** Vẽ mã QR lên canvas: px = cạnh mỗi ô, viền trắng 4 ô. */
+  function canvas(text, px) {
+    var q = make(text), s = (q.size + 8) * px, c = document.createElement('canvas'); c.width = c.height = s;
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); g.fillStyle = '#000';
+    for (var y = 0; y < q.size; y++) for (var x = 0; x < q.size; x++) if (q.dark(x, y)) g.fillRect((x + 4) * px, (y + 4) * px, px, px);
+    return c;
+  }
+  return { make: make, canvas: canvas };
+})();
+/** Tem dán máy: mã QR + mã máy chữ to + tên (nếu có) bên dưới → canvas. */
+function machineLabel(code, name, px) {
+  px = px || 8;
+  var q = QRGEN.canvas(code, px), W = q.width, H = q.height + Math.round(W * 0.42), c = document.createElement('canvas'); c.width = W; c.height = H;
+  var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(q, 0, 0);
+  g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'bold ' + Math.round(W * 0.2) + 'px Arial, sans-serif'; g.fillText(code, W / 2, q.height + W * 0.1, W * 0.94);
+  if (name && name !== code) { g.font = Math.round(W * 0.09) + 'px Arial, sans-serif'; g.fillText(name, W / 2, q.height + W * 0.29, W * 0.94); }
+  g.strokeStyle = '#999'; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2);
+  return c;
+}
+function canvasPng(c) { var b = atob(c.toDataURL('image/png').split(',')[1]), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+
 // ============================================================ Excel (.xlsx) / CSV – đọc & ghi không cần thư viện ngoài
 var CRC_T = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
 function xmlEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
 function colName(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
 
-/** Tạo file .xlsx (1 sheet). rows: mảng mảng giá trị; dòng 0 là tiêu đề (in đậm). */
-function makeXlsx(sheetName, rows, widths) {
-  var enc = new TextEncoder();
+/**
+ * Tạo file .xlsx (1 sheet). rows: mảng mảng giá trị; dòng 0 là tiêu đề (in đậm).
+ * opts.images: [{ row, col (đếm từ 0, dòng 0 = tiêu đề), png: Uint8Array, w, h (điểm ảnh) }] – ảnh nằm trong ô; opts.rowHeights: { chỉ số dòng: chiều cao (pt) }.
+ */
+function makeXlsx(sheetName, rows, widths, opts) {
+  var enc = new TextEncoder(), imgs = (opts && opts.images) || [], rh = (opts && opts.rowHeights) || {};
   var sd = rows.map(function (r, ri) {
-    return '<row r="' + (ri + 1) + '">' + r.map(function (v, ci) {
+    return '<row r="' + (ri + 1) + '"' + (rh[ri] ? ' ht="' + rh[ri] + '" customHeight="1"' : '') + '>' + r.map(function (v, ci) {
       var ref = colName(ci) + (ri + 1), st = ri === 0 ? ' s="1"' : '';
       if (v === null || v === undefined || v === '') return '';
       if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>';
@@ -1856,17 +2163,32 @@ function makeXlsx(sheetName, rows, widths) {
     }).join('') + '</row>';
   }).join('');
   var cols = (widths || []).map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('');
+  var EMU = 9525, NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  var drawing = imgs.length ? '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="' + NS_R + '">' +
+    imgs.map(function (m, i) {
+      var cx = Math.round(m.w * EMU), cy = Math.round(m.h * EMU);
+      return '<xdr:oneCellAnchor><xdr:from><xdr:col>' + m.col + '</xdr:col><xdr:colOff>' + 4 * EMU + '</xdr:colOff><xdr:row>' + m.row + '</xdr:row><xdr:rowOff>' + 4 * EMU + '</xdr:rowOff></xdr:from>' +
+        '<xdr:ext cx="' + cx + '" cy="' + cy + '"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + (i + 2) + '" name="QR ' + (i + 1) + '"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+        '<xdr:blipFill><a:blip r:embed="rId' + (i + 1) + '"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>';
+    }).join('') + '</xdr:wsDr>' : null;
   var files = [
-    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' + (imgs.length ? '<Default Extension="png" ContentType="image/png"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : '') + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
     ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
     ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + xmlEsc(sheetName.slice(0, 31)) + '" sheetId="1" r:id="rId1"/></sheets></workbook>'],
     ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
     ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>'],
-    ['xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + sd + '</sheetData></worksheet>']
+    ['xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="' + NS_R + '"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + sd + '</sheetData>' + (imgs.length ? '<drawing r:id="rId1"/>' : '') + '</worksheet>']
   ];
+  if (imgs.length) {
+    files.push(['xl/worksheets/_rels/sheet1.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + NS_R + '/drawing" Target="../drawings/drawing1.xml"/></Relationships>']);
+    files.push(['xl/drawings/drawing1.xml', drawing]);
+    files.push(['xl/drawings/_rels/drawing1.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      imgs.map(function (m, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="' + NS_R + '/image" Target="../media/image' + (i + 1) + '.png"/>'; }).join('') + '</Relationships>']);
+    imgs.forEach(function (m, i) { files.push(['xl/media/image' + (i + 1) + '.png', m.png]); });
+  }
   var parts = [], central = [], off = 0;
   files.forEach(function (f) {
-    var name = enc.encode(f[0]), data = enc.encode(f[1]), crc = crc32(data);
+    var name = enc.encode(f[0]), data = typeof f[1] === 'string' ? enc.encode(f[1]) : f[1], crc = crc32(data);
     var lh = new DataView(new ArrayBuffer(30));
     lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
     lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
@@ -1956,6 +2278,7 @@ function parseDelimited(text) {
 }
 
 /** Ghép dữ liệu bảng (dòng đầu = tiêu đề) với cột danh mục → [{__line, Cột: giá trị}] + cột không nhận ra. */
+var QR_COLS = ['nội dung qr', 'tem qr (in dán lên máy)'];   // cột thêm khi xuất Excel danh mục Máy – nhập lại thì bỏ qua
 function mapCatalogRows(meta, cols, table) {
   var norm = function (s) { return String(s === null || s === undefined ? '' : s).replace(/\*/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); };
   table = table.filter(function (r) { return r.some(function (x) { return String(x).trim() !== ''; }); });
@@ -1963,7 +2286,7 @@ function mapCatalogRows(meta, cols, table) {
   var head = table[0].map(norm), idx = {}, unknown = [], hit = 0;
   head.forEach(function (hd, i) {
     var c = cols.filter(function (c) { return norm(c.name) === hd || norm(c.label) === hd || norm(c.label).split(' (')[0] === hd; })[0];
-    if (c) { idx[i] = c; hit++; } else if (hd) unknown.push(table[0][i]);
+    if (c) { idx[i] = c; hit++; } else if (hd && QR_COLS.indexOf(hd) < 0) unknown.push(table[0][i]);
   });
   var noHeader = hit === 0, start = 1;
   if (noHeader) { idx = {}; cols.forEach(function (c, i) { idx[i] = c; }); unknown = []; start = 0; }   // dán không có dòng tiêu đề: theo thứ tự cột của file mẫu
@@ -2031,7 +2354,40 @@ function pageCatalog(page) {
     return makeXlsx(meta.title, data, cols.map(function (c) { return c.type === 'json' ? 60 : Math.max(12, Math.min(40, c.label.length + 4)); }));
   }
   function template(meta) { download(sheetOf(meta, []), 'Mau_' + FILENAME[cur] + '.xlsx'); toast('Đã tải file mẫu. Cột có dấu * là bắt buộc; ô Đúng/Sai ghi 1 hoặc 0.'); }
-  function exportAll(meta) { download(sheetOf(meta, meta.rows), 'DanhMuc_' + FILENAME[cur] + '.xlsx'); }
+  function exportAll(meta) {
+    if (cur !== 'machine') { download(sheetOf(meta, meta.rows), 'DanhMuc_' + FILENAME[cur] + '.xlsx'); return; }
+    // Máy: thêm cột "Nội dung QR" (= mã máy – web quét tem này để chọn máy) và "Tem QR" (ảnh tem in dán lên máy, ~3,2 cm)
+    var cols = editCols(meta), qc = cols.length, imgs = [], hts = {};
+    var data = [cols.map(function (c) { return c.label + (c.required ? ' *' : ''); }).concat(['Nội dung QR', 'Tem QR (in dán lên máy)'])].concat(meta.rows.map(function (r, i) {
+      if (r.Code) {
+        var lab = machineLabel(r.Code, r.Name, 4), w = 120, hh = Math.round(w * lab.height / lab.width);
+        imgs.push({ row: i + 1, col: qc + 1, png: canvasPng(lab), w: w, h: hh }); hts[i + 1] = Math.ceil((hh + 8) * 0.75);
+      }
+      return cols.map(function (c) { var v = r[c.name]; return c.type === 'bool' ? (v ? 1 : 0) : v; }).concat([r.Code || '', '']);
+    }));
+    var widths = cols.map(function (c) { return c.type === 'json' ? 60 : Math.max(12, Math.min(40, c.label.length + 4)); }).concat([14, 20]);
+    download(makeXlsx(meta.title, data, widths, { images: imgs, rowHeights: hts }), 'DanhMuc_' + FILENAME[cur] + '.xlsx');
+    toast('Đã xuất Excel kèm tem QR từng máy – in trang tính rồi cắt dán lên máy (hoặc dùng nút "In tem QR").');
+  }
+  /** In tem QR dán lên máy đúc: rows = máy đã tích (không tích = tất cả). Nội dung QR = mã máy. */
+  function printMachineQr(rows) {
+    if (!rows.length) { toast('Chưa có máy nào.', true); return; }
+    dialog('In tem QR máy đúc (' + rows.length + ' máy)', [
+      { name: 'size', label: 'Cỡ tem', type: 'select', options: [{ id: '40', name: '4 cm' }, { id: '50', name: '5 cm' }, { id: '60', name: '6 cm' }, { id: '80', name: '8 cm' }], value: '50' },
+      { name: 'copies', label: 'Số tem mỗi máy', type: 'select', options: [1, 2, 3, 4].map(function (n) { return { id: String(n), name: String(n) }; }), value: '1' }],
+      function (v) {
+        var sheet = h('div', { class: 'printsheet' }), mm = Number(v.size);
+        rows.forEach(function (r) {
+          if (!r.Code) return;
+          var src = machineLabel(r.Code, r.Name, 10).toDataURL('image/png');
+          for (var k = 0; k < Number(v.copies); k++) sheet.appendChild(h('img', { src: src, alt: r.Code, style: 'width:' + mm + 'mm' }));
+        });
+        document.body.appendChild(sheet); document.body.classList.add('printing');
+        function done() { document.body.classList.remove('printing'); sheet.remove(); window.removeEventListener('afterprint', done); }
+        window.addEventListener('afterprint', done);
+        setTimeout(function () { window.print(); setTimeout(done, 60000); }, 300);
+      }, { note: 'Tem gồm mã QR + mã máy. Web quét tem này để chọn máy (Thay khuôn → QR máy). Nên in giấy decal / ép plastic, dán chỗ khô, dễ thấy.', okText: 'In' });
+  }
 
   // ---- nhập nhiều dòng: file .xlsx / .csv hoặc dán từ Excel. Chỉ thêm mới, dòng trùng bỏ qua.
   function importDlg(meta) {
@@ -2201,6 +2557,7 @@ function pageCatalog(page) {
       if (ce) body.appendChild(h('div', { class: 'bar catbar' }, [btn('Thêm mới', function () { edit(meta, null); }, 'primary'), bEdit, bCopy, bDel, bNone, nSel]));
       body.appendChild(h('div', { class: 'bar' }, [
         ce ? btn('Nhập nhiều dòng (Excel/CSV/dán)', function () { importDlg(meta); }) : null, ce ? btn('Tải file mẫu', function () { template(meta); }) : null, btn('Xuất ra Excel', function () { exportAll(meta); }),
+        cur === 'machine' ? qrIcon('▦ In tem QR', function () { var p = g ? g.selected() : []; printMachineQr(p.length ? p : meta.rows); }) : null,
         h('span', { class: 'hint', text: (ce ? 'Tích ô đầu dòng (ô trên cùng = chọn tất cả) rồi bấm Sửa / Sao chép / Xóa · bấm vào dòng = sửa dòng đó.' : '')
         + (cur === 'machine' ? ' Bật "Bật thu thập" sau khi đã nhập đúng IP và ConfigJson.' : cur === 'mold' ? ' Chu kỳ chuẩn và số cavity dùng để tính OEE.' : cur === 'shift' ? ' Ca qua đêm: giờ kết thúc nhỏ hơn giờ bắt đầu.' : '') })]));
       catQ.placeholder = cur === 'mold' ? MOLD_Q : 'Tìm trong mọi cột…';

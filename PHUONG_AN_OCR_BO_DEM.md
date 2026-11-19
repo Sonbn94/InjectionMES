@@ -79,3 +79,5 @@ ShotLine "Mold Sensor 2nd Gen" có QR + số serial riêng → **có thể** có
 - 18/11/2026 (bản 1): anh chốt **đợi ảnh thật** (≥ 150 ảnh) rồi mới đo thử.
 - 19/11/2026 (bản 2): anh yêu cầu làm phương án + đề xuất triển khai; đo thử trên 2 ảnh thật → bỏ Windows OCR, chuyển sang bộ đọc 7 đoạn định vị bằng QR bộ đếm; đề xuất làm "chụp chuẩn" trước để có ảnh tốt.
 - 19/11/2026: anh trả lời **"Để sau"** – chưa làm bước 1; các câu mục 7 còn mở.
+- 19/11/2026 (sau): anh yêu cầu **lưu ảnh bộ đếm để lấy dữ liệu huấn luyện mô hình offline** → làm xong phần thu dữ liệu (gói `2026-11-19e_du_lieu_ocr_tem_qr_may`): web tự cắt vùng số theo tem QR bộ đếm, lưu `_so.jpg` + serial + lóa/nét; bộ đếm cơ khoanh tay; xuất bộ dữ liệu bằng `CongCu\XUAT_DU_LIEU_OCR.bat`. Chưa làm bộ đọc số.
+  Phát hiện từ 6 ảnh thật: có **ít nhất 4 loại bộ đếm** – ShotLine Mold Sensor 2nd Gen (LCD 7 đoạn + QR), Samsung "Digital Shot Counter" S-GTM (LCD 7 đoạn + QR, màn số cao hơn tem), PRACTICABLE và PROGRESSIVE (bánh xe số cơ, 7 chữ số, không QR). → Mô hình phải đọc được cả 7 đoạn lẫn bánh xe số; bộ đọc 7 đoạn tự viết (mục 3.3 B) chỉ đủ cho 2 loại LCD.

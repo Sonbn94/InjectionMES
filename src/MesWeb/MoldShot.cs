@@ -78,7 +78,7 @@ namespace MesWeb
             return Safe(() => Json.Obj(
                 "readings", Sql.Query(
                     "SELECT r.Id, r.Kind, r.ReadAt, r.CounterValue, r.IsReset, r.MachineShots, r.ExpectedValue, r.Deviation, r.Status, r.Reason, " +
-                    "CASE WHEN r.PhotoFile IS NULL THEN 0 ELSE 1 END AS HasPhoto, " + (QrApi.HasVerifyColumn() ? "r.QrVerified" : "CAST(NULL AS bit) AS QrVerified") + ", r.Note, r.CreatedBy, r.CreatedAt, r.ConfirmedBy, r.ConfirmedAt, r.ConfirmNote, " +
+                    "CASE WHEN r.PhotoFile IS NULL THEN 0 ELSE 1 END AS HasPhoto, " + (HasOcrColumns() ? "CASE WHEN r.CropFile IS NULL THEN 0 ELSE 1 END AS HasCrop, r.CounterSerial, r.Glare, " : "0 AS HasCrop, ") + (QrApi.HasVerifyColumn() ? "r.QrVerified" : "CAST(NULL AS bit) AS QrVerified") + ", r.Note, r.CreatedBy, r.CreatedAt, r.ConfirmedBy, r.ConfirmedAt, r.ConfirmNote, " +
                     "m.Code AS Machine FROM dbo.MoldCounter r LEFT JOIN dbo.Machine m ON m.MachineId = r.MachineId " +
                     "WHERE r.MoldId = @k ORDER BY r.ReadAt DESC, r.Id DESC", "@k", mold),
                 "intervals", Sql.Query(
@@ -90,7 +90,8 @@ namespace MesWeb
         {
             int id;
             if (!int.TryParse(c.Route["id"], out id)) throw new ApiException(400, "Mã không hợp lệ.");
-            var f = Safe(() => Sql.Scalar("SELECT PhotoFile FROM dbo.MoldCounter WHERE Id = @id", "@id", id)) as string;
+            bool crop = c.Q("crop") == "1" && HasOcrColumns();
+            var f = Safe(() => Sql.Scalar("SELECT " + (crop ? "CropFile" : "PhotoFile") + " FROM dbo.MoldCounter WHERE Id = @id", "@id", id)) as string;
             if (string.IsNullOrEmpty(f)) throw new ApiException(404, "Không có ảnh.");
             string full = Path.GetFullPath(Path.Combine(PhotoDir, f));
             if (!full.StartsWith(Path.GetFullPath(PhotoDir), StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
@@ -140,6 +141,7 @@ namespace MesWeb
             public long? Value, MountValue, MachineShots, Expected, LastValue; public object LastReadAt;
             public bool Reset; public string Status = "OK", Reason, Photo, Note;
             public bool? QrOk;                                   // đã quét QR trên khuôn và đúng khuôn (21_MaTaiSan.sql)
+            public string Serial, Crop, Geo; public decimal? Glare, Sharp;   // dữ liệu huấn luyện OCR (23_DuLieuOcr.sql)
             public long? Deviation { get { return Value.HasValue && Expected.HasValue ? Value - Expected : null; } }
         }
 
@@ -243,6 +245,7 @@ namespace MesWeb
                 if (prev.NoCounter && !v.HasValue) p.Status = "OK";
                 else Evaluate(p, "khuôn tháo ra");
                 p.Photo = SavePhoto(photo, prev.MoldId, t, "T");
+                ReadOcr(c, "old", p);
                 plan.Items.Add(p);
             }
             if (newMold.HasValue)
@@ -257,6 +260,7 @@ namespace MesWeb
                 if (k.NoCounter && !p.Value.HasValue) { if (string.IsNullOrEmpty(c.S("newPhoto")) && p.QrOk == null) return plan; p.Status = "OK"; }
                 else Evaluate(p, "khuôn lắp vào");
                 p.Photo = SavePhoto(c.S("newPhoto"), newMold.Value, t, "L");
+                ReadOcr(c, "new", p);
                 plan.Items.Add(p);
             }
             return plan;
@@ -275,7 +279,9 @@ namespace MesWeb
         /// <summary>Ghi lỗi giữa chừng: xóa ảnh đã lưu.</summary>
         internal static void Discard(ChangePlan plan)
         {
-            foreach (var p in plan.Items) if (p.Photo != null) try { File.Delete(Path.Combine(PhotoDir, p.Photo)); } catch { }
+            foreach (var p in plan.Items)
+                foreach (var f in new[] { p.Photo, p.Crop })
+                    if (f != null) try { File.Delete(Path.Combine(PhotoDir, f)); } catch { }
         }
 
         /// <summary>Xóa 1 dòng MoldChange: bỏ các số đọc tạo ra cùng lúc; số đọc lúc tháo của lần lắp này giữ lại (bỏ liên kết).</summary>
@@ -288,11 +294,52 @@ namespace MesWeb
         static void Insert(Pending p, int? changeId, string user)
         {
             bool qr = p.QrOk.HasValue && QrApi.HasVerifyColumn();
-            Sql.Exec("INSERT dbo.MoldCounter (MoldId, Kind, MoldChangeId, IntervalId, MachineId, ReadAt, CounterValue, IsReset, MachineShots, ExpectedValue, Deviation, " +
-                     "Status, Reason, PhotoFile, Note, CreatedBy" + (qr ? ", QrVerified" : "") + ") VALUES (@k, @kind, @c, @i, @m, @t, @v, @r, @ms, @e, @d, @s, @rs, @p, @n, @u" + (qr ? ", 1" : "") + ")",
+            object newId = Sql.Scalar("INSERT dbo.MoldCounter (MoldId, Kind, MoldChangeId, IntervalId, MachineId, ReadAt, CounterValue, IsReset, MachineShots, ExpectedValue, Deviation, " +
+                     "Status, Reason, PhotoFile, Note, CreatedBy" + (qr ? ", QrVerified" : "") + ") VALUES (@k, @kind, @c, @i, @m, @t, @v, @r, @ms, @e, @d, @s, @rs, @p, @n, @u" + (qr ? ", 1" : "") + "); SELECT CAST(SCOPE_IDENTITY() AS int);",
                      "@k", p.MoldId, "@kind", p.Kind, "@c", (object)changeId, "@i", (object)p.IntervalId, "@m", (object)p.MachineId, "@t", p.ReadAt,
                      "@v", (object)p.Value, "@r", p.Reset, "@ms", (object)p.MachineShots, "@e", (object)p.Expected, "@d", (object)p.Deviation,
                      "@s", p.Status, "@rs", (object)p.Reason, "@p", (object)p.Photo, "@n", (object)p.Note, "@u", user);
+            if ((p.Serial != null || p.Crop != null || p.Geo != null || p.Glare != null) && HasOcrColumns() && newId != null && !(newId is DBNull))
+                Sql.Exec("UPDATE dbo.MoldCounter SET CounterSerial = @se, CropFile = @cf, Glare = @g, Sharp = @sh, Geo = @geo WHERE Id = @id",
+                         "@se", (object)p.Serial, "@cf", (object)p.Crop, "@g", (object)p.Glare, "@sh", (object)p.Sharp, "@geo", (object)p.Geo, "@id", newId);
+        }
+
+        static bool? _ocrCols;
+        /// <summary>Đã cài 23_DuLieuOcr.sql (cột CounterSerial, CropFile, Glare, Sharp, Geo).</summary>
+        internal static bool HasOcrColumns()
+        {
+            if (_ocrCols == true) return true;
+            try { _ocrCols = Sql.Scalar("SELECT COL_LENGTH(N'dbo.MoldCounter', N'Geo')") is short; }
+            catch { _ocrCols = false; }
+            return _ocrCols.Value;
+        }
+
+        /// <summary>
+        /// Dữ liệu huấn luyện OCR gửi kèm ảnh (web tự tìm tem QR bộ đếm, cắt vùng màn số): {pre}Crop (JPEG data URL vùng số),
+        /// {pre}Serial, {pre}Glare, {pre}Sharp, {pre}Geo (JSON tọa độ). Thiếu / sai thì bỏ qua – không bao giờ chặn việc ghi số.
+        /// Ảnh cắt lưu cạnh ảnh gốc, đuôi _so.jpg (giữ mãi, không bị dọn sau 3 năm).
+        /// </summary>
+        static void ReadOcr(Ctx c, string pre, Pending p)
+        {
+            Func<string, string> key = n => pre == "" ? n.ToLowerInvariant() : pre + n;
+            p.Serial = Trim(c.S(key("Serial")), 60);
+            string geo = Trim(c.S(key("Geo")), 600);
+            p.Geo = geo != null && geo.StartsWith("{") && geo.EndsWith("}") ? geo : null;
+            decimal d;
+            if (decimal.TryParse(c.S(key("Glare")), NumberStyles.Float, CultureInfo.InvariantCulture, out d) && d >= 0 && d <= 1) p.Glare = Math.Round(d, 4);
+            if (decimal.TryParse(c.S(key("Sharp")), NumberStyles.Float, CultureInfo.InvariantCulture, out d) && d >= 0 && d < 1e10m) p.Sharp = Math.Round(d, 1);
+            string crop = c.S(key("Crop"));
+            if (p.Photo == null || string.IsNullOrEmpty(crop)) return;
+            try
+            {
+                int i = crop.IndexOf("base64,", StringComparison.Ordinal);
+                byte[] data = Convert.FromBase64String(i >= 0 ? crop.Substring(i + 7) : crop);
+                if (data.Length < 100 || data.Length > 512 * 1024 || data[0] != 0xFF || data[1] != 0xD8) return;
+                string rel = p.Photo.Substring(0, p.Photo.Length - 4) + "_so.jpg";
+                File.WriteAllBytes(Path.Combine(PhotoDir, rel), data);
+                p.Crop = rel;
+            }
+            catch (Exception ex) { Program.Log("Shot khuôn: không lưu được ảnh vùng số: " + ex.Message); }
         }
 
         static bool? _installed;
@@ -363,6 +410,7 @@ namespace MesWeb
             if (p.Status == "Pending" && kind == "Check" && p.MachineShots > 0 && !Deviates(p.Deviation ?? 0, p.MachineShots.Value)) p.Status = "OK";
             if (kind == "Maint" && p.Status == "Missing") p.Status = "OK";
             p.Photo = SavePhoto(c.S("photo"), mold, t, kind == "Maint" ? "B" : "K");
+            ReadOcr(c, "", p);
             try { Insert(p, null, c.Session.UserName); }
             catch { Discard(new ChangePlan { Items = { p } }); throw; }
             c.Audit(kind == "Maint" ? "Bảo dưỡng khuôn" : "Đọc bộ đếm khuôn",
@@ -412,7 +460,7 @@ namespace MesWeb
                 DateTime limit = DateTime.Now.AddYears(-years);
                 int n = 0;
                 foreach (var f in Directory.EnumerateFiles(PhotoDir, "*.jpg", SearchOption.AllDirectories))
-                    if (File.GetLastWriteTime(f) < limit) { try { File.Delete(f); n++; } catch { } }
+                    if (!f.EndsWith("_so.jpg", StringComparison.OrdinalIgnoreCase) && File.GetLastWriteTime(f) < limit) { try { File.Delete(f); n++; } catch { } }
                 if (n > 0) Program.Log("Shot khuôn: đã xóa " + n + " ảnh bộ đếm cũ hơn " + years + " năm.");
             }
             catch (Exception ex) { Program.Log("Shot khuôn: lỗi dọn ảnh cũ: " + ex.Message); }
