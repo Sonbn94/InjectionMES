@@ -24,6 +24,11 @@ if ($Pkg -eq '') {
     if (@($d).Count -gt 1) { W "Lưu ý: còn $(@($d).Count - 1) gói cũ hơn chưa cài: $((@($d)[0..(@($d).Count-2)] | ForEach-Object Name) -join ', ') – chạy lại CAP_NHAT.bat sau gói này nếu cần." }
 }
 $Name = Split-Path $Pkg -Leaf
+# Thư mục gói rỗng (19/11/2026: gói cũ đã chuyển sang LuuTru\GoiCapNhat_2026-11, máy kéo bản mới còn sót thư mục trống) → đánh dấu bỏ qua
+if (-not (Get-ChildItem $Pkg -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'DA_CAI.txt' })) {
+    Set-Content "$Pkg\DA_CAI.txt" "Đã cài $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') – BỎ QUA – thư mục trống (gói đã chuyển vào LuuTru)" -Encoding UTF8
+    W "Gói $Name : thư mục trống – bỏ qua."; exit 0
+}
 $Ts = Get-Date -Format 'yyyyMMdd_HHmmss'
 $Bak = "$Root\Backup\${Name}_$Ts"
 W "Gói: $Name"

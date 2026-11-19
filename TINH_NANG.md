@@ -1,0 +1,100 @@
+# InjectionMES – Tổng hợp tính năng
+
+Cập nhật 19/11/2026. Xưởng đúc nhựa KB Tech.
+- Cài máy chủ mới: [HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md).
+- Chi tiết từng lần sửa: [LICH_SU_CAP_NHAT.md](LICH_SU_CAP_NHAT.md).
+
+## 1. Tổng quan hệ thống
+
+| Thành phần | Vai trò |
+|---|---|
+| **InjectionCollector** (dịch vụ Windows) | Đọc máy đúc mỗi giây: FANUC ROBOSHOT qua FOCAS2, Euromap 63, module I/O Modbus. Phát hiện shot, trạng thái chạy / dừng / lỗi / mất kết nối, thông số cài đặt và theo dõi, cảnh báo máy. Ghi SQL Server; tính OEE theo ca mỗi 5 phút |
+| **SQL Server 2025 Express** – DB `MES` | Lưu danh mục, shot, thông số, trạng thái, OEE, khuôn, số đếm khuôn, người dùng, nhật ký. Sao lưu tự động 02:00 mỗi đêm (giữ 30 ngày), dữ liệu shot giữ 2 năm |
+| **MesWeb** (dịch vụ Windows, không cần IIS) | Web cho máy tính và điện thoại: `http://192.168.70.250:8080` (hoặc cổng 80), HTTPS `:8443` để cài app trên điện thoại |
+| **Grafana** (tùy chọn) | TV sơ đồ xưởng, dashboard Tổng quan / OEE / Chi tiết máy |
+
+**Vai trò người dùng:** Chỉ xem · Tổ trưởng · Kỹ thuật · Quản trị. Quyền xem / sửa từng chức năng và bật / tắt chức năng chỉnh ở trang **Phân quyền & tính năng**.
+
+## 2. Các trang web
+
+### THEO DÕI
+| Trang | Tính năng |
+|---|---|
+| **Tổng quan xưởng** | Ô từng máy: trạng thái và số phút, khuôn đang lắp (Model / Item #số), shot ca, sản phẩm, chu kỳ so với chuẩn, OEE ca; **Shot item** (shot từ lần đổi sang item khác); cảnh báo bảo dưỡng khuôn. Bấm ô máy để mở Tra cứu thông số |
+| **Tra cứu thông số** | Biểu đồ và bảng theo shot hoặc theo phút, chọn theo khoảng giờ hoặc theo lần lắp khuôn; thống kê; xuất CSV. Tab *Giá trị hiện tại* hiển thị **giống màn hình FANUC ROBOSHOT** (trang PHUN / NHIỆT ĐỘ / KHUÔN…; ô vừa đổi trong 24 giờ có viền cam) |
+| **Thay đổi thông số** | Lịch sử đổi giá trị cài đặt (cũ → mới, thời điểm) theo máy / ngày / tên thông số; giá trị tại một thời điểm |
+| **Điều kiện đúc** | Tự lưu bộ thông số cài đặt theo **cặp khuôn + máy** khi lắp khuôn hoặc đổi thông số. Kỹ sư **duyệt chuẩn**. 3 tab: *Hiện tại so với chuẩn*, *Theo khuôn* (các phiên bản, so sánh với bản trước / chuẩn / giữa các máy), *Lịch sử thay đổi theo khuôn / máy* |
+| **Cảnh báo máy** | Mã và nội dung cảnh báo FANUC, số phút, cảnh báo xuất hiện nhiều nhất (đang tắt ở Phân quyền & tính năng) |
+| **OEE theo ca** | A / P / Q / OEE từng máy từng ca, giờ chạy / dừng / lỗi / mất kết nối, xuất CSV |
+| **Hoạt động máy** (mở bằng Quét QR máy) | Trạng thái hiện tại, **dải màu chạy / dừng / lỗi** 8 giờ – 7 ngày, tổng giờ, các lần dừng, cảnh báo, lắp / tháo khuôn gần đây; nút sang Tra cứu / Gán lý do dừng / Thay khuôn |
+
+### NHẬP LIỆU (mỗi trang có tab **✎ Nhập liệu** chỉ gồm ô cần nhập và tab **☰ Lịch sử** riêng)
+| Trang | Tính năng |
+|---|---|
+| **Lý do dừng** | Danh sách lần dừng / lỗi chưa có lý do; đánh dấu nhiều dòng rồi gán lý do + ghi chú; chọn máy (hoặc quét QR) là tải ngay |
+| **Thay khuôn** | Lắp / tháo khuôn: quét **QR máy**, rồi camera tự mở quét **QR khuôn**. Chặn lắp một khuôn trên 2 máy. **Số đếm shot khuôn + ảnh bộ đếm**: bắt buộc với khuôn tháo ra, nên có với khuôn lắp vào. Web tính số dự kiến và hỏi lý do khi lệch. Giờ ghi lấy lúc bấm Ghi |
+| **Shot khuôn** | Ghi *Đọc kiểm tra* / *Bảo dưỡng* (số + ảnh + xác nhận QR); bảng mọi khuôn: số đọc gần nhất, ước tính hiện tại, **shot từ lần bảo dưỡng / chu kỳ** (mặc định 50 000), cảnh báo sắp đến hạn / quá hạn; trưởng ca **xác nhận số lệch**; lịch sử đọc, ảnh, các lần lắp |
+| **Sản phẩm lỗi** | Nhập số lỗi theo máy / ca / loại lỗi: tự chọn ca + ngày ca theo giờ, nhớ máy, Enter = Lưu (đang tắt ở Phân quyền & tính năng) |
+
+### QUẢN TRỊ
+| Trang | Tính năng |
+|---|---|
+| **Danh mục** | Máy, Khuôn, Ca, Giờ nghỉ, Lý do dừng. Thêm / sửa / **sao chép**; **chọn nhiều dòng** để sửa / xóa cùng lúc; nhập nhiều dòng từ Excel / CSV / dán; file mẫu; **xuất Excel**. Khuôn quản lý theo Model / Item / Số # / mã tài sản; khuôn không có bộ đếm; chu kỳ bảo dưỡng. **Tem QR**: xuất Excel kèm ảnh tem và nút **In tem QR** (3–8 cm) cho máy và khuôn |
+| **Người dùng** | Tài khoản, vai trò, đặt lại mật khẩu |
+| **Phân quyền & tính năng** | Vai trò nào được xem / sửa từng chức năng; bật / tắt chức năng |
+| **Nhật ký thao tác** | Ai làm gì, lúc nào, từ máy nào (tìm theo mọi thông tin) |
+
+## 3. Trên điện thoại
+
+- **Cài như app**: Menu → *Cài app lên điện thoại*. Mở HTTPS `:8443` (cài chứng chỉ theo hướng dẫn) để chạy toàn màn hình và dùng camera có khung quét.
+- **Thanh dưới:** Tổng quan · Lý do dừng · Thay khuôn · **▣ Quét QR** · Menu.
+- **Quét QR nhanh:**
+  - tem khuôn → mở lịch sử lắp / tháo + shot của khuôn, khuôn được chọn sẵn để nhập shot;
+  - tem máy → mở màn *Hoạt động máy*.
+- **Nút QR cạnh mọi ô tìm khuôn / máy**: Tra cứu, Thay đổi thông số, Điều kiện đúc, OEE, Cảnh báo, Lý do dừng, Thay khuôn, Shot khuôn, Sản phẩm lỗi, Danh mục.
+- **Ô nhập số** (số shot, số lượng, ô số trong danh mục):
+  - chỉ nhận chữ số, hiện bàn phím số;
+  - số shot tự chia nhóm 1.234.567;
+  - chạm vào ô là chọn hết để gõ đè.
+- **Chụp bộ đếm:**
+  - web tự tìm tem QR bộ đếm (ShotLine, Samsung), cắt và phóng to vùng số để dễ đọc, cảnh báo ảnh lóa;
+  - bộ đếm cơ thì bấm "Khoanh vùng số";
+  - chụp xong con trỏ nhảy vào ô số.
+
+## 4. Mã QR
+
+| Tem | Nội dung QR | Tạo ở |
+|---|---|---|
+| Máy đúc | Mã máy (A-01…) | Danh mục → Máy → In tem QR / Xuất Excel |
+| Khuôn | Mã tài sản (VD R2459277). Tem cũ có thêm "01" ở cuối vẫn nhận đúng | Danh mục → Khuôn → In tem QR / Xuất Excel; file sẵn `TemQR\TemQR_Khuon_20261119.pdf` (184 khuôn) |
+
+Quét tem chưa gán cho khuôn nào thì web hỏi có gán cho khuôn đang chọn không.
+
+## 5. Tìm kiếm
+
+Mọi ô tìm kiếm tìm theo **toàn bộ thông tin** của mục:
+- khuôn: Model, Item, số #, mã khuôn, sản phẩm, khách hàng, mã tài sản, máy đang lắp;
+- không cần gõ dấu; nhiều từ thì phải có đủ các từ.
+
+## 6. Dữ liệu và lưu trữ
+
+| Dữ liệu | Nơi lưu | Giữ |
+|---|---|---|
+| Shot + thông số từng shot, mẫu mỗi phút | DB `MES` | 2 năm |
+| Thay đổi cài đặt, trạng thái, cảnh báo, OEE, thay khuôn, điều kiện đúc, nhật ký | DB `MES` | Lâu dài |
+| Ảnh bộ đếm khuôn | `E:\MES_AnhBoDem` | 3 năm (ảnh cắt vùng số `_so.jpg` giữ mãi) |
+| Sao lưu DB | `E:\MES_Backup\MES_*.bak` | 30 ngày |
+| Dữ liệu huấn luyện đọc số | `CongCu\XUAT_DU_LIEU_OCR.bat` → `E:\MES_DuLieuOCR` | Khi cần |
+
+## 7. Thu thập dữ liệu máy FANUC ROBOSHOT
+
+- 105 tag PMC đã đối chiếu với màn hình máy: áp suất, tốc độ, vị trí, thời gian, nhiệt độ đặt, lực kẹp (Ton), lực đẩy %, dừng trước phun (T66)…
+- **Bù áp suất theo đường kính trục vít** (`ScrewDiameter`; máy D32 nhân 1,2656).
+- Làm tròn áp suất và % về số nguyên.
+- Đọc gộp: 11 lần đọc cho 88 tag mỗi chu kỳ. Thay đổi cài đặt chỉ ghi khi đọc được 2 lần liên tiếp (lọc nhiễu).
+- `src\FanucMatcher`: app đối chiếu / dò địa chỉ PMC mới (chỉ đọc).
+
+## 8. Kế hoạch / để sau
+
+- **Đọc số bộ đếm tự động (OCR)**: đang thu thập ảnh + số làm dữ liệu huấn luyện. Phương án: `PHUONG_AN_OCR_BO_DEM.md`.
+- Mở rộng máy Euromap 63 / Modbus và các việc khác: `KE_HOACH_MO_RONG.md`.

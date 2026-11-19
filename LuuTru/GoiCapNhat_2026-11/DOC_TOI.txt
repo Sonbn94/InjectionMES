@@ -1,0 +1,3 @@
+﻿33 gói cập nhật 17–19/11/2026, ĐÃ CÀI hết trên máy chủ INJ-MES-SERVER. Chỉ giữ LyDo.txt, DA_CAI.txt, Database\*.sql, KiemTra.sql làm hồ sơ
+(file chương trình trong gói đã bỏ – bản đầy đủ nằm trong lịch sử git). Script SQL mới nhất nằm ở Database\ (thứ tự: Database\THU_TU_CAI_DAT.txt).
+Cài máy chủ mới KHÔNG cần các gói này: chạy CAI_DAT_MAY_CHU_MOI.bat.

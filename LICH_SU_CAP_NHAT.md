@@ -8,7 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (k) – Shot khuôn vào nhóm NHẬP LIỆU + 2 tab (gói `2026-11-19k_shot_khuon_nhap_lieu`, chờ cài)
+## 2026-11-19 (l) – Tổng hợp tính năng; gom gói cập nhật; bộ cài máy chủ mới (không có gói – chỉ tài liệu + script)
+**Lý do**: anh Sơn: "tổng hợp lại các tính năng và thu gọn lại các bản cập nhật, sắp xếp lại các script để setup lại lên máy chủ mới khi cần".
+- MỚI `TINH_NANG.md` (mọi tính năng theo trang / điện thoại / QR / lưu trữ / thu thập FANUC) và `HUONG_DAN_CAI_DAT.md` (cài máy chủ mới từng bước, sơ đồ thư mục, bảng công cụ). `README.md` thêm dòng trỏ sang 2 file này.
+- MỚI `CAI_DAT_MAY_CHU_MOI.bat` → `Scripts\CaiDatMayChuMoi.ps1`: kiểm tra môi trường → DB `MES` (đã có: nâng cấp; chưa có: **khôi phục từ .bak** hoặc **tạo mới** + tùy chọn nạp 185 khuôn) → chạy `Database\THU_TU_CAI_DAT.txt` → gắn lại tài khoản SQL (DB từ máy khác) → SuaSQL2025 (Mixed + TCP 14330) → tạo / khởi động 2 dịch vụ chạy thẳng từ `Collector\`, `Web\` + tường lửa 80/8080 → HTTPS, sao lưu, Grafana (hỏi) → đánh dấu gói CapNhat đã cài → kiểm tra dịch vụ, web, 99_SelfTest. Chạy lại được.
+- MỚI `Database\THU_TU_CAI_DAT.txt`: thứ tự 22 script (`*` luôn chạy, `moi` = 11 + 22 nạp khuôn khi tạo DB mới; bỏ 13_GopKhuon). `install_database.bat` đọc file này (trước chỉ chạy 01…09, 12, 14).
+- Gom 33 gói đã cài `CapNhat\2026-11-*` → `LuuTru\GoiCapNhat_2026-11\` (bỏ bản sao exe/js/css trong gói, còn 184 KB: LyDo + SQL + DA_CAI). `CapNhat.ps1`: thư mục gói rỗng → đánh dấu BỎ QUA; `CapNhatTatCa.ps1`: dọn thư mục gói chỉ còn DA_CAI.txt (máy khác kéo bản mới còn sót thư mục trống).
+- Sắp xếp công cụ: `CongCu\LuuTru\` = LAM_SACH, LAM_SACH_2, KIEM_TRA_NGHI_VAN, QUET_HE_THONG, TOI_UU_SERVER (xử lý sự cố 18/11 / gỡ phần mềm riêng máy này – không dùng cho máy mới, đã sửa đường dẫn); `Scripts\LuuTru\` = các .ps1 tương ứng + open_sql_firewall, chan_doan_sql, setup_backup_task, setup_grafana (thay bằng CaiSaoLuu / CaiGrafana), HoanTac_GopKhuon.sql.
+- **Kiểm tra**: danh sách script chạy 2 lần liên tiếp trên DB trống (bản sao script đổi tên DB + tài khoản SQL thử) OK; cấu trúc bảng / view / thủ tục / chỉ mục trùng khớp MES thật (chỉ khác bảng MoldMerge của 13_GopKhuon); 99_SelfTest TẤT CẢ ĐỀU ĐÚNG. `CaiDatMayChuMoi.ps1 -ChiDb` thử chế độ Tạo mới (186 khuôn) và Khôi phục từ .bak (185 khuôn, 17 659 shot) OK; phần dịch vụ / SQL / HTTPS chưa chạy thử (sẽ khởi động lại dịch vụ đang chạy). DB + tài khoản thử đã xóa.
+- **Lưu ý**: `MatKhau.txt` đang có trong repo GitHub (từ commit đầu) – repo phải để riêng tư.
+## 2026-11-19 (k) – Shot khuôn vào nhóm NHẬP LIỆU + 2 tab (gói `2026-11-19k_shot_khuon_nhap_lieu`, đã cài)
 - `app.js`: PAGES `moldshot` chuyển sau `molds`; `pageMoldShot` dùng `entryTabs`: tab Nhập liệu = ô tìm khuôn + `qrFindBtn` (`presetQr` tự xác nhận) + chọn loại Check/Maint + `counterBox` + ghi chú → `POST /api/moldshot/reading`. Đã thử trên bản sao: ghi 123.456 có ảnh, QrVerified = 1.
 
 ## 2026-11-19 (j) – Quét QR nhanh + QR ở mọi ô tìm khuôn / máy + màn Hoạt động máy (gói `2026-11-19j_quet_qr_nhanh`, đã cài)
@@ -834,3 +843,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-19i_tem_qr_khuon** lúc 2026-11-19 11:21:08 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19i_tem_qr_khuon_20261119_112101`
 
 > **Đã cài gói 2026-11-19j_quet_qr_nhanh** lúc 2026-11-19 11:46:08 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19j_quet_qr_nhanh_20261119_114601`
+
+> **Đã cài gói 2026-11-19k_shot_khuon_nhap_lieu** lúc 2026-11-19 12:26:29 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19k_shot_khuon_nhap_lieu_20261119_122559`

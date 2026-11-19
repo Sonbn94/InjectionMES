@@ -1,6 +1,6 @@
 @echo off
 REM Sao luu database MES ra o cung rieng, giu 30 ban gan nhat.
-REM Dat lich chay moi dem bang Scripts\setup_backup_task.bat
+REM Dat lich chay moi dem bang CongCu\CAI_SAO_LUU.bat (Scripts\CaiSaoLuu.ps1)
 call "%~dp0..\Scripts\_sql.bat"
 set BACKUPDIR=E:\MES_Backup
 if not exist "%BACKUPDIR%" mkdir "%BACKUPDIR%"

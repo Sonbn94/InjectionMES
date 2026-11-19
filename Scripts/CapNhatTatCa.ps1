@@ -93,6 +93,9 @@ W ''
 W '2. Cài gói cập nhật mới'
 $ps = "$Root\Scripts\CapNhat.ps1"
 $done = 0
+# dọn thư mục gói chỉ còn DA_CAI.txt / rỗng (gói cũ đã chuyển vào LuuTru\GoiCapNhat_*, git không xóa thư mục trống)
+Get-ChildItem "$Root\CapNhat" -Directory -ErrorAction SilentlyContinue | Where-Object { -not (Get-ChildItem $_.FullName -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'DA_CAI.txt' }) } |
+    ForEach-Object { Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue; W "   Dọn thư mục gói trống: $($_.Name)" }
 for ($i = 0; $i -lt 50; $i++) {
     $pend = @(Get-ChildItem "$Root\CapNhat" -Directory -ErrorAction SilentlyContinue |
               Where-Object { -not (Test-Path (Join-Path $_.FullName 'DA_CAI.txt')) } | Sort-Object Name)

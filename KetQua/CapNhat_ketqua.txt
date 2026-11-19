@@ -1,35 +1,28 @@
-﻿CẬP NHẬT – 2026-11-19 11:46:01
-Gói: 2026-11-19j_quet_qr_nhanh
+﻿CẬP NHẬT – 2026-11-19 12:25:59
+Gói: 2026-11-19k_shot_khuon_nhap_lieu
 Lý do / nội dung:
-   2026-11-19 (j) – Quét QR nhanh trên điện thoại; nút QR cạnh mọi ô tìm khuôn / máy; màn Hoạt động máy
-   Lý do: anh Sơn: "mọi ô tìm kiếm có trong mes về khuôn/máy đều kèm theo quét QR để thao tác nhanh"; "giao diện chính trên điện thoại
-     ở thanh taskbar có mục quét QR nhanh. Nếu quét ra khuôn thì ra lịch sử tháo lắp và shot khuôn, có thao tác nhập shot luôn,
-     nếu quét ra máy thì sẽ ra lịch sử hoạt động".
-   1) Thanh dưới điện thoại: nút "▣ Quét QR".
-      * QR khuôn → trang Shot khuôn mở luôn khuôn đó: các lần đọc bộ đếm, các lần lắp / tháo, nút "Đọc kiểm tra" (nhập shot + ảnh), "Ghi bảo dưỡng".
-      * QR máy → màn mới "Hoạt động máy": trạng thái hiện tại (khuôn đang lắp, shot ca, chu kỳ, OEE), dải chạy / dừng / lỗi / mất kết nối
-        8 giờ – 7 ngày, tổng giờ từng trạng thái, các lần dừng ≥ 1 phút, cảnh báo máy, lắp / tháo khuôn gần đây; nút sang Tra cứu thông số,
-        Gán lý do dừng, Thay khuôn (đã chọn sẵn máy).
-   2) Nút QR cạnh ô Máy ở: Tra cứu thông số, Thay đổi thông số, Điều kiện đúc (3 tab), Cảnh báo, OEE, Lý do dừng, Thay khuôn (lịch sử),
-      Sản phẩm lỗi, Hoạt động máy. Trang danh sách: quét xong tự tải.
-      Nút QR khuôn cạnh ô tìm khuôn ở: Điều kiện đúc (tab theo khuôn, lịch sử thay đổi – tự chọn khuôn), Lịch sử thay khuôn (tự tải),
-      Danh mục → Khuôn / Máy (lọc ngay). (Thay khuôn – nhập liệu và Shot khuôn đã có từ trước.)
-   3) MesWeb.exe: API mới /api/machine/activity (các khoảng trạng thái của 1 máy). Không đổi Database.
+   2026-11-19 (k) – Shot khuôn chuyển vào nhóm NHẬP LIỆU, tách 2 tab Nhập liệu / Danh sách & lịch sử
+   Lý do: anh Sơn: "Mục shot khuôn cũng cho vào danh mục nhập liệu và cũng làm thành 2 tab nhập liệu và lịch sử".
+   * Menu: "Shot khuôn" nằm trong nhóm NHẬP LIỆU (sau Thay khuôn).
+   * Tab "✎ Nhập liệu": tìm khuôn (gõ hoặc "▦ QR khuôn" – quét QR thì tự xác nhận đúng khuôn) → chọn loại (Đọc kiểm tra bộ đếm /
+     Ghi bảo dưỡng) → nhập số đếm (bàn phím số) + chụp bộ đếm + "Bộ đếm đã thay / về 0" + ghi chú → "Ghi". Hiện số đọc gần nhất,
+     ước tính, shot từ lần BD; nút "Lịch sử khuôn này". Giờ ghi = lúc bấm Ghi.
+   * Tab "☰ Danh sách & lịch sử": bảng khuôn như trước (bấm 1 khuôn xem lịch sử, ảnh, xác nhận số lệch).
+   * Quét QR nhanh (thanh dưới) ra khuôn: chọn sẵn khuôn đó ở tab Nhập liệu và mở lịch sử khuôn.
+   * Người chỉ có quyền xem: không có tab, chỉ thấy bảng. Chỉ đổi app.js.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19j_quet_qr_nhanh_20261119_114601\Web
-   + MesWeb.exe
-   + wwwroot\app.css
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19k_shot_khuon_nhap_lieu_20261119_122559\Web
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261119.log:
-     2026-11-19 11:21:03 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
-     2026-11-19 11:21:03 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-19 11:46:02 === MesWeb đã dừng ===
      2026-11-19 11:46:04 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
      2026-11-19 11:46:04 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-19 12:25:59 === MesWeb đã dừng ===
+     2026-11-19 12:26:25 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+     2026-11-19 12:26:25 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19j_quet_qr_nhanh_20261119_114601\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19k_shot_khuon_nhap_lieu_20261119_122559\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

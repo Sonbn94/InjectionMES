@@ -1,0 +1,30 @@
+# THỨ TỰ CHẠY SCRIPT DATABASE (19/11/2026) – dùng chung cho:
+#   - Database\install_database.bat và CAI_DAT_MAY_CHU_MOI.bat (tạo DB mới hoặc nâng cấp DB khôi phục từ bản sao lưu)
+# Mọi file trong danh sách chạy lại nhiều lần không sao (đã có thì bỏ qua / đặt lại cho đúng bản mới nhất).
+# Dòng bắt đầu bằng # là ghi chú. Cột 2 = phạm vi:
+#   *       : luôn chạy (cấu trúc bảng, view, thủ tục, tài khoản SQL, sửa cấu hình máy FANUC)
+#   moi     : chỉ chạy khi TẠO DB MỚI và người cài chọn nạp danh sách khuôn của xưởng (Data\…)
+# KHÔNG có trong danh sách (chỉ dùng 1 lần cho dữ liệu cũ trên server đầu tiên):
+#   13_GopKhuon.sql (gộp khuôn nhập tay cũ), 99_SelfTest.sql (tự kiểm tra – chạy riêng), apply_passwords.sql (doi_mat_khau.bat)
+01_Schema.sql               *
+02_Oee_Views.sql            *
+03_SeedData.sql             *
+04_Users.sql                *
+05_Upgrade_v2.sql           *
+06_Update_FanucConfig.sql   *
+07_FloorMap.sql             *
+08_MoldItem.sql             *
+09_MoldMount.sql            *
+10_FloorMold.sql            *
+11_DanhSachKhuon.sql        moi
+12_MoldCondition.sql        *
+14_TrucVit_DiaChiMoi.sql    *
+15_LucDay_DaoNguoc.sql      *
+16_T66_DungTruocPhun.sql    *
+17_T66_0_1s.sql             *
+18_LamTron.sql              *
+19_PhanQuyen.sql            *
+20_ShotKhuon.sql            *
+21_MaTaiSan.sql             *
+22_NapMaTaiSan.sql          moi
+23_DuLieuOcr.sql            *
