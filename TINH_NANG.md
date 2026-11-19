@@ -31,7 +31,7 @@ Cập nhật 19/11/2026. Xưởng đúc nhựa KB Tech.
 ### NHẬP LIỆU (mỗi trang có tab **✎ Nhập liệu** chỉ gồm ô cần nhập và tab **☰ Lịch sử** riêng)
 | Trang | Tính năng |
 |---|---|
-| **Lý do dừng** | Danh sách lần dừng / lỗi chưa có lý do; đánh dấu nhiều dòng rồi gán lý do + ghi chú; chọn máy (hoặc quét QR) là tải ngay |
+| **Lý do dừng** | **Lần dừng đã gộp** (dừng / lỗi liền nhau, chạy lại dưới 2 phút không tách); chỉ lần từ **5 phút** cần lý do, dừng ngắn chỉ thống kê; **gợi ý lý do** (thay khuôn, không có kế hoạch); đánh dấu nhiều lần rồi gán lý do + ghi chú; **số đỏ** cạnh menu = lần dừng 24 giờ qua chưa có lý do; ô *Từng sự kiện* = bảng chi tiết cũ; Quản trị chỉnh ngưỡng (⚙). Chi tiết: [PHUONG_AN_LY_DO_DUNG.md](PHUONG_AN_LY_DO_DUNG.md) |
 | **Thay khuôn** | Lắp / tháo khuôn: quét **QR máy**, rồi camera tự mở quét **QR khuôn**. Chặn lắp một khuôn trên 2 máy. **Số đếm shot khuôn + ảnh bộ đếm**: bắt buộc với khuôn tháo ra, nên có với khuôn lắp vào. Web tính số dự kiến và hỏi lý do khi lệch. Giờ ghi lấy lúc bấm Ghi |
 | **Shot khuôn** | Ghi *Đọc kiểm tra* / *Bảo dưỡng* (số + ảnh + xác nhận QR); bảng mọi khuôn: số đọc gần nhất, ước tính hiện tại, **shot từ lần bảo dưỡng / chu kỳ** (mặc định 50 000), cảnh báo sắp đến hạn / quá hạn; trưởng ca **xác nhận số lệch**; lịch sử đọc, ảnh, các lần lắp |
 | **Sản phẩm lỗi** | Nhập số lỗi theo máy / ca / loại lỗi: tự chọn ca + ngày ca theo giờ, nhớ máy, Enter = Lưu (đang tắt ở Phân quyền & tính năng) |

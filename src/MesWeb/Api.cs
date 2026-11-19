@@ -42,6 +42,9 @@ namespace MesWeb
             w.Map("GET", "/api/alarms", Role.Viewer, Alarms);
             w.Map("GET", "/api/machine/activity", Role.Viewer, MachineActivity);
             w.Map("GET", "/api/downtime", Role.Viewer, Downtime);
+            w.Map("GET", "/api/downtime/groups", Role.Viewer, DowntimeGroups);       // lần dừng đã gộp (19/11/2026, PHUONG_AN_LY_DO_DUNG.md)
+            w.Map("GET", "/api/downtime/pending", Role.Viewer, DowntimePending);
+            w.Map("POST", "/api/downtime/settings", Role.Admin, DowntimeSettingsSave);
             w.Map("GET", "/api/moldchanges", Role.Viewer, MoldChanges);
             w.Map("GET", "/api/molds/mounted", Role.Viewer, c => Sql.Query(
                 "SELECT i.MachineId, m.Code AS Machine, i.MoldId, " + MoldNameSql + " AS MoldName, i.StartTime FROM dbo.vw_MoldInterval i " +
@@ -332,6 +335,99 @@ namespace MesWeb
                 "@sec", (c.QInt("minMinutes") ?? 3) * 60, "@only", c.Q("onlyNoReason", "1") == "1" ? 1 : 0);
         }
 
+        // ================================================================== lần dừng đã gộp (19/11/2026) – giải thích: PHUONG_AN_LY_DO_DUNG.md
+        // Lần dừng = chuỗi Dừng/Lỗi (xen mất kết nối, xen chạy lại NGẮN < RunSec) của 1 máy. Chỉ hỏi lý do khi tổng thời gian dừng >= MinMinutes.
+        // Gán lý do cho lần dừng = gán cho mọi StatusEvent Dừng/Lỗi trong đó (Ids) → OEE / Grafana / vw_StatusInterval giữ nguyên cách tính.
+        const int DtMinDefault = 5, DtRunDefault = 120;
+        static void DtCfg(out int minMinutes, out int runSec)
+        {
+            minMinutes = DtMinDefault; runSec = DtRunDefault;
+            try
+            {
+                var v = Sql.Scalar("SELECT Value FROM dbo.WebSetting WHERE Name = N'Downtime'") as string;
+                var d = string.IsNullOrEmpty(v) ? null : MiniJson.Parse(v) as Dictionary<string, object>;
+                object x;
+                if (d != null && d.TryGetValue("minMinutes", out x) && x != null) minMinutes = Math.Max(1, Math.Min(240, Convert.ToInt32(x)));
+                if (d != null && d.TryGetValue("runSec", out x) && x != null) runSec = Math.Max(0, Math.Min(1800, Convert.ToInt32(x)));
+            }
+            catch { }
+        }
+
+        // @f từ lúc, @m máy (NULL = mọi máy), @run giây chạy liên tục để tách 2 lần dừng. Lấy thêm 12 giờ trước @f để lần dừng vắt qua mốc được gộp đủ.
+        const string DtGroupSql =
+            "WITH e AS (SELECT e.Id, e.MachineId, e.StartTime, e.Status, e.AlarmText, e.ReasonCode, e.Note, " +
+            "  ISNULL(LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id), SYSDATETIME()) AS EndTime " +
+            "  FROM dbo.StatusEvent e WHERE e.StartTime >= DATEADD(hour, -12, @f) AND (@m IS NULL OR e.MachineId = @m)), " +
+            "s AS (SELECT *, DATEDIFF(second, StartTime, EndTime) AS Sec FROM e), " +
+            "g AS (SELECT *, SUM(CASE WHEN Status = 1 AND Sec >= @run THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS Grp FROM s), " +
+            "k AS (SELECT * FROM g WHERE Status IN (2, 3)), " +
+            "a AS (SELECT MachineId, Grp, MIN(StartTime) AS StartTime, MAX(EndTime) AS EndTime, SUM(Sec) AS StopSec, COUNT(*) AS Events, " +
+            "  SUM(CASE WHEN Status = 3 THEN Sec ELSE 0 END) AS ErrSec, SUM(CASE WHEN ReasonCode IS NULL THEN 1 ELSE 0 END) AS NoReason, " +
+            "  COUNT(DISTINCT ReasonCode) AS Reasons, MIN(ReasonCode) AS ReasonCode, STRING_AGG(CAST(Id AS varchar(max)), ',') AS Ids FROM k GROUP BY MachineId, Grp) ";
+
+        static object DowntimeGroups(Ctx c)
+        {
+            int minM, run; DtCfg(out minM, out run);
+            int min = c.QInt("minMinutes") ?? minM;
+            var t = Sql.Query(DtGroupSql +
+                "SELECT TOP (3000) a.MachineId, m.Code AS Machine, a.StartTime, a.EndTime, CAST(a.StopSec / 60.0 AS decimal(9,1)) AS Minutes, " +
+                "CAST(DATEDIFF(second, a.StartTime, a.EndTime) / 60.0 AS decimal(9,1)) AS SpanMinutes, a.Events, CAST(a.ErrSec / 60.0 AS decimal(9,1)) AS ErrMinutes, " +
+                "a.NoReason, a.Reasons, CASE WHEN a.Reasons = 1 THEN r.Name WHEN a.Reasons > 1 THEN N'Nhiều lý do' END AS ReasonName, a.Ids, " +
+                "CASE WHEN a.EndTime >= DATEADD(second, -5, SYSDATETIME()) THEN 1 ELSE 0 END AS Ongoing, " +
+                "(SELECT TOP 1 k.AlarmText FROM k WHERE k.MachineId = a.MachineId AND k.Grp = a.Grp AND k.AlarmText IS NOT NULL ORDER BY k.Sec DESC) AS AlarmText, " +
+                "(SELECT TOP 1 k.Note FROM k WHERE k.MachineId = a.MachineId AND k.Grp = a.Grp AND k.Note IS NOT NULL ORDER BY k.StartTime DESC) AS Note, " +
+                "x.MoldChanges, sg.Code AS Suggest, sg.Name AS SuggestName " +
+                "FROM a JOIN dbo.Machine m ON m.MachineId = a.MachineId LEFT JOIN dbo.StopReason r ON r.Code = a.ReasonCode " +
+                "CROSS APPLY (SELECT COUNT(*) AS MoldChanges FROM dbo.MoldChange mc WHERE mc.MachineId = a.MachineId " +
+                "  AND mc.StartTime >= DATEADD(minute, -10, a.StartTime) AND mc.StartTime <= DATEADD(minute, 10, a.EndTime)) x " +
+                // gợi ý (người dùng vẫn phải bấm gán): dừng >= 4 giờ, lỗi < 10% thời gian → Không có kế hoạch; ngắn hơn mà có lắp/tháo khuôn → Thay khuôn
+                "LEFT JOIN dbo.StopReason sg ON sg.Code = CASE WHEN a.StopSec >= 4 * 3600 AND a.ErrSec * 10 < a.StopSec THEN 'KHONGKH' WHEN x.MoldChanges > 0 THEN 'KHUON' END " +
+                "WHERE a.EndTime >= @f AND a.StopSec >= @sec AND (@only = 0 OR a.NoReason > 0) ORDER BY a.StartTime DESC",
+                "@f", c.QDate("from", DateTime.Today.AddDays(-1)), "@m", (object)c.QInt("machine"), "@run", run,
+                "@sec", Math.Max(0, min) * 60, "@only", c.Q("onlyNoReason", "1") == "1" ? 1 : 0);
+            return t;
+        }
+
+        /// <summary>Số lần dừng chưa có lý do (cho số đỏ trên menu) + dừng ngắn không cần lý do + ngưỡng đang dùng.</summary>
+        static object DowntimePending(Ctx c)
+        {
+            int minM, run; DtCfg(out minM, out run);
+            var t = Sql.Query(DtGroupSql +
+                "SELECT SUM(CASE WHEN StopSec >= @sec AND NoReason > 0 THEN 1 ELSE 0 END) AS Pending, " +
+                "CAST(ISNULL(SUM(CASE WHEN StopSec >= @sec AND NoReason > 0 THEN StopSec END), 0) / 60.0 AS decimal(9,1)) AS PendingMinutes, " +
+                "SUM(CASE WHEN StopSec >= @sec THEN 1 ELSE 0 END) AS LongCount, " +
+                "CAST(ISNULL(SUM(CASE WHEN StopSec >= @sec THEN StopSec END), 0) / 60.0 AS decimal(9,1)) AS LongMinutes, " +
+                "SUM(CASE WHEN StopSec < @sec THEN 1 ELSE 0 END) AS ShortCount, " +
+                "CAST(ISNULL(SUM(CASE WHEN StopSec < @sec THEN StopSec END), 0) / 60.0 AS decimal(9,1)) AS ShortMinutes " +
+                "FROM a WHERE a.EndTime >= @f",
+                "@f", c.QDate("from", DateTime.Now.AddHours(-24)), "@m", (object)c.QInt("machine"), "@run", run, "@sec", minM * 60);
+            var o = Json.Obj("minMinutes", minM, "runSec", run, "pending", 0, "pendingMinutes", 0m, "longCount", 0, "longMinutes", 0m, "shortCount", 0, "shortMinutes", 0m);
+            if (t.Rows.Count == 1)
+            {
+                var r = t.Rows[0];
+                o["pending"] = r["Pending"] is DBNull ? 0 : Convert.ToInt32(r["Pending"]);
+                o["pendingMinutes"] = r["PendingMinutes"];
+                o["longCount"] = r["LongCount"] is DBNull ? 0 : Convert.ToInt32(r["LongCount"]);
+                o["longMinutes"] = r["LongMinutes"];
+                o["shortCount"] = r["ShortCount"] is DBNull ? 0 : Convert.ToInt32(r["ShortCount"]);
+                o["shortMinutes"] = r["ShortMinutes"];
+            }
+            return o;
+        }
+
+        static object DowntimeSettingsSave(Ctx c)
+        {
+            if (c.Session.Role < Role.Admin) throw new ApiException(403, "Chỉ Quản trị được đổi ngưỡng hỏi lý do dừng.");
+            int min, run;
+            if (!int.TryParse(c.Need("minMinutes"), out min) || min < 1 || min > 240) throw new ApiException(400, "Ngưỡng hỏi lý do: 1 – 240 phút.");
+            if (!int.TryParse(c.Need("runSec"), out run) || run < 0 || run > 1800) throw new ApiException(400, "Chạy lại để tách lần dừng: 0 – 1800 giây.");
+            string v = "{\"minMinutes\":" + min + ",\"runSec\":" + run + "}";
+            Sql.Exec("UPDATE dbo.WebSetting SET Value = @v, UpdatedAt = SYSDATETIME(), UpdatedBy = @u WHERE Name = N'Downtime'; " +
+                     "IF @@ROWCOUNT = 0 INSERT dbo.WebSetting (Name, Value, UpdatedAt, UpdatedBy) VALUES (N'Downtime', @v, SYSDATETIME(), @u);", "@v", v, "@u", c.Session.UserName);
+            c.Audit("Đổi ngưỡng lý do dừng", "hỏi lý do từ " + min + " phút, tách lần dừng khi chạy lại >= " + run + " giây");
+            return null;
+        }
+
         // ================================================================== nhập liệu
         static object SetReason(Ctx c)
         {
@@ -339,12 +435,15 @@ namespace MesWeb
             object idsObj;
             var ids = c.Body.TryGetValue("ids", out idsObj) ? idsObj as List<object> : null;
             if (ids == null || ids.Count == 0) throw new ApiException(400, "Chưa chọn dòng nào.");
-            if (ids.Count > 500) throw new ApiException(400, "Chọn tối đa 500 dòng mỗi lần.");
+            if (ids.Count > 20000) throw new ApiException(400, "Chọn quá nhiều – tối đa 20 000 lần dừng mỗi lần gán.");   // 1 lần dừng gộp có thể gồm hàng trăm sự kiện (19/11)
             string note = c.S("note", "");
-            foreach (var o in ids)
-                Sql.Exec("UPDATE dbo.StatusEvent SET ReasonCode = @r, Note = @n, UpdatedBy = @u WHERE Id = @id AND Status IN (2, 3)",
-                         "@r", reason, "@n", note.Trim() == "" ? null : note.Trim(), "@u", c.Session.UserName, "@id", Convert.ToInt64(o));
-            c.Audit("Gán lý do dừng", ids.Count + " dòng → " + reason);
+            var list = new List<long>();
+            foreach (var o in ids) list.Add(Convert.ToInt64(o));
+            for (int i = 0; i < list.Count; i += 1000)
+                Sql.Exec("UPDATE dbo.StatusEvent SET ReasonCode = @r, Note = @n, UpdatedBy = @u WHERE Status IN (2, 3) AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
+                         "@r", reason, "@n", note.Trim() == "" ? null : note.Trim(), "@u", c.Session.UserName,
+                         "@ids", string.Join(",", list.GetRange(i, Math.Min(1000, list.Count - i))));
+            c.Audit("Gán lý do dừng", (c.S("groups", "") != "" ? c.S("groups", "") + " lần dừng, " : "") + ids.Count + " sự kiện → " + reason);
             return null;
         }
 

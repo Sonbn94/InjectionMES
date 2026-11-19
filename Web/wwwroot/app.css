@@ -353,3 +353,9 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 .tlticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); margin-top: 2px; }
 .tlsum { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; margin: 6px 0; }
 .tlsum i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+/* Lý do dừng (19/11/2026): số lần dừng chưa có lý do trên menu / thanh dưới; dòng tóm tắt trên bảng */
+.navcount { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--alarm); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; vertical-align: 1px; }
+.bottomnav a { position: relative; }
+.bottomnav .navcount { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; }
+.dtsum { padding: 2px 0 6px; line-height: 1.4; color: var(--dim); font-size: 13px; }

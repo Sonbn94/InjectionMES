@@ -1,0 +1,9 @@
+﻿2026-11-19 (q) – Lý do dừng: gộp lần dừng, chỉ hỏi lần dừng dài, gợi ý lý do, số đỏ nhắc việc
+Lý do: 7 ngày qua chỉ ≈1% lần dừng/lỗi có lý do – trang cũ hiện từng lần đổi trạng thái (~1 400 dòng/tuần, trùng lặp). Anh Sơn đồng ý làm (19/11).
+Giải thích đầy đủ: C:\InjectionMES\PHUONG_AN_LY_DO_DUNG.md
+- Web\MesWeb.exe: API mới /api/downtime/groups (lần dừng đã gộp), /api/downtime/pending (số chưa có lý do + thống kê dừng ngắn), /api/downtime/settings (ngưỡng, chỉ Quản trị). Gán lý do nhận nhiều id, ghi theo lô.
+- Web\wwwroot\app.js, app.css: trang Lý do dừng mặc định hiện LẦN DỪNG ĐÃ GỘP (dừng/lỗi liền nhau, chạy lại dưới 2 phút không tách), chỉ lần từ 5 phút; dòng tóm tắt dừng dài / dừng ngắn; cột Gợi ý (Thay khuôn khi có lắp/tháo khuôn, Không có kế hoạch khi dừng ≥ 4 giờ ít lỗi) – đánh dấu là tự điền; ô "Từng sự kiện" = bảng cũ; số đỏ cạnh "Lý do dừng" trên menu và thanh dưới điện thoại.
+- Không đổi DB (ngưỡng lưu ở bảng WebSetting có sẵn, chưa lưu = 5 phút / 120 giây).
+Đã thử trên bản sao DB (MES_THU, web cổng 8099): 7 ngày → 41 lần dừng dài (≈96% thời gian dừng) thay cho ~1 400 dòng; gán 1 lần dừng gộp 3 sự kiện → DB đủ 3 dòng, nhật ký đúng, số đỏ giảm 16 → 15; gợi ý tự điền; đổi ngưỡng 10 phút (giá trị sai bị chặn) rồi trả về 5.
+Rà tự động mọi trang/tab ở 5 cỡ (375×812, 768×1024, 1024×768, 1366×650, 1920×1080): không lỗi.
+Sau khi cài: Ctrl+F5 (máy tính) hoặc tải lại trang trên điện thoại.

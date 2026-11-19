@@ -8,7 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (p) – Hộp thoại: tiêu đề + nút luôn hiện, chỉ phần thân cuộn (gói `2026-11-19p_hop_thoai_nut_co_dinh`)
+## 2026-11-19 (q) – Lý do dừng: gộp lần dừng, chỉ hỏi lần dừng dài, gợi ý, số đỏ (gói `2026-11-19q_ly_do_dung_gop`, chờ cài)
+**Lý do**: 7 ngày chỉ 17 / ~1 400 lần dừng/lỗi có lý do (≈1%). Anh Sơn: "tiến hành luôn, tự triển khai thêm logic hợp lý, giải thích vào md" → `PHUONG_AN_LY_DO_DUNG.md`.
+- `Api.cs`: `DtGroupSql` (CTE: LEAD lấy EndTime trên `StatusEvent` từ @f−12h, đánh số nhóm bằng SUM các đoạn Chạy ≥ runSec, gộp Dừng/Lỗi, `STRING_AGG` Ids); `GET /api/downtime/groups`, `GET /api/downtime/pending`, `POST /api/downtime/settings` (Quản trị; `WebSetting` Name `Downtime`); `SetReason` cập nhật theo lô 1 000 id bằng `STRING_SPLIT` (tối đa 20 000), nhật ký ghi số lần dừng + số sự kiện.
+- `app.js`: `pageDowntime` viết lại (bảng gộp mặc định, ô *Từng sự kiện* = bảng cũ, dòng tóm tắt, cột Gợi ý tự điền ô Lý do, nút ⚙ Ngưỡng, Xuất CSV theo bảng đang xem); `refreshDtBadge` + số đỏ trong `shellBuild` (2 phút/lần). `app.css`: `.navcount`, `.dtsum`.
+- **Kiểm tra**: MES_THU + web 8099 (bản build mới): 41 lần dài thay ~1 400 dòng; gán 1 lần gộp → 3 `StatusEvent` đổi lý do, `AuditLog` đúng, số đỏ 16→15; gợi ý KHONGKH tự điền; ngưỡng 10 phút lưu / giá trị 0 bị chặn 400 / trả về 5; `__audit` trang Lý do dừng (cả 2 chế độ) + `__runAudit` mọi trang ở 5 cỡ: 0 lỗi. Đã xóa MES_THU, web thử.
+- **Quay lại**: chép `Web` trong `Backup\` của lần cài (MesWeb.exe + wwwroot). Ngưỡng đã lưu (nếu có) nằm ở `WebSetting` – bản cũ bỏ qua.
+
+## 2026-11-19 (p) – Hộp thoại: tiêu đề + nút luôn hiện, chỉ phần thân cuộn (gói `2026-11-19p_hop_thoai_nut_co_dinh`, đã cài 19/11)
 **Lý do**: ảnh điện thoại anh Sơn sau gói (o): lịch sử Shot khuôn phải kéo xuống cuối mới thấy nút, thông tin khuôn trôi mất khi cuộn.
 - `app.css`: `.overlay .dialog` = flex dọc; con `flex: none`, riêng `> .body` co lại và `overflow: auto` → tiêu đề, `.err`, `.foot` luôn hiện (mọi hộp thoại nổi; trang đăng nhập `.loginwrap` không đổi). `.foot` có kẻ trên. `.dialog > .note` có lề 18px.
 - `app.js` (`history()` trong Shot khuôn): dòng thông tin khuôn tách khỏi `.body` thành `sub` nằm giữa tiêu đề và thân.

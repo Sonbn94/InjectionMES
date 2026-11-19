@@ -538,6 +538,11 @@ function shellBuild() {
   var shellEl = h('div', { class: 'shell' }, [side, h('div', { class: 'scrim', onclick: function () { shellEl.classList.remove('open'); } }),
     h('div', { class: 'main' }, [header, page, bottom])]);
   clear(app).appendChild(shellEl);
+  clearInterval(state.dtTimer); state.dtBadge = [];                 // số lần dừng chưa có lý do cạnh "Lý do dừng" (19/11/2026)
+  if (links.downtime && canEdit('downtime')) {
+    [links.downtime, tabLinks.downtime].forEach(function (a) { if (!a) return; var b = h('span', { class: 'navcount', style: 'display:none' }); a.appendChild(b); state.dtBadge.push(b); });
+    refreshDtBadge(); state.dtTimer = setInterval(function () { if (!state.user) { clearInterval(state.dtTimer); return; } refreshDtBadge(); }, 120000);
+  }
 
   function route() {
     var parts = location.hash.replace(/^#/, '').split('?'), id = parts[0] || 'overview', params = {};
@@ -1394,23 +1399,82 @@ function pageOee(page) {
     url: function () { return '/api/oee?' + qs({ machine: machine.value, from: from.value + 'T00:00', to: to.value + 'T23:59:59' }); } });
 }
 
+/* Lý do dừng (19/11/2026 – PHUONG_AN_LY_DO_DUNG.md): mặc định hiện LẦN DỪNG ĐÃ GỘP (dừng/lỗi liền nhau, chạy lại ngắn không tách),
+   chỉ lần dừng từ N phút (ngưỡng do Quản trị đặt, mặc định 5) mới cần lý do; dừng ngắn hơn chỉ thống kê. Gợi ý lý do khi có lắp/tháo khuôn
+   hoặc dừng >= 4 giờ không lỗi – tự điền ô Lý do khi đánh dấu, người dùng vẫn phải bấm Gán. "Từng sự kiện" = bảng cũ, không gộp. */
+var DT_CFG = { minMinutes: 5, runSec: 120 };
 function pageDowntime(page, params) {
   var L = state.lookups, machine = sel(L.machines, params && params.machine || null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(24)) }),
-    minM = numInput('int', { value: 3, style: 'width:70px' }), only = h('input', { type: 'checkbox', checked: true }),
-    reason = sel(L.reasons), note = h('input', { type: 'text', placeholder: 'Ghi chú (không bắt buộc)', style: 'width:240px' }), g = null;
-  var cols = [{ key: 'Machine', label: 'Máy' }, { key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT }, { key: 'EndTime', label: 'Kết thúc', fmt: fmtDT }, { key: 'Minutes', label: 'Số phút', num: true },
-    { key: 'Status', label: 'Trạng thái', fmt: function (v) { return h('span', { class: 'badge', style: 'background:' + STATUS[v].color, text: STATUS[v].name }); }, csv: function (v) { return STATUS[v].name; } },
+    minM = numInput('int', { value: DT_CFG.minMinutes, style: 'width:70px' }), only = h('input', { type: 'checkbox', checked: true }), raw = h('input', { type: 'checkbox' }),
+    reason = sel(L.reasons), note = h('input', { type: 'text', placeholder: 'Ghi chú (không bắt buộc)', style: 'width:240px' }), g = null, touched = false,
+    sum = h('div', { class: 'hint dtsum' }), lastRows = [];
+  var badge = function (v) { return h('span', { class: 'badge', style: 'background:' + STATUS[v].color, text: STATUS[v].name }); };
+  var rawCols = [{ key: 'Machine', label: 'Máy' }, { key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT }, { key: 'EndTime', label: 'Kết thúc', fmt: fmtDT }, { key: 'Minutes', label: 'Số phút', num: true },
+    { key: 'Status', label: 'Trạng thái', fmt: badge, csv: function (v) { return STATUS[v].name; } },
     { key: 'AlarmText', label: 'Lỗi máy' }, { key: 'ReasonName', label: 'Lý do' }, { key: 'Note', label: 'Ghi chú', wrap: true }];
-  var reload = listPage(page, { csvName: 'LyDoDung', cols: cols,
-    filters: [].concat(field('Máy', machine), [machineQrBtn(machine)], field('Từ ngày', from), field('Dừng từ (phút)', minM), [h('label', null, [only, ' Chỉ dòng chưa có lý do'])]),
-    url: function () { return '/api/downtime?' + qs({ machine: machine.value, from: from.value + 'T00:00', minMinutes: minM.value, onlyNoReason: only.checked ? 1 : 0 }); },
-    render: function (rows) { return g = grid(rows, cols, { select: true, empty: 'Không có lần dừng nào cần gán lý do.' }); } });
+  var grpCols = [{ key: 'Machine', label: 'Máy' }, { key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT },
+    { key: 'EndTime', label: 'Kết thúc', fmt: function (v, r) { return r.Ongoing ? 'đang dừng' : fmtDT(v); }, cls: function (v, r) { return r.Ongoing ? 'warn' : ''; } },
+    { key: 'Minutes', label: 'Phút dừng', num: true, fmt: function (v, r) { return num(v, 1) + (r.SpanMinutes - v >= 1 ? ' / ' + num(r.SpanMinutes, 1) : ''); },
+      csv: function (v) { return v; } },
+    { key: 'Events', label: 'Số lần', num: true, fmt: function (v) { return v > 1 ? v + ' lần gộp' : '1'; }, csv: function (v) { return v; } },
+    { key: 'AlarmText', label: 'Lỗi máy', wrap: true, fmt: function (v, r) { return r.ErrMinutes > 0 ? (v || 'Lỗi') + ' · ' + num(r.ErrMinutes, 1) + ' phút' : ''; } },
+    { key: 'ReasonName', label: 'Lý do', fmt: function (v, r) { return (v || '') + (v && r.NoReason ? ' (còn ' + r.NoReason + ' lần chưa có)' : ''); },
+      cls: function (v, r) { return r.NoReason ? 'warn' : ''; } },
+    { key: 'SuggestName', label: 'Gợi ý', fmt: function (v, r) { return v && r.NoReason ? v + (r.MoldChanges ? ' (có lắp/tháo khuôn)' : '') : ''; } },
+    { key: 'Note', label: 'Ghi chú', wrap: true }];
+  function grouped() { return !raw.checked; }
+  function loadSum() {
+    api('GET', '/api/downtime/pending?' + qs({ machine: machine.value, from: from.value + 'T00:00' })).then(function (s) {
+      DT_CFG.minMinutes = s.minMinutes; DT_CFG.runSec = s.runSec;
+      sum.textContent = 'Hỏi lý do khi dừng từ ' + s.minMinutes + ' phút (gộp các lần dừng cách nhau dưới ' + Math.round(s.runSec / 60 * 10) / 10 + ' phút chạy). Từ ' +
+        from.value.split('-').reverse().join('/') + ': ' + s.longCount + ' lần dừng dài, ' + num(s.longMinutes, 0) + ' phút – chưa có lý do ' + s.pending + ' lần (' + num(s.pendingMinutes, 0) +
+        ' phút) · dừng ngắn ' + num(s.shortCount) + ' lần, ' + num(s.shortMinutes, 0) + ' phút (không cần lý do).';
+    }, function () { sum.textContent = ''; });
+  }
+  var reload = listPage(page, { csvName: 'LyDoDung', lazy: true,
+    filters: [].concat(field('Máy', machine), [machineQrBtn(machine)], field('Từ ngày', from), field('Dừng từ (phút)', minM),
+      [h('label', null, [only, ' Chỉ lần chưa có lý do']), h('label', { title: 'Bảng cũ: mỗi lần chuyển trạng thái 1 dòng, không gộp' }, [raw, ' Từng sự kiện'])],
+      [btn('Xuất CSV', function () { exportCsv(grouped() ? 'LanDung' : 'LyDoDung', lastRows, grouped() ? grpCols : rawCols); })],
+      state.user.level >= 3 ? [btn('⚙ Ngưỡng', settings)] : []),
+    url: function () { loadSum(); return (grouped() ? '/api/downtime/groups?' : '/api/downtime?') + qs({ machine: machine.value, from: from.value + 'T00:00', minMinutes: minM.value, onlyNoReason: only.checked ? 1 : 0 }); },
+    render: function (rows) {
+      touched = false; lastRows = rows;
+      return g = grid(rows, grouped() ? grpCols : rawCols, { select: canEdit('downtime'), sortId: grouped() ? 'dt-grp' : 'dt-raw', empty: 'Không có lần dừng nào cần gán lý do.',
+        onSelect: function (s) {                                                 // đánh dấu các lần cùng gợi ý → tự điền ô Lý do (nếu chưa tự chọn tay)
+          if (touched || !s.length) return;
+          var sg = s[0].Suggest; if (sg && s.every(function (r) { return r.Suggest === sg; })) reason.value = sg;
+        } });
+    } });
+  page.lastChild.previousSibling.before(sum);
+  reason.addEventListener('change', function () { touched = true; });
   machine.addEventListener('change', function () { reload(); });                     // chọn máy (hoặc quét QR máy) là tải luôn
-  if (canEdit('downtime')) page.insertBefore(h('div', { class: 'bar' }, [].concat(field('Lý do', reason), [note, btn('Gán lý do cho các dòng đã đánh dấu', function () {
-    var ids = g ? g.selected().map(function (r) { return r.Id; }) : [];
-    if (!ids.length) { toast('Đánh dấu ít nhất một dòng.', true); return; }
-    api('POST', '/api/downtime/reason', { ids: ids, reason: reason.value, note: note.value }).then(function () { toast('Đã gán lý do cho ' + ids.length + ' dòng.'); note.value = ''; reload(); }, fail);
+  raw.addEventListener('change', function () { minM.value = raw.checked ? 3 : DT_CFG.minMinutes; reload(); });
+  only.addEventListener('change', function () { reload(); });
+  if (canEdit('downtime')) page.insertBefore(h('div', { class: 'bar' }, [].concat(field('Lý do', reason), [note, btn('Gán lý do cho các lần đã đánh dấu', function () {
+    var sel_ = g ? g.selected() : [], ids = [];
+    sel_.forEach(function (r) { if (r.Ids) r.Ids.split(',').forEach(function (x) { ids.push(+x); }); else ids.push(r.Id); });
+    if (!ids.length) { toast('Đánh dấu ít nhất một lần dừng.', true); return; }
+    api('POST', '/api/downtime/reason', { ids: ids, reason: reason.value, note: note.value, groups: grouped() ? sel_.length : '' }).then(function () {
+      toast('Đã gán lý do cho ' + sel_.length + (grouped() ? ' lần dừng (' + ids.length + ' sự kiện).' : ' dòng.')); note.value = ''; reload(); refreshDtBadge();
+    }, fail);
   }, 'primary')])), page.children[1]);
+  function settings() {
+    dialog('Ngưỡng hỏi lý do dừng', [
+      { name: 'minMinutes', label: 'Hỏi lý do khi dừng từ (phút)', type: 'int', value: DT_CFG.minMinutes },
+      { name: 'runSec', label: 'Gộp nếu chạy lại dưới (giây)', type: 'int', value: DT_CFG.runSec }],
+      function (v) { return api('POST', '/api/downtime/settings', { minMinutes: String(v.minMinutes), runSec: String(v.runSec) }).then(function () {
+        toast('Đã lưu ngưỡng.'); DT_CFG.minMinutes = v.minMinutes; minM.value = v.minMinutes; reload(); refreshDtBadge(); }); },
+      { note: 'Lần dừng ngắn hơn ngưỡng không cần lý do (vẫn được thống kê). Hai lần dừng chỉ cách nhau một đoạn chạy ngắn hơn số giây trên được tính là một lần dừng. Mặc định 5 phút / 120 giây.' });
+  }
+  api('GET', '/api/downtime/pending').then(function (s) { DT_CFG.minMinutes = s.minMinutes; DT_CFG.runSec = s.runSec; if (!raw.checked) minM.value = s.minMinutes; }, function () { }).then(reload);
+}
+/** Số lần dừng chưa có lý do (24 giờ qua) cạnh mục "Lý do dừng" trên menu và thanh dưới điện thoại; tự cập nhật 2 phút/lần. */
+function refreshDtBadge() {
+  var els = state.dtBadge; if (!els || !els.length) return;
+  api('GET', '/api/downtime/pending').then(function (s) {
+    els.forEach(function (b) { b.textContent = s.pending > 99 ? '99+' : s.pending || ''; b.style.display = s.pending ? '' : 'none';
+      b.title = s.pending ? s.pending + ' lần dừng từ ' + s.minMinutes + ' phút trong 24 giờ qua chưa có lý do' : ''; });
+  }, function () { });
 }
 
 function pageMolds(page, params) {
