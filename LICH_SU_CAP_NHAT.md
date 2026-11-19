@@ -8,7 +8,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (f) – Ô nhập số chỉ nhận số + bàn phím số trên điện thoại; tối giản thao tác nhập liệu (gói `2026-11-19f_o_nhap_so_toi_gian`, chờ cài)
+## 2026-11-19 (f) – Ô nhập số chỉ nhận số + bàn phím số trên điện thoại; tối giản thao tác nhập liệu (gói `2026-11-19f_o_nhap_so_toi_gian`, đã cài 19/11 11:01)
 - `app.js`: bộ nhập `numInput(kind)` (`count` = số đếm shot, chia nhóm 1.234.567 · `int` · `num` nhận , hoặc .): `type=text` + `inputmode` numeric/decimal + `pattern=[0-9]*`, lọc ký tự lạ khi gõ / dán, giữ vị trí con trỏ, chạm vào = chọn hết. `dialog()` hỗ trợ kiểu `count/int/num` và gửi đi chỉ chữ số (`numVal`). Áp cho: ô số đếm Thay khuôn, Đọc kiểm tra / Ghi bảo dưỡng (**lỗi cũ: ô chữ**), mọi ô int/num Danh mục (thêm, sửa, sửa nhiều dòng), Số lỗi, Dừng từ (phút).
 - Tối giản: chụp bộ đếm xong tự focus ô số; quét QR máy xong tự mở quét tem khuôn; "Từ lúc" lấy giờ lúc bấm Ghi nếu chưa sửa tay; **lỗi cũ**: trang Thay khuôn mở ra đã chọn sẵn khuôn đầu danh sách → nay trống; Sản phẩm lỗi tự chọn ca + ngày ca (`curShift`, ca qua nửa đêm → ngày hôm trước), nhớ máy (localStorage `mes.rejMachine`), Enter = Lưu.
 - `Api.cs`: lookups `shifts` thêm `s`/`e` (giờ bắt đầu / kết thúc 'HH:mm').
@@ -809,3 +809,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-19d_qr_duoi_01** lúc 2026-11-19 08:24:09 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19d_qr_duoi_01_20261119_082315`
 
 > **Đã cài gói 2026-11-19e_du_lieu_ocr_tem_qr_may** lúc 2026-11-19 09:15:36 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19e_du_lieu_ocr_tem_qr_may_20261119_091451`
+
+> **Đã cài gói 2026-11-19f_o_nhap_so_toi_gian** lúc 2026-11-19 11:01:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19f_o_nhap_so_toi_gian_20261119_110138`
