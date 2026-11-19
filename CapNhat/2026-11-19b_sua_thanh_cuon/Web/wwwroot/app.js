@@ -760,7 +760,7 @@ function pageLookup(page, params) {
   function filtering() { return !!(filter.value.trim() || gSel.value || kSel.value || onlySel.checked); }
   function refilter() { fill(); if (tab === 'current') show(); }
   var tabs = h('div', { class: 'tabs' }), view = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }), info = h('div', { class: 'info' });
-  page.appendChild(h('div', { class: 'lookup' }, [plist, h('div', { style: 'flex:1;min-width:0;display:flex;flex-direction:column' }, [tabs, view, info])]));
+  page.appendChild(h('div', { class: 'lookup' }, [plist, h('div', { style: 'flex:1;min-width:0;min-height:0;display:flex;flex-direction:column' }, [tabs, view, info])]));
 
   var all = [], checked = new Set(), data = null, tab = 'chart', current = [], fanucTab = 'inject', fx = { loaded: false };
   function loadFx() {                 // dữ liệu thêm cho màn hình kiểu FANUC: trạng thái, shot gần nhất, thay đổi 24 giờ
@@ -845,7 +845,7 @@ function pageLookup(page, params) {
     tabs.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-id') === tab); });
     clear(view); info.textContent = '';
     if (tab === 'current' && fanucTab !== 'all' && isFanucSet(current)) {
-      view.appendChild(h('div', { style: 'flex:1;overflow:auto;min-height:0' }, fanucScreen({ cur: current, live: fx.live, shots: fx.shots, changes: fx.changes, tab: fanucTab },
+      view.appendChild(h('div', { class: 'fscroll' }, fanucScreen({ cur: current, live: fx.live, shots: fx.shots, changes: fx.changes, tab: fanucTab },
         function (t) { fanucTab = t; show(); })));
       if (!fx.loaded) loadFx();
       return;
@@ -2226,7 +2226,7 @@ function pageCatalog(page) {
       // trả lại vị trí cuộn; nếu không có (đổi tab) thì đưa dòng vừa thêm vào tầm nhìn
       var w = body.querySelector('.tablewrap');
       if (pos) { if (w) { w.scrollTop = pos.t; w.scrollLeft = pos.l; } if (pageEl) pageEl.scrollTop = pos.p; window.scrollTo(0, pos.w); }
-      body.style.minHeight = '';
+      body.style.minHeight = '0';                                       // trả lại min-height:0 – bỏ trống thì bảng giãn hết cỡ, thanh cuộn ngang tụt xuống cuối trang
       var fl = body.querySelector('tr.flash');
       if (fl && oldKeys && meta.rows.length > oldKeys.size) fl.scrollIntoView({ block: 'nearest' });
       setTimeout(function () { flashKeys.clear(); }, 0);

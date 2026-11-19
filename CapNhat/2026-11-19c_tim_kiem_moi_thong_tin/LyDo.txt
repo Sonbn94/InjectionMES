@@ -1,6 +1,6 @@
-﻿2026-11-19 (b) – Ô tìm kiếm tìm theo mọi thông tin (khuôn: model, item, số #, khách hàng, mã tài sản…)
+﻿2026-11-19 (c) – Ô tìm kiếm tìm theo mọi thông tin (khuôn: model, item, số #, khách hàng, mã tài sản…)
 Lý do: anh Sơn: ô tìm kiếm phải tìm theo toàn bộ thông tin của mục, vd. tìm khuôn theo model, item, mã tài sản, tên khách hàng trong 1 ô.
-- Web\MesWeb.exe + Web\wwwroot\app.js (không đổi SQL):
+- Web\MesWeb.exe + Web\wwwroot\app.js, app.css (không đổi SQL; app.js / app.css đã gồm sửa thanh cuộn của gói 19b):
   * Cách tìm chung: gõ nhiều từ cách nhau dấu cách, không cần dấu, không phân biệt hoa/thường; dòng phải có đủ các từ (ở bất kỳ cột nào).
     Vd. "seowon pogo" = khuôn của khách SEOWON có chữ POGO; "J16775" = khuôn có mã tài sản J16775; "samkwang #7 rear".
   * Thay khuôn: ô Tìm khuôn tìm theo model, item, số #, mã khuôn, sản phẩm / khách hàng, mã tài sản (QR), máy đang lắp.
