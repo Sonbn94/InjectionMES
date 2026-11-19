@@ -6,13 +6,13 @@
 ## Nhóm 1 – Làm nhanh, dùng dữ liệu sẵn có (ưu tiên)
 - [x] **Shot khuôn khi lắp/tháo bằng ảnh bộ đếm + lịch sử + cảnh báo bảo trì khuôn** → `PHUONG_AN_SHOT_KHUON.md`, đã cài (gói 18o … 19k). Sau: OCR đọc số từ ảnh (`PHUONG_AN_OCR_BO_DEM.md`).
 - [~] **Lý do dừng dễ nhập** (19/11: chỉ ≈1% lần dừng có lý do): gộp lần dừng, chỉ hỏi lần ≥ 5 phút, gợi ý lý do, số đỏ nhắc việc → `PHUONG_AN_LY_DO_DUNG.md`, gói `2026-11-19q_ly_do_dung_gop` chờ cài.
-- [ ] **Báo lệch điều kiện đúc** – CHỜ ANH SƠN ĐỒNG Ý cách xử lý "chỉnh tạm" (máy hay phải chỉnh vì gas, thiếu nhựa…), đề xuất 19/11:
+- [ ] **Báo lệch điều kiện đúc** – ĐỂ LÀM SAU (anh Sơn 19/11: lưu ý kiến). Cách xử lý "chỉnh tạm" (máy hay phải chỉnh vì gas, thiếu nhựa…), đề xuất 19/11:
   - So **thông số chính** (nhiệt độ, áp, tốc độ, vị trí chuyển, thời gian giữ áp / làm nguội, đệm) với chuẩn đã duyệt; **dung sai theo loại** (nhiệt ±5 °C, áp / tốc độ ±5 %, thời gian ±0,3 s, vị trí ±0,5 mm – kỹ sư chỉnh được từng khuôn).
   - 3 mức trên ô máy Tổng quan: **xanh** đúng chuẩn · **đỏ** lệch chưa giải thích · **vàng** đã xác nhận "chỉnh tạm".
   - Kỹ thuật bấm **Xác nhận chỉnh** trên điện thoại, chọn lý do (gas / bọt khí, thiếu nhựa / short, ba via, cong vênh, kích thước, đổi lô nhựa, khác) + ghi chú → hết đỏ, giữ vàng tới khi thông số đổi tiếp hoặc tháo khuôn. Không chặn sản xuất.
   - Cùng một kiểu chỉnh lặp lại ≥ 3 lần trên một khuôn → gợi ý kỹ sư **cập nhật chuẩn** (dùng chức năng duyệt phiên bản sẵn có) hoặc **bảo trì khuôn** (gas nhiều → vệ sinh thoát khí).
   - Báo cáo: số lần / phút chạy lệch theo khuôn, theo lý do → thấy khuôn "khó chạy".
-- [ ] **Báo tin điện thoại** – công ty không dùng Telegram, chưa có Zalo OA, anh Sơn hỏi KakaoTalk. Mọi cách đều cần server ra Internet. Lựa chọn (chốt sau):
+- [ ] **Báo tin điện thoại** – **CHỐT 19/11: thông báo đẩy trên app MES** (không dùng KakaoTalk), có trang cài đặt cho Quản trị (bật loại nào, nội dung tin, khi nào gửi, gửi cho ai) → phương án: `PHUONG_AN_THONG_BAO.md`. Các lựa chọn đã cân nhắc:
   - **Thông báo đẩy ngay trong app MES** (web push, app đã cài từ `:8443`): không cần tài khoản bên thứ ba, chọn người nhận theo vai trò. Android ổn; iPhone cần iOS 16.4+ và app đã "thêm vào màn hình chính".
   - **KakaoTalk – "Gửi cho tôi"** (Kakao Message API): miễn phí, mỗi người tự đăng nhập Kakao cấp quyền 1 lần, server gửi vào chat riêng của người đó; token phải gia hạn định kỳ; không gửi được vào nhóm chat.
   - **KakaoTalk – AlimTalk** (tin doanh nghiệp chính thức): cần Kakao Business channel + đại lý, đăng ký doanh nghiệp, duyệt mẫu tin, tính phí theo tin.
@@ -40,4 +40,4 @@
 - [ ] **GĐ2**: máy Sumitomo / Niigata; kết nối ERP. **Nối thêm 13 máy còn lại (19/11 mới 6 / 19 máy gửi dữ liệu): sau ~2 tuần khi có dây mạng (≈03/12/2026).**
 
 ## Thứ tự đề xuất
-1. ~~Shot khuôn + bảo trì khuôn~~ (xong) → 2. Lý do dừng dễ nhập (gói 19q) → 3. Báo lệch điều kiện đúc (chờ đồng ý) → 4. Nối thêm máy (~03/12) → 5. Báo tin điện thoại (khi có Internet) → 6. Lệnh sản xuất / kế hoạch → 7. SPC theo shot. Báo cáo / TV: Grafana.
+1. ~~Shot khuôn + bảo trì khuôn~~ (xong) → 2. Lý do dừng dễ nhập (gói 19q) → 3. Thông báo đẩy trên app MES (`PHUONG_AN_THONG_BAO.md`) → 4. Nối thêm máy (~03/12) → 5. Báo lệch điều kiện đúc (làm sau) → 6. Lệnh sản xuất / kế hoạch → 7. SPC theo shot. Báo cáo / TV: Grafana.
