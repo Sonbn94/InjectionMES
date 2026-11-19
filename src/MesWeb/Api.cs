@@ -40,6 +40,7 @@ namespace MesWeb
             w.Map("GET", "/api/params/changes", Role.Viewer, ParamChanges);
             w.Map("GET", "/api/params/at", Role.Viewer, ParamAt);
             w.Map("GET", "/api/alarms", Role.Viewer, Alarms);
+            w.Map("GET", "/api/machine/activity", Role.Viewer, MachineActivity);
             w.Map("GET", "/api/downtime", Role.Viewer, Downtime);
             w.Map("GET", "/api/moldchanges", Role.Viewer, MoldChanges);
             w.Map("GET", "/api/molds/mounted", Role.Viewer, c => Sql.Query(
@@ -296,6 +297,18 @@ namespace MesWeb
                 "OUTER APPLY (SELECT TOP (1) c.OldValue FROM dbo.ParamChange c WHERE c.MachineId = pc.MachineId AND c.ParamName = pc.ParamName AND c.Ts > @t ORDER BY c.Ts ASC) a " +
                 "WHERE pc.MachineId = @m AND pc.Kind = 'Setpoint' ORDER BY pc.ParamName",
                 "@m", NeedMachine(c), "@t", c.QDate("t", DateTime.Now));
+        }
+
+        /// Hoạt động của 1 máy (19/11/2026 – màn "Quét QR → máy"): các khoảng trạng thái (chạy / dừng / lỗi / mất kết nối) trong N giờ gần nhất.
+        static object MachineActivity(Ctx c)
+        {
+            int? m = c.QInt("machine");
+            if (m == null) throw new ApiException(400, "Thiếu máy.");
+            int hours = Math.Max(1, Math.Min(24 * 7, c.QInt("hours") ?? 24));
+            return Sql.Query(
+                "SELECT StartTime, EndTime, Status, ReasonName, AlarmText, Note FROM dbo.vw_StatusInterval " +
+                "WHERE MachineId = @m AND EndTime > DATEADD(hour, -@h, SYSDATETIME()) ORDER BY StartTime",
+                "@m", m.Value, "@h", hours);
         }
 
         static object Alarms(Ctx c)

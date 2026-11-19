@@ -491,7 +491,8 @@ var PAGES = [
   { id: 'users', title: 'Người dùng', level: 3, render: pageUsers },
   { id: 'access', title: 'Phân quyền & tính năng', level: 3, render: pageAccess },
   { id: 'audit', title: 'Nhật ký thao tác', level: 3, render: pageAudit },
-  { id: 'install', group: 'ĐIỆN THOẠI', title: 'Cài app lên điện thoại', level: 0, render: pageInstall }
+  { id: 'install', group: 'ĐIỆN THOẠI', title: 'Cài app lên điện thoại', level: 0, render: pageInstall },
+  { id: 'machine', title: 'Hoạt động máy', level: 0, render: pageMachine, hidden: true }     // mở từ Quét QR / bấm ô máy, không có trên menu
 ];
 /** Phân quyền (18/11/2026): cấu hình từ /api/access (Quản trị sửa ở trang Phân quyền & tính năng); máy chủ cũ không có => theo level như trước. */
 var ADMIN_PAGES = { users: 1, audit: 1, access: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, rejects: 1, catalog: 2 };
@@ -519,7 +520,7 @@ function shellBuild() {
   var group = null, links = {};
   PAGES.forEach(function (p) {
     if (p.group) group = p.group;
-    if (!canView(p)) return;
+    if (!canView(p) || p.hidden) return;
     if (group) { nav.appendChild(h('div', { class: 'group', text: group })); group = null; }
     nav.appendChild(links[p.id] = h('a', { href: '#' + p.id, text: p.title }));
   });
@@ -533,7 +534,7 @@ function shellBuild() {
   var tabLinks = {}, bottom = h('div', { class: 'bottomnav' }, MOBILE_TABS.filter(function (t) {
     return PAGES.some(function (p) { return p.id === t[0] && canView(p); });
   }).map(function (t) { return tabLinks[t[0]] = h('a', { href: '#' + t[0] }, [h('b', { text: t[2] }), h('span', { text: t[1] })]); })
-    .concat([h('button', { type: 'button', onclick: function () { shellEl.classList.toggle('open'); } }, [h('b', { text: '☰' }), h('span', { text: 'Menu' })])]));
+    .concat([h('button', { type: 'button', class: 'qrnav', onclick: quickScan }, [h('b', { text: '▣' }), h('span', { text: 'Quét QR' })]), h('button', { type: 'button', onclick: function () { shellEl.classList.toggle('open'); } }, [h('b', { text: '☰' }), h('span', { text: 'Menu' })])]));
   var shellEl = h('div', { class: 'shell' }, [side, h('div', { class: 'scrim', onclick: function () { shellEl.classList.remove('open'); } }),
     h('div', { class: 'main' }, [header, page, bottom])]);
   clear(app).appendChild(shellEl);
@@ -541,7 +542,7 @@ function shellBuild() {
   function route() {
     var parts = location.hash.replace(/^#/, '').split('?'), id = parts[0] || 'overview', params = {};
     (parts[1] || '').split('&').forEach(function (kv) { var a = kv.split('='); if (a[0]) params[decodeURIComponent(a[0])] = decodeURIComponent(a[1] || ''); });
-    var p = PAGES.filter(function (x) { return x.id === id && canView(x); })[0] || PAGES.filter(canView)[0] || PAGES[PAGES.length - 1];
+    var p = PAGES.filter(function (x) { return x.id === id && canView(x); })[0] || PAGES.filter(canView)[0] || PAGES.filter(function (x) { return x.id === 'install'; })[0];
     stopPage();
     Object.keys(links).forEach(function (k) { links[k].classList.toggle('on', k === p.id); });
     Object.keys(tabLinks).forEach(function (k) { tabLinks[k].classList.toggle('on', k === p.id); });
@@ -760,7 +761,7 @@ function pageLookup(page, params) {
     to = h('input', { type: 'datetime-local', value: localInput(new Date()) }),
     source = sel([{ id: 'shot', name: 'Theo từng shot' }, { id: 'sample', name: 'Theo thời gian (mẫu mỗi phút)' }]);
   var moldSel = h('select', { title: 'Chọn 1 lần lắp khuôn: Từ – Đến đặt theo thời gian chạy khuôn đó' });
-  var bar = h('div', { class: 'bar' }, [].concat(field('Máy', machine), field('Từ', from), field('Đến', to), field('Theo khuôn', moldSel)));
+  var bar = h('div', { class: 'bar' }, [].concat(mfield(machine), field('Từ', from), field('Đến', to), field('Theo khuôn', moldSel)));
   function fillMoldSel() {                // các lần lắp khuôn của máy (1 năm gần nhất)
     clear(moldSel).appendChild(h('option', { value: '', text: '(theo Từ / Đến)' }));
     var m = machine.value; if (!m) return;
@@ -967,7 +968,7 @@ function pageChanges(page) {
           + ' · chỉ thông số loại Cài đặt (Kind = Setpoint) được theo dõi thay đổi';
       }, fail);
     }
-    body.appendChild(h('div', { class: 'bar' }, [].concat(field('Máy', machine), field('Từ ngày', from), field('Đến ngày', to), field('Thông số chứa', q),
+    body.appendChild(h('div', { class: 'bar' }, [].concat(mfield(machine), field('Từ ngày', from), field('Đến ngày', to), field('Thông số chứa', q),
       [btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ThayDoiThongSo', rows, cols); })])));
     body.appendChild(out); body.appendChild(info);
     load();
@@ -986,7 +987,7 @@ function pageChanges(page) {
     }
     function load() { if (!machine.value) return; api('GET', '/api/params/at?' + qs({ machine: machine.value, t: t.value })).then(function (r) { rows = withLabels(r); show2(); }, fail); }
     only.addEventListener('change', show2);
-    body.appendChild(h('div', { class: 'bar' }, [].concat(field('Máy', machine), field('Tại thời điểm', t),
+    body.appendChild(h('div', { class: 'bar' }, [].concat(mfield(machine), field('Tại thời điểm', t),
       [btn('Xem', load, 'primary'), h('label', null, [only, ' Chỉ hiện thông số khác hiện tại']),
        btn('Xuất CSV', function () { exportCsv('ThongSoCaiDat_' + machine.options[machine.selectedIndex].text, rows, cols); })])));
     body.appendChild(out); body.appendChild(info);
@@ -1200,7 +1201,7 @@ function pageCond(page, params) {
     filt.addEventListener('input', fillMolds);
     moldSel.addEventListener('change', function () { curId = null; loadVersions(); });
     machine.addEventListener('change', function () { curId = null; loadVersions(); });
-    body.appendChild(h('div', { class: 'bar' }, [].concat(field('Khuôn', moldSel), [filt], field('Máy', machine),
+    body.appendChild(h('div', { class: 'bar' }, [].concat(field('Khuôn', moldSel), [filt, qrFindBtn(filt, 'mold', function (r) { fillMolds(); moldSel.value = String(r.id); moldSel.dispatchEvent(new Event('change')); })], mfield(machine),
       [btn('Tải', loadVersions, 'primary'), btn('So sánh các máy', compare),
        btn('Xuất CSV danh sách', function () { exportCsv('DieuKienDuc_PhienBan', versions, vcols); })])));
     body.appendChild(top); body.appendChild(info); body.appendChild(det);
@@ -1242,7 +1243,7 @@ function pageCond(page, params) {
           + ' · khuôn = khuôn đang lắp trên máy lúc đổi thông số';
       }, fail);
     }
-    body.appendChild(h('div', { class: 'bar' }, [].concat(field('Tìm khuôn', mq), field('Khuôn', moldSel), field('Máy', machine), field('Từ ngày', from), field('Đến ngày', to), field('Thông số chứa', q),
+    body.appendChild(h('div', { class: 'bar' }, [].concat(field('Tìm khuôn', mq), [qrFindBtn(mq, 'mold', function (r) { moldSel.value = String(r.id); })], field('Khuôn', moldSel), mfield(machine), field('Từ ngày', from), field('Đến ngày', to), field('Thông số chứa', q),
       [btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ThayDoiThongSo_TheoKhuon', rows, cols); })])));
     body.appendChild(out); body.appendChild(info);
     api('GET', '/api/cond/molds').then(function (r) { cmolds = r; fillCm(); }, fail);
@@ -1268,6 +1269,7 @@ function listPage(page, o) {
     }, fail);
   }
   var bar = h('div', { class: 'bar' }, (o.filters || []).concat([btn('Tải', load, 'primary'), o.cols ? btn('Xuất CSV', function () { exportCsv(o.csvName, rows, o.cols); }) : null]));
+  bar.addEventListener('qrpick', function () { load(); });          // quét QR máy trong bộ lọc → tải luôn
   page.appendChild(bar); page.appendChild(out); page.appendChild(info);
   if (!o.lazy) load();
   return load;
@@ -1293,7 +1295,7 @@ function pageAlarms(page) {
   var L = state.lookups, machine = sel(L.machines, null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(168)) }), to = h('input', { type: 'date', value: dateInput(new Date()) });
   var cols = [{ key: 'Machine', label: 'Máy' }, { key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT }, { key: 'EndTime', label: 'Kết thúc', fmt: function (v) { return v ? fmtDT(v) : 'Đang có'; } },
     { key: 'Minutes', label: 'Số phút', num: true }, { key: 'AlarmNo', label: 'Mã' }, { key: 'Message', label: 'Nội dung', wrap: true }];
-  listPage(page, { csvName: 'CanhBaoMay', cols: cols, filters: [].concat(field('Máy', machine), field('Từ ngày', from), field('Đến ngày', to)),
+  listPage(page, { csvName: 'CanhBaoMay', cols: cols, filters: [].concat(mfield(machine), field('Từ ngày', from), field('Đến ngày', to)),
     url: function () { return '/api/alarms?' + qs({ machine: machine.value, from: from.value + 'T00:00', to: to.value + 'T23:59:59' }); },
     render: function (rows, out) {
       var by = {}; rows.forEach(function (x) { var k = (x.AlarmNo === null ? '' : x.AlarmNo + ' ') + x.Message, b = by[k] || (by[k] = { name: k, n: 0, min: 0 }); b.n++; b.min += x.Minutes || 0; });
@@ -1305,6 +1307,79 @@ function pageAlarms(page) {
     } });
 }
 
+// ------------------------------------------------------------ Hoạt động máy (19/11/2026 – mở từ Quét QR máy / #machine?id=)
+function pageMachine(page, params) {
+  var L = state.lookups, machine = sel(L.machines, params.id || null), seq = 0,
+    hrs = sel([{ id: '8', name: '8 giờ' }, { id: '24', name: '24 giờ' }, { id: '72', name: '3 ngày' }, { id: '168', name: '7 ngày' }], params.hours || '24');
+  var out = h('div', { style: 'flex:1;overflow:auto;min-height:0' });
+  page.appendChild(h('div', { class: 'bar' }, [].concat(mfield(machine), field('Trong', hrs))));
+  page.appendChild(out);
+  machine.addEventListener('change', load); hrs.addEventListener('change', load);
+  function go(hash) { return function () { location.hash = hash; }; }
+  function canGo(id) { return PAGES.some(function (p) { return p.id === id && canView(p); }); }
+  function load() {
+    var id = machine.value, H = Number(hrs.value), my = ++seq, to = new Date(), from = new Date(to.getTime() - H * 3600e3);
+    if (!id) return;
+    clear(out).appendChild(h('div', { class: 'hint', text: 'Đang tải…' }));
+    Promise.all([api('GET', '/api/overview'), api('GET', '/api/machine/activity?' + qs({ machine: id, hours: H })),
+      api('GET', '/api/alarms?' + qs({ machine: id, from: localInput(from), to: localInput(to) })).catch(function () { return []; }),
+      api('GET', '/api/moldchanges?' + qs({ machine: id })).catch(function () { return []; })])
+      .then(function (r) { if (my === seq) render(r[0].filter(function (x) { return String(x.MachineId) === id; })[0], r[1], r[2], r[3].slice(0, 15), from, to); }, fail);
+  }
+  function render(m, iv, alarms, changes, from, to) {
+    clear(out);
+    var t0 = from.getTime(), t1 = to.getTime(), span = t1 - t0, sum = [0, 0, 0, 0];
+    // --- thẻ trạng thái hiện tại
+    if (m) {
+      var st = STATUS[m.Status] || STATUS[0];
+      out.appendChild(h('div', { class: 'mcard' }, [
+        h('div', { class: 'mhead' }, [h('b', { text: m.MachineCode + (m.Name && m.Name !== m.MachineCode ? ' – ' + m.Name : '') }),
+          h('span', { class: 'badge', style: 'background:' + st.color, text: st.text }),
+          h('span', { class: 'hint', text: m.StatusMinutes !== null && m.StatusMinutes !== undefined ? num(m.StatusMinutes, 0) + ' phút' : '' })]),
+        h('div', { text: 'Khuôn: ' + (m.MoldModel ? m.MoldModel + ' / ' + (m.MoldItem || '') + (m.MoldNo ? ' #' + m.MoldNo : '') +
+          (m.MoldStart ? ' (lắp từ ' + fmtDT(m.MoldStart).slice(0, 16) + ')' : '') : (m.MoldCode || 'không lắp khuôn')) }),
+        h('div', { text: 'Ca này: ' + num(m.ShiftShots) + ' shot · ' + num(m.ShiftParts) + ' sp · chu kỳ ' + (m.LastCycleSec !== null ? num(m.LastCycleSec, 1) + ' s' : '–') +
+          (m.StdCycleSec ? ' (chuẩn ' + num(m.StdCycleSec, 1) + ' s)' : '') + ' · OEE ' + (pct(m.OEE) || '–') }),
+        m.AlarmText ? h('div', { class: 'warn', text: 'Lỗi: ' + m.AlarmText }) : null,
+        h('div', { class: 'mbtns' }, [btn('Tra cứu thông số', go('#lookup?machine=' + m.MachineId)),
+          canGo('downtime') ? btn('Gán lý do dừng', go('#downtime?machine=' + m.MachineId)) : null,
+          canGo('molds') ? btn('Thay khuôn', go('#molds?machine=' + m.MachineId)) : null])]));
+    }
+    // --- dải trạng thái theo thời gian
+    var tl = h('div', { class: 'tl' }), stops = [];
+    iv.forEach(function (x) {
+      var a = Math.max(t0, new Date(x.StartTime).getTime()), b = Math.min(t1, new Date(x.EndTime).getTime());
+      if (b <= a) return;
+      sum[x.Status] = (sum[x.Status] || 0) + (b - a);
+      var s = STATUS[x.Status] || STATUS[0];
+      tl.appendChild(h('i', { style: 'left:' + ((a - t0) / span * 100) + '%;width:' + Math.max(0.15, (b - a) / span * 100) + '%;background:' + s.color,
+        title: s.name + ' ' + fmtDT(x.StartTime).slice(0, 16) + ' → ' + fmtDT(x.EndTime).slice(0, 16) + (x.AlarmText ? ' · ' + x.AlarmText : '') }));
+      if ((x.Status === 2 || x.Status === 3) && b - a >= 60000)
+        stops.push({ StartTime: x.StartTime, EndTime: x.EndTime, Minutes: (b - a) / 60000, Status: x.Status, Why: [x.AlarmText, x.ReasonName, x.Note].filter(Boolean).join(' · ') });
+    });
+    var ticks = h('div', { class: 'tlticks' });
+    for (var k = 0; k <= 4; k++) { var d = new Date(t0 + span * k / 4); ticks.appendChild(h('span', { text: pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) })); }
+    out.appendChild(h('h4', { text: 'Trạng thái theo thời gian' })); out.appendChild(tl); out.appendChild(ticks);
+    out.appendChild(h('div', { class: 'tlsum' }, [1, 2, 3, 0].map(function (s) {
+      return h('span', null, [h('i', { style: 'background:' + STATUS[s].color }), STATUS[s].name + ' ' + num(sum[s] / 3600e3, 1) + ' h (' + num(sum[s] / span * 100, 0) + '%)']);
+    })));
+    // --- các lần dừng / lỗi, cảnh báo, thay khuôn
+    out.appendChild(h('h4', { text: 'Các lần dừng / lỗi từ 1 phút (' + stops.length + ')' }));
+    out.appendChild(grid(stops.reverse(), [{ key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT }, { key: 'EndTime', label: 'Kết thúc', fmt: fmtDT },
+      { key: 'Minutes', label: 'Phút', num: true, fmt: function (v) { return num(v, 1); } },
+      { key: 'Status', label: 'Trạng thái', fmt: function (v) { return h('span', { class: 'badge', style: 'background:' + STATUS[v].color, text: STATUS[v].name }); } },
+      { key: 'Why', label: 'Lỗi máy / lý do', wrap: true }], { empty: 'Không dừng lần nào.' }));
+    out.appendChild(h('h4', { text: 'Cảnh báo máy (' + alarms.length + ')' }));
+    out.appendChild(grid(alarms.slice(0, 100), [{ key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT }, { key: 'Minutes', label: 'Phút', num: true },
+      { key: 'AlarmNo', label: 'Mã' }, { key: 'Message', label: 'Nội dung', wrap: true }], { empty: 'Không có cảnh báo.' }));
+    out.appendChild(h('h4', { text: 'Lắp / tháo khuôn gần đây' }));
+    out.appendChild(grid(changes, [{ key: 'Action', label: 'Thao tác' }, { key: 'Model', label: 'Model' }, { key: 'Item', label: 'Item' }, { key: 'MoldNo', label: 'Số #' },
+      { key: 'StartTime', label: 'Từ lúc', fmt: fmtDT }, { key: 'EndTime', label: 'Đến lúc', fmt: function (v) { return v ? fmtDT(v) : 'đến nay'; } }, { key: 'CreatedBy', label: 'Người nhập' }],
+      { empty: 'Chưa có lần thay khuôn nào.' }));
+  }
+  load();
+}
+
 function pageOee(page) {
   var L = state.lookups, machine = sel(L.machines, null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(168)) }), to = h('input', { type: 'date', value: dateInput(new Date()) });
   var hrs = function (v) { return num(v / 3600, 2); };
@@ -1314,13 +1389,13 @@ function pageOee(page) {
     { key: 'OfflineSec', label: 'Mất KN (h)', num: true, fmt: hrs, csv: hrs }, { key: 'Availability', label: 'A', num: true, fmt: pct }, { key: 'Performance', label: 'P', num: true, fmt: pct },
     { key: 'Quality', label: 'Q', num: true, fmt: pct },
     { key: 'OEE', label: 'OEE', num: true, fmt: function (v) { return v === null || v === undefined ? '' : h('span', { class: 'badge', style: 'background:' + (v >= 0.85 ? 'var(--run)' : v >= 0.6 ? 'var(--idle)' : 'var(--alarm)'), text: pct(v) }); }, csv: function (v) { return v === null ? '' : v; } }];
-  listPage(page, { csvName: 'OEE', cols: cols, filters: [].concat(field('Máy', machine), field('Từ ngày', from), field('Đến ngày', to)),
+  listPage(page, { csvName: 'OEE', cols: cols, filters: [].concat(mfield(machine), field('Từ ngày', from), field('Đến ngày', to)),
     hint: 'OEE = A × P × Q; P trống khi máy chưa khai báo khuôn',
     url: function () { return '/api/oee?' + qs({ machine: machine.value, from: from.value + 'T00:00', to: to.value + 'T23:59:59' }); } });
 }
 
-function pageDowntime(page) {
-  var L = state.lookups, machine = sel(L.machines, null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(24)) }),
+function pageDowntime(page, params) {
+  var L = state.lookups, machine = sel(L.machines, params && params.machine || null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(24)) }),
     minM = numInput('int', { value: 3, style: 'width:70px' }), only = h('input', { type: 'checkbox', checked: true }),
     reason = sel(L.reasons), note = h('input', { type: 'text', placeholder: 'Ghi chú (không bắt buộc)', style: 'width:240px' }), g = null;
   var cols = [{ key: 'Machine', label: 'Máy' }, { key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT }, { key: 'EndTime', label: 'Kết thúc', fmt: fmtDT }, { key: 'Minutes', label: 'Số phút', num: true },
@@ -1338,8 +1413,8 @@ function pageDowntime(page) {
   }, 'primary')])), page.children[1]);
 }
 
-function pageMolds(page) {
-  var L = state.lookups, machine = sel(L.machines), act = sel([{ id: 'mount', name: 'Lắp khuôn (thay khuôn)' }, { id: 'unmount', name: 'Tháo khuôn (không lắp khuôn mới)' }]),
+function pageMolds(page, params) {
+  var L = state.lookups, machine = sel(L.machines, params && params.machine || null), act = sel([{ id: 'mount', name: 'Lắp khuôn (thay khuôn)' }, { id: 'unmount', name: 'Tháo khuôn (không lắp khuôn mới)' }]),
     mold = sel([]), t = h('input', { type: 'datetime-local', value: localInput(new Date()) }), note = h('input', { type: 'text', placeholder: 'Ghi chú' });   // không chọn sẵn khuôn nào (tránh ghi nhầm khuôn đầu danh sách)
   var cur = h('div', { class: 'hint', style: 'width:100%' }), mounted = [];
   // tìm khuôn nhanh: gõ vài chữ (không cần dấu, nhiều từ = phải có đủ các từ) → danh sách chỉ còn khuôn khớp, tự chọn khuôn đầu tiên
@@ -1488,7 +1563,7 @@ function pageMolds(page) {
       if (confirmBox('Xóa dòng ' + r.Action.toLowerCase() + (r.Mold ? ' ' + r.Mold : '') + ' trên ' + r.Machine + ' lúc ' + fmtDT(r.StartTime) + '?')) api('DELETE', '/api/moldchanges/' + v).then(function () { refresh(); reload(); }, fail); }, 'danger'); }, csv: function () { return ''; } }];
   if (!canEdit('molds')) cols = cols.filter(function (c) { return c.key !== 'Id'; });
   fm.addEventListener('change', function () { reload(); });
-  var reload = listPage(et.hist, { lazy: true, csvName: 'LichSuThayKhuon', cols: cols, filters: [].concat(field('Máy', fm), field('Khuôn', fq), field('Từ ngày', ff), field('Đến ngày', ft)),
+  var reload = listPage(et.hist, { lazy: true, csvName: 'LichSuThayKhuon', cols: cols, filters: [].concat(mfield(fm), field('Khuôn', fq), [qrFindBtn(fq, 'mold', function () { reload(); })], field('Từ ngày', ff), field('Đến ngày', ft)),
     url: function () { return '/api/moldchanges?' + qs({ machine: fm.value, q: fq.value.trim(), from: ff.value ? ff.value + 'T00:00' : '', to: ft.value ? ft.value + 'T23:59:59' : '' }); },
     hint: 'Shot item đếm lại khi lắp khuôn khác Model/Item hoặc khi tháo khuôn · 1 khuôn không thể lắp trên 2 máy cùng lúc · OEE hôm qua và hôm nay tự tính lại trong 5 phút' });
   et.onHist(reload);
@@ -1673,14 +1748,43 @@ function scanQr(want, title) {
 }
 /** Nút quét tem QR trên máy đúc → chọn máy đó trong ô chọn máy selEl (phát sự kiện change). */
 function machineQrBtn(selEl) {
-  return qrIcon('▦ QR máy', function () {
+  var b = qrIcon('▦ QR máy', function () {
     scanQr('machine', 'Quét tem QR trên máy đúc').then(function (r) {
       if (r.kind !== 'machine') { toast(r.kind === 'mold' ? 'Đây là QR khuôn ' + r.name + ' – quét tem QR trên máy đúc.' : 'QR "' + r.text + '" không khớp mã máy nào (Danh mục → Máy).', true); return; }
       selEl.value = String(r.id);
       if (selEl.value !== String(r.id)) { toast('Máy ' + r.name + ' không có trong danh sách.', true); return; }
       selEl.dispatchEvent(new Event('change')); toast('Đã chọn máy ' + r.name + '.');
+      b.dispatchEvent(new CustomEvent('qrpick', { bubbles: true }));     // trang danh sách (listPage) tự tải lại
     }).catch(function (e) { if (e) fail(e); });
   });
+  return b;
+}
+/** Ô "Máy" + nút quét QR máy ngay bên cạnh (19/11/2026). */
+function mfield(selEl, label) { return field(label || 'Máy', selEl).concat([machineQrBtn(selEl)]); }
+/** Nút quét QR cho ô tìm kiếm khuôn / máy: quét → điền mã (mã tài sản / mã máy) vào ô và lọc ngay, rồi after(r). */
+function qrFindBtn(input, want, after) {
+  var b = qrIcon(want === 'machine' ? '▦ QR máy' : '▦ QR khuôn', function () {
+    scanQr(want, want === 'machine' ? 'Quét tem QR trên máy đúc' : 'Quét tem QR trên khuôn').then(function (r) {
+      if (r.kind !== want) {
+        toast(r.kind ? 'Đây là QR ' + (r.kind === 'mold' ? 'khuôn ' : 'máy ') + r.name + ' – quét tem trên ' + (want === 'mold' ? 'khuôn.' : 'máy.') :
+          'QR "' + r.text + '" chưa gán cho ' + (want === 'mold' ? 'khuôn' : 'máy') + ' nào.', true);
+        return;
+      }
+      input.value = want === 'mold' ? (r.code || r.name) : r.name;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      if (after) after(r);
+    }).catch(function (e) { if (e) fail(e); });
+  });
+  return b;
+}
+/** Quét nhanh (thanh dưới điện thoại, 19/11/2026): QR khuôn → lịch sử lắp / tháo + shot khuôn (nhập shot luôn); QR máy → hoạt động máy. */
+function quickScan() {
+  scanQr('mold', 'Quét tem QR trên khuôn hoặc máy').then(function (r) {
+    var t = '&_=' + Date.now();
+    if (r.kind === 'mold') location.hash = '#moldshot?mold=' + r.id + t;
+    else if (r.kind === 'machine') location.hash = '#machine?id=' + r.id + t;
+    else toast('QR "' + r.text + '" không khớp khuôn / máy nào (Danh mục → Khuôn: mã tài sản; Danh mục → Máy: mã máy).', true);
+  }).catch(function (e) { if (e) fail(e); });
 }
 function qrIcon(text, onclick, cls) { var b = btn(text || '▦ QR', onclick, 'qr ' + (cls || '')); b.title = 'Quét mã QR bằng camera'; return b; }
 
@@ -1987,7 +2091,7 @@ var MS_KIND = { Mount: 'Lắp khuôn', Unmount: 'Tháo khuôn', Check: 'Đọc k
 var MS_STATUS = { OK: 'OK', Pending: 'Chờ xác nhận', Confirmed: 'Đã xác nhận', Missing: 'Thiếu số' };
 function moldLabel(r) { return r.Model || r.Item ? (r.Model || '') + ' / ' + (r.Item || '') + (r.MoldNo ? ' #' + r.MoldNo : '') : r.Code; }
 
-function pageMoldShot(page) {
+function pageMoldShot(page, params) {
   var q = h('input', { type: 'search', placeholder: MOLD_Q, style: 'width:260px' }), only = sel([{ id: '', name: 'Tất cả khuôn' }, { id: 'warn', name: 'Sắp đến hạn + quá hạn' },
     { id: 'pend', name: 'Có số chờ xác nhận / thiếu số' }, { id: 'mounted', name: 'Đang lắp trên máy' }, { id: 'noqr', name: 'Chưa có mã QR' }]), all = [], edit = canEdit('moldshot');
   var cols = [
@@ -2030,7 +2134,10 @@ function pageMoldShot(page) {
   });
   page.appendChild(h('div', { class: 'bar' }, [q, qrFind, only, btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ShotKhuon', show.rows, cols); })]));
   page.appendChild(out); page.appendChild(info);
-  load();
+  load().then(function () {                                        // mở từ Quét QR: #moldshot?mold=<id> → mở luôn lịch sử khuôn
+    var id = params && params.mold, row = id && all.filter(function (x) { return String(x.MoldId) === String(id); })[0];
+    if (row) history(row); else if (id) toast('Khuôn này không có trong bảng Shot khuôn (ngừng sử dụng / chưa có dữ liệu).', true);
+  });
 
   function history(m) {
     var body = h('div', { class: 'body' }), ov;
@@ -2667,7 +2774,7 @@ function pageCatalog(page) {
         h('span', { class: 'hint', text: (ce ? 'Tích ô đầu dòng (ô trên cùng = chọn tất cả) rồi bấm Sửa / Sao chép / Xóa · bấm vào dòng = sửa dòng đó.' : '')
         + (cur === 'machine' ? ' Bật "Bật thu thập" sau khi đã nhập đúng IP và ConfigJson.' : cur === 'mold' ? ' Chu kỳ chuẩn và số cavity dùng để tính OEE.' : cur === 'shift' ? ' Ca qua đêm: giờ kết thúc nhỏ hơn giờ bắt đầu.' : '') })]));
       catQ.placeholder = cur === 'mold' ? MOLD_Q : 'Tìm trong mọi cột…';
-      body.appendChild(h('div', { class: 'bar' }, [catQ, catN]));
+      body.appendChild(h('div', { class: 'bar' }, [catQ, cur === 'mold' || cur === 'machine' ? qrFindBtn(catQ, cur) : null, catN]));
       var gbox = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });
       body.appendChild(gbox);
       function draw() {

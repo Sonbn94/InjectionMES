@@ -334,3 +334,14 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
   body.printing .printsheet img { break-inside: avoid; page-break-inside: avoid; }
   @page { margin: 10mm; }
 }
+/* Quét QR nhanh + Hoạt động máy (19/11/2026) */
+.bottomnav button.qrnav b { color: var(--accent, #2563eb); }
+.mcard { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.mcard .mhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 17px; }
+.mcard .warn { color: var(--alarm); font-weight: 600; }
+.mcard .mbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.tl { position: relative; height: 30px; background: #e5e7eb; border-radius: 4px; overflow: hidden; }
+.tl i { position: absolute; top: 0; bottom: 0; }
+.tlticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); margin-top: 2px; }
+.tlsum { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; margin: 6px 0; }
+.tlsum i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
