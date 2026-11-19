@@ -1,0 +1,6 @@
+﻿2026-11-19 (d) – Tem QR khuôn = mã tài sản + "01" vẫn nhận đúng khuôn; nút hộp thoại không tràn trên điện thoại
+Lý do: anh Sơn (ảnh chụp điện thoại, trang Shot khuôn): hàng nút trong hộp thoại bị cắt mất nút đầu ("Đổi mã QR");
+  tem QR trên khuôn có cái đúng mã tài sản, có cái = mã tài sản + "01" (VD tài sản J4321 → QR J432101).
+- Web\MesWeb.exe (Qr.cs): tìm khuôn theo QR – khớp nguyên mã trước; không thấy thì bỏ "01" ở cuối rồi tìm lại.
+  Áp cho mọi chỗ quét QR khuôn (Thay khuôn, xác nhận khung bộ đếm, Shot khuôn). Không sửa dữ liệu mã tài sản.
+- Web\wwwroot\app.css: hàng nút cuối hộp thoại tự xuống dòng; trên điện thoại nút chia đều 2 cột, cao 42 px.

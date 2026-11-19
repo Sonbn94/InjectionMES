@@ -1,30 +1,30 @@
-﻿CẬP NHẬT – 2026-11-18 21:29:08
-Gói: 2026-11-19a_danh_muc_chon_nhieu
+﻿CẬP NHẬT – 2026-11-19 07:56:17
+Gói: 2026-11-19b_sua_thanh_cuon
 Lý do / nội dung:
-   2026-11-19 (a) – Danh mục: giữ vị trí sau khi sửa / xóa; tích chọn nhiều dòng để Sửa / Sao chép / Xóa cùng lúc (kiểu Ecount ERP)
-   Lý do: anh Sơn: sửa, xóa ở Danh mục thì danh sách trôi về đầu; muốn có ô tích đầu dòng + nút sửa, xóa, sao chép nhiều mục.
-   - Web\wwwroot\app.js, app.css (chỉ giao diện, không đổi MesWeb.exe / SQL):
-     * Tải lại sau khi thêm / sửa / xóa: giữ nguyên vị trí cuộn và các dòng đang chọn; dòng vừa sửa / thêm tô vàng vài giây.
-     * Ô tích ở đầu mỗi dòng, ô trên cùng = chọn tất cả. Thanh nút dính trên cùng khi cuộn: Thêm mới, Sửa, Sao chép, Xóa, Bỏ chọn, "Đã chọn N dòng".
-     * Sửa 1 dòng = hộp sửa như cũ; nhiều dòng = hộp "Sửa N dòng": tích "Đổi" ở cột muốn sửa, nhập giá trị mới -> áp cho mọi dòng,
-       cột không tích giữ nguyên (mã / số # / IP / mã tài sản riêng từng dòng không có trong hộp này).
-     * Sao chép nhiều dòng: mở lần lượt hộp "Thêm từ bản sao" (1/N, 2/N…), nút "Lưu & tiếp", Hủy = dừng. Khuôn: bỏ trống Số #, mã khuôn, mã tài sản.
-     * Xóa nhiều dòng: hỏi 1 lần (liệt kê dòng), xóa từng dòng; dòng đang được dữ liệu khác dùng báo lỗi riêng, các dòng khác vẫn xóa.
-     * Bấm vào dòng vẫn = sửa dòng đó. Bỏ cột nút Sửa / Sao chép / Xóa ở từng dòng.
+   2026-11-19 (b) – Sửa thanh cuộn ngang của bảng bị tụt xuống cuối trang; rà lỗi giao diện mọi trang
+   Lý do: anh Sơn: thanh cuộn ngang không dính trên trang, phải kéo xuống tận cùng mới thấy; kiểm tra toàn bộ, không để lỗi giao diện kiểu này.
+   - Web\wwwroot\app.js, app.css (chỉ giao diện):
+     * Danh mục: lỗi do gói 19a – sau khi tải lại, khung bảng mất min-height:0 nên bảng giãn hết cỡ, cả trang cuộn. Nay bảng cuộn trong khung riêng,
+       thanh cuộn ngang luôn ở đáy màn hình; vẫn giữ vị trí cuộn (dọc + ngang) sau khi sửa / xóa.
+     * Màn hình cỡ tablet (761–820 px, menu nằm trên): khung chính bị nội dung kéo dài -> mọi bảng (OEE, Shot khuôn, Thay khuôn, Danh mục, Thay đổi thông số…) tụt thanh cuộn ngang. Đã sửa.
+     * Thay đổi thông số (tablet) và Tra cứu – Giá trị hiện tại: cột phải thiếu min-height:0. Đã sửa.
+     * Điện thoại: màn hình FANUC (rộng 980 px) nay cuộn trong khung cao vừa màn hình, thanh cuộn ngang luôn thấy được.
+     * Hộp "Sửa nhiều dòng" trên điện thoại: ô "Đổi" cùng hàng tên cột, ô nhập xuống dòng.
+   Đã rà tự động 25 trang/tab ở 5 cỡ màn hình (1024×768, 1366×650, 1920×1080, tablet 768×1024, điện thoại 375×812): không còn thanh cuộn ngang bị khuất, không tràn ngang.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19a_danh_muc_chon_nhieu_20261118_212908\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19b_sua_thanh_cuon_20261119_075617\Web
    + wwwroot\app.css
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
-   5 dòng cuối web_20261118.log:
-     2026-11-18 21:02:27 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
-     2026-11-18 21:02:27 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-18 21:29:09 === MesWeb đã dừng ===
-     2026-11-18 21:29:11 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
-     2026-11-18 21:29:11 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+   5 dòng cuối web_20261119.log:
+     2026-11-19 07:56:12 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+     2026-11-19 07:56:12 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-19 07:56:17 === MesWeb đã dừng ===
+     2026-11-19 07:56:19 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+     2026-11-19 07:56:19 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19a_danh_muc_chon_nhieu_20261118_212908\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19b_sua_thanh_cuon_20261119_075617\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

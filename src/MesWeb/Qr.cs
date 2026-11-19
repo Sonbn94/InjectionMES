@@ -75,11 +75,17 @@ namespace MesWeb
             return list;
         }
 
-        /// <summary>Tìm khuôn theo chuỗi QR (mã tài sản, hoặc mã khuôn). null = không thấy.</summary>
+        /// <summary>
+        /// Tìm khuôn theo chuỗi QR (mã tài sản, hoặc mã khuôn). null = không thấy.
+        /// Một số tem QR = mã tài sản + "01" (VD tài sản J4321 → QR J432101, 19/11/2026): không khớp nguyên mã thì thử bỏ "01" ở cuối.
+        /// </summary>
         internal static DataRow FindMold(string text)
         {
             if (!Installed()) return null;
-            foreach (var code in Candidates(text))
+            var all = Candidates(text);
+            foreach (var x in all.ToArray())
+                if (x.Length >= 5 && x.EndsWith("01", StringComparison.Ordinal) && !all.Contains(x.Substring(0, x.Length - 2))) all.Add(x.Substring(0, x.Length - 2));
+            foreach (var code in all)
             {
                 var r = Sql.Query("SELECT TOP (1) md.MoldId, " + Api.MoldNameSqlPublic + " AS Name, md.AssetCode, md.Active, md.Code FROM dbo.Mold md " +
                                   "WHERE md.AssetCode = @c OR UPPER(md.Code) = @c ORDER BY CASE WHEN md.AssetCode = @c THEN 0 ELSE 1 END", "@c", code);

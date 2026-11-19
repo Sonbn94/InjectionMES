@@ -8,7 +8,22 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (c) – Ô tìm kiếm tìm theo mọi thông tin của mục (gói `2026-11-19c_tim_kiem_moi_thong_tin`, CHỜ anh chạy CAP_NHAT.bat)
+## 2026-11-19 (d) – Tem QR khuôn = mã tài sản + "01" vẫn nhận đúng khuôn; nút hộp thoại không tràn trên điện thoại (gói `2026-11-19d_qr_duoi_01`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn gửi ảnh điện thoại (Shot khuôn → hộp lịch sử khuôn): hàng nút cuối hộp thoại bị cắt mất nút "Đổi mã QR". Tem QR trên khuôn: có cái đúng mã tài sản, có cái = mã tài sản + "01" (VD tài sản J4321 → QR J432101).
+
+**Thay đổi**:
+- `Qr.cs` `FindMold`: khớp nguyên mã (cả chuỗi / đoạn link / từng cụm) trước; không thấy thì thử từng mã bỏ "01" ở cuối (mã ≥ 5 ký tự). Mọi chỗ quét QR khuôn đều qua hàm này (Thay khuôn, xác nhận khung bộ đếm `Verify`, Shot khuôn). Không đổi dữ liệu `Mold.AssetCode`.
+- `app.css`: `.dialog .foot` thêm `flex-wrap: wrap`; điện thoại: nút chia 2 cột, cao 42 px.
+- `CapNhatTatCa.ps1` cài gói mới nhất TRƯỚC rồi mới tới gói cũ → khi có nhiều gói chờ phải chép file mới nhất vào mọi gói chờ (lần này 19b, 19c đã cài lúc 07:56 nên không cần).
+
+**Kiểm tra**: bản sao CSDL sáng 19/11 + MesWeb bản thử 8099: `/api/qr/resolve` J44252, J4425201, "J44252 01", link `?id=J4425201` → khuôn SM-F971U / COVER_SUB UB CONN #5; J1677501, R245927701 → đúng khuôn; J442520, XYZ01 → chưa gán (đúng). Hộp lịch sử khuôn khổ 375 px: 4 nút 2 hàng trong khung, `CongCu\KiemTraGiaoDien.js` không báo lỗi. Đã xóa DB / bản thử. CHƯA thử quét tem thật.
+
+**Quay lại**: chép `Backup\2026-11-19d_qr_duoi_01_…\Web` vào `Web\` (dừng dịch vụ MesWeb trước).
+
+---
+
+## 2026-11-19 (c) – Ô tìm kiếm tìm theo mọi thông tin của mục (gói `2026-11-19c_tim_kiem_moi_thong_tin`, đã cài 19/11 07:56)
 
 **Lý do**: anh Sơn: các ô tìm kiếm phải tìm theo toàn bộ thông tin của mục liên quan, vd. tìm khuôn theo model, item, mã tài sản, tên khách hàng trong 1 ô.
 
@@ -23,7 +38,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (b) – Sửa thanh cuộn ngang bị tụt xuống cuối trang; rà lỗi giao diện mọi trang (gói `2026-11-19b_sua_thanh_cuon`, CHỜ anh chạy CAP_NHAT.bat)
+## 2026-11-19 (b) – Sửa thanh cuộn ngang bị tụt xuống cuối trang; rà lỗi giao diện mọi trang (gói `2026-11-19b_sua_thanh_cuon`, đã cài 19/11 07:56)
 
 **Lý do**: anh Sơn: thanh cuộn ngang của bảng không dính trên trang, phải kéo xuống tận cùng mới thấy; kiểm tra toàn bộ, không để lỗi giao diện kiểu này tồn tại.
 
@@ -759,3 +774,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-18q_nap_ma_tai_san** lúc 2026-11-18 21:09:06 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18q_nap_ma_tai_san_20261118_210905`
 
 > **Đã cài gói 2026-11-19a_danh_muc_chon_nhieu** lúc 2026-11-18 21:29:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19a_danh_muc_chon_nhieu_20261118_212908`
+
+> **Đã cài gói 2026-11-19c_tim_kiem_moi_thong_tin** lúc 2026-11-19 07:56:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19c_tim_kiem_moi_thong_tin_20261119_075602`
+
+> **Đã cài gói 2026-11-19b_sua_thanh_cuon** lúc 2026-11-19 07:56:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19b_sua_thanh_cuon_20261119_075617`
