@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-19 (n) – Chép CapNhatTatCa.ps1 mới vào server; tạo 10 tài khoản Kỹ thuật (không có gói – dữ liệu DB)
+- C:\InjectionMES\Scripts\CapNhatTatCa.ps1 = bản mục (m) (hash git khớp GitHub `2420d17` → CAP_NHAT coi là "đã đúng bản mới"; bản cũ lưu ở scratchpad phiên Claude). Từ giờ chạy CAP_NHAT.bat không xóa MatKhau.txt.
+- Anh Sơn gửi danh sách 13 nhân viên kỹ thuật, mật khẩu mặc định do anh đặt (không ghi ở đây). Đã có sẵn `tuynh.inj`, `dai.inj`, `trung.inj` (giữ nguyên, không đặt lại mật khẩu). Tạo mới 10 tài khoản vai trò **Engineer**, `MustChangePassword = 1` (bắt đổi mật khẩu lần đầu), băm PBKDF2 giống `Passwords.Create` (salt 16 byte, 100 000 vòng, 32 byte), 1 giao dịch, ghi AuditLog "Tạo người dùng" (Computer = "INJ-MES-SERVER (Claude)"):
+  `phuongnv.inj` Nguyễn Văn Phương · `khanh.inj` Đào Đức Khánh · `tien.inj` Nguyễn Viết Tiến · `hieu.inj` Nguyễn Đức Hiếu · `thanh.inj` Trần Đức Thành · `dat.inj` Lê Bá Đạt · `phuongnt.inj` Nguyễn Thế Phương · `quang.inj` Trương Tuấn Quang · `duong.inj` Dương Văn Đương · `huong.inj` Mùng Văn Hưởng.
+- **Kiểm tra**: `POST /api/login` (web thật :8080) `huong.inj` + mật khẩu mặc định → 200, `mustChange: true`; `phuongnt.inj` + mật khẩu sai → 401. (Lần thử để lại LastLogin của huong.inj và 1 dòng "Đăng nhập thất bại" của phuongnt.inj.)
+- **Quay lại**: Quản trị → Người dùng: khóa / xóa tài khoản.
+
 ## 2026-11-19 (m) – MatKhau.txt ra khỏi git: CAP_NHAT không bao giờ xóa / ghi đè MatKhau.txt; file mẫu; bộ cài máy mới (không có gói – chỉ script)
 **Lý do**: đánh giá dự án 19/11: `MatKhau.txt` (3 mật khẩu) nằm trong git. Nếu gỡ nó khỏi git ngay thì `CapNhatTatCa.ps1` bản cũ sẽ **xóa file trên server** (file bị gỡ trong bản mới → `Remove-Item`) → dịch vụ hỏng khi khởi động lại. Anh Sơn chốt làm đợt 1 trước.
 - `Scripts\CapNhatTatCa.ps1`: thêm `$KeepLocal = @('MatKhau.txt')`. File trong danh sách đã có trên server thì: không tính là xung đột khi server sửa khác GitHub, không ghi đè khi GitHub đổi, không xóa khi GitHub gỡ khỏi git (ghi "Giữ nguyên file riêng của server: …" vào kết quả).
