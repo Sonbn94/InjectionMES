@@ -1,0 +1,17 @@
+﻿2026-11-19 (f) – Ô nhập số chỉ nhận số + bàn phím số trên điện thoại; rà và tối giản thao tác nhập liệu
+Lý do: anh Sơn: "sửa các vị trí nhập đặc biệt như số shot chỉ cho nhập số, bàn phím chỉ hiện bàn phím số trên điện thoại";
+  "kiểm tra các logic, thao tác nhập liệu làm sao cho tối giản nhất có thể".
+1) Ô nhập số (app.js – bộ nhập numInput dùng chung):
+  * Số đếm shot (Thay khuôn: khuôn tháo ra / lắp vào; Shot khuôn: Đọc kiểm tra, Ghi bảo dưỡng): chỉ nhận chữ số, tự chia nhóm 1.234.567,
+    điện thoại hiện bàn phím số. LỖI CŨ: ô "Số đếm shot" trong hộp Đọc kiểm tra / Ghi bảo dưỡng là ô chữ (bàn phím chữ) – đã sửa.
+  * Mọi ô số trong Danh mục (thêm / sửa / sửa nhiều dòng: số cavity, chu kỳ chuẩn, chu kỳ bảo dưỡng, chu kỳ đọc, thứ tự…),
+    Số lỗi, "Dừng từ (phút)": chỉ nhận số; ô thập phân nhận cả dấu , và . (30,5 = 30.5).
+  * Chạm vào ô số đang có giá trị = chọn hết, gõ đè luôn (không phải xóa từng chữ).
+2) Tối giản thao tác:
+  * Chụp bộ đếm xong → con trỏ tự nhảy vào ô số đếm (nhìn ảnh vùng số mà gõ).
+  * Thay khuôn: quét QR máy xong tự mở camera quét tiếp tem khuôn (Hủy = chọn khuôn bằng tay).
+  * Thay khuôn: "Từ lúc" tự lấy giờ lúc bấm Ghi (trước đây lấy giờ mở trang – để trang mở lâu sẽ ghi giờ cũ); sửa tay thì giữ giờ đã sửa.
+  * Thay khuôn: LỖI CŨ – mở trang đã chọn sẵn khuôn đầu danh sách (dễ bấm ghi nhầm khuôn) → nay để "– chọn khuôn –".
+  * Sản phẩm lỗi: tự chọn ca + ngày ca theo giờ hiện tại (ca đêm sau 0 h tính ngày hôm trước), nhớ máy nhập lần trước, Enter = Lưu,
+    lưu xong con trỏ về ô số lỗi để nhập dòng tiếp.
+3) MesWeb.exe: danh mục ca gửi kèm giờ bắt đầu / kết thúc (để tự chọn ca). Không đổi Database.

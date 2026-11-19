@@ -22,6 +22,31 @@ function h(tag, attrs, kids) {
   });
   return e;
 }
+/** Ô nhập số (19/11/2026): chỉ nhận chữ số, điện thoại hiện bàn phím số.
+    kind 'count' = số đếm shot (tự chia nhóm 1.234.567, gửi đi chỉ chữ số) · 'int' = số nguyên · 'num' = số thập phân (1 dấu , hoặc .). */
+function cleanNum(s, kind) {
+  s = String(s === null || s === undefined ? '' : s);
+  if (kind !== 'num') { var d = s.replace(/[^\d]/g, ''); return kind === 'count' && d ? Number(d).toLocaleString('vi-VN') : d; }
+  s = s.replace(/,/g, '.').replace(/[^\d.]/g, ''); var p = s.indexOf('.');
+  return p < 0 ? s : s.slice(0, p + 1) + s.slice(p + 1).replace(/\./g, '');
+}
+var NUMK = { count: 1, 'int': 1, num: 1 };
+function numVal(s, kind) { return kind === 'num' ? cleanNum(s, 'num') : String(s || '').replace(/[^\d]/g, ''); }
+function numInput(kind, attrs) {
+  var a = { type: 'text', inputmode: kind === 'num' ? 'decimal' : 'numeric', pattern: kind === 'num' ? null : '[0-9]*', autocomplete: 'off', enterkeyhint: 'done' };
+  Object.keys(attrs || {}).forEach(function (k) { a[k] = attrs[k]; });
+  if (a.value !== undefined && a.value !== null) a.value = cleanNum(a.value, kind);
+  var e = h('input', a);
+  e.addEventListener('input', function () {
+    var pos = e.selectionStart === null ? e.value.length : e.selectionStart, keep = e.value.slice(0, pos).replace(/[^\d.,]/g, '').length, v = cleanNum(e.value, kind);
+    if (v === e.value) return;
+    e.value = v;
+    for (var i = 0, n = 0; i < v.length && n < keep; i++) if (/[\d]/.test(v[i]) || (kind === 'num' && v[i] === '.')) n++;
+    try { e.setSelectionRange(i, i); } catch (x) { }
+  });
+  e.addEventListener('focus', function () { if (e.value) setTimeout(function () { try { e.select(); } catch (x) { } }, 0); });   // chạm vào = chọn hết, gõ đè luôn
+  return e;
+}
 function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); return e; }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 
@@ -55,6 +80,20 @@ function fmtDT(s) { return s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.sl
 function fmtD(s) { return s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : ''; }
 function localInput(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 function dateInput(d) { return localInput(d).slice(0, 10); }
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+/** Ca đang chạy theo giờ máy (lookups shifts có s/e 'HH:mm'); ca qua nửa đêm, sau 0 h → ngày ca = hôm trước. */
+function curShift(shifts, now) {
+  now = now || new Date();
+  var m = now.getHours() * 60 + now.getMinutes(), r = null;
+  function mi(s) { var p = String(s || '').split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+  (shifts || []).forEach(function (x) {
+    if (r || !x.s || !x.e) return;
+    var a = mi(x.s), b = mi(x.e);
+    if (a < b ? m >= a && m < b : m >= a || m < b) { var d = new Date(now); if (a >= b && m < b) d.setDate(d.getDate() - 1); r = { id: x.id, date: d }; }
+  });
+  return r;
+}
 function hoursAgo(n) { return new Date(Date.now() - n * 3600e3); }
 // mốc thời gian của biểu đồ (ms theo giờ xưởng) -> chuỗi
 function msFmt(ms, f) {
@@ -212,8 +251,9 @@ function dialog(title, fields, onOk, opts) {
     if (f.type === 'select') inp = sel(f.options, f.value);
     else if (f.type === 'bool') inp = h('input', { type: 'checkbox', checked: !!f.value });
     else if (f.type === 'json') inp = h('textarea', { spellcheck: 'false', value: f.value || '' });
-    else inp = h('input', { type: f.type === 'int' || f.type === 'num' ? 'number' : (f.type || 'text'), value: f.value === null || f.value === undefined ? '' : f.value,
-      step: f.type === 'num' ? 'any' : null, disabled: f.readonly, autocomplete: f.type === 'password' ? 'new-password' : 'off' });
+    else if (NUMK[f.type]) inp = numInput(f.type, { value: f.value, disabled: f.readonly, placeholder: f.placeholder });
+    else inp = h('input', { type: f.type || 'text', value: f.value === null || f.value === undefined ? '' : f.value,
+      disabled: f.readonly, autocomplete: f.type === 'password' ? 'new-password' : 'off', placeholder: f.placeholder });
     inputs[f.name] = inp;
     if (f.type === 'json') { body.appendChild(h('div', { class: 'note', text: f.label })); body.appendChild(h('div', { class: 'row' }, inp)); }
     else body.appendChild(h('div', { class: 'row' }, [h('label', { text: f.label }), inp]));
@@ -224,7 +264,7 @@ function dialog(title, fields, onOk, opts) {
   var ok = btn(opts.okText || 'Lưu', submit, 'primary');
   function submit() {
     var v = {};
-    fields.forEach(function (f) { var i = inputs[f.name]; v[f.name] = f.type === 'bool' ? i.checked : i.value; });
+    fields.forEach(function (f) { var i = inputs[f.name]; v[f.name] = f.type === 'bool' ? i.checked : NUMK[f.type] ? numVal(i.value, f.type) : i.value; });
     err.textContent = ''; ok.disabled = true;
     Promise.resolve().then(function () { return onOk(v); }).then(function (keep) { if (!keep) close(); }, function (e) { err.textContent = e.message; })
       .then(function () { ok.disabled = false; });
@@ -1265,7 +1305,7 @@ function pageOee(page) {
 
 function pageDowntime(page) {
   var L = state.lookups, machine = sel(L.machines, null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(24)) }),
-    minM = h('input', { type: 'number', value: 3, min: 0, style: 'width:70px' }), only = h('input', { type: 'checkbox', checked: true }),
+    minM = numInput('int', { value: 3, style: 'width:70px' }), only = h('input', { type: 'checkbox', checked: true }),
     reason = sel(L.reasons), note = h('input', { type: 'text', placeholder: 'Ghi chú (không bắt buộc)', style: 'width:240px' }), g = null;
   var cols = [{ key: 'Machine', label: 'Máy' }, { key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT }, { key: 'EndTime', label: 'Kết thúc', fmt: fmtDT }, { key: 'Minutes', label: 'Số phút', num: true },
     { key: 'Status', label: 'Trạng thái', fmt: function (v) { return h('span', { class: 'badge', style: 'background:' + STATUS[v].color, text: STATUS[v].name }); }, csv: function (v) { return STATUS[v].name; } },
@@ -1283,7 +1323,7 @@ function pageDowntime(page) {
 
 function pageMolds(page) {
   var L = state.lookups, machine = sel(L.machines), act = sel([{ id: 'mount', name: 'Lắp khuôn (thay khuôn)' }, { id: 'unmount', name: 'Tháo khuôn (không lắp khuôn mới)' }]),
-    mold = sel(L.molds), t = h('input', { type: 'datetime-local', value: localInput(new Date()) }), note = h('input', { type: 'text', placeholder: 'Ghi chú' });
+    mold = sel([]), t = h('input', { type: 'datetime-local', value: localInput(new Date()) }), note = h('input', { type: 'text', placeholder: 'Ghi chú' });   // không chọn sẵn khuôn nào (tránh ghi nhầm khuôn đầu danh sách)
   var cur = h('div', { class: 'hint', style: 'width:100%' }), mounted = [];
   // tìm khuôn nhanh: gõ vài chữ (không cần dấu, nhiều từ = phải có đủ các từ) → danh sách chỉ còn khuôn khớp, tự chọn khuôn đầu tiên
   var moldQ = h('input', { type: 'search', placeholder: MOLD_Q, style: 'width:260px' }), moldN = h('span', { class: 'hint' });
@@ -1303,7 +1343,10 @@ function pageMolds(page) {
   }
   var machineQr = qrIcon('▦ QR máy', function () {
     scanQr('machine', 'Quét tem QR trên máy đúc').then(function (r) {
-      if (r.kind === 'machine') pickMachine(r.id, r.name);
+      if (r.kind === 'machine') {
+        pickMachine(r.id, r.name);
+        if (act.value === 'mount' && !mold.value) setTimeout(function () { moldQr.click(); }, 400);   // quét máy xong mở luôn camera quét tem khuôn (Hủy = chọn khuôn bằng tay)
+      }
       else if (r.kind === 'mold') toast('Đây là QR khuôn ' + r.name + ' – quét tem QR trên máy đúc (hoặc bấm "QR khuôn").', true);
       else toast('QR "' + r.text + '" không khớp mã máy nào (Danh mục → Máy). Chọn máy trong danh sách.', true);
     }).catch(function (e) { if (e) fail(e); });
@@ -1340,6 +1383,7 @@ function pageMolds(page) {
   var saveBtn = btn('Ghi nhận', function () {
     if (!machine.value) { toast('Chọn máy.', true); return; }
     var un = act.value === 'unmount';
+    nowT();
     if (!un && !mold.value) { toast('Chọn khuôn (gõ vào ô Tìm khuôn rồi chọn trong danh sách; khuôn mới khai báo ở Danh mục).', true); return; }
     var mc = machine.options[machine.selectedIndex].text;
     var o = exp && exp.old, n = exp && exp['new'], same = o && n && o.moldId === n.moldId;
@@ -1365,12 +1409,13 @@ function pageMolds(page) {
       saveBtn.disabled = true;
       return api('POST', '/api/moldchanges', body).then(function (r) {
         toast((un ? 'Đã ghi tháo khuôn.' : 'Đã ghi nhận lắp khuôn.') + (r && r.pending ? ' Số đếm lệch – chờ trưởng ca xác nhận (trang Shot khuôn).' : ''));
-        note.value = ''; oldBox.clear(); newBox.clear(); qrPicked = null; refresh(); reload(); loadExpect();
+        note.value = ''; oldBox.clear(); newBox.clear(); qrPicked = null; tTouched = false; refresh(); reload(); loadExpect();
       });
     }).catch(function (e) { if (e) fail(e); }).then(function () { saveBtn.disabled = false; });
   }, 'primary');
   function showState() {
     var un = act.value === 'unmount';
+    nowT();
     moldLab.forEach(function (e) { e.style.display = un ? 'none' : ''; });
     saveBtn.textContent = un ? 'Ghi tháo khuôn' : 'Ghi lắp khuôn';
     fillMolds();                                                    // đánh dấu khuôn đang lắp ở máy nào
@@ -1380,6 +1425,10 @@ function pageMolds(page) {
   }
   function refresh() { api('GET', '/api/molds/mounted').then(function (r) { mounted = r; showState(); }, fail); }
   machine.addEventListener('change', showState); act.addEventListener('change', showState);
+  // "Từ lúc" mặc định = lúc bấm Ghi (không phải lúc mở trang – để trang mở lâu không bị ghi giờ cũ); sửa tay thì giữ giờ đã sửa
+  var tTouched = false;
+  t.addEventListener('input', function () { tTouched = true; });
+  function nowT() { if (!tTouched) t.value = localInput(new Date()); }
   if (canEdit('molds')) page.appendChild(h('div', { class: 'bar' }, [].concat(field('Máy', machine), [machineQr], field('Thao tác', act), moldLab, field('Từ lúc', t), [note, saveBtn, cur])));
 
   // ---- số đếm shot trên khuôn + ảnh bộ đếm (18/11/2026): khuôn tháo ra (bắt buộc) và khuôn lắp vào (khuyến khích)
@@ -1855,10 +1904,9 @@ function qrVerifier() {
 
 /** Khung nhập số đếm khuôn: tên khuôn, số dự kiến, ô số, chụp ảnh, "bộ đếm đã thay / về 0", quét QR xác nhận khuôn. */
 function counterBox(title, required) {
-  var head = h('b'), info = h('div', { class: 'hint' }), val = h('input', { type: 'text', inputmode: 'numeric', placeholder: 'Số đếm shot trên khuôn', style: 'width:170px' });
-  var asset = null, rs = h('input', { type: 'checkbox' }), pick = photoPicker(null, function () { return asset; }), req = h('span', { class: 'req' }), qv = qrVerifier();
+  var head = h('b'), info = h('div', { class: 'hint' }), val = numInput('count', { placeholder: 'Số đếm shot trên khuôn', style: 'width:170px' });
+  var asset = null, rs = h('input', { type: 'checkbox' }), pick = photoPicker(function () { if (val.style.display !== 'none' && !val.value) setTimeout(function () { val.focus(); }, 300); }, function () { return asset; }), req = h('span', { class: 'req' }), qv = qrVerifier();
   var rsLab = h('label', { class: 'hint' }, [rs, ' Bộ đếm đã thay / về 0']);
-  val.addEventListener('input', function () { var d = val.value.replace(/[^\d]/g, ''); val.value = d ? Number(d).toLocaleString('vi-VN') : ''; });
   var el = h('div', { class: 'cbox', style: 'display:none' }, [h('div', null, [title + ': ', head, req]), info,
     h('div', { class: 'crow' }, [val, pick.el, rsLab]), pick.anaEl, h('div', { class: 'crow' }, qv.el)]);
   var o = {
@@ -1979,8 +2027,8 @@ function pageMoldShot(page) {
       }, fail);
     }
     function addReading(kind) {
-      var pick = photoPicker(null, function () { return m.AssetCode; }), qv = qrVerifier(), d = dialog((kind === 'Maint' ? 'Ghi bảo dưỡng – ' : 'Đọc kiểm tra bộ đếm – ') + moldLabel(m), [
-        { name: 'value', label: 'Số đếm shot', value: '' }, { name: 'readAt', label: 'Lúc', type: 'datetime-local', value: localInput(new Date()) },
+      var pick = photoPicker(function () { if (d && !m.NoCounter && !d.inputs.value.value) setTimeout(function () { d.inputs.value.focus(); }, 300); }, function () { return m.AssetCode; }), qv = qrVerifier(), d = dialog((kind === 'Maint' ? 'Ghi bảo dưỡng – ' : 'Đọc kiểm tra bộ đếm – ') + moldLabel(m), [
+        { name: 'value', label: 'Số đếm shot', type: 'count', value: '' }, { name: 'readAt', label: 'Lúc', type: 'datetime-local', value: localInput(new Date()) },
         { name: 'reset', label: 'Bộ đếm đã thay / về 0', type: 'bool' }, { name: 'note', label: 'Ghi chú', value: '' }],
         function (v) {
           if (!m.NoCounter && !pick.get()) throw new Error('Chụp ảnh bộ đếm.');
@@ -2030,18 +2078,24 @@ function pageMoldShot(page) {
 
 function pageRejects(page) {
   var L = state.lookups, d = h('input', { type: 'date', value: dateInput(new Date()) }), shift = sel(L.shifts), machine = sel(L.machines),
-    qty = h('input', { type: 'number', min: 1, style: 'width:90px' }), type = h('input', { type: 'text', list: 'defects', placeholder: 'Loại lỗi', style: 'width:150px' }), note = h('input', { type: 'text', placeholder: 'Ghi chú' });
+    qty = numInput('int', { style: 'width:90px' }), type = h('input', { type: 'text', list: 'defects', placeholder: 'Loại lỗi', style: 'width:150px' }), note = h('input', { type: 'text', placeholder: 'Ghi chú' });
   var dl = h('datalist', { id: 'defects' }, ['Thiếu liệu', 'Bavia', 'Co ngót / lõm', 'Cong vênh', 'Bọt khí', 'Cháy / đen', 'Vệt dòng chảy', 'Trầy xước', 'Khác'].map(function (x) { return h('option', { value: x }); }));
   var cols = [{ key: 'ShiftDate', label: 'Ngày', fmt: fmtD }, { key: 'Shift', label: 'Ca' }, { key: 'Machine', label: 'Máy' }, { key: 'Qty', label: 'Số lượng lỗi', num: true }, { key: 'DefectType', label: 'Loại lỗi' },
     { key: 'Note', label: 'Ghi chú', wrap: true }, { key: 'EnteredBy', label: 'Người nhập' }, { key: 'EnteredAt', label: 'Lúc nhập', fmt: fmtDT },
     { key: 'Id', label: '', fmt: function (v, r) { return btn('Xóa', function () {
       if (confirmBox('Xóa dòng ' + r.Qty + ' sản phẩm lỗi của ' + r.Machine + '?')) api('DELETE', '/api/rejects/' + v).then(reload, fail); }, 'danger'); }, csv: function () { return ''; } }];
-  if (!canEdit('rejects')) cols = cols.filter(function (c) { return c.key !== 'Id'; });
-  else page.appendChild(h('div', { class: 'bar' }, [].concat(field('Ngày', d), field('Ca', shift), field('Máy', machine), field('Số lỗi', qty), [type, dl, note, btn('Lưu', function () {
-    if (!(Number(qty.value) > 0)) { toast('Nhập số lượng lỗi.', true); return; }
+  // tối giản (19/11/2026): tự chọn ca + ngày ca theo giờ hiện tại, nhớ máy nhập lần trước, Enter ở ô số = Lưu
+  var cs = curShift(L.shifts); if (cs) { shift.value = String(cs.id); d.value = dateInput(cs.date); }
+  var lastM = lsGet('mes.rejMachine'); if (lastM) { machine.value = lastM; if (!machine.value && machine.options.length) machine.selectedIndex = 0; }
+  var save = btn('Lưu', function () {
+    if (!(Number(qty.value) > 0)) { toast('Nhập số lượng lỗi.', true); qty.focus(); return; }
+    save.disabled = true;
     api('POST', '/api/rejects', { machineId: machine.value, shiftId: shift.value, shiftDate: d.value, qty: qty.value, defectType: type.value, note: note.value })
-      .then(function () { toast('Đã lưu.'); qty.value = ''; note.value = ''; reload(); }, fail);
-  }, 'primary')])));
+      .then(function () { toast('Đã lưu.'); lsSet('mes.rejMachine', machine.value); qty.value = ''; note.value = ''; qty.focus(); reload(); }, fail).then(function () { save.disabled = false; });
+  }, 'primary');
+  [qty, type, note].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save.click(); } }); });
+  if (!canEdit('rejects')) cols = cols.filter(function (c) { return c.key !== 'Id'; });
+  else page.appendChild(h('div', { class: 'bar' }, [].concat(field('Ngày', d), field('Ca', shift), field('Máy', machine), field('Số lỗi', qty), [type, dl, note, save])));
   var reload = listPage(page, { csvName: 'SanPhamLoi', cols: cols, url: function () { return '/api/rejects'; } });
 }
 
@@ -2459,8 +2513,8 @@ function pageCatalog(page) {
       var i = c.type === 'select' ? sel(c.options.map(function (o) { return { id: o, name: o }; }), same ? first : null)
         : c.type === 'bool' ? h('input', { type: 'checkbox', checked: same && !!first })
         : c.type === 'json' ? h('textarea', { spellcheck: 'false', value: same && first ? first : '' })
-        : h('input', { type: c.type === 'int' || c.type === 'num' ? 'number' : (c.type === 'time' ? 'time' : 'text'), step: c.type === 'num' ? 'any' : null,
-                       value: same && first !== null && first !== undefined ? first : '', placeholder: same ? '' : '(các dòng khác nhau)' });
+        : NUMK[c.type] ? numInput(c.type, { value: same && first !== null && first !== undefined ? first : '', placeholder: same ? '' : '(các dòng khác nhau)' })
+        : h('input', { type: c.type === 'time' ? 'time' : 'text', value: same && first !== null && first !== undefined ? first : '', placeholder: same ? '' : '(các dòng khác nhau)' });
       var u = h('input', { type: 'checkbox', title: 'Đổi cột này cho mọi dòng đã chọn' });
       i.addEventListener('input', function () { u.checked = true; }); i.addEventListener('change', function () { u.checked = true; });
       use[c.name] = u; inp[c.name] = i;
@@ -2471,7 +2525,7 @@ function pageCatalog(page) {
       h('div', { class: 'foot' }, [btn('Hủy', function () { ov.remove(); }), ok])]));
     document.body.appendChild(ov);
     function save() {
-      var ch = {}; cols.forEach(function (c) { if (use[c.name].checked) ch[c.name] = c.type === 'bool' ? inp[c.name].checked : inp[c.name].value; });
+      var ch = {}; cols.forEach(function (c) { if (use[c.name].checked) ch[c.name] = c.type === 'bool' ? inp[c.name].checked : NUMK[c.type] ? numVal(inp[c.name].value, c.type) : inp[c.name].value; });
       if (!Object.keys(ch).length) { err.textContent = 'Chưa tích "Đổi" ở cột nào.'; return; }
       ok.disabled = true; err.textContent = '';
       runEach(rows, function (r) {

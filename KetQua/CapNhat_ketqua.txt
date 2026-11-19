@@ -1,14 +1,29 @@
-﻿CẬP NHẬT – 2026-11-19 08:23:15
-Gói: 2026-11-19d_qr_duoi_01
+﻿CẬP NHẬT – 2026-11-19 09:14:51
+Gói: 2026-11-19e_du_lieu_ocr_tem_qr_may
 Lý do / nội dung:
-   2026-11-19 (d) – Tem QR khuôn = mã tài sản + "01" vẫn nhận đúng khuôn; nút hộp thoại không tràn trên điện thoại
-   Lý do: anh Sơn (ảnh chụp điện thoại, trang Shot khuôn): hàng nút trong hộp thoại bị cắt mất nút đầu ("Đổi mã QR");
-     tem QR trên khuôn có cái đúng mã tài sản, có cái = mã tài sản + "01" (VD tài sản J4321 → QR J432101).
-   - Web\MesWeb.exe (Qr.cs): tìm khuôn theo QR – khớp nguyên mã trước; không thấy thì bỏ "01" ở cuối rồi tìm lại.
-     Áp cho mọi chỗ quét QR khuôn (Thay khuôn, xác nhận khung bộ đếm, Shot khuôn). Không sửa dữ liệu mã tài sản.
-   - Web\wwwroot\app.css: hàng nút cuối hộp thoại tự xuống dòng; trên điện thoại nút chia đều 2 cột, cao 42 px.
+   2026-11-19 (e) – Lưu ảnh bộ đếm làm dữ liệu huấn luyện đọc số (offline); tem QR máy đúc: cột QR trong Excel + In tem QR
+   Lý do: anh Sơn: "lưu ảnh bộ đếm để lấy dữ liệu training model offline"; "thêm cột dữ liệu mã QR của máy đúc trong dữ liệu excel,
+     có thể xuất excel ra và in dán lên máy đúc".
+   1) Dữ liệu huấn luyện đọc số bộ đếm (Database\23_DuLieuOcr.sql + MesWeb.exe + app.js/app.css):
+     * Sau khi chụp bộ đếm (Thay khuôn, Đọc kiểm tra, Ghi bảo dưỡng): web tự tìm tem QR của bộ đếm (bắt đầu "CSC" – ShotLine Mold Sensor,
+       Samsung Digital Shot Counter), cắt + nắn thẳng vùng màn số, hiện ảnh cắt to ngay dưới nút chụp để nhìn số mà nhập; đo lóa / độ nét.
+     * Vùng số bị lóa → nhắc chụp lại (vẫn ghi được). Bộ đếm cơ không có tem QR (PRACTICABLE, PROGRESSIVE…) → nút "✎ Khoanh vùng số":
+       chạm 2 góc dãy số trên ảnh. Nút này cũng dùng khi vùng tự cắt bị lệch.
+     * Server lưu ảnh vùng số cạnh ảnh gốc (đuôi _so.jpg, KHÔNG bị xóa sau 3 năm) + cột mới MoldCounter: CounterSerial, CropFile,
+       Glare, Sharp, Geo (tọa độ). Nhãn = số người nhập. View dbo.vw_OcrDataset.
+     * Xuất bộ dữ liệu: CongCu\XUAT_DU_LIEU_OCR.bat → E:\MES_DuLieuOCR\DuLieuOCR_<ngày giờ>\ (anh\, vungso\, nhan.csv, DOC_TOI.txt). Chỉ đọc.
+     * Không tìm được / lỗi phân tích: KHÔNG chặn việc ghi số – chỉ thiếu ảnh cắt.
+   2) Tem QR máy đúc (app.js, app.css):
+     * Danh mục → Máy → "Xuất ra Excel": thêm cột "Nội dung QR" (= mã máy) và "Tem QR (in dán lên máy)" có ảnh tem (QR + mã máy + tên) trong ô.
+       Nhập lại file này thì 2 cột QR được bỏ qua.
+     * Nút "▦ In tem QR": in tem các máy đã tích (không tích = tất cả), chọn cỡ 4/5/6/8 cm và số tem mỗi máy.
+     * Web quét tem này ở Thay khuôn → "QR máy" để chọn máy (nội dung QR = mã máy, đã có từ gói p).
+     * Bộ tạo QR viết sẵn trong app.js (không cần tải thư viện ngoài), đã kiểm tra đọc ngược bằng jsQR.
+1. Chạy 23_DuLieuOcr.sql ...
+   Changed database context to 'MES'.
+   23_DuLieuOcr: xong.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19d_qr_duoi_01_20261119_082315\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19e_du_lieu_ocr_tem_qr_may_20261119_091451\Web
    + MesWeb.exe
    + wwwroot\app.css
    + wwwroot\app.js
@@ -16,17 +31,26 @@ Lý do / nội dung:
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261119.log:
-     2026-11-19 07:56:19 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
-     2026-11-19 07:56:19 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-19 08:23:15 === MesWeb đã dừng ===
-     2026-11-19 08:24:05 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
      2026-11-19 08:24:05 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-   SoKhuon CoMaTaiSan
-   ------- ----------
-   185 184
+     2026-11-19 09:09:36 Điều kiện đúc: tự lưu A-05 #37 CHANGE (3 thông số đổi)
+     2026-11-19 09:15:28 === MesWeb đã dừng ===
+     2026-11-19 09:15:31 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+     2026-11-19 09:15:31 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+   name
+   ----
+   CounterSerial
+   CropFile
+   Geo
+   Glare
+   Sharp
+   
+   (5 rows affected)
+   SoMau CoAnhVungSo
+   ----- -----------
+   6 0
    
    (1 rows affected)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19d_qr_duoi_01_20261119_082315\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19e_du_lieu_ocr_tem_qr_may_20261119_091451\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

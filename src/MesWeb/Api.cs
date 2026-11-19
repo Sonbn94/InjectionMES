@@ -160,7 +160,7 @@ namespace MesWeb
                 "machines", Sql.Query("SELECT MachineId AS id, Code AS name FROM dbo.Machine ORDER BY SortOrder, Code"),
                 "molds", Sql.Query("SELECT MoldId AS id, Code, Model, Item, MoldNo, ProductName, AssetCode, CASE WHEN Model IS NULL AND Item IS NULL THEN Code ELSE ISNULL(Model, N'') + N' / ' + ISNULL(Item, N'') + ISNULL(N' #' + MoldNo, N'') END + " +
                     "ISNULL(N' – ' + NULLIF(ProductName, N''), N'') + N' (' + CAST(StdCycleSec AS nvarchar(20)) + N' s)' AS name FROM dbo.Mold WHERE Active = 1 ORDER BY Model, Item, MoldNo, Code"),
-                "shifts", Sql.Query("SELECT ShiftId AS id, Name AS name FROM dbo.Shift WHERE Active = 1 ORDER BY StartTime"),
+                "shifts", Sql.Query("SELECT ShiftId AS id, Name AS name, CONVERT(char(5), StartTime, 108) AS s, CONVERT(char(5), EndTime, 108) AS e FROM dbo.Shift WHERE Active = 1 ORDER BY StartTime"),
                 "reasons", Sql.Query("SELECT Code AS id, Name + CASE WHEN IsPlanned = 1 THEN N' (có kế hoạch)' ELSE N'' END AS name FROM dbo.StopReason ORDER BY Category, Name"));
         }
 

@@ -1,4 +1,4 @@
-﻿# LỊCH SỬ CẬP NHẬT – InjectionMES
+# LỊCH SỬ CẬP NHẬT – InjectionMES
 
 Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, nội dung thay đổi/thêm, cách cập nhật, đã kiểm tra gì, cách quay lại.
 
@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-19 (f) – Ô nhập số chỉ nhận số + bàn phím số trên điện thoại; tối giản thao tác nhập liệu (gói `2026-11-19f_o_nhap_so_toi_gian`, chờ cài)
+- `app.js`: bộ nhập `numInput(kind)` (`count` = số đếm shot, chia nhóm 1.234.567 · `int` · `num` nhận , hoặc .): `type=text` + `inputmode` numeric/decimal + `pattern=[0-9]*`, lọc ký tự lạ khi gõ / dán, giữ vị trí con trỏ, chạm vào = chọn hết. `dialog()` hỗ trợ kiểu `count/int/num` và gửi đi chỉ chữ số (`numVal`). Áp cho: ô số đếm Thay khuôn, Đọc kiểm tra / Ghi bảo dưỡng (**lỗi cũ: ô chữ**), mọi ô int/num Danh mục (thêm, sửa, sửa nhiều dòng), Số lỗi, Dừng từ (phút).
+- Tối giản: chụp bộ đếm xong tự focus ô số; quét QR máy xong tự mở quét tem khuôn; "Từ lúc" lấy giờ lúc bấm Ghi nếu chưa sửa tay; **lỗi cũ**: trang Thay khuôn mở ra đã chọn sẵn khuôn đầu danh sách → nay trống; Sản phẩm lỗi tự chọn ca + ngày ca (`curShift`, ca qua nửa đêm → ngày hôm trước), nhớ máy (localStorage `mes.rejMachine`), Enter = Lưu.
+- `Api.cs`: lookups `shifts` thêm `s`/`e` (giờ bắt đầu / kết thúc 'HH:mm').
+- Đã thử trên bản sao `MES_THU` (khung điện thoại 375 px): gõ "ab12x3456" → 123.456; chèn giữa số giữ con trỏ; Danh mục khuôn lưu cavity / chu kỳ "30,5" → 30.50 / bảo dưỡng 60000 đúng; ca 03:00 ngày 19 → Ca đêm ngày 18.
+**Quay lại**: chép `Backup\2026-11-19f_o_nhap_so_toi_gian_…\Web` vào `Web\` (dừng MesWeb trước).
 ## 2026-11-19 (e) – Lưu ảnh bộ đếm làm dữ liệu huấn luyện đọc số; tem QR máy đúc trong Excel + In tem QR (gói `2026-11-19e_du_lieu_ocr_tem_qr_may`, CHỜ anh chạy CAP_NHAT.bat)
 
 **Lý do**: anh Sơn: "lưu ảnh bộ đếm để lấy dữ liệu training model offline"; "thêm cột dữ liệu mã QR của máy đúc trong dữ liệu excel, có thể xuất excel ra và in dán lên máy đúc".
@@ -801,3 +807,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-19b_sua_thanh_cuon** lúc 2026-11-19 07:56:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19b_sua_thanh_cuon_20261119_075617`
 
 > **Đã cài gói 2026-11-19d_qr_duoi_01** lúc 2026-11-19 08:24:09 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19d_qr_duoi_01_20261119_082315`
+
+> **Đã cài gói 2026-11-19e_du_lieu_ocr_tem_qr_may** lúc 2026-11-19 09:15:36 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19e_du_lieu_ocr_tem_qr_may_20261119_091451`
