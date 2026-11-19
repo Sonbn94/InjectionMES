@@ -1,37 +1,26 @@
-﻿CẬP NHẬT – 2026-11-19 11:01:38
-Gói: 2026-11-19f_o_nhap_so_toi_gian
+﻿CẬP NHẬT – 2026-11-19 11:07:42
+Gói: 2026-11-19g_khung_quet_ios
 Lý do / nội dung:
-   2026-11-19 (f) – Ô nhập số chỉ nhận số + bàn phím số trên điện thoại; rà và tối giản thao tác nhập liệu
-   Lý do: anh Sơn: "sửa các vị trí nhập đặc biệt như số shot chỉ cho nhập số, bàn phím chỉ hiện bàn phím số trên điện thoại";
-     "kiểm tra các logic, thao tác nhập liệu làm sao cho tối giản nhất có thể".
-   1) Ô nhập số (app.js – bộ nhập numInput dùng chung):
-     * Số đếm shot (Thay khuôn: khuôn tháo ra / lắp vào; Shot khuôn: Đọc kiểm tra, Ghi bảo dưỡng): chỉ nhận chữ số, tự chia nhóm 1.234.567,
-       điện thoại hiện bàn phím số. LỖI CŨ: ô "Số đếm shot" trong hộp Đọc kiểm tra / Ghi bảo dưỡng là ô chữ (bàn phím chữ) – đã sửa.
-     * Mọi ô số trong Danh mục (thêm / sửa / sửa nhiều dòng: số cavity, chu kỳ chuẩn, chu kỳ bảo dưỡng, chu kỳ đọc, thứ tự…),
-       Số lỗi, "Dừng từ (phút)": chỉ nhận số; ô thập phân nhận cả dấu , và . (30,5 = 30.5).
-     * Chạm vào ô số đang có giá trị = chọn hết, gõ đè luôn (không phải xóa từng chữ).
-   2) Tối giản thao tác:
-     * Chụp bộ đếm xong → con trỏ tự nhảy vào ô số đếm (nhìn ảnh vùng số mà gõ).
-     * Thay khuôn: quét QR máy xong tự mở camera quét tiếp tem khuôn (Hủy = chọn khuôn bằng tay).
-     * Thay khuôn: "Từ lúc" tự lấy giờ lúc bấm Ghi (trước đây lấy giờ mở trang – để trang mở lâu sẽ ghi giờ cũ); sửa tay thì giữ giờ đã sửa.
-     * Thay khuôn: LỖI CŨ – mở trang đã chọn sẵn khuôn đầu danh sách (dễ bấm ghi nhầm khuôn) → nay để "– chọn khuôn –".
-     * Sản phẩm lỗi: tự chọn ca + ngày ca theo giờ hiện tại (ca đêm sau 0 h tính ngày hôm trước), nhớ máy nhập lần trước, Enter = Lưu,
-       lưu xong con trỏ về ô số lỗi để nhập dòng tiếp.
-   3) MesWeb.exe: danh mục ca gửi kèm giờ bắt đầu / kết thúc (để tự chọn ca). Không đổi Database.
+   2026-11-19 (g) – iPhone: không thấy khung quét QR
+   Lý do: anh Sơn: "trên IOS khi vào quét QR k thấy hiển thị vùng cần quét".
+   * app.css: khung ngắm camera vẽ trên lớp riêng (z-index + translate3d) để Safari không vẽ video đè lên khung; bỏ "inset" và
+     "aspect-ratio" (iOS cũ chưa hỗ trợ → màn camera / khung không có kích thước); vùng tối quanh khung dùng 100vmax thay 9999px.
+   * app.js: video thêm webkit-playsinline. Mở trang bằng HTTP (iPhone không cho camera trực tiếp → dùng app camera, KHÔNG có khung):
+     lần đầu mỗi phiên hiện nhắc mở https://<server>:8443 (Menu → Cài app lên điện thoại) để có khung quét tự nhận.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19f_o_nhap_so_toi_gian_20261119_110138\Web
-   + MesWeb.exe
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19g_khung_quet_ios_20261119_110742\Web
+   + wwwroot\app.css
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261119.log:
-     2026-11-19 10:44:02 Điều kiện đúc: tự lưu A-05 #42 CHANGE (2 thông số đổi)
-     2026-11-19 11:00:02 Điều kiện đúc: tự lưu A-05 #43 MOUNT
-     2026-11-19 11:01:38 === MesWeb đã dừng ===
      2026-11-19 11:01:40 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
      2026-11-19 11:01:40 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-19 11:07:42 === MesWeb đã dừng ===
+     2026-11-19 11:07:45 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+     2026-11-19 11:07:45 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19f_o_nhap_so_toi_gian_20261119_110138\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19g_khung_quet_ios_20261119_110742\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

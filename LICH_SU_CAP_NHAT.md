@@ -8,7 +8,10 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (g) – iPhone không thấy khung quét QR (gói `2026-11-19g_khung_quet_ios`, chờ cài)
+## 2026-11-19 (h) – QR máy ở Lý do dừng; tách nhập liệu / lịch sử (gói `2026-11-19h_tach_nhap_lieu_lich_su`, chờ cài)
+- `app.js`: `machineQrBtn(select)` (Lý do dừng, Sản phẩm lỗi; Lý do dừng đổi máy là tự tải); `entryTabs(page, canIn, title)` + `listPage({lazy})`: tab Nhập liệu / Lịch sử ở Thay khuôn và Sản phẩm lỗi, lịch sử chỉ tải khi mở tab. Đã thử trên bản sao (khung 375 px).
+
+## 2026-11-19 (g) – iPhone không thấy khung quét QR (gói `2026-11-19g_khung_quet_ios`, đã cài 19/11 11:07)
 - `app.css`: khung ngắm `z-index:2` + `translate3d` (Safari vẽ video đè khung), bỏ `inset`/`aspect-ratio` (iOS cũ), bóng tối 100vmax. `app.js`: `webkit-playsinline`; trang HTTP → iPhone không có camera trực tiếp (app camera không có khung) → nhắc 1 lần/phiên mở `https://<server>:8443`. Chưa thử trên iPhone thật (Chromium hiển thị khung đúng).
 
 ## 2026-11-19 (f) – Ô nhập số chỉ nhận số + bàn phím số trên điện thoại; tối giản thao tác nhập liệu (gói `2026-11-19f_o_nhap_so_toi_gian`, đã cài 19/11 11:01)
@@ -814,3 +817,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-19e_du_lieu_ocr_tem_qr_may** lúc 2026-11-19 09:15:36 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19e_du_lieu_ocr_tem_qr_may_20261119_091451`
 
 > **Đã cài gói 2026-11-19f_o_nhap_so_toi_gian** lúc 2026-11-19 11:01:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19f_o_nhap_so_toi_gian_20261119_110138`
+
+> **Đã cài gói 2026-11-19g_khung_quet_ios** lúc 2026-11-19 11:07:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19g_khung_quet_ios_20261119_110742`

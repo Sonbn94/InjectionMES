@@ -1,0 +1,7 @@
+﻿2026-11-19 (h) – Quét QR máy ở Lý do dừng; tách màn nhập liệu khỏi lịch sử
+Lý do: anh Sơn: "chỗ tìm kiếm máy để nhập lý do dừng cho phép quét QR để tìm máy"; "các mục nhập liệu như thay khuôn, nhập liệu chỉ cho
+  hiển thị các mục để nhập liệu, muốn tra lịch sử thì đưa ra chỗ khác để việc nhập liệu dễ dàng hơn".
+* Lý do dừng: nút "▦ QR máy" cạnh ô Máy – quét tem trên máy đúc là chọn máy; chọn / quét máy là tự tải danh sách (không cần bấm Tải).
+* Thay khuôn: 2 tab "✎ Nhập liệu" (chỉ ô nhập + số đếm khuôn) và "☰ Lịch sử thay khuôn" (bộ lọc + bảng, chỉ tải khi mở tab).
+* Sản phẩm lỗi: tương tự 2 tab "✎ Nhập liệu" / "☰ Lịch sử nhập lỗi"; thêm nút "▦ QR máy".
+* Người chỉ có quyền xem: không có tab, chỉ thấy lịch sử như trước. Chỉ đổi app.js.
