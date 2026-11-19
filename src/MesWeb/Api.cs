@@ -339,7 +339,7 @@ namespace MesWeb
         // Lần dừng = chuỗi Dừng/Lỗi (xen mất kết nối, xen chạy lại NGẮN < RunSec) của 1 máy. Chỉ hỏi lý do khi tổng thời gian dừng >= MinMinutes.
         // Gán lý do cho lần dừng = gán cho mọi StatusEvent Dừng/Lỗi trong đó (Ids) → OEE / Grafana / vw_StatusInterval giữ nguyên cách tính.
         const int DtMinDefault = 5, DtRunDefault = 120;
-        static void DtCfg(out int minMinutes, out int runSec)
+        internal static void DtCfg(out int minMinutes, out int runSec)
         {
             minMinutes = DtMinDefault; runSec = DtRunDefault;
             try
@@ -354,7 +354,7 @@ namespace MesWeb
         }
 
         // @f từ lúc, @m máy (NULL = mọi máy), @run giây chạy liên tục để tách 2 lần dừng. Lấy thêm 12 giờ trước @f để lần dừng vắt qua mốc được gộp đủ.
-        const string DtGroupSql =
+        internal const string DtGroupSql =
             "WITH e AS (SELECT e.Id, e.MachineId, e.StartTime, e.Status, e.AlarmText, e.ReasonCode, e.Note, " +
             "  ISNULL(LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id), SYSDATETIME()) AS EndTime " +
             "  FROM dbo.StatusEvent e WHERE e.StartTime >= DATEADD(hour, -12, @f) AND (@m IS NULL OR e.MachineId = @m)), " +

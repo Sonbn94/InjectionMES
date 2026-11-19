@@ -1,4 +1,37 @@
-# Thông báo đẩy trên app MES – phương án (19/11/2026, CHỜ DUYỆT)
+# Thông báo đẩy trên app MES (19/11/2026)
+
+> **Trạng thái:** ĐỢT 1 ĐÃ LÀM – gói `2026-11-19r_thong_bao_day`.
+> - **Công tắc gửi push để TẮT**: anh Sơn bật và thử thực tế ngày 20/11. Xem mục 0 bên dưới.
+> - Khi TẮT, thông báo vẫn được tạo và hiện ở chuông 🔔 trong app, chỉ không gửi tới điện thoại.
+
+## 0. Ngày mai bật và thử (Android + iPhone)
+
+1. **Quản trị → Thông báo → Cài đặt.**
+   - Ô **Liên hệ**: điền email thật của công ty, dạng `mailto:it@…` hoặc trang web `https://…`. iPhone (Apple) từ chối tên miền ảo; đã thử: `.invalid` bị từ chối.
+   - Xem lại từng loại (bấm dòng để sửa): người nhận, ngưỡng, mẫu tin.
+   - **Chưa** tick "Gửi thông báo đẩy" vội.
+2. **Trên mỗi điện thoại thử:**
+   - Mở app MES bằng `https://<server>:8443`, đã cài chứng chỉ như khi dùng camera.
+   - **iPhone:** Safari → Chia sẻ → **Thêm vào MH chính**, mở app từ biểu tượng đó (iOS ≥ 16.4).
+   - Menu → **🔔 Thông báo trên máy này** → **Bật thông báo trên máy này** → cho phép → **Gửi thử cho tôi**.
+   - "Gửi thử" chạy cả khi công tắc chính đang tắt.
+   - Nhận được tin "Thử thông báo MES" là đường gửi đã thông.
+3. Thử đủ Android (Chrome) và iPhone xong thì tick **Gửi thông báo đẩy tới điện thoại** → **Lưu**.
+4. **Theo dõi** ở tab **Nhật ký gửi**: số máy nhận, số lỗi, ghi chú. Tab **Thiết bị đã bật**: ai đã bật, lỗi gần nhất của từng máy.
+
+**Lưu ý dữ liệu thật (19/11):**
+- Xưởng **chưa có tài khoản Tổ trưởng**; 14 tài khoản là Kỹ thuật. Vì vậy "Máy dừng lâu" mặc định gửi cả Tổ trưởng **và Kỹ thuật**.
+- Nên thu hẹp lại (chọn từng người) để không làm phiền cả 14 người.
+- **A-06** đang mất kết nối từ 18/11 → Quản trị sẽ thấy thông báo "A-06 mất kết nối" ở chuông ngay khi cài.
+
+**Đã kiểm tra (19/11, bản sao DB):**
+- Mã hóa khớp bộ số mẫu RFC 8291 (`MesWeb.exe /pushtest`).
+- Gửi tới máy chủ đẩy thật bằng đăng ký giả:
+  - **Google**: 410, nghĩa là đã qua bước xác thực VAPID, chỉ báo thiết bị không tồn tại.
+  - **Apple**: với Liên hệ thật thì 400 BadDeviceToken, nghĩa là chữ ký đúng; với tên miền ảo thì 403 BadJwtToken.
+  - **Mozilla**: 404.
+  - Thiết bị báo hết hạn (404 / 410) được tự xóa.
+- **Chưa thử trên điện thoại thật**: trình duyệt dùng để thử chặn quyền thông báo.
 
 Anh Sơn chốt 19/11: không dùng KakaoTalk / Telegram / Zalo. Gửi **thông báo đẩy ngay trên app MES** (app đã cài trên điện thoại từ `https://<server>:8443`). Có **trang cài đặt** để Quản trị chỉnh: loại thông báo nào bật, nội dung tin, khi nào gửi, gửi cho ai.
 
@@ -62,8 +95,13 @@ Thời gian, loại, nội dung, người nhận, gửi được / lỗi (điệ
   - **iPhone:** iOS **16.4 trở lên** và app phải được **"Thêm vào màn hình chính"**; Safari thường không nhận.
   - Chế độ tiết kiệm pin của một số máy Android có thể làm tin đến trễ.
 - **MesWeb**:
-  - Luồng nền kiểm tra sự kiện mỗi 30 giây, đọc dữ liệu có sẵn (`MachineLive`, `StatusEvent`, `MoldCounter`, `OeeShift`).
-  - Mã hóa tin theo chuẩn (RFC 8291). .NET Framework 4.7 thiếu sẵn phần này, nên cần thêm thư viện mã nguồn mở **BouncyCastle** (1 file DLL, đi kèm gói cập nhật) hoặc tự viết.
+  - Luồng nền kiểm tra sự kiện mỗi 30 giây (`Notify.cs`), đọc dữ liệu có sẵn (`MachineLive`, `StatusEvent`, `vw_MoldShotStatus`).
+  - **Máy dừng lâu** dùng đúng cách gộp lần dừng của trang Lý do dừng.
+  - Mã hóa tin theo chuẩn (`WebPush.cs`, **không thêm thư viện**):
+    - khóa chung ECDH lấy qua `DeriveKeyFromHmac` (đúng HKDF-Extract);
+    - AES-128-GCM tự ghép từ AES-ECB + GHASH;
+    - VAPID ký ES256 bằng `ECDsa`.
+  - Khóa VAPID tự tạo lần đầu, lưu `WebSetting` 'NotifyVapid'. **Đừng xóa**: đổi khóa thì mọi máy phải bật lại.
 - **DB** (gói SQL mới):
   - `PushSubscription`: người dùng – thiết bị – khóa.
   - `NotifyRule`: cài đặt từng loại.

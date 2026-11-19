@@ -60,9 +60,11 @@ namespace MesWeb
             var server = new WebServer(prefix, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wwwroot"));
             Api.Register(server);
             MoldConditionApi.Register(server);          // điều kiện đúc theo khuôn + máy (18/11/2026)
+            NotifyApi.Register(server);                 // thông báo đẩy + chuông (19/11/2026)
             server.Start();
             MoldConditionApi.StartAuto();               // tự chụp điều kiện đúc mỗi 60 giây
             MoldShotApi.StartCleanup();                 // xóa ảnh bộ đếm khuôn quá hạn lưu (mỗi ngày)
+            NotifyApi.Start();                          // dò sự cố gửi thông báo mỗi 30 giây
             Log("=== MesWeb đang chạy tại " + prefix + " ===");
             try { string cs = Sql.ConnectionString; Log("Cấu hình: " + Sql.PasswordNote); }
             catch (Exception ex) { Log("Lỗi cấu hình kết nối SQL: " + ex.Message); }
@@ -75,6 +77,8 @@ namespace MesWeb
         static int Main(string[] args)
         {
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Log("Lỗi không xử lý: " + e.ExceptionObject);
+            if (args.Any(a => a.Equals("/pushtest", StringComparison.OrdinalIgnoreCase)))   // tự kiểm mã hóa Web Push (19/11/2026)
+            { Console.OutputEncoding = Encoding.UTF8; return WebPush.SelfTest(Console.WriteLine) ? 0 : 1; }
             bool console = Environment.UserInteractive || args.Any(a => a.Equals("/console", StringComparison.OrdinalIgnoreCase));
             if (!console)
             {

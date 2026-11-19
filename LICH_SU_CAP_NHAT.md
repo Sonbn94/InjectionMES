@@ -8,7 +8,17 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (q) – Lý do dừng: gộp lần dừng, chỉ hỏi lần dừng dài, gợi ý, số đỏ (gói `2026-11-19q_ly_do_dung_gop`, chờ cài)
+## 2026-11-19 (r) – Thông báo đẩy trên app MES, đợt 1 (gói `2026-11-19r_thong_bao_day`, công tắc push TẮT)
+**Lý do**: anh Sơn chốt dùng thông báo trên app MES (không KakaoTalk); Quản trị chỉnh loại / nội dung / khi nào / gửi cho ai; "làm luôn nhưng chưa bật push, mai anh bật và test thực tế"; xưởng dùng cả Android và iPhone.
+- `Database\24_ThongBao.sql` (mới, thêm vào `THU_TU_CAI_DAT.txt`): `PushSubscription`, `Notification`, `NotificationUser` + quyền mes_app.
+- `WebPush.cs` (mới): VAPID ES256 (`ECDsa`), mã hóa aes128gcm RFC 8291 (ECDH qua `DeriveKeyFromHmac` = HKDF-Extract, AES-GCM tự ghép AES-ECB + GHASH), gửi `HttpWebRequest` TLS 1.2; `MesWeb.exe /pushtest` = kiểm bộ số RFC 8291 phụ lục A + JWT.
+- `Notify.cs` (mới): 6 loại (STOP_LONG dùng `Api.DtGroupSql` gộp lần dừng; ALARM / OFFLINE theo `MachineLive`; MOLD_DUE / MOLD_OVER theo `vw_MoldShotStatus`; SYSTEM: Collector ngừng ghi, ổ đĩa < 10%); `Timer` 30 giây; 1 sự cố = 1 dòng (EventKey), nhắc lại theo `repeatMin/repeatMax`, tự `ResolvedAt`; giờ yên lặng; xóa thông báo > 90 ngày. API `/api/notify/me|read|subscribe|unsubscribe|test` (mọi người), `/settings|log|subs` (Quản trị). Cài đặt `WebSetting` 'Notify', khóa 'NotifyVapid'.
+- `app.js`: chuông 🔔 (`refreshBell` 60 giây), `bellDialog`, `noticeDialog` (bật / tắt / gửi thử, hướng dẫn iPhone), `syncPushSub` (mở app gửi lại đăng ký, `silent` không ghi nhật ký), trang `pageNotify` (3 tab, hộp thoại sửa loại: vai trò, từng người, máy, nhắc lại, khẩn, giờ yên lặng, mẫu tin + chèn biến + xem trước). `sw.js`: `push` / `notificationclick` (cache v2). `app.css`: `.bellbtn`, `.noti`, `.chks`, `.notipv`…
+- `Api.cs`: `DtCfg`, `DtGroupSql` → internal (dùng chung). `CongCu\KiemTraGiaoDien.js`: thêm trang notify.
+- **Kiểm tra**: `/pushtest` ĐÚNG; MES_THU + web 8099: thông báo dừng lâu / lỗi / mất kết nối / khuôn (ngưỡng 10%) / Collector ngừng ghi đúng; tắt loại → ResolvedAt; Liên hệ sai bị chặn 400; gửi thật tới Google (410), Apple (400 BadDeviceToken khi Liên hệ thật, 403 BadJwtToken với `.invalid`), Mozilla (404) bằng đăng ký giả → chữ ký được chấp nhận, đăng ký hết hạn tự xóa; chuông / hộp thoại / trang Thông báo + `__runAudit` 5 cỡ: 0 lỗi. Chưa thử điện thoại thật (trình duyệt thử chặn quyền thông báo).
+- **Quay lại**: chép `Web` trong `Backup\` của lần cài; bảng mới để lại không ảnh hưởng.
+
+## 2026-11-19 (q) – Lý do dừng: gộp lần dừng, chỉ hỏi lần dừng dài, gợi ý, số đỏ (gói `2026-11-19q_ly_do_dung_gop`, đã cài 19/11 23:06)
 **Lý do**: 7 ngày chỉ 17 / ~1 400 lần dừng/lỗi có lý do (≈1%). Anh Sơn: "tiến hành luôn, tự triển khai thêm logic hợp lý, giải thích vào md" → `PHUONG_AN_LY_DO_DUNG.md`.
 - `Api.cs`: `DtGroupSql` (CTE: LEAD lấy EndTime trên `StatusEvent` từ @f−12h, đánh số nhóm bằng SUM các đoạn Chạy ≥ runSec, gộp Dừng/Lỗi, `STRING_AGG` Ids); `GET /api/downtime/groups`, `GET /api/downtime/pending`, `POST /api/downtime/settings` (Quản trị; `WebSetting` Name `Downtime`); `SetReason` cập nhật theo lô 1 000 id bằng `STRING_SPLIT` (tối đa 20 000), nhật ký ghi số lần dừng + số sự kiện.
 - `app.js`: `pageDowntime` viết lại (bảng gộp mặc định, ô *Từng sự kiện* = bảng cũ, dòng tóm tắt, cột Gợi ý tự điền ô Lý do, nút ⚙ Ngưỡng, Xuất CSV theo bảng đang xem); `refreshDtBadge` + số đỏ trong `shellBuild` (2 phút/lần). `app.css`: `.navcount`, `.dtsum`.

@@ -43,10 +43,14 @@ Cập nhật 19/11/2026. Xưởng đúc nhựa KB Tech.
 | **Người dùng** | Tài khoản, vai trò, đặt lại mật khẩu |
 | **Phân quyền & tính năng** | Vai trò nào được xem / sửa từng chức năng; bật / tắt chức năng |
 | **Nhật ký thao tác** | Ai làm gì, lúc nào, từ máy nào (tìm theo mọi thông tin) |
+| **Thông báo** | Công tắc gửi thông báo đẩy, Liên hệ, giờ yên lặng; từng loại (máy dừng lâu, lỗi, mất kết nối, khuôn sắp / quá hạn bảo dưỡng, sự cố hệ thống): bật, ngưỡng, gửi cho vai trò / từng người, máy áp dụng, nhắc lại, mức khẩn, **mẫu tin có biến** + xem trước; tab *Nhật ký gửi*, *Thiết bị đã bật*. Chi tiết: [PHUONG_AN_THONG_BAO.md](PHUONG_AN_THONG_BAO.md) |
+
+**Chuông 🔔** (mọi trang, mọi người): thông báo 7 ngày của mình, số chưa đọc; bấm thông báo → mở đúng trang xử lý.
 
 ## 3. Trên điện thoại
 
 - **Cài như app**: Menu → *Cài app lên điện thoại*. Mở HTTPS `:8443` (cài chứng chỉ theo hướng dẫn) để chạy toàn màn hình và dùng camera có khung quét.
+- **Thông báo đẩy**: Menu → *🔔 Thông báo trên máy này* → Bật → Gửi thử. Android: Chrome; iPhone: iOS ≥ 16.4 và phải *Thêm vào MH chính*. Tin đến cả khi không mở app.
 - **Thanh dưới:** Tổng quan · Lý do dừng · Thay khuôn · **▣ Quét QR** · Menu.
 - **Quét QR nhanh:**
   - tem khuôn → mở lịch sử lắp / tháo + shot của khuôn, khuôn được chọn sẵn để nhập shot;

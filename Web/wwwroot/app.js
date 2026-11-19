@@ -491,11 +491,12 @@ var PAGES = [
   { id: 'users', title: 'Người dùng', level: 3, render: pageUsers },
   { id: 'access', title: 'Phân quyền & tính năng', level: 3, render: pageAccess },
   { id: 'audit', title: 'Nhật ký thao tác', level: 3, render: pageAudit },
+  { id: 'notify', title: 'Thông báo', level: 3, render: pageNotify },              // thông báo đẩy (19/11/2026)
   { id: 'install', group: 'ĐIỆN THOẠI', title: 'Cài app lên điện thoại', level: 0, render: pageInstall },
   { id: 'machine', title: 'Hoạt động máy', level: 0, render: pageMachine, hidden: true }     // mở từ Quét QR / bấm ô máy, không có trên menu
 ];
 /** Phân quyền (18/11/2026): cấu hình từ /api/access (Quản trị sửa ở trang Phân quyền & tính năng); máy chủ cũ không có => theo level như trước. */
-var ADMIN_PAGES = { users: 1, audit: 1, access: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, rejects: 1, catalog: 2 };
+var ADMIN_PAGES = { users: 1, audit: 1, access: 1, notify: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, rejects: 1, catalog: 2 };
 function canView(p) {
   var u = state.user; if (ADMIN_PAGES[p.id]) return u.level >= 3;
   var a = state.access && state.access[p.id]; if (!a) return u.level >= p.level;
@@ -516,7 +517,8 @@ function shell() {
 function shellBuild() {
   var u = state.user, nav = h('div', { class: 'nav' }), title = h('span', { class: 'htitle' }), page = h('div', { class: 'page' });
   var menuBtn = h('button', { class: 'menubtn', type: 'button', 'aria-label': 'Menu', text: '☰', onclick: function () { shellEl.classList.toggle('open'); } });
-  var header = h('div', { class: 'header' }, [menuBtn, title]);
+  var bell = h('button', { class: 'bellbtn', type: 'button', title: 'Thông báo', style: 'display:none', onclick: function () { bellDialog(); } }, [h('span', { text: '🔔' }), h('span', { class: 'navcount', style: 'display:none' })]);
+  var header = h('div', { class: 'header' }, [menuBtn, title, bell]);
   var group = null, links = {};
   PAGES.forEach(function (p) {
     if (p.group) group = p.group;
@@ -527,6 +529,7 @@ function shellBuild() {
   var side = h('div', { class: 'side' }, [h('div', { class: 'brand', text: 'InjectionMES' }), nav,
     h('div', { class: 'userbox' }, [
       h('div', { class: 'who' }, [h('div', { text: u.fullName || u.userName }), h('small', { text: ROLES[u.role] + ' · ' + u.userName })]),
+      h('button', { text: '🔔 Thông báo trên máy này', onclick: function () { noticeDialog(); } }),
       h('button', { text: 'Đổi mật khẩu', onclick: function () { passwordDialog(false); } }),
       h('button', { text: 'Đăng xuất', onclick: function () {
         api('POST', '/api/logout').then(function () { }, function () { }).then(function () { state.user = null; stopPage(); window.onhashchange = null; location.hash = ''; loginForm(); });
@@ -543,6 +546,9 @@ function shellBuild() {
     [links.downtime, tabLinks.downtime].forEach(function (a) { if (!a) return; var b = h('span', { class: 'navcount', style: 'display:none' }); a.appendChild(b); state.dtBadge.push(b); });
     refreshDtBadge(); state.dtTimer = setInterval(function () { if (!state.user) { clearInterval(state.dtTimer); return; } refreshDtBadge(); }, 120000);
   }
+  clearInterval(state.bellTimer); state.bell = bell;                // chuông 🔔 thông báo (19/11/2026): 60 giây/lần
+  refreshBell().then(syncPushSub);
+  state.bellTimer = setInterval(function () { if (!state.user) { clearInterval(state.bellTimer); return; } refreshBell(); }, 60000);
 
   function route() {
     var parts = location.hash.replace(/^#/, '').split('?'), id = parts[0] || 'overview', params = {};
@@ -2983,6 +2989,254 @@ function pageAudit(page) {
   listPage(page, { csvName: 'NhatKyThaoTac', filters: [].concat(field('Từ ngày', from), field('Tìm', q)),
     cols: [{ key: 'Ts', label: 'Thời gian', fmt: fmtDT }, { key: 'UserName', label: 'Người dùng' }, { key: 'Computer', label: 'Máy tính' }, { key: 'Action', label: 'Thao tác' }, { key: 'Detail', label: 'Chi tiết', wrap: true }],
     url: function () { return '/api/audit?' + qs({ from: from.value + 'T00:00', q: q.value.trim() }); } });
+}
+
+// ------------------------------------------------------------ Thông báo (19/11/2026 – PHUONG_AN_THONG_BAO.md)
+/* Chuông 🔔 (mọi người): thông báo 7 ngày gần nhất của mình. "Thông báo trên máy này": bật / tắt Web Push cho điện thoại / trình duyệt đang dùng.
+   Trang Quản trị → Thông báo: công tắc gửi push, giờ yên lặng, từng loại thông báo (bật, ngưỡng, người nhận, máy, nhắc lại, mức, mẫu tin). */
+var NOTI = { me: null };
+var NOTI_SAMPLE = { may: 'A-05', phut: '25', gio: '08:15', so_lan: '4', loi: 'EMERGENCY', khuon: 'SM-X236B / BRACKET_MAIN CAM #1', shot: '45.120', chu_ky_bd: '50.000',
+  pt: '90', tren_may: ' – đang lắp A-05', van_de: 'Collector ngừng ghi dữ liệu', noi_dung: 'Không có dữ liệu máy mới từ 08:00 20/11.' };
+function notiFill(t, v) { return String(t || '').replace(/\{(\w+)\}/g, function (m, k) { return v[k] !== undefined ? v[k] : m; }); }
+function b64uToBytes(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+function bytesToB64u(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function pushSupport() { return window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function isIos() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function isStandalone() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function swReady() { return Promise.race([navigator.serviceWorker.ready, new Promise(function (_, no) { setTimeout(function () { no(new Error('Service worker chưa sẵn sàng – tải lại trang rồi thử lại.')); }, 5000); })]); }
+function currentSub() { return pushSupport() ? swReady().then(function (reg) { return reg.pushManager.getSubscription(); }).catch(function () { return null; }) : Promise.resolve(null); }
+function refreshBell() {
+  var el = state.bell; if (!el) return Promise.resolve();
+  return api('GET', '/api/notify/me').then(function (r) {
+    NOTI.me = r; el.style.display = r.installed ? '' : 'none'; if (!r.installed) return;
+    var c = el.querySelector('.navcount'); c.textContent = r.unread > 99 ? '99+' : r.unread || ''; c.style.display = r.unread ? '' : 'none';
+    el.title = r.unread ? r.unread + ' thông báo chưa đọc' : 'Thông báo';
+  }, function () { });
+}
+/** Mở app: máy này đã bật thông báo thì gửi lại đăng ký cho máy chủ (máy chủ xóa / đổi khóa vẫn tự khớp lại). */
+function syncPushSub() {
+  if (!NOTI.me || !NOTI.me.installed || !pushSupport() || Notification.permission !== 'granted') return;
+  currentSub().then(function (s) {
+    if (!s) return;
+    var k = s.options && s.options.applicationServerKey;
+    if (k && bytesToB64u(k) !== NOTI.me.vapid) return;                    // khóa máy chủ đã đổi → người dùng bật lại
+    var j = s.toJSON(); api('POST', '/api/notify/subscribe', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, silent: true }).then(function () { }, function () { });
+  });
+}
+function enablePush() {
+  var ask = Notification.requestPermission();                              // phải gọi ngay trong lúc bấm nút (iPhone)
+  return Promise.resolve(ask).then(function (p) {
+    if (p !== 'granted') throw new Error(p === 'denied' ? 'Máy đang CHẶN thông báo của app MES – mở Cài đặt điện thoại (hoặc biểu tượng ổ khóa trên thanh địa chỉ) cho phép lại.' : 'Chưa cho phép thông báo.');
+    return swReady();
+  }).then(function (reg) {
+    return reg.pushManager.getSubscription().then(function (old) {
+      var k = old && old.options && old.options.applicationServerKey;
+      if (old && k && bytesToB64u(k) !== NOTI.me.vapid) return old.unsubscribe().then(function () { return null; });
+      return old;
+    }).then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(NOTI.me.vapid) }); });
+  }).then(function (s) {
+    var j = s.toJSON(); return api('POST', '/api/notify/subscribe', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+  });
+}
+function disablePush() {
+  return currentSub().then(function (s) { if (!s) return; var ep = s.endpoint; return s.unsubscribe().then(function () { return api('POST', '/api/notify/unsubscribe', { endpoint: ep }); }); });
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {   // bấm thông báo khi app đang mở → sang đúng trang
+  if (e.data && e.data.go) { location.hash = e.data.go; refreshBell(); }
+});
+
+function bellDialog() {
+  var body = h('div', { class: 'body' }), ov;
+  function close() { ov.remove(); }
+  function draw() {
+    clear(body);
+    var it = (NOTI.me && NOTI.me.items) || [];
+    if (!it.length) { body.appendChild(h('div', { class: 'empty', text: 'Chưa có thông báo nào trong 7 ngày qua.' })); return; }
+    it.forEach(function (n) {
+      var d = h('div', { class: 'noti' + (n.ReadAt ? '' : ' unread') + (n.Urgent ? ' urgent' : '') }, [h('b', { text: n.Title }), n.Body ? h('div', { text: n.Body }) : null,
+        h('small', { text: fmtDT(n.CreatedAt).slice(0, 16) + (n.ResolvedAt && n.RuleCode !== 'TEST' ? ' · đã hết' : '') })]);
+      d.addEventListener('click', function () {
+        api('POST', '/api/notify/read', { ids: [n.Id] }).then(function () { refreshBell(); }, function () { });
+        close(); if (n.Url) location.hash = n.Url;
+      });
+      body.appendChild(d);
+    });
+  }
+  var dlg = h('div', { class: 'dialog wide' }, [h('h3', { text: '🔔 Thông báo (7 ngày)' }), body, h('div', { class: 'foot' }, [
+    btn('Bật / tắt trên máy này', function () { close(); noticeDialog(); }),
+    btn('Đã đọc hết', function () { api('POST', '/api/notify/read', { all: true }).then(function () { return refreshBell(); }).then(draw, fail); }),
+    btn('Đóng', close, 'primary')])]);
+  ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) close(); } }, dlg);
+  document.body.appendChild(ov);
+  refreshBell().then(draw);
+}
+
+function noticeDialog() {
+  var body = h('div', { class: 'body' }), ov;
+  function close() { ov.remove(); }
+  function line(k, v, cls) { return h('div', { class: 'row' }, [h('label', { text: k }), h('span', { class: cls || '', text: v })]); }
+  function draw() {
+    clear(body);
+    var me = NOTI.me || {};
+    if (!me.installed) { body.appendChild(h('div', { class: 'note', text: 'Máy chủ chưa cài phần thông báo (Database\\24_ThongBao.sql).' })); return; }
+    body.appendChild(line('Máy chủ gửi thông báo', me.push ? 'Đang BẬT' : 'Đang TẮT (Quản trị bật ở Quản trị → Thông báo). Vẫn bật trước được trên máy này.', me.push ? 'good' : 'warn'));
+    body.appendChild(line('Bạn đã bật trên', (me.subs || 0) + ' thiết bị'));
+    if (!pushSupport()) {
+      body.appendChild(line('Máy này', 'Chưa dùng được', 'warn'));
+      body.appendChild(h('div', { class: 'note', text: !window.isSecureContext ? 'Trang đang mở bằng http. Thông báo chỉ chạy khi mở app MES bằng https://…:8443 (Menu → Cài app lên điện thoại).'
+        : isIos() && !isStandalone() ? 'iPhone / iPad: mở bằng Safari → nút Chia sẻ → "Thêm vào MH chính", rồi mở app MES từ biểu tượng đó (cần iOS 16.4 trở lên).'
+        : 'Trình duyệt này không hỗ trợ thông báo đẩy. Android: dùng Chrome; iPhone: cập nhật iOS 16.4 trở lên.' }));
+      return;
+    }
+    var st = line('Máy này', 'đang kiểm tra…'), acts = h('div', { class: 'row' });
+    body.appendChild(st); body.appendChild(acts);
+    currentSub().then(function (s) {
+      var perm = Notification.permission, v = st.lastChild;
+      v.textContent = s ? 'Đã bật thông báo' : perm === 'denied' ? 'Đang CHẶN thông báo' : 'Chưa bật'; v.className = s ? 'good' : 'warn';
+      clear(acts);
+      if (!s) acts.appendChild(btn('🔔 Bật thông báo trên máy này', function () {
+        enablePush().then(function () { toast('Đã bật thông báo trên máy này.'); return refreshBell(); }).then(draw, fail);
+      }, 'primary'));
+      else acts.appendChild(btn('Tắt trên máy này', function () { disablePush().then(function () { toast('Đã tắt thông báo trên máy này.'); return refreshBell(); }).then(draw, fail); }));
+      acts.appendChild(btn('Gửi thử cho tôi', function () {
+        api('POST', '/api/notify/test').then(function (r) {
+          toast(r.devices ? 'Đã gửi tới ' + r.ok + ' / ' + r.devices + ' thiết bị' + (r.fail ? ' – lỗi: ' + r.errors[0] : '.') : 'Bạn chưa bật thông báo trên thiết bị nào.', !!r.fail || !r.devices);
+          refreshBell();
+        }, fail);
+      }));
+      if (perm === 'denied') body.appendChild(h('div', { class: 'note', text: 'Máy đang chặn thông báo của app MES: mở Cài đặt điện thoại → Thông báo → InjectionMES (Android: giữ biểu tượng app → Thông tin ứng dụng → Thông báo) để cho phép lại.' }));
+    });
+    body.appendChild(h('div', { class: 'note', text: 'Thông báo đến cả khi không mở app. Bấm vào thông báo để mở đúng chỗ cần xử lý. Máy nào cũng phải bật riêng (điện thoại, máy tính…).' }));
+  }
+  var dlg = h('div', { class: 'dialog' }, [h('h3', { text: 'Thông báo trên máy này' }), body, h('div', { class: 'foot' }, [btn('Đóng', close, 'primary')])]);
+  ov = h('div', { class: 'overlay' }, dlg);
+  document.body.appendChild(ov);
+  draw(); refreshBell().then(draw);
+}
+
+function pageNotify(page) {
+  var tabs = h('div', { class: 'tabs' }), box = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }), S = null, dirty = false;
+  var RNAME = { Viewer: 'Chỉ xem', Supervisor: 'Tổ trưởng', Engineer: 'Kỹ thuật', Admin: 'Quản trị' };
+  function show(id) {
+    Array.prototype.forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.getAttribute('data-id') === id); });
+    clear(box);
+    if (id === 'cfg') { if (S) draw(); else load(); }
+    else if (id === 'log') logTab(); else subsTab();
+  }
+  [['cfg', 'Cài đặt'], ['log', 'Nhật ký gửi'], ['subs', 'Thiết bị đã bật']].forEach(function (t) {
+    tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], onclick: function () { if (t[0] !== 'cfg' && dirty && !confirmBox('Có thay đổi chưa lưu – vẫn chuyển tab?')) return; show(t[0]); } }));
+  });
+  page.appendChild(tabs); page.appendChild(box);
+
+  function load() { api('GET', '/api/notify/settings').then(function (r) { S = r; dirty = false; draw(); }, fail); }
+  function save(msg) {
+    return api('POST', '/api/notify/settings', { cfg: S.cfg }).then(function () { dirty = false; toast(msg || 'Đã lưu cài đặt thông báo.'); refreshBell(); draw(); });
+  }
+  function ruleOf(d) { return S.cfg.rules[d.code]; }
+  function whoText(r) {
+    var a = (r.roles || []).map(function (x) { return RNAME[x] || x; });
+    if (r.users && r.users.length) a.push(r.users.length + ' người');
+    return a.join(', ') || '(không ai)';
+  }
+  function draw() {
+    if (!box.querySelector || !tabs.querySelector('.on') || tabs.querySelector('.on').getAttribute('data-id') !== 'cfg') return;
+    clear(box);
+    var c = S.cfg;
+    var push = h('input', { type: 'checkbox', checked: c.push, onchange: function (e) { c.push = e.target.checked; dirty = true; } });
+    var contact = h('input', { type: 'text', value: c.contact || '', placeholder: 'mailto:it@congty.com', style: 'width:230px', oninput: function (e) { c.contact = e.target.value.trim(); dirty = true; } });
+    var qf = h('input', { type: 'time', value: c.quietFrom || '', onchange: function (e) { c.quietFrom = e.target.value; dirty = true; } });
+    var qt = h('input', { type: 'time', value: c.quietTo || '', onchange: function (e) { c.quietTo = e.target.value; dirty = true; } });
+    box.appendChild(h('div', { class: 'bar' }, [h('label', { class: 'pushsw' }, [push, ' Gửi thông báo đẩy tới điện thoại']),
+      h('label', { text: 'Liên hệ' }), contact, h('label', { text: 'Giờ yên lặng' }), qf, h('span', { text: '–' }), qt,
+      btn('Lưu', function () { save().catch(fail); }, 'primary'), btn('Hủy thay đổi', function () { if (!dirty || confirmBox('Bỏ các thay đổi chưa lưu?')) load(); }),
+      h('span', { class: 'hint', text: 'Tắt: thông báo chỉ hiện ở chuông 🔔 trong app, không gửi tới điện thoại. "Gửi thử cho tôi" (🔔 → Bật / tắt trên máy này) vẫn gửi được khi đang tắt. ' +
+        'Liên hệ: email THẬT (mailto:…) hoặc trang web (https://…) của công ty – bắt buộc khi bật gửi, iPhone (Apple) từ chối nếu sai. Giờ yên lặng: loại không khẩn chỉ hiện chuông, hết giờ mới nhắc lại. ' +
+        'Thiết bị đã bật: ' + S.users.reduce(function (s, u) { return s + u.Devices; }, 0) + '.' })]));
+    var rows = S.defs.map(function (d) { var r = ruleOf(d); return { d: d, r: r }; });
+    var cols = [
+      { key: 'name', label: 'Loại thông báo', fmt: function (v, x) { return x.d.name; } },
+      { key: 'on', label: 'Bật', fmt: function (v, x) { return x.r.on ? '✓' : '–'; }, cls: function (v, x) { return x.r.on ? 'good' : ''; } },
+      { key: 'thr', label: 'Gửi khi', fmt: function (v, x) { return x.d.thrLabel + ' ' + num(x.r.thr) + ' ' + x.d.unit; } },
+      { key: 'who', label: 'Gửi cho', wrap: true, cls: function () { return 'whocell'; }, fmt: function (v, x) { return whoText(x.r); } },
+      { key: 'mc', label: 'Máy', fmt: function (v, x) { return x.d.machineRule ? (x.r.machines && x.r.machines.length ? x.r.machines.length + ' máy' : 'Tất cả') : '–'; } },
+      { key: 'rep', label: 'Nhắc lại', fmt: function (v, x) { return x.r.repeatMin > 0 && x.r.repeatMax > 0 ? 'sau ' + x.r.repeatMin + ' phút, tối đa ' + x.r.repeatMax + ' lần' : 'Không'; } },
+      { key: 'lv', label: 'Mức', fmt: function (v, x) { return x.r.urgent ? 'Khẩn' : x.r.quiet ? 'Thường' : 'Thường, cả giờ yên lặng'; }, cls: function (v, x) { return x.r.urgent ? 'warn' : ''; } },
+      { key: 'pv', label: 'Ví dụ tin', wrap: true, cls: function () { return 'pvcell'; }, fmt: function (v, x) { return h('span', null, [h('b', { text: notiFill(x.r.title, NOTI_SAMPLE) }), h('br'), notiFill(x.r.body, NOTI_SAMPLE)]); } },
+      { key: 'ed', label: '', sort: false, fmt: function (v, x) { return btn('Sửa', function () { editRule(x.d); }); } }];
+    box.appendChild(grid(rows, cols, { noSort: true, onRow: function (x) { editRule(x.d); } }));
+    box.appendChild(h('div', { class: 'info', text: 'Bấm một dòng để sửa. Một sự cố chỉ báo 1 lần (và nhắc lại theo cài đặt); máy chạy lại / đã gán lý do / đã bảo dưỡng thì thông báo tự chuyển "đã hết".' }));
+  }
+  function editRule(d) {
+    var r = JSON.parse(JSON.stringify(ruleOf(d))), ov, err = h('div', { class: 'err' }), body = h('div', { class: 'body' }), focusEl = null;
+    function close() { ov.remove(); }
+    function cbx(on, label, fn) { return h('label', { class: 'chk' }, [h('input', { type: 'checkbox', checked: on, onchange: function (e) { fn(e.target.checked); } }), ' ' + label]); }
+    function toggle(arr, v, on) { var i = arr.indexOf(v); if (on && i < 0) arr.push(v); if (!on && i >= 0) arr.splice(i, 1); }
+    var on = h('input', { type: 'checkbox', checked: r.on, onchange: function (e) { r.on = e.target.checked; } });
+    var thr = numInput('num', { value: r.thr, style: 'width:90px' });
+    var title = h('input', { type: 'text', value: r.title, maxlength: 150 }), text = h('textarea', { value: r.body || '', maxlength: 500, style: 'height:70px;font:inherit;white-space:normal' });
+    var repM = numInput('int', { value: r.repeatMin, style: 'width:70px' }), repX = numInput('int', { value: r.repeatMax, style: 'width:70px' });
+    var urgent = h('input', { type: 'checkbox', checked: r.urgent }), quiet = h('input', { type: 'checkbox', checked: r.quiet });
+    var pv = h('div', { class: 'notipv' });
+    function preview() { clear(pv).appendChild(h('b', { text: notiFill(title.value, NOTI_SAMPLE) })); pv.appendChild(h('div', { text: notiFill(text.value, NOTI_SAMPLE) })); }
+    [title, text].forEach(function (x) { x.addEventListener('input', preview); x.addEventListener('focus', function () { focusEl = x; }); });
+    function row(label, kids) { return h('div', { class: 'row' }, [h('label', { text: label })].concat(kids)); }
+    body.appendChild(h('div', { class: 'note', text: d.group + ' · mã ' + d.code }));
+    body.appendChild(row('Bật', [on]));
+    body.appendChild(row(d.thrLabel + ' (' + d.unit + ')', [thr]));
+    body.appendChild(row('Gửi cho vai trò', [h('div', { class: 'chks' }, ['Supervisor', 'Engineer', 'Admin', 'Viewer'].map(function (x) {
+      return cbx(r.roles.indexOf(x) >= 0, RNAME[x], function (v) { toggle(r.roles, x, v); }); }))]));
+    body.appendChild(row('Và từng người', [h('div', { class: 'chks scroll' }, S.users.map(function (u) {
+      return cbx(r.users.indexOf(u.UserId) >= 0, (u.FullName || u.UserName) + ' (' + (RNAME[u.Role] || u.Role) + (u.Devices ? ', ' + u.Devices + ' máy' : '') + ')', function (v) { toggle(r.users, u.UserId, v); }); }))]));
+    if (d.machineRule) body.appendChild(row('Chỉ các máy (bỏ trống = tất cả)', [h('div', { class: 'chks scroll' }, state.lookups.machines.map(function (m) {
+      return cbx(r.machines.indexOf(m.id) >= 0, m.name, function (v) { toggle(r.machines, m.id, v); }); }))]));
+    body.appendChild(row('Nhắc lại nếu chưa hết sau (phút)', [repM, h('span', { class: 'hint', text: 'tối đa' }), repX, h('span', { class: 'hint', text: 'lần (0 = không nhắc)' })]));
+    body.appendChild(row('Khẩn', [urgent, h('span', { class: 'hint', text: 'rung mạnh, giữ trên màn hình tới khi bấm, gửi cả giờ yên lặng' })]));
+    body.appendChild(row('Theo giờ yên lặng', [quiet, h('span', { class: 'hint', text: 'bỏ chọn = loại thường cũng gửi cả đêm' })]));
+    body.appendChild(row('Tiêu đề', [title]));
+    body.appendChild(row('Nội dung', [text]));
+    body.appendChild(row('Chèn biến', [h('div', { class: 'chks' }, d.vars.map(function (v) {
+      return h('button', { type: 'button', class: 'btn varbtn', title: v.desc, text: '{' + v.name + '}', onclick: function () {
+        var el = focusEl || text, s = el.selectionStart || el.value.length, t = '{' + v.name + '}';
+        el.value = el.value.slice(0, s) + t + el.value.slice(el.selectionEnd || s); el.focus(); el.setSelectionRange(s + t.length, s + t.length); preview(); } }); }))]));
+    body.appendChild(h('div', { class: 'note', text: 'Biến: ' + d.vars.map(function (v) { return '{' + v.name + '} = ' + v.desc; }).join(' · ') }));
+    body.appendChild(row('Xem trước', [pv])); preview();
+    var dlg = h('div', { class: 'dialog wide' }, [h('h3', { text: 'Thông báo: ' + d.name }), body, err, h('div', { class: 'foot' }, [
+      btn('Nội dung mặc định', function () { title.value = d.def.title; text.value = d.def.body; thr.value = d.def.thr; preview(); }),
+      btn('Hủy', close),
+      btn('Lưu', function () {
+        var n = parseFloat(numVal(thr.value, 'num'));
+        if (!(n > 0)) { err.textContent = 'Ngưỡng phải lớn hơn 0.'; return; }
+        if (!title.value.trim()) { err.textContent = 'Tiêu đề bắt buộc.'; return; }
+        r.thr = n; r.title = title.value.trim(); r.body = text.value.trim(); r.urgent = urgent.checked; r.quiet = quiet.checked;
+        r.repeatMin = +numVal(repM.value, 'int') || 0; r.repeatMax = +numVal(repX.value, 'int') || 0;
+        var old = S.cfg.rules[d.code]; S.cfg.rules[d.code] = r;
+        save('Đã lưu "' + d.name + '".').then(close, function (e) { S.cfg.rules[d.code] = old; err.textContent = e.message; });
+      }, 'primary')])]);
+    ov = h('div', { class: 'overlay' }, dlg);
+    document.body.appendChild(ov);
+  }
+  function logTab() {
+    var from = h('input', { type: 'date', value: dateInput(hoursAgo(168)) }), names = {};
+    (S ? S.defs : []).forEach(function (d) { names[d.code] = d.name; }); names.TEST = 'Gửi thử';
+    listPage(box, { csvName: 'NhatKyThongBao', filters: [].concat(field('Từ ngày', from)),
+      cols: [{ key: 'CreatedAt', label: 'Lúc', fmt: fmtDT }, { key: 'RuleCode', label: 'Loại', fmt: function (v) { return names[v] || v; } },
+        { key: 'Title', label: 'Tiêu đề', wrap: true }, { key: 'Body', label: 'Nội dung', wrap: true },
+        { key: 'Recipients', label: 'Người nhận / đã đọc', fmt: function (v, r) { return v + ' / ' + r.ReadCount; } },
+        { key: 'SendCount', label: 'Lần gửi', num: true }, { key: 'PushOk', label: 'Máy nhận', num: true },
+        { key: 'PushFail', label: 'Lỗi', num: true, cls: function (v) { return v ? 'warn' : ''; } }, { key: 'PushNote', label: 'Ghi chú', wrap: true },
+        { key: 'ResolvedAt', label: 'Sự cố hết lúc', fmt: function (v) { return v ? fmtDT(v) : 'đang'; } }],
+      url: function () { return '/api/notify/log?' + qs({ from: from.value + 'T00:00' }); } });
+  }
+  function subsTab() {
+    var reload = listPage(box, { csvName: 'ThietBiThongBao',
+      cols: [{ key: 'UserName', label: 'Người dùng', fmt: function (v, r) { return (r.FullName || v) + ' (' + v + ')'; } }, { key: 'Role', label: 'Vai trò', fmt: function (v) { return RNAME[v] || v; } },
+        { key: 'Service', label: 'Dịch vụ' }, { key: 'UserAgent', label: 'Thiết bị', wrap: true }, { key: 'CreatedAt', label: 'Bật lúc', fmt: fmtDT },
+        { key: 'LastOkAt', label: 'Nhận được gần nhất', fmt: fmtDT }, { key: 'LastError', label: 'Lỗi gần nhất', wrap: true, cls: function (v) { return v ? 'warn' : ''; } },
+        { key: 'Id', label: '', sort: false, fmt: function (v, r) { return btn('Xóa', function () {
+          if (confirmBox('Xóa thiết bị của ' + r.UserName + '? Thiết bị đó sẽ không nhận thông báo cho tới khi bật lại.')) api('DELETE', '/api/notify/subs/' + v).then(function () { reload(); }, fail); }, 'danger'); } }],
+      url: function () { return '/api/notify/subs'; } });
+  }
+  show('cfg');
 }
 
 boot();

@@ -1,0 +1,541 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using InjectionCollector.Core;
+
+namespace MesWeb
+{
+    /// <summary>
+    /// Thông báo (19/11/2026, PHUONG_AN_THONG_BAO.md): luồng nền 30 giây/lần dò sự cố theo từng loại (máy dừng lâu, lỗi, mất kết nối,
+    /// khuôn sắp / quá hạn bảo dưỡng, hệ thống) → ghi dbo.Notification (chuông 🔔 trong app) → gửi Web Push tới điện thoại người nhận
+    /// (chỉ khi Quản trị bật "Gửi thông báo đẩy"). Một sự cố chỉ báo 1 lần, nhắc lại theo cài đặt, tự hết khi sự cố hết.
+    /// Cài đặt: dbo.WebSetting 'Notify' (JSON), khóa VAPID: 'NotifyVapid'.
+    /// </summary>
+    internal static class NotifyApi
+    {
+        // ================================================================== định nghĩa loại thông báo
+        internal class Def
+        {
+            public string Code, Name, Group, ThrLabel, Unit, Title, Body, Url;
+            public double Thr; public string[] Roles; public bool Urgent, Quiet = true, MachineRule; public int RepeatMin, RepeatMax;
+            public string[][] Vars;
+        }
+        static readonly string[] VarMay = { "may", "mã máy (A-05)" }, VarPhut = { "phut", "số phút" }, VarGio = { "gio", "giờ bắt đầu (HH:mm)" };
+        internal static readonly Def[] Defs =
+        {
+            new Def { Code = "STOP_LONG", Name = "Máy dừng lâu", Group = "Máy", MachineRule = true, ThrLabel = "Dừng từ", Unit = "phút", Thr = 15,
+                Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 30, RepeatMax = 2,     // xưởng chưa có tài khoản Tổ trưởng (19/11) → gửi cả Kỹ thuật
+                Title = "{may} dừng {phut} phút", Body = "Từ {gio}, chưa có lý do dừng. Bấm để gán lý do.", Url = "#downtime?machine={id}",
+                Vars = new[] { VarMay, VarPhut, VarGio, new[] { "so_lan", "số lần dừng / lỗi đã gộp" }, new[] { "loi", "lỗi máy (nếu có)" } } },
+            new Def { Code = "ALARM", Name = "Máy lỗi", Group = "Máy", MachineRule = true, ThrLabel = "Lỗi từ", Unit = "phút", Thr = 5,
+                Roles = new[] { "Engineer", "Supervisor" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "{may} lỗi {phut} phút", Body = "{loi} (từ {gio})", Url = "#machine?id={id}",
+                Vars = new[] { VarMay, VarPhut, VarGio, new[] { "loi", "nội dung lỗi máy" } } },
+            new Def { Code = "OFFLINE", Name = "Máy mất kết nối", Group = "Máy", MachineRule = true, ThrLabel = "Mất kết nối từ", Unit = "phút", Thr = 10,
+                Roles = new[] { "Admin" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "{may} mất kết nối", Body = "Không đọc được máy từ {gio} ({phut} phút). Kiểm tra nguồn / dây mạng.", Url = "#machine?id={id}",
+                Vars = new[] { VarMay, VarPhut, VarGio } },
+            new Def { Code = "MOLD_DUE", Name = "Khuôn sắp đến hạn bảo dưỡng", Group = "Khuôn", ThrLabel = "Từ", Unit = "% chu kỳ", Thr = 90,
+                Roles = new[] { "Engineer" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "Khuôn {khuon} sắp đến hạn bảo dưỡng", Body = "{shot} / {chu_ky_bd} shot ({pt}%){tren_may}.", Url = "#moldshot?mold={id}",
+                Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "shot", "shot từ lần bảo dưỡng" }, new[] { "chu_ky_bd", "chu kỳ bảo dưỡng" },
+                               new[] { "pt", "% chu kỳ" }, new[] { "may", "máy đang lắp" }, new[] { "tren_may", "\" – đang lắp A-05\" (trống nếu không lắp)" } } },
+            new Def { Code = "MOLD_OVER", Name = "Khuôn quá hạn bảo dưỡng", Group = "Khuôn", ThrLabel = "Từ", Unit = "% chu kỳ", Thr = 100, Urgent = true,
+                Roles = new[] { "Engineer", "Admin" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "Khuôn {khuon} QUÁ HẠN bảo dưỡng", Body = "{shot} / {chu_ky_bd} shot ({pt}%){tren_may}.", Url = "#moldshot?mold={id}",
+                Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "shot", "shot từ lần bảo dưỡng" }, new[] { "chu_ky_bd", "chu kỳ bảo dưỡng" },
+                               new[] { "pt", "% chu kỳ" }, new[] { "may", "máy đang lắp" }, new[] { "tren_may", "\" – đang lắp A-05\" (trống nếu không lắp)" } } },
+            new Def { Code = "SYSTEM", Name = "Sự cố hệ thống MES", Group = "Hệ thống", ThrLabel = "Collector ngừng ghi từ", Unit = "phút", Thr = 5, Urgent = true,
+                Roles = new[] { "Admin" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "MES: {van_de}", Body = "{noi_dung}", Url = "#overview",
+                Vars = new[] { new[] { "van_de", "tên sự cố" }, new[] { "noi_dung", "chi tiết" } } },
+        };
+        static Def DefOf(string code) { return Defs.FirstOrDefault(d => d.Code == code); }
+
+        // ================================================================== cài đặt
+        internal class Rule
+        {
+            public bool On = true, Quiet = true, Urgent; public double Thr; public int RepeatMin, RepeatMax;
+            public List<string> Roles = new List<string>(); public List<int> Users = new List<int>(), Machines = new List<int>();
+            public string Title, Body;
+        }
+        internal class Cfg
+        {
+            public bool Push;                     // công tắc chính: gửi thông báo đẩy tới điện thoại (mặc định TẮT)
+            public string Contact = "";           // VAPID "sub": mailto:… hoặc https://… (Apple bắt buộc)
+            public string QuietFrom = "22:00", QuietTo = "06:00";
+            public Dictionary<string, Rule> Rules = new Dictionary<string, Rule>();
+        }
+        static Rule DefaultRule(Def d)
+        {
+            return new Rule { On = true, Quiet = !d.Urgent, Urgent = d.Urgent, Thr = d.Thr, RepeatMin = d.RepeatMin, RepeatMax = d.RepeatMax,
+                              Roles = d.Roles.ToList(), Title = d.Title, Body = d.Body };
+        }
+        static List<int> Ints(object o) { var r = new List<int>(); var l = o as List<object>; if (l != null) foreach (var x in l) try { r.Add(Convert.ToInt32(x, CultureInfo.InvariantCulture)); } catch { } return r; }
+        static List<string> Strs(object o) { var r = new List<string>(); var l = o as List<object>; if (l != null) foreach (var x in l) if (x != null) r.Add(Convert.ToString(x)); return r; }
+
+        internal static Cfg Load()
+        {
+            var c = new Cfg();
+            Dictionary<string, object> j = null;
+            try { var v = Sql.Scalar("SELECT Value FROM dbo.WebSetting WHERE Name = N'Notify'") as string; if (!string.IsNullOrEmpty(v)) j = MiniJson.Parse(v) as Dictionary<string, object>; } catch { }
+            if (j != null) Fill(c, j);
+            foreach (var d in Defs) if (!c.Rules.ContainsKey(d.Code)) c.Rules[d.Code] = DefaultRule(d);
+            return c;
+        }
+        /// <summary>Đọc JSON cài đặt (từ DB hoặc từ trang cài đặt) vào Cfg; thiếu trường thì giữ mặc định.</summary>
+        static void Fill(Cfg c, Dictionary<string, object> j)
+        {
+            object o;
+            if (j.TryGetValue("push", out o) && o is bool) c.Push = (bool)o;
+            c.Contact = MiniJson.Str(j, "contact", c.Contact) ?? "";
+            c.QuietFrom = MiniJson.Str(j, "quietFrom", c.QuietFrom) ?? ""; c.QuietTo = MiniJson.Str(j, "quietTo", c.QuietTo) ?? "";
+            var rules = MiniJson.Obj(j, "rules");
+            if (rules == null) return;
+            foreach (var d in Defs)
+            {
+                var r = DefaultRule(d); object ro;
+                var x = rules.TryGetValue(d.Code, out ro) ? ro as Dictionary<string, object> : null;
+                if (x != null)
+                {
+                    if (x.TryGetValue("on", out o) && o is bool) r.On = (bool)o;
+                    if (x.TryGetValue("quiet", out o) && o is bool) r.Quiet = (bool)o;
+                    if (x.TryGetValue("urgent", out o) && o is bool) r.Urgent = (bool)o;
+                    r.Thr = MiniJson.Num(x, "thr", r.Thr);
+                    r.RepeatMin = (int)MiniJson.Num(x, "repeatMin", r.RepeatMin); r.RepeatMax = (int)MiniJson.Num(x, "repeatMax", r.RepeatMax);
+                    if (x.ContainsKey("roles")) r.Roles = Strs(x["roles"]);
+                    if (x.ContainsKey("users")) r.Users = Ints(x["users"]);
+                    if (x.ContainsKey("machines")) r.Machines = Ints(x["machines"]);
+                    var t = MiniJson.Str(x, "title", null); if (!string.IsNullOrWhiteSpace(t)) r.Title = t.Trim();
+                    var b = MiniJson.Str(x, "body", null); if (b != null) r.Body = b.Trim();
+                }
+                c.Rules[d.Code] = r;
+            }
+        }
+        static object CfgJson(Cfg c)
+        {
+            var rules = new Dictionary<string, object>();
+            foreach (var kv in c.Rules)
+                rules[kv.Key] = Json.Obj("on", kv.Value.On, "quiet", kv.Value.Quiet, "urgent", kv.Value.Urgent, "thr", kv.Value.Thr, "repeatMin", kv.Value.RepeatMin,
+                                         "repeatMax", kv.Value.RepeatMax, "roles", kv.Value.Roles, "users", kv.Value.Users, "machines", kv.Value.Machines,
+                                         "title", kv.Value.Title, "body", kv.Value.Body);
+            return Json.Obj("push", c.Push, "contact", c.Contact, "quietFrom", c.QuietFrom, "quietTo", c.QuietTo, "rules", rules);
+        }
+        static void SaveSetting(string name, string value, string user)
+        {
+            Sql.Exec("UPDATE dbo.WebSetting SET Value = @v, UpdatedAt = SYSDATETIME(), UpdatedBy = @u WHERE Name = @n; " +
+                     "IF @@ROWCOUNT = 0 INSERT dbo.WebSetting (Name, Value, UpdatedAt, UpdatedBy) VALUES (@n, @v, SYSDATETIME(), @u);", "@n", name, "@v", value, "@u", user);
+        }
+
+        /// <summary>Khóa VAPID của server (tạo 1 lần, lưu WebSetting). Đổi khóa = mọi thiết bị phải bật thông báo lại.</summary>
+        static string _vapidPub, _vapidPriv;
+        static readonly object VapidLock = new object();
+        internal static bool Vapid(out string pub, out string priv)
+        {
+            lock (VapidLock)
+            {
+                if (_vapidPub == null)
+                {
+                    var v = Sql.Scalar("SELECT Value FROM dbo.WebSetting WHERE Name = N'NotifyVapid'") as string;
+                    var d = string.IsNullOrEmpty(v) ? null : MiniJson.Parse(v) as Dictionary<string, object>;
+                    if (d != null) { _vapidPub = MiniJson.Str(d, "public", null); _vapidPriv = MiniJson.Str(d, "private", null); }
+                    if (string.IsNullOrEmpty(_vapidPub) || string.IsNullOrEmpty(_vapidPriv))
+                    {
+                        WebPush.NewVapid(out _vapidPub, out _vapidPriv);
+                        SaveSetting("NotifyVapid", "{\"public\":\"" + _vapidPub + "\",\"private\":\"" + _vapidPriv + "\"}", "MesWeb");
+                        Program.Log("Thông báo: đã tạo khóa VAPID mới cho server.");
+                    }
+                }
+                pub = _vapidPub; priv = _vapidPriv;
+                return true;
+            }
+        }
+
+        static bool Installed() { try { return Sql.Scalar("SELECT OBJECT_ID(N'dbo.Notification')") is int; } catch { return false; } }
+        static object NeedTables() { throw new ApiException(503, "Chưa cài Database\\24_ThongBao.sql."); }
+
+        // ================================================================== API
+        public static void Register(WebServer w)
+        {
+            w.Map("GET", "/api/notify/me", Role.Viewer, Me);
+            w.Map("POST", "/api/notify/read", Role.Viewer, Read);
+            w.Map("POST", "/api/notify/subscribe", Role.Viewer, Subscribe);
+            w.Map("POST", "/api/notify/unsubscribe", Role.Viewer, Unsubscribe);
+            w.Map("POST", "/api/notify/test", Role.Viewer, Test);
+            w.Map("GET", "/api/notify/settings", Role.Admin, SettingsGet);
+            w.Map("POST", "/api/notify/settings", Role.Admin, SettingsSave);
+            w.Map("GET", "/api/notify/log", Role.Admin, c => Sql.Query(
+                "SELECT TOP (500) n.Id, n.CreatedAt, n.RuleCode, n.Title, n.Body, n.Urgent, n.ResolvedAt, n.SendCount, n.LastSentAt, n.PushOk, n.PushFail, n.PushNote, " +
+                "(SELECT COUNT(*) FROM dbo.NotificationUser u WHERE u.NotificationId = n.Id) AS Recipients, " +
+                "(SELECT COUNT(*) FROM dbo.NotificationUser u WHERE u.NotificationId = n.Id AND u.ReadAt IS NOT NULL) AS ReadCount " +
+                "FROM dbo.Notification n WHERE n.CreatedAt >= @f ORDER BY n.Id DESC", "@f", c.QDate("from", DateTime.Today.AddDays(-7))));
+            w.Map("GET", "/api/notify/subs", Role.Admin, c => Sql.Query(
+                "SELECT s.Id, u.UserName, u.FullName, u.Role, s.UserAgent, s.CreatedAt, s.LastOkAt, s.LastError, s.FailCount, " +
+                "CASE WHEN s.Endpoint LIKE '%apple.com%' THEN N'Apple' WHEN s.Endpoint LIKE '%googleapis%' THEN N'Google' WHEN s.Endpoint LIKE '%mozilla%' THEN N'Mozilla' " +
+                "WHEN s.Endpoint LIKE '%windows%' OR s.Endpoint LIKE '%microsoft%' THEN N'Microsoft' ELSE N'Khác' END AS Service " +
+                "FROM dbo.PushSubscription s JOIN dbo.AppUser u ON u.UserId = s.UserId ORDER BY u.UserName, s.CreatedAt DESC"));
+            w.Map("DELETE", "/api/notify/subs/{id}", Role.Admin, c =>
+            {
+                Sql.Exec("DELETE dbo.PushSubscription WHERE Id = @id", "@id", int.Parse(c.Route["id"]));
+                c.Audit("Xóa thiết bị nhận thông báo", "#" + c.Route["id"]); return null;
+            });
+        }
+
+        static object Me(Ctx c)
+        {
+            if (!Installed()) return Json.Obj("installed", false);
+            var cfg = Load(); string pub, priv; Vapid(out pub, out priv);
+            int uid = c.Session.UserId;
+            var items = Sql.Query(
+                "SELECT TOP (50) n.Id, n.CreatedAt, n.RuleCode, n.Title, n.Body, n.Url, n.Urgent, n.ResolvedAt, u.ReadAt " +
+                "FROM dbo.NotificationUser u JOIN dbo.Notification n ON n.Id = u.NotificationId " +
+                "WHERE u.UserId = @u AND n.CreatedAt >= DATEADD(day, -7, SYSDATETIME()) ORDER BY ISNULL(n.LastSentAt, n.CreatedAt) DESC", "@u", uid);
+            int unread = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.NotificationUser u JOIN dbo.Notification n ON n.Id = u.NotificationId " +
+                                                   "WHERE u.UserId = @u AND u.ReadAt IS NULL AND n.CreatedAt >= DATEADD(day, -7, SYSDATETIME())", "@u", uid));
+            int subs = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.PushSubscription WHERE UserId = @u", "@u", uid));
+            return Json.Obj("installed", true, "push", cfg.Push, "vapid", pub, "unread", unread, "subs", subs, "items", items);
+        }
+
+        static object Read(Ctx c)
+        {
+            object o; var ids = c.Body.TryGetValue("ids", out o) ? Ints(o) : new List<int>();
+            if (c.S("all", "") == "true")
+                Sql.Exec("UPDATE dbo.NotificationUser SET ReadAt = SYSDATETIME() WHERE UserId = @u AND ReadAt IS NULL", "@u", c.Session.UserId);
+            else if (ids.Count > 0)
+                Sql.Exec("UPDATE dbo.NotificationUser SET ReadAt = SYSDATETIME() WHERE UserId = @u AND ReadAt IS NULL AND NotificationId IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
+                         "@u", c.Session.UserId, "@ids", string.Join(",", ids));
+            return null;
+        }
+
+        static object Subscribe(Ctx c)
+        {
+            if (!Installed()) return NeedTables();
+            string ep = c.Need("endpoint"), p = c.Need("p256dh"), a = c.Need("auth");
+            Uri u;
+            if (!Uri.TryCreate(ep, UriKind.Absolute, out u) || u.Scheme != "https" || ep.Length > 1000) throw new ApiException(400, "Địa chỉ đăng ký thông báo không hợp lệ.");
+            try { if (WebPush.FromB64u(p).Length != 65 || WebPush.FromB64u(a).Length < 16) throw new Exception(); }
+            catch { throw new ApiException(400, "Khóa thông báo của thiết bị không hợp lệ."); }
+            string ua = c.Http.Request.UserAgent ?? ""; if (ua.Length > 300) ua = ua.Substring(0, 300);
+            // app tự gửi lại đăng ký mỗi lần mở (giữ khớp với máy chủ): đã có đúng người + thiết bị thì chỉ cập nhật khóa, không ghi nhật ký
+            if (Sql.Exec("UPDATE dbo.PushSubscription SET P256dh = @p, Auth = @a, UserAgent = @ua WHERE Endpoint = @e AND UserId = @u",
+                         "@u", c.Session.UserId, "@e", ep, "@p", p, "@a", a, "@ua", ua) > 0 && c.S("silent", "") == "true") return Json.Obj("fresh", false);
+            Sql.Exec("DELETE dbo.PushSubscription WHERE Endpoint = @e; " +
+                     "INSERT dbo.PushSubscription (UserId, Endpoint, P256dh, Auth, UserAgent) VALUES (@u, @e, @p, @a, @ua)",
+                     "@u", c.Session.UserId, "@e", ep, "@p", p, "@a", a, "@ua", ua);
+            c.Audit("Bật thông báo trên thiết bị", ua.Length > 120 ? ua.Substring(0, 120) : ua);
+            return Json.Obj("fresh", true);
+        }
+        static object Unsubscribe(Ctx c)
+        {
+            if (!Installed()) return NeedTables();
+            Sql.Exec("DELETE dbo.PushSubscription WHERE Endpoint = @e AND UserId = @u", "@e", c.Need("endpoint"), "@u", c.Session.UserId);
+            c.Audit("Tắt thông báo trên thiết bị");
+            return null;
+        }
+
+        /// <summary>Gửi thử cho chính mình – gửi cả khi công tắc chính đang tắt (người dùng tự bấm).</summary>
+        static object Test(Ctx c)
+        {
+            if (!Installed()) return NeedTables();
+            var cfg = Load();
+            long id = Convert.ToInt64(Sql.Scalar(
+                "INSERT dbo.Notification (RuleCode, EventKey, Title, Body, Url, ResolvedAt) OUTPUT INSERTED.Id VALUES ('TEST', @k, @t, @b, '#overview', SYSDATETIME()); ",
+                "@k", "TEST:" + c.Session.UserName + ":" + DateTime.Now.Ticks, "@t", "Thử thông báo MES",
+                "@b", "Xin chào " + (c.Session.FullName ?? c.Session.UserName) + ". Nhận được tin này là thiết bị đã bật thông báo đúng."));
+            Sql.Exec("INSERT dbo.NotificationUser (NotificationId, UserId) VALUES (@n, @u)", "@n", id, "@u", c.Session.UserId);
+            var r = Push(id, new List<int> { c.Session.UserId }, cfg, "Thử thông báo MES", "Nhận được tin này là thiết bị đã bật thông báo đúng.", "#overview", false, true);
+            c.Audit("Gửi thử thông báo", r.Ok + " thiết bị nhận, " + r.Fail + " lỗi");
+            return Json.Obj("devices", r.Ok + r.Fail, "ok", r.Ok, "fail", r.Fail, "errors", r.Errors);
+        }
+
+        static object SettingsGet(Ctx c)
+        {
+            if (!Installed()) return NeedTables();
+            var cfg = Load(); string pub, priv; Vapid(out pub, out priv);
+            var defs = Defs.Select(d => (object)Json.Obj("code", d.Code, "name", d.Name, "group", d.Group, "thrLabel", d.ThrLabel, "unit", d.Unit, "machineRule", d.MachineRule,
+                "vars", d.Vars.Select(v => (object)Json.Obj("name", v[0], "desc", v[1])).ToList(), "def", Json.Obj("thr", d.Thr, "title", d.Title, "body", d.Body))).ToList();
+            var users = Sql.Query("SELECT u.UserId, u.UserName, u.FullName, u.Role, (SELECT COUNT(*) FROM dbo.PushSubscription s WHERE s.UserId = u.UserId) AS Devices " +
+                                  "FROM dbo.AppUser u WHERE u.Active = 1 ORDER BY u.Role DESC, u.UserName");
+            return Json.Obj("cfg", CfgJson(cfg), "defs", defs, "users", users, "vapid", pub);
+        }
+
+        static object SettingsSave(Ctx c)
+        {
+            if (!Installed()) return NeedTables();
+            object o; var j = c.Body.TryGetValue("cfg", out o) ? o as Dictionary<string, object> : null;
+            if (j == null) throw new ApiException(400, "Thiếu cài đặt.");
+            var cfg = new Cfg(); Fill(cfg, j);
+            foreach (var d in Defs) if (!cfg.Rules.ContainsKey(d.Code)) cfg.Rules[d.Code] = DefaultRule(d);
+            if (cfg.Push && !(cfg.Contact.StartsWith("mailto:") || cfg.Contact.StartsWith("https://")) )
+                throw new ApiException(400, "Bật gửi thông báo đẩy cần ô Liên hệ dạng mailto:email@congty hoặc https://… (Apple bắt buộc).");
+            if (cfg.Contact != "" && System.Text.RegularExpressions.Regex.IsMatch(cfg.Contact, @"(\.invalid|\.local|\.test|localhost|example\.)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                throw new ApiException(400, "Liên hệ phải là email / trang web thật của công ty (Apple từ chối tên miền ảo: .invalid, .local, localhost, example…).");
+            TimeSpan t;
+            foreach (var q in new[] { cfg.QuietFrom, cfg.QuietTo })
+                if (q != "" && !TimeSpan.TryParseExact(q, "hh\\:mm", CultureInfo.InvariantCulture, out t)) throw new ApiException(400, "Giờ yên lặng dạng HH:mm, ví dụ 22:00.");
+            foreach (var kv in cfg.Rules)
+            {
+                var d = DefOf(kv.Key); var r = kv.Value;
+                if (r.Thr <= 0 || r.Thr > 100000) throw new ApiException(400, d.Name + ": ngưỡng không hợp lệ.");
+                if (r.RepeatMin < 0 || r.RepeatMin > 1440 || r.RepeatMax < 0 || r.RepeatMax > 20) throw new ApiException(400, d.Name + ": nhắc lại 0–1440 phút, tối đa 0–20 lần.");
+                if (string.IsNullOrWhiteSpace(r.Title) || r.Title.Length > 150 || (r.Body ?? "").Length > 500) throw new ApiException(400, d.Name + ": tiêu đề bắt buộc (≤150 ký tự), nội dung ≤500 ký tự.");
+            }
+            var json = Json.Write(CfgJson(cfg));
+            SaveSetting("Notify", json, c.Session.UserName);
+            c.Audit("Lưu cài đặt thông báo", (cfg.Push ? "Gửi push: BẬT" : "Gửi push: TẮT") + " · bật: " +
+                    string.Join(", ", cfg.Rules.Where(x => x.Value.On).Select(x => DefOf(x.Key).Name)));
+            return null;
+        }
+
+        // ================================================================== gửi
+        internal class PushResult { public int Ok, Fail; public List<string> Errors = new List<string>(); }
+
+        static PushResult Push(long notificationId, List<int> users, Cfg cfg, string title, string body, string url, bool urgent, bool force)
+        {
+            var res = new PushResult();
+            string note = null;
+            if (!cfg.Push && !force) note = "Chưa bật gửi thông báo đẩy (chỉ hiện chuông trong app)";
+            else if (users.Count == 0) note = "Không có người nhận";
+            else
+            {
+                string pub, priv; Vapid(out pub, out priv);
+                string sub = cfg.Contact.StartsWith("mailto:") || cfg.Contact.StartsWith("https://") ? cfg.Contact : "mailto:mes@injectionmes.invalid";
+                var subs = Sql.Query("SELECT Id, Endpoint, P256dh, Auth FROM dbo.PushSubscription WHERE UserId IN (SELECT CAST(value AS int) FROM STRING_SPLIT(@u, ','))",
+                                     "@u", string.Join(",", users));
+                if (subs.Rows.Count == 0) note = "Người nhận chưa bật thông báo trên điện thoại";
+                string payload = Json.Write(Json.Obj("title", title, "body", body, "url", url, "tag", "mes-" + notificationId, "urgent", urgent, "id", notificationId));
+                foreach (DataRow s in subs.Rows)
+                {
+                    var r = WebPush.Send((string)s["Endpoint"], (string)s["P256dh"], (string)s["Auth"], payload, pub, priv, sub, urgent, urgent ? 86400 : 4 * 3600);
+                    if (r.Ok) { res.Ok++; Sql.Exec("UPDATE dbo.PushSubscription SET LastOkAt = SYSDATETIME(), FailCount = 0, LastError = NULL WHERE Id = @i", "@i", s["Id"]); }
+                    else
+                    {
+                        res.Fail++;
+                        string err = "HTTP " + r.Status + (r.Error != null ? ": " + r.Error : "");
+                        if (err.IndexOf("BadJwtToken", StringComparison.OrdinalIgnoreCase) >= 0)
+                            err += " – Apple từ chối: điền ô Liên hệ (Quản trị → Thông báo) bằng email / trang web THẬT của công ty";
+                        if (res.Errors.Count < 5) res.Errors.Add(err);
+                        if (r.Gone) Sql.Exec("DELETE dbo.PushSubscription WHERE Id = @i", "@i", s["Id"]);      // thiết bị đã gỡ / hết hạn
+                        else Sql.Exec("UPDATE dbo.PushSubscription SET FailCount = FailCount + 1, LastError = @e WHERE Id = @i", "@i", s["Id"], "@e", err.Length > 400 ? err.Substring(0, 400) : err);
+                    }
+                }
+                if (res.Fail > 0) note = "Lỗi: " + res.Errors[0];
+            }
+            // SendCount / LastSentAt = số lần đã "đến lượt gửi" (kể cả khi push tắt / chưa ai bật) – để nhắc lại đúng số lần, không lặp mãi
+            Sql.Exec("UPDATE dbo.Notification SET SendCount = SendCount + 1, LastSentAt = SYSDATETIME(), " +
+                     "PushOk = PushOk + @ok, PushFail = PushFail + @f, PushNote = @n WHERE Id = @id",
+                     "@ok", res.Ok, "@f", res.Fail, "@n", note == null ? null : (note.Length > 300 ? note.Substring(0, 300) : note), "@id", notificationId);
+            return res;
+        }
+
+        // ================================================================== luồng nền
+        static Timer _timer;
+        static int _busy;
+        static DateTime _lastErr = DateTime.MinValue, _cleaned = DateTime.MinValue;
+        static bool _missingLogged;
+
+        public static void Start() { _timer = new Timer(_ => Tick(), null, 60000, 30000); }
+
+        internal class Incident { public string Key; public int? MachineId; public int Id; public Dictionary<string, string> Vars = new Dictionary<string, string>(); }
+
+        static void Tick()
+        {
+            if (Interlocked.Exchange(ref _busy, 1) == 1) return;
+            try
+            {
+                if (!Installed()) { if (!_missingLogged) { _missingLogged = true; Program.Log("Thông báo: chưa cài Database\\24_ThongBao.sql – tạm không chạy."); } return; }
+                var cfg = Load();
+                foreach (var d in Defs)
+                {
+                    var rule = cfg.Rules[d.Code];
+                    var open = new Dictionary<string, DataRow>();
+                    foreach (DataRow r in Sql.Query("SELECT Id, EventKey, SendCount, LastSentAt, CreatedAt FROM dbo.Notification WHERE RuleCode = @c AND ResolvedAt IS NULL", "@c", d.Code).Rows)
+                        open[(string)r["EventKey"]] = r;
+                    var now = new List<Incident>();
+                    if (rule.On)
+                        try { now = Detect(d, rule); }
+                        catch (Exception ex) { LogErr("Thông báo – dò " + d.Code + ": " + ex.Message); continue; }
+                    if (d.MachineRule && rule.Machines.Count > 0) now = now.Where(i => i.MachineId.HasValue && rule.Machines.Contains(i.MachineId.Value)).ToList();
+                    var keys = new HashSet<string>(now.Select(i => i.Key));
+                    foreach (var k in open.Keys.Where(k => !keys.Contains(k)).ToList())
+                        Sql.Exec("UPDATE dbo.Notification SET ResolvedAt = SYSDATETIME() WHERE Id = @i", "@i", open[k]["Id"]);
+                    foreach (var inc in now)
+                    {
+                        DataRow ex;
+                        if (!open.TryGetValue(inc.Key, out ex)) Create(d, rule, cfg, inc);
+                        else if (rule.RepeatMin > 0 && Convert.ToInt32(ex["SendCount"]) <= rule.RepeatMax &&
+                                 (ex["LastSentAt"] is DBNull ? (DateTime)ex["CreatedAt"] : (DateTime)ex["LastSentAt"]).AddMinutes(rule.RepeatMin) <= DateTime.Now)
+                            Repeat(d, rule, cfg, inc, Convert.ToInt64(ex["Id"]));
+                    }
+                }
+                if (_cleaned != DateTime.Today)
+                {
+                    _cleaned = DateTime.Today;
+                    int n = Sql.Exec("DELETE dbo.Notification WHERE CreatedAt < DATEADD(day, -90, SYSDATETIME())");
+                    if (n > 0) Program.Log("Thông báo: đã xóa " + n + " thông báo cũ hơn 90 ngày.");
+                }
+            }
+            catch (Exception ex) { LogErr("Thông báo: " + ex.Message); }
+            finally { Interlocked.Exchange(ref _busy, 0); }
+        }
+        static void LogErr(string m) { if ((DateTime.Now - _lastErr).TotalMinutes >= 30) { _lastErr = DateTime.Now; Program.Log(m); } }
+
+        internal static string FillText(string tpl, Dictionary<string, string> vars)
+        {
+            if (string.IsNullOrEmpty(tpl)) return tpl ?? "";
+            foreach (var kv in vars) tpl = tpl.Replace("{" + kv.Key + "}", kv.Value ?? "");
+            return tpl;
+        }
+        static List<int> Recipients(Rule r)
+        {
+            var t = Sql.Query("SELECT UserId, Role FROM dbo.AppUser WHERE Active = 1");
+            var list = new List<int>();
+            foreach (DataRow x in t.Rows)
+            {
+                int id = Convert.ToInt32(x["UserId"]);
+                if (r.Users.Contains(id) || r.Roles.Contains(Convert.ToString(x["Role"]))) list.Add(id);
+            }
+            return list;
+        }
+        static bool QuietNow(Cfg cfg)
+        {
+            TimeSpan a, b;
+            if (!TimeSpan.TryParseExact(cfg.QuietFrom ?? "", "hh\\:mm", CultureInfo.InvariantCulture, out a) ||
+                !TimeSpan.TryParseExact(cfg.QuietTo ?? "", "hh\\:mm", CultureInfo.InvariantCulture, out b) || a == b) return false;
+            var t = DateTime.Now.TimeOfDay;
+            return a < b ? t >= a && t < b : t >= a || t < b;
+        }
+        static string Url(Def d, Incident inc) { return d.Url.Replace("{id}", inc.Id.ToString()); }
+
+        static void Create(Def d, Rule rule, Cfg cfg, Incident inc)
+        {
+            string title = FillText(rule.Title, inc.Vars), body = FillText(rule.Body, inc.Vars);
+            if (title.Length > 200) title = title.Substring(0, 200); if (body.Length > 1000) body = body.Substring(0, 1000);
+            long id = Convert.ToInt64(Sql.Scalar(
+                "INSERT dbo.Notification (RuleCode, EventKey, Title, Body, Url, Urgent, MachineId) OUTPUT INSERTED.Id VALUES (@c, @k, @t, @b, @url, @ug, @m)",
+                "@c", d.Code, "@k", inc.Key, "@t", title, "@b", body, "@url", Url(d, inc), "@ug", rule.Urgent, "@m", (object)inc.MachineId));
+            var users = Recipients(rule);
+            if (users.Count > 0)
+                Sql.Exec("INSERT dbo.NotificationUser (NotificationId, UserId) SELECT @n, CAST(value AS int) FROM STRING_SPLIT(@u, ',')", "@n", id, "@u", string.Join(",", users));
+            if (cfg.Push && rule.Quiet && !rule.Urgent && QuietNow(cfg))
+                Sql.Exec("UPDATE dbo.Notification SET PushNote = N'Giờ yên lặng – chỉ hiện chuông trong app' WHERE Id = @i", "@i", id);
+            else Push(id, users, cfg, title, body, Url(d, inc), rule.Urgent, false);
+        }
+        static void Repeat(Def d, Rule rule, Cfg cfg, Incident inc, long id)
+        {
+            if (!cfg.Push || (rule.Quiet && !rule.Urgent && QuietNow(cfg))) return;
+            string title = FillText(rule.Title, inc.Vars), body = FillText(rule.Body, inc.Vars);
+            if (title.Length > 200) title = title.Substring(0, 200); if (body.Length > 1000) body = body.Substring(0, 1000);
+            Sql.Exec("UPDATE dbo.Notification SET Title = @t, Body = @b WHERE Id = @i; UPDATE dbo.NotificationUser SET ReadAt = NULL WHERE NotificationId = @i",
+                     "@t", title, "@b", body, "@i", id);
+            Push(id, Recipients(rule), cfg, "(Nhắc lại) " + title, body, Url(d, inc), rule.Urgent, false);
+        }
+
+        // ------------------------------------------------------------------ dò sự cố từng loại
+        static string Min(double sec) { return Math.Round(sec / 60).ToString("0", CultureInfo.InvariantCulture); }
+        static string Num(double v) { return v.ToString("#,0", CultureInfo.InvariantCulture).Replace(",", "."); }
+
+        internal static List<Incident> Detect(Def d, Rule rule)
+        {
+            var list = new List<Incident>();
+            switch (d.Code)
+            {
+                case "STOP_LONG":      // lần dừng đã gộp (giống trang Lý do dừng) đang diễn ra, chưa có lý do, đủ số phút
+                    {
+                        int minM, run; Api.DtCfg(out minM, out run);
+                        var t = Sql.Query(Api.DtGroupSql +
+                            "SELECT a.MachineId, m.Code, a.StartTime, a.StopSec, a.Events, " +
+                            "(SELECT TOP 1 k.AlarmText FROM k WHERE k.MachineId = a.MachineId AND k.Grp = a.Grp AND k.AlarmText IS NOT NULL ORDER BY k.Sec DESC) AS AlarmText " +
+                            "FROM a JOIN dbo.Machine m ON m.MachineId = a.MachineId " +
+                            "WHERE a.EndTime >= DATEADD(second, -5, SYSDATETIME()) AND a.NoReason > 0 AND a.StopSec >= @sec " +
+                            "AND EXISTS (SELECT 1 FROM dbo.MachineLive l WHERE l.MachineId = a.MachineId AND l.Status IN (2, 3))",
+                            "@f", DateTime.Now.AddHours(-24), "@m", DBNull.Value, "@run", run, "@sec", (int)(rule.Thr * 60));
+                        foreach (DataRow r in t.Rows)
+                        {
+                            var i = new Incident { MachineId = Convert.ToInt32(r["MachineId"]), Id = Convert.ToInt32(r["MachineId"]),
+                                                   Key = "M" + r["MachineId"] + "@" + ((DateTime)r["StartTime"]).ToString("yyyyMMddHHmmss") };
+                            i.Vars["may"] = (string)r["Code"]; i.Vars["phut"] = Min(Convert.ToDouble(r["StopSec"]));
+                            i.Vars["gio"] = ((DateTime)r["StartTime"]).ToString("HH:mm"); i.Vars["so_lan"] = Convert.ToString(r["Events"]);
+                            i.Vars["loi"] = r["AlarmText"] as string ?? "";
+                            list.Add(i);
+                        }
+                        break;
+                    }
+                case "ALARM":
+                case "OFFLINE":        // trạng thái hiện tại của máy (MachineLive) đã kéo dài đủ số phút
+                    {
+                        var t = Sql.Query("SELECT l.MachineId, m.Code, l.StatusSince, l.AlarmText, DATEDIFF(second, l.StatusSince, SYSDATETIME()) AS Sec " +
+                                          "FROM dbo.MachineLive l JOIN dbo.Machine m ON m.MachineId = l.MachineId " +
+                                          "WHERE l.Status = @s AND l.StatusSince <= DATEADD(second, -@sec, SYSDATETIME())",
+                                          "@s", d.Code == "ALARM" ? 3 : 0, "@sec", (int)(rule.Thr * 60));
+                        foreach (DataRow r in t.Rows)
+                        {
+                            var i = new Incident { MachineId = Convert.ToInt32(r["MachineId"]), Id = Convert.ToInt32(r["MachineId"]),
+                                                   Key = "M" + r["MachineId"] + "@" + ((DateTime)r["StatusSince"]).ToString("yyyyMMddHHmmss") };
+                            i.Vars["may"] = (string)r["Code"]; i.Vars["phut"] = Min(Convert.ToDouble(r["Sec"]));
+                            i.Vars["gio"] = ((DateTime)r["StatusSince"]).ToString("HH:mm"); i.Vars["loi"] = r["AlarmText"] as string ?? "Lỗi máy";
+                            list.Add(i);
+                        }
+                        break;
+                    }
+                case "MOLD_DUE":
+                case "MOLD_OVER":      // % shot từ lần bảo dưỡng (vw_MoldShotStatus, giống trang Shot khuôn). "Sắp đến hạn" dừng ở ngưỡng "quá hạn".
+                    {
+                        if (Sql.Scalar("SELECT OBJECT_ID(N'dbo.vw_MoldShotStatus')") == null || Sql.Scalar("SELECT OBJECT_ID(N'dbo.vw_MoldShotStatus')") is DBNull) break;
+                        double over = d.Code == "MOLD_DUE" ? Load().Rules["MOLD_OVER"].Thr : 1e9;
+                        var t = Sql.Query("SELECT s.MoldId, s.Model, s.Item, s.MoldNo, s.Code, s.ShotsSinceMaint, s.MaintIntervalShots, s.MaintPct, s.MaintAt, m.Code AS Machine " +
+                                          "FROM dbo.vw_MoldShotStatus s LEFT JOIN dbo.Machine m ON m.MachineId = s.MountedMachineId " +
+                                          "WHERE s.Active = 1 AND s.NoCounter = 0 AND s.MaintPct * 100 >= @a AND s.MaintPct * 100 < @b",
+                                          "@a", rule.Thr, "@b", d.Code == "MOLD_DUE" && over > rule.Thr ? over : 1e9);
+                        foreach (DataRow r in t.Rows)
+                        {
+                            int id = Convert.ToInt32(r["MoldId"]);
+                            var i = new Incident { Id = id, Key = "K" + id + "@" + (r["MaintAt"] is DBNull ? "0" : ((DateTime)r["MaintAt"]).ToString("yyyyMMddHHmmss")) };
+                            string name = r["Model"] is DBNull && r["Item"] is DBNull ? Convert.ToString(r["Code"])
+                                        : r["Model"] + " / " + r["Item"] + (r["MoldNo"] is DBNull ? "" : " #" + r["MoldNo"]);
+                            i.Vars["khuon"] = name; i.Vars["shot"] = Num(Convert.ToDouble(r["ShotsSinceMaint"]));
+                            i.Vars["chu_ky_bd"] = r["MaintIntervalShots"] is DBNull ? "50.000" : Num(Convert.ToDouble(r["MaintIntervalShots"]));
+                            i.Vars["pt"] = Math.Round(Convert.ToDouble(r["MaintPct"]) * 100).ToString("0");
+                            i.Vars["may"] = r["Machine"] as string ?? ""; i.Vars["tren_may"] = r["Machine"] is DBNull ? "" : " – đang lắp " + r["Machine"];
+                            list.Add(i);
+                        }
+                        break;
+                    }
+                case "SYSTEM":
+                    {
+                        var last = Sql.Scalar("SELECT MAX(LastUpdate) FROM dbo.MachineLive");
+                        if (last is DateTime && ((DateTime)last).AddMinutes(rule.Thr) < DateTime.Now)
+                        {
+                            var i = new Incident { Key = "COLLECTOR@" + ((DateTime)last).ToString("yyyyMMddHHmmss") };
+                            i.Vars["van_de"] = "Collector ngừng ghi dữ liệu";
+                            i.Vars["noi_dung"] = "Không có dữ liệu máy mới từ " + ((DateTime)last).ToString("HH:mm dd/MM") + ". Kiểm tra dịch vụ InjectionCollector trên server.";
+                            list.Add(i);
+                        }
+                        foreach (var dr in DriveInfo.GetDrives())
+                        {
+                            try
+                            {
+                                if (dr.DriveType != DriveType.Fixed || !dr.IsReady) continue;
+                                double freePct = 100.0 * dr.AvailableFreeSpace / dr.TotalSize;
+                                if (freePct < 10)
+                                {
+                                    var i = new Incident { Key = "DISK@" + dr.Name };
+                                    i.Vars["van_de"] = "Ổ " + dr.Name.TrimEnd('\\') + " sắp đầy";
+                                    i.Vars["noi_dung"] = "Còn trống " + Math.Round(dr.AvailableFreeSpace / 1073741824.0, 1).ToString(CultureInfo.InvariantCulture) + " GB (" +
+                                                         Math.Round(freePct, 1).ToString(CultureInfo.InvariantCulture) + "%). Dọn ổ hoặc chuyển sao lưu.";
+                                    list.Add(i);
+                                }
+                            }
+                            catch { }
+                        }
+                        break;
+                    }
+            }
+            return list;
+        }
+    }
+}

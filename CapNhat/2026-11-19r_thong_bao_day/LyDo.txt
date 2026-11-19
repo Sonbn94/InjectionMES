@@ -1,0 +1,8 @@
+﻿2026-11-19 (r) – Thông báo đẩy trên app MES, đợt 1 (công tắc gửi push để TẮT – anh Sơn bật & thử ngày 20/11)
+Lý do: anh Sơn chốt dùng thông báo trên app MES thay KakaoTalk; Quản trị chỉnh được loại nào, nội dung, khi nào gửi, gửi cho ai. Phương án + cách bật: C:\InjectionMES\PHUONG_AN_THONG_BAO.md (mục 0).
+- Database\24_ThongBao.sql: bảng PushSubscription (thiết bị đã bật), Notification (thông báo), NotificationUser (người nhận / đã đọc). Cài đặt lưu WebSetting 'Notify', khóa VAPID 'NotifyVapid' (tự tạo).
+- Web\MesWeb.exe: luồng nền 30 giây dò 6 loại: Máy dừng lâu, Máy lỗi, Máy mất kết nối, Khuôn sắp / quá hạn bảo dưỡng, Sự cố hệ thống (Collector ngừng ghi, ổ đĩa sắp đầy). 1 sự cố báo 1 lần, nhắc lại theo cài đặt, tự hết khi sự cố hết. Gửi Web Push (VAPID, mã hóa RFC 8291 – tự kiểm: MesWeb.exe /pushtest) chỉ khi bật công tắc.
+- Web\wwwroot\app.js, app.css, sw.js: chuông 🔔 trên thanh tiêu đề (thông báo 7 ngày, số chưa đọc); Menu → "🔔 Thông báo trên máy này" (bật / tắt / gửi thử); trang Quản trị → Thông báo (Cài đặt, Nhật ký gửi, Thiết bị đã bật); service worker hiện thông báo và mở đúng trang khi bấm.
+Đã thử trên bản sao DB (MES_THU, web cổng 8099): tạo đúng thông báo dừng lâu / lỗi / mất kết nối / khuôn / Collector ngừng ghi; tắt loại → thông báo tự "đã hết"; sửa và lưu cài đặt; chặn Liên hệ sai; gửi tới máy chủ Google / Apple / Mozilla thật bằng đăng ký giả: chữ ký VAPID được chấp nhận (Apple cần Liên hệ thật). CHƯA thử trên điện thoại thật.
+Rà tự động mọi trang/tab + hộp thoại thông báo ở 5 cỡ (375×812, 768×1024, 1024×768, 1366×650, 1920×1080): không lỗi.
+Sau khi cài: Ctrl+F5 (máy tính) / tải lại app trên điện thoại.

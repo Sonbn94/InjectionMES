@@ -359,3 +359,20 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 .bottomnav a { position: relative; }
 .bottomnav .navcount { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; }
 .dtsum { padding: 2px 0 6px; line-height: 1.4; color: var(--dim); font-size: 13px; }
+
+/* Thông báo (19/11/2026): chuông trên thanh tiêu đề, danh sách, trang cài đặt */
+.bellbtn { margin-left: auto; position: relative; background: none; border: 0; font-size: 20px; line-height: 1; padding: 4px 8px; cursor: pointer; color: inherit; }
+.bellbtn .navcount { position: absolute; top: -4px; right: -4px; margin: 0; }
+.noti { padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; margin: 0 0 8px; cursor: pointer; font-size: 14px; line-height: 1.4; }
+.noti:hover { background: #f3f4f6; }
+.noti.unread { border-left: 4px solid var(--accent); background: #eff6ff; }
+.noti.urgent b { color: var(--alarm); }
+.noti small { color: var(--dim); display: block; margin-top: 2px; }
+.chks { display: flex; flex-wrap: wrap; gap: 4px 14px; flex: 1; min-width: 0; }
+.chks.scroll { max-height: 150px; overflow: auto; border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; }
+.chk { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 14px; }
+.notipv { flex: 1; min-width: 0; border: 1px dashed var(--line); border-radius: 6px; padding: 8px 10px; background: #f9fafb; font-size: 14px; line-height: 1.4; }
+.varbtn { padding: 2px 8px; font-size: 13px; font-family: Consolas, monospace; }
+.pushsw { font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+.grid td.pvcell { min-width: 280px; }
+.grid td.whocell { min-width: 120px; }
