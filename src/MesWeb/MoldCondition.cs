@@ -34,7 +34,7 @@ namespace MesWeb
         static object Molds(Ctx c)
         {
             return Sql.Query(
-                "SELECT md.MoldId AS id, " + MoldName + " AS name, md.Code, md.Active, s.Versions, s.Machines, ISNULL(s.Stds, 0) AS Stds, s.LastTs " +
+                "SELECT md.MoldId AS id, " + MoldName + " AS name, md.Code, md.Model, md.Item, md.MoldNo, md.ProductName, md.AssetCode, md.Active, s.Versions, s.Machines, ISNULL(s.Stds, 0) AS Stds, s.LastTs " +
                 "FROM dbo.Mold md OUTER APPLY (SELECT COUNT(*) AS Versions, COUNT(DISTINCT x.MachineId) AS Machines, SUM(CAST(x.IsStd AS int)) AS Stds, MAX(x.Ts) AS LastTs " +
                 "  FROM dbo.MoldCondition x WHERE x.MoldId = md.MoldId) s " +
                 "WHERE md.Active = 1 OR s.Versions > 0 " +
@@ -131,8 +131,8 @@ namespace MesWeb
                 "CROSS APPLY (SELECT TOP (1) mc.MoldId FROM dbo.MoldChange mc WHERE mc.MachineId = ch.MachineId AND mc.StartTime <= ch.Ts ORDER BY mc.StartTime DESC, mc.Id DESC) cm " +
                 "JOIN dbo.Mold md ON md.MoldId = cm.MoldId " +
                 "WHERE ch.Ts >= @f AND ch.Ts < @t AND (@mo IS NULL OR cm.MoldId = @mo) AND (@ma IS NULL OR ch.MachineId = @ma) " +
-                "AND (@n = N'' OR ch.ParamName LIKE N'%' + @n + N'%') ORDER BY ch.Ts DESC",
-                "@f", from, "@t", to, "@mo", (object)mold, "@ma", (object)machine, "@n", c.Q("q", ""));
+                "AND (@n = N'' OR ch.ParamName LIKE N'%' + @n + N'%') AND (@ns = N'' OR ch.ParamName IN (SELECT value FROM STRING_SPLIT(@ns, N'|'))) ORDER BY ch.Ts DESC",
+                "@f", from, "@t", to, "@mo", (object)mold, "@ma", (object)machine, "@n", c.Q("q", ""), "@ns", c.Q("names", ""));
         }
 
         // ================================================================== kỹ sư

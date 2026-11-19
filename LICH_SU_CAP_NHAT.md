@@ -8,7 +8,20 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (a) – Danh mục: giữ vị trí sau khi sửa / xóa; chọn nhiều dòng để Sửa / Sao chép / Xóa (gói `2026-11-19a_danh_muc_chon_nhieu`, CHỜ anh chạy CAP_NHAT.bat)
+## 2026-11-19 (b) – Ô tìm kiếm tìm theo mọi thông tin của mục (gói `2026-11-19b_tim_kiem_moi_thong_tin`, CHỜ anh chạy CAP_NHAT.bat)
+
+**Lý do**: anh Sơn: các ô tìm kiếm phải tìm theo toàn bộ thông tin của mục liên quan, vd. tìm khuôn theo model, item, mã tài sản, tên khách hàng trong 1 ô.
+
+**Thay đổi** (`MesWeb.exe` + `app.js`, không đổi SQL):
+- Cách tìm chung: nhiều từ cách nhau dấu cách, không dấu (đ = d), không phân biệt hoa/thường, dòng phải có đủ các từ ở bất kỳ thông tin nào. JS: `words()`, `hasWords()`, `moldText()` (tên, mã, model, item, #số, sản phẩm/khách hàng, mã tài sản), `MOLD_Q`. Máy chủ: `Sql.Words(q, args, cột…)` → `REPLACE(CONCAT(…) COLLATE Latin1_General_CI_AI, 'đ','d') LIKE @w0 …` (có thoát `% _ [`).
+- `/api/lookups` (molds) và `/api/cond/molds` trả thêm Code, Model, Item, MoldNo, ProductName, AssetCode. `/api/moldchanges?q=` tìm khuôn + máy + ghi chú + người nhập, trả thêm AssetCode. `/api/audit?q=` thêm cột Computer. `/api/cond/changes` nhận `names=` (tên thông số từ nhãn tiếng Việt).
+- Trang: Thay khuôn (ô Tìm khuôn + lịch sử), Danh mục (THÊM ô tìm mọi cột cho mọi bảng; dòng đã tích bị lọc ẩn thì bỏ chọn), Shot khuôn, Điều kiện đúc (tab theo khuôn; tab lịch sử thêm ô Tìm khuôn, ô thông số tìm bằng tên tiếng Việt), Nhật ký thao tác.
+
+**Kiểm tra**: bản sao CSDL sáng 19/11 (`MES_THU`, đã xóa) + MesWeb bản thử cổng 8099: "seowon pogo" → đúng khuôn (API lịch sử + Danh mục 10/185), "J16775" → 1 khuôn theo mã tài sản, "samkwang #7 rear" ở Thay khuôn → 2/184, "dang nhap" ở Nhật ký → "Đăng nhập", "100%_" → không lỗi, rỗng; "thoi gian giu" ở lịch sử thông số A-03 → chỉ Thời gian giữ áp 1/2; Danh mục: lọc ẩn dòng đã tích → bỏ chọn. Khổ điện thoại 375 px không tràn ngang. CHƯA thử trên điện thoại thật.
+
+**Quay lại**: thư mục `Backup\2026-11-19b_…\Web` do CAP_NHAT tạo.
+
+## 2026-11-19 (a) – Danh mục: giữ vị trí sau khi sửa / xóa; chọn nhiều dòng để Sửa / Sao chép / Xóa (gói `2026-11-19a_danh_muc_chon_nhieu`, đã cài 18/11 21:29)
 
 **Lý do**: anh Sơn: sửa, xóa ở Danh mục thì danh sách tự trôi về đầu, không giữ ở chỗ vừa thao tác; muốn làm kiểu Ecount ERP – ô tích ở đầu dòng, nút sửa / xóa / sao chép nhiều mục cùng lúc.
 
@@ -719,3 +732,11 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-18m_lam_tron_tra_cuu** lúc 2026-11-18 16:23:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18m_lam_tron_tra_cuu_20261118_162301`
 
 > **Đã cài gói 2026-11-18n_phan_quyen_sap_xep** lúc 2026-11-18 16:50:50 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18n_phan_quyen_sap_xep_20261118_165043`
+
+> **Đã cài gói 2026-11-18o_shot_khuon** lúc 2026-11-18 20:08:19 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18o_shot_khuon_20261118_200812`
+
+> **Đã cài gói 2026-11-18p_qr_khuon_may** lúc 2026-11-18 21:02:31 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18p_qr_khuon_may_20261118_210224`
+
+> **Đã cài gói 2026-11-18q_nap_ma_tai_san** lúc 2026-11-18 21:09:06 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-18q_nap_ma_tai_san_20261118_210905`
+
+> **Đã cài gói 2026-11-19a_danh_muc_chon_nhieu** lúc 2026-11-18 21:29:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19a_danh_muc_chon_nhieu_20261118_212908`

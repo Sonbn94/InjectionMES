@@ -1,39 +1,30 @@
-﻿CẬP NHẬT – 2026-11-18 16:50:43
-Gói: 2026-11-18n_phan_quyen_sap_xep
+﻿CẬP NHẬT – 2026-11-18 21:29:08
+Gói: 2026-11-19a_danh_muc_chon_nhieu
 Lý do / nội dung:
-   2026-11-18 (aa) – Sắp xếp theo cột ở mọi bảng; Phân quyền & bật/tắt chức năng; bộ lọc Tra cứu thông số; tên tiếng Việt mọi trang
-   Lý do: anh Sơn yêu cầu: bảng sắp xếp được theo từng cột; ẩn/hiện chức năng theo quyền, Quản trị có menu phân quyền và bật/tắt chức năng không dùng; Tra cứu có thêm bộ lọc; "Bộ thông số" và các trang còn hiện mã tag -> tiếng Việt.
-   - Database\19_PhanQuyen.sql: bảng dbo.WebSetting (lưu cấu hình phân quyền). Chưa có bảng => web vẫn chạy với quyền mặc định.
-   - Web\MesWeb.exe: API /api/access (xem / lưu phân quyền); máy chủ chặn API của chức năng đang tắt hoặc vai trò không được phép; Thay đổi thông số tìm theo tên tiếng Việt.
-   - Web\wwwroot\app.js, app.css: bấm tiêu đề cột để sắp xếp tăng / giảm; menu Quản trị -> Phân quyền & tính năng; menu và nút nhập/sửa ẩn theo quyền;
-     Tra cứu: lọc theo nhóm, loại, chỉ thông số đã chọn, "Chọn hết (đang lọc)", chọn khoảng thời gian theo lần lắp khuôn, bảng "chỉ dòng có thay đổi", Giá trị hiện tại theo bộ lọc;
-     Bộ thông số tại một thời điểm / lịch sử thay đổi / Điều kiện đúc: tên tiếng Việt, bỏ cột mã tag.
-   Mặc định giữ nguyên quyền cũ. Đăng nhập Quản trị -> menu Phân quyền & tính năng để chỉnh.
-1. Chạy 19_PhanQuyen.sql ...
-   Changed database context to 'MES'.
-   19_PhanQuyen: đã tạo bảng dbo.WebSetting
+   2026-11-19 (a) – Danh mục: giữ vị trí sau khi sửa / xóa; tích chọn nhiều dòng để Sửa / Sao chép / Xóa cùng lúc (kiểu Ecount ERP)
+   Lý do: anh Sơn: sửa, xóa ở Danh mục thì danh sách trôi về đầu; muốn có ô tích đầu dòng + nút sửa, xóa, sao chép nhiều mục.
+   - Web\wwwroot\app.js, app.css (chỉ giao diện, không đổi MesWeb.exe / SQL):
+     * Tải lại sau khi thêm / sửa / xóa: giữ nguyên vị trí cuộn và các dòng đang chọn; dòng vừa sửa / thêm tô vàng vài giây.
+     * Ô tích ở đầu mỗi dòng, ô trên cùng = chọn tất cả. Thanh nút dính trên cùng khi cuộn: Thêm mới, Sửa, Sao chép, Xóa, Bỏ chọn, "Đã chọn N dòng".
+     * Sửa 1 dòng = hộp sửa như cũ; nhiều dòng = hộp "Sửa N dòng": tích "Đổi" ở cột muốn sửa, nhập giá trị mới -> áp cho mọi dòng,
+       cột không tích giữ nguyên (mã / số # / IP / mã tài sản riêng từng dòng không có trong hộp này).
+     * Sao chép nhiều dòng: mở lần lượt hộp "Thêm từ bản sao" (1/N, 2/N…), nút "Lưu & tiếp", Hủy = dừng. Khuôn: bỏ trống Số #, mã khuôn, mã tài sản.
+     * Xóa nhiều dòng: hỏi 1 lần (liệt kê dòng), xóa từng dòng; dòng đang được dữ liệu khác dùng báo lỗi riêng, các dòng khác vẫn xóa.
+     * Bấm vào dòng vẫn = sửa dòng đó. Bỏ cột nút Sửa / Sao chép / Xóa ở từng dòng.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-18n_phan_quyen_sap_xep_20261118_165043\Web
-   + MesWeb.exe
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19a_danh_muc_chon_nhieu_20261118_212908\Web
    + wwwroot\app.css
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261118.log:
-     2026-11-18 16:23:04 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-18 16:25:34 Điều kiện đúc: tự lưu A-02 #21 CHANGE (18 thông số đổi), A-04 #22 CHANGE (18 thông số đổi), A-05 #23 CHANGE (18 thông số đổi)
-     2026-11-18 16:50:43 === MesWeb đã dừng ===
-     2026-11-18 16:50:45 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
-     2026-11-18 16:50:45 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-   Bảng cấu hình web (phải có dbo.WebSetting):
-   WebSettingId
-   ------------
-   1346103836
-   Cấu hình phân quyền đã lưu (trống = đang dùng mặc định):
-   Name UpdatedAt UpdatedBy Value
-   ---- --------- --------- -----
+     2026-11-18 21:02:27 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+     2026-11-18 21:02:27 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-18 21:29:09 === MesWeb đã dừng ===
+     2026-11-18 21:29:11 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+     2026-11-18 21:29:11 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-18n_phan_quyen_sap_xep_20261118_165043\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19a_danh_muc_chon_nhieu_20261118_212908\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

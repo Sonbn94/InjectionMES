@@ -71,10 +71,11 @@ namespace MesWeb
             QrApi.Register(w);                                             // quét QR khuôn (mã tài sản) / máy đúc (mã máy) (18/11/2026)
             w.Map("GET", "/api/access", Role.Viewer, Access.Get);          // phân quyền + bật/tắt chức năng
             w.Map("POST", "/api/access", Role.Admin, Access.Save);
-            w.Map("GET", "/api/audit", Role.Admin, c => Sql.Query(
-                "SELECT TOP (5000) Ts, UserName, Computer, Action, Detail FROM dbo.AuditLog WHERE Ts >= @f " +
-                "AND (@q = N'' OR UserName LIKE N'%' + @q + N'%' OR Action LIKE N'%' + @q + N'%' OR Detail LIKE N'%' + @q + N'%') ORDER BY Ts DESC",
-                "@f", c.QDate("from", DateTime.Today.AddDays(-7)), "@q", c.Q("q", "")));
+            w.Map("GET", "/api/audit", Role.Admin, c => {
+                var a = new List<object> { "@f", c.QDate("from", DateTime.Today.AddDays(-7)) };
+                string wq = Sql.Words(c.Q("q", ""), a, "UserName", "Computer", "Action", "Detail");
+                return Sql.Query("SELECT TOP (5000) Ts, UserName, Computer, Action, Detail FROM dbo.AuditLog WHERE Ts >= @f" + wq + " ORDER BY Ts DESC", a.ToArray());
+            });
         }
 
         // ================================================================== phiên đăng nhập
@@ -157,7 +158,7 @@ namespace MesWeb
         {
             return Json.Obj(
                 "machines", Sql.Query("SELECT MachineId AS id, Code AS name FROM dbo.Machine ORDER BY SortOrder, Code"),
-                "molds", Sql.Query("SELECT MoldId AS id, CASE WHEN Model IS NULL AND Item IS NULL THEN Code ELSE ISNULL(Model, N'') + N' / ' + ISNULL(Item, N'') + ISNULL(N' #' + MoldNo, N'') END + " +
+                "molds", Sql.Query("SELECT MoldId AS id, Code, Model, Item, MoldNo, ProductName, AssetCode, CASE WHEN Model IS NULL AND Item IS NULL THEN Code ELSE ISNULL(Model, N'') + N' / ' + ISNULL(Item, N'') + ISNULL(N' #' + MoldNo, N'') END + " +
                     "ISNULL(N' – ' + NULLIF(ProductName, N''), N'') + N' (' + CAST(StdCycleSec AS nvarchar(20)) + N' s)' AS name FROM dbo.Mold WHERE Active = 1 ORDER BY Model, Item, MoldNo, Code"),
                 "shifts", Sql.Query("SELECT ShiftId AS id, Name AS name FROM dbo.Shift WHERE Active = 1 ORDER BY StartTime"),
                 "reasons", Sql.Query("SELECT Code AS id, Name + CASE WHEN IsPlanned = 1 THEN N' (có kế hoạch)' ELSE N'' END AS name FROM dbo.StopReason ORDER BY Category, Name"));
@@ -343,15 +344,16 @@ namespace MesWeb
 
         static object MoldChanges(Ctx c)
         {
+            // ô Khuôn: tìm theo mọi thông tin khuôn + máy + ghi chú, nhiều từ, không dấu (19/11/2026)
+            var a = new List<object> { "@m", (object)c.QInt("machine"), "@f", c.QDate("from", new DateTime(2000, 1, 1)), "@t", c.QDate("to", FarFuture) };
+            string w = Sql.Words(c.Q("q", ""), a, "md.Code", "md.Model", "md.Item", "N'#' + md.MoldNo", "md.ProductName", "md.AssetCode", "m.Code", "i.Note", "i.CreatedBy");
             return Sql.Query(
                 "SELECT TOP (5000) i.Id, m.Code AS Machine, CASE WHEN i.MoldId IS NULL THEN N'Tháo khuôn' ELSE N'Lắp khuôn' END AS Action, " +
-                "md.Model, md.Item, md.MoldNo, md.Code AS Mold, md.ProductName, md.Cavity, md.StdCycleSec, i.StartTime, i.EndTime, " +
+                "md.Model, md.Item, md.MoldNo, md.Code AS Mold, md.ProductName, md.AssetCode, md.Cavity, md.StdCycleSec, i.StartTime, i.EndTime, " +
                 "CAST(DATEDIFF(minute, i.StartTime, ISNULL(i.EndTime, SYSDATETIME())) / 60.0 AS decimal(9,1)) AS Hours, i.Note, i.CreatedBy " +
                 "FROM dbo.vw_MoldInterval i JOIN dbo.Machine m ON m.MachineId = i.MachineId LEFT JOIN dbo.Mold md ON md.MoldId = i.MoldId " +
-                "WHERE (@m IS NULL OR i.MachineId = @m) AND ISNULL(i.EndTime, '99991231') >= @f AND i.StartTime < @t " +
-                "AND (@q = N'' OR md.Code LIKE N'%' + @q + N'%' OR md.Model LIKE N'%' + @q + N'%' OR md.Item LIKE N'%' + @q + N'%' OR md.ProductName LIKE N'%' + @q + N'%') " +
-                "ORDER BY i.StartTime DESC, i.Id DESC",
-                "@m", (object)c.QInt("machine"), "@f", c.QDate("from", new DateTime(2000, 1, 1)), "@t", c.QDate("to", FarFuture), "@q", c.Q("q", "").Trim());
+                "WHERE (@m IS NULL OR i.MachineId = @m) AND ISNULL(i.EndTime, '99991231') >= @f AND i.StartTime < @t" + w + " " +
+                "ORDER BY i.StartTime DESC, i.Id DESC", a.ToArray());
         }
 
         /// <summary>

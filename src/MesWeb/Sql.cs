@@ -76,6 +76,25 @@ namespace MesWeb
             return t.Rows.Count == 0 ? null : t.Rows[0][0];
         }
 
+        /// <summary>
+        /// Ô tìm kiếm: mỗi từ (cách nhau dấu cách) phải có trong ít nhất một cột của <paramref name="cols"/>,
+        /// không phân biệt hoa/thường, có/không dấu (đ = d). Trả về đoạn " AND …" và thêm tham số @w0, @w1… vào <paramref name="args"/>.
+        /// </summary>
+        public static string Words(string q, System.Collections.Generic.List<object> args, params string[] cols)
+        {
+            var parts = (q ?? "").Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0 || cols.Length == 0) return "";
+            string all = "REPLACE(CONCAT(" + string.Join(", N' | ', ", cols) + ") COLLATE Latin1_General_CI_AI, N'đ', N'd')";
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < parts.Length && i < 10; i++)
+            {
+                string w = parts[i].Replace("đ", "d").Replace("Đ", "d").Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
+                sb.Append(" AND ").Append(all).Append(" LIKE N'%' + @w").Append(i).Append(" + N'%'");
+                args.Add("@w" + i); args.Add(w);
+            }
+            return sb.ToString();
+        }
+
         /// <summary>Ghi nhật ký thao tác; lỗi ghi nhật ký không làm hỏng thao tác chính.</summary>
         public static void Audit(string user, string client, string action, string detail = null)
         {

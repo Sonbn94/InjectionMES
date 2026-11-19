@@ -1,0 +1,12 @@
+﻿2026-11-19 (b) – Ô tìm kiếm tìm theo mọi thông tin (khuôn: model, item, số #, khách hàng, mã tài sản…)
+Lý do: anh Sơn: ô tìm kiếm phải tìm theo toàn bộ thông tin của mục, vd. tìm khuôn theo model, item, mã tài sản, tên khách hàng trong 1 ô.
+- Web\MesWeb.exe + Web\wwwroot\app.js (không đổi SQL):
+  * Cách tìm chung: gõ nhiều từ cách nhau dấu cách, không cần dấu, không phân biệt hoa/thường; dòng phải có đủ các từ (ở bất kỳ cột nào).
+    Vd. "seowon pogo" = khuôn của khách SEOWON có chữ POGO; "J16775" = khuôn có mã tài sản J16775; "samkwang #7 rear".
+  * Thay khuôn: ô Tìm khuôn tìm theo model, item, số #, mã khuôn, sản phẩm / khách hàng, mã tài sản (QR), máy đang lắp.
+  * Thay khuôn – Lịch sử: ô Khuôn tìm theo mọi thông tin khuôn + máy + ghi chú + người nhập; thêm cột Mã tài sản.
+  * Danh mục (mọi bảng): THÊM ô tìm trên bảng, lọc theo mọi cột, hiện "N / tổng dòng khớp". Dòng đã tích bị lọc ẩn thì bỏ chọn
+    (Sửa / Xóa chỉ tác động dòng đang thấy).
+  * Shot khuôn, Điều kiện đúc (theo khuôn + lịch sử thay đổi): ô tìm khuôn như trên; tab lịch sử thêm ô Tìm khuôn,
+    ô thông số tìm được bằng tên tiếng Việt (vd. "áp giữ").
+  * Nhật ký thao tác: tìm nhiều từ, không dấu, cả cột Máy tính.
