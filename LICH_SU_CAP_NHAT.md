@@ -8,7 +8,10 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (j) – Quét QR nhanh + QR ở mọi ô tìm khuôn / máy + màn Hoạt động máy (gói `2026-11-19j_quet_qr_nhanh`, chờ cài)
+## 2026-11-19 (k) – Shot khuôn vào nhóm NHẬP LIỆU + 2 tab (gói `2026-11-19k_shot_khuon_nhap_lieu`, chờ cài)
+- `app.js`: PAGES `moldshot` chuyển sau `molds`; `pageMoldShot` dùng `entryTabs`: tab Nhập liệu = ô tìm khuôn + `qrFindBtn` (`presetQr` tự xác nhận) + chọn loại Check/Maint + `counterBox` + ghi chú → `POST /api/moldshot/reading`. Đã thử trên bản sao: ghi 123.456 có ảnh, QrVerified = 1.
+
+## 2026-11-19 (j) – Quét QR nhanh + QR ở mọi ô tìm khuôn / máy + màn Hoạt động máy (gói `2026-11-19j_quet_qr_nhanh`, đã cài)
 - `app.js`: `quickScan()` (thanh dưới: QR khuôn → `#moldshot?mold=<id>` mở lịch sử khuôn; QR máy → `#machine?id=<id>`), `pageMachine` (trang ẩn khỏi menu, `hidden: true`), `mfield(select)` = ô Máy + nút QR, `qrFindBtn(input, 'mold'|'machine', after)`; `machineQrBtn` phát sự kiện `qrpick` → `listPage` tự tải. `pageDowntime` / `pageMolds` nhận `?machine=`. `Api.cs`: `GET /api/machine/activity?machine=&hours=`. Đã thử trên bản sao (khung 375 px) bằng camera giả lập.
 
 ## 2026-11-19 (i) – Tem QR khuôn (gói `2026-11-19i_tem_qr_khuon`, đã cài)
@@ -829,3 +832,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-19h_tach_nhap_lieu_lich_su** lúc 2026-11-19 11:14:58 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19h_tach_nhap_lieu_lich_su_20261119_111441`
 
 > **Đã cài gói 2026-11-19i_tem_qr_khuon** lúc 2026-11-19 11:21:08 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19i_tem_qr_khuon_20261119_112101`
+
+> **Đã cài gói 2026-11-19j_quet_qr_nhanh** lúc 2026-11-19 11:46:08 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19j_quet_qr_nhanh_20261119_114601`

@@ -1,26 +1,35 @@
-﻿CẬP NHẬT – 2026-11-19 11:21:01
-Gói: 2026-11-19i_tem_qr_khuon
+﻿CẬP NHẬT – 2026-11-19 11:46:01
+Gói: 2026-11-19j_quet_qr_nhanh
 Lý do / nội dung:
-   2026-11-19 (i) – Tem QR khuôn: Danh mục → Khuôn xuất Excel kèm tem QR + nút In tem QR
-   Lý do: anh Sơn: "tạo cho tôi file qr của danh sách khuôn hiện có trong database".
-   * Danh mục → Khuôn → "Xuất ra Excel": thêm cột "Nội dung QR" (= mã tài sản) và "Tem QR (in dán lên khuôn)" có ảnh tem trong ô.
-     Nhập lại file này thì 2 cột QR được bỏ qua.
-   * Nút "▦ In tem QR" (như Danh mục → Máy): in tem các khuôn đã tích (không tích = tất cả), cỡ 3/4/5/6/8 cm.
-   * Tem khuôn: QR + mã tài sản chữ to + "Model / Item #số" + khách hàng. Khuôn chưa có mã tài sản: không có tem.
-   * File làm sẵn từ dữ liệu 19/11: TemQR\TemQR_Khuon_20261119.xlsx (184 khuôn đang dùng) và TemQR_Khuon_20261119.pdf (A4, tem 4,4 cm).
+   2026-11-19 (j) – Quét QR nhanh trên điện thoại; nút QR cạnh mọi ô tìm khuôn / máy; màn Hoạt động máy
+   Lý do: anh Sơn: "mọi ô tìm kiếm có trong mes về khuôn/máy đều kèm theo quét QR để thao tác nhanh"; "giao diện chính trên điện thoại
+     ở thanh taskbar có mục quét QR nhanh. Nếu quét ra khuôn thì ra lịch sử tháo lắp và shot khuôn, có thao tác nhập shot luôn,
+     nếu quét ra máy thì sẽ ra lịch sử hoạt động".
+   1) Thanh dưới điện thoại: nút "▣ Quét QR".
+      * QR khuôn → trang Shot khuôn mở luôn khuôn đó: các lần đọc bộ đếm, các lần lắp / tháo, nút "Đọc kiểm tra" (nhập shot + ảnh), "Ghi bảo dưỡng".
+      * QR máy → màn mới "Hoạt động máy": trạng thái hiện tại (khuôn đang lắp, shot ca, chu kỳ, OEE), dải chạy / dừng / lỗi / mất kết nối
+        8 giờ – 7 ngày, tổng giờ từng trạng thái, các lần dừng ≥ 1 phút, cảnh báo máy, lắp / tháo khuôn gần đây; nút sang Tra cứu thông số,
+        Gán lý do dừng, Thay khuôn (đã chọn sẵn máy).
+   2) Nút QR cạnh ô Máy ở: Tra cứu thông số, Thay đổi thông số, Điều kiện đúc (3 tab), Cảnh báo, OEE, Lý do dừng, Thay khuôn (lịch sử),
+      Sản phẩm lỗi, Hoạt động máy. Trang danh sách: quét xong tự tải.
+      Nút QR khuôn cạnh ô tìm khuôn ở: Điều kiện đúc (tab theo khuôn, lịch sử thay đổi – tự chọn khuôn), Lịch sử thay khuôn (tự tải),
+      Danh mục → Khuôn / Máy (lọc ngay). (Thay khuôn – nhập liệu và Shot khuôn đã có từ trước.)
+   3) MesWeb.exe: API mới /api/machine/activity (các khoảng trạng thái của 1 máy). Không đổi Database.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19i_tem_qr_khuon_20261119_112101\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19j_quet_qr_nhanh_20261119_114601\Web
+   + MesWeb.exe
+   + wwwroot\app.css
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261119.log:
-     2026-11-19 11:14:54 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-19 11:18:24 Điều kiện đúc: tự lưu A-05 #44 CHANGE (1 thông số đổi)
-     2026-11-19 11:21:01 === MesWeb đã dừng ===
      2026-11-19 11:21:03 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
      2026-11-19 11:21:03 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-19 11:46:02 === MesWeb đã dừng ===
+     2026-11-19 11:46:04 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+     2026-11-19 11:46:04 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19i_tem_qr_khuon_20261119_112101\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19j_quet_qr_nhanh_20261119_114601\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

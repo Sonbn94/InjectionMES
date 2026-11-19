@@ -1,0 +1,9 @@
+﻿2026-11-19 (k) – Shot khuôn chuyển vào nhóm NHẬP LIỆU, tách 2 tab Nhập liệu / Danh sách & lịch sử
+Lý do: anh Sơn: "Mục shot khuôn cũng cho vào danh mục nhập liệu và cũng làm thành 2 tab nhập liệu và lịch sử".
+* Menu: "Shot khuôn" nằm trong nhóm NHẬP LIỆU (sau Thay khuôn).
+* Tab "✎ Nhập liệu": tìm khuôn (gõ hoặc "▦ QR khuôn" – quét QR thì tự xác nhận đúng khuôn) → chọn loại (Đọc kiểm tra bộ đếm /
+  Ghi bảo dưỡng) → nhập số đếm (bàn phím số) + chụp bộ đếm + "Bộ đếm đã thay / về 0" + ghi chú → "Ghi". Hiện số đọc gần nhất,
+  ước tính, shot từ lần BD; nút "Lịch sử khuôn này". Giờ ghi = lúc bấm Ghi.
+* Tab "☰ Danh sách & lịch sử": bảng khuôn như trước (bấm 1 khuôn xem lịch sử, ảnh, xác nhận số lệch).
+* Quét QR nhanh (thanh dưới) ra khuôn: chọn sẵn khuôn đó ở tab Nhập liệu và mở lịch sử khuôn.
+* Người chỉ có quyền xem: không có tab, chỉ thấy bảng. Chỉ đổi app.js.
