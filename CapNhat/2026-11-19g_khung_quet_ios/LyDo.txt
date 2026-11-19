@@ -1,0 +1,6 @@
+﻿2026-11-19 (g) – iPhone: không thấy khung quét QR
+Lý do: anh Sơn: "trên IOS khi vào quét QR k thấy hiển thị vùng cần quét".
+* app.css: khung ngắm camera vẽ trên lớp riêng (z-index + translate3d) để Safari không vẽ video đè lên khung; bỏ "inset" và
+  "aspect-ratio" (iOS cũ chưa hỗ trợ → màn camera / khung không có kích thước); vùng tối quanh khung dùng 100vmax thay 9999px.
+* app.js: video thêm webkit-playsinline. Mở trang bằng HTTP (iPhone không cho camera trực tiếp → dùng app camera, KHÔNG có khung):
+  lần đầu mỗi phiên hiện nhắc mở https://<server>:8443 (Menu → Cài app lên điện thoại) để có khung quét tự nhận.

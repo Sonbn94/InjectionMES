@@ -107,7 +107,7 @@ table.access tr.off td { opacity: .5; }
 .chartbox canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 
 /* ---------- hộp thoại ---------- */
-.overlay { position: fixed; inset: 0; background: rgba(17,24,39,.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 12px; }
+.overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(17,24,39,.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 12px; }
 .dialog { background: #fff; border-radius: 6px; width: 460px; max-width: 100%; max-height: 100%; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
 .dialog.wide { width: 780px; }
 .dialog h3 { margin: 0; padding: 14px 18px 4px; font-size: 18px; }
@@ -215,7 +215,7 @@ a.btn.primary { color: #fff; }
   .shell { position: relative; }
   .side { position: fixed; z-index: 60; top: 0; bottom: 0; left: 0; width: 260px; transform: translateX(-105%); transition: transform .2s; padding-top: env(safe-area-inset-top); }
   .shell.open .side { transform: none; box-shadow: 4px 0 20px rgba(0,0,0,.35); }
-  .shell.open .scrim { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 55; }
+  .shell.open .scrim { display: block; position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0,0,0,.35); z-index: 55; }
   .nav a { padding: 12px 18px; font-size: 16px; }
   .menubtn { display: block; }
   .header { position: sticky; top: 0; z-index: 20; padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top)); font-size: 18px; background: var(--side); color: #fff; border: 0; }
@@ -297,13 +297,13 @@ td.good { color: var(--run); font-weight: 700; }
 .qrmark { font-size: 13px; color: var(--dim); }
 .qrmark.ok { color: var(--run); font-weight: 700; }
 .qrmark.bad { color: var(--alarm); font-weight: 700; }
-.camera { position: fixed; inset: 0; z-index: 90; background: #000; display: flex; flex-direction: column; color: #fff; }
-.camview { position: relative; flex: 1; overflow: hidden; }
-.camview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.camguide { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 3px solid #fff; border-radius: 12px;
-  box-shadow: 0 0 0 9999px rgba(0,0,0,.5); pointer-events: none; }
+.camera { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 90; background: #000; display: flex; flex-direction: column; color: #fff; }
+.camview { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #000; }
+.camview video { position: absolute; top: 0; left: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; }
+.camguide { position: absolute; z-index: 2; left: 50%; top: 50%; -webkit-transform: translate3d(-50%, -50%, 0); transform: translate3d(-50%, -50%, 0); border: 3px solid #fff; border-radius: 12px;
+  box-shadow: 0 0 0 100vmax rgba(0,0,0,.5); pointer-events: none; will-change: transform; }
 .camguide.sq { width: 62vmin; height: 62vmin; }
-.camguide.rect { width: 88%; max-width: 720px; aspect-ratio: 5 / 2; }
+.camguide.rect { width: 88vw; max-width: 720px; height: 35.2vw; max-height: 288px; }
 .camguide.sq i { position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: rgba(34,197,94,.9); animation: camscan 1.8s ease-in-out infinite; }
 .camguide.rect i { position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed rgba(255,255,255,.55); }
 @keyframes camscan { 0%, 100% { top: 8%; } 50% { top: 92%; } }

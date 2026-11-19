@@ -1536,7 +1536,15 @@ function liveCameraOk() { return !!(window.isSecureContext && navigator.mediaDev
  * Hủy → reject(null). Gọi ngay trong sự kiện bấm nút (để mở được app camera khi trang chạy HTTP).
  */
 function camera(opts) {
-  return liveCameraOk() ? cameraLive(opts) : cameraFile(opts, false);
+  if (liveCameraOk()) return cameraLive(opts);
+  // HTTP: trình duyệt (nhất là iPhone/Safari) không cho camera trực tiếp → mở app camera, KHÔNG có khung quét. Nhắc mở bằng HTTPS (1 lần / phiên).
+  var seen = null; try { seen = sessionStorage.getItem('mes.camHint'); } catch (e) { }
+  if (!seen) {
+    try { sessionStorage.setItem('mes.camHint', '1'); } catch (e) { }
+    toast('Đang mở bằng HTTP nên dùng app camera (không có khung quét): đưa tem vào giữa ảnh rồi chụp. Muốn có khung quét tự nhận: mở https://' +
+      (location.hostname === 'localhost' ? SERVER_IP : location.hostname) + ':8443 (Menu → Cài app lên điện thoại).', true);
+  }
+  return cameraFile(opts, false);
 }
 /** Không có camera trực tiếp: app camera của điện thoại (input file). needTap = phải bấm thêm 1 nút (khi không còn trong sự kiện bấm của người dùng). */
 function cameraFile(opts, needTap) {
@@ -1572,7 +1580,7 @@ function cameraLive(opts) {
   var qr = opts.mode === 'qr';
   return new Promise(function (ok, no) {
     var stream = null, track = null, closed = false, timer = null, torch = false;
-    var video = h('video', { autoplay: '', playsinline: '' }); video.muted = true; video.setAttribute('muted', '');
+    var video = h('video', { autoplay: '', playsinline: '', 'webkit-playsinline': '' }); video.muted = true; video.setAttribute('muted', ''); video.playsInline = true;
     var guide = h('div', { class: 'camguide ' + (qr ? 'sq' : 'rect') }, h('i'));
     var msg = h('div', { class: 'cammsg', text: opts.title || (qr ? 'Đưa tem QR vào giữa khung vuông – tự nhận, không cần bấm' : 'Đưa dãy số bộ đếm vào trong khung, giữ yên rồi bấm Chụp') });
     var torchBtn = btn('💡 Đèn', function () {
