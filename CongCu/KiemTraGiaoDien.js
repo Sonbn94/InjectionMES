@@ -14,6 +14,8 @@ window.__audit = function () {
       for (var a = e.parentElement; a; a = a.parentElement) { var ac = getComputedStyle(a); if ((ac.overflowY === 'auto' || ac.overflowY === 'scroll') && a.scrollHeight > a.clientHeight + 2) { lim = Math.min(lim, a.getBoundingClientRect().bottom); top = Math.max(0, a.getBoundingClientRect().top); break; } }
       if (r.height > lim - top + 2) issues.push('HSCROLL khuất (đáy ' + Math.round(r.bottom) + ' > ' + Math.round(lim) + '): ' + path(e));
     }
+    if (cs.overflowY === 'visible' && cs.maxHeight !== 'none' && e.scrollHeight > e.clientHeight + 2)   // nội dung tràn khỏi khung giới hạn cao mà không cuộn → đè lên phần dưới (19/11)
+      issues.push('Tràn dọc đè phần dưới (' + e.scrollHeight + ' > ' + e.clientHeight + '): ' + path(e));
     if ((e.tagName === 'BUTTON' || e.tagName === 'INPUT' || e.tagName === 'SELECT') && e.type !== 'checkbox' && e.type !== 'file') {
       var b = e.getBoundingClientRect(), clip = false;
       for (var p = e.parentElement; p && p !== document.body; p = p.parentElement) { var pc = getComputedStyle(p); if (pc.overflowX !== 'visible') { clip = true; break; } }

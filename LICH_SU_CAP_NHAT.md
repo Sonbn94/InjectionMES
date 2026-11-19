@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-19 (o) – Hộp thoại trên điện thoại: bảng thẻ tràn, đè phần dưới (gói `2026-11-19o_sua_hop_thoai_dien_thoai`, chờ cài)
+**Lý do**: ảnh điện thoại anh Sơn – Shot khuôn → lịch sử khuôn J27789: thẻ "Các lần đọc bộ đếm" đè lên "Các lần lắp khuôn".
+- Nguyên nhân: `.dialog .tablewrap { max-height: 40vh }` (gói shot khuôn 18/11) nằm sau khối `@media (max-width: 760px)` nên vẫn áp dụng trên điện thoại, nơi `.tablewrap` là `overflow: visible` (bảng → thẻ) → thẻ tràn khỏi khung 40vh.
+- `app.css`: trong `@media (max-width: 760px)` cuối file thêm `.dialog .tablewrap { max-height: none; }` – mọi hộp thoại có bảng.
+- `CongCu\KiemTraGiaoDien.js`: kiểm mới "Tràn dọc đè phần dưới" (`overflow-y: visible` + `max-height` + `scrollHeight > clientHeight`).
+- **Kiểm tra**: bản sao DB `MES_THU` + web cổng 8099 (tài khoản thử tạo riêng trong MES_THU): bản cũ 375×812 tái hiện đúng ảnh, công cụ báo 2 lỗi; bản sửa: tiêu đề "Các lần lắp khuôn" nằm dưới bảng 1 (1086 < 1098 px), công cụ 0 lỗi; `__runAudit` mọi trang/tab + hộp thoại lịch sử ở 5 cỡ: 0 lỗi. Đã xóa MES_THU, web thử, file .bak thử (còn thư mục rỗng `E:\MES_Thu`).
+- **Quay lại**: chép `app.css` trong `Backup\` của lần cài.
+
 ## 2026-11-19 (n) – Chép CapNhatTatCa.ps1 mới vào server; tạo 10 tài khoản Kỹ thuật (không có gói – dữ liệu DB)
 - C:\InjectionMES\Scripts\CapNhatTatCa.ps1 = bản mục (m) (hash git khớp GitHub `2420d17` → CAP_NHAT coi là "đã đúng bản mới"; bản cũ lưu ở scratchpad phiên Claude). Từ giờ chạy CAP_NHAT.bat không xóa MatKhau.txt.
 - Anh Sơn gửi danh sách 13 nhân viên kỹ thuật, mật khẩu mặc định do anh đặt (không ghi ở đây). Đã có sẵn `tuynh.inj`, `dai.inj`, `trung.inj` (giữ nguyên, không đặt lại mật khẩu). Tạo mới 10 tài khoản vai trò **Engineer**, `MustChangePassword = 1` (bắt đổi mật khẩu lần đầu), băm PBKDF2 giống `Passwords.Create` (salt 16 byte, 100 000 vòng, 32 byte), 1 giao dịch, ghi AuditLog "Tạo người dùng" (Computer = "INJ-MES-SERVER (Claude)"):

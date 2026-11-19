@@ -323,6 +323,8 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 .fscroll { flex: 1; overflow: auto; min-height: 0; }
 @media (max-width: 760px) { .fscroll { max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); -webkit-overflow-scrolling: touch; } }
 @media (max-width: 760px) {
+  /* điện thoại: bảng trong hộp thoại thành thẻ, không cuộn riêng → bỏ giới hạn 40vh (trước đây thẻ tràn ra, đè lên phần bên dưới), cả hộp thoại cuộn */
+  .dialog .tablewrap { max-height: none; }
   .dialog .row.bulkrow > label:not(.bulkuse) { width: auto; flex: 1 1 0; }
   .dialog .row.bulkrow > input:not([type=checkbox]), .dialog .row.bulkrow > select, .dialog .row.bulkrow > textarea { flex: 1 1 100%; width: 100%; }
 }

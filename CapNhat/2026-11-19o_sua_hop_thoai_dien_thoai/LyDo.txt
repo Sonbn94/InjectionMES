@@ -1,0 +1,8 @@
+﻿2026-11-19 (o) – Sửa hộp thoại trên điện thoại: bảng thẻ tràn ra, đè lên phần bên dưới
+Lý do: anh Sơn gửi ảnh chụp điện thoại: Shot khuôn → lịch sử khuôn, các thẻ "Các lần đọc bộ đếm" đè lên tiêu đề và thẻ "Các lần lắp khuôn".
+Nguyên nhân: bảng trong hộp thoại bị giới hạn cao 40% màn hình; trên điện thoại bảng đổi thành thẻ và không cuộn riêng nên thẻ tràn ra ngoài khung và đè lên phần sau.
+- Web\wwwroot\app.css (chỉ giao diện): điện thoại (≤760 px) bỏ giới hạn cao của bảng trong hộp thoại, cả hộp thoại cuộn. Áp dụng cho mọi hộp thoại có bảng.
+- CongCu\KiemTraGiaoDien.js: thêm kiểm "Tràn dọc đè phần dưới".
+Đã thử trên bản sao DB (MES_THU, web cổng 8099): tái hiện đúng lỗi ở 375×812 với bản cũ, công cụ kiểm báo 2 lỗi; bản sửa: hết chồng, công cụ không báo lỗi.
+Đã rà tự động mọi trang/tab + hộp thoại lịch sử khuôn ở 5 cỡ (375×812, 768×1024, 1024×768, 1366×650, 1920×1080): không lỗi.
+Sau khi cài: Ctrl+F5 (máy tính) hoặc tải lại trang trên điện thoại.
