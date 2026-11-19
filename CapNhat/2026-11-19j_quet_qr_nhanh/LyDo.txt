@@ -1,0 +1,14 @@
+﻿2026-11-19 (j) – Quét QR nhanh trên điện thoại; nút QR cạnh mọi ô tìm khuôn / máy; màn Hoạt động máy
+Lý do: anh Sơn: "mọi ô tìm kiếm có trong mes về khuôn/máy đều kèm theo quét QR để thao tác nhanh"; "giao diện chính trên điện thoại
+  ở thanh taskbar có mục quét QR nhanh. Nếu quét ra khuôn thì ra lịch sử tháo lắp và shot khuôn, có thao tác nhập shot luôn,
+  nếu quét ra máy thì sẽ ra lịch sử hoạt động".
+1) Thanh dưới điện thoại: nút "▣ Quét QR".
+   * QR khuôn → trang Shot khuôn mở luôn khuôn đó: các lần đọc bộ đếm, các lần lắp / tháo, nút "Đọc kiểm tra" (nhập shot + ảnh), "Ghi bảo dưỡng".
+   * QR máy → màn mới "Hoạt động máy": trạng thái hiện tại (khuôn đang lắp, shot ca, chu kỳ, OEE), dải chạy / dừng / lỗi / mất kết nối
+     8 giờ – 7 ngày, tổng giờ từng trạng thái, các lần dừng ≥ 1 phút, cảnh báo máy, lắp / tháo khuôn gần đây; nút sang Tra cứu thông số,
+     Gán lý do dừng, Thay khuôn (đã chọn sẵn máy).
+2) Nút QR cạnh ô Máy ở: Tra cứu thông số, Thay đổi thông số, Điều kiện đúc (3 tab), Cảnh báo, OEE, Lý do dừng, Thay khuôn (lịch sử),
+   Sản phẩm lỗi, Hoạt động máy. Trang danh sách: quét xong tự tải.
+   Nút QR khuôn cạnh ô tìm khuôn ở: Điều kiện đúc (tab theo khuôn, lịch sử thay đổi – tự chọn khuôn), Lịch sử thay khuôn (tự tải),
+   Danh mục → Khuôn / Máy (lọc ngay). (Thay khuôn – nhập liệu và Shot khuôn đã có từ trước.)
+3) MesWeb.exe: API mới /api/machine/activity (các khoảng trạng thái của 1 máy). Không đổi Database.

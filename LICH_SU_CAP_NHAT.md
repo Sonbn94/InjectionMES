@@ -8,7 +8,10 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-11-19 (i) – Tem QR khuôn (gói `2026-11-19i_tem_qr_khuon`, chờ cài)
+## 2026-11-19 (j) – Quét QR nhanh + QR ở mọi ô tìm khuôn / máy + màn Hoạt động máy (gói `2026-11-19j_quet_qr_nhanh`, chờ cài)
+- `app.js`: `quickScan()` (thanh dưới: QR khuôn → `#moldshot?mold=<id>` mở lịch sử khuôn; QR máy → `#machine?id=<id>`), `pageMachine` (trang ẩn khỏi menu, `hidden: true`), `mfield(select)` = ô Máy + nút QR, `qrFindBtn(input, 'mold'|'machine', after)`; `machineQrBtn` phát sự kiện `qrpick` → `listPage` tự tải. `pageDowntime` / `pageMolds` nhận `?machine=`. `Api.cs`: `GET /api/machine/activity?machine=&hours=`. Đã thử trên bản sao (khung 375 px) bằng camera giả lập.
+
+## 2026-11-19 (i) – Tem QR khuôn (gói `2026-11-19i_tem_qr_khuon`, đã cài)
 - `app.js`: `QRSPEC` (machine: mã máy; mold: mã tài sản) dùng chung cho `exportAll` / `printQr`; `machineLabel(code, name, px, name2)` thêm dòng phụ (khách hàng). File làm sẵn `TemQR\TemQR_Khuon_20261119.xlsx` + `.pdf` (184 khuôn đang dùng, sinh bằng Chrome headless từ dữ liệu MES – chỉ đọc). Đã thử: jsQR đọc ngược đúng, `/api/qr/resolve` ra đúng khuôn, Excel thật mở được 184 ảnh.
 
 ## 2026-11-19 (h) – QR máy ở Lý do dừng; tách nhập liệu / lịch sử (gói `2026-11-19h_tach_nhap_lieu_lich_su`, đã cài)
