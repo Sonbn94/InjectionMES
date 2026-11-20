@@ -1,0 +1,9 @@
+﻿2026-11-20 (b) – Trang "Cài app lên điện thoại" theo bước: chứng chỉ trước, chỉ cài app khi đã mở HTTPS
+Lý do: anh Sơn 20/11: đưa bước cài chứng chỉ lên đầu; chỉ cho cài app khi đã cài chứng chỉ và mở web bằng https; sửa cả hướng dẫn.
+- Web\wwwroot\app.js: trang Cài app = Bước 1 cài chứng chỉ → Bước 2 mở bằng HTTPS → Bước 3 cài app.
+  Mở bằng http: Bước 3 khóa 🔒 (không có nút Cài app). Mở https nhưng trình duyệt chưa tin chứng chỉ (service worker lỗi SSL): báo "CHƯA tin chứng chỉ", vẫn khóa.
+  Máy chủ chưa bật HTTPS (không có ca.cer): không khóa, như cũ.
+- Web\wwwroot\huongdan.html: hướng dẫn phần 2 viết lại theo thứ tự mới, ảnh mới (bản PDF: HuongDan\HUONG_DAN_KY_THUAT_VIEN.pdf).
+Không đổi MesWeb.exe, không đổi DB. (Gói 2026-11-20a đã cài lúc 11:04 trước khi có thay đổi này – gói b mang bản mới.)
+Đã thử trên bản sao DB (MES_THU, web 8099): trạng thái http thật; https hợp lệ / chứng chỉ lỗi / không có ca.cer giả lập (máy thử không có cổng https); rà trang Cài app 5 cỡ: không lỗi.
+Sau khi cài: Ctrl+F5 (máy tính) / tải lại app trên điện thoại.
