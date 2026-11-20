@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng dẫn kỹ thuật viên – InjectionMES</title>
+<style>
+  :root { --blue:#2563eb; --ink:#111827; --mute:#6b7280; --line:#e5e7eb; --bg:#f3f4f6; --card:#fff; --red:#dc2626; --green:#16a34a; --amber:#d97706; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 "Segoe UI", Roboto, Arial, sans-serif; }
+  header.top { background:#1f2937; color:#fff; padding:28px 16px 22px; }
+  header.top .wrap { max-width:980px; margin:0 auto; }
+  header.top h1 { margin:0 0 6px; font-size:28px; line-height:1.25; }
+  header.top p { margin:0; color:#d1d5db; }
+  main { max-width:980px; margin:0 auto; padding:16px; }
+  nav.toc { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 18px; margin:0 0 20px; }
+  nav.toc b { display:block; margin-bottom:6px; }
+  nav.toc ol { margin:0; padding-left:22px; columns:2; column-gap:28px; }
+  nav.toc a { color:var(--blue); text-decoration:none; }
+  section.part { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 18px 8px; margin:0 0 22px; }
+  section.part > h2 { margin:0 0 4px; font-size:23px; display:flex; gap:10px; align-items:center; }
+  section.part > h2 .no { background:var(--blue); color:#fff; border-radius:8px; min-width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center; font-size:19px; }
+  section.part > .lead { color:var(--mute); margin:0 0 14px; }
+  h3 { font-size:18px; margin:22px 0 8px; border-left:4px solid var(--blue); padding-left:8px; }
+  .step { display:grid; grid-template-columns: 300px 1fr; gap:22px; align-items:start; padding:14px 0; border-top:1px dashed var(--line); }
+  .step:first-of-type { border-top:0; }
+  .step.two { grid-template-columns: 300px 300px 1fr; }
+  .step .txt h4 { margin:0 0 6px; font-size:17px; }
+  .step .txt ol, .step .txt ul { margin:6px 0; padding-left:22px; }
+  .step .txt li { margin:3px 0; }
+  figure.shot { position:relative; margin:0; border:6px solid #111827; border-radius:22px; overflow:hidden; background:#000; box-shadow:0 4px 14px rgba(0,0,0,.18); max-width:300px; }
+  figure.shot img { display:block; width:100%; height:auto; }
+  .pin { position:absolute; transform:translate(-50%,-50%); width:28px; height:28px; border-radius:50%; background:var(--red); color:#fff; font-weight:700; font-size:15px; display:flex; align-items:center; justify-content:center; border:2px solid #fff; box-shadow:0 0 0 3px rgba(220,38,38,.35); }
+  .box { position:absolute; border:3px solid var(--red); border-radius:8px; box-shadow:0 0 0 3px rgba(255,255,255,.6); }
+  .n { display:inline-flex; width:22px; height:22px; border-radius:50%; background:var(--red); color:#fff; font-weight:700; font-size:13px; align-items:center; justify-content:center; margin-right:4px; vertical-align:1px; }
+  .tip, .warn, .ok { border-radius:8px; padding:10px 12px; margin:10px 0; }
+  .tip { background:#eff6ff; border:1px solid #bfdbfe; }
+  .warn { background:#fef2f2; border:1px solid #fecaca; }
+  .ok { background:#f0fdf4; border:1px solid #bbf7d0; }
+  code, .addr { background:#eef2ff; color:#1e3a8a; padding:1px 6px; border-radius:5px; font-family:Consolas, monospace; font-size:15px; white-space:nowrap; }
+  .btnlike { display:inline-block; background:var(--blue); color:#fff; border-radius:6px; padding:0 8px; font-size:14px; white-space:nowrap; }
+  .btnlike.w { background:#fff; color:var(--ink); border:1px solid #d1d5db; }
+  table.t { width:100%; border-collapse:collapse; margin:8px 0 14px; font-size:15px; }
+  table.t th, table.t td { border:1px solid var(--line); padding:7px 9px; text-align:left; vertical-align:top; }
+  table.t th { background:#f9fafb; }
+  /* hình minh họa màn hình điện thoại (trình duyệt) */
+  .mock { width:300px; border:6px solid #111827; border-radius:22px; overflow:hidden; background:#fff; font-size:14px; box-shadow:0 4px 14px rgba(0,0,0,.18); }
+  .mock .bar { background:#f1f3f4; padding:8px 10px; display:flex; gap:8px; align-items:center; border-bottom:1px solid #ddd; }
+  .mock .url { flex:1; background:#fff; border-radius:16px; padding:4px 10px; color:#444; font-size:12.5px; overflow:hidden; white-space:nowrap; }
+  .mock .menu { margin:6px 8px 10px auto; width:220px; border-radius:8px; box-shadow:0 2px 10px rgba(0,0,0,.25); background:#fff; }
+  .mock .menu div { padding:9px 12px; border-bottom:1px solid #f0f0f0; }
+  .mock .menu .hl { background:#fee2e2; outline:3px solid var(--red); outline-offset:-3px; font-weight:600; }
+  .mock .page { height:150px; background:repeating-linear-gradient(0deg,#f8fafc 0 22px,#eef2f7 22px 24px); }
+  .mock .sheet { background:#f2f2f7; padding:10px; }
+  .mock .sheet .row { background:#fff; border-radius:8px; padding:9px 12px; margin:6px 0; display:flex; justify-content:space-between; }
+  .mock .sheet .row.hl { outline:3px solid var(--red); font-weight:600; }
+  .mock .safari { display:flex; justify-content:space-around; padding:8px; border-top:1px solid #ddd; background:#f9f9f9; font-size:20px; }
+  .mock .safari .hl { outline:3px solid var(--red); border-radius:6px; padding:0 6px; }
+  .home { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; padding:18px; background:linear-gradient(160deg,#1e3a8a,#0f766e); height:190px; }
+  .home i { display:block; width:52px; height:52px; border-radius:12px; background:rgba(255,255,255,.25); margin:0 auto; }
+  .home .mes { background:#2563eb; color:#fff; font:700 13px/52px Arial; text-align:center; font-style:normal; outline:3px solid #fff; }
+  .home span { display:block; text-align:center; color:#fff; font-size:11px; margin-top:4px; }
+  .check li { list-style:none; margin:6px 0; }
+  .check li::before { content:"☐ "; font-size:18px; }
+  footer { color:var(--mute); text-align:center; font-size:13px; padding:10px 16px 30px; }
+  @media (max-width:760px) {
+    .step, .step.two { grid-template-columns:1fr; }
+    figure.shot, .mock { margin:0 auto; }
+    nav.toc ol { columns:1; }
+    header.top h1 { font-size:23px; }
+  }
+  @media print {
+    body { background:#fff; font-size:13px; }
+    header.top { background:#fff; color:#000; border-bottom:2px solid #000; }
+    header.top p { color:#333; }
+    section.part { break-before:page; border:0; padding:0; }
+    .step { break-inside:avoid; grid-template-columns:230px 1fr; }
+    .step.two { grid-template-columns:230px 230px 1fr; }
+    figure.shot, .mock { max-width:230px; width:230px; }
+    nav.toc { break-after:page; }
+  }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>Hướng dẫn sử dụng InjectionMES cho kỹ thuật viên</h1>
+  <p>Từ lần đăng nhập đầu tiên → cài app lên điện thoại → nhập liệu hằng ngày (lý do dừng, thay khuôn, shot khuôn, quét QR). Bản 20/11/2026.</p>
+</div></header>
+
+<main>
+<nav class="toc"><b>Nội dung</b>
+  <ol start="0">
+    <li><a href="#p0">Chuẩn bị</a></li>
+    <li><a href="#p1">Đăng nhập lần đầu &amp; đổi mật khẩu</a></li>
+    <li><a href="#p2">Cài app lên điện thoại</a></li>
+    <li><a href="#p3">Bật thông báo trên điện thoại</a></li>
+    <li><a href="#p4">Làm quen màn hình</a></li>
+    <li><a href="#p5">Ghi lý do dừng máy</a></li>
+    <li><a href="#p6">Thay khuôn (lắp / tháo)</a></li>
+    <li><a href="#p7">Shot khuôn (đọc bộ đếm, bảo dưỡng)</a></li>
+    <li><a href="#p8">Quét QR nhanh &amp; Hoạt động máy</a></li>
+    <li><a href="#p9">Việc mỗi ca &amp; lỗi thường gặp</a></li>
+  </ol>
+</nav>
+
+<!-- ============================================================ 0 -->
+<section class="part" id="p0">
+  <h2><span class="no">0</span> Chuẩn bị</h2>
+  <p class="lead">Làm 1 lần trước khi bắt đầu.</p>
+  <table class="t">
+    <tr><th style="width:32%">Cần có</th><th>Ghi chú</th></tr>
+    <tr><td>Điện thoại kết nối <b>Wi-Fi công ty</b></td><td>App chỉ chạy trong mạng xưởng (cùng mạng với máy chủ MES). Dùng 4G sẽ không vào được.</td></tr>
+    <tr><td><b>Tài khoản</b> do Quản trị cấp</td><td>Tên đăng nhập dạng <code>ten.inj</code> (ví dụ <code>khanh.inj</code>) và mật khẩu tạm. Lần đầu đăng nhập bắt buộc đổi mật khẩu.</td></tr>
+    <tr><td>Trình duyệt</td><td><b>Android:</b> Chrome. <b>iPhone:</b> Safari (không dùng Zalo, Facebook để mở link).</td></tr>
+    <tr><td>Địa chỉ app</td><td><span class="addr">http://192.168.70.250:8080</span> (thường)<br><span class="addr">https://192.168.70.250:8443</span> (bảo mật – nên dùng để cài app, camera có khung quét và nhận thông báo)</td></tr>
+  </table>
+  <div class="tip">💡 Không cần tải app từ CH Play / App Store. App MES là trang web “cài” lên màn hình chính, luôn tự cập nhật bản mới nhất.</div>
+</section>
+
+<!-- ============================================================ 1 -->
+<section class="part" id="p1">
+  <h2><span class="no">1</span> Đăng nhập lần đầu &amp; đổi mật khẩu</h2>
+  <p class="lead">Mở Chrome (Android) / Safari (iPhone), gõ địa chỉ <span class="addr">192.168.70.250:8080</span>.</p>
+
+  <div class="step">
+    <figure class="shot"><img src="anh/02_dang_nhap_dien.jpg" alt="Màn hình đăng nhập">
+      <span class="pin" style="left:90%;top:45%">1</span><span class="pin" style="left:90%;top:54.6%">2</span><span class="pin" style="left:6%;top:65.5%">3</span></figure>
+    <div class="txt">
+      <h4>Bước 1 – Đăng nhập</h4>
+      <ol>
+        <li><span class="n">1</span>Gõ <b>Tên đăng nhập</b> (ví dụ <code>khanh.inj</code> – chữ thường, không dấu).</li>
+        <li><span class="n">2</span>Gõ <b>Mật khẩu</b> tạm Quản trị đưa.</li>
+        <li><span class="n">3</span>Bấm <span class="btnlike">Đăng nhập</span>.</li>
+      </ol>
+      <div class="warn">Sai tên / mật khẩu: kiểm tra chữ hoa – thường, bàn phím có đang bật tiếng Việt (Telex) tự sửa chữ không. Quên mật khẩu: báo Quản trị đặt lại.</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <figure class="shot"><img src="anh/04_doi_mat_khau_dien.jpg" alt="Đổi mật khẩu lần đầu">
+      <span class="pin" style="left:90%;top:42.5%">1</span><span class="pin" style="left:90%;top:52.1%">2</span><span class="pin" style="left:90%;top:61.8%">3</span><span class="pin" style="left:6%;top:72.4%">4</span></figure>
+    <div class="txt">
+      <h4>Bước 2 – Đổi mật khẩu (bắt buộc lần đầu)</h4>
+      <ol>
+        <li><span class="n">1</span><b>Mật khẩu hiện tại</b>: mật khẩu tạm vừa dùng.</li>
+        <li><span class="n">2</span><b>Mật khẩu mới</b>: tối thiểu <b>8 ký tự, có cả chữ và số</b> (ví dụ <code>Khanh2026</code>).</li>
+        <li><span class="n">3</span><b>Nhập lại</b> mật khẩu mới cho giống.</li>
+        <li><span class="n">4</span>Bấm <span class="btnlike">Đổi mật khẩu</span> → vào thẳng màn hình Tổng quan xưởng.</li>
+      </ol>
+      <div class="tip">Mỗi người dùng tài khoản riêng, không đưa mật khẩu cho người khác – mọi thao tác nhập liệu đều ghi tên người nhập. Muốn đổi lại mật khẩu sau này: <b>Menu → Đổi mật khẩu</b>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 2 -->
+<section class="part" id="p2">
+  <h2><span class="no">2</span> Cài app lên điện thoại</h2>
+  <p class="lead">Sau khi cài, app có biểu tượng <b>MES</b> trên màn hình chính, mở toàn màn hình, chỉ đăng nhập 1 lần (tự đăng xuất nếu 12 giờ không dùng).</p>
+
+  <div class="step">
+    <figure class="shot"><img src="anh/08_cai_app.jpg" alt="Trang Cài app lên điện thoại">
+      <span class="pin" style="left:14%;top:6.5%">1</span><span class="pin" style="left:93%;top:29.4%">2</span></figure>
+    <div class="txt">
+      <h4>Mở trang hướng dẫn cài trong app</h4>
+      <ol>
+        <li><span class="n">1</span>Bấm <b>☰ Menu</b> → mục <b>ĐIỆN THOẠI → Cài app lên điện thoại</b>. Trang này tự nhận điện thoại là Android hay iPhone và tô viền xanh phần cần làm.</li>
+        <li><span class="n">2</span>Android: nếu thấy nút <span class="btnlike">Cài app ngay</span> thì bấm là xong (thường chỉ hiện khi mở bằng địa chỉ <b>https</b>).</li>
+      </ol>
+      <div class="tip">Nên cài từ địa chỉ <span class="addr">https://192.168.70.250:8443</span>: app chạy toàn màn hình, camera có khung ngắm quét QR, và nhận được thông báo. Lần đầu cần cài <b>chứng chỉ</b> (mục 2c).</div>
+    </div>
+  </div>
+
+  <h3>2a. Android (Chrome)</h3>
+  <div class="step two">
+    <div class="mock">
+      <div class="bar"><span>⌂</span><div class="url">https://192.168.70.250:8443</div><b style="outline:3px solid var(--red);border-radius:4px;padding:0 4px">⋮</b></div>
+      <div class="menu"><div>Thẻ mới</div><div>Dấu trang</div><div>Lịch sử</div><div class="hl">Cài đặt ứng dụng</div><div>Thêm vào màn hình chính</div><div>Cài đặt</div></div>
+    </div>
+    <div class="mock">
+      <div class="home"><div><i></i><span>Zalo</span></div><div><i></i><span>Camera</span></div><div><i class="mes">MES</i><span>MES</span></div><div><i></i><span>Chrome</span></div>
+        <div><i></i><span>Ảnh</span></div><div><i></i><span>Cài đặt</span></div></div>
+    </div>
+    <div class="txt">
+      <ol>
+        <li>Mở <b>Chrome</b>, vào <span class="addr">https://192.168.70.250:8443</span> (đã cài chứng chỉ ở mục 2c) và đăng nhập.</li>
+        <li>Bấm <b>⋮</b> (góc trên phải).</li>
+        <li>Chọn <b>“Cài đặt ứng dụng”</b> (máy khác có thể ghi <b>“Thêm vào màn hình chính”</b>) → <b>Cài đặt</b>.</li>
+        <li>Ra màn hình chính, mở biểu tượng <b>MES</b>.</li>
+      </ol>
+      <div class="warn">Nếu mở bằng địa chỉ <b>http</b> (cổng 8080), Android chỉ tạo lối tắt – vẫn mở trong Chrome, camera không có khung, không nhận thông báo.</div>
+    </div>
+  </div>
+
+  <h3>2b. iPhone / iPad (Safari)</h3>
+  <div class="step two">
+    <div class="mock">
+      <div class="bar"><div class="url" style="text-align:center">192.168.70.250</div></div>
+      <div class="page"></div>
+      <div class="safari"><span>‹</span><span>›</span><span class="hl">⬆︎</span><span>📖</span><span>⧉</span></div>
+    </div>
+    <div class="mock">
+      <div class="sheet"><div class="row"><span>Sao chép</span><span>⧉</span></div><div class="row"><span>Thêm vào Danh sách đọc</span><span>👓</span></div>
+        <div class="row hl"><span>Thêm vào MH chính</span><span>⊞</span></div><div class="row"><span>Thêm dấu trang</span><span>📖</span></div></div>
+    </div>
+    <div class="txt">
+      <ol>
+        <li>Mở bằng <b>Safari</b> (không dùng Chrome / Zalo) địa chỉ <span class="addr">https://192.168.70.250:8443</span>.</li>
+        <li>Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) ở thanh dưới.</li>
+        <li>Kéo xuống, chọn <b>“Thêm vào MH chính”</b> → <b>Thêm</b>.</li>
+        <li>Mở biểu tượng <b>MES</b> trên màn hình chính, đăng nhập 1 lần.</li>
+      </ol>
+      <div class="tip">iPhone cần <b>iOS 16.4 trở lên</b> và phải mở từ biểu tượng trên màn hình chính thì mới bật được thông báo.</div>
+    </div>
+  </div>
+
+  <h3>2c. Cài chứng chỉ HTTPS (1 lần cho mỗi điện thoại)</h3>
+  <div class="step">
+    <figure class="shot"><img src="anh/09_cai_app_chung_chi.jpg" alt="Tải chứng chỉ">
+      <span class="pin" style="left:95%;top:30.6%">1</span><span class="pin" style="left:95%;top:36.5%">2</span></figure>
+    <div class="txt">
+      <p>Ở trang <b>Cài app lên điện thoại</b>, kéo xuống mục <b>Chứng chỉ HTTPS</b>:</p>
+      <ol>
+        <li><span class="n">1</span>Bấm <span class="btnlike">Tải chứng chỉ InjectionMES-CA</span>.</li>
+        <li><b>Android:</b> Cài đặt → Bảo mật → Mã hóa &amp; thông tin xác thực → Cài đặt chứng chỉ → <b>Chứng chỉ CA</b> → chọn file <code>InjectionMES-CA.cer</code>. (Tên menu khác nhau tùy hãng – gõ “chứng chỉ” vào ô tìm của Cài đặt.)</li>
+        <li><b>iPhone:</b> Cho phép tải → Cài đặt → <b>Đã tải về hồ sơ</b> → Cài đặt → rồi Cài đặt chung → Giới thiệu → <b>Cài đặt tin cậy chứng nhận</b> → bật <b>InjectionMES Local CA</b>.</li>
+        <li><span class="n">2</span>Bấm <span class="btnlike w">Mở bằng HTTPS</span> rồi cài app như 2a / 2b.</li>
+      </ol>
+      <div class="warn">Chưa cài chứng chỉ mà mở https sẽ báo “Kết nối không riêng tư”. Không bấm bỏ qua – hãy cài chứng chỉ trước. Gặp khó: nhờ Quản trị cài giúp.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 3 -->
+<section class="part" id="p3">
+  <h2><span class="no">3</span> Bật thông báo trên điện thoại</h2>
+  <p class="lead">Nhận tin ngay cả khi không mở app: máy dừng lâu, máy lỗi, mất kết nối, khuôn sắp / quá hạn bảo dưỡng.</p>
+  <div class="step two">
+    <figure class="shot"><img src="anh/10_thong_bao_may.jpg" alt="Thông báo trên máy này">
+      <span class="pin" style="left:70%;top:54.5%">1</span><span class="pin" style="left:42%;top:59.5%">2</span></figure>
+    <figure class="shot"><img src="anh/11_chuong.jpg" alt="Chuông thông báo">
+      <span class="pin" style="left:84%;top:6.5%">3</span></figure>
+    <div class="txt">
+      <ol>
+        <li>Mở app MES (đã cài từ địa chỉ https) → <b>☰ Menu</b> → <b>🔔 Thông báo trên máy này</b>.</li>
+        <li><span class="n">1</span>Bấm <span class="btnlike">🔔 Bật thông báo trên máy này</span> → điện thoại hỏi quyền → chọn <b>Cho phép</b>.</li>
+        <li><span class="n">2</span>Bấm <span class="btnlike w">Gửi thử cho tôi</span> – vài giây sau phải thấy tin trên điện thoại.</li>
+        <li><span class="n">3</span><b>Chuông 🔔</b> góc trên phải: xem thông báo 7 ngày, số đỏ = chưa đọc. Bấm vào tin để mở đúng trang cần xử lý.</li>
+      </ol>
+      <div class="tip">Dòng “Máy chủ gửi thông báo: Đang TẮT” nghĩa là Quản trị chưa bật gửi – vẫn bật trước trên điện thoại được, khi bật sẽ tự nhận tin. Mỗi điện thoại / máy tính phải bật riêng.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 4 -->
+<section class="part" id="p4">
+  <h2><span class="no">4</span> Làm quen màn hình</h2>
+  <div class="step two">
+    <figure class="shot"><img src="anh/06_tong_quan.jpg" alt="Tổng quan xưởng">
+      <span class="pin" style="left:14%;top:6.5%">1</span><span class="pin" style="left:92%;top:5.5%">2</span>
+      <span class="pin" style="left:30%;top:24%">3</span>
+      <span class="pin" style="left:10%;top:92%">4</span><span class="pin" style="left:30%;top:92%">5</span><span class="pin" style="left:50%;top:92%">6</span><span class="pin" style="left:70%;top:92%">7</span><span class="pin" style="left:90%;top:92%">8</span></figure>
+    <figure class="shot"><img src="anh/07_menu.jpg" alt="Menu">
+      <span class="pin" style="left:72%;top:47.5%">9</span><span class="pin" style="left:72%;top:88.7%">10</span><span class="pin" style="left:72%;top:92.8%">11</span><span class="pin" style="left:72%;top:96.8%">12</span></figure>
+    <div class="txt">
+      <ol>
+        <li><span class="n">1</span><b>☰</b> mở menu đầy đủ. <span class="n">2</span><b>🔔</b> chuông thông báo.</li>
+        <li><span class="n">3</span><b>Tổng quan xưởng</b>: mỗi máy 1 ô – màu <b style="color:var(--green)">xanh = chạy</b>, <b style="color:var(--amber)">cam = dừng</b>, <b style="color:var(--red)">đỏ = lỗi</b>, xám = mất kết nối; shot ca, chu kỳ, OEE, khuôn đang lắp. Bấm ô máy để xem thông số.</li>
+        <li><b>Thanh dưới</b>: <span class="n">4</span>Tổng quan · <span class="n">5</span>Lý do dừng (số đỏ = lần dừng chưa có lý do) · <span class="n">6</span>Thay khuôn · <span class="n">7</span><b>Quét QR</b> · <span class="n">8</span>Menu.</li>
+        <li><span class="n">9</span>Nhóm <b>NHẬP LIỆU</b> trong menu: Lý do dừng, Thay khuôn, Shot khuôn.</li>
+        <li><span class="n">10</span>Bật thông báo · <span class="n">11</span>Đổi mật khẩu · <span class="n">12</span>Đăng xuất (khi dùng chung điện thoại).</li>
+      </ol>
+      <div class="tip">Các trang nhập liệu đều có 2 tab: <b>✎ Nhập liệu</b> (chỉ ô cần nhập) và <b>☰ Lịch sử</b> (xem lại đã nhập). Ô số chỉ nhận chữ số, tự hiện bàn phím số; chạm vào ô là chọn hết để gõ đè.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 5 -->
+<section class="part" id="p5">
+  <h2><span class="no">5</span> Ghi lý do dừng máy</h2>
+  <p class="lead">Chỉ những lần dừng <b>từ 5 phút</b> cần lý do. Các lần dừng / lỗi liền nhau (chạy lại dưới 2 phút) được gộp thành 1 lần. Số đỏ cạnh “Lý do dừng” = số lần trong 24 giờ qua chưa có lý do → cố gắng đưa về 0 trước khi hết ca.</p>
+  <div class="step two">
+    <figure class="shot"><img src="anh/12_ly_do_dung.jpg" alt="Lý do dừng – bộ lọc">
+      <span class="pin" style="left:93%;top:14%">1</span><span class="pin" style="left:10%;top:19.6%">2</span><span class="pin" style="left:96%;top:49%">3</span></figure>
+    <figure class="shot"><img src="anh/13b_ly_do_dung_the.jpg" alt="Đánh dấu lần dừng và gán lý do">
+      <span class="pin" style="left:20%;top:39.2%">4</span><span class="pin" style="left:92%;top:10.6%">5</span><span class="pin" style="left:92%;top:16.4%">6</span><span class="pin" style="left:5%;top:22.8%">7</span></figure>
+    <div class="txt">
+      <ol>
+        <li><span class="n">1</span>Chọn <b>Máy</b> (hoặc để “Tất cả”), hoặc <span class="n">2</span>bấm <span class="btnlike w">▦ QR máy</span> rồi quét tem trên máy đúc – tự tải danh sách.</li>
+        <li><span class="n">3</span>Đổi “Từ ngày” nếu cần rồi bấm <span class="btnlike">Tải</span>. Mặc định chỉ hiện lần <b>chưa có lý do</b>.</li>
+        <li><span class="n">4</span>Kéo xuống, <b>tích ô vuông</b> ở các lần dừng cùng nguyên nhân (có thể tích nhiều lần).</li>
+        <li><span class="n">5</span>Chọn <b>Lý do</b>. Có dòng <b>Gợi ý</b> (VD “Không có kế hoạch sản xuất”, “Thay khuôn”) thì web tự điền sẵn – kiểm tra lại cho đúng.</li>
+        <li><span class="n">6</span>Ghi chú thêm nếu cần (không bắt buộc).</li>
+        <li><span class="n">7</span>Bấm <span class="btnlike">Gán lý do cho các lần đã đánh dấu</span>. Lần đã gán biến khỏi danh sách.</li>
+      </ol>
+      <div class="tip">Cột “Phút dừng” dạng <b>124,8 / 126,2</b> = 124,8 phút dừng thật trong khoảng 126,2 phút (giữa có chạy lại ngắn). “12 lần gộp” = nhiều lần dừng ngắn liền nhau gộp lại.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 6 -->
+<section class="part" id="p6">
+  <h2><span class="no">6</span> Thay khuôn (lắp / tháo)</h2>
+  <p class="lead">Ghi ngay khi lắp hoặc tháo khuôn. Khuôn <b>tháo ra</b> bắt buộc nhập <b>số đếm shot + chụp ảnh bộ đếm</b>; khuôn <b>lắp vào</b> nên chụp để có mốc.</p>
+  <div class="step two">
+    <figure class="shot"><img src="anh/15_thay_khuon_chon_may.jpg" alt="Thay khuôn – chọn máy và khuôn">
+      <span class="pin" style="left:10%;top:25.3%">1</span><span class="pin" style="left:92%;top:33.5%">2</span><span class="pin" style="left:10%;top:48.4%">3</span><span class="pin" style="left:92%;top:42%">4</span><span class="pin" style="left:4%;top:83.5%">5</span></figure>
+    <figure class="shot"><img src="anh/17_thay_khuon_so_dem.jpg" alt="Nhập số đếm và ảnh bộ đếm">
+      <span class="pin" style="left:49%;top:57%">6</span><span class="pin" style="left:89%;top:57%">7</span><span class="pin" style="left:46%;top:88.6%">8</span><span class="pin" style="left:5%;top:34.4%">9</span></figure>
+    <div class="txt">
+      <ol>
+        <li><span class="n">1</span>Bấm <span class="btnlike w">▦ QR máy</span>, quét tem QR trên máy đúc → máy được chọn, <b>camera tự mở tiếp để quét tem QR khuôn</b>.</li>
+        <li><span class="n">2</span><b>Thao tác</b>: <i>Lắp khuôn (thay khuôn)</i> – hoặc <i>Tháo khuôn (không lắp khuôn mới)</i>.</li>
+        <li><span class="n">3</span>Quét tem <span class="btnlike w">▦ QR khuôn</span>. <span class="n">4</span>Không có tem / tem hỏng: gõ vài chữ vào ô <b>Khuôn</b> (model, item, số #, mã tài sản – không cần dấu) rồi chọn trong danh sách.</li>
+        <li><span class="n">5</span>Dòng chữ nhỏ cho biết máy <b>đang lắp</b> khuôn nào – kiểm tra đúng máy.</li>
+        <li><span class="n">6</span>Ô <b>Khuôn tháo ra</b>: gõ số đếm trên bộ đếm khuôn. <span class="n">7</span>Bấm <span class="btnlike w">📷 Chụp bộ đếm</span> (xem ảnh dưới). Làm tương tự ở ô <b>Khuôn lắp vào</b>.</li>
+        <li><span class="n">8</span>Bộ đếm vừa thay mới / về 0: tích <b>“Bộ đếm đã thay / về 0”</b>.</li>
+        <li><span class="n">9</span>Bấm <span class="btnlike">Ghi lắp khuôn</span> (hoặc <span class="btnlike">Ghi tháo khuôn</span>). Giờ ghi lấy đúng lúc bấm.</li>
+      </ol>
+      <div class="warn">Web chặn lắp 1 khuôn trên 2 máy. Nếu số đếm lệch nhiều so với số dự kiến, web hỏi <b>lý do</b> – chọn lý do rồi <b>Ghi tiếp</b>; trưởng ca sẽ xác nhận sau. Số nhỏ hơn lần đọc trước sẽ bị chặn (trừ khi tích “đã thay / về 0”).</div>
+    </div>
+  </div>
+
+  <h3>Chụp ảnh bộ đếm</h3>
+  <div class="step">
+    <figure class="shot"><img src="anh/23_chup_bo_dem.jpg" alt="Camera chụp bộ đếm">
+      <span class="pin" style="left:50%;top:44%">1</span><span class="pin" style="left:75%;top:91.5%">2</span><span class="pin" style="left:42%;top:91.5%">3</span></figure>
+    <div class="txt">
+      <ol>
+        <li><span class="n">1</span>Đưa <b>dãy số của bộ đếm</b> vào trong khung trắng, giữ yên, đủ sáng, không lóa.</li>
+        <li><span class="n">2</span>Bấm <span class="btnlike">📷 Chụp</span>. Web tự tìm tem QR trên bộ đếm, cắt và phóng to vùng số; ảnh lóa sẽ được cảnh báo → chụp lại.</li>
+        <li><span class="n">3</span>Camera không mở (trang http trên iPhone…): bấm <span class="btnlike w">App camera</span> để chụp bằng camera của máy.</li>
+        <li>Chụp xong, con trỏ tự nhảy vào ô số → gõ số đọc được.</li>
+      </ol>
+      <div class="tip">Bộ đếm cơ (kim / số lăn, không có tem QR): sau khi chụp bấm <b>“Khoanh vùng số”</b>, chạm góc trên-trái rồi góc dưới-phải của dãy số.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 7 -->
+<section class="part" id="p7">
+  <h2><span class="no">7</span> Shot khuôn (đọc bộ đếm, bảo dưỡng)</h2>
+  <p class="lead">Dùng khi <b>đọc kiểm tra</b> bộ đếm khuôn đang chạy (không thay khuôn) hoặc khi <b>bảo dưỡng</b> khuôn xong.</p>
+  <div class="step two">
+    <figure class="shot"><img src="anh/19_shot_khuon_chon.jpg" alt="Shot khuôn – chọn khuôn">
+      <span class="pin" style="left:92%;top:18.3%">1</span><span class="pin" style="left:10%;top:25.1%">2</span><span class="pin" style="left:92%;top:30%">3</span><span class="pin" style="left:92%;top:41.3%">4</span><span class="pin" style="left:10%;top:53.8%">5</span></figure>
+    <figure class="shot"><img src="anh/20_shot_khuon_so_dem.jpg" alt="Shot khuôn – nhập số và ảnh">
+      <span class="pin" style="left:4%;top:66%">6</span><span class="pin" style="left:90%;top:66%">7</span><span class="pin" style="left:44%;top:74.4%">8</span><span class="pin" style="left:5%;top:88%">9</span></figure>
+    <div class="txt">
+      <ol>
+        <li><span class="n">1</span>Gõ tìm khuôn, hoặc <span class="n">2</span>bấm <span class="btnlike w">▦ QR khuôn</span> và quét tem trên khuôn. <span class="n">3</span>Kiểm tra khuôn được chọn trong danh sách.</li>
+        <li><span class="n">4</span><b>Loại</b>: <i>Đọc kiểm tra bộ đếm</i> – hoặc <i>Ghi bảo dưỡng</i> (shot tính bảo dưỡng bắt đầu lại từ 0).</li>
+        <li><span class="n">5</span>Dòng thông tin: khách hàng, máy đang lắp, số đọc gần nhất, ước tính, <b>shot từ lần bảo dưỡng / chu kỳ</b>. Nút <b>☰ Lịch sử khuôn này</b> xem các lần đọc, ảnh, lắp / tháo.</li>
+        <li><span class="n">6</span>Gõ số đếm · <span class="n">7</span><span class="btnlike w">📷 Chụp bộ đếm</span> (bắt buộc số + ảnh).</li>
+        <li><span class="n">8</span><span class="btnlike w">▦ Quét QR khuôn</span> trong khung để xác nhận đúng khuôn đang chụp (khuyến khích).</li>
+        <li><span class="n">9</span>Bấm <span class="btnlike">Ghi</span>. Số lệch nhiều so với dự kiến → báo “chờ trưởng ca xác nhận”.</li>
+      </ol>
+      <div class="tip">Tab <b>☰ Danh sách &amp; lịch sử</b>: bảng mọi khuôn – lọc “Sắp đến hạn + quá hạn” để biết khuôn nào cần bảo dưỡng (dòng đỏ = quá hạn).</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 8 -->
+<section class="part" id="p8">
+  <h2><span class="no">8</span> Quét QR nhanh &amp; Hoạt động máy</h2>
+  <p class="lead">Nút <b>▣ Quét QR</b> giữa thanh dưới: quét bất kỳ tem nào, app tự mở đúng màn hình.</p>
+  <div class="step two">
+    <figure class="shot"><img src="anh/22_quet_qr.jpg" alt="Camera quét QR">
+      <span class="pin" style="left:50%;top:40%">1</span><span class="pin" style="left:8%;top:96%">2</span></figure>
+    <figure class="shot"><img src="anh/21_hoat_dong_may.jpg" alt="Hoạt động máy">
+      <span class="pin" style="left:95%;top:35.5%">3</span><span class="pin" style="left:76%;top:50.7%">4</span><span class="pin" style="left:95%;top:67.4%">5</span></figure>
+    <div class="txt">
+      <ol>
+        <li><span class="n">1</span>Đưa tem QR vào khung vuông – quét được là tự đóng camera. <span class="n">2</span><span class="btnlike w">Hủy</span> để thoát.</li>
+        <li><b>Tem trên khuôn</b> → mở trang <b>Shot khuôn</b> với khuôn đã chọn sẵn + lịch sử lắp / tháo của khuôn.</li>
+        <li><b>Tem trên máy đúc</b> → mở <b>Hoạt động máy</b>:
+          <ul>
+            <li><span class="n">3</span>Trạng thái hiện tại, khuôn đang lắp, shot ca, chu kỳ so với chuẩn, OEE.</li>
+            <li><span class="n">4</span>Nút nhanh: <b>Tra cứu thông số</b>, <b>Gán lý do dừng</b>, <b>Thay khuôn</b> (máy đã được chọn sẵn).</li>
+            <li><span class="n">5</span>Dải màu chạy / dừng / lỗi theo thời gian (8 giờ – 7 ngày), các lần dừng, cảnh báo máy.</li>
+          </ul></li>
+      </ol>
+      <div class="warn">Quét báo “không khớp” → tem chưa được gán. Báo Quản trị hoặc chọn khuôn / máy bằng tay. Khung quét chỉ hiện khi mở bằng <b>https</b> (app đã cài); trang http dùng nút “App camera”.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 9 -->
+<section class="part" id="p9">
+  <h2><span class="no">9</span> Việc mỗi ca &amp; lỗi thường gặp</h2>
+  <h3>Việc nhập liệu mỗi ca</h3>
+  <ul class="check">
+    <li>Mỗi lần <b>thay khuôn</b>: ghi ngay ở <b>Thay khuôn</b> – số đếm + ảnh khuôn tháo ra.</li>
+    <li>Máy dừng từ 5 phút: ghi <b>Lý do dừng</b>; trước khi hết ca, số đỏ ở “Lý do dừng” về <b>0</b>.</li>
+    <li>Bảo dưỡng khuôn xong: <b>Shot khuôn → Ghi bảo dưỡng</b> (số + ảnh).</li>
+    <li>Khi được giao đọc kiểm tra bộ đếm: <b>Shot khuôn → Đọc kiểm tra bộ đếm</b>.</li>
+    <li>Có thông báo 🔔: bấm vào tin để xử lý đúng chỗ.</li>
+  </ul>
+
+  <h3>Lỗi thường gặp</h3>
+  <table class="t">
+    <tr><th style="width:38%">Hiện tượng</th><th>Cách xử lý</th></tr>
+    <tr><td>Không mở được trang / quay mãi</td><td>Kiểm tra điện thoại đang dùng <b>Wi-Fi công ty</b> (tắt 4G thử). Vẫn không được: báo Quản trị.</td></tr>
+    <tr><td>“Phiên đăng nhập đã hết hạn”</td><td>Quá 12 giờ không dùng – đăng nhập lại.</td></tr>
+    <tr><td>Quên mật khẩu</td><td>Báo Quản trị đặt lại → đăng nhập bằng mật khẩu tạm → đổi mật khẩu mới.</td></tr>
+    <tr><td>“Kết nối không riêng tư” khi mở https</td><td>Chưa cài chứng chỉ – làm mục <a href="#p2">2c</a>.</td></tr>
+    <tr><td>Không thấy nút Cài app / chỉ tạo lối tắt</td><td>Đang mở bằng http hoặc không phải Chrome / Safari. Mở <span class="addr">https://192.168.70.250:8443</span> đúng trình duyệt.</td></tr>
+    <tr><td>Camera không mở / không có khung quét</td><td>Cho phép quyền Camera cho Chrome / Safari (Cài đặt điện thoại). Trang http: dùng nút <b>App camera</b>.</td></tr>
+    <tr><td>Quét QR báo “không khớp / chưa gán”</td><td>Tem chưa gán cho khuôn / máy – chọn bằng tay và báo Quản trị.</td></tr>
+    <tr><td>“Số đếm nhỏ hơn lần đọc trước”</td><td>Đọc lại bộ đếm. Nếu bộ đếm thật sự đã thay / về 0: tích ô <b>Bộ đếm đã thay / về 0</b>.</td></tr>
+    <tr><td>Hỏi “Số đếm khuôn bị lệch”</td><td>Chọn lý do (đọc lại cho chắc) → <b>Ghi tiếp</b>. Trưởng ca xác nhận sau.</td></tr>
+    <tr><td>Ghi nhầm (sai máy, sai khuôn, sai lý do)</td><td>Không ghi đè lung tung – báo trưởng ca / Quản trị để sửa.</td></tr>
+    <tr><td>Không nhận được thông báo</td><td>Mở app từ biểu tượng MES (https) → Menu → 🔔 Thông báo trên máy này → <b>Gửi thử cho tôi</b>. iPhone cần iOS ≥ 16.4 và app đã “Thêm vào MH chính”.</td></tr>
+  </table>
+</section>
+</main>
+<footer>InjectionMES – KB Tech · Ảnh chụp từ bản thử với dữ liệu mẫu, số liệu trên ảnh chỉ để minh họa.</footer>
+</body>
+</html>
