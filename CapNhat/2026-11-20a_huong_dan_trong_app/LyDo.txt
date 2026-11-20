@@ -1,0 +1,8 @@
+﻿2026-11-20 (a) – Hướng dẫn sử dụng bằng hình ngay trong app MES
+Lý do: anh Sơn muốn kỹ thuật viên xem hướng dẫn (đăng nhập lần đầu → cài app → nhập liệu hằng ngày) ngay trong app.
+- Web\wwwroot\huongdan.html (mới, ~1,8 MB, ảnh nhúng sẵn): bản trong app của HuongDan\HUONG_DAN_KY_THUAT_VIEN.html. Nguồn: HuongDan\KyThuatVien\HuongDan.html + anh\, tạo lại bằng TaoFileGuiDi.ps1.
+- Web\wwwroot\app.js: menu ĐIỆN THOẠI → "Hướng dẫn sử dụng" (mọi vai trò, trang #guide, nút "Mở riêng / In"); màn hình đăng nhập có dòng "📖 Hướng dẫn sử dụng" mở hướng dẫn toàn màn hình (nút Đóng) – người mới xem được trước khi đăng nhập.
+  Máy chủ cấm nhúng iframe (X-Frame-Options DENY, giữ nguyên) → app tải huongdan.html và hiện trong Shadow DOM; bấm mục lục chỉ cuộn, không đổi trang.
+  app.js này đã gồm thay đổi của gói 2026-11-19r_thong_bao_day (đã chép cùng file vào gói r) – không đổi MesWeb.exe, không đổi DB.
+Đã thử trên bản sao DB (MES_THU, web cổng 8099, MesWeb.exe gói r): link ở màn đăng nhập mở / đóng được; trang Hướng dẫn hiện đủ 17 ảnh; bấm mục lục cuộn tới mục, giữ #guide; rà giao diện trang Hướng dẫn ở 5 cỡ (1024×768, 1366×650, 1920×1080, 768×1024, 375×812) và __runAudit mọi trang ở 375×812 + 1024×768: không lỗi.
+Sau khi cài: Ctrl+F5 (máy tính) / tải lại app trên điện thoại.

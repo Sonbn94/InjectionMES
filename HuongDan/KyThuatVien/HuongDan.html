@@ -63,6 +63,17 @@
   .check li { list-style:none; margin:6px 0; }
   .check li::before { content:"☐ "; font-size:18px; }
   footer { color:var(--mute); text-align:center; font-size:13px; padding:10px 16px 30px; }
+  /* theo độ rộng khung (khi hiện trong app MES cạnh menu trái), không theo độ rộng màn hình */
+  main { container-type:inline-size; }
+  @container (max-width:940px) {
+    .step.two { grid-template-columns:repeat(2, minmax(0,300px)); justify-content:center; }
+    .step.two .txt { grid-column:1 / -1; }
+  }
+  @container (max-width:660px) {
+    .step, .step.two { grid-template-columns:1fr; }
+    figure.shot, .mock { margin:0 auto; }
+    nav.toc ol { columns:1; }
+  }
   @media (max-width:760px) {
     .step, .step.two { grid-template-columns:1fr; }
     figure.shot, .mock { margin:0 auto; }
@@ -114,6 +125,7 @@
     <tr><td>Trình duyệt</td><td><b>Android:</b> Chrome. <b>iPhone:</b> Safari (không dùng Zalo, Facebook để mở link).</td></tr>
     <tr><td>Địa chỉ app</td><td><span class="addr">http://192.168.70.250:8080</span> (thường)<br><span class="addr">https://192.168.70.250:8443</span> (bảo mật – nên dùng để cài app, camera có khung quét và nhận thông báo)</td></tr>
   </table>
+  <div class="tip">📖 Hướng dẫn này có sẵn trong app: <b>☰ Menu → Hướng dẫn sử dụng</b>, và ở màn hình đăng nhập (dòng “Hướng dẫn sử dụng” dưới nút Đăng nhập).</div>
   <div class="tip">💡 Không cần tải app từ CH Play / App Store. App MES là trang web “cài” lên màn hình chính, luôn tự cập nhật bản mới nhất.</div>
 </section>
 

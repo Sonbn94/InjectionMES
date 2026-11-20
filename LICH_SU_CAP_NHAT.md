@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-20 (a) – Hướng dẫn sử dụng bằng hình cho kỹ thuật viên, có trong app (gói `2026-11-20a_huong_dan_trong_app`)
+**Lý do**: anh Sơn cần file hướng dẫn bằng hình cho kỹ thuật viên từ lần đầu đăng nhập → cài app → nhập liệu hằng ngày, và đưa vào app.
+- `HuongDan\HUONG_DAN_KY_THUAT_VIEN.html` (1 file, ảnh nhúng – gửi Zalo / in): 10 phần, 17 ảnh màn hình điện thoại có chấm đỏ đánh số. Nguồn `HuongDan\KyThuatVien\HuongDan.html` + `anh\*.jpg`; `TaoFileGuiDi.ps1` tạo file gửi đi + chép `huongdan.html` vào `src\MesWeb\wwwroot` và `Web\wwwroot`. Ảnh chụp trên MES_THU + gói r bằng Chrome headless (CDP từ PowerShell), 390×844.
+- `app.js`: trang `guide` (menu ĐIỆN THOẠI → Hướng dẫn sử dụng, level 0, không có trong `Access.Pages` → mọi người xem); link ở màn đăng nhập → `guideOverlay()`. Không dùng iframe vì `X-Frame-Options: DENY` – `guideInto()` tải file, hiện trong Shadow DOM (`:root`→`:host`, `body`→`.gbody`), chặn link `#mục` để không đổi trang app. `MesWeb.csproj`: thêm `wwwroot\huongdan.html`. `CongCu\KiemTraGiaoDien.js`: thêm trang guide. CSS hướng dẫn dùng `@container` để không tràn khi hiện cạnh menu.
+- **Kiểm tra**: MES_THU + web 8099: link đăng nhập mở / Đóng; 17 ảnh; mục lục cuộn, giữ `#guide`; `__audit` trang guide 5 cỡ + `__runAudit` mọi trang 375×812 và 1024×768: 0 lỗi. Đã xóa MES_THU, web thử.
+- **Quay lại**: chép `Web` trong `Backup\` của lần cài; hoặc xóa `Web\wwwroot\huongdan.html` (trang Hướng dẫn báo không tải được, phần khác không ảnh hưởng).
+
 ## 2026-11-19 (r) – Thông báo đẩy trên app MES, đợt 1 (gói `2026-11-19r_thong_bao_day`, công tắc push TẮT)
 **Lý do**: anh Sơn chốt dùng thông báo trên app MES (không KakaoTalk); Quản trị chỉnh loại / nội dung / khi nào / gửi cho ai; "làm luôn nhưng chưa bật push, mai anh bật và test thực tế"; xưởng dùng cả Android và iPhone.
 - `Database\24_ThongBao.sql` (mới, thêm vào `THU_TU_CAI_DAT.txt`): `PushSubscription`, `Notification`, `NotificationUser` + quyền mes_app.

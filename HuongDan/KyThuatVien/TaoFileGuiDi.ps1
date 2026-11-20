@@ -13,3 +13,10 @@ $html = [regex]::Replace($html, 'src="anh/([^"]+)"', {
 $out = Join-Path (Split-Path -Parent $dir) 'HUONG_DAN_KY_THUAT_VIEN.html'
 [IO.File]::WriteAllText($out, $html, (New-Object Text.UTF8Encoding $false))
 Write-Host ('Đã tạo ' + $out + ' (' + [math]::Round((Get-Item $out).Length / 1KB) + ' KB)')
+# bản trong app MES (Menu → Hướng dẫn sử dụng): src\MesWeb\wwwroot\huongdan.html + Web\wwwroot\huongdan.html (bản chạy).
+# Lên server: đóng gói CapNhat\<gói>\Web\wwwroot\huongdan.html như mọi file web khác.
+$repo = Split-Path -Parent (Split-Path -Parent $dir)
+foreach ($w in @('src\MesWeb\wwwroot', 'Web\wwwroot')) {
+  $t = Join-Path $repo $w
+  if (Test-Path $t) { Copy-Item $out (Join-Path $t 'huongdan.html') -Force; Write-Host ('Đã chép vào ' + $t + '\huongdan.html') }
+}

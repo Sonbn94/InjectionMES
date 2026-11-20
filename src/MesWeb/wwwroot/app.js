@@ -454,6 +454,44 @@ function loginForm() {
   dialog('InjectionMES', [{ name: 'userName', label: 'Tên đăng nhập' }, { name: 'password', label: 'Mật khẩu', type: 'password' }], function (v) {
     return api('POST', '/api/login', v).then(function (r) { state.user = r.user; clear(app); if (r.user.mustChange) forcePassword(); else shell(); });
   }, { okText: 'Đăng nhập', noCancel: true, inline: true, parent: app });
+  var dlg = app.querySelector('.loginwrap .dialog');                  // người mới: xem hướng dẫn trước khi đăng nhập (20/11/2026)
+  if (dlg) dlg.appendChild(h('a', { href: GUIDE_URL, style: 'display:block;text-align:center;margin-top:14px;color:var(--accent,#2563eb)',
+    text: '📖 Hướng dẫn sử dụng (đăng nhập lần đầu, cài app)', onclick: function (e) { e.preventDefault(); guideOverlay(); } }));
+}
+/** Hướng dẫn bằng hình cho kỹ thuật viên (20/11/2026): file tĩnh wwwroot/huongdan.html (ảnh nhúng sẵn).
+    Nguồn: HuongDan\KyThuatVien\HuongDan.html → TaoFileGuiDi.ps1 tạo lại file này.
+    Máy chủ cấm nhúng trang vào iframe (X-Frame-Options DENY) → tải nội dung rồi hiện trong Shadow DOM (CSS của hướng dẫn không lẫn với app).
+    Liên kết #mục trong hướng dẫn: cuộn tới mục đó, không đổi #trang của app. */
+var GUIDE_URL = '/huongdan.html';
+function guideInto(host) {
+  var root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = '<p style="padding:16px;color:#6b7280">Đang tải hướng dẫn…</p>';
+  fetch(GUIDE_URL, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) {
+    var d = new DOMParser().parseFromString(t, 'text/html'), st = document.createElement('style'), wrap = document.createElement('div');
+    st.textContent = Array.prototype.map.call(d.querySelectorAll('style'), function (s) { return s.textContent; }).join('\n')
+      .replace(/:root\b/g, ':host').replace(/(^|[\s,}])body(\s*\{)/g, '$1.gbody$2');
+    wrap.className = 'gbody';
+    while (d.body.firstChild) wrap.appendChild(d.body.firstChild);
+    root.innerHTML = ''; root.appendChild(st); root.appendChild(wrap);
+  }).catch(function (e) { root.innerHTML = ''; root.appendChild(h('p', { style: 'padding:16px;color:#dc2626', text: 'Không tải được hướng dẫn (' + e.message + ').' })); });
+  root.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return;
+    e.preventDefault(); var t = root.getElementById(a.getAttribute('href').slice(1)); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  return host;
+}
+function guideOverlay() {
+  var ov = h('div', { style: 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:1000;background:#f3f4f6;display:flex;flex-direction:column' }, [
+    h('div', { style: 'display:flex;align-items:center;gap:8px;padding:8px 10px;background:#1f2937;color:#fff' }, [
+      h('b', { style: 'flex:1', text: '📖 Hướng dẫn sử dụng' }), btn('Đóng', function () { ov.remove(); }, 'primary')]),
+    h('div', { style: 'flex:1;overflow:auto;min-height:0;-webkit-overflow-scrolling:touch' }, guideInto(h('div')))]);
+  document.body.appendChild(ov);
+}
+function pageGuide(page) {
+  page.appendChild(h('div', { class: 'bar' }, [
+    h('span', { class: 'hint', style: 'flex:1', text: 'Đăng nhập, cài app, nhập liệu hằng ngày – có ảnh từng bước.' }),
+    h('a', { class: 'btn', href: GUIDE_URL, target: '_blank', rel: 'noopener', text: 'Mở riêng / In' })]));
+  page.appendChild(guideInto(h('div', { style: 'flex:none' })));
 }
 function setupForm() {
   clear(app);
@@ -493,6 +531,7 @@ var PAGES = [
   { id: 'audit', title: 'Nhật ký thao tác', level: 3, render: pageAudit },
   { id: 'notify', title: 'Thông báo', level: 3, render: pageNotify },              // thông báo đẩy (19/11/2026)
   { id: 'install', group: 'ĐIỆN THOẠI', title: 'Cài app lên điện thoại', level: 0, render: pageInstall },
+  { id: 'guide', title: 'Hướng dẫn sử dụng', level: 0, render: pageGuide },          // 20/11/2026 – mọi người xem được
   { id: 'machine', title: 'Hoạt động máy', level: 0, render: pageMachine, hidden: true }     // mở từ Quét QR / bấm ô máy, không có trên menu
 ];
 /** Phân quyền (18/11/2026): cấu hình từ /api/access (Quản trị sửa ở trang Phân quyền & tính năng); máy chủ cũ không có => theo level như trước. */
