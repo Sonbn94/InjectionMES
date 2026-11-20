@@ -176,22 +176,62 @@
 <!-- ============================================================ 2 -->
 <section class="part" id="p2">
   <h2><span class="no">2</span> Cài app lên điện thoại</h2>
-  <p class="lead">Sau khi cài, app có biểu tượng <b>MES</b> trên màn hình chính, mở toàn màn hình, chỉ đăng nhập 1 lần (tự đăng xuất nếu 12 giờ không dùng).</p>
+  <p class="lead">Làm đúng thứ tự <b>Bước 1 → 2 → 3</b>. App chỉ cho cài khi đã cài chứng chỉ và mở bằng <b>HTTPS</b> – nhờ vậy app chạy toàn màn hình, camera có khung quét QR và nhận được thông báo. Cài xong: biểu tượng <b>MES</b> trên màn hình chính, chỉ đăng nhập 1 lần (tự đăng xuất nếu 12 giờ không dùng).</p>
 
   <div class="step">
-    <figure class="shot"><img src="anh/08_cai_app.jpg" alt="Trang Cài app lên điện thoại">
-      <span class="pin" style="left:14%;top:6.5%">1</span><span class="pin" style="left:93%;top:29.4%">2</span></figure>
+    <figure class="shot"><img src="anh/08_cai_app.jpg" alt="Trang Cài app – đang mở bằng HTTP">
+      <span class="pin" style="left:4%;top:6.8%">1</span><span class="pin" style="left:97%;top:16.5%">2</span><span class="pin" style="left:96%;top:41%">3</span></figure>
     <div class="txt">
-      <h4>Mở trang hướng dẫn cài trong app</h4>
+      <h4>Mở trang Cài app trong MES</h4>
       <ol>
-        <li><span class="n">1</span>Bấm <b>☰ Menu</b> → mục <b>ĐIỆN THOẠI → Cài app lên điện thoại</b>. Trang này tự nhận điện thoại là Android hay iPhone và tô viền xanh phần cần làm.</li>
-        <li><span class="n">2</span>Android: nếu thấy nút <span class="btnlike">Cài app ngay</span> thì bấm là xong (thường chỉ hiện khi mở bằng địa chỉ <b>https</b>).</li>
+        <li><span class="n">1</span>Đăng nhập (mục 1) → bấm <b>☰ Menu</b> → <b>ĐIỆN THOẠI → Cài app lên điện thoại</b>.</li>
+        <li><span class="n">2</span>Dòng chữ <b style="color:var(--red)">đỏ</b> trên cùng cho biết đang ở bước nào. Mở bằng địa chỉ http thì trang báo: <i>làm Bước 1 rồi Bước 2 trước khi cài app</i>.</li>
+        <li><span class="n">3</span>Bắt đầu <b>Bước 1</b>: bấm <span class="btnlike">Tải chứng chỉ InjectionMES-CA</span>.</li>
       </ol>
-      <div class="tip">Nên cài từ địa chỉ <span class="addr">https://192.168.70.250:8443</span>: app chạy toàn màn hình, camera có khung ngắm quét QR, và nhận được thông báo. Lần đầu cần cài <b>chứng chỉ</b> (mục 2c).</div>
     </div>
   </div>
 
-  <h3>2a. Android (Chrome)</h3>
+  <h3>Bước 1 – Cài chứng chỉ HTTPS (1 lần cho mỗi điện thoại)</h3>
+  <div>
+    <div class="txt">
+      <p>Sau khi bấm <span class="btnlike">Tải chứng chỉ InjectionMES-CA</span>, điện thoại tải file <code>InjectionMES-CA.cer</code>. Cài file đó:</p>
+      <table class="t">
+        <tr><th style="width:22%">Điện thoại</th><th>Cách cài</th></tr>
+        <tr><td><b>Android</b></td><td>Cài đặt → Bảo mật → Mã hóa &amp; thông tin xác thực → Cài đặt chứng chỉ → <b>Chứng chỉ CA</b> → chọn file <code>InjectionMES-CA.cer</code>.<br><span style="color:var(--mute)">Tên menu khác nhau tùy hãng – gõ “chứng chỉ” vào ô tìm kiếm của Cài đặt.</span></td></tr>
+        <tr><td><b>iPhone</b></td><td>Mở trang Cài app bằng <b>Safari</b>, bấm Tải chứng chỉ → <b>Cho phép</b>.<br>Cài đặt → <b>Đã tải về hồ sơ</b> → Cài đặt.<br>Cài đặt → Cài đặt chung → Giới thiệu → <b>Cài đặt tin cậy chứng nhận</b> → bật <b>InjectionMES Local CA</b>.</td></tr>
+      </table>
+      <div class="tip">Mỗi điện thoại chỉ làm 1 lần. Gặp khó: nhờ Quản trị cài giúp.</div>
+    </div>
+  </div>
+
+  <h3>Bước 2 – Mở app bằng HTTPS</h3>
+  <div class="step">
+    <figure class="shot"><img src="anh/09_cai_app_khoa.jpg" alt="Bước 2 mở bằng HTTPS, Bước 3 đang khóa">
+      <span class="pin" style="left:95%;top:25.8%">1</span><span class="pin" style="left:95%;top:43%">2</span></figure>
+    <div class="txt">
+      <ol>
+        <li><span class="n">1</span>Kéo xuống <b>Bước 2</b>, bấm <span class="btnlike">Mở bằng HTTPS</span> (hoặc gõ <span class="addr">https://192.168.70.250:8443</span>) – Android dùng <b>Chrome</b>, iPhone dùng <b>Safari</b>. Đăng nhập lại.</li>
+        <li><span class="n">2</span>Khi còn mở bằng http, <b>🔒 Bước 3 – Cài app</b> bị khóa: chưa cài được.</li>
+      </ol>
+      <div class="warn">Trình duyệt báo <b>“Kết nối không riêng tư”</b> = chứng chỉ chưa cài xong. <b>Không bấm bỏ qua</b> – quay lại Bước 1. Nếu đã lỡ bỏ qua, trang Cài app sẽ báo <i>“Trình duyệt CHƯA tin chứng chỉ”</i> và vẫn khóa Bước 3.</div>
+    </div>
+  </div>
+
+  <h3>Bước 3 – Cài app (chỉ mở khi đã HTTPS)</h3>
+  <div class="step">
+    <figure class="shot"><img src="anh/09b_cai_app_https.jpg" alt="Đã mở bằng HTTPS – cài app">
+      <span class="pin" style="left:97%;top:10.5%">1</span><span class="pin" style="left:95%;top:60.5%">2</span></figure>
+    <div class="txt">
+      <ol>
+        <li><span class="n">1</span>Mở lại <b>Menu → Cài app lên điện thoại</b> trên trang https: dòng trên cùng báo <b>✓ Đã mở bằng HTTPS, chứng chỉ hợp lệ</b>; Bước 1, 2 có dấu ✓.</li>
+        <li><span class="n">2</span>Android: bấm <span class="btnlike">Cài app ngay</span> → <b>Cài đặt</b>. Không thấy nút: làm theo hình 2a bên dưới.</li>
+        <li>iPhone: làm theo hình 2b bên dưới.</li>
+        <li>Ra màn hình chính, mở biểu tượng <b>MES</b> – từ nay luôn mở app bằng biểu tượng này.</li>
+      </ol>
+    </div>
+  </div>
+
+  <h3>2a. Android (Chrome) – nếu không có nút “Cài app ngay”</h3>
   <div class="step two">
     <div class="mock">
       <div class="bar"><span>⌂</span><div class="url">https://192.168.70.250:8443</div><b style="outline:3px solid var(--red);border-radius:4px;padding:0 4px">⋮</b></div>
@@ -203,12 +243,10 @@
     </div>
     <div class="txt">
       <ol>
-        <li>Mở <b>Chrome</b>, vào <span class="addr">https://192.168.70.250:8443</span> (đã cài chứng chỉ ở mục 2c) và đăng nhập.</li>
-        <li>Bấm <b>⋮</b> (góc trên phải).</li>
+        <li>Trên trang <span class="addr">https://192.168.70.250:8443</span> bấm <b>⋮</b> (góc trên phải).</li>
         <li>Chọn <b>“Cài đặt ứng dụng”</b> (máy khác có thể ghi <b>“Thêm vào màn hình chính”</b>) → <b>Cài đặt</b>.</li>
-        <li>Ra màn hình chính, mở biểu tượng <b>MES</b>.</li>
+        <li>Mở biểu tượng <b>MES</b> trên màn hình chính.</li>
       </ol>
-      <div class="warn">Nếu mở bằng địa chỉ <b>http</b> (cổng 8080), Android chỉ tạo lối tắt – vẫn mở trong Chrome, camera không có khung, không nhận thông báo.</div>
     </div>
   </div>
 
@@ -225,28 +263,11 @@
     </div>
     <div class="txt">
       <ol>
-        <li>Mở bằng <b>Safari</b> (không dùng Chrome / Zalo) địa chỉ <span class="addr">https://192.168.70.250:8443</span>.</li>
-        <li>Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) ở thanh dưới.</li>
+        <li>Trên trang <span class="addr">https://192.168.70.250:8443</span> mở bằng <b>Safari</b>, bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) ở thanh dưới.</li>
         <li>Kéo xuống, chọn <b>“Thêm vào MH chính”</b> → <b>Thêm</b>.</li>
         <li>Mở biểu tượng <b>MES</b> trên màn hình chính, đăng nhập 1 lần.</li>
       </ol>
       <div class="tip">iPhone cần <b>iOS 16.4 trở lên</b> và phải mở từ biểu tượng trên màn hình chính thì mới bật được thông báo.</div>
-    </div>
-  </div>
-
-  <h3>2c. Cài chứng chỉ HTTPS (1 lần cho mỗi điện thoại)</h3>
-  <div class="step">
-    <figure class="shot"><img src="anh/09_cai_app_chung_chi.jpg" alt="Tải chứng chỉ">
-      <span class="pin" style="left:95%;top:30.6%">1</span><span class="pin" style="left:95%;top:36.5%">2</span></figure>
-    <div class="txt">
-      <p>Ở trang <b>Cài app lên điện thoại</b>, kéo xuống mục <b>Chứng chỉ HTTPS</b>:</p>
-      <ol>
-        <li><span class="n">1</span>Bấm <span class="btnlike">Tải chứng chỉ InjectionMES-CA</span>.</li>
-        <li><b>Android:</b> Cài đặt → Bảo mật → Mã hóa &amp; thông tin xác thực → Cài đặt chứng chỉ → <b>Chứng chỉ CA</b> → chọn file <code>InjectionMES-CA.cer</code>. (Tên menu khác nhau tùy hãng – gõ “chứng chỉ” vào ô tìm của Cài đặt.)</li>
-        <li><b>iPhone:</b> Cho phép tải → Cài đặt → <b>Đã tải về hồ sơ</b> → Cài đặt → rồi Cài đặt chung → Giới thiệu → <b>Cài đặt tin cậy chứng nhận</b> → bật <b>InjectionMES Local CA</b>.</li>
-        <li><span class="n">2</span>Bấm <span class="btnlike w">Mở bằng HTTPS</span> rồi cài app như 2a / 2b.</li>
-      </ol>
-      <div class="warn">Chưa cài chứng chỉ mà mở https sẽ báo “Kết nối không riêng tư”. Không bấm bỏ qua – hãy cài chứng chỉ trước. Gặp khó: nhờ Quản trị cài giúp.</div>
     </div>
   </div>
 </section>
@@ -423,8 +444,8 @@
     <tr><td>Không mở được trang / quay mãi</td><td>Kiểm tra điện thoại đang dùng <b>Wi-Fi công ty</b> (tắt 4G thử). Vẫn không được: báo Quản trị.</td></tr>
     <tr><td>“Phiên đăng nhập đã hết hạn”</td><td>Quá 12 giờ không dùng – đăng nhập lại.</td></tr>
     <tr><td>Quên mật khẩu</td><td>Báo Quản trị đặt lại → đăng nhập bằng mật khẩu tạm → đổi mật khẩu mới.</td></tr>
-    <tr><td>“Kết nối không riêng tư” khi mở https</td><td>Chưa cài chứng chỉ – làm mục <a href="#p2">2c</a>.</td></tr>
-    <tr><td>Không thấy nút Cài app / chỉ tạo lối tắt</td><td>Đang mở bằng http hoặc không phải Chrome / Safari. Mở <span class="addr">https://192.168.70.250:8443</span> đúng trình duyệt.</td></tr>
+    <tr><td>“Kết nối không riêng tư” khi mở https</td><td>Chưa cài chứng chỉ – làm <a href="#p2">Bước 1 ở mục 2</a>.</td></tr>
+    <tr><td>Trang Cài app: <b>🔒 Bước 3</b> bị khóa / không thấy nút Cài app</td><td>Đang mở bằng http, hoặc trình duyệt chưa tin chứng chỉ. Làm Bước 1 (cài chứng chỉ) → Bước 2 (mở <span class="addr">https://192.168.70.250:8443</span> bằng Chrome / Safari).</td></tr>
     <tr><td>Camera không mở / không có khung quét</td><td>Cho phép quyền Camera cho Chrome / Safari (Cài đặt điện thoại). Trang http: dùng nút <b>App camera</b>.</td></tr>
     <tr><td>Quét QR báo “không khớp / chưa gán”</td><td>Tem chưa gán cho khuôn / máy – chọn bằng tay và báo Quản trị.</td></tr>
     <tr><td>“Số đếm nhỏ hơn lần đọc trước”</td><td>Đọc lại bộ đếm. Nếu bộ đếm thật sự đã thay / về 0: tích ô <b>Bộ đếm đã thay / về 0</b>.</td></tr>

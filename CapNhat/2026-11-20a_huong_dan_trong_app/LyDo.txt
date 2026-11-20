@@ -5,4 +5,6 @@ Lý do: anh Sơn muốn kỹ thuật viên xem hướng dẫn (đăng nhập l�
   Máy chủ cấm nhúng iframe (X-Frame-Options DENY, giữ nguyên) → app tải huongdan.html và hiện trong Shadow DOM; bấm mục lục chỉ cuộn, không đổi trang.
   app.js này đã gồm thay đổi của gói 2026-11-19r_thong_bao_day (đã chép cùng file vào gói r) – không đổi MesWeb.exe, không đổi DB.
 Đã thử trên bản sao DB (MES_THU, web cổng 8099, MesWeb.exe gói r): link ở màn đăng nhập mở / đóng được; trang Hướng dẫn hiện đủ 17 ảnh; bấm mục lục cuộn tới mục, giữ #guide; rà giao diện trang Hướng dẫn ở 5 cỡ (1024×768, 1366×650, 1920×1080, 768×1024, 375×812) và __runAudit mọi trang ở 375×812 + 1024×768: không lỗi.
+- Trang Cài app lên điện thoại (anh Sơn 20/11): thứ tự Bước 1 cài chứng chỉ → Bước 2 mở bằng HTTPS → Bước 3 cài app. Mở bằng http: Bước 3 khóa 🔒 (không có nút Cài app / hướng dẫn cài). Mở https nhưng trình duyệt chưa tin chứng chỉ (đăng ký service worker lỗi SSL): báo chưa tin chứng chỉ, vẫn khóa. Máy chủ chưa bật HTTPS (không có ca.cer): không khóa, như cũ.
+  Đã thử MES_THU: HTTP thật; HTTPS hợp lệ / chứng chỉ lỗi / không có ca.cer giả lập bằng cách chạy lại hàm pageInstall với giá trị thay thế (máy thử không có cổng https); rà trang Cài app 5 cỡ: không lỗi. Hướng dẫn (phần 2) + PDF sửa theo thứ tự mới.
 Sau khi cài: Ctrl+F5 (máy tính) / tải lại app trên điện thoại.

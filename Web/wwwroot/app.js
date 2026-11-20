@@ -396,46 +396,80 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch(function () { });
 function isStandalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
 
+/* Cài app (20/11/2026 – anh Sơn): thứ tự bắt buộc  Bước 1 cài chứng chỉ → Bước 2 mở bằng HTTPS → Bước 3 cài app.
+   Trang mở bằng http: bước 3 bị khóa (cài từ http thì app không có camera khung quét, không nhận thông báo, Android chỉ tạo lối tắt).
+   Trang https: thử đăng ký service worker – lỗi chứng chỉ (người dùng bấm bỏ qua cảnh báo) → báo chưa tin chứng chỉ, khóa bước 3.
+   Máy chủ chưa bật HTTPS (không có /ca.cer): không khóa, cài từ http như trước. */
 function pageInstall(page) {
   var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/i.test(ua);
   var https = location.protocol === 'https:', host = location.hostname, httpsUrl = 'https://' + (host === 'localhost' ? SERVER_IP : host) + ':8443/', box = h('div', { class: 'install' });
+  var noCa = false, certBad = false;
   page.appendChild(box);
   function sec(t, kids, on) { return h('div', { class: 'isec' + (on ? ' on' : '') }, [h('h3', { text: t })].concat(kids)); }
   function ol(items) { return h('ol', null, items.map(function (x) { return h('li', null, x); })); }
-  box.appendChild(h('div', { class: 'istate' }, [
-    h('b', { text: isStandalone() ? '✓ Đang chạy dạng app trên điện thoại' : 'Đang mở trong trình duyệt' }),
-    h('div', { text: 'Địa chỉ đang mở: ' + location.origin + (https ? ' (HTTPS – bảo mật)' : ' (HTTP)') }),
-    h('div', { text: 'Địa chỉ chuẩn (Wi-Fi công ty): http://' + SERVER_IP + ':8080  ·  HTTPS: https://' + SERVER_IP + ':8443' }),
-    host !== SERVER_IP && host !== 'localhost' ? h('div', { class: 'hint', style: 'color:var(--idle)', text: 'Nên cài app từ địa chỉ chuẩn ở trên – app ghi nhớ địa chỉ lúc cài.' }) : null]));
-  if (installPrompt) box.appendChild(h('div', { class: 'bar' }, [btn('Cài app ngay', function () {
-    installPrompt.prompt(); installPrompt.userChoice.then(function () { installPrompt = null; });
-  }, 'primary')]));
-  box.appendChild(sec('iPhone / iPad', [ol([
-    'Mở bằng Safari (không dùng Chrome/Zalo) địa chỉ ' + location.origin,
-    'Bấm nút Chia sẻ (ô vuông có mũi tên lên) ở thanh dưới.',
-    'Chọn "Thêm vào MH chính" (Add to Home Screen) → Thêm.',
-    'Mở biểu tượng MES trên màn hình chính – app chạy toàn màn hình, đăng nhập 1 lần.'])], ios));
-  box.appendChild(sec('Android', [ol([
-    'Mở bằng Chrome địa chỉ ' + (https ? location.origin : httpsUrl + ' (HTTPS, nếu server đã bật) hoặc ' + location.origin),
-    'Bấm ⋮ (góc trên phải) → "Cài đặt ứng dụng" / "Thêm vào màn hình chính".',
-    'Mở biểu tượng MES trên màn hình chính.']),
-    h('p', { class: 'hint', text: 'Mở bằng địa chỉ HTTP thì Android chỉ tạo lối tắt (vẫn mở trong Chrome). Muốn chạy toàn màn hình như app: dùng địa chỉ HTTPS và cài chứng chỉ ở mục dưới (làm 1 lần).' })], android));
-  var cert = sec('Chứng chỉ HTTPS (làm 1 lần cho mỗi điện thoại)', [h('p', { class: 'hint', text: 'Đang kiểm tra server…' })]);
-  box.appendChild(cert);
-  fetch('/ca.cer', { method: 'HEAD' }).then(function (r) {
-    clear(cert).appendChild(h('h3', { text: 'Chứng chỉ HTTPS (làm 1 lần cho mỗi điện thoại)' }));
-    if (!r.ok) { cert.appendChild(h('p', { class: 'hint', text: 'Server chưa bật HTTPS (quản trị chạy CongCu\\CAI_HTTPS.bat trên server). Vẫn dùng được qua HTTP.' })); return; }
-    cert.appendChild(h('div', { class: 'bar' }, [h('a', { class: 'btn primary', href: '/ca.cer', download: 'InjectionMES-CA.cer', text: 'Tải chứng chỉ InjectionMES-CA' }),
-      https ? null : h('a', { class: 'btn', href: httpsUrl, text: 'Mở bằng HTTPS' })]));
-    cert.appendChild(h('p', null, h('b', { text: 'Android:' })));
-    cert.appendChild(ol(['Bấm "Tải chứng chỉ" ở trên.', 'Cài đặt → Bảo mật → Mã hóa & thông tin xác thực → Cài đặt chứng chỉ → Chứng chỉ CA → chọn file InjectionMES-CA.cer (tên menu khác nhau tùy hãng; có thể tìm "chứng chỉ" trong Cài đặt).', 'Mở ' + httpsUrl + ' bằng Chrome rồi cài app như trên.']));
-    cert.appendChild(h('p', null, h('b', { text: 'iPhone:' })));
-    cert.appendChild(ol(['Mở trang này bằng Safari, bấm "Tải chứng chỉ" → Cho phép.', 'Cài đặt → Đã tải về hồ sơ → Cài đặt.', 'Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận → bật InjectionMES Local CA.', 'Mở ' + httpsUrl + ' bằng Safari → Thêm vào MH chính.']));
-  }, function () { });
+  var state = h('div', { class: 'istate' }), s1 = h('div'), s2 = h('div'), s3 = h('div');
+  box.appendChild(state); box.appendChild(s1); box.appendChild(s2); box.appendChild(s3);
+  function stateBox() {
+    var ok = https && !certBad, t = isStandalone() ? '✓ Đang chạy dạng app trên điện thoại'
+      : noCa ? 'Máy chủ chưa bật HTTPS – cài app từ địa chỉ http (bước 3)'
+      : !https ? 'Đang mở bằng HTTP → làm Bước 1 (cài chứng chỉ) rồi Bước 2 (mở bằng HTTPS) trước khi cài app'
+      : certBad ? '⚠ Trình duyệt CHƯA tin chứng chỉ → làm lại Bước 1 rồi mở lại trang'
+      : '✓ Đã mở bằng HTTPS, chứng chỉ hợp lệ → làm Bước 3: cài app';
+    clear(state).appendChild(h('b', { text: t, style: !isStandalone() && !noCa && !ok ? 'color:var(--alarm)' : '' }));
+    state.appendChild(h('div', { text: 'Địa chỉ đang mở: ' + location.origin + (https ? ' (HTTPS – bảo mật)' : ' (HTTP)') }));
+    state.appendChild(h('div', { text: 'Địa chỉ chuẩn (Wi-Fi công ty): HTTPS https://' + SERVER_IP + ':8443  ·  http://' + SERVER_IP + ':8080' }));
+    if (host !== SERVER_IP && host !== 'localhost') state.appendChild(h('div', { class: 'hint', style: 'color:var(--idle)', text: 'Nên cài app từ địa chỉ chuẩn ở trên – app ghi nhớ địa chỉ lúc cài.' }));
+  }
+  function step1() {
+    clear(s1);
+    if (noCa) return;
+    var kids = [h('div', { class: 'bar' }, [h('a', { class: 'btn primary', href: '/ca.cer', download: 'InjectionMES-CA.cer', text: 'Tải chứng chỉ InjectionMES-CA' })]),
+      h('p', null, h('b', { text: 'Android:' })),
+      ol(['Bấm "Tải chứng chỉ" ở trên.', 'Cài đặt → Bảo mật → Mã hóa & thông tin xác thực → Cài đặt chứng chỉ → Chứng chỉ CA → chọn file InjectionMES-CA.cer (tên menu khác nhau tùy hãng; có thể tìm "chứng chỉ" trong Cài đặt).']),
+      h('p', null, h('b', { text: 'iPhone:' })),
+      ol(['Mở trang này bằng Safari, bấm "Tải chứng chỉ" → Cho phép.', 'Cài đặt → Đã tải về hồ sơ → Cài đặt.', 'Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận → bật InjectionMES Local CA.'])];
+    if (https && !certBad) { s1.appendChild(sec('Bước 1 – Cài chứng chỉ HTTPS ✓', [h('p', { class: 'hint', text: 'Điện thoại này đã tin chứng chỉ – không cần làm lại.' })], false)); return; }
+    s1.appendChild(sec('Bước 1 – Cài chứng chỉ HTTPS (1 lần cho mỗi điện thoại)', kids, true));
+  }
+  function step2() {
+    clear(s2);
+    if (noCa) return;
+    s2.appendChild(sec(https ? 'Bước 2 – Mở bằng HTTPS ✓' : 'Bước 2 – Mở app bằng HTTPS', https ? [h('p', { class: 'hint', text: 'Đang mở bằng ' + location.origin + '.' })] : [
+      h('p', { text: 'Sau khi cài chứng chỉ, mở địa chỉ ' + httpsUrl + (ios ? ' bằng Safari' : android ? ' bằng Chrome' : '') + ' (bấm nút dưới), đăng nhập lại.' }),
+      h('div', { class: 'bar' }, [h('a', { class: 'btn primary', href: httpsUrl, text: 'Mở bằng HTTPS' })]),
+      h('p', { class: 'hint', text: 'Nếu trình duyệt báo "Kết nối không riêng tư" → chứng chỉ chưa cài xong, quay lại Bước 1 (không bấm bỏ qua).' })], false));
+  }
+  function step3() {
+    clear(s3);
+    var ready = noCa || (https && !certBad), t = noCa ? 'Cài app lên điện thoại' : 'Bước 3 – Cài app lên điện thoại';
+    if (!ready) {
+      s3.appendChild(h('div', { class: 'isec', style: 'opacity:.75;border-style:dashed' }, [h('h3', { text: '🔒 ' + t }),
+        h('p', { text: 'Chỉ cài app sau khi đã cài chứng chỉ và mở trang bằng HTTPS (Bước 1, 2).' }),
+        h('p', { class: 'hint', text: 'Cài từ địa chỉ http thì app không có khung quét QR, không nhận được thông báo, Android chỉ tạo lối tắt.' })]));
+      return;
+    }
+    var kids = [];
+    if (installPrompt) kids.push(h('div', { class: 'bar' }, [btn('Cài app ngay', function () {
+      installPrompt.prompt(); installPrompt.userChoice.then(function () { installPrompt = null; step3(); });
+    }, 'primary')]));
+    kids.push(h('p', null, h('b', { text: 'iPhone / iPad (Safari):' })));
+    kids.push(ol(['Bấm nút Chia sẻ (ô vuông có mũi tên lên) ở thanh dưới.', 'Chọn "Thêm vào MH chính" (Add to Home Screen) → Thêm.', 'Mở biểu tượng MES trên màn hình chính – app chạy toàn màn hình, đăng nhập 1 lần.']));
+    kids.push(h('p', null, h('b', { text: 'Android (Chrome):' })));
+    kids.push(ol([installPrompt ? 'Bấm "Cài app ngay" ở trên, hoặc ⋮ (góc trên phải) → "Cài đặt ứng dụng" / "Thêm vào màn hình chính".' : 'Bấm ⋮ (góc trên phải) → "Cài đặt ứng dụng" / "Thêm vào màn hình chính".', 'Mở biểu tượng MES trên màn hình chính.']));
+    s3.appendChild(sec(isStandalone() ? t + ' ✓' : t, kids, !isStandalone()));
+  }
+  function all() { stateBox(); step1(); step2(); step3(); }
+  all();
+  window.addEventListener('beforeinstallprompt', function on() { if (!box.isConnected) { window.removeEventListener('beforeinstallprompt', on); return; } setTimeout(step3, 0); });
+  fetch('/ca.cer', { method: 'HEAD' }).then(function (r) { if (!r.ok) { noCa = true; all(); } }, function () { });
+  if (https && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(function () { }, function (e) {
+    if (/ssl|certificate|chứng chỉ/i.test(String(e && e.message))) { certBad = true; all(); }
+  });
   box.appendChild(sec('Lưu ý', [h('ul', null, [
     h('li', { text: 'Điện thoại phải kết nối Wi-Fi của công ty (cùng mạng với server).' }),
     h('li', { text: 'App luôn dùng bản mới nhất trên server – không cần cập nhật trên điện thoại.' }),
-    h('li', { text: 'Mỗi người đăng nhập bằng tài khoản riêng; quyền nhập liệu theo vai trò (Tổ trưởng trở lên).' })])]));
+    h('li', { text: 'Mỗi người đăng nhập bằng tài khoản riêng; quyền nhập liệu theo vai trò.' }),
+    h('li', { text: 'Hướng dẫn có ảnh từng bước: Menu → Hướng dẫn sử dụng.' })])]));
 }
 
 function boot() {
