@@ -1,28 +1,29 @@
-﻿CẬP NHẬT – 2026-11-19 12:25:59
-Gói: 2026-11-19k_shot_khuon_nhap_lieu
+﻿CẬP NHẬT – 2026-11-20 20:05:44
+Gói: 2026-11-20b_cai_app_theo_buoc
 Lý do / nội dung:
-   2026-11-19 (k) – Shot khuôn chuyển vào nhóm NHẬP LIỆU, tách 2 tab Nhập liệu / Danh sách & lịch sử
-   Lý do: anh Sơn: "Mục shot khuôn cũng cho vào danh mục nhập liệu và cũng làm thành 2 tab nhập liệu và lịch sử".
-   * Menu: "Shot khuôn" nằm trong nhóm NHẬP LIỆU (sau Thay khuôn).
-   * Tab "✎ Nhập liệu": tìm khuôn (gõ hoặc "▦ QR khuôn" – quét QR thì tự xác nhận đúng khuôn) → chọn loại (Đọc kiểm tra bộ đếm /
-     Ghi bảo dưỡng) → nhập số đếm (bàn phím số) + chụp bộ đếm + "Bộ đếm đã thay / về 0" + ghi chú → "Ghi". Hiện số đọc gần nhất,
-     ước tính, shot từ lần BD; nút "Lịch sử khuôn này". Giờ ghi = lúc bấm Ghi.
-   * Tab "☰ Danh sách & lịch sử": bảng khuôn như trước (bấm 1 khuôn xem lịch sử, ảnh, xác nhận số lệch).
-   * Quét QR nhanh (thanh dưới) ra khuôn: chọn sẵn khuôn đó ở tab Nhập liệu và mở lịch sử khuôn.
-   * Người chỉ có quyền xem: không có tab, chỉ thấy bảng. Chỉ đổi app.js.
+   2026-11-20 (b) – Trang "Cài app lên điện thoại" theo bước: chứng chỉ trước, chỉ cài app khi đã mở HTTPS
+   Lý do: anh Sơn 20/11: đưa bước cài chứng chỉ lên đầu; chỉ cho cài app khi đã cài chứng chỉ và mở web bằng https; sửa cả hướng dẫn.
+   - Web\wwwroot\app.js: trang Cài app = Bước 1 cài chứng chỉ → Bước 2 mở bằng HTTPS → Bước 3 cài app.
+     Mở bằng http: Bước 3 khóa 🔒 (không có nút Cài app). Mở https nhưng trình duyệt chưa tin chứng chỉ (service worker lỗi SSL): báo "CHƯA tin chứng chỉ", vẫn khóa.
+     Máy chủ chưa bật HTTPS (không có ca.cer): không khóa, như cũ.
+   - Web\wwwroot\huongdan.html: hướng dẫn phần 2 viết lại theo thứ tự mới, ảnh mới (bản PDF: HuongDan\HUONG_DAN_KY_THUAT_VIEN.pdf).
+   Không đổi MesWeb.exe, không đổi DB. (Gói 2026-11-20a đã cài lúc 11:04 trước khi có thay đổi này – gói b mang bản mới.)
+   Đã thử trên bản sao DB (MES_THU, web 8099): trạng thái http thật; https hợp lệ / chứng chỉ lỗi / không có ca.cer giả lập (máy thử không có cổng https); rà trang Cài app 5 cỡ: không lỗi.
+   Sau khi cài: Ctrl+F5 (máy tính) / tải lại app trên điện thoại.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-19k_shot_khuon_nhap_lieu_20261119_122559\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-20b_cai_app_theo_buoc_20261120_200544\Web
    + wwwroot\app.js
+   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
-   5 dòng cuối web_20261119.log:
-     2026-11-19 11:46:04 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
-     2026-11-19 11:46:04 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-19 12:25:59 === MesWeb đã dừng ===
-     2026-11-19 12:26:25 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
-     2026-11-19 12:26:25 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+   5 dòng cuối web_20261120.log:
+     2026-11-20 17:20:59 Lỗi xử lý yêu cầu: The I/O operation has been aborted because of either a thread exit or an application request
+     2026-11-20 17:20:59 Lỗi xử lý yêu cầu: The specified network name is no longer available
+     2026-11-20 20:05:44 === MesWeb đã dừng ===
+     2026-11-20 20:05:47 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+     2026-11-20 20:05:47 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-19k_shot_khuon_nhap_lieu_20261119_122559\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-20b_cai_app_theo_buoc_20261120_200544\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

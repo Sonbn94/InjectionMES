@@ -904,3 +904,15 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-19j_quet_qr_nhanh** lúc 2026-11-19 11:46:08 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19j_quet_qr_nhanh_20261119_114601`
 
 > **Đã cài gói 2026-11-19k_shot_khuon_nhap_lieu** lúc 2026-11-19 12:26:29 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19k_shot_khuon_nhap_lieu_20261119_122559`
+
+> **Đã cài gói 2026-11-19o_sua_hop_thoai_dien_thoai** lúc 2026-11-19 15:03:04 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19o_sua_hop_thoai_dien_thoai_20261119_150257`
+
+> **Đã cài gói 2026-11-19p_hop_thoai_nut_co_dinh** lúc 2026-11-19 15:21:54 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19p_hop_thoai_nut_co_dinh_20261119_152147`
+
+> **Đã cài gói 2026-11-19q_ly_do_dung_gop** lúc 2026-11-19 23:06:43 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19q_ly_do_dung_gop_20261119_230636`
+
+> **Đã cài gói 2026-11-20a_huong_dan_trong_app** lúc 2026-11-20 11:04:38 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-20a_huong_dan_trong_app_20261120_110421`
+
+> **Đã cài gói 2026-11-19r_thong_bao_day** lúc 2026-11-20 11:05:01 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-19r_thong_bao_day_20261120_110439`
+
+> **Đã cài gói 2026-11-20b_cai_app_theo_buoc** lúc 2026-11-20 20:05:51 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-20b_cai_app_theo_buoc_20261120_200544`
