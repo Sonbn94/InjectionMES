@@ -84,11 +84,20 @@
     body { background:#fff; font-size:13px; }
     header.top { background:#fff; color:#000; border-bottom:2px solid #000; }
     header.top p { color:#333; }
-    section.part { break-before:page; border:0; padding:0; }
-    .step { break-inside:avoid; grid-template-columns:230px 1fr; }
-    .step.two { grid-template-columns:230px 230px 1fr; }
-    figure.shot, .mock { max-width:230px; width:230px; }
-    nav.toc { break-after:page; }
+    section.part { break-before:page; border:0; padding:0; margin:0; }
+    section.part#p0 { break-before:auto; }
+    .step { break-inside:avoid; grid-template-columns:185px 1fr; gap:18px; padding:8px 0; }
+    .step.two { grid-template-columns:185px 185px; justify-content:start; }
+    .step.two .txt { grid-column:1 / -1; }
+    figure.shot, .mock { max-width:185px; width:185px; margin:0; border-width:4px; border-radius:14px; }
+    .mock { font-size:11px; }
+    .mock .menu { width:150px; } .home { height:140px; padding:10px; gap:8px; } .home i { width:36px; height:36px; } .home .mes { font-size:11px; line-height:36px; }
+    .pin { width:20px; height:20px; font-size:11px; }
+    h3, h4, .lead { break-after:avoid; }
+    nav.toc { padding:8px 14px; margin-bottom:12px; }
+    header.top { padding:10px 0; }
+    table.t th, table.t td { padding:4px 7px; }
+    footer { padding:4px 0 0; }
   }
 </style>
 </head>
