@@ -1,29 +1,50 @@
-﻿CẬP NHẬT – 2026-11-20 20:05:44
-Gói: 2026-11-20b_cai_app_theo_buoc
+﻿CẬP NHẬT – 2026-11-21 09:27:21
+Gói: 2026-11-21a_ghi_nho_dang_nhap
 Lý do / nội dung:
-   2026-11-20 (b) – Trang "Cài app lên điện thoại" theo bước: chứng chỉ trước, chỉ cài app khi đã mở HTTPS
-   Lý do: anh Sơn 20/11: đưa bước cài chứng chỉ lên đầu; chỉ cho cài app khi đã cài chứng chỉ và mở web bằng https; sửa cả hướng dẫn.
-   - Web\wwwroot\app.js: trang Cài app = Bước 1 cài chứng chỉ → Bước 2 mở bằng HTTPS → Bước 3 cài app.
-     Mở bằng http: Bước 3 khóa 🔒 (không có nút Cài app). Mở https nhưng trình duyệt chưa tin chứng chỉ (service worker lỗi SSL): báo "CHƯA tin chứng chỉ", vẫn khóa.
-     Máy chủ chưa bật HTTPS (không có ca.cer): không khóa, như cũ.
-   - Web\wwwroot\huongdan.html: hướng dẫn phần 2 viết lại theo thứ tự mới, ảnh mới (bản PDF: HuongDan\HUONG_DAN_KY_THUAT_VIEN.pdf).
-   Không đổi MesWeb.exe, không đổi DB. (Gói 2026-11-20a đã cài lúc 11:04 trước khi có thay đổi này – gói b mang bản mới.)
-   Đã thử trên bản sao DB (MES_THU, web 8099): trạng thái http thật; https hợp lệ / chứng chỉ lỗi / không có ca.cer giả lập (máy thử không có cổng https); rà trang Cài app 5 cỡ: không lỗi.
-   Sau khi cài: Ctrl+F5 (máy tính) / tải lại app trên điện thoại.
+   2026-11-21 (a) – Ghi nhớ đăng nhập: mở app không phải đăng nhập lại
+   Lý do: anh Sơn 21/11: "lưu mật khẩu khi đăng nhập để không phải đăng nhập lại mỗi lần mở app". Chốt: ghi nhớ + cho trình duyệt lưu mật khẩu, 30 ngày, ô tích sẵn.
+   Trước đây phải đăng nhập lại vì: phiên chỉ nằm trong bộ nhớ dịch vụ MesWeb (mỗi lần cài gói / khởi động lại = đăng xuất hết) và quá 12 giờ không dùng là hết phiên.
+   - Database\25_GhiNhoDangNhap.sql: bảng dbo.LoginToken (chỉ lưu SHA-256 của mã ghi nhớ, KHÔNG lưu mật khẩu). Chạy lại nhiều lần không sao.
+   - Web\MesWeb.exe: đăng nhập có tích "Ghi nhớ đăng nhập" → cấp cookie mes_rem (HttpOnly, 30 ngày, gia hạn mỗi lần dùng).
+     Phiên mất (khởi động lại dịch vụ / quá 12 giờ) → tự tạo phiên mới từ mã ghi nhớ, nhật ký ghi "Đăng nhập – tự động (ghi nhớ đăng nhập)".
+     Đăng xuất → xóa mã của máy đó. Tự đổi mật khẩu → máy khác phải đăng nhập lại (máy đang dùng giữ nguyên).
+     Quản trị khóa tài khoản / đặt lại mật khẩu → mọi máy của người đó phải đăng nhập lại. Mã giả / hết hạn → bị xóa, hiện màn đăng nhập.
+     Chưa chạy SQL 25 thì đăng nhập vẫn như cũ (chỉ không ghi nhớ, ghi lỗi vào log).
+   - Web\wwwroot\app.js, app.css: màn đăng nhập có ô "Ghi nhớ đăng nhập" (tích sẵn; máy dùng chung thì bỏ tích), nhớ tên đăng nhập lần trước;
+     ô nhập là <form> với autocomplete username / current-password → Chrome / Safari đề nghị lưu và tự điền mật khẩu. Hộp Đổi mật khẩu cũng vậy.
+   Đã thử trên bản sao DB (MES_THU từ bản sao lưu 21/11 02:00, web thử 8099): 16/16 bài thử API đạt (ghi nhớ, mất phiên tự vào lại, không tích,
+   mã giả, khóa tài khoản, đăng xuất, đổi mật khẩu, sai mật khẩu); khởi động lại dịch vụ thử thật → mở lại trang vẫn vào thẳng;
+   rà màn đăng nhập + hộp Đổi mật khẩu ở 5 cỡ màn hình: không lỗi. Đã xóa MES_THU và web thử.
+   Sau khi cài: lần đầu mọi người vẫn đăng nhập lại 1 lần (dịch vụ khởi động lại) – từ lần đó trở đi không phải đăng nhập nữa. Ctrl+F5 / tải lại app.
+1. Chạy 25_GhiNhoDangNhap.sql ...
+   Changed database context to 'MES'.
+   25_GhiNhoDangNhap: bảng dbo.LoginToken sẵn sàng.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-20b_cai_app_theo_buoc_20261120_200544\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-21a_ghi_nho_dang_nhap_20261121_092721\Web
+   + MesWeb.exe
+   + wwwroot\app.css
    + wwwroot\app.js
-   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
-   5 dòng cuối web_20261120.log:
-     2026-11-20 17:20:59 Lỗi xử lý yêu cầu: The I/O operation has been aborted because of either a thread exit or an application request
-     2026-11-20 17:20:59 Lỗi xử lý yêu cầu: The specified network name is no longer available
-     2026-11-20 20:05:44 === MesWeb đã dừng ===
-     2026-11-20 20:05:47 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
-     2026-11-20 20:05:47 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+   5 dòng cuối web_20261121.log:
+     2026-11-21 09:15:26 Điều kiện đúc: tự lưu A-01 #55 MOUNT
+     2026-11-21 09:21:26 Điều kiện đúc: tự lưu A-03 #56 MOUNT
+     2026-11-21 09:27:21 === MesWeb đã dừng ===
+     2026-11-21 09:27:24 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+     2026-11-21 09:27:24 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+   Changed database context to 'MES'.
+   KetQua
+   ------
+   OK: có bảng dbo.LoginToken
+   
+   (1 rows affected)
+   SoMayDangGhiNho
+   ---------------
+   0
+   
+   (1 rows affected)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-20b_cai_app_theo_buoc_20261120_200544\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-21a_ghi_nho_dang_nhap_20261121_092721\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
