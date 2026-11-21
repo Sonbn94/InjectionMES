@@ -960,3 +960,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-21b_shot_cho_nhap_may_tong_quan** lúc 2026-11-21 10:14:47 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-21b_shot_cho_nhap_may_tong_quan_20261121_101440`
 
 > **Đã cài gói 2026-11-21c_menu_dien_thoai_bo_ghi_chu** lúc 2026-11-21 13:13:25 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-21c_menu_dien_thoai_bo_ghi_chu_20261121_131318`
+
+> **Đã cài gói 2026-11-21d_bao_cao_shot_khach_hang** lúc 2026-11-21 15:02:33 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-21d_bao_cao_shot_khach_hang_20261121_150226`
