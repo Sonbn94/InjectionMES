@@ -413,9 +413,16 @@ namespace MesWeb
             ReadOcr(c, "", p);
             try { Insert(p, null, c.Session.UserName); }
             catch { Discard(new ChangePlan { Items = { p } }); throw; }
+            // 21/11/2026: đã có số đọc mới (hoặc ghi bảo dưỡng) → các lần lắp / tháo trước đó "thiếu số" không còn chờ nhập nữa
+            int closed = 0;
+            if (p.Value.HasValue || kind == "Maint")
+                closed = Sql.Exec("UPDATE dbo.MoldCounter SET Status = 'Confirmed', ConfirmedBy = @u, ConfirmedAt = SYSDATETIME(), " +
+                                  "ConfirmNote = @n WHERE MoldId = @k AND Status = 'Missing' AND ReadAt <= @t",
+                                  "@u", c.Session.UserName, "@n", "Tự đóng: đã nhập số " + (kind == "Maint" ? "bảo dưỡng" : "đọc kiểm tra") + " lúc " + t.ToString("dd/MM/yyyy HH:mm"),
+                                  "@k", mold, "@t", t);
             c.Audit(kind == "Maint" ? "Bảo dưỡng khuôn" : "Đọc bộ đếm khuôn",
                     k.Name + ": " + (p.Value.HasValue ? p.Value.Value.ToString("N0", Vi) : "–") + (p.Status == "Pending" ? " (lệch " + p.Deviation + ")" : ""));
-            return Json.Obj("ok", true, "status", p.Status, "deviation", p.Deviation, "expected", p.Expected);
+            return Json.Obj("ok", true, "status", p.Status, "deviation", p.Deviation, "expected", p.Expected, "closedMissing", closed);
         }
 
         static object Confirm(Ctx c)

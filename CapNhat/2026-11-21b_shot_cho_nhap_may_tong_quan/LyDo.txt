@@ -1,0 +1,18 @@
+﻿2026-11-21 (b) – Shot khuôn "chờ nhập số shot" bấm ra danh sách + Tổng quan bấm máy mở Hoạt động máy
+Lý do: anh Sơn 21/11: (1) bấm mục khuôn đang chờ nhập số shot thì không ra danh sách khuôn; (2) Tổng quan bấm vào máy phải ra màn chi tiết máy
+giống quét QR tem máy, có sẵn thao tác thay khuôn, nhập shot khuôn, lý do dừng… cho máy đó.
+Nguyên nhân (1): ô "Số đếm khuôn chờ xác nhận" ở Tổng quan chỉ mở #moldshot → rơi vào tab Nhập liệu, không có danh sách, không lọc.
+Thêm nữa: lắp khuôn không nhập số (trạng thái "Thiếu số") thì dù sau đó đã nhập số đọc kiểm tra, khuôn vẫn nằm mãi trong mục chờ
+(trên server: khuôn SM-X526B BRACKET_FRONT MoldId 180 – thiếu số lúc lắp 20/11 09:14, đã nhập số 21/11 09:18 vẫn còn chờ).
+- Web\wwwroot\app.js, app.css:
+  Tổng quan: tách 2 ô "Khuôn chờ nhập số shot" (thiếu số) và "Số đếm khuôn chờ xác nhận" (lệch); bấm → Shot khuôn tab Danh sách, lọc sẵn đúng các khuôn đó.
+  Shot khuôn: bộ lọc mới "Chờ nhập số shot", "Có số lệch chờ xác nhận", "Chờ nhập + chờ xác nhận"; lọc chờ nhập → bấm khuôn = sang tab Nhập liệu, chọn sẵn khuôn.
+  Tab Nhập liệu có dải vàng "Khuôn chờ nhập số shot (n)" – bấm tên khuôn để chọn và nhập luôn.
+  Tổng quan: bấm ô máy → Hoạt động máy (như quét QR tem máy) thay vì Tra cứu thông số. Hoạt động máy có nút: Thay khuôn, Nhập shot khuôn
+  (chọn sẵn khuôn đang lắp trên máy), Lý do dừng, SP lỗi (nếu bật), Tra cứu thông số – trang đích chọn sẵn máy. #moldshot?machine=, #rejects?machine= mới.
+- Web\MesWeb.exe: ghi số đọc kiểm tra / bảo dưỡng có số → các lần lắp / tháo "Thiếu số" trước đó của khuôn tự đóng (Confirmed, ghi chú "Tự đóng…").
+- Database\26_DongThieuSoDaNhap.sql: đóng các dòng "Thiếu số" đã có số đọc sau đó (dữ liệu cũ; server: khuôn 180). Chạy lại nhiều lần không sao.
+Đã thử trên bản sao DB (MES_THU từ bản sao lưu 21/11 02:00 + 3 số đọc 21/11 chép từ MES, web thử 8099): bấm ô chờ → ra đúng khuôn chờ;
+bấm khuôn → tab Nhập liệu chọn sẵn; ghi số → khuôn tự ra khỏi danh sách (closedMissing=1); Tổng quan bấm A-02 → Hoạt động máy, Nhập shot khuôn chọn sẵn
+khuôn đang lắp A-02, Thay khuôn / Lý do dừng chọn sẵn A-02; SQL 26 chạy 2 lần (1 dòng rồi 0 dòng). Rà giao diện 5 cỡ màn hình. Đã xóa MES_THU và web thử.
+Sau khi cài: Ctrl+F5 / tải lại app.

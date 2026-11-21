@@ -675,7 +675,8 @@ function pageOverview(page) {
         cnt[st]++; shots += r.ShiftShots || 0;
         if (r.OEE !== null && r.OEE !== undefined) { oeeSum += r.OEE; oeeN++; }
         var noteText = st === 3 ? r.AlarmText : st === 0 ? r.LastError : r.ProductName;
-        tiles.appendChild(h('div', { class: 'tile', title: 'Bấm để tra cứu thông số của ' + r.MachineCode, onclick: function () { location.hash = '#lookup?machine=' + r.MachineId; } }, [
+        tiles.appendChild(h('div', { class: 'tile', title: 'Bấm để mở Hoạt động máy ' + r.MachineCode + ' (thay khuôn, shot khuôn, lý do dừng…)',
+          onclick: function () { location.hash = '#machine?id=' + r.MachineId; } }, [
           h('div', { class: 'top', style: 'background:' + S.color }, [h('div', { class: 'code', text: r.MachineCode }),
             h('div', { class: 'st' }, [S.text, h('small', { text: dur(r.StatusMinutes) })])]),
           h('div', { class: 'cells' }, [
@@ -696,12 +697,14 @@ function pageOverview(page) {
       summary.appendChild(sbox('Shot ca hiện tại', num(shots), '#374151'));
       if (canView({ id: 'moldshot', level: 0 })) api('GET', '/api/moldcounter/summary').then(function (s) {   // cảnh báo shot khuôn
         s = s && s[0] || {};
-        [['Khuôn quá hạn bảo dưỡng', s.Overdue, 'var(--alarm)'], ['Khuôn sắp đến hạn BD', s.Due, 'var(--idle)'], ['Số đếm khuôn chờ xác nhận', (s.Pending || 0) + (s.Missing || 0), 'var(--idle)']]
-          .forEach(function (x) { if (x[1] > 0) { var b = sbox(x[0], x[1], x[2]); b.style.cursor = 'pointer'; b.title = 'Mở trang Shot khuôn'; b.onclick = function () { location.hash = '#moldshot'; }; summary.appendChild(b); } });
+        // 21/11/2026: bấm → mở Shot khuôn lọc sẵn đúng các khuôn đó (trước đây chỉ mở #moldshot = tab Nhập liệu, không thấy danh sách)
+        [['Khuôn quá hạn bảo dưỡng', s.Overdue, 'var(--alarm)', 'warn'], ['Khuôn sắp đến hạn BD', s.Due, 'var(--idle)', 'warn'],
+          ['Khuôn chờ nhập số shot', s.Missing, 'var(--idle)', 'miss'], ['Số đếm khuôn chờ xác nhận', s.Pending, 'var(--idle)', 'pend']]
+          .forEach(function (x) { if (x[1] > 0) { var b = sbox(x[0], x[1], x[2]); b.style.cursor = 'pointer'; b.title = 'Bấm để xem danh sách khuôn'; b.onclick = function () { location.hash = '#moldshot?only=' + x[3] + '&_=' + Date.now(); }; summary.appendChild(b); } });
       }, function () { });
       if (!rows.length) tiles.appendChild(h('div', { class: 'empty', text: 'Chưa có máy nào được bật thu thập (Danh mục → Máy → Bật thu thập).' }));
       var now = new Date();
-      info.textContent = 'Cập nhật lúc ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + ' · tự làm mới mỗi 10 giây · bấm vào một máy để tra cứu thông số';
+      info.textContent = 'Cập nhật lúc ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + ' · tự làm mới mỗi 10 giây · bấm vào một máy để mở Hoạt động máy (thay khuôn, shot khuôn, lý do dừng, tra cứu thông số)';
     }, function (e) { info.textContent = 'Không tải được dữ liệu: ' + e.message; });
   }
   load();
@@ -1387,7 +1390,7 @@ function entryTabs(page, canIn, histTitle) {
   if (canIn) { page.appendChild(tabs); page.appendChild(entry); }
   page.appendChild(hist);
   return { entry: entry, hist: hist, onHist: function (fn) { loader = function () { loaded = true; fn(); }; show(canIn ? 'in' : 'hist'); },
-           histLoaded: function () { return loaded; } };
+           histLoaded: function () { return loaded; }, show: function (t) { show(t === 'in' && canIn ? 'in' : 'hist'); } };
 }
 
 function pageAlarms(page) {
@@ -1440,9 +1443,14 @@ function pageMachine(page, params) {
         h('div', { text: 'Ca này: ' + num(m.ShiftShots) + ' shot · ' + num(m.ShiftParts) + ' sp · chu kỳ ' + (m.LastCycleSec !== null ? num(m.LastCycleSec, 1) + ' s' : '–') +
           (m.StdCycleSec ? ' (chuẩn ' + num(m.StdCycleSec, 1) + ' s)' : '') + ' · OEE ' + (pct(m.OEE) || '–') }),
         m.AlarmText ? h('div', { class: 'warn', text: 'Lỗi: ' + m.AlarmText }) : null,
-        h('div', { class: 'mbtns' }, [btn('Tra cứu thông số', go('#lookup?machine=' + m.MachineId)),
-          canGo('downtime') ? btn('Gán lý do dừng', go('#downtime?machine=' + m.MachineId)) : null,
-          canGo('molds') ? btn('Thay khuôn', go('#molds?machine=' + m.MachineId)) : null])]));
+        // 21/11/2026: mọi thao tác cho máy này ngay tại đây (mở từ Tổng quan hoặc Quét QR máy) – trang đích chọn sẵn máy / khuôn đang lắp
+        h('div', { class: 'mbtns' }, [
+          canGo('molds') && canEdit('molds') ? btn('⇄ Thay khuôn', go('#molds?machine=' + m.MachineId), 'primary') : null,
+          canGo('moldshot') && m.MoldCode ? btn('▤ Nhập shot khuôn', go('#moldshot?machine=' + m.MachineId + '&_=' + Date.now()), canEdit('moldshot') ? 'primary' : '') : null,
+          canGo('downtime') ? btn('⏸ Lý do dừng', go('#downtime?machine=' + m.MachineId), canEdit('downtime') ? 'primary' : '') : null,
+          canGo('rejects') && canEdit('rejects') ? btn('✕ SP lỗi', go('#rejects?machine=' + m.MachineId)) : null,
+          btn('Tra cứu thông số', go('#lookup?machine=' + m.MachineId)),
+          canGo('molds') && !canEdit('molds') ? btn('Lịch sử thay khuôn', go('#molds?machine=' + m.MachineId)) : null])]));
     }
     // --- dải trạng thái theo thời gian
     var tl = h('div', { class: 'tl' }), stops = [];
@@ -2251,7 +2259,8 @@ function moldLabel(r) { return r.Model || r.Item ? (r.Model || '') + ' / ' + (r.
 
 function pageMoldShot(page, params) {
   var q = h('input', { type: 'search', placeholder: MOLD_Q, style: 'width:260px' }), only = sel([{ id: '', name: 'Tất cả khuôn' }, { id: 'warn', name: 'Sắp đến hạn + quá hạn' },
-    { id: 'pend', name: 'Có số chờ xác nhận / thiếu số' }, { id: 'mounted', name: 'Đang lắp trên máy' }, { id: 'noqr', name: 'Chưa có mã QR' }]), all = [], edit = canEdit('moldshot');
+    { id: 'miss', name: 'Chờ nhập số shot (lắp/tháo thiếu số)' }, { id: 'pend', name: 'Có số lệch chờ xác nhận' }, { id: 'wait', name: 'Chờ nhập + chờ xác nhận' },
+    { id: 'mounted', name: 'Đang lắp trên máy' }, { id: 'noqr', name: 'Chưa có mã QR' }], params && params.only || ''), all = [], edit = canEdit('moldshot');
   var cols = [
     { key: 'Model', label: 'Khuôn', fmt: function (v, r) { return moldLabel(r); }, sortBy: function (v, r) { return moldLabel(r); } },
     { key: 'AssetCode', label: 'Mã QR' },
@@ -2272,16 +2281,38 @@ function pageMoldShot(page, params) {
     var ws = words(q.value), f = only.value;
     var rows = all.filter(function (r) {
       if (!hasWords(moldLabel(r) + ' ' + moldText(r) + ' ' + (r.Machine || ''), ws)) return false;
-      return f === 'warn' ? r.MaintLevel > 0 : f === 'pend' ? r.PendingCount + r.MissingCount > 0 : f === 'mounted' ? !!r.Machine : f === 'noqr' ? !r.AssetCode : true;
+      return f === 'warn' ? r.MaintLevel > 0 : f === 'miss' ? r.MissingCount > 0 : f === 'pend' ? r.PendingCount > 0 : f === 'wait' ? r.PendingCount + r.MissingCount > 0
+        : f === 'mounted' ? !!r.Machine : f === 'noqr' ? !r.AssetCode : true;
     });
-    clear(out); out.appendChild(grid(rows, cols, { onRow: history, rowClass: function (r) { return r.MaintLevel === 2 ? 'rowbad' : ''; }, sortId: 'moldshot' }));
+    // lọc "Chờ nhập số shot": bấm khuôn → sang tab Nhập liệu, chọn sẵn khuôn đó; còn lại bấm khuôn → lịch sử
+    var onRow = function (r) { if (edit && (f === 'miss' || (f === 'wait' && r.MissingCount > 0 && !r.PendingCount))) enterFor(r); else history(r); };
+    clear(out); out.appendChild(grid(rows, cols, { onRow: onRow, empty: f === 'miss' ? 'Không có khuôn nào chờ nhập số shot.' : f === 'pend' ? 'Không có số đếm nào chờ xác nhận.' : undefined, rowClass: function (r) { return r.MaintLevel === 2 ? 'rowbad' : ''; }, sortId: 'moldshot' }));
     var c = [0, 0, 0]; all.forEach(function (r) { c[r.MaintLevel]++; });
     info.textContent = rows.length + ' / ' + all.length + ' khuôn · quá hạn ' + c[2] + ' · sắp đến hạn ' + c[1] +
       ' · * = chưa có mốc bảo dưỡng, tính từ lần đầu có dữ liệu · bấm 1 khuôn để xem lịch sử, ảnh, ghi bảo dưỡng · shot dùng tính BD = lớn hơn của (shot máy, chênh số đếm khuôn)';
     show.rows = rows;
   }
-  function load() { return api('GET', '/api/moldshot').then(function (r) { all = r; show(); fillE(); }, fail); }
+  function load() { return api('GET', '/api/moldshot').then(function (r) { all = r; show(); fillE(); fillWait(); }, fail); }
   q.addEventListener('input', show); only.addEventListener('change', show);
+  // 21/11/2026: chọn khuôn ở tab Nhập liệu (từ danh sách "chờ nhập số shot", Hoạt động máy, Tổng quan)
+  function enterFor(r) {
+    et.show('in'); eq.value = ''; fillE(); emold.value = String(r.MoldId); pickE();
+    try { page.scrollTop = 0; } catch (e) { }
+    fillWait();
+    if (r.MissingCount) toast('Khuôn ' + moldLabel(r) + ': nhập số đếm shot hiện tại + chụp ảnh bộ đếm rồi bấm Ghi.');
+  }
+  // dải "Khuôn chờ nhập số shot" ở tab Nhập liệu: lần lắp / tháo khuôn chưa có số đếm → bấm để chọn khuôn đó
+  var wait = h('div', { class: 'waitbar', style: 'display:none' });
+  function fillWait() {
+    var ws = all.filter(function (r) { return r.MissingCount > 0; });
+    clear(wait); wait.style.display = ws.length && edit ? '' : 'none';
+    if (!ws.length) return;
+    wait.appendChild(h('b', { text: 'Khuôn chờ nhập số shot (' + ws.length + '):' }));
+    ws.forEach(function (r) {
+      wait.appendChild(h('button', { class: 'waitchip' + (em && em.MoldId === r.MoldId ? ' on' : ''), title: 'Lần lắp / tháo khuôn chưa có số đếm – bấm để nhập',
+        onclick: function () { enterFor(r); }, text: moldLabel(r) + (r.Machine ? ' · ' + r.Machine : '') }));
+    });
+  }
   // quét tem QR trên khuôn → mở lịch sử khuôn đó
   var qrFind = qrIcon('▦ QR khuôn', function () {
     scanQr('mold', 'Quét tem QR trên khuôn').then(function (r) {
@@ -2321,17 +2352,19 @@ function pageMoldShot(page, params) {
       m.NoCounter ? 'Khuôn không có bộ đếm – không cần số / ảnh.' : (kind.value === 'Maint' ? 'Sau khi ghi, shot tính bảo dưỡng bắt đầu lại từ 0.' : 'Số dự kiến = lần đọc trước + shot máy đếm từ đó.'), !m.NoCounter);
   }
   eq.addEventListener('input', function () { emold.value = ''; fillE(); if (!emold.value && emold.options.length && words(eq.value).length) { emold.selectedIndex = 0; pickE(); } });
-  emold.addEventListener('change', pickE); kind.addEventListener('change', pickE);
+  emold.addEventListener('change', function () { pickE(); fillWait(); }); kind.addEventListener('change', pickE);
   var esave = btn('Ghi', function () {
     var m = em; if (!m) { toast('Chọn khuôn (gõ tìm hoặc quét QR khuôn).', true); return; }
     if (!m.NoCounter && (box.value() === '' || !box.photo())) { toast('Nhập số đếm shot và chụp ảnh bộ đếm.', true); box.focus(); return; }
     esave.disabled = true;
     api('POST', '/api/moldshot/reading', ocrBody({ moldId: m.MoldId, kind: kind.value, value: box.value(), readAt: localInput(new Date()), reset: box.reset(), note: enote.value,
       photo: box.photo(), qr: box.qr() }, box.photo() ? box.ocr() : null, '')).then(function (r) {
-      toast(r.status === 'Pending' ? 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ trưởng ca xác nhận.' : 'Đã ghi ' + (kind.value === 'Maint' ? 'bảo dưỡng' : 'số đếm') + ' khuôn ' + moldLabel(m) + '.');
-      box.clear(); enote.value = ''; return load().then(function () { fillE(); });
+      toast((r.status === 'Pending' ? 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ trưởng ca xác nhận.' : 'Đã ghi ' + (kind.value === 'Maint' ? 'bảo dưỡng' : 'số đếm') + ' khuôn ' + moldLabel(m) + '.') +
+        (r.closedMissing ? ' Khuôn không còn trong danh sách chờ nhập số shot.' : ''));
+      box.clear(); enote.value = ''; return load().then(function () { fillE(); fillWait(); });
     }, fail).then(function () { esave.disabled = false; });
   }, 'primary');
+  et.entry.appendChild(wait);
   et.entry.appendChild(h('div', { class: 'bar' }, [].concat(field('Khuôn', eq), [qrFindBtn(eq, 'mold', function (r) { emold.value = String(r.id); pickE(); box.presetQr(r.id, r.text); }), emold, en],
     field('Loại', kind), [minfo, histBtn])));
   et.entry.appendChild(h('div', { class: 'counters' }, box.el));
@@ -2339,11 +2372,18 @@ function pageMoldShot(page, params) {
   et.hist.appendChild(h('div', { class: 'bar' }, [q, qrFind, only, btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ShotKhuon', show.rows, cols); })]));
   et.hist.appendChild(out); et.hist.appendChild(info);
   et.onHist(function () { });
+  if (params && params.only) et.show('hist');                      // từ Tổng quan: #moldshot?only=miss|pend|warn → tab danh sách, lọc sẵn
   load().then(function () {                                        // mở từ Quét QR: #moldshot?mold=<id> → chọn sẵn khuôn ở tab Nhập liệu + mở lịch sử khuôn
     fillE();
     var id = params && params.mold, row = id && all.filter(function (x) { return String(x.MoldId) === String(id); })[0];
     if (row) { if (edit) { eq.value = ''; fillE(); emold.value = String(row.MoldId); pickE(); } history(row); }
     else if (id) toast('Khuôn này không có trong bảng Shot khuôn (ngừng sử dụng / chưa có dữ liệu).', true);
+    var mc = params && params.machine;                             // từ Hoạt động máy: #moldshot?machine=<id> → chọn sẵn khuôn đang lắp trên máy đó
+    if (mc && !id) {
+      var mr = all.filter(function (x) { return String(x.MountedMachineId) === String(mc); })[0];
+      if (mr && edit) enterFor(mr); else if (mr) history(mr); else toast('Máy này đang không lắp khuôn nào – chọn khuôn để nhập shot.', true);
+    }
+    fillWait();
   });
 
   function history(m) {
@@ -2428,7 +2468,7 @@ function pageMoldShot(page, params) {
   }
 }
 
-function pageRejects(page) {
+function pageRejects(page, params) {
   var L = state.lookups, d = h('input', { type: 'date', value: dateInput(new Date()) }), shift = sel(L.shifts), machine = sel(L.machines),
     qty = numInput('int', { style: 'width:90px' }), type = h('input', { type: 'text', list: 'defects', placeholder: 'Loại lỗi', style: 'width:150px' }), note = h('input', { type: 'text', placeholder: 'Ghi chú' });
   var dl = h('datalist', { id: 'defects' }, ['Thiếu liệu', 'Bavia', 'Co ngót / lõm', 'Cong vênh', 'Bọt khí', 'Cháy / đen', 'Vệt dòng chảy', 'Trầy xước', 'Khác'].map(function (x) { return h('option', { value: x }); }));
@@ -2438,7 +2478,8 @@ function pageRejects(page) {
       if (confirmBox('Xóa dòng ' + r.Qty + ' sản phẩm lỗi của ' + r.Machine + '?')) api('DELETE', '/api/rejects/' + v).then(reload, fail); }, 'danger'); }, csv: function () { return ''; } }];
   // tối giản (19/11/2026): tự chọn ca + ngày ca theo giờ hiện tại, nhớ máy nhập lần trước, Enter ở ô số = Lưu
   var cs = curShift(L.shifts); if (cs) { shift.value = String(cs.id); d.value = dateInput(cs.date); }
-  var lastM = lsGet('mes.rejMachine'); if (lastM) { machine.value = lastM; if (!machine.value && machine.options.length) machine.selectedIndex = 0; }
+  var lastM = params && params.machine || lsGet('mes.rejMachine');   // #rejects?machine= (từ Hoạt động máy) ưu tiên hơn máy nhập lần trước
+  if (lastM) { machine.value = lastM; if (!machine.value && machine.options.length) machine.selectedIndex = 0; }
   var save = btn('Lưu', function () {
     if (!(Number(qty.value) > 0)) { toast('Nhập số lượng lỗi.', true); qty.focus(); return; }
     save.disabled = true;

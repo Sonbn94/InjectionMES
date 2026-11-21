@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-21 (b) – Shot khuôn "chờ nhập số shot" bấm ra danh sách + Tổng quan bấm máy → Hoạt động máy (gói `2026-11-21b_shot_cho_nhap_may_tong_quan`)
+**Lý do**: anh Sơn: (1) bấm mục khuôn "đang chờ" nhập số shot không ra danh sách khuôn; (2) Tổng quan bấm máy phải ra màn chi tiết máy như quét QR tem máy, có sẵn thay khuôn / nhập shot / lý do dừng… cho máy đó.
+**Nguyên nhân (1)**: ô "Số đếm khuôn chờ xác nhận" ở Tổng quan chỉ đặt `#moldshot` → mở tab Nhập liệu (không có bảng, không lọc). Ngoài ra số đọc "Thiếu số" (lắp/tháo không nhập số) chỉ hết khi trưởng ca bấm Xác nhận – nhập số đọc kiểm tra sau đó vẫn không đóng (server: khuôn 180 thiếu số 20/11 09:14, đã nhập số 21/11 09:18 vẫn chờ).
+- `app.js`: Tổng quan tách ô "Khuôn chờ nhập số shot" (Missing) / "Số đếm khuôn chờ xác nhận" (Pending), bấm → `#moldshot?only=miss|pend|warn` (tab Danh sách, lọc sẵn). Shot khuôn: bộ lọc `miss` / `pend` / `wait`; lọc chờ nhập bấm khuôn → `enterFor()` (tab Nhập liệu, chọn sẵn khuôn); dải vàng `.waitbar` "Khuôn chờ nhập số shot (n)" ở tab Nhập liệu; `#moldshot?machine=<id>` chọn khuôn đang lắp trên máy. `entryTabs()` trả thêm `show('in'|'hist')`. Tổng quan bấm ô máy → `#machine?id=` (trước: Tra cứu). Hoạt động máy: nút Thay khuôn / Nhập shot khuôn / Lý do dừng / SP lỗi (nếu bật + có quyền) / Tra cứu. `pageRejects` nhận `?machine=`.
+- `app.css`: `.waitbar`, `.waitchip`; nút Hoạt động máy trên điện thoại 2 cột.
+- `MoldShot.cs` (`AddReading`): ghi Check có số / Maint → các dòng Missing trước đó của khuôn chuyển Confirmed ("Tự đóng: …"); trả `closedMissing`.
+- `Database\26_DongThieuSoDaNhap.sql` (mới, dọn dữ liệu cũ 1 lần – không thêm vào `THU_TU_CAI_DAT.txt`): đóng Missing đã có số đọc Check/Maint sau đó.
+- **Kiểm tra**: MES_THU (bản sao lưu 21/11 02:00 + chép 3 số đọc 21/11 từ MES) + web 8099: bấm ô chờ → bảng ra đúng khuôn; bấm khuôn → Nhập liệu chọn sẵn; ghi số qua API → `closedMissing=1`, ô chờ biến mất; Tổng quan bấm A-02 → Hoạt động máy; Nhập shot khuôn chọn sẵn khuôn đang lắp A-02; Thay khuôn / Lý do dừng chọn sẵn A-02; SQL 26 chạy 2 lần (1 → 0 dòng). `__runAudit` + Hoạt động máy + Shot khuôn (lọc / máy / dải chờ) ở 1024×768, 1366×650, 1920×1080, 768×1024, 375×812: 0 lỗi. Đã xóa MES_THU + web thử.
+- **Quay lại**: chép `Web` trong `Backup\` của lần cài (dòng đã tự đóng giữ Confirmed – vô hại; muốn mở lại: `UPDATE dbo.MoldCounter SET Status='Missing' WHERE ConfirmNote LIKE N'Tự đóng%'`).
+
 ## 2026-11-21 (a) – Ghi nhớ đăng nhập: mở app không phải đăng nhập lại (gói `2026-11-21a_ghi_nho_dang_nhap`)
 **Lý do**: anh Sơn: "lưu mật khẩu khi đăng nhập để không phải đăng nhập lại mỗi lần mở app". Nguyên nhân cũ: phiên chỉ nằm trong bộ nhớ MesWeb (cài gói / khởi động lại = đăng xuất hết) + quá 12 giờ không dùng là hết phiên; ô mật khẩu `autocomplete=new-password` nên trình duyệt không đề nghị lưu. Anh chốt: ghi nhớ + cho lưu mật khẩu, 30 ngày, ô tích sẵn.
 - `Database\25_GhiNhoDangNhap.sql` (mới, thêm vào `THU_TU_CAI_DAT.txt`): bảng `dbo.LoginToken` (TokenHash SHA-256, UserId, Client, UserAgent, LastUsed, ExpiresAt) + quyền mes_app. Không lưu mật khẩu.

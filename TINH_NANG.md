@@ -27,14 +27,14 @@ Cập nhật 19/11/2026. Xưởng đúc nhựa KB Tech.
 | **Điều kiện đúc** | Tự lưu bộ thông số cài đặt theo **cặp khuôn + máy** khi lắp khuôn hoặc đổi thông số. Kỹ sư **duyệt chuẩn**. 3 tab: *Hiện tại so với chuẩn*, *Theo khuôn* (các phiên bản, so sánh với bản trước / chuẩn / giữa các máy), *Lịch sử thay đổi theo khuôn / máy* |
 | **Cảnh báo máy** | Mã và nội dung cảnh báo FANUC, số phút, cảnh báo xuất hiện nhiều nhất (đang tắt ở Phân quyền & tính năng) |
 | **OEE theo ca** | A / P / Q / OEE từng máy từng ca, giờ chạy / dừng / lỗi / mất kết nối, xuất CSV |
-| **Hoạt động máy** (mở bằng Quét QR máy) | Trạng thái hiện tại, **dải màu chạy / dừng / lỗi** 8 giờ – 7 ngày, tổng giờ, các lần dừng, cảnh báo, lắp / tháo khuôn gần đây; nút sang Tra cứu / Gán lý do dừng / Thay khuôn |
+| **Hoạt động máy** (mở bằng Quét QR máy hoặc bấm ô máy ở Tổng quan) | Trạng thái hiện tại, **dải màu chạy / dừng / lỗi** 8 giờ – 7 ngày, tổng giờ, các lần dừng, cảnh báo, lắp / tháo khuôn gần đây; nút Thay khuôn / Nhập shot khuôn (chọn sẵn khuôn đang lắp) / Lý do dừng / SP lỗi / Tra cứu – chọn sẵn máy |
 
 ### NHẬP LIỆU (mỗi trang có tab **✎ Nhập liệu** chỉ gồm ô cần nhập và tab **☰ Lịch sử** riêng)
 | Trang | Tính năng |
 |---|---|
 | **Lý do dừng** | **Lần dừng đã gộp** (dừng / lỗi liền nhau, chạy lại dưới 2 phút không tách); chỉ lần từ **5 phút** cần lý do, dừng ngắn chỉ thống kê; **gợi ý lý do** (thay khuôn, không có kế hoạch); đánh dấu nhiều lần rồi gán lý do + ghi chú; **số đỏ** cạnh menu = lần dừng 24 giờ qua chưa có lý do; ô *Từng sự kiện* = bảng chi tiết cũ; Quản trị chỉnh ngưỡng (⚙). Chi tiết: [PHUONG_AN_LY_DO_DUNG.md](PHUONG_AN_LY_DO_DUNG.md) |
 | **Thay khuôn** | Lắp / tháo khuôn: quét **QR máy**, rồi camera tự mở quét **QR khuôn**. Chặn lắp một khuôn trên 2 máy. **Số đếm shot khuôn + ảnh bộ đếm**: bắt buộc với khuôn tháo ra, nên có với khuôn lắp vào. Web tính số dự kiến và hỏi lý do khi lệch. Giờ ghi lấy lúc bấm Ghi |
-| **Shot khuôn** | Ghi *Đọc kiểm tra* / *Bảo dưỡng* (số + ảnh + xác nhận QR); bảng mọi khuôn: số đọc gần nhất, ước tính hiện tại, **shot từ lần bảo dưỡng / chu kỳ** (mặc định 50 000), cảnh báo sắp đến hạn / quá hạn; trưởng ca **xác nhận số lệch**; lịch sử đọc, ảnh, các lần lắp |
+| **Shot khuôn** | Ghi *Đọc kiểm tra* / *Bảo dưỡng* (số + ảnh + xác nhận QR); bảng mọi khuôn: số đọc gần nhất, ước tính hiện tại, **shot từ lần bảo dưỡng / chu kỳ** (mặc định 50 000), cảnh báo sắp đến hạn / quá hạn; trưởng ca **xác nhận số lệch**; **danh sách khuôn chờ nhập số shot** (lắp / tháo thiếu số – bấm khuôn để nhập, nhập xong tự hết chờ); lịch sử đọc, ảnh, các lần lắp |
 | **Sản phẩm lỗi** | Nhập số lỗi theo máy / ca / loại lỗi: tự chọn ca + ngày ca theo giờ, nhớ máy, Enter = Lưu (đang tắt ở Phân quyền & tính năng) |
 
 ### QUẢN TRỊ

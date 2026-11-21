@@ -5,7 +5,7 @@
 #   *       : luôn chạy (cấu trúc bảng, view, thủ tục, tài khoản SQL, sửa cấu hình máy FANUC)
 #   moi     : chỉ chạy khi TẠO DB MỚI và người cài chọn nạp danh sách khuôn của xưởng (Data\…)
 # KHÔNG có trong danh sách (chỉ dùng 1 lần cho dữ liệu cũ trên server đầu tiên):
-#   13_GopKhuon.sql (gộp khuôn nhập tay cũ), 99_SelfTest.sql (tự kiểm tra – chạy riêng), apply_passwords.sql (doi_mat_khau.bat)
+#   13_GopKhuon.sql (gộp khuôn nhập tay cũ), 26_DongThieuSoDaNhap.sql (đóng "Thiếu số" cũ đã có số đọc), 99_SelfTest.sql (tự kiểm tra – chạy riêng), apply_passwords.sql (doi_mat_khau.bat)
 01_Schema.sql               *
 02_Oee_Views.sql            *
 03_SeedData.sql             *
