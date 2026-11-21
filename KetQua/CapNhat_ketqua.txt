@@ -1,26 +1,31 @@
-﻿CẬP NHẬT – 2026-11-21 09:27:21
-Gói: 2026-11-21a_ghi_nho_dang_nhap
+﻿CẬP NHẬT – 2026-11-21 10:14:40
+Gói: 2026-11-21b_shot_cho_nhap_may_tong_quan
 Lý do / nội dung:
-   2026-11-21 (a) – Ghi nhớ đăng nhập: mở app không phải đăng nhập lại
-   Lý do: anh Sơn 21/11: "lưu mật khẩu khi đăng nhập để không phải đăng nhập lại mỗi lần mở app". Chốt: ghi nhớ + cho trình duyệt lưu mật khẩu, 30 ngày, ô tích sẵn.
-   Trước đây phải đăng nhập lại vì: phiên chỉ nằm trong bộ nhớ dịch vụ MesWeb (mỗi lần cài gói / khởi động lại = đăng xuất hết) và quá 12 giờ không dùng là hết phiên.
-   - Database\25_GhiNhoDangNhap.sql: bảng dbo.LoginToken (chỉ lưu SHA-256 của mã ghi nhớ, KHÔNG lưu mật khẩu). Chạy lại nhiều lần không sao.
-   - Web\MesWeb.exe: đăng nhập có tích "Ghi nhớ đăng nhập" → cấp cookie mes_rem (HttpOnly, 30 ngày, gia hạn mỗi lần dùng).
-     Phiên mất (khởi động lại dịch vụ / quá 12 giờ) → tự tạo phiên mới từ mã ghi nhớ, nhật ký ghi "Đăng nhập – tự động (ghi nhớ đăng nhập)".
-     Đăng xuất → xóa mã của máy đó. Tự đổi mật khẩu → máy khác phải đăng nhập lại (máy đang dùng giữ nguyên).
-     Quản trị khóa tài khoản / đặt lại mật khẩu → mọi máy của người đó phải đăng nhập lại. Mã giả / hết hạn → bị xóa, hiện màn đăng nhập.
-     Chưa chạy SQL 25 thì đăng nhập vẫn như cũ (chỉ không ghi nhớ, ghi lỗi vào log).
-   - Web\wwwroot\app.js, app.css: màn đăng nhập có ô "Ghi nhớ đăng nhập" (tích sẵn; máy dùng chung thì bỏ tích), nhớ tên đăng nhập lần trước;
-     ô nhập là <form> với autocomplete username / current-password → Chrome / Safari đề nghị lưu và tự điền mật khẩu. Hộp Đổi mật khẩu cũng vậy.
-   Đã thử trên bản sao DB (MES_THU từ bản sao lưu 21/11 02:00, web thử 8099): 16/16 bài thử API đạt (ghi nhớ, mất phiên tự vào lại, không tích,
-   mã giả, khóa tài khoản, đăng xuất, đổi mật khẩu, sai mật khẩu); khởi động lại dịch vụ thử thật → mở lại trang vẫn vào thẳng;
-   rà màn đăng nhập + hộp Đổi mật khẩu ở 5 cỡ màn hình: không lỗi. Đã xóa MES_THU và web thử.
-   Sau khi cài: lần đầu mọi người vẫn đăng nhập lại 1 lần (dịch vụ khởi động lại) – từ lần đó trở đi không phải đăng nhập nữa. Ctrl+F5 / tải lại app.
-1. Chạy 25_GhiNhoDangNhap.sql ...
+   2026-11-21 (b) – Shot khuôn "chờ nhập số shot" bấm ra danh sách + Tổng quan bấm máy mở Hoạt động máy
+   Lý do: anh Sơn 21/11: (1) bấm mục khuôn đang chờ nhập số shot thì không ra danh sách khuôn; (2) Tổng quan bấm vào máy phải ra màn chi tiết máy
+   giống quét QR tem máy, có sẵn thao tác thay khuôn, nhập shot khuôn, lý do dừng… cho máy đó.
+   Nguyên nhân (1): ô "Số đếm khuôn chờ xác nhận" ở Tổng quan chỉ mở #moldshot → rơi vào tab Nhập liệu, không có danh sách, không lọc.
+   Thêm nữa: lắp khuôn không nhập số (trạng thái "Thiếu số") thì dù sau đó đã nhập số đọc kiểm tra, khuôn vẫn nằm mãi trong mục chờ
+   (trên server: khuôn SM-X526B BRACKET_FRONT MoldId 180 – thiếu số lúc lắp 20/11 09:14, đã nhập số 21/11 09:18 vẫn còn chờ).
+   - Web\wwwroot\app.js, app.css:
+     Tổng quan: tách 2 ô "Khuôn chờ nhập số shot" (thiếu số) và "Số đếm khuôn chờ xác nhận" (lệch); bấm → Shot khuôn tab Danh sách, lọc sẵn đúng các khuôn đó.
+     Shot khuôn: bộ lọc mới "Chờ nhập số shot", "Có số lệch chờ xác nhận", "Chờ nhập + chờ xác nhận"; lọc chờ nhập → bấm khuôn = sang tab Nhập liệu, chọn sẵn khuôn.
+     Tab Nhập liệu có dải vàng "Khuôn chờ nhập số shot (n)" – bấm tên khuôn để chọn và nhập luôn.
+     Tổng quan: bấm ô máy → Hoạt động máy (như quét QR tem máy) thay vì Tra cứu thông số. Hoạt động máy có nút: Thay khuôn, Nhập shot khuôn
+     (chọn sẵn khuôn đang lắp trên máy), Lý do dừng, SP lỗi (nếu bật), Tra cứu thông số – trang đích chọn sẵn máy. #moldshot?machine=, #rejects?machine= mới.
+   - Web\MesWeb.exe: ghi số đọc kiểm tra / bảo dưỡng có số → các lần lắp / tháo "Thiếu số" trước đó của khuôn tự đóng (Confirmed, ghi chú "Tự đóng…").
+   - Database\26_DongThieuSoDaNhap.sql: đóng các dòng "Thiếu số" đã có số đọc sau đó (dữ liệu cũ; server: khuôn 180). Chạy lại nhiều lần không sao.
+   Đã thử trên bản sao DB (MES_THU từ bản sao lưu 21/11 02:00 + 3 số đọc 21/11 chép từ MES, web thử 8099): bấm ô chờ → ra đúng khuôn chờ;
+   bấm khuôn → tab Nhập liệu chọn sẵn; ghi số → khuôn tự ra khỏi danh sách (closedMissing=1); Tổng quan bấm A-02 → Hoạt động máy, Nhập shot khuôn chọn sẵn
+   khuôn đang lắp A-02, Thay khuôn / Lý do dừng chọn sẵn A-02; SQL 26 chạy 2 lần (1 dòng rồi 0 dòng). Rà giao diện 5 cỡ màn hình. Đã xóa MES_THU và web thử.
+   Sau khi cài: Ctrl+F5 / tải lại app.
+1. Chạy 26_DongThieuSoDaNhap.sql ...
    Changed database context to 'MES'.
-   25_GhiNhoDangNhap: bảng dbo.LoginToken sẵn sàng.
+   
+   (1 rows affected)
+   26_DongThieuSoDaNhap: đã đóng 1 số đọc thiếu số.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-21a_ghi_nho_dang_nhap_20261121_092721\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-21b_shot_cho_nhap_may_tong_quan_20261121_101440\Web
    + MesWeb.exe
    + wwwroot\app.css
    + wwwroot\app.js
@@ -28,23 +33,23 @@ Lý do / nội dung:
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261121.log:
-     2026-11-21 09:15:26 Điều kiện đúc: tự lưu A-01 #55 MOUNT
-     2026-11-21 09:21:26 Điều kiện đúc: tự lưu A-03 #56 MOUNT
-     2026-11-21 09:27:21 === MesWeb đã dừng ===
-     2026-11-21 09:27:24 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
      2026-11-21 09:27:24 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-21 09:36:54 Điều kiện đúc: tự lưu A-01 #57 CHANGE (1 thông số đổi)
+     2026-11-21 10:14:40 === MesWeb đã dừng ===
+     2026-11-21 10:14:42 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+     2026-11-21 10:14:42 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
    Changed database context to 'MES'.
-   KetQua
-   ------
-   OK: có bảng dbo.LoginToken
+   MoldId Model Item MoldNo ChoNhapSo ChoXacNhan
+   ------ ----- ---- ------ --------- ----------
+   184 SM-X526B BRACKET_FRONT 9 1 0
    
    (1 rows affected)
-   SoMayDangGhiNho
-   ---------------
-   0
+   Id MoldId Kind Status ConfirmedBy ConfirmNote
+   -- ------ ---- ------ ----------- -----------
+   19 180 Mount Confirmed he_thong Tự đóng: đã nhập số đọc lúc 21/11/2026 09:18
    
    (1 rows affected)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-21a_ghi_nho_dang_nhap_20261121_092721\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-21b_shot_cho_nhap_may_tong_quan_20261121_101440\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
