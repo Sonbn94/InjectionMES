@@ -21,7 +21,7 @@ Cập nhật 19/11/2026. Xưởng đúc nhựa KB Tech.
 ### THEO DÕI
 | Trang | Tính năng |
 |---|---|
-| **Tổng quan xưởng** | Ô từng máy: trạng thái và số phút, khuôn đang lắp (Model / Item #số), shot ca, sản phẩm, chu kỳ so với chuẩn, OEE ca; **Shot item** (shot từ lần đổi sang item khác); cảnh báo bảo dưỡng khuôn. Bấm ô máy để mở Tra cứu thông số |
+| **Tổng quan xưởng** | Ô từng máy: trạng thái và số phút, khuôn đang lắp (Model / Item #số), shot ca, sản phẩm, chu kỳ so với chuẩn, OEE ca; **Shot item** (shot từ lần đổi sang item khác); cảnh báo bảo dưỡng khuôn; ô *Khuôn chờ nhập số shot* / *Số đếm khuôn chờ xác nhận*. Bấm ô máy để mở **Hoạt động máy** |
 | **Tra cứu thông số** | Biểu đồ và bảng theo shot hoặc theo phút, chọn theo khoảng giờ hoặc theo lần lắp khuôn; thống kê; xuất CSV. Tab *Giá trị hiện tại* hiển thị **giống màn hình FANUC ROBOSHOT** (trang PHUN / NHIỆT ĐỘ / KHUÔN…; ô vừa đổi trong 24 giờ có viền cam) |
 | **Thay đổi thông số** | Lịch sử đổi giá trị cài đặt (cũ → mới, thời điểm) theo máy / ngày / tên thông số; giá trị tại một thời điểm |
 | **Điều kiện đúc** | Tự lưu bộ thông số cài đặt theo **cặp khuôn + máy** khi lắp khuôn hoặc đổi thông số. Kỹ sư **duyệt chuẩn**. 3 tab: *Hiện tại so với chuẩn*, *Theo khuôn* (các phiên bản, so sánh với bản trước / chuẩn / giữa các máy), *Lịch sử thay đổi theo khuôn / máy* |
@@ -48,12 +48,25 @@ Cập nhật 19/11/2026. Xưởng đúc nhựa KB Tech.
 
 **Chuông 🔔** (mọi trang, mọi người): thông báo 7 ngày của mình, số chưa đọc; bấm thông báo → mở đúng trang xử lý.
 
+**Quy tắc / ý nghĩa trên màn hình** (trước đây ghi trên giao diện, chuyển về đây 21/11/2026):
+- *Điều kiện đúc*: thông số cài đặt đọc từ máy qua FOCAS; điều kiện chuẩn lưu riêng cho từng cặp khuôn + máy. **Tô vàng** = khác điều kiện chuẩn (tab Hiện tại), khác bản trước hoặc khác chuẩn (tab Theo khuôn), các máy khác nhau (so sánh giữa máy – mỗi máy lấy bản CHUẨN ★, chưa có chuẩn thì bản mới nhất). Khuôn chưa có chuẩn trên máy: vào *Theo khuôn* chọn 1 phiên bản → *Đặt làm chuẩn*. Nút *Lưu điều kiện hiện tại*: lưu bộ thông số đang cài trên máy cho khuôn đang lắp (hệ thống cũng tự lưu khi lắp khuôn / đổi thông số, máy chạy ổn định ≥ 3 shot).
+- *OEE* = A × P × Q; P trống khi máy chưa khai báo khuôn.
+- *Lý do dừng – ngưỡng (⚙)*: lần dừng ngắn hơn ngưỡng không cần lý do (vẫn thống kê); hai lần dừng cách nhau đoạn chạy ngắn hơn số giây cài đặt được gộp làm một. Mặc định 5 phút / 120 giây.
+- *Thay khuôn*: Shot item đếm lại khi lắp khuôn khác Model/Item hoặc khi tháo khuôn; 1 khuôn không thể lắp trên 2 máy cùng lúc; OEE hôm qua và hôm nay tự tính lại trong 5 phút.
+- *Shot khuôn*: số dự kiến = lần đọc trước + shot máy đếm từ đó; *Ghi bảo dưỡng* → shot tính bảo dưỡng bắt đầu lại từ 0.
+- *Danh mục*: tích ô đầu dòng (ô trên cùng = chọn tất cả) rồi Sửa / Sao chép / Xóa; bấm vào dòng = sửa dòng đó. Máy: bật *Bật thu thập* sau khi nhập đúng IP và ConfigJson. Khuôn: chu kỳ chuẩn và số cavity dùng tính OEE. Ca qua đêm: giờ kết thúc nhỏ hơn giờ bắt đầu. *Nhập nhiều dòng*: file Excel / CSV theo file mẫu hoặc dán từ Excel; chỉ THÊM MỚI – dòng trùng mã bị BỎ QUA (sửa dòng đã có: bấm Sửa). *Tem QR*: tem máy = QR + mã máy; tem khuôn = QR (mã tài sản) + mã tài sản + Model / Item #số, khuôn chưa có mã tài sản thì không có tem; nên in giấy decal / ép plastic.
+- *Người dùng – vai trò*: Chỉ xem: xem & tra cứu · Tổ trưởng: + lý do dừng, thay khuôn, nhập lỗi · Kỹ thuật: + danh mục · Quản trị: + người dùng, nhật ký, phân quyền. Quyền chi tiết ở *Phân quyền & tính năng*.
+- *Phân quyền & tính năng*: bỏ "Bật" = ẩn chức năng với mọi người (kể cả Quản trị) và máy chủ chặn luôn API của nó; Quản trị luôn xem / sửa được mọi chức năng đang bật; Người dùng, Nhật ký thao tác, Phân quyền: chỉ Quản trị.
+- *Thông báo (Quản trị)*: công tắc Tắt = chỉ hiện ở chuông 🔔, không gửi tới điện thoại ("Gửi thử cho tôi" vẫn gửi được). Liên hệ: email thật (mailto:…) hoặc trang web (https://…) của công ty – bắt buộc khi bật gửi, Apple từ chối nếu sai. Giờ yên lặng: loại không khẩn chỉ hiện chuông, hết giờ mới nhắc lại; bỏ chọn *Theo giờ yên lặng* = loại đó gửi cả đêm. *Khẩn*: rung mạnh, giữ trên màn hình tới khi bấm, gửi cả giờ yên lặng.
+
 ## 3. Trên điện thoại
 
 - **Ghi nhớ đăng nhập** (tích sẵn ở màn đăng nhập): mở app là vào thẳng, kể cả sau khi cài gói cập nhật; giữ 30 ngày kể từ lần dùng gần nhất. Không lưu mật khẩu trên máy (chỉ mã ghi nhớ trong cookie HttpOnly, DB lưu SHA-256 – bảng `LoginToken`). Đăng xuất / đổi mật khẩu / quản trị khóa hoặc đặt lại mật khẩu → phải đăng nhập lại. Máy dùng chung thì bỏ tích. Chrome / Safari cũng đề nghị lưu và tự điền mật khẩu.
-- **Cài như app**: Menu → *Cài app lên điện thoại*. Mở HTTPS `:8443` (cài chứng chỉ theo hướng dẫn) để chạy toàn màn hình và dùng camera có khung quét.
-- **Thông báo đẩy**: Menu → *🔔 Thông báo trên máy này* → Bật → Gửi thử. Android: Chrome; iPhone: iOS ≥ 16.4 và phải *Thêm vào MH chính*. Tin đến cả khi không mở app.
-- **Thanh dưới:** Tổng quan · Lý do dừng · Thay khuôn · **▣ Quét QR** · Menu.
+- **Cài như app**: Menu → ô *Cài app*. Mở HTTPS `:8443` (cài chứng chỉ theo hướng dẫn) để chạy toàn màn hình, dùng camera có khung quét và nhận thông báo. Cài từ địa chỉ http: không có khung quét QR, không nhận thông báo, Android chỉ tạo lối tắt. Trình duyệt báo "Kết nối không riêng tư" = chứng chỉ chưa cài xong (không bấm bỏ qua).
+- **Thông báo đẩy**: Menu → nút 🔔 ở dòng tài khoản (*Thông báo trên máy này*) → Bật → Gửi thử. Android: Chrome; iPhone: iOS ≥ 16.4 và phải *Thêm vào MH chính*. Tin đến cả khi không mở app; bấm tin mở đúng chỗ cần xử lý; mỗi thiết bị bật riêng.
+- **Thanh dưới (21/11/2026):** Tổng quan · Lý do dừng · **▣ Quét QR** (nút tròn nổi giữa) · Shot khuôn · Menu. Thay khuôn: bấm ô máy ở Tổng quan / quét QR máy → *Hoạt động máy*, hoặc Menu.
+- **Menu điện thoại = bảng ô trượt từ dưới lên**: chức năng xếp ô 3 cột theo nhóm (THEO DÕI, NHẬP LIỆU, QUẢN TRỊ, ĐIỆN THOẠI – chỉ hiện chức năng được phép), ô đang mở tô xanh, số đỏ trên ô Lý do dừng; dòng cuối: tên + vai trò, 🔔 thông báo trên máy này, 🔑 đổi mật khẩu, Đăng xuất. Đóng: vuốt xuống, bấm vùng tối, Esc hoặc chọn 1 ô. Máy tính giữ menu bên trái như cũ; màn 761–820 px (tablet) menu nằm trên.
+- **Giao diện không có dòng chữ hướng dẫn** (21/11/2026): giải thích nằm trong tài liệu này và *Hướng dẫn sử dụng*; trên màn hình chỉ còn số liệu, trạng thái, lỗi và cảnh báo sự cố.
 - **Quét QR nhanh:**
   - tem khuôn → mở lịch sử lắp / tháo + shot của khuôn, khuôn được chọn sẵn để nhập shot;
   - tem máy → mở màn *Hoạt động máy*.

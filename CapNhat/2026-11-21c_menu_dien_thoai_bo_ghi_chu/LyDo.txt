@@ -1,0 +1,20 @@
+﻿2026-11-21 (c) – Menu điện thoại gọn (thanh dưới 5 nút + Menu bảng ô trượt từ dưới), bỏ ghi chú giải thích trên giao diện, hướng dẫn mới
+Lý do: anh Sơn 21/11: thu gọn Menu cho dễ thao tác trên điện thoại (Android / iOS); bỏ các ghi chú không cần thiết trên giao diện – chỉ ghi
+trong file mô tả tính năng (TINH_NANG.md) và Hướng dẫn sử dụng; từ giờ mỗi lần đổi tính năng / giao diện phải sửa luôn hướng dẫn.
+Anh chọn: thanh dưới 5 nút, Quét QR ở giữa; Menu = bảng ô trượt từ dưới; bỏ giải thích, giữ số liệu / lỗi / cảnh báo sự cố.
+- Web\wwwroot\app.js, app.css:
+  Điện thoại (≤ 760 px): thanh dưới Tổng quan · Lý do dừng · [▣ Quét QR nút tròn nổi giữa] · Shot khuôn · Menu (bỏ nút Thay khuôn, SP lỗi;
+  Thay khuôn vào qua bấm ô máy / QR máy → Hoạt động máy, hoặc Menu). Bỏ nút ☰ trùng trên thanh tiêu đề và ngăn menu bên trái.
+  Menu = bảng ô trượt từ dưới: ô 3 cột có biểu tượng theo nhóm (chỉ chức năng được phép), ô đang mở tô xanh, số đỏ Lý do dừng;
+  dòng cuối: tên + vai trò, 🔔 thông báo trên máy này, 🔑 đổi mật khẩu, Đăng xuất. Đóng: vuốt xuống, bấm vùng tối, Esc, chọn ô.
+  Máy tính / tablet: menu như cũ.
+  Bỏ ~25 dòng giải thích (Tô vàng = …, Tích ô đầu dòng …, ngưỡng lý do dừng, Phân quyền, Thông báo, Ghi nhớ đăng nhập, Số dự kiến = …, tem QR…);
+  nội dung chuyển vào TINH_NANG.md (mục "Quy tắc / ý nghĩa trên màn hình") và hướng dẫn.
+- Web\wwwroot\huongdan.html: hướng dẫn kỹ thuật viên cập nhật – đăng nhập (Ghi nhớ đăng nhập, lưu mật khẩu), Làm quen màn hình (thanh dưới, Menu mới),
+  Thông báo (nút 🔔 trong Menu), Shot khuôn (khuôn chờ nhập số shot), Hoạt động máy (bấm ô máy ở Tổng quan, nút mới), lỗi thường gặp (đăng nhập lại).
+  Ảnh chụp lại: 02, 06, 07, 10, 11, 19, 20, 21; ảnh 08, 09, 09b, 12, 13b, 15, 17 thay thanh tiêu đề + thanh dưới mới. PDF in lại (14 trang A4).
+Không đổi MesWeb.exe, không đổi DB.
+Đã thử trên bản sao DB (MES_THU từ bản sao lưu 21/11 02:00, web thử 8099): rà mọi trang ở 375×812, 768×1024, 1024×768, 1366×650, 1920×1080
+(__runAudit): 0 lỗi, không lỗi JavaScript; Menu mở / chọn ô / tự đóng; tài khoản Quản trị và Tổ trưởng. Đã xóa MES_THU và web thử.
+Chưa thử trên điện thoại thật (vuốt xuống đóng Menu, nút Quét QR nổi trên iPhone có tai thỏ).
+Sau khi cài: Ctrl+F5 / tải lại app trên điện thoại.

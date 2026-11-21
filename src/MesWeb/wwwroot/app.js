@@ -440,16 +440,14 @@ function pageInstall(page) {
     if (noCa) return;
     s2.appendChild(sec(https ? 'Bước 2 – Mở bằng HTTPS ✓' : 'Bước 2 – Mở app bằng HTTPS', https ? [h('p', { class: 'hint', text: 'Đang mở bằng ' + location.origin + '.' })] : [
       h('p', { text: 'Sau khi cài chứng chỉ, mở địa chỉ ' + httpsUrl + (ios ? ' bằng Safari' : android ? ' bằng Chrome' : '') + ' (bấm nút dưới), đăng nhập lại.' }),
-      h('div', { class: 'bar' }, [h('a', { class: 'btn primary', href: httpsUrl, text: 'Mở bằng HTTPS' })]),
-      h('p', { class: 'hint', text: 'Nếu trình duyệt báo "Kết nối không riêng tư" → chứng chỉ chưa cài xong, quay lại Bước 1 (không bấm bỏ qua).' })], false));
+      h('div', { class: 'bar' }, [h('a', { class: 'btn primary', href: httpsUrl, text: 'Mở bằng HTTPS' })])], false));
   }
   function step3() {
     clear(s3);
     var ready = noCa || (https && !certBad), t = noCa ? 'Cài app lên điện thoại' : 'Bước 3 – Cài app lên điện thoại';
     if (!ready) {
       s3.appendChild(h('div', { class: 'isec', style: 'opacity:.75;border-style:dashed' }, [h('h3', { text: '🔒 ' + t }),
-        h('p', { text: 'Chỉ cài app sau khi đã cài chứng chỉ và mở trang bằng HTTPS (Bước 1, 2).' }),
-        h('p', { class: 'hint', text: 'Cài từ địa chỉ http thì app không có khung quét QR, không nhận được thông báo, Android chỉ tạo lối tắt.' })]));
+        h('p', { text: 'Chỉ cài app sau khi đã cài chứng chỉ và mở trang bằng HTTPS (Bước 1, 2).' })]));
       return;
     }
     var kids = [];
@@ -494,7 +492,7 @@ function loginForm() {
   var rem = lsGet('mes.remember') !== '0';
   dialog('InjectionMES', [{ name: 'userName', label: 'Tên đăng nhập', autocomplete: 'username', value: lsGet('mes.lastUser') || '' },
     { name: 'password', label: 'Mật khẩu', type: 'password', autocomplete: 'current-password' },
-    { name: 'remember', label: 'Ghi nhớ đăng nhập', type: 'bool', check: true, value: rem, note: 'Giữ đăng nhập 30 ngày trên máy này. Máy dùng chung thì bỏ tích.' }], function (v) {
+    { name: 'remember', label: 'Ghi nhớ đăng nhập', type: 'bool', check: true, value: rem }], function (v) {
     return api('POST', '/api/login', v).then(function (r) {
       lsSet('mes.remember', v.remember ? '1' : '0'); lsSet('mes.lastUser', v.remember ? v.userName : '');
       state.user = r.user; clear(app); if (r.user.mustChange) forcePassword(); else shell();
@@ -537,7 +535,7 @@ function guideOverlay() {
 }
 function pageGuide(page) {
   page.appendChild(h('div', { class: 'bar' }, [
-    h('span', { class: 'hint', style: 'flex:1', text: 'Đăng nhập, cài app, nhập liệu hằng ngày – có ảnh từng bước.' }),
+    h('span', { style: 'flex:1' }),
     h('a', { class: 'btn', href: GUIDE_URL, target: '_blank', rel: 'noopener', text: 'Mở riêng / In' })]));
   page.appendChild(guideInto(h('div', { style: 'flex:none' })));
 }
@@ -564,23 +562,24 @@ function forcePassword() { clear(app); passwordDialog(true, function () { state.
 function stopPage() { if (state.cleanup) { try { state.cleanup(); } catch (e) { } state.cleanup = null; } }
 
 var PAGES = [
-  { id: 'overview', group: 'THEO DÕI', title: 'Tổng quan xưởng', level: 0, render: pageOverview },
-  { id: 'lookup', title: 'Tra cứu thông số', level: 0, render: pageLookup },
-  { id: 'changes', title: 'Thay đổi thông số', level: 0, render: pageChanges },
-  { id: 'cond', title: 'Điều kiện đúc', level: 0, render: pageCond },
-  { id: 'alarms', title: 'Cảnh báo máy', level: 0, render: pageAlarms },
-  { id: 'oee', title: 'OEE theo ca', level: 0, render: pageOee },
-  { id: 'downtime', group: 'NHẬP LIỆU', title: 'Lý do dừng', level: 1, render: pageDowntime },
-  { id: 'molds', title: 'Thay khuôn', level: 1, render: pageMolds },
-  { id: 'moldshot', title: 'Shot khuôn', level: 0, render: pageMoldShot },
-  { id: 'rejects', title: 'Sản phẩm lỗi', level: 1, render: pageRejects },
-  { id: 'catalog', group: 'QUẢN TRỊ', title: 'Danh mục', level: 2, render: pageCatalog },
-  { id: 'users', title: 'Người dùng', level: 3, render: pageUsers },
-  { id: 'access', title: 'Phân quyền & tính năng', level: 3, render: pageAccess },
-  { id: 'audit', title: 'Nhật ký thao tác', level: 3, render: pageAudit },
-  { id: 'notify', title: 'Thông báo', level: 3, render: pageNotify },              // thông báo đẩy (19/11/2026)
-  { id: 'install', group: 'ĐIỆN THOẠI', title: 'Cài app lên điện thoại', level: 0, render: pageInstall },
-  { id: 'guide', title: 'Hướng dẫn sử dụng', level: 0, render: pageGuide },          // 20/11/2026 – mọi người xem được
+  // short + icon: ô trong Menu điện thoại (bảng ô trượt từ dưới, 21/11/2026)
+  { id: 'overview', group: 'THEO DÕI', title: 'Tổng quan xưởng', short: 'Tổng quan', icon: '▦', level: 0, render: pageOverview },
+  { id: 'lookup', title: 'Tra cứu thông số', short: 'Tra cứu', icon: '🔎', level: 0, render: pageLookup },
+  { id: 'changes', title: 'Thay đổi thông số', short: 'Đổi thông số', icon: '📝', level: 0, render: pageChanges },
+  { id: 'cond', title: 'Điều kiện đúc', short: 'Điều kiện đúc', icon: '🎛️', level: 0, render: pageCond },
+  { id: 'alarms', title: 'Cảnh báo máy', short: 'Cảnh báo', icon: '⚠️', level: 0, render: pageAlarms },
+  { id: 'oee', title: 'OEE theo ca', short: 'OEE', icon: '📊', level: 0, render: pageOee },
+  { id: 'downtime', group: 'NHẬP LIỆU', title: 'Lý do dừng', short: 'Lý do dừng', icon: '⏸️', level: 1, render: pageDowntime },
+  { id: 'molds', title: 'Thay khuôn', short: 'Thay khuôn', icon: '🔄', level: 1, render: pageMolds },
+  { id: 'moldshot', title: 'Shot khuôn', short: 'Shot khuôn', icon: '🔢', level: 0, render: pageMoldShot },
+  { id: 'rejects', title: 'Sản phẩm lỗi', short: 'SP lỗi', icon: '❌', level: 1, render: pageRejects },
+  { id: 'catalog', group: 'QUẢN TRỊ', title: 'Danh mục', short: 'Danh mục', icon: '📋', level: 2, render: pageCatalog },
+  { id: 'users', title: 'Người dùng', short: 'Người dùng', icon: '👥', level: 3, render: pageUsers },
+  { id: 'access', title: 'Phân quyền & tính năng', short: 'Phân quyền', icon: '🔐', level: 3, render: pageAccess },
+  { id: 'audit', title: 'Nhật ký thao tác', short: 'Nhật ký', icon: '📜', level: 3, render: pageAudit },
+  { id: 'notify', title: 'Thông báo', short: 'Cài thông báo', icon: '📣', level: 3, render: pageNotify },              // thông báo đẩy (19/11/2026)
+  { id: 'install', group: 'ĐIỆN THOẠI', title: 'Cài app lên điện thoại', short: 'Cài app', icon: '📲', level: 0, render: pageInstall },
+  { id: 'guide', title: 'Hướng dẫn sử dụng', short: 'Hướng dẫn', icon: '📖', level: 0, render: pageGuide },          // 20/11/2026 – mọi người xem được
   { id: 'machine', title: 'Hoạt động máy', level: 0, render: pageMachine, hidden: true }     // mở từ Quét QR / bấm ô máy, không có trên menu
 ];
 /** Phân quyền (18/11/2026): cấu hình từ /api/access (Quản trị sửa ở trang Phân quyền & tính năng); máy chủ cũ không có => theo level như trước. */
@@ -596,7 +595,8 @@ function canEdit(id) {
   return a.on && (u.role === 'Admin' || a.edit.indexOf(u.role) >= 0);
 }
 /** Thanh điều hướng dưới cùng trên điện thoại (chỉ hiện trang người dùng được phép). */
-var MOBILE_TABS = [['overview', 'Tổng quan', '▦'], ['downtime', 'Lý do dừng', '⏸'], ['molds', 'Thay khuôn', '⇄'], ['rejects', 'SP lỗi', '✕']];
+/** 21/11/2026: 5 nút – Tổng quan · Lý do dừng · [Quét QR giữa] · Shot khuôn · Menu. Thay khuôn: bấm máy / quét QR máy hoặc Menu. */
+var MOBILE_TABS = [['overview', 'Tổng quan', '▦'], ['downtime', 'Lý do dừng', '⏸'], ['moldshot', 'Shot khuôn', '🔢']];
 
 function shell() {
   api('GET', '/api/access').then(function (r) { state.access = {}; r.pages.forEach(function (x) { state.access[x.id] = x; }); }, function () { state.access = null; })
@@ -619,19 +619,47 @@ function shellBuild() {
       h('div', { class: 'who' }, [h('div', { text: u.fullName || u.userName }), h('small', { text: ROLES[u.role] + ' · ' + u.userName })]),
       h('button', { text: '🔔 Thông báo trên máy này', onclick: function () { noticeDialog(); } }),
       h('button', { text: 'Đổi mật khẩu', onclick: function () { passwordDialog(false); } }),
-      h('button', { text: 'Đăng xuất', onclick: function () {
-        api('POST', '/api/logout').then(function () { }, function () { }).then(function () { state.user = null; stopPage(); window.onhashchange = null; location.hash = ''; loginForm(); });
-      } })])]);
-  var tabLinks = {}, bottom = h('div', { class: 'bottomnav' }, MOBILE_TABS.filter(function (t) {
-    return PAGES.some(function (p) { return p.id === t[0] && canView(p); });
-  }).map(function (t) { return tabLinks[t[0]] = h('a', { href: '#' + t[0] }, [h('b', { text: t[2] }), h('span', { text: t[1] })]); })
-    .concat([h('button', { type: 'button', class: 'qrnav', onclick: quickScan }, [h('b', { text: '▣' }), h('span', { text: 'Quét QR' })]), h('button', { type: 'button', onclick: function () { shellEl.classList.toggle('open'); } }, [h('b', { text: '☰' }), h('span', { text: 'Menu' })])]));
-  var shellEl = h('div', { class: 'shell' }, [side, h('div', { class: 'scrim', onclick: function () { shellEl.classList.remove('open'); } }),
-    h('div', { class: 'main' }, [header, page, bottom])]);
+      h('button', { text: 'Đăng xuất', onclick: function () { logout(); } })])]);
+  // Thanh dưới điện thoại: 2 nút trang · Quét QR nổi giữa · 1 nút trang · Menu (trang không được xem thì bỏ nút)
+  var tabLinks = {}, tabs = MOBILE_TABS.filter(function (t) { return PAGES.some(function (p) { return p.id === t[0] && canView(p); }); })
+    .map(function (t) { return tabLinks[t[0]] = h('a', { href: '#' + t[0] }, [h('b', { text: t[2] }), h('span', { text: t[1] })]); });
+  var qrBtn = h('button', { type: 'button', class: 'qrnav', 'aria-label': 'Quét QR', onclick: quickScan }, [h('b', { text: '▣' }), h('span', { text: 'Quét QR' })]);
+  var menuTab = h('button', { type: 'button', class: 'menutab', onclick: function () { toggleSheet(); } }, [h('b', { text: '☰' }), h('span', { text: 'Menu' })]);
+  var bottom = h('div', { class: 'bottomnav' }, tabs.slice(0, 2).concat([qrBtn], tabs.slice(2), [menuTab]));
+
+  // Menu điện thoại: bảng ô trượt từ dưới lên (21/11/2026) – ô theo nhóm, tài khoản 1 dòng cuối
+  var sheetLinks = {}, sheetBody = h('div', { class: 'sheetbody' }), grp = null, grid = null;
+  PAGES.forEach(function (p) {
+    if (p.group) grp = p.group;
+    if (!canView(p) || p.hidden) return;
+    if (grp) { sheetBody.appendChild(h('div', { class: 'sgroup', text: grp })); grid = sheetBody.appendChild(h('div', { class: 'sgrid' })); grp = null; }
+    grid.appendChild(sheetLinks[p.id] = h('a', { href: '#' + p.id }, [h('b', { text: p.icon || '•' }), h('span', { text: p.short || p.title })]));
+  });
+  sheetBody.appendChild(h('div', { class: 'suser' }, [
+    h('div', { class: 'who' }, [h('b', { text: u.fullName || u.userName }), h('small', { text: ROLES[u.role] + ' · ' + u.userName })]),
+    h('button', { type: 'button', title: 'Thông báo trên máy này', text: '🔔', onclick: function () { toggleSheet(false); noticeDialog(); } }),
+    h('button', { type: 'button', title: 'Đổi mật khẩu', text: '🔑', onclick: function () { toggleSheet(false); passwordDialog(false); } }),
+    h('button', { type: 'button', class: 'out', text: 'Đăng xuất', onclick: logout })]));
+  var grab = h('div', { class: 'sgrab' }, h('i'));
+  var sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-label': 'Menu' }, [grab, sheetBody]);
+  function toggleSheet(on) { shellEl.classList.toggle('sheet-open', on === undefined ? !shellEl.classList.contains('sheet-open') : on); sheet.style.transform = ''; }
+  (function () {                                    // vuốt xuống để đóng (Android / iOS)
+    var y0 = null, dy = 0;
+    sheet.addEventListener('touchstart', function (e) { if (sheetBody.scrollTop > 0 && e.target !== grab && !grab.contains(e.target)) return; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+    sheet.addEventListener('touchmove', function (e) { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); if (dy > 0) sheet.style.transform = 'translateY(' + dy + 'px)'; }, { passive: true });
+    sheet.addEventListener('touchend', function () { if (y0 === null) return; y0 = null; if (dy > 70) toggleSheet(false); else sheet.style.transform = ''; });
+  })();
+  function logout() {
+    api('POST', '/api/logout').then(function () { }, function () { }).then(function () { state.user = null; stopPage(); window.onhashchange = null; location.hash = ''; loginForm(); });
+  }
+  var shellEl = h('div', { class: 'shell' }, [side, h('div', { class: 'scrim', onclick: function () { shellEl.classList.remove('open'); toggleSheet(false); } }),
+    h('div', { class: 'main' }, [header, page, bottom]), sheet]);
+  state.closeSheet = function () { toggleSheet(false); };
+  if (!state.sheetKey) state.sheetKey = document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.closeSheet) state.closeSheet(); }) || 1;
   clear(app).appendChild(shellEl);
   clearInterval(state.dtTimer); state.dtBadge = [];                 // số lần dừng chưa có lý do cạnh "Lý do dừng" (19/11/2026)
   if (links.downtime && canEdit('downtime')) {
-    [links.downtime, tabLinks.downtime].forEach(function (a) { if (!a) return; var b = h('span', { class: 'navcount', style: 'display:none' }); a.appendChild(b); state.dtBadge.push(b); });
+    [links.downtime, tabLinks.downtime, sheetLinks.downtime].forEach(function (a) { if (!a) return; var b = h('span', { class: 'navcount', style: 'display:none' }); a.appendChild(b); state.dtBadge.push(b); });
     refreshDtBadge(); state.dtTimer = setInterval(function () { if (!state.user) { clearInterval(state.dtTimer); return; } refreshDtBadge(); }, 120000);
   }
   clearInterval(state.bellTimer); state.bell = bell;                // chuông 🔔 thông báo (19/11/2026): 60 giây/lần
@@ -645,7 +673,8 @@ function shellBuild() {
     stopPage();
     Object.keys(links).forEach(function (k) { links[k].classList.toggle('on', k === p.id); });
     Object.keys(tabLinks).forEach(function (k) { tabLinks[k].classList.toggle('on', k === p.id); });
-    shellEl.classList.remove('open');
+    Object.keys(sheetLinks).forEach(function (k) { sheetLinks[k].classList.toggle('on', k === p.id); });
+    shellEl.classList.remove('open'); toggleSheet(false);
     title.textContent = p.title; document.title = p.title + ' – InjectionMES';
     clear(page);
     try { state.cleanup = p.render(page, params) || null; } catch (e) { fail(e); }
@@ -1169,7 +1198,7 @@ function pageCond(page, params) {
         return api('POST', '/api/cond/snapshot', { machineId: machineId, note: v.note, std: v.std }).then(function (r) {
           toast('Đã lưu phiên bản #' + r.id + (v.std ? ' và đặt làm chuẩn.' : '.')); if (after) after(r.id);
         });
-      }, { okText: 'Lưu', note: 'Lưu bộ thông số cài đặt HIỆN TẠI trên máy cho khuôn đang lắp. Hệ thống cũng tự lưu khi lắp khuôn / đổi thông số (máy chạy ổn định ≥ 3 shot).' });
+      }, { okText: 'Lưu' });
   }
 
   // ---------------------------------------------------------------- tab 1: hiện tại so với chuẩn
@@ -1201,7 +1230,7 @@ function pageCond(page, params) {
           eng ? btn('Lưu bộ hiện tại…', function () { saveDialog(r.MachineId, r.Machine, function () { load(); }); }, 'primary') : null,
           btn('Xem các phiên bản của khuôn', function () { goMold = r.MoldId; goMachine = r.MachineId; tab = 'mold'; show(); }),
           btn('Xuất CSV', function () { exportCsv('DieuKienDuc_HienTai_' + r.Machine, rows, dc); }),
-          h('span', { class: 'hint', text: r.StdId ? 'Tô vàng = khác điều kiện chuẩn.' : 'Khuôn này chưa có điều kiện chuẩn trên máy ' + r.Machine + ' – vào "Điều kiện đúc theo khuôn" chọn 1 phiên bản rồi bấm "Đặt làm chuẩn".' })]));
+          r.StdId ? null : h('span', { class: 'hint', style: 'color:var(--idle)', text: 'Chưa có điều kiện chuẩn trên máy ' + r.Machine + '.' })]));
         det.appendChild(out); draw();
       }, fail);
     }
@@ -1214,7 +1243,7 @@ function pageCond(page, params) {
         if (again) detail(again); else if (rows.length === 1) detail(rows[0]);
       }, fail);
     }
-    body.appendChild(h('div', { class: 'bar' }, [btn('Tải lại', load, 'primary'), h('span', { class: 'hint', text: 'Thông số cài đặt đọc từ máy qua FOCAS; điều kiện chuẩn lưu riêng cho từng cặp khuôn + máy.' })]));
+    body.appendChild(h('div', { class: 'bar' }, [btn('Tải lại', load, 'primary')]));
     body.appendChild(top); body.appendChild(info); body.appendChild(det);
     load();
   }
@@ -1264,8 +1293,7 @@ function pageCond(page, params) {
               return api('POST', '/api/cond/note', { id: hd.Id, note: v.note }).then(function () { loadVersions(); });
             });
           }) : null,
-          btn('Xuất CSV', function () { exportCsv('DieuKienDuc_' + hd.Machine + '_' + hd.Id, rows, dc); }),
-          h('span', { class: 'hint', text: 'Tô vàng = khác bản trước' + (dc.some(function (c) { return c.key === 'StdValue'; }) ? ' hoặc khác chuẩn' : '') + '.' })]));
+          btn('Xuất CSV', function () { exportCsv('DieuKienDuc_' + hd.Machine + '_' + hd.Id, rows, dc); })]));
         det.appendChild(out); draw();
       }, fail);
     }
@@ -1284,8 +1312,7 @@ function pageCond(page, params) {
         }));
         var cc = lblCols.concat(mach.map(function (m, i) { return { key: 'm' + i, label: heads[m], num: true }; }));
         det.appendChild(h('div', { class: 'bar' }, [h('b', { text: 'So sánh khuôn ' + (molds.filter(function (m) { return String(m.id) === moldSel.value; })[0] || {}).name + ' trên ' + mach.length + ' máy' }),
-          btn('Xuất CSV', function () { exportCsv('DieuKienDuc_SoSanhMay', rows, cc); }),
-          h('span', { class: 'hint', text: mach.length ? 'Mỗi máy lấy bản CHUẨN (★), chưa có chuẩn thì lấy bản mới nhất. Tô vàng = các máy khác nhau.' : '' })]));
+          btn('Xuất CSV', function () { exportCsv('DieuKienDuc_SoSanhMay', rows, cc); })]));
         det.appendChild(grid(rows, cc, { rowClass: function (x) { return x.Differs ? 'mark' : ''; }, limit: 500, empty: 'Khuôn này chưa có điều kiện đúc nào được lưu.' }));
       }, fail);
     }
@@ -1497,7 +1524,6 @@ function pageOee(page) {
     { key: 'Quality', label: 'Q', num: true, fmt: pct },
     { key: 'OEE', label: 'OEE', num: true, fmt: function (v) { return v === null || v === undefined ? '' : h('span', { class: 'badge', style: 'background:' + (v >= 0.85 ? 'var(--run)' : v >= 0.6 ? 'var(--idle)' : 'var(--alarm)'), text: pct(v) }); }, csv: function (v) { return v === null ? '' : v; } }];
   listPage(page, { csvName: 'OEE', cols: cols, filters: [].concat(mfield(machine), field('Từ ngày', from), field('Đến ngày', to)),
-    hint: 'OEE = A × P × Q; P trống khi máy chưa khai báo khuôn',
     url: function () { return '/api/oee?' + qs({ machine: machine.value, from: from.value + 'T00:00', to: to.value + 'T23:59:59' }); } });
 }
 
@@ -1566,7 +1592,7 @@ function pageDowntime(page, params) {
       { name: 'runSec', label: 'Gộp nếu chạy lại dưới (giây)', type: 'int', value: DT_CFG.runSec }],
       function (v) { return api('POST', '/api/downtime/settings', { minMinutes: String(v.minMinutes), runSec: String(v.runSec) }).then(function () {
         toast('Đã lưu ngưỡng.'); DT_CFG.minMinutes = v.minMinutes; minM.value = v.minMinutes; reload(); refreshDtBadge(); }); },
-      { note: 'Lần dừng ngắn hơn ngưỡng không cần lý do (vẫn được thống kê). Hai lần dừng chỉ cách nhau một đoạn chạy ngắn hơn số giây trên được tính là một lần dừng. Mặc định 5 phút / 120 giây.' });
+      {});
   }
   api('GET', '/api/downtime/pending').then(function (s) { DT_CFG.minMinutes = s.minMinutes; DT_CFG.runSec = s.runSec; if (!raw.checked) minM.value = s.minMinutes; }, function () { }).then(reload);
 }
@@ -1730,8 +1756,7 @@ function pageMolds(page, params) {
   if (!canEdit('molds')) cols = cols.filter(function (c) { return c.key !== 'Id'; });
   fm.addEventListener('change', function () { reload(); });
   var reload = listPage(et.hist, { lazy: true, csvName: 'LichSuThayKhuon', cols: cols, filters: [].concat(mfield(fm), field('Khuôn', fq), [qrFindBtn(fq, 'mold', function () { reload(); })], field('Từ ngày', ff), field('Đến ngày', ft)),
-    url: function () { return '/api/moldchanges?' + qs({ machine: fm.value, q: fq.value.trim(), from: ff.value ? ff.value + 'T00:00' : '', to: ft.value ? ft.value + 'T23:59:59' : '' }); },
-    hint: 'Shot item đếm lại khi lắp khuôn khác Model/Item hoặc khi tháo khuôn · 1 khuôn không thể lắp trên 2 máy cùng lúc · OEE hôm qua và hôm nay tự tính lại trong 5 phút' });
+    url: function () { return '/api/moldchanges?' + qs({ machine: fm.value, q: fq.value.trim(), from: ff.value ? ff.value + 'T00:00' : '', to: ft.value ? ft.value + 'T23:59:59' : '' }); } });
   et.onHist(reload);
   refresh();
 }
@@ -2349,7 +2374,7 @@ function pageMoldShot(page, params) {
       ' · số đọc gần nhất ' + (m.LastValue === null ? '–' : num(m.LastValue) + ' (' + fmtD(m.LastReadAt) + ')') + ' · ước tính ' + (m.EstValue === null ? '–' : num(m.EstValue)) +
       ' · shot từ lần BD ' + num(m.ShotsSinceMaint) + ' / ' + num(m.MaintIntervalShots);
     box.info({ moldId: m.MoldId, name: moldLabel(m), asset: m.AssetCode, noCounter: m.NoCounter },
-      m.NoCounter ? 'Khuôn không có bộ đếm – không cần số / ảnh.' : (kind.value === 'Maint' ? 'Sau khi ghi, shot tính bảo dưỡng bắt đầu lại từ 0.' : 'Số dự kiến = lần đọc trước + shot máy đếm từ đó.'), !m.NoCounter);
+      m.NoCounter ? 'Khuôn không có bộ đếm – không cần số / ảnh.' : '', !m.NoCounter);
   }
   eq.addEventListener('input', function () { emold.value = ''; fillE(); if (!emold.value && emold.options.length && words(eq.value).length) { emold.selectedIndex = 0; pickE(); } });
   emold.addEventListener('change', function () { pickE(); fillWait(); }); kind.addEventListener('change', pickE);
@@ -2426,8 +2451,7 @@ function pageMoldShot(page, params) {
           if (!m.NoCounter && !pick.get()) throw new Error('Chụp ảnh bộ đếm.');
           return api('POST', '/api/moldshot/reading', ocrBody({ moldId: m.MoldId, kind: kind, value: v.value, readAt: v.readAt, reset: v.reset, note: v.note, photo: pick.get(), qr: qv.get() }, pick.get() ? pick.ocr() : null, ''))
             .then(function (r) { toast(r.status === 'Pending' ? 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ xác nhận.' : 'Đã ghi.'); reload(); load(); });
-        }, { note: (kind === 'Maint' ? 'Sau khi ghi, shot tính bảo dưỡng của khuôn bắt đầu lại từ 0.' : 'Số dự kiến = lần đọc trước + shot máy đếm từ đó.') +
-             (m.NoCounter ? ' Khuôn không có bộ đếm: không cần số / ảnh.' : '') });
+        }, { note: m.NoCounter ? 'Khuôn không có bộ đếm: không cần số / ảnh.' : null });
       var bd = d.inputs.value.closest('.body');
       if (m.NoCounter) [d.inputs.value, d.inputs.reset].forEach(function (x) { x.closest('.row').style.display = 'none'; });
       bd.appendChild(h('div', { class: 'row' }, [h('label', { text: 'Ảnh bộ đếm' }), pick.el]));
@@ -2806,11 +2830,9 @@ function pageCatalog(page) {
   function template(meta) { download(sheetOf(meta, []), 'Mau_' + FILENAME[cur] + '.xlsx'); toast('Đã tải file mẫu. Cột có dấu * là bắt buộc; ô Đúng/Sai ghi 1 hoặc 0.'); }
   /** Tem QR theo danh mục (19/11/2026): Máy – nội dung QR = mã máy; Khuôn – nội dung QR = mã tài sản (web quét để chọn khuôn). */
   var QRSPEC = {
-    machine: { what: 'máy', where: 'máy', val: function (r) { return r.Code; }, l1: function (r) { return r.Name; }, l2: function () { return ''; },
-      note: 'Tem gồm mã QR + mã máy. Web quét tem này để chọn máy (Thay khuôn, Lý do dừng → QR máy).' },
+    machine: { what: 'máy', where: 'máy', val: function (r) { return r.Code; }, l1: function (r) { return r.Name; }, l2: function () { return ''; } },
     mold: { what: 'khuôn', where: 'khuôn', val: function (r) { return r.AssetCode; },
-      l1: function (r) { return [r.Model, r.Item].filter(Boolean).join(' / ') + (r.MoldNo ? ' #' + r.MoldNo : ''); }, l2: function (r) { return String(r.ProductName || '').split('|')[0].trim(); },
-      note: 'Tem gồm mã QR (= mã tài sản) + mã tài sản + Model / Item #số. Web quét tem này để chọn khuôn (Thay khuôn → QR khuôn, Shot khuôn). Khuôn chưa có mã tài sản: không có tem.' }
+      l1: function (r) { return [r.Model, r.Item].filter(Boolean).join(' / ') + (r.MoldNo ? ' #' + r.MoldNo : ''); }, l2: function (r) { return String(r.ProductName || '').split('|')[0].trim(); } }
   };
   function qrLabel(sp, r, px) { return machineLabel(sp.val(r), sp.l1(r), px, sp.l2(r)); }
   function exportAll(meta) {
@@ -2847,7 +2869,7 @@ function pageCatalog(page) {
         function done() { document.body.classList.remove('printing'); sheet.remove(); window.removeEventListener('afterprint', done); }
         window.addEventListener('afterprint', done);
         setTimeout(function () { window.print(); setTimeout(done, 60000); }, 300);
-      }, { note: sp.note + (rows.length > ok.length ? ' Bỏ qua ' + (rows.length - ok.length) + ' ' + sp.what + ' chưa có mã.' : '') + ' Nên in giấy decal / ép plastic.', okText: 'In' });
+      }, { note: rows.length > ok.length ? 'Bỏ qua ' + (rows.length - ok.length) + ' ' + sp.what + ' chưa có mã.' : null, okText: 'In' });
   }
 
   // ---- nhập nhiều dòng: file .xlsx / .csv hoặc dán từ Excel. Chỉ thêm mới, dòng trùng bỏ qua.
@@ -2859,7 +2881,6 @@ function pageCatalog(page) {
     var ok = btn('Thêm vào danh mục', run, 'primary'); ok.disabled = true;
     var close = function () { ov.remove(); };
     var dlg = h('div', { class: 'dialog wide' }, [h('h3', { text: 'Nhập nhiều dòng – ' + meta.title }), h('div', { class: 'body' }, [
-      h('div', { class: 'note', text: 'Chọn file Excel (.xlsx) hoặc CSV theo file mẫu, hoặc dán từ Excel. Chỉ THÊM MỚI: dòng trùng mã với dòng đã có sẽ bị BỎ QUA (không thêm, không sửa). Sửa dòng đã có: bấm "Sửa" ở từng dòng.' }),
       h('div', { class: 'row' }, [h('label', { text: 'File' }), file, btn('Tải file mẫu', function () { template(meta); })]), paste, info, prev]), err,
       h('div', { class: 'foot' }, [btn('Đóng', close), ok])]);
     var ov = h('div', { class: 'overlay' }, dlg); document.body.appendChild(ov);
@@ -3002,7 +3023,7 @@ function pageCatalog(page) {
       function upd(list) {
         selKeys.clear(); list.forEach(function (r) { selKeys.add(keyOf(meta, r)); });
         var n = list.length;
-        nSel.textContent = n ? 'Đã chọn ' + n + ' dòng' : 'Tích ô đầu dòng để chọn';
+        nSel.textContent = n ? 'Đã chọn ' + n + ' dòng' : '';
         [bEdit, bCopy, bDel, bNone].forEach(function (b) { if (b) b.disabled = !n; });
         if (bEdit) bEdit.textContent = n > 1 ? 'Sửa ' + n + ' dòng' : 'Sửa';
         if (bCopy) bCopy.textContent = n > 1 ? 'Sao chép ' + n + ' dòng' : 'Sao chép';
@@ -3018,9 +3039,7 @@ function pageCatalog(page) {
       if (ce) body.appendChild(h('div', { class: 'bar catbar' }, [btn('Thêm mới', function () { edit(meta, null); }, 'primary'), bEdit, bCopy, bDel, bNone, nSel]));
       body.appendChild(h('div', { class: 'bar' }, [
         ce ? btn('Nhập nhiều dòng (Excel/CSV/dán)', function () { importDlg(meta); }) : null, ce ? btn('Tải file mẫu', function () { template(meta); }) : null, btn('Xuất ra Excel', function () { exportAll(meta); }),
-        QRSPEC[cur] ? qrIcon('▦ In tem QR', function () { var p = g ? g.selected() : []; printQr(p.length ? p : meta.rows); }) : null,
-        h('span', { class: 'hint', text: (ce ? 'Tích ô đầu dòng (ô trên cùng = chọn tất cả) rồi bấm Sửa / Sao chép / Xóa · bấm vào dòng = sửa dòng đó.' : '')
-        + (cur === 'machine' ? ' Bật "Bật thu thập" sau khi đã nhập đúng IP và ConfigJson.' : cur === 'mold' ? ' Chu kỳ chuẩn và số cavity dùng để tính OEE.' : cur === 'shift' ? ' Ca qua đêm: giờ kết thúc nhỏ hơn giờ bắt đầu.' : '') })]));
+        QRSPEC[cur] ? qrIcon('▦ In tem QR', function () { var p = g ? g.selected() : []; printQr(p.length ? p : meta.rows); }) : null]));
       catQ.placeholder = cur === 'mold' ? MOLD_Q : 'Tìm trong mọi cột…';
       body.appendChild(h('div', { class: 'bar' }, [catQ, cur === 'mold' || cur === 'machine' ? qrFindBtn(catQ, cur) : null, catN]));
       var gbox = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });
@@ -3071,8 +3090,7 @@ function pageUsers(page) {
         { key: 'CreatedAt', label: 'Tạo lúc', fmt: fmtDT }, { key: 'LastLogin', label: 'Đăng nhập gần nhất', fmt: fmtDT }], { onRow: edit }));
     }, fail);
   }
-  page.appendChild(h('div', { class: 'bar' }, [btn('Thêm người dùng', function () { edit(null); }, 'primary'),
-    h('span', { class: 'hint', text: 'Chỉ xem: xem & tra cứu · Tổ trưởng: + lý do dừng, thay khuôn, nhập lỗi · Kỹ thuật: + danh mục · Quản trị: + người dùng, nhật ký, phân quyền. Quyền chi tiết từng chức năng và bật/tắt chức năng: menu Phân quyền & tính năng. Bấm vào một dòng để sửa.' })]));
+  page.appendChild(h('div', { class: 'bar' }, [btn('Thêm người dùng', function () { edit(null); }, 'primary')]));
   page.appendChild(out); load();
 }
 
@@ -3106,9 +3124,7 @@ function pageAccess(page) {
   page.appendChild(h('div', { class: 'bar' }, [
     btn('Lưu phân quyền', function () { save({ pages: rows.map(function (p) { return { id: p.id, on: p.on, view: p.view, edit: p.edit }; }) }, 'Đã lưu.'); }, 'primary'),
     btn('Hủy thay đổi', function () { if (!dirty || confirmBox('Bỏ các thay đổi chưa lưu?')) load(); }),
-    btn('Trả về mặc định', function () { if (confirmBox('Trả mọi chức năng về quyền mặc định và bật lại tất cả?')) save({ reset: true }, 'Đã trả về mặc định.'); }),
-    h('span', { class: 'hint', text: 'Bỏ "Bật" = ẩn chức năng với mọi người (kể cả Quản trị) và máy chủ chặn luôn API của nó. '
-      + 'Quản trị luôn được xem / sửa mọi chức năng đang bật. Người dùng, Nhật ký thao tác, Phân quyền: chỉ Quản trị. Đổi vai trò của từng người ở menu Người dùng.' })]));
+    btn('Trả về mặc định', function () { if (confirmBox('Trả mọi chức năng về quyền mặc định và bật lại tất cả?')) save({ reset: true }, 'Đã trả về mặc định.'); })]));
   page.appendChild(out); load();
   return function () { };
 }
@@ -3235,7 +3251,6 @@ function noticeDialog() {
       }));
       if (perm === 'denied') body.appendChild(h('div', { class: 'note', text: 'Máy đang chặn thông báo của app MES: mở Cài đặt điện thoại → Thông báo → InjectionMES (Android: giữ biểu tượng app → Thông tin ứng dụng → Thông báo) để cho phép lại.' }));
     });
-    body.appendChild(h('div', { class: 'note', text: 'Thông báo đến cả khi không mở app. Bấm vào thông báo để mở đúng chỗ cần xử lý. Máy nào cũng phải bật riêng (điện thoại, máy tính…).' }));
   }
   var dlg = h('div', { class: 'dialog' }, [h('h3', { text: 'Thông báo trên máy này' }), body, h('div', { class: 'foot' }, [btn('Đóng', close, 'primary')])]);
   ov = h('div', { class: 'overlay' }, dlg);
@@ -3278,9 +3293,7 @@ function pageNotify(page) {
     box.appendChild(h('div', { class: 'bar' }, [h('label', { class: 'pushsw' }, [push, ' Gửi thông báo đẩy tới điện thoại']),
       h('label', { text: 'Liên hệ' }), contact, h('label', { text: 'Giờ yên lặng' }), qf, h('span', { text: '–' }), qt,
       btn('Lưu', function () { save().catch(fail); }, 'primary'), btn('Hủy thay đổi', function () { if (!dirty || confirmBox('Bỏ các thay đổi chưa lưu?')) load(); }),
-      h('span', { class: 'hint', text: 'Tắt: thông báo chỉ hiện ở chuông 🔔 trong app, không gửi tới điện thoại. "Gửi thử cho tôi" (🔔 → Bật / tắt trên máy này) vẫn gửi được khi đang tắt. ' +
-        'Liên hệ: email THẬT (mailto:…) hoặc trang web (https://…) của công ty – bắt buộc khi bật gửi, iPhone (Apple) từ chối nếu sai. Giờ yên lặng: loại không khẩn chỉ hiện chuông, hết giờ mới nhắc lại. ' +
-        'Thiết bị đã bật: ' + S.users.reduce(function (s, u) { return s + u.Devices; }, 0) + '.' })]));
+      h('span', { class: 'hint', text: 'Thiết bị đã bật: ' + S.users.reduce(function (s, u) { return s + u.Devices; }, 0) + '.' })]));
     var rows = S.defs.map(function (d) { var r = ruleOf(d); return { d: d, r: r }; });
     var cols = [
       { key: 'name', label: 'Loại thông báo', fmt: function (v, x) { return x.d.name; } },
@@ -3319,8 +3332,8 @@ function pageNotify(page) {
     if (d.machineRule) body.appendChild(row('Chỉ các máy (bỏ trống = tất cả)', [h('div', { class: 'chks scroll' }, state.lookups.machines.map(function (m) {
       return cbx(r.machines.indexOf(m.id) >= 0, m.name, function (v) { toggle(r.machines, m.id, v); }); }))]));
     body.appendChild(row('Nhắc lại nếu chưa hết sau (phút)', [repM, h('span', { class: 'hint', text: 'tối đa' }), repX, h('span', { class: 'hint', text: 'lần (0 = không nhắc)' })]));
-    body.appendChild(row('Khẩn', [urgent, h('span', { class: 'hint', text: 'rung mạnh, giữ trên màn hình tới khi bấm, gửi cả giờ yên lặng' })]));
-    body.appendChild(row('Theo giờ yên lặng', [quiet, h('span', { class: 'hint', text: 'bỏ chọn = loại thường cũng gửi cả đêm' })]));
+    body.appendChild(row('Khẩn', [urgent]));
+    body.appendChild(row('Theo giờ yên lặng', [quiet]));
     body.appendChild(row('Tiêu đề', [title]));
     body.appendChild(row('Nội dung', [text]));
     body.appendChild(row('Chèn biến', [h('div', { class: 'chks' }, d.vars.map(function (v) {

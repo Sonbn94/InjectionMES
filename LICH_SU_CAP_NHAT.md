@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-21 (c) – Menu điện thoại gọn + bỏ ghi chú giải thích trên giao diện + hướng dẫn mới (gói `2026-11-21c_menu_dien_thoai_bo_ghi_chu`)
+**Lý do**: anh Sơn 21/11: thu gọn Menu cho điện thoại (Android / iOS); ghi chú không cần thiết bỏ khỏi giao diện, chỉ để trong TINH_NANG.md và hướng dẫn; từ nay mỗi lần đổi tính năng / giao diện phải sửa luôn hướng dẫn. Anh chọn: 5 nút, QR giữa; Menu bảng ô trượt từ dưới; giữ số liệu / lỗi / cảnh báo sự cố.
+- `app.js`: `PAGES` thêm `short` + `icon`; `MOBILE_TABS` = Tổng quan, Lý do dừng, Shot khuôn (+ Quét QR giữa, Menu); `shellBuild` dựng `.sheet` (ô theo nhóm, dòng tài khoản), `toggleSheet` (vuốt xuống / vùng tối / Esc / chọn ô), `logout()` dùng chung, `state.closeSheet`. Bỏ ~25 ghi chú giải thích (danh sách trong LyDo.txt của gói).
+- `app.css`: điện thoại ẩn `.side` + nút ☰ tiêu đề; `.qrnav` nút tròn nổi; `.sheet/.sgrid/.suser`.
+- Hướng dẫn: `HuongDan.html` sửa mục 1, 2, 3, 4, 7, 8, 9; ảnh chụp lại bằng công cụ mới `CongCu\ChupAnhHuongDan.ps1` (Chrome headless CDP, 390×844 → 600×1298, chụp trên bản thử); ảnh cũ thay thanh tiêu đề + thanh dưới (ghép System.Drawing). PDF: công cụ mới `CongCu\InPdfHuongDan.ps1` (CDP printToPDF A4, có nền) → 14 trang.
+- `TINH_NANG.md`: mục 3 (thanh dưới, Menu mới) + "Quy tắc / ý nghĩa trên màn hình" (nội dung các ghi chú đã bỏ).
+- **Kiểm tra**: MES_THU + web 8099: `__runAudit` mọi trang 5 cỡ: 0 lỗi, không lỗi JS; Menu mở / chọn ô / tự đóng (ô ≥ 76 px); Quản trị + Tổ trưởng. Chấm số trên ảnh hướng dẫn kiểm bằng ảnh ghép. Chưa thử điện thoại thật.
+- **Quay lại**: chép `Web` trong `Backup\` của lần cài.
+
 ## 2026-11-21 (b) – Shot khuôn "chờ nhập số shot" bấm ra danh sách + Tổng quan bấm máy → Hoạt động máy (gói `2026-11-21b_shot_cho_nhap_may_tong_quan`)
 **Lý do**: anh Sơn: (1) bấm mục khuôn "đang chờ" nhập số shot không ra danh sách khuôn; (2) Tổng quan bấm máy phải ra màn chi tiết máy như quét QR tem máy, có sẵn thay khuôn / nhập shot / lý do dừng… cho máy đó.
 **Nguyên nhân (1)**: ô "Số đếm khuôn chờ xác nhận" ở Tổng quan chỉ đặt `#moldshot` → mở tab Nhập liệu (không có bảng, không lọc). Ngoài ra số đọc "Thiếu số" (lắp/tháo không nhập số) chỉ hết khi trưởng ca bấm Xác nhận – nhập số đọc kiểm tra sau đó vẫn không đóng (server: khuôn 180 thiếu số 20/11 09:14, đã nhập số 21/11 09:18 vẫn chờ).
