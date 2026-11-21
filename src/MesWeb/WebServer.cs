@@ -24,7 +24,8 @@ namespace MesWeb
         public Dictionary<string, object> Body = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, string> Route = new Dictionary<string, string>();
         public string Client;
-        public string SetCookie;
+        /// <summary>Các dòng Set-Cookie trả về (phiên mes_sid, ghi nhớ đăng nhập mes_rem).</summary>
+        public readonly List<string> SetCookies = new List<string>();
 
         Dictionary<string, string> _query;
 
@@ -198,6 +199,18 @@ namespace MesWeb
 
                 var ck = req.Cookies[Cookie];
                 ctx.Session = Sessions.Get(ck == null ? null : ck.Value);
+                if (ctx.Session == null && !path.Equals("/api/login", StringComparison.OrdinalIgnoreCase)
+                    && !path.Equals("/api/logout", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Ghi nhớ đăng nhập (21/11/2026): phiên mất (khởi động lại dịch vụ / quá giờ) → tự tạo phiên mới từ cookie mes_rem
+                    var rk = req.Cookies[RememberCookieName];
+                    if (rk != null && rk.Value != "")
+                    {
+                        ctx.Session = RememberTokens.Restore(rk.Value, ctx.Client);
+                        if (ctx.Session != null) { ctx.SetCookies.Add(SessionCookie(ctx.Session.Token)); ctx.SetCookies.Add(RememberCookie(rk.Value)); }
+                        else ctx.SetCookies.Add(ClearRememberCookie());
+                    }
+                }
                 if (route.MinRole.HasValue)
                 {
                     if (ctx.Session == null) throw new ApiException(401, "Chưa đăng nhập hoặc phiên đã hết hạn.");
@@ -250,6 +263,7 @@ namespace MesWeb
                 res.StatusCode = 200;
                 res.ContentType = raw.ContentType;
                 res.Headers["Cache-Control"] = "private, max-age=86400";
+                foreach (var sc in ctx.SetCookies) res.Headers.Add("Set-Cookie", sc);
                 res.ContentLength64 = raw.Data.Length;
                 res.OutputStream.Write(raw.Data, 0, raw.Data.Length);
                 return;
@@ -258,7 +272,7 @@ namespace MesWeb
             res.StatusCode = status;
             res.ContentType = "application/json; charset=utf-8";
             res.Headers["Cache-Control"] = "no-store";
-            if (ctx.SetCookie != null) res.Headers.Add("Set-Cookie", ctx.SetCookie);
+            foreach (var sc in ctx.SetCookies) res.Headers.Add("Set-Cookie", sc);
             res.ContentLength64 = bytes.Length;
             res.OutputStream.Write(bytes, 0, bytes.Length);
         }
@@ -272,6 +286,25 @@ namespace MesWeb
         public static string ClearCookie()
         {
             return Cookie + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0";
+        }
+
+        const string RememberCookieName = "mes_rem";
+
+        /// <summary>Cookie ghi nhớ đăng nhập: HttpOnly (JavaScript không đọc được), sống RememberTokens.Days ngày, gia hạn mỗi lần tự đăng nhập.</summary>
+        public static string RememberCookie(string token)
+        {
+            return RememberCookieName + "=" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + (RememberTokens.Days * 24 * 3600);
+        }
+
+        public static string ClearRememberCookie()
+        {
+            return RememberCookieName + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0";
+        }
+
+        public static string RememberOf(Ctx c)
+        {
+            var ck = c.Http.Request.Cookies[RememberCookieName];
+            return ck == null || ck.Value == "" ? null : ck.Value;
         }
 
         public static string TokenOf(Ctx c)

@@ -50,6 +50,7 @@ Cập nhật 19/11/2026. Xưởng đúc nhựa KB Tech.
 
 ## 3. Trên điện thoại
 
+- **Ghi nhớ đăng nhập** (tích sẵn ở màn đăng nhập): mở app là vào thẳng, kể cả sau khi cài gói cập nhật; giữ 30 ngày kể từ lần dùng gần nhất. Không lưu mật khẩu trên máy (chỉ mã ghi nhớ trong cookie HttpOnly, DB lưu SHA-256 – bảng `LoginToken`). Đăng xuất / đổi mật khẩu / quản trị khóa hoặc đặt lại mật khẩu → phải đăng nhập lại. Máy dùng chung thì bỏ tích. Chrome / Safari cũng đề nghị lưu và tự điền mật khẩu.
 - **Cài như app**: Menu → *Cài app lên điện thoại*. Mở HTTPS `:8443` (cài chứng chỉ theo hướng dẫn) để chạy toàn màn hình và dùng camera có khung quét.
 - **Thông báo đẩy**: Menu → *🔔 Thông báo trên máy này* → Bật → Gửi thử. Android: Chrome; iPhone: iOS ≥ 16.4 và phải *Thêm vào MH chính*. Tin đến cả khi không mở app.
 - **Thanh dưới:** Tổng quan · Lý do dừng · Thay khuôn · **▣ Quét QR** · Menu.

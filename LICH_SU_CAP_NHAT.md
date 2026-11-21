@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-21 (a) – Ghi nhớ đăng nhập: mở app không phải đăng nhập lại (gói `2026-11-21a_ghi_nho_dang_nhap`)
+**Lý do**: anh Sơn: "lưu mật khẩu khi đăng nhập để không phải đăng nhập lại mỗi lần mở app". Nguyên nhân cũ: phiên chỉ nằm trong bộ nhớ MesWeb (cài gói / khởi động lại = đăng xuất hết) + quá 12 giờ không dùng là hết phiên; ô mật khẩu `autocomplete=new-password` nên trình duyệt không đề nghị lưu. Anh chốt: ghi nhớ + cho lưu mật khẩu, 30 ngày, ô tích sẵn.
+- `Database\25_GhiNhoDangNhap.sql` (mới, thêm vào `THU_TU_CAI_DAT.txt`): bảng `dbo.LoginToken` (TokenHash SHA-256, UserId, Client, UserAgent, LastUsed, ExpiresAt) + quyền mes_app. Không lưu mật khẩu.
+- `Auth.cs`: `RememberTokens` (Create / Restore / Remove / RemoveUser; bảng chưa có thì bỏ qua, ghi log). `WebServer.cs`: cookie `mes_rem` (HttpOnly, SameSite=Strict, 30 ngày); không có phiên mà có `mes_rem` → `Restore` tạo phiên mới, gia hạn mã; mã sai/hết hạn → xóa cookie. `Ctx.SetCookie` → `SetCookies` (nhiều cookie, cả kết quả ảnh).
+- `Api.cs`: Login nhận `remember`; Logout xóa mã của máy đó; tự đổi mật khẩu xóa mã các máy khác; quản trị khóa / đặt lại mật khẩu xóa mọi mã của người đó.
+- `app.js` / `app.css`: ô "Ghi nhớ đăng nhập" (tích sẵn, nhớ lựa chọn + tên đăng nhập lần trước trong localStorage); `dialog` có `opts.form` (khung `<form>`), trường `autocomplete`, `check` (ô tích đứng trước chữ). Màn đăng nhập và Đổi mật khẩu dùng `username` / `current-password` / `new-password`.
+- **Kiểm tra**: MES_THU (bản sao lưu 21/11 02:00) + web 8099: 16/16 bài thử API (ghi nhớ, mất phiên tự vào, không tích, mã giả, khóa tài khoản, đăng xuất, đổi mật khẩu, sai mật khẩu); khởi động lại web thử thật → mở lại vẫn vào thẳng; `__audit` màn đăng nhập + Đổi mật khẩu 5 cỡ: 0 lỗi. Đã xóa MES_THU + web thử. Chưa thử trên điện thoại thật.
+- **Quay lại**: chép `Web` trong `Backup\` của lần cài (bảng `LoginToken` để nguyên không ảnh hưởng).
+
 ## 2026-11-20 (a) – Hướng dẫn sử dụng bằng hình cho kỹ thuật viên, có trong app (gói `2026-11-20a_huong_dan_trong_app`)
 **Lý do**: anh Sơn cần file hướng dẫn bằng hình cho kỹ thuật viên từ lần đầu đăng nhập → cài app → nhập liệu hằng ngày, và đưa vào app.
 - `HuongDan\HUONG_DAN_KY_THUAT_VIEN.html` (1 file, ảnh nhúng – gửi Zalo / in): 10 phần, 17 ảnh màn hình điện thoại có chấm đỏ đánh số. Nguồn `HuongDan\KyThuatVien\HuongDan.html` + `anh\*.jpg`; `TaoFileGuiDi.ps1` tạo file gửi đi + chép `huongdan.html` vào `src\MesWeb\wwwroot` và `Web\wwwroot`. Ảnh chụp trên MES_THU + gói r bằng Chrome headless (CDP từ PowerShell), 390×844.

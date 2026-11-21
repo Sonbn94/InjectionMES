@@ -29,3 +29,4 @@
 22_NapMaTaiSan.sql          moi
 23_DuLieuOcr.sql            *
 24_ThongBao.sql             *
+25_GhiNhoDangNhap.sql       *

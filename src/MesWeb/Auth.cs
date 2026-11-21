@@ -64,6 +64,90 @@ namespace MesWeb
         }
     }
 
+    /// <summary>
+    /// "Ghi nhớ đăng nhập" (21/11/2026): mã ngẫu nhiên 32 byte trong cookie HttpOnly mes_rem của thiết bị, bảng dbo.LoginToken
+    /// chỉ giữ SHA-256 của mã (SQL 25). Phiên trong bộ nhớ mất (khởi động lại dịch vụ, quá 12 giờ không dùng) thì dùng mã này
+    /// tạo phiên mới – người dùng không phải nhập lại mật khẩu. Hết hạn sau Days ngày không dùng.
+    /// Chưa chạy SQL 25 (bảng chưa có) thì mọi hàm lặng lẽ bỏ qua: đăng nhập vẫn như cũ, chỉ không ghi nhớ.
+    /// </summary>
+    internal static class RememberTokens
+    {
+        public const int Days = 30;
+        static DateTime _lastErrLog = DateTime.MinValue;
+
+        static byte[] HashOf(string token)
+        {
+            using (var sha = SHA256.Create()) return sha.ComputeHash(System.Text.Encoding.ASCII.GetBytes(token));
+        }
+
+        static void LogErr(string what, Exception ex)
+        {
+            if (DateTime.Now - _lastErrLog < TimeSpan.FromMinutes(10)) return;
+            _lastErrLog = DateTime.Now;
+            Program.Log("Ghi nhớ đăng nhập: lỗi " + what + " – " + ex.Message + " (đã chạy Database\\25_GhiNhoDangNhap.sql chưa?)");
+        }
+
+        /// <summary>Tạo mã ghi nhớ cho thiết bị; null nếu không tạo được.</summary>
+        public static string Create(int userId, string client, string userAgent)
+        {
+            var b = new byte[32];
+            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(b);
+            string token = BitConverter.ToString(b).Replace("-", "");
+            try
+            {
+                Sql.Exec("DELETE dbo.LoginToken WHERE ExpiresAt < SYSDATETIME();" +
+                         "INSERT dbo.LoginToken (TokenHash, UserId, Client, UserAgent, ExpiresAt) VALUES (@h, @u, @c, @a, DATEADD(day, @d, SYSDATETIME()))",
+                         "@h", HashOf(token), "@u", userId, "@c", Cut(client, 100), "@a", Cut(userAgent, 300), "@d", Days);
+                return token;
+            }
+            catch (Exception ex) { LogErr("tạo mã", ex); return null; }
+        }
+
+        /// <summary>Mã còn hạn + tài khoản còn hoạt động → phiên mới (gia hạn mã thêm Days ngày); ngược lại null (mã sai/hết hạn bị xóa).</summary>
+        public static Session Restore(string token, string client)
+        {
+            if (string.IsNullOrEmpty(token) || token.Length != 64) return null;
+            try
+            {
+                var h = HashOf(token);
+                var t = Sql.Query("SELECT u.UserId, u.UserName, u.FullName, u.Role, u.MustChangePassword FROM dbo.LoginToken k " +
+                                  "JOIN dbo.AppUser u ON u.UserId = k.UserId WHERE k.TokenHash = @h AND k.ExpiresAt > SYSDATETIME() AND u.Active = 1", "@h", h);
+                if (t.Rows.Count != 1) { Remove(token); return null; }
+                var r = t.Rows[0];
+                Role role;
+                if (!Enum.TryParse(Convert.ToString(r["Role"]), true, out role)) return null;
+                var s = Sessions.Create(Convert.ToInt32(r["UserId"]), Convert.ToString(r["UserName"]), Convert.ToString(r["FullName"]), role, client);
+                s.MustChange = Convert.ToBoolean(r["MustChangePassword"]);
+                Sql.Exec("UPDATE dbo.LoginToken SET LastUsed = SYSDATETIME(), Client = @c, ExpiresAt = DATEADD(day, @d, SYSDATETIME()) WHERE TokenHash = @h",
+                         "@c", Cut(client, 100), "@d", Days, "@h", h);
+                Sql.Exec("UPDATE dbo.AppUser SET LastLogin = SYSDATETIME() WHERE UserId = @id", "@id", s.UserId);
+                Sql.Audit(s.UserName, client, "Đăng nhập", "tự động (ghi nhớ đăng nhập)");
+                return s;
+            }
+            catch (Exception ex) { LogErr("tự đăng nhập", ex); return null; }
+        }
+
+        public static void Remove(string token)
+        {
+            if (string.IsNullOrEmpty(token)) return;
+            try { Sql.Exec("DELETE dbo.LoginToken WHERE TokenHash = @h", "@h", HashOf(token)); }
+            catch (Exception ex) { LogErr("xóa mã", ex); }
+        }
+
+        /// <summary>Xóa mọi mã ghi nhớ của tài khoản, trừ mã keepToken (thiết bị đang dùng – khi tự đổi mật khẩu).</summary>
+        public static void RemoveUser(int userId, string keepToken = null)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(keepToken)) Sql.Exec("DELETE dbo.LoginToken WHERE UserId = @u", "@u", userId);
+                else Sql.Exec("DELETE dbo.LoginToken WHERE UserId = @u AND TokenHash <> @k", "@u", userId, "@k", HashOf(keepToken));
+            }
+            catch (Exception ex) { LogErr("xóa mã của tài khoản", ex); }
+        }
+
+        static object Cut(string s, int n) { return s == null ? (object)DBNull.Value : (s.Length > n ? s.Substring(0, n) : s); }
+    }
+
     /// <summary>Chống dò mật khẩu: sai 5 lần liên tiếp (theo tên đăng nhập + địa chỉ máy) thì khóa 5 phút.</summary>
     internal static class LoginThrottle
     {

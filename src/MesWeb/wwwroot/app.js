@@ -253,9 +253,11 @@ function dialog(title, fields, onOk, opts) {
     else if (f.type === 'json') inp = h('textarea', { spellcheck: 'false', value: f.value || '' });
     else if (NUMK[f.type]) inp = numInput(f.type, { value: f.value, disabled: f.readonly, placeholder: f.placeholder });
     else inp = h('input', { type: f.type || 'text', value: f.value === null || f.value === undefined ? '' : f.value,
-      disabled: f.readonly, autocomplete: f.type === 'password' ? 'new-password' : 'off', placeholder: f.placeholder });
+      disabled: f.readonly, name: f.autocomplete ? f.name : null, id: f.autocomplete ? 'f_' + f.name : null,
+      autocomplete: f.autocomplete || (f.type === 'password' ? 'new-password' : 'off'), placeholder: f.placeholder });
     inputs[f.name] = inp;
     if (f.type === 'json') { body.appendChild(h('div', { class: 'note', text: f.label })); body.appendChild(h('div', { class: 'row' }, inp)); }
+    else if (f.type === 'bool' && f.check) body.appendChild(h('label', { class: 'row checkrow' }, [inp, h('span', { text: f.label })]));   // ô tích đứng trước chữ, bấm chữ cũng tích
     else body.appendChild(h('div', { class: 'row' }, [h('label', { text: f.label }), inp]));
     if (f.note) body.appendChild(h('div', { class: 'note', text: f.note }));
   });
@@ -269,7 +271,9 @@ function dialog(title, fields, onOk, opts) {
     Promise.resolve().then(function () { return onOk(v); }).then(function (keep) { if (!keep) close(); }, function (e) { err.textContent = e.message; })
       .then(function () { ok.disabled = false; });
   }
-  var dlg = h('div', { class: 'dialog' + (opts.wide ? ' wide' : '') }, [h('h3', { text: title }), body, err,
+  // opts.form: khung là <form> để Chrome / Safari nhận ra ô đăng nhập và đề nghị lưu, tự điền mật khẩu (21/11/2026)
+  var dlg = h(opts.form ? 'form' : 'div', { class: 'dialog' + (opts.wide ? ' wide' : ''), method: opts.form ? 'post' : null, action: opts.form ? '#' : null,
+    onsubmit: opts.form ? function (e) { e.preventDefault(); } : null }, [h('h3', { text: title }), body, err,
     h('div', { class: 'foot' }, [opts.noCancel ? null : btn('Hủy', cancel), ok])]);
   dlg.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); submit(); }
@@ -485,9 +489,19 @@ onUnauthorized = function () { if (state.user) { state.user = null; stopPage(); 
 
 function loginForm() {
   clear(app);
-  dialog('InjectionMES', [{ name: 'userName', label: 'Tên đăng nhập' }, { name: 'password', label: 'Mật khẩu', type: 'password' }], function (v) {
-    return api('POST', '/api/login', v).then(function (r) { state.user = r.user; clear(app); if (r.user.mustChange) forcePassword(); else shell(); });
-  }, { okText: 'Đăng nhập', noCancel: true, inline: true, parent: app });
+  // Ghi nhớ đăng nhập (21/11/2026): máy chủ cấp mã ghi nhớ 30 ngày (cookie HttpOnly, không lưu mật khẩu) → mở app là vào thẳng,
+  // kể cả sau khi cài gói cập nhật. Máy dùng chung thì bỏ tích. Lựa chọn lần trước nhớ trong localStorage.
+  var rem = lsGet('mes.remember') !== '0';
+  dialog('InjectionMES', [{ name: 'userName', label: 'Tên đăng nhập', autocomplete: 'username', value: lsGet('mes.lastUser') || '' },
+    { name: 'password', label: 'Mật khẩu', type: 'password', autocomplete: 'current-password' },
+    { name: 'remember', label: 'Ghi nhớ đăng nhập', type: 'bool', check: true, value: rem, note: 'Giữ đăng nhập 30 ngày trên máy này. Máy dùng chung thì bỏ tích.' }], function (v) {
+    return api('POST', '/api/login', v).then(function (r) {
+      lsSet('mes.remember', v.remember ? '1' : '0'); lsSet('mes.lastUser', v.remember ? v.userName : '');
+      state.user = r.user; clear(app); if (r.user.mustChange) forcePassword(); else shell();
+    });
+  }, { okText: 'Đăng nhập', noCancel: true, inline: true, parent: app, form: true });
+  var pw = app.querySelector('#f_password'), un = app.querySelector('#f_userName');
+  if (pw && un && un.value) pw.focus();
   var dlg = app.querySelector('.loginwrap .dialog');                  // người mới: xem hướng dẫn trước khi đăng nhập (20/11/2026)
   if (dlg) dlg.appendChild(h('a', { href: GUIDE_URL, style: 'display:block;text-align:center;margin-top:14px;color:var(--accent,#2563eb)',
     text: '📖 Hướng dẫn sử dụng (đăng nhập lần đầu, cài app)', onclick: function (e) { e.preventDefault(); guideOverlay(); } }));
@@ -537,11 +551,12 @@ function setupForm() {
        note: 'Hệ thống chưa có người dùng. Tạo tài khoản Quản trị để bắt đầu (mật khẩu tối thiểu 8 ký tự, có chữ và số).' });
 }
 function passwordDialog(forced, done) {
-  dialog('Đổi mật khẩu', [{ name: 'oldPassword', label: 'Mật khẩu hiện tại', type: 'password' },
-    { name: 'newPassword', label: 'Mật khẩu mới', type: 'password' }, { name: 'again', label: 'Nhập lại', type: 'password' }], function (v) {
+  dialog('Đổi mật khẩu', [{ name: 'oldPassword', label: 'Mật khẩu hiện tại', type: 'password', autocomplete: 'current-password' },
+    { name: 'newPassword', label: 'Mật khẩu mới', type: 'password', autocomplete: 'new-password' },
+    { name: 'again', label: 'Nhập lại', type: 'password', autocomplete: 'new-password' }], function (v) {
     if (v.newPassword !== v.again) throw new Error('Hai lần nhập mật khẩu mới không giống nhau.');
     return api('POST', '/api/password', v).then(function () { toast('Đã đổi mật khẩu.'); if (done) done(); });
-  }, { okText: 'Đổi mật khẩu', noCancel: forced, inline: forced, parent: forced ? app : null,
+  }, { okText: 'Đổi mật khẩu', noCancel: forced, inline: forced, parent: forced ? app : null, form: true,
        note: forced ? 'Mật khẩu của bạn do quản trị đặt. Hãy đổi mật khẩu mới trước khi sử dụng.' : 'Tối thiểu 8 ký tự, có cả chữ và số.' });
 }
 function forcePassword() { clear(app); passwordDialog(true, function () { state.user.mustChange = false; clear(app); shell(); }); }

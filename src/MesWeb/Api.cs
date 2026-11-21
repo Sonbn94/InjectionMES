@@ -131,14 +131,20 @@ namespace MesWeb
             s.MustChange = Convert.ToBoolean(r["MustChangePassword"]);
             Sql.Exec("UPDATE dbo.AppUser SET LastLogin = SYSDATETIME() WHERE UserId = @id", "@id", s.UserId);
             Sql.Audit(s.UserName, c.Client, "Đăng nhập");
-            c.SetCookie = WebServer.SessionCookie(s.Token);
+            c.SetCookies.Add(WebServer.SessionCookie(s.Token));
+            // Ghi nhớ đăng nhập (21/11/2026): mã cũ của thiết bị (nếu có) bỏ đi, tích ô thì cấp mã mới
+            RememberTokens.Remove(WebServer.RememberOf(c));
+            string rem = c.S("remember", "false") == "true" ? RememberTokens.Create(s.UserId, c.Client, c.Http.Request.UserAgent) : null;
+            c.SetCookies.Add(rem != null ? WebServer.RememberCookie(rem) : WebServer.ClearRememberCookie());
             return Json.Obj("user", SessionInfo(s));
         }
 
         static object Logout(Ctx c)
         {
             if (c.Session != null) { c.Audit("Đăng xuất"); Sessions.Remove(c.Session.Token); }
-            c.SetCookie = WebServer.ClearCookie();
+            RememberTokens.Remove(WebServer.RememberOf(c));          // đăng xuất = thiết bị này thôi ghi nhớ
+            c.SetCookies.Add(WebServer.ClearCookie());
+            c.SetCookies.Add(WebServer.ClearRememberCookie());
             return null;
         }
 
@@ -153,6 +159,7 @@ namespace MesWeb
             if (err != null) throw new ApiException(400, err);
             Passwords.Set(c.Session.UserId, pw, false);
             c.Session.MustChange = false;
+            RememberTokens.RemoveUser(c.Session.UserId, WebServer.RememberOf(c));   // thiết bị khác đã ghi nhớ phải đăng nhập lại bằng mật khẩu mới
             c.Audit("Đổi mật khẩu");
             return null;
         }
@@ -984,7 +991,7 @@ namespace MesWeb
             int n = Sql.Exec("UPDATE dbo.AppUser SET FullName = @f, Role = @r, Active = @a WHERE UserId = @id", "@f", full, "@r", role.ToString(), "@a", active, "@id", id);
             if (n == 0) throw new ApiException(404, "Không tìm thấy người dùng.");
             if (pass != "") Passwords.Set(id, pass, true);
-            if (id != c.Session.UserId && (!active || pass != "")) Sessions.RemoveUser(id);       // buộc đăng nhập lại
+            if (id != c.Session.UserId && (!active || pass != "")) { Sessions.RemoveUser(id); RememberTokens.RemoveUser(id); }   // buộc đăng nhập lại (cả máy đã ghi nhớ)
             c.Audit("Sửa người dùng", "#" + id + " → " + role + (active ? "" : ", khóa") + (pass != "" ? ", đặt lại mật khẩu" : ""));
             return null;
         }
