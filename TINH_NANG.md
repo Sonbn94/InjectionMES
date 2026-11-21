@@ -1,6 +1,6 @@
 # InjectionMES – Tổng hợp tính năng
 
-Cập nhật 19/11/2026. Xưởng đúc nhựa KB Tech.
+Cập nhật 21/11/2026. Xưởng đúc nhựa KB Tech.
 - Cài máy chủ mới: [HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md).
 - Chi tiết từng lần sửa: [LICH_SU_CAP_NHAT.md](LICH_SU_CAP_NHAT.md).
 - Hướng dẫn bằng hình cho kỹ thuật viên (đăng nhập → cài app → nhập liệu hằng ngày): [HuongDan/HUONG_DAN_KY_THUAT_VIEN.html](HuongDan/HUONG_DAN_KY_THUAT_VIEN.html).
@@ -35,6 +35,7 @@ Cập nhật 19/11/2026. Xưởng đúc nhựa KB Tech.
 | **Lý do dừng** | **Lần dừng đã gộp** (dừng / lỗi liền nhau, chạy lại dưới 2 phút không tách); chỉ lần từ **5 phút** cần lý do, dừng ngắn chỉ thống kê; **gợi ý lý do** (thay khuôn, không có kế hoạch); đánh dấu nhiều lần rồi gán lý do + ghi chú; **số đỏ** cạnh menu = lần dừng 24 giờ qua chưa có lý do; ô *Từng sự kiện* = bảng chi tiết cũ; Quản trị chỉnh ngưỡng (⚙). Chi tiết: [PHUONG_AN_LY_DO_DUNG.md](PHUONG_AN_LY_DO_DUNG.md) |
 | **Thay khuôn** | Lắp / tháo khuôn: quét **QR máy**, rồi camera tự mở quét **QR khuôn**. Chặn lắp một khuôn trên 2 máy. **Số đếm shot khuôn + ảnh bộ đếm**: bắt buộc với khuôn tháo ra, nên có với khuôn lắp vào. Web tính số dự kiến và hỏi lý do khi lệch. Giờ ghi lấy lúc bấm Ghi |
 | **Shot khuôn** | Ghi *Đọc kiểm tra* / *Bảo dưỡng* (số + ảnh + xác nhận QR); bảng mọi khuôn: số đọc gần nhất, ước tính hiện tại, **shot từ lần bảo dưỡng / chu kỳ** (mặc định 50 000), cảnh báo sắp đến hạn / quá hạn; trưởng ca **xác nhận số lệch**; **danh sách khuôn chờ nhập số shot** (lắp / tháo thiếu số – bấm khuôn để nhập, nhập xong tự hết chờ); lịch sử đọc, ảnh, các lần lắp |
+| **Báo cáo shot khách hàng** (21/11/2026, Tổ trưởng trở lên) | MES điền số đọc bộ đếm vào **chính file Excel của khách** (giữ bố cục, công thức, logo, ảnh): **Samkwang** – thêm sheet *SHOT MM (DD)* mỗi ngày, Shot hôm qua = Shot hiện tại cũ, ảnh cắt số bộ đếm ở cột NOTE, bảo dưỡng → Shot PM + PM Date; **Seowon** – ô *Shot ngày* của ngày trong sheet tháng (= số đọc − cộng dồn hôm trước), sang tháng tự thêm sheet; **UIL** – cột *Counter* của ngày cho dòng Location = KB. Chọn khách + ngày → *Tạo báo cáo* → *Tải về*; **tự tạo mỗi ngày** sau giờ chốt; danh sách **Lưu ý** (khuôn chưa có trong MES, số không khớp → nhập *Phần cộng trước*). Quản trị: *Nạp file khách* (file gốc), *Cài đặt* (giờ chốt, tự tạo). Khớp khuôn theo **Asset No = mã tài sản** |
 | **Sản phẩm lỗi** | Nhập số lỗi theo máy / ca / loại lỗi: tự chọn ca + ngày ca theo giờ, nhớ máy, Enter = Lưu (đang tắt ở Phân quyền & tính năng) |
 
 ### QUẢN TRỊ
@@ -54,6 +55,7 @@ Cập nhật 19/11/2026. Xưởng đúc nhựa KB Tech.
 - *Lý do dừng – ngưỡng (⚙)*: lần dừng ngắn hơn ngưỡng không cần lý do (vẫn thống kê); hai lần dừng cách nhau đoạn chạy ngắn hơn số giây cài đặt được gộp làm một. Mặc định 5 phút / 120 giây.
 - *Thay khuôn*: Shot item đếm lại khi lắp khuôn khác Model/Item hoặc khi tháo khuôn; 1 khuôn không thể lắp trên 2 máy cùng lúc; OEE hôm qua và hôm nay tự tính lại trong 5 phút.
 - *Shot khuôn*: số dự kiến = lần đọc trước + shot máy đếm từ đó; *Ghi bảo dưỡng* → shot tính bảo dưỡng bắt đầu lại từ 0.
+- *Báo cáo shot khách hàng*: số của ngày D = lần đọc bộ đếm mới nhất trong khoảng (giờ chốt ngày D−1, giờ chốt ngày D] (mặc định 08:00); khuôn không được đọc trong khoảng đó giữ số hôm trước. Shot hiện tại = **phần cộng trước bộ đếm** + số trên bộ đếm (`Mold.ShotOffset`): lần đầu MES tự tìm từ ô Shot hiện tại trong file khách (VD *=49880+204297+148970* → phần cộng trước 198 850), số đọc *Bộ đếm đã thay / về 0* thì cộng dồn tiếp. File gốc để tạo ngày D = file mới nhất (MES đã tạo hoặc Quản trị nạp) có ngày ≤ D – sửa tay file đã tải thì phải *Nạp file khách* lại. File mở ra Excel tự tính lại công thức.
 - *Danh mục*: tích ô đầu dòng (ô trên cùng = chọn tất cả) rồi Sửa / Sao chép / Xóa; bấm vào dòng = sửa dòng đó. Máy: bật *Bật thu thập* sau khi nhập đúng IP và ConfigJson. Khuôn: chu kỳ chuẩn và số cavity dùng tính OEE. Ca qua đêm: giờ kết thúc nhỏ hơn giờ bắt đầu. *Nhập nhiều dòng*: file Excel / CSV theo file mẫu hoặc dán từ Excel; chỉ THÊM MỚI – dòng trùng mã bị BỎ QUA (sửa dòng đã có: bấm Sửa). *Tem QR*: tem máy = QR + mã máy; tem khuôn = QR (mã tài sản) + mã tài sản + Model / Item #số, khuôn chưa có mã tài sản thì không có tem; nên in giấy decal / ép plastic.
 - *Người dùng – vai trò*: Chỉ xem: xem & tra cứu · Tổ trưởng: + lý do dừng, thay khuôn, nhập lỗi · Kỹ thuật: + danh mục · Quản trị: + người dùng, nhật ký, phân quyền. Quyền chi tiết ở *Phân quyền & tính năng*.
 - *Phân quyền & tính năng*: bỏ "Bật" = ẩn chức năng với mọi người (kể cả Quản trị) và máy chủ chặn luôn API của nó; Quản trị luôn xem / sửa được mọi chức năng đang bật; Người dùng, Nhật ký thao tác, Phân quyền: chỉ Quản trị.
@@ -102,6 +104,7 @@ Mọi ô tìm kiếm tìm theo **toàn bộ thông tin** của mục:
 | Shot + thông số từng shot, mẫu mỗi phút | DB `MES` | 2 năm |
 | Thay đổi cài đặt, trạng thái, cảnh báo, OEE, thay khuôn, điều kiện đúc, nhật ký | DB `MES` | Lâu dài |
 | Ảnh bộ đếm khuôn | `E:\MES_AnhBoDem` | 3 năm (ảnh cắt vùng số `_so.jpg` giữ mãi) |
+| Báo cáo shot khách hàng | `E:\MES_BaoCaoShot\<Khách>\yyyy-MM-dd\` (MES tạo), `…\Goc\` (file khách nạp lên) | 90 ngày (luôn giữ bản mới nhất); file nạp lên giữ mãi |
 | Sao lưu DB | `E:\MES_Backup\MES_*.bak` | 30 ngày |
 | Dữ liệu huấn luyện đọc số | `CongCu\XUAT_DU_LIEU_OCR.bat` → `E:\MES_DuLieuOCR` | Khi cần |
 

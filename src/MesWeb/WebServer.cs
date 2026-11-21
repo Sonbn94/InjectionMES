@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading;
@@ -93,7 +94,7 @@ namespace MesWeb
     /// </summary>
     internal class WebServer
     {
-        class RouteDef { public string Method; public string[] Parts; public Role? MinRole; public Func<Ctx, object> Handler; }
+        class RouteDef { public string Method; public string[] Parts; public Role? MinRole; public Func<Ctx, object> Handler; public bool RawBody; }
 
         readonly HttpListener _listener = new HttpListener();
         readonly List<RouteDef> _routes = new List<RouteDef>();
@@ -122,6 +123,12 @@ namespace MesWeb
         public void Map(string method, string pattern, Role? minRole, Func<Ctx, object> handler)
         {
             _routes.Add(new RouteDef { Method = method, Parts = pattern.Trim('/').Split('/'), MinRole = minRole, Handler = handler });
+        }
+
+        /// <summary>API nhận thân yêu cầu là file (không phải JSON, không giới hạn 8 MB) – handler tự đọc Http.Request.InputStream và tự giới hạn cỡ.</summary>
+        public void MapRaw(string method, string pattern, Role? minRole, Func<Ctx, object> handler)
+        {
+            _routes.Add(new RouteDef { Method = method, Parts = pattern.Trim('/').Split('/'), MinRole = minRole, Handler = handler, RawBody = true });
         }
 
         public void Start()
@@ -226,7 +233,7 @@ namespace MesWeb
                 if (ctx.Session != null && ctx.Session.MustChange && route.MinRole.HasValue && !path.EndsWith("/password", StringComparison.OrdinalIgnoreCase))
                     throw new ApiException(403, "Phải đổi mật khẩu trước khi sử dụng.");
 
-                if (req.HasEntityBody)
+                if (req.HasEntityBody && !route.RawBody)
                 {
                     if (req.ContentLength64 > MaxBody) throw new ApiException(413, "Dữ liệu gửi lên quá lớn.");
                     string text;
@@ -262,7 +269,14 @@ namespace MesWeb
             {
                 res.StatusCode = 200;
                 res.ContentType = raw.ContentType;
-                res.Headers["Cache-Control"] = "private, max-age=86400";
+                if (raw.FileName != null)
+                {
+                    // tải file về (báo cáo Excel): tên tiếng Việt / có dấu cách theo RFC 5987
+                    res.Headers["Cache-Control"] = "no-store";
+                    string ascii = new string(raw.FileName.Select(ch => ch < 128 && ch != '"' && ch != '\\' ? ch : '_').ToArray());
+                    res.Headers["Content-Disposition"] = "attachment; filename=\"" + ascii + "\"; filename*=UTF-8''" + Uri.EscapeDataString(raw.FileName);
+                }
+                else res.Headers["Cache-Control"] = "private, max-age=86400";
                 foreach (var sc in ctx.SetCookies) res.Headers.Add("Set-Cookie", sc);
                 res.ContentLength64 = raw.Data.Length;
                 res.OutputStream.Write(raw.Data, 0, raw.Data.Length);

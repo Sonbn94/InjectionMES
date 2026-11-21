@@ -572,6 +572,7 @@ var PAGES = [
   { id: 'downtime', group: 'NHẬP LIỆU', title: 'Lý do dừng', short: 'Lý do dừng', icon: '⏸️', level: 1, render: pageDowntime },
   { id: 'molds', title: 'Thay khuôn', short: 'Thay khuôn', icon: '🔄', level: 1, render: pageMolds },
   { id: 'moldshot', title: 'Shot khuôn', short: 'Shot khuôn', icon: '🔢', level: 0, render: pageMoldShot },
+  { id: 'shotreport', title: 'Báo cáo shot khách hàng', short: 'Báo cáo KH', icon: '📤', level: 1, render: pageShotReport },   // 21/11/2026
   { id: 'rejects', title: 'Sản phẩm lỗi', short: 'SP lỗi', icon: '❌', level: 1, render: pageRejects },
   { id: 'catalog', group: 'QUẢN TRỊ', title: 'Danh mục', short: 'Danh mục', icon: '📋', level: 2, render: pageCatalog },
   { id: 'users', title: 'Người dùng', short: 'Người dùng', icon: '👥', level: 3, render: pageUsers },
@@ -583,7 +584,7 @@ var PAGES = [
   { id: 'machine', title: 'Hoạt động máy', level: 0, render: pageMachine, hidden: true }     // mở từ Quét QR / bấm ô máy, không có trên menu
 ];
 /** Phân quyền (18/11/2026): cấu hình từ /api/access (Quản trị sửa ở trang Phân quyền & tính năng); máy chủ cũ không có => theo level như trước. */
-var ADMIN_PAGES = { users: 1, audit: 1, access: 1, notify: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, rejects: 1, catalog: 2 };
+var ADMIN_PAGES = { users: 1, audit: 1, access: 1, notify: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, shotreport: 1, rejects: 1, catalog: 2 };
 function canView(p) {
   var u = state.user; if (ADMIN_PAGES[p.id]) return u.level >= 3;
   var a = state.access && state.access[p.id]; if (!a) return u.level >= p.level;
@@ -3379,6 +3380,90 @@ function pageNotify(page) {
       url: function () { return '/api/notify/subs'; } });
   }
   show('cfg');
+}
+
+/** Báo cáo shot khách hàng (21/11/2026): MES điền số đọc bộ đếm vào chính file Excel của khách (Samkwang / Seowon / UIL). */
+function pageShotReport(page) {
+  var S = null, edit = canEdit('shotreport'), admin = state.user.level >= 3, last = null;
+  var cust = h('select'), day = h('input', { type: 'date', value: dateInput(new Date()) });
+  var res = h('div', { class: 'srres' }), files = h('div', { class: 'srfiles' });
+  var KNAME = { daily: '1 sheet / ngày', monthly: '1 sheet / tháng', yearly: '1 sheet / năm' };
+  function cur() { return S && S.custs.filter(function (c) { return c.id === cust.value; })[0]; }
+  function kb(n) { return n >= 1048576 ? num(n / 1048576, 1) + ' MB' : num(n / 1024, 0) + ' KB'; }
+  function getFile(f) {
+    toast('Đang tải ' + f.name + '…');
+    fetch('/api/shotreport/file?' + qs({ cust: cust.value, date: f.date.slice(0, 10), uploaded: f.uploaded ? 1 : '' }), { credentials: 'same-origin' }).then(function (r) {
+      if (r.ok) return r.blob().then(function (b) { download(b, f.name.replace(/^\d{4}-\d{2}-\d{2}__/, '')); });
+      return r.json().then(function (j) { throw new Error(j.error || 'Lỗi ' + r.status); });
+    }).catch(fail);
+  }
+  function load() {
+    return api('GET', '/api/shotreport/list').then(function (r) {
+      S = r; var v = cust.value;
+      clear(cust); r.custs.forEach(function (c) { cust.appendChild(h('option', { value: c.id, text: c.name })); });
+      if (v) cust.value = v;
+      drawFiles();
+    }, fail);
+  }
+  function drawFiles() {
+    var c = cur(); clear(files); if (!c) return;
+    files.appendChild(h('h3', { style: 'margin:10px 0 4px', text: c.name + ' – ' + KNAME[c.kind] }));
+    files.appendChild(grid(c.files, [
+      { key: 'date', label: 'Ngày', fmt: fmtD },
+      { key: 'uploaded', label: 'Loại', fmt: function (v) { return v ? 'File khách (gốc)' : 'MES tạo'; }, cls: function (v) { return v ? 'warn' : ''; } },
+      { key: 'name', label: 'Tên file', wrap: true, fmt: function (v) { return v.replace(/^\d{4}-\d{2}-\d{2}__/, ''); } },
+      { key: 'size', label: 'Cỡ', num: true, fmt: kb },
+      { key: 'at', label: 'Lúc', fmt: fmtDT },
+      { key: 'x', label: '', sort: false, fmt: function (v, f) { return btn('Tải về', function (e) { e.stopPropagation(); getFile(f); }); } }],
+      { onRow: getFile, sortId: 'shotreport-files', empty: 'Chưa có file.' }));
+  }
+  function drawResult(r) {
+    clear(res); if (!r) return;
+    res.appendChild(h('div', { class: 'bar' }, [
+      h('b', { text: r.file }), h('span', { class: 'hint', text: 'Sheet ' + r.sheet + ' · ' + r.rows + ' khuôn · ' + r.inMes + ' có trong MES · ' + r.updated + ' có số mới' }),
+      btn('Tải về', function () { getFile({ date: r.date, uploaded: false, name: r.file }); }, 'primary')]));
+    if (!r.warnings.length) return;
+    res.appendChild(grid(r.warnings, [
+      { key: 'asset', label: 'Asset No' }, { key: 'item', label: 'Item', wrap: true }, { key: 'mold', label: 'Khuôn MES' },
+      { key: 'msg', label: 'Lưu ý', wrap: true, cls: function (v, w) { return w.needOffset ? 'warn' : ''; } },
+      { key: 'moldId', label: '', sort: false, fmt: function (v, w) { return v && edit ? btn('Phần cộng trước', function (e) { e.stopPropagation(); offset(w); }) : ''; } }],
+      { sortId: 'shotreport-warn', limit: 500 }));
+  }
+  function offset(w) {
+    dialog('Phần cộng trước bộ đếm – ' + (w.mold || w.asset), [{ name: 'offset', label: 'Shot cộng trước (Shot hiện tại = số này + số trên bộ đếm)', type: 'count' }], function (v) {
+      return api('POST', '/api/shotreport/offset', { mold: w.moldId, offset: numVal(v.offset, 'count') }).then(function () { toast('Đã lưu – bấm Tạo báo cáo lại.'); });
+    });
+  }
+  function make() {
+    if (!day.value) return toast('Chọn ngày.', true);
+    var b = this; b.disabled = true; toast('Đang tạo báo cáo ' + cust.options[cust.selectedIndex].text + '…');
+    api('POST', '/api/shotreport/make', { cust: cust.value, date: day.value }).then(function (r) { last = r; drawResult(r); toast('Đã tạo ' + r.file + '.'); return load(); }, fail)
+      .then(function () { b.disabled = false; });
+  }
+  function upload() {
+    var inp = h('input', { type: 'file', accept: '.xlsx', style: 'display:none', onchange: function () {
+      var f = inp.files[0]; inp.remove(); if (!f) return;
+      if (!/\.xlsx$/i.test(f.name)) return toast('Chỉ nhận file .xlsx.', true);
+      toast('Đang nạp ' + f.name + ' (' + kb(f.size) + ')…');
+      fetch('/api/shotreport-admin/base?' + qs({ cust: cust.value, name: f.name, date: day.value }), { method: 'POST', credentials: 'same-origin',
+        headers: { 'X-MES': '1', 'Content-Type': 'application/octet-stream' }, body: f }).then(function (r) {
+        return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Lỗi ' + r.status); return j; });
+      }).then(function (j) { toast('Đã nạp file khách (ngày ' + fmtD(j.date) + ').'); load(); }, fail);
+    } });
+    document.body.appendChild(inp); inp.click();
+  }
+  function settings() {
+    dialog('Cài đặt báo cáo shot khách hàng', [
+      { name: 'cutoff', label: 'Giờ chốt số mỗi ngày', type: 'time', value: S.cutoff },
+      { name: 'auto', label: 'Tự tạo file mỗi ngày sau giờ chốt', type: 'bool', check: true, value: S.auto }], function (v) {
+      return api('POST', '/api/shotreport-admin/settings', { cutoff: v.cutoff, auto: v.auto }).then(function (r) { S = r; toast('Đã lưu cài đặt.'); drawFiles(); });
+    });
+  }
+  cust.addEventListener('change', function () { drawResult(last && last.cust === cust.value ? last : null); drawFiles(); });
+  page.appendChild(h('div', { class: 'bar' }, [].concat(field('Khách hàng', cust), field('Ngày', day),
+    edit ? [btn('Tạo báo cáo', make, 'primary')] : [], admin ? [btn('Nạp file khách', upload), btn('Cài đặt', settings)] : [])));
+  page.appendChild(res); page.appendChild(files);
+  load();
 }
 
 boot();

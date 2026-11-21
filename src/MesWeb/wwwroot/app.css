@@ -418,3 +418,8 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
   .suser button { flex: none; min-width: 44px; height: 44px; border: 1px solid var(--line); background: #fff; border-radius: 10px; font-size: 18px; cursor: pointer; }
   .suser button.out { font-size: 14px; padding: 0 12px; color: var(--alarm); }
 }
+
+/* Báo cáo shot khách hàng (21/11/2026): kết quả + danh sách lưu ý cao tối đa nửa trang, bảng file bên dưới luôn còn chỗ */
+.srres { flex: 0 1 auto; max-height: 55%; display: flex; flex-direction: column; min-height: 0; }
+.srfiles { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 150px; }
+@media (max-width: 760px) { .srres, .srfiles { display: block; max-height: none; min-height: 0; } }

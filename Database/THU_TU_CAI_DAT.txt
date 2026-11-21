@@ -30,3 +30,4 @@
 23_DuLieuOcr.sql            *
 24_ThongBao.sql             *
 25_GhiNhoDangNhap.sql       *
+27_BaoCaoShotKhachHang.sql  *

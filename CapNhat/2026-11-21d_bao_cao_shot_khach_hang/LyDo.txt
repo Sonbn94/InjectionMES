@@ -1,0 +1,27 @@
+2026-11-21 (d) – Báo cáo shot khuôn gửi khách hàng (Samkwang / Seowon / UIL) điền thẳng vào file Excel của khách
+Lý do: anh Sơn 21/11: khách yêu cầu gửi báo cáo shot counter hằng ngày theo mẫu của khách (Data\Mold Counter Form) – giữ nguyên format,
+MES tạo file mỗi ngày. Anh đồng ý phương án A1–A8 (cả 3 khách; điền vào chính file khách; số = lần đọc bộ đếm có ảnh tới giờ chốt 08:00,
+không có số đọc giữ số hôm trước; phần cộng trước bộ đếm tự tính lần đầu từ file khách; nút tải + tự tạo mỗi ngày; chưa gửi email;
+Tổ trưởng trở lên tạo / tải, Quản trị nạp file gốc + cài đặt).
+- Database\27_BaoCaoShotKhachHang.sql: dbo.Mold thêm ShotOffset (phần shot cộng trước bộ đếm), ShotOffsetAt. Chạy lại nhiều lần không sao.
+- Web\MesWeb.exe:
+  ShotReport.cs + Xlsx.cs (mới): mở file .xlsx của khách, sửa đúng các ô cần điền, giữ nguyên mọi phần khác (định dạng, công thức, ảnh, vùng in/lọc).
+    Samkwang: chép sheet hôm trước thành "SHOT MM (DD)", Shot hôm qua = Shot hiện tại cũ, Shot hiện tại mới (giữ kiểu công thức của khách, VD
+    =49880+204905+148970), ảnh cắt số bộ đếm vào cột NOTE, ghi bảo dưỡng → Shot PM + PM Date; tính sẵn J/N/Status/ô đếm PM.
+    Seowon: ô Shot ngày của ngày D trong sheet tháng = số đọc − cộng dồn hôm trước (như khách đang ghi); sang tháng mới tự thêm sheet tháng.
+    UIL: cột Counter của ngày D cho các dòng Location = KB (sheet 88 MB sửa từng dòng, không dựng cả cây XML).
+    Excel tự tính lại công thức khi mở (fullCalcOnLoad, bỏ calcChain).
+  API /api/shotreport/* (chức năng mới "shotreport" trong Phân quyền: Tổ trưởng trở lên), /api/shotreport-admin/* (Quản trị: nạp file gốc tới 200 MB, cài đặt).
+  Tự tạo file mỗi ngày sau giờ chốt + 5 phút (mặc định 08:00) cho khách đã có file gốc; giữ file đã tạo 90 ngày.
+  Thư mục E:\MES_BaoCaoShot\<Khách>\Goc\ (file khách nạp lên) và \yyyy-MM-dd\ (file MES tạo). WebServer: route nhận file thô, tải file có tên.
+- Web\wwwroot\app.js, app.css: trang "Báo cáo shot khách hàng" (Menu, nhóm Nhập liệu): chọn khách + ngày → Tạo báo cáo → Tải về; danh sách Lưu ý
+  (khuôn chưa có trong MES, số không khớp → nút "Phần cộng trước"); bảng file đã tạo / file khách; Quản trị: Nạp file khách, Cài đặt.
+- Web\wwwroot\huongdan.html: thêm mục 10 "Báo cáo shot gửi khách hàng".
+Đã thử trên bản sao DB (MES_THU = bản sao MES 21/11 14:10 + SQL 27 chạy 2 lần; web thử 8099): nạp 3 file mẫu, tạo ngày 21/11 (tự động) và 22/11:
+  Samkwang thêm sheet SHOT 11 (22), J18480 tự nhận phần cộng trước 198 850; thêm số đọc thử (chỉ trong MES_THU): J18481 → =383150+1035, N = 1000,
+  ảnh số bộ đếm ở NOTE; J18487 bảo dưỡng → G = 621000, H = 21/11; J18603 số không khớp → cảnh báo cần phần cộng trước.
+  Seowon ô ngày 22 = 84500-AG6 (472), cộng dồn / Shot PM tính tiếp đúng. UIL dòng J42677 cột Counter 22/11 + công thức Day.
+  Kiểm tra cấu trúc file (XML hợp lệ, quan hệ, content type, sheetId, tên vùng): đạt cả 3. Excel trên server không mở được bằng tự động hóa
+  (kể cả file gốc của khách) → anh Sơn mở file thử bằng Excel để nghiệm thu. Rà giao diện 5 cỡ màn hình: không lỗi.
+Sau khi cài: Quản trị vào Báo cáo shot khách hàng → chọn từng khách → Nạp file khách (file khách gửi gần nhất) → Tạo báo cáo → mở file kiểm tra.
+Ctrl+F5 / tải lại app.

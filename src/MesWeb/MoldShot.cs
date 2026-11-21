@@ -475,5 +475,5 @@ namespace MesWeb
     }
 
     /// <summary>Kết quả API dạng nhị phân (ảnh) thay cho JSON.</summary>
-    internal class RawResult { public byte[] Data; public string ContentType; }
+    internal class RawResult { public byte[] Data; public string ContentType; public string FileName; }
 }

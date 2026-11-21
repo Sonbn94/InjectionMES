@@ -104,7 +104,7 @@
 <body>
 <header class="top"><div class="wrap">
   <h1>Hướng dẫn sử dụng InjectionMES cho kỹ thuật viên</h1>
-  <p>Từ lần đăng nhập đầu tiên → cài app lên điện thoại → nhập liệu hằng ngày (lý do dừng, thay khuôn, shot khuôn, quét QR). Bản 20/11/2026.</p>
+  <p>Từ lần đăng nhập đầu tiên → cài app lên điện thoại → nhập liệu hằng ngày (lý do dừng, thay khuôn, shot khuôn, quét QR). Bản 21/11/2026.</p>
 </div></header>
 
 <main>
@@ -120,6 +120,7 @@
     <li><a href="#p7">Shot khuôn (đọc bộ đếm, bảo dưỡng)</a></li>
     <li><a href="#p8">Quét QR nhanh &amp; Hoạt động máy</a></li>
     <li><a href="#p9">Việc mỗi ca &amp; lỗi thường gặp</a></li>
+    <li><a href="#p10">Báo cáo shot gửi khách hàng</a></li>
   </ol>
 </nav>
 
@@ -455,6 +456,33 @@
     <tr><td>Ghi nhầm (sai máy, sai khuôn, sai lý do)</td><td>Không ghi đè lung tung – báo trưởng ca / Quản trị để sửa.</td></tr>
     <tr><td>Không nhận được thông báo</td><td>Mở app từ biểu tượng MES (https) → Menu → nút 🔔 ở dòng tài khoản → <b>Gửi thử cho tôi</b>. iPhone cần iOS ≥ 16.4 và app đã “Thêm vào MH chính”.</td></tr>
   </table>
+</section>
+
+<!-- ============================================================ 10 -->
+<section class="part" id="p10">
+  <h2><span class="no">10</span> Báo cáo shot gửi khách hàng (Tổ trưởng, Quản trị)</h2>
+  <p class="lead">MES điền số đọc bộ đếm khuôn vào <b>chính file Excel của khách</b> (Samkwang, Seowon, UIL) – giữ nguyên bố cục, công thức, logo. Số lấy từ các lần <b>đọc bộ đếm có ảnh</b> ở mục 6, 7 – kỹ thuật viên nhập đủ thì báo cáo mới đủ.</p>
+  <div class="step two">
+    <figure class="shot"><img src="anh/24_bao_cao_shot_kh.jpg" alt="Báo cáo shot khách hàng">
+      <span class="pin" style="left:4%;top:13.2%">1</span><span class="pin" style="left:4%;top:21.9%">2</span><span class="pin" style="left:4%;top:27.6%">3</span><span class="pin" style="left:4%;top:44.5%">4</span><span class="pin" style="left:4%;top:66.4%">5</span><span class="pin" style="left:36.5%;top:27.6%">6</span></figure>
+    <div class="txt">
+      <ol>
+        <li>Menu → <b>Báo cáo shot khách hàng</b>. <span class="n">1</span>Chọn khách hàng · <span class="n">2</span>chọn ngày.</li>
+        <li><span class="n">3</span><span class="btnlike">Tạo báo cáo</span> → <span class="n">4</span><span class="btnlike">Tải về</span> file đặt tên đúng như khách (VD <i>KB shot Samkwang 22.11.2026.xlsx</i>) để gửi.</li>
+        <li>Mỗi ngày MES cũng <b>tự tạo</b> file sau giờ chốt (mặc định 08:00 + 5 phút); bảng phía dưới liệt kê các file đã tạo – bấm dòng để tải lại.</li>
+        <li>Số của ngày D = lần đọc bộ đếm mới nhất trong khoảng <b>giờ chốt hôm trước → giờ chốt ngày D</b>. Khuôn không được đọc trong khoảng đó giữ số hôm trước.
+          <ul>
+            <li><b>Samkwang</b>: thêm sheet <i>SHOT MM (DD)</i>; Shot hôm qua = Shot hiện tại hôm trước; ảnh cắt số bộ đếm chèn vào cột NOTE; có “Ghi bảo dưỡng” thì cập nhật Shot PM + PM Date.</li>
+            <li><b>Seowon</b>: ô <i>Shot ngày</i> của ngày D = số đọc − cộng dồn hôm trước; sang tháng mới tự thêm sheet tháng.</li>
+            <li><b>UIL</b>: điền cột <i>Counter</i> của ngày D cho các dòng Location = KB.</li>
+          </ul></li>
+        <li><span class="n">5</span>Danh sách <b>Lưu ý</b> sau khi tạo: khuôn trong file chưa có trong MES (cần thêm mã tài sản ở Danh mục), số bộ đếm không khớp. Dòng màu cam: bấm <span class="btnlike w">Phần cộng trước</span> nhập phần shot trước bộ đếm hiện tại (Shot hiện tại = số này + số trên bộ đếm) rồi <b>Tạo báo cáo</b> lại.</li>
+        <li><span class="n">6</span>Chỉ Quản trị: <span class="btnlike w">Nạp file khách</span> – nạp file khách gửi / anh chị đã sửa tay (thêm khuôn, sửa PM) làm file gốc; ngày lấy theo tên file (dd.mm.yyyy). <span class="btnlike w">Cài đặt</span> – giờ chốt, bật / tắt tự tạo.</li>
+      </ol>
+      <div class="tip">Lần đầu với mỗi khuôn, MES tự tìm “phần cộng trước bộ đếm” từ ô Shot hiện tại trong file khách (VD <i>=49880+204297+148970</i> → bộ đếm đang chỉ 204297). Khi tích <b>Bộ đếm đã thay / về 0</b> lúc đọc số, MES tự cộng dồn tiếp.</div>
+      <div class="warn">Sửa tay file đã tải về thì nhớ <b>Nạp file khách</b> lại, nếu không ngày hôm sau MES tạo tiếp từ bản cũ của MES.</div>
+    </div>
+  </div>
 </section>
 </main>
 <footer>InjectionMES – KB Tech · Ảnh chụp từ bản thử với dữ liệu mẫu, số liệu trên ảnh chỉ để minh họa.</footer>
