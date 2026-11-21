@@ -1,55 +1,41 @@
-﻿CẬP NHẬT – 2026-11-21 10:14:40
-Gói: 2026-11-21b_shot_cho_nhap_may_tong_quan
+﻿CẬP NHẬT – 2026-11-21 13:13:18
+Gói: 2026-11-21c_menu_dien_thoai_bo_ghi_chu
 Lý do / nội dung:
-   2026-11-21 (b) – Shot khuôn "chờ nhập số shot" bấm ra danh sách + Tổng quan bấm máy mở Hoạt động máy
-   Lý do: anh Sơn 21/11: (1) bấm mục khuôn đang chờ nhập số shot thì không ra danh sách khuôn; (2) Tổng quan bấm vào máy phải ra màn chi tiết máy
-   giống quét QR tem máy, có sẵn thao tác thay khuôn, nhập shot khuôn, lý do dừng… cho máy đó.
-   Nguyên nhân (1): ô "Số đếm khuôn chờ xác nhận" ở Tổng quan chỉ mở #moldshot → rơi vào tab Nhập liệu, không có danh sách, không lọc.
-   Thêm nữa: lắp khuôn không nhập số (trạng thái "Thiếu số") thì dù sau đó đã nhập số đọc kiểm tra, khuôn vẫn nằm mãi trong mục chờ
-   (trên server: khuôn SM-X526B BRACKET_FRONT MoldId 180 – thiếu số lúc lắp 20/11 09:14, đã nhập số 21/11 09:18 vẫn còn chờ).
+   2026-11-21 (c) – Menu điện thoại gọn (thanh dưới 5 nút + Menu bảng ô trượt từ dưới), bỏ ghi chú giải thích trên giao diện, hướng dẫn mới
+   Lý do: anh Sơn 21/11: thu gọn Menu cho dễ thao tác trên điện thoại (Android / iOS); bỏ các ghi chú không cần thiết trên giao diện – chỉ ghi
+   trong file mô tả tính năng (TINH_NANG.md) và Hướng dẫn sử dụng; từ giờ mỗi lần đổi tính năng / giao diện phải sửa luôn hướng dẫn.
+   Anh chọn: thanh dưới 5 nút, Quét QR ở giữa; Menu = bảng ô trượt từ dưới; bỏ giải thích, giữ số liệu / lỗi / cảnh báo sự cố.
    - Web\wwwroot\app.js, app.css:
-     Tổng quan: tách 2 ô "Khuôn chờ nhập số shot" (thiếu số) và "Số đếm khuôn chờ xác nhận" (lệch); bấm → Shot khuôn tab Danh sách, lọc sẵn đúng các khuôn đó.
-     Shot khuôn: bộ lọc mới "Chờ nhập số shot", "Có số lệch chờ xác nhận", "Chờ nhập + chờ xác nhận"; lọc chờ nhập → bấm khuôn = sang tab Nhập liệu, chọn sẵn khuôn.
-     Tab Nhập liệu có dải vàng "Khuôn chờ nhập số shot (n)" – bấm tên khuôn để chọn và nhập luôn.
-     Tổng quan: bấm ô máy → Hoạt động máy (như quét QR tem máy) thay vì Tra cứu thông số. Hoạt động máy có nút: Thay khuôn, Nhập shot khuôn
-     (chọn sẵn khuôn đang lắp trên máy), Lý do dừng, SP lỗi (nếu bật), Tra cứu thông số – trang đích chọn sẵn máy. #moldshot?machine=, #rejects?machine= mới.
-   - Web\MesWeb.exe: ghi số đọc kiểm tra / bảo dưỡng có số → các lần lắp / tháo "Thiếu số" trước đó của khuôn tự đóng (Confirmed, ghi chú "Tự đóng…").
-   - Database\26_DongThieuSoDaNhap.sql: đóng các dòng "Thiếu số" đã có số đọc sau đó (dữ liệu cũ; server: khuôn 180). Chạy lại nhiều lần không sao.
-   Đã thử trên bản sao DB (MES_THU từ bản sao lưu 21/11 02:00 + 3 số đọc 21/11 chép từ MES, web thử 8099): bấm ô chờ → ra đúng khuôn chờ;
-   bấm khuôn → tab Nhập liệu chọn sẵn; ghi số → khuôn tự ra khỏi danh sách (closedMissing=1); Tổng quan bấm A-02 → Hoạt động máy, Nhập shot khuôn chọn sẵn
-   khuôn đang lắp A-02, Thay khuôn / Lý do dừng chọn sẵn A-02; SQL 26 chạy 2 lần (1 dòng rồi 0 dòng). Rà giao diện 5 cỡ màn hình. Đã xóa MES_THU và web thử.
-   Sau khi cài: Ctrl+F5 / tải lại app.
-1. Chạy 26_DongThieuSoDaNhap.sql ...
-   Changed database context to 'MES'.
-   
-   (1 rows affected)
-   26_DongThieuSoDaNhap: đã đóng 1 số đọc thiếu số.
+     Điện thoại (≤ 760 px): thanh dưới Tổng quan · Lý do dừng · [▣ Quét QR nút tròn nổi giữa] · Shot khuôn · Menu (bỏ nút Thay khuôn, SP lỗi;
+     Thay khuôn vào qua bấm ô máy / QR máy → Hoạt động máy, hoặc Menu). Bỏ nút ☰ trùng trên thanh tiêu đề và ngăn menu bên trái.
+     Menu = bảng ô trượt từ dưới: ô 3 cột có biểu tượng theo nhóm (chỉ chức năng được phép), ô đang mở tô xanh, số đỏ Lý do dừng;
+     dòng cuối: tên + vai trò, 🔔 thông báo trên máy này, 🔑 đổi mật khẩu, Đăng xuất. Đóng: vuốt xuống, bấm vùng tối, Esc, chọn ô.
+     Máy tính / tablet: menu như cũ.
+     Bỏ ~25 dòng giải thích (Tô vàng = …, Tích ô đầu dòng …, ngưỡng lý do dừng, Phân quyền, Thông báo, Ghi nhớ đăng nhập, Số dự kiến = …, tem QR…);
+     nội dung chuyển vào TINH_NANG.md (mục "Quy tắc / ý nghĩa trên màn hình") và hướng dẫn.
+   - Web\wwwroot\huongdan.html: hướng dẫn kỹ thuật viên cập nhật – đăng nhập (Ghi nhớ đăng nhập, lưu mật khẩu), Làm quen màn hình (thanh dưới, Menu mới),
+     Thông báo (nút 🔔 trong Menu), Shot khuôn (khuôn chờ nhập số shot), Hoạt động máy (bấm ô máy ở Tổng quan, nút mới), lỗi thường gặp (đăng nhập lại).
+     Ảnh chụp lại: 02, 06, 07, 10, 11, 19, 20, 21; ảnh 08, 09, 09b, 12, 13b, 15, 17 thay thanh tiêu đề + thanh dưới mới. PDF in lại (14 trang A4).
+   Không đổi MesWeb.exe, không đổi DB.
+   Đã thử trên bản sao DB (MES_THU từ bản sao lưu 21/11 02:00, web thử 8099): rà mọi trang ở 375×812, 768×1024, 1024×768, 1366×650, 1920×1080
+   (__runAudit): 0 lỗi, không lỗi JavaScript; Menu mở / chọn ô / tự đóng; tài khoản Quản trị và Tổ trưởng. Đã xóa MES_THU và web thử.
+   Chưa thử trên điện thoại thật (vuốt xuống đóng Menu, nút Quét QR nổi trên iPhone có tai thỏ).
+   Sau khi cài: Ctrl+F5 / tải lại app trên điện thoại.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-21b_shot_cho_nhap_may_tong_quan_20261121_101440\Web
-   + MesWeb.exe
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-21c_menu_dien_thoai_bo_ghi_chu_20261121_131318\Web
    + wwwroot\app.css
    + wwwroot\app.js
+   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261121.log:
-     2026-11-21 09:27:24 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-21 09:36:54 Điều kiện đúc: tự lưu A-01 #57 CHANGE (1 thông số đổi)
-     2026-11-21 10:14:40 === MesWeb đã dừng ===
-     2026-11-21 10:14:42 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
-     2026-11-21 10:14:42 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-   Changed database context to 'MES'.
-   MoldId Model Item MoldNo ChoNhapSo ChoXacNhan
-   ------ ----- ---- ------ --------- ----------
-   184 SM-X526B BRACKET_FRONT 9 1 0
-   
-   (1 rows affected)
-   Id MoldId Kind Status ConfirmedBy ConfirmNote
-   -- ------ ---- ------ ----------- -----------
-   19 180 Mount Confirmed he_thong Tự đóng: đã nhập số đọc lúc 21/11/2026 09:18
-   
-   (1 rows affected)
+     2026-11-21 10:37:13 Điều kiện đúc: tự lưu A-03 #58 CHANGE (2 thông số đổi)
+     2026-11-21 10:38:13 Điều kiện đúc: tự lưu A-01 #59 CHANGE (3 thông số đổi)
+     2026-11-21 13:13:18 === MesWeb đã dừng ===
+     2026-11-21 13:13:20 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
+     2026-11-21 13:13:20 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-21b_shot_cho_nhap_may_tong_quan_20261121_101440\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-21c_menu_dien_thoai_bo_ghi_chu_20261121_131318\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
