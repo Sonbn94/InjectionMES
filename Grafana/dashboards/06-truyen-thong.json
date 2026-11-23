@@ -1,0 +1,558 @@
+{
+    "uid":  "mes-comm",
+    "title":  "6. Truyền thông",
+    "tags":  [
+                 "InjectionMES"
+             ],
+    "timezone":  "browser",
+    "refresh":  "1m",
+    "schemaVersion":  41,
+    "version":  1,
+    "editable":  true,
+    "graphTooltip":  1,
+    "time":  {
+                 "to":  "now",
+                 "from":  "now-24h"
+             },
+    "templating":  {
+                       "list":  [
+
+                                ]
+                   },
+    "annotations":  {
+                        "list":  [
+
+                                 ]
+                    },
+    "links":  [
+                  {
+                      "keepTime":  true,
+                      "tags":  [
+                                   "InjectionMES"
+                               ],
+                      "includeVars":  false,
+                      "type":  "dashboards",
+                      "title":  "Dashboard InjectionMES",
+                      "asDropdown":  true
+                  }
+              ],
+    "panels":  [
+                   {
+                       "id":  1,
+                       "type":  "stat",
+                       "title":  "Máy đang mất kết nối",
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  6,
+                                       "h":  4,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT COUNT(*) AS [Máy] FROM dbo.vw_MachineOverview WHERE Status = 0",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+
+                                   }
+                   },
+                   {
+                       "id":  2,
+                       "type":  "stat",
+                       "title":  "Lần mất kết nối trong khoảng đã chọn",
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  6,
+                                       "h":  4,
+                                       "x":  6
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT COUNT(*) AS [Lần] FROM dbo.vw_CommOutage WHERE Status = 0 AND $__timeFilter(StartTime)",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+
+                                   }
+                   },
+                   {
+                       "id":  3,
+                       "type":  "stat",
+                       "title":  "Độ trễ đọc trung bình (ms)",
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  6,
+                                       "h":  4,
+                                       "x":  12
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT CAST(SUM(CAST(ReadAvgMs AS bigint) * Polls) * 1.0 / NULLIF(SUM(Polls), 0) AS decimal(9,0)) AS [ms] FROM dbo.vw_CommStatFlat WHERE ReadAvgMs IS NOT NULL AND $__timeFilter(At)",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+
+                                   }
+                   },
+                   {
+                       "id":  4,
+                       "type":  "stat",
+                       "title":  "Mất gói ping trung bình (%)",
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  6,
+                                       "h":  4,
+                                       "x":  18
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT CAST(AVG(CAST(PingLossPct AS float)) AS decimal(5,1)) AS [%] FROM dbo.vw_CommStatFlat WHERE $__timeFilter(At)",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+
+                                   }
+                   },
+                   {
+                       "id":  5,
+                       "type":  "timeseries",
+                       "title":  "Độ trễ đọc trung bình theo máy (ms)",
+                       "gridPos":  {
+                                       "y":  4,
+                                       "w":  12,
+                                       "h":  8,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT At AS time, Machine AS metric, ReadAvgMs AS [ms] FROM dbo.vw_CommStatFlat WHERE ReadAvgMs IS NOT NULL AND $__timeFilter(At) ORDER BY At",
+                                           "format":  "time_series"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "custom":  {
+                                                                           "spanNulls":  true,
+                                                                           "lineWidth":  1,
+                                                                           "showPoints":  "never"
+                                                                       }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "placement":  "bottom",
+                                                      "displayMode":  "list"
+                                                  }
+                                   }
+                   },
+                   {
+                       "id":  6,
+                       "type":  "timeseries",
+                       "title":  "Ping tới máy (ms)",
+                       "gridPos":  {
+                                       "y":  4,
+                                       "w":  12,
+                                       "h":  8,
+                                       "x":  12
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT At AS time, Machine AS metric, PingMs AS [ms] FROM dbo.vw_CommStatFlat WHERE PingMs IS NOT NULL AND $__timeFilter(At) ORDER BY At",
+                                           "format":  "time_series"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "custom":  {
+                                                                           "spanNulls":  true,
+                                                                           "lineWidth":  1,
+                                                                           "showPoints":  "never"
+                                                                       }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "placement":  "bottom",
+                                                      "displayMode":  "list"
+                                                  }
+                                   }
+                   },
+                   {
+                       "id":  7,
+                       "type":  "timeseries",
+                       "title":  "Mất gói ping (%)",
+                       "gridPos":  {
+                                       "y":  12,
+                                       "w":  12,
+                                       "h":  7,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT At AS time, Machine AS metric, PingLossPct AS [%] FROM dbo.vw_CommStatFlat WHERE PingLossPct IS NOT NULL AND $__timeFilter(At) ORDER BY At",
+                                           "format":  "time_series"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "custom":  {
+                                                                           "spanNulls":  true,
+                                                                           "lineWidth":  1,
+                                                                           "showPoints":  "never"
+                                                                       }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "placement":  "bottom",
+                                                      "displayMode":  "list"
+                                                  }
+                                   }
+                   },
+                   {
+                       "id":  8,
+                       "type":  "timeseries",
+                       "title":  "Lỗi đọc (%)",
+                       "gridPos":  {
+                                       "y":  12,
+                                       "w":  12,
+                                       "h":  7,
+                                       "x":  12
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT At AS time, Machine AS metric, FailPct AS [%] FROM dbo.vw_CommStatFlat WHERE FailPct IS NOT NULL AND $__timeFilter(At) ORDER BY At",
+                                           "format":  "time_series"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "custom":  {
+                                                                           "spanNulls":  true,
+                                                                           "lineWidth":  1,
+                                                                           "showPoints":  "never"
+                                                                       }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "placement":  "bottom",
+                                                      "displayMode":  "list"
+                                                  }
+                                   }
+                   },
+                   {
+                       "id":  9,
+                       "type":  "timeseries",
+                       "title":  "Máy chủ: CPU, RAM (%)",
+                       "gridPos":  {
+                                       "y":  19,
+                                       "w":  12,
+                                       "h":  7,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT At AS time, CpuPct AS [CPU %], MemPct AS [RAM %] FROM dbo.vw_SysStatFlat WHERE $__timeFilter(At) ORDER BY At",
+                                           "format":  "time_series"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "custom":  {
+                                                                           "spanNulls":  true,
+                                                                           "lineWidth":  1,
+                                                                           "showPoints":  "never"
+                                                                       }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "placement":  "bottom",
+                                                      "displayMode":  "list"
+                                                  }
+                                   }
+                   },
+                   {
+                       "id":  10,
+                       "type":  "timeseries",
+                       "title":  "Máy chủ: SQL, web trả lời (ms)",
+                       "gridPos":  {
+                                       "y":  19,
+                                       "w":  12,
+                                       "h":  7,
+                                       "x":  12
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT At AS time, SqlPingMs AS [SQL ms], WebAvgMs AS [Web ms] FROM dbo.vw_SysStatFlat WHERE $__timeFilter(At) ORDER BY At",
+                                           "format":  "time_series"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "custom":  {
+                                                                           "spanNulls":  true,
+                                                                           "lineWidth":  1,
+                                                                           "showPoints":  "never"
+                                                                       }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "placement":  "bottom",
+                                                      "displayMode":  "list"
+                                                  }
+                                   }
+                   },
+                   {
+                       "id":  11,
+                       "type":  "timeseries",
+                       "title":  "Ổ đĩa còn trống (GB)",
+                       "gridPos":  {
+                                       "y":  26,
+                                       "w":  12,
+                                       "h":  7,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT At AS time, DiskCFreeGB AS [Ổ C], DiskEFreeGB AS [Ổ E] FROM dbo.vw_SysStatFlat WHERE $__timeFilter(At) ORDER BY At",
+                                           "format":  "time_series"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "custom":  {
+                                                                           "spanNulls":  true,
+                                                                           "lineWidth":  1,
+                                                                           "showPoints":  "never"
+                                                                       }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "placement":  "bottom",
+                                                      "displayMode":  "list"
+                                                  }
+                                   }
+                   },
+                   {
+                       "id":  12,
+                       "type":  "table",
+                       "title":  "Mất kết nối gần đây",
+                       "gridPos":  {
+                                       "y":  26,
+                                       "w":  12,
+                                       "h":  7,
+                                       "x":  12
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT TOP 50 Machine AS [Máy], StartTime AS [Bắt đầu], EndTime AS [Kết thúc], CAST(Minutes AS decimal(9,1)) AS [Phút] FROM dbo.vw_CommOutage WHERE Status = 0 ORDER BY StartTime DESC",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+
+                                   }
+                   }
+               ]
+}

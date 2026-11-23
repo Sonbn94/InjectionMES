@@ -576,6 +576,7 @@ var PAGES = [
   { id: 'shotreport', title: 'Báo cáo shot khách hàng', short: 'Báo cáo KH', icon: '📤', level: 1, render: pageShotReport },   // 21/11/2026
   { id: 'rejects', title: 'Sản phẩm lỗi', short: 'SP lỗi', icon: '❌', level: 1, render: pageRejects },
   { id: 'catalog', group: 'QUẢN TRỊ', title: 'Danh mục', short: 'Danh mục', icon: '📋', level: 2, render: pageCatalog },
+  { id: 'comm', title: 'Giám sát truyền thông', short: 'Truyền thông', icon: '📡', level: 2, render: pageComm },   // 24/11/2026
   { id: 'users', title: 'Người dùng', short: 'Người dùng', icon: '👥', level: 3, render: pageUsers },
   { id: 'access', title: 'Phân quyền & tính năng', short: 'Phân quyền', icon: '🔐', level: 3, render: pageAccess },
   { id: 'audit', title: 'Nhật ký thao tác', short: 'Nhật ký', icon: '📜', level: 3, render: pageAudit },
@@ -3899,6 +3900,120 @@ function csTileFlags(tiles) {
   }, function () { });
 }
 
+// ============================================================ Giám sát truyền thông máy đúc + máy chủ (24/11/2026 – specs\005-giam-sat-truyen-thong)
+function commAge(s) {
+  if (s === null || s === undefined) return '–'; s = Number(s);
+  return s < 90 ? s + ' giây' : s < 5400 ? Math.round(s / 60) + ' phút' : s < 172800 ? Math.round(s / 3600) + ' giờ' : Math.round(s / 86400) + ' ngày';
+}
+function commMin(m) { m = Number(m || 0); return m < 1 ? '< 1 phút' : m < 90 ? Math.round(m) + ' phút' : m < 2880 ? num(m / 60, 1) + ' giờ' : num(m / 1440, 1) + ' ngày'; }
+function commHealth(m) {
+  var h1 = m.h1 || {}, h24 = m.h24 || {}, loss = h24.lossAvg, p95 = h24.readP95, avg = h1.readAvg !== undefined && h1.readAvg !== null ? h1.readAvg : h24.readAvg;
+  if (m.status === 0) return ['Mất kết nối', 'bad'];
+  if (m.ageSec !== null && m.ageSec > 120) return ['Dữ liệu cũ', 'bad'];
+  if (m.up24 < 95 || (loss !== null && loss !== undefined && loss > 10) || (p95 !== null && p95 !== undefined && p95 > 1000)) return ['Kém', 'bad'];
+  if (m.up24 < 99 || (loss !== null && loss !== undefined && loss > 2) || (avg !== null && avg !== undefined && avg > 300) || m.outages24 >= 3) return ['Chú ý', 'warn'];
+  return ['Tốt', 'good'];
+}
+function commStat(label, value, cls, title) { return h('div', { class: 'commcard ' + (cls || ''), title: title || '' }, [h('small', { text: label }), h('b', { text: value })]); }
+
+function pageComm(page) {
+  var tab = 'm', box = h('div', { class: 'commbox' }), tabs = h('div', { class: 'tabs' }), stop = false;
+  [['m', 'Máy đúc'], ['s', 'Máy chủ'], ['e', 'Mất kết nối']].forEach(function (t) {
+    tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], class: t[0] === 'm' ? 'on' : '', onclick: function () { tab = t[0]; [].forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.getAttribute('data-id') === tab); }); draw(); } }));
+  });
+  page.appendChild(tabs); page.appendChild(box);
+  var timer = setInterval(function () { if (!stop && document.body.contains(box) && tab !== 'e') draw(true); }, 30000);
+  function draw(silent) { if (tab === 'm') drawMachines(silent); else if (tab === 's') drawSystem(silent); else drawOutages(); }
+
+  // ---------------- máy đúc
+  var selected = null, hours = '6';
+  function drawMachines(silent) {
+    api('GET', '/api/comm/overview').then(function (r) {
+      var keep = box.scrollTop; clear(box);
+      var rows = r.machines.map(function (m) { m._h = commHealth(m); return m; });
+      var cnt = { good: 0, warn: 0, bad: 0 }; rows.forEach(function (m) { cnt[m._h[1]]++; });
+      box.appendChild(h('div', { class: 'commcards' }, [commStat('Tổng máy', rows.length), commStat('Tốt', cnt.good, 'good'), commStat('Chú ý', cnt.warn, cnt.warn ? 'warn' : ''), commStat('Kém / mất kết nối', cnt.bad, cnt.bad ? 'bad' : '')]));
+      var cols = [
+        { key: 'code', label: 'Máy' }, { key: 'ip', label: 'Địa chỉ IP' },
+        { key: '_h', label: 'Sức khỏe', fmt: function (v) { return h('span', { class: 'commchip ' + v[1], text: v[0] }); }, sortBy: function (v) { return ['bad', 'warn', 'good'].indexOf(v[1]); } },
+        { key: 'ageSec', label: 'Dữ liệu cũ', num: true, fmt: function (v) { return commAge(v); }, cls: function (v) { return v > 120 ? 'bad' : ''; } },
+        { key: 'up24', label: 'Kết nối 24 giờ', num: true, fmt: function (v) { return num(v, 2) + '%'; }, cls: function (v) { return v < 95 ? 'bad' : v < 99 ? 'warn' : ''; } },
+        { key: 'up7', label: 'Kết nối 7 ngày', num: true, fmt: function (v) { return num(v, 2) + '%'; }, cls: function (v) { return v < 95 ? 'bad' : v < 99 ? 'warn' : ''; } },
+        { key: 'outages24', label: 'Mất KN 24 giờ', num: true, fmt: function (v, x) { return v ? v + ' lần · ' + commMin(x.outMin24) : '0'; }, cls: function (v) { return v >= 3 ? 'warn' : ''; } },
+        { key: 'outages7', label: 'Mất KN 7 ngày', num: true, fmt: function (v, x) { return v ? v + ' lần · ' + commMin(x.outMin7) : '0'; } },
+        { key: 'h1', label: 'Đọc TB 1 giờ (ms)', num: true, sortBy: function (v) { return v ? v.readAvg : -1; }, fmt: function (v) { return v && v.readAvg !== null && v.readAvg !== undefined ? num(v.readAvg, 0) : '–'; }, cls: function (v) { return v && v.readAvg > 1000 ? 'bad' : v && v.readAvg > 300 ? 'warn' : ''; } },
+        { key: 'h24', label: 'Đọc p95 / lớn nhất 24 giờ (ms)', num: true, sortBy: function (v) { return v && v.readP95 ? v.readP95 : -1; }, fmt: function (v) { return v && v.readP95 !== null && v.readP95 !== undefined ? num(v.readP95, 0) + ' / ' + num(v.readMax, 0) : '–'; }, cls: function (v) { return v && v.readP95 > 1000 ? 'bad' : ''; } },
+        { key: 'h24', label: 'Lỗi đọc 24 giờ', num: true, sortBy: function (v) { return v && v.failPct ? v.failPct : -1; }, fmt: function (v) { return v && v.failPct !== null && v.failPct !== undefined ? num(v.failPct, 2) + '%' : '–'; }, cls: function (v) { return v && v.failPct > 5 ? 'bad' : v && v.failPct > 1 ? 'warn' : ''; } },
+        { key: 'h24', label: 'Ping TB (ms)', num: true, sortBy: function (v) { return v && v.pingAvg ? v.pingAvg : -1; }, fmt: function (v) { return v && v.pingAvg !== null && v.pingAvg !== undefined ? num(v.pingAvg, 1) : '–'; } },
+        { key: 'h24', label: 'Mất gói ping', num: true, sortBy: function (v) { return v && v.lossAvg ? v.lossAvg : -1; }, fmt: function (v) { return v && v.lossAvg !== null && v.lossAvg !== undefined ? num(v.lossAvg, 1) + '%' : '–'; }, cls: function (v) { return v && v.lossAvg > 10 ? 'bad' : v && v.lossAvg > 2 ? 'warn' : ''; } },
+        { key: 'lastError', label: 'Lỗi gần nhất', fmt: function (v, x) { return x.status === 0 && v ? h('span', { class: 'commerr', title: v, text: v }) : ''; } }];
+      box.appendChild(grid(rows, cols, { noSort: false, onRow: function (x) { selected = x.machineId; drawDetail(x); } }));
+      var det = h('div', { class: 'commdet' }); box.appendChild(det); detBox = det;
+      if (selected) { var cur = rows.filter(function (m) { return m.machineId === selected; })[0]; if (cur) drawDetail(cur); }
+      box.scrollTop = keep;
+    }, function (e) { if (!silent) fail(e); });
+  }
+  var detBox = null;
+  function drawDetail(m) {
+    if (!detBox) return; clear(detBox);
+    var hs = sel([{ id: '1', name: '1 giờ' }, { id: '6', name: '6 giờ' }, { id: '24', name: '24 giờ' }, { id: '72', name: '3 ngày' }, { id: '168', name: '7 ngày' }, { id: '720', name: '30 ngày' }], hours);
+    detBox.appendChild(h('div', { class: 'bar' }, [h('b', { text: 'Máy ' + m.code + (m.ip ? ' – ' + m.ip : '') }), field('Khoảng', hs)[1], btn('Đóng', function () { selected = null; clear(detBox); })]));
+    var cb = h('div', { class: 'chartbox commchart' }); detBox.appendChild(cb);
+    hs.addEventListener('change', function () { hours = hs.value; load(); });
+    function load() {
+      api('GET', '/api/comm/machine?' + qs({ id: m.machineId, hours: hours })).then(function (r) {
+        var P = r.points, T = function (p) { return new Date(p.t).getTime(); };
+        function ser(name, key) { return { name: name, points: P.filter(function (p) { return p[key] !== null && p[key] !== undefined; }).map(function (p) { return [T(p), Number(p[key])]; }) }; }
+        chart(cb, [ser('Độ trễ đọc trung bình (ms)', 'readAvg'), ser('Độ trễ đọc lớn nhất (ms)', 'readMax'), ser('Ping tới máy (ms)', 'pingAvg'), ser('Mất gói ping (%)', 'loss'), ser('Lỗi đọc (%)', 'failPct')], new Date(r.from).getTime(), new Date(r.to).getTime());
+      }, fail);
+    }
+    load(); detBox.scrollIntoView({ block: 'nearest' });
+  }
+
+  // ---------------- máy chủ
+  function drawSystem(silent) {
+    api('GET', '/api/comm/system?hours=' + hours).then(function (r) {
+      clear(box); var L = r.last && r.last[0] || null;
+      var hs = sel([{ id: '1', name: '1 giờ' }, { id: '6', name: '6 giờ' }, { id: '24', name: '24 giờ' }, { id: '72', name: '3 ngày' }, { id: '168', name: '7 ngày' }, { id: '720', name: '30 ngày' }], hours);
+      hs.addEventListener('change', function () { hours = hs.value; drawSystem(); });
+      if (L) box.appendChild(h('div', { class: 'commcards' }, [
+        commStat('CPU', L.CpuPct === null ? '–' : L.CpuPct + '%', L.CpuPct > 90 ? 'bad' : L.CpuPct > 70 ? 'warn' : 'good'),
+        commStat('RAM đang dùng', L.MemPct === null ? '–' : L.MemPct + '%', L.MemPct > 90 ? 'bad' : L.MemPct > 80 ? 'warn' : 'good', 'Còn trống ' + num(L.MemFreeMB, 0) + ' MB'),
+        commStat('Ổ C còn trống', L.DiskCFreeGB === null ? '–' : num(L.DiskCFreeGB, 1) + ' GB', L.DiskCFreeGB < 20 ? 'bad' : L.DiskCFreeGB < 50 ? 'warn' : 'good'),
+        commStat('Ổ E còn trống (ảnh, sao lưu)', L.DiskEFreeGB === null ? '–' : num(L.DiskEFreeGB, 1) + ' GB', L.DiskEFreeGB < 20 ? 'bad' : L.DiskEFreeGB < 100 ? 'warn' : 'good'),
+        commStat('SQL trả lời', L.SqlPingMs === null ? '–' : L.SqlPingMs + ' ms', L.SqlPingMs > 200 ? 'bad' : L.SqlPingMs > 50 ? 'warn' : 'good'),
+        commStat('Web trả lời (TB)', L.WebAvgMs === null ? 'không có yêu cầu' : L.WebAvgMs + ' ms', L.WebAvgMs > 1000 ? 'bad' : L.WebAvgMs > 300 ? 'warn' : 'good', 'Yêu cầu API trong phút qua: ' + (L.WebReqs || 0)),
+        commStat('Collector ghi dữ liệu cách đây', commAge(L.CollectorAgeSec), L.CollectorAgeSec > 300 ? 'bad' : L.CollectorAgeSec > 120 ? 'warn' : 'good')]));
+      else box.appendChild(h('div', { class: 'empty', text: 'Chưa có mẫu máy chủ (MesWeb lấy mẫu mỗi phút sau khi cài).' }));
+      box.appendChild(h('div', { class: 'bar' }, [field('Khoảng', hs)[0], hs]));
+      var cb = h('div', { class: 'chartbox commchart' }); box.appendChild(cb);
+      var P = r.points, T = function (p) { return new Date(p.t).getTime(); };
+      function ser(name, key) { return { name: name, points: P.filter(function (p) { return p[key] !== null && p[key] !== undefined; }).map(function (p) { return [T(p), Number(p[key])]; }) }; }
+      chart(cb, [ser('CPU (%)', 'cpu'), ser('RAM (%)', 'mem'), ser('SQL trả lời (ms)', 'sqlMs'), ser('Web trả lời (ms)', 'webMs'), ser('Ổ E còn trống (GB)', 'diskE'), ser('Collector ghi dữ liệu cách đây (giây)', 'age')], new Date(r.from).getTime(), new Date(r.to).getTime());
+    }, function (e) { if (!silent) fail(e); });
+  }
+
+  // ---------------- các lần mất kết nối
+  function drawOutages() {
+    clear(box);
+    var L = state.lookups, mach = sel([{ id: '', name: 'Tất cả máy' }].concat(L.machines.map(function (x) { return { id: x.id, name: x.name }; })), ''), hs = sel([{ id: '24', name: '24 giờ' }, { id: '168', name: '7 ngày' }, { id: '720', name: '30 ngày' }], '168'),
+      mn = sel([{ id: '0', name: 'Mọi lần' }, { id: '1', name: 'Từ 1 phút' }, { id: '5', name: 'Từ 5 phút' }, { id: '30', name: 'Từ 30 phút' }], '0'), out = h('div'), list = [];
+    box.appendChild(h('div', { class: 'bar' }, [mach, hs, mn, btn('Xuất Excel', function () { if (!list.length) return; var Hd = function (a) { return a.map(function (x) { return { v: x, s: 4 }; }); }, rows = [Hd(['Máy', 'Bắt đầu', 'Kết thúc', 'Số phút'])]; list.forEach(function (o) { rows.push([o.Machine, fmtDT(o.StartTime), o.EndTime ? fmtDT(o.EndTime) : 'đang mất', o.Minutes].map(function (x) { return { v: x, s: 6 }; })); }); download(makeXlsx('Mất kết nối', rows, [10, 20, 20, 12], { plain: true, stylesXml: CS_XLS_STYLES }), 'MatKetNoi_' + localInput(new Date()).slice(0, 10) + '.xlsx'); })]));
+    box.appendChild(out);
+    function load() {
+      api('GET', '/api/comm/outages?' + qs({ hours: hs.value, machine: mach.value, minMin: mn.value })).then(function (r) {
+        list = r.outages; clear(out);
+        out.appendChild(h('div', { class: 'hint', text: list.length + ' lần mất kết nối' + (list.length >= 300 ? ' (hiển thị 300 mới nhất)' : '') }));
+        out.appendChild(grid(list, [{ key: 'Machine', label: 'Máy' }, { key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT }, { key: 'EndTime', label: 'Kết thúc', fmt: function (v) { return v ? fmtDT(v) : h('span', { class: 'bad', text: 'đang mất kết nối' }); } },
+          { key: 'Minutes', label: 'Thời gian', num: true, fmt: function (v) { return commMin(v); }, cls: function (v) { return v >= 30 ? 'bad' : v >= 5 ? 'warn' : ''; } }], { empty: 'Không có lần mất kết nối nào.' }));
+      }, fail);
+    }
+    [mach, hs, mn].forEach(function (e) { e.addEventListener('change', load); }); load();
+  }
+  draw();
+  return function () { stop = true; clearInterval(timer); };
+}
+
 function pageCheckSheet(page, params) {
   params = params || {};
   var S = { tpls: [], molds: [], tpl: null, target: '', date: '', ym: '', tab: 'fill', data: null, slot: null, vals: {}, month: null };

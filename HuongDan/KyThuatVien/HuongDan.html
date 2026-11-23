@@ -122,6 +122,7 @@
     <li><a href="#p9">Việc mỗi ca &amp; lỗi thường gặp</a></li>
     <li><a href="#p10">Báo cáo shot gửi khách hàng</a></li>
     <li><a href="#p11">Check sheet điện tử</a></li>
+    <li><a href="#p12">Giám sát truyền thông</a></li>
   </ol>
 </nav>
 
@@ -590,6 +591,42 @@
         <li><b>Cột</b>: tên (Ngày, Ca đêm, 9h…), <b>giờ hạn</b>, “sang ngày sau” cho khung giờ sau nửa đêm, thời gian cho phép trễ, thời gian được điền trước hạn.</li>
         <li><b>Hạng mục</b>: nhóm, nội dung, tiêu chuẩn, phương pháp; kiểu kết quả <b>Ký hiệu</b> (O/Δ/X/I hoặc OK/NG, tích “Bất thường” cho ký hiệu tính là hỏng), <b>Số đo</b> (giới hạn từ – đến, đơn vị) hoặc <b>Văn bản</b>; <b>Ảnh</b>: không / luôn cần / khi bất thường; <b>Ghi chú</b> bắt buộc khi bất thường. <b>Kiểu điền</b> (mẫu gắn máy): theo cột giờ / ca, hoặc <b>bắt buộc sau thay khuôn</b>. <span class="btnlike">Dán nhiều dòng</span> thêm nhanh nhiều hạng mục từ Excel.</li>
         <li><span class="btnlike">Lưu (phiên bản mới)</span>: phiếu đã điền giữ nguyên nội dung cũ, từ lúc lưu trở đi dùng bản mới. Mẫu đã có phiếu thì không xóa, chỉ <b>Tắt</b>; không đổi được loại đối tượng.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+<section class="part" id="p12">
+  <h2><span class="no">12</span> Giám sát truyền thông máy đúc và máy chủ (Kỹ sư trở lên)</h2>
+  <p class="lead">Menu → <b>Giám sát truyền thông</b>: cho biết máy nào đang kết nối kém, máy phản hồi chậm bao nhiêu và máy chủ có đang quá tải không. Số liệu cập nhật mỗi phút.</p>
+  <h3>Tab Máy đúc</h3>
+  <div class="step two">
+    <figure class="shot"><img src="anh/34_truyen_thong_may.jpg" alt="Tab Máy đúc"></figure>
+    <div class="txt">
+      <ol>
+        <li>Mỗi máy có <b>Sức khỏe</b>: Tốt · Chú ý · Kém · Dữ liệu cũ (máy không gửi dữ liệu mới).</li>
+        <li><b>Kết nối 24 giờ / 7 ngày</b>: phần trăm thời gian máy có kết nối; <b>Mất KN</b>: số lần và tổng thời gian mất kết nối.</li>
+        <li><b>Đọc TB / p95 / lớn nhất (ms)</b>: thời gian máy trả lời mỗi lần đọc; số càng lớn máy càng chậm. <b>Lỗi đọc</b>: tỉ lệ lần đọc thất bại. <b>Ping</b> và <b>Mất gói ping</b>: chất lượng đường mạng tới máy.</li>
+        <li>Bấm một máy để xem biểu đồ độ trễ, ping, lỗi đọc theo giờ.</li>
+      </ol>
+    </div>
+  </div>
+  <h3>Tab Máy chủ</h3>
+  <div class="step two">
+    <figure class="shot"><img src="anh/35_truyen_thong_may_chu.jpg" alt="Tab Máy chủ"></figure>
+    <div class="txt">
+      <ol>
+        <li>CPU, RAM, dung lượng trống ổ C và ổ E, thời gian SQL và web trả lời, và <b>Collector ghi dữ liệu cách đây</b> bao lâu (quá vài phút là Collector có vấn đề).</li>
+        <li>Chọn khoảng 1 giờ đến 7 ngày để xem biểu đồ.</li>
+      </ol>
+    </div>
+  </div>
+  <h3>Tab Mất kết nối</h3>
+  <div class="step two">
+    <figure class="shot"><img src="anh/36_truyen_thong_mat_ket_noi.jpg" alt="Tab Mất kết nối"></figure>
+    <div class="txt">
+      <ol>
+        <li>Danh sách từng lần mất kết nối: máy, bắt đầu, kết thúc, số phút. Lọc theo máy, khoảng thời gian, thời gian tối thiểu; <span class="btnlike">Xuất Excel</span>.</li>
+        <li>Thông báo tự động (Quản trị → Thông báo): <b>Máy phản hồi chậm</b>, <b>Máy mất kết nối nhiều lần</b>, <b>Ổ đĩa máy chủ sắp đầy</b>; ngưỡng chỉnh được.</li>
       </ol>
     </div>
   </div>

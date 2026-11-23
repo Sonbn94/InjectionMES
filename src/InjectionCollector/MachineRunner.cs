@@ -39,6 +39,32 @@ namespace InjectionCollector
         string _lastError, _alarmText, _paramsJson;
         double? _lastCycle;
 
+        // thống kê truyền thông theo phút (ghi vào dbo.CommStat): số lần đọc / lỗi, độ trễ đọc, kết nối (24/11/2026)
+        DateTime _cMin = DateTime.MinValue;
+        int _cPolls, _cFails, _cRdSum, _cRdMax, _cConnT, _cConnF, _cConnSum;
+        void CommAdd(int polls, int fails, int rdMs, int connT, int connF, int connMs)
+        {
+            try
+            {
+                var now = DateTime.Now; var minute = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
+                if (_cMin != DateTime.MinValue && minute != _cMin) CommFlush();
+                if (_cMin == DateTime.MinValue) _cMin = minute;
+                _cPolls += polls; _cFails += fails; _cRdSum += rdMs; if (polls > 0 && rdMs > _cRdMax) _cRdMax = rdMs;
+                _cConnT += connT; _cConnF += connF; _cConnSum += connMs;
+            }
+            catch { }
+        }
+        void CommFlush()
+        {
+            if (_cMin == DateTime.MinValue) return;
+            try
+            {
+                _db.EnqueueComm(Info.MachineId, _cMin, _cPolls, _cFails, _cPolls > 0 ? _cRdSum / _cPolls : (int?)null, _cPolls > 0 ? _cRdMax : (int?)null, _cConnT, _cConnF, _cConnT > 0 ? _cConnSum / _cConnT : (int?)null);
+            }
+            catch { }
+            _cMin = DateTime.MinValue; _cPolls = _cFails = _cRdSum = _cRdMax = _cConnT = _cConnF = _cConnSum = 0;
+        }
+
         // thông số cài đặt, mẫu định kỳ, cảnh báo
         Dictionary<string, double> _setLast = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string, double> _setPending = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -119,11 +145,14 @@ namespace InjectionCollector
             int failCount = 0;
             while (!_stop)
             {
+                if (_cMin != DateTime.MinValue && (DateTime.Now - _cMin).TotalSeconds >= 70) CommFlush();       // phút cuối của chuỗi lỗi / dừng
                 if (!_driver.IsConnected)
                 {
+                    var swc = System.Diagnostics.Stopwatch.StartNew();
                     try
                     {
                         _driver.Connect();
+                        CommAdd(0, 0, 0, 1, 0, (int)swc.ElapsedMilliseconds);
                         Log.Info(Info.Code + ": đã kết nối");
                         _lastError = null;
                         failCount = 0;
@@ -135,18 +164,23 @@ namespace InjectionCollector
                     }
                     catch (Exception ex)
                     {
+                        CommAdd(0, 0, 0, 1, 1, (int)swc.ElapsedMilliseconds);
                         Error("Kết nối thất bại: " + ex.Message);
                         Sleep(Math.Min(60000, 10000 * Math.Min(++failCount, 6)));
                         continue;
                     }
                 }
 
+                var swr = System.Diagnostics.Stopwatch.StartNew(); Reading rd = null;
                 try
                 {
-                    Process(_driver.Read());
+                    rd = _driver.Read();
+                    CommAdd(1, 0, (int)swr.ElapsedMilliseconds, 0, 0, 0);
+                    Process(rd);
                 }
                 catch (Exception ex)
                 {
+                    if (rd == null) CommAdd(1, 1, (int)swr.ElapsedMilliseconds, 0, 0, 0);
                     Error("Lỗi đọc: " + ex.Message);
                     try { _driver.Disconnect(); } catch { }
                     Sleep(5000);

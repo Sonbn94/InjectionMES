@@ -150,6 +150,7 @@ namespace MesWeb
 
         void Handle(HttpListenerContext http)
         {
+            var swReq = System.Diagnostics.Stopwatch.StartNew(); bool apiReq = false;
             try
             {
                 var res = http.Response;
@@ -159,7 +160,8 @@ namespace MesWeb
                 res.Headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'";
 
                 string path = http.Request.Url.AbsolutePath;
-                if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)) HandleApi(http, path);
+                apiReq = path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
+                if (apiReq) HandleApi(http, path);
                 else HandleStatic(http, path);
             }
             catch (Exception ex)
@@ -169,6 +171,7 @@ namespace MesWeb
             finally
             {
                 try { http.Response.Close(); } catch { }
+                if (apiReq) CommMonitorApi.WebHit((int)swReq.ElapsedMilliseconds);
             }
         }
 

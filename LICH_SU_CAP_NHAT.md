@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-25 (b) – Giám sát truyền thông máy đúc và máy chủ (gói `2026-11-25b_giam_sat_truyen_thong`)
+**Lý do**: anh Sơn 23/11 tối: thêm giám sát truyền thông máy đúc + server, thống kê độ trễ, mất kết nối, tốc độ phản hồi (Spec Kit: `specs\005-giam-sat-truyen-thong`).
+- `Database\32_GiamSatTruyenThong.sql`: bảng CommStat (theo máy, theo phút) và SysStat (máy chủ, theo phút) + 3 view cho Grafana.
+- `Collector\InjectionCollector.exe`: đo thời gian đọc / kết nối từng máy, ghi mỗi phút (**dịch vụ InjectionCollector khởi động lại vài giây**).
+- `Web\MesWeb.exe` + app.js/css + huongdan.html: trang Giám sát truyền thông (3 tab), ping máy + lấy mẫu máy chủ mỗi phút, 3 thông báo mới (chậm: TB 5 phút > 1000 ms; chập chờn: ≥ 3 lần / 60 phút; ổ đĩa: < 20 GB), hướng dẫn mục 12. Grafana: `06-truyen-thong.json`.
+- Thử trên bản sao DB (MES_THU): API, giao diện 5 cỡ, thông báo, quyền (Tổ trưởng bị chặn). Cột độ trễ thật chỉ có sau khi Collector mới chạy trên server.
+- Lưu ý: ổ C còn khoảng 22,7 GB, gần ngưỡng cảnh báo 20 GB. Quay lại: cài lại gói trước; bảng mới không ảnh hưởng chỗ khác.
+
 ## 2026-11-24 (c) – Grafana: dashboard Andon TV, playlist tự xoay, hướng dẫn kiosk (không đổi MES, không đổi DB)
 **Lý do**: anh Sơn 23/11 tối hỏi mục 8 (Andon trong MES) so với Grafana → chốt dùng Grafana cho màn hình TV (không làm riêng trong MES), làm 3 việc: dashboard Andon, playlist tự xoay, link kiosk.
 **Nội dung**: `Grafana\dashboards\05-andon-tv.json` (12 panel, sinh bởi `CongCu\TaoDashboardAndon.ps1`; 10 giây; chữ lớn); `Scripts\TaoPlaylistGrafana.ps1` (tạo / cập nhật playlist "TV xưởng" qua API Grafana, hỏi mật khẩu admin, không lưu); `HUONG_DAN_TV.md` (địa chỉ kiosk, Chrome toàn màn hình, tự mở khi bật máy); `KE_HOACH_MO_RONG.md` (mục 8 chuyển sang Grafana).

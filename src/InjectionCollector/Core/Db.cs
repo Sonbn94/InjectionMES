@@ -146,6 +146,30 @@ namespace InjectionCollector.Core
             });
         }
 
+        /// <summary>Thống kê truyền thông theo phút (độ trễ đọc, kết nối). Không quan trọng: bỏ qua nếu hàng đợi đầy hoặc chưa có bảng CommStat.</summary>
+        public void EnqueueComm(int machineId, DateTime minute, int polls, int fails, int? readAvg, int? readMax, int connTries, int connFails, int? connAvg)
+        {
+            Enqueue(c =>
+            {
+                using (var cmd = new SqlCommand(
+                    "IF OBJECT_ID(N'dbo.CommStat') IS NOT NULL BEGIN " +
+                    "UPDATE dbo.CommStat SET Polls=@p, Fails=@f, ReadAvgMs=@ra, ReadMaxMs=@rm, ConnTries=@ct, ConnFails=@cf, ConnAvgMs=@ca WHERE MachineId=@m AND At=@t; " +
+                    "IF @@ROWCOUNT = 0 INSERT dbo.CommStat (MachineId, At, Polls, Fails, ReadAvgMs, ReadMaxMs, ConnTries, ConnFails, ConnAvgMs) VALUES (@m, @t, @p, @f, @ra, @rm, @ct, @cf, @ca); END", c))
+                {
+                    cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
+                    cmd.Parameters.Add("@t", SqlDbType.DateTime2).Value = minute;
+                    cmd.Parameters.Add("@p", SqlDbType.Int).Value = polls;
+                    cmd.Parameters.Add("@f", SqlDbType.Int).Value = fails;
+                    cmd.Parameters.Add("@ra", SqlDbType.Int).Value = (object)readAvg ?? DBNull.Value;
+                    cmd.Parameters.Add("@rm", SqlDbType.Int).Value = (object)readMax ?? DBNull.Value;
+                    cmd.Parameters.Add("@ct", SqlDbType.Int).Value = connTries;
+                    cmd.Parameters.Add("@cf", SqlDbType.Int).Value = connFails;
+                    cmd.Parameters.Add("@ca", SqlDbType.Int).Value = (object)connAvg ?? DBNull.Value;
+                    cmd.ExecuteNonQuery();
+                }
+            }, false);
+        }
+
         public void EnqueueLive(int machineId, MachineStatus st, DateTime since, long? counter, DateTime? lastShot,
                                 double? lastCycle, string alarmText, string lastError, string paramsJson)
         {

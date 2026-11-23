@@ -562,3 +562,17 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 .csbanrow { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; border: 1px solid; }
 .csbanrow.warn { background: #fffbeb; border-color: #f59e0b; } .csbanrow.bad { background: #fef2f2; border-color: #dc2626; }
 @media (max-width: 760px) { .csgal { grid-template-columns: repeat(2, 1fr); } }
+
+/* ===== Giám sát truyền thông (24/11/2026) ===== */
+.commbox { flex: 1; min-height: 0; overflow: auto; }
+.commcards { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.commcard { min-width: 130px; flex: 1 1 130px; background: #fff; border: 1px solid var(--line); border-left: 4px solid #9ca3af; border-radius: 8px; padding: 6px 10px; display: flex; flex-direction: column; }
+.commcard small { color: var(--dim, #6b7280); }
+.commcard b { font-size: 20px; }
+.commcard.good { border-left-color: #16a34a; } .commcard.warn { border-left-color: #d97706; } .commcard.bad { border-left-color: #dc2626; background: #fef2f2; }
+.commchip { padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; color: #fff; }
+.commchip.good { background: #16a34a; } .commchip.warn { background: #d97706; } .commchip.bad { background: #dc2626; }
+.commdet { margin-top: 12px; }
+.commchart { height: 430px; }
+@media (max-width: 760px) { .commchart { height: 560px; } }
+.commerr { display: inline-block; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }

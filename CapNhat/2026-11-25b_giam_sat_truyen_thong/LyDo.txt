@@ -1,0 +1,8 @@
+﻿2026-11-25 (b) – Giám sát truyền thông máy đúc và máy chủ
+Lý do: anh Sơn 23/11 tối: giám sát truyền thông máy đúc + server, thống kê độ trễ, mất kết nối, tốc độ phản hồi (Spec Kit: specs\005-giam-sat-truyen-thong).
+- Database\32_GiamSatTruyenThong.sql: bảng CommStat (theo máy, theo phút), SysStat (máy chủ) + 3 view cho Grafana (cấp SELECT cho mes_grafana).
+- Collector\InjectionCollector.exe: đo thời gian đọc / kết nối từng máy, ghi mỗi phút. Dịch vụ InjectionCollector khởi động lại vài giây.
+- Web\MesWeb.exe + wwwroot (app.js, app.css, huongdan.html): trang Giám sát truyền thông (Máy đúc / Máy chủ / Mất kết nối, Kỹ sư trở lên), ping máy + lấy mẫu máy chủ mỗi phút, thông báo mới (phản hồi chậm, chập chờn, ổ đĩa sắp đầy), hướng dẫn mục 12.
+- Grafana\dashboards\06-truyen-thong.json (có sẵn trong thư mục dự án; Grafana tự nạp).
+Sau khi cài: Menu → Giám sát truyền thông; cột độ trễ có số sau vài phút khi Collector mới chạy. Ngưỡng thông báo sửa ở Quản trị → Thông báo. Ổ C còn khoảng 22,7 GB, gần ngưỡng cảnh báo 20 GB.
+Đã thử trên bản sao DB (MES_THU, web thử 8099): API, giao diện, thông báo, quyền. Chưa thử: Collector thật trên máy đúc thật.

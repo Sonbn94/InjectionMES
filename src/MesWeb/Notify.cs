@@ -66,6 +66,18 @@ namespace MesWeb
                 Roles = new[] { "Supervisor" }, RepeatMin = 0, RepeatMax = 0,
                 Title = "Sắp đến giờ check sheet: {doi_tuong}", Body = "{mau}: cột {cot} hạn {han} (còn {phut} phút).", Url = "#checksheet?template={id}",
                 Vars = new[] { new[] { "mau", "tên check sheet" }, new[] { "doi_tuong", "máy / khuôn / line" }, new[] { "cot", "cột (ngày / ca / giờ)" }, new[] { "han", "giờ hạn (HH:mm)" }, new[] { "phut", "số phút còn lại" } } },
+            new Def { Code = "COMM_SLOW", Name = "Máy phản hồi chậm", Group = "Truyền thông", MachineRule = true, ThrLabel = "Độ trễ đọc TB 5 phút từ", Unit = "ms", Thr = 1000,
+                Roles = new[] { "Engineer", "Admin" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "{may} phản hồi chậm ({ms} ms)", Body = "Thời gian đọc dữ liệu máy {may} trung bình {ms} ms trong 5 phút qua. Kiểm tra mạng / máy.", Url = "#comm",
+                Vars = new[] { new[] { "may", "mã máy" }, new[] { "ms", "độ trễ đọc trung bình (ms)" } } },
+            new Def { Code = "COMM_FLAP", Name = "Máy mất kết nối nhiều lần", Group = "Truyền thông", MachineRule = true, ThrLabel = "Số lần mất kết nối trong 60 phút từ", Unit = "lần", Thr = 3,
+                Roles = new[] { "Engineer", "Admin" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "{may} chập chờn: mất kết nối {so_lan} lần / giờ", Body = "Máy {may} mất kết nối {so_lan} lần trong 60 phút qua. Kiểm tra dây mạng / nguồn / switch.", Url = "#comm",
+                Vars = new[] { new[] { "may", "mã máy" }, new[] { "so_lan", "số lần mất kết nối" } } },
+            new Def { Code = "SYS_DISK", Name = "Ổ đĩa máy chủ sắp đầy", Group = "Hệ thống", ThrLabel = "Còn trống dưới", Unit = "GB", Thr = 20, Urgent = true,
+                Roles = new[] { "Admin" }, RepeatMin = 360, RepeatMax = 3,
+                Title = "Ổ {o} máy chủ chỉ còn {gb} GB", Body = "Ổ {o} còn {gb} GB trống. Dọn dữ liệu / sao lưu cũ hoặc mở rộng ổ.", Url = "#comm",
+                Vars = new[] { new[] { "o", "ổ đĩa (C: / E:)" }, new[] { "gb", "dung lượng còn trống (GB)" } } },
             new Def { Code = "CHECK_MOLD", Name = "Chưa kiểm sau thay khuôn", Group = "Check sheet", MachineRule = true, ThrLabel = "Chưa kiểm sau", Unit = "phút", Thr = 30,
                 Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 30, RepeatMax = 2,
                 Title = "{may}: chưa kiểm sau thay khuôn", Body = "Khuôn {khuon} lắp lúc {gio} ({phut} phút), chưa có phiếu \"{mau}\".", Url = "#machine?id={id}",
@@ -527,6 +539,9 @@ namespace MesWeb
                 case "CHECK_LATE": list = CheckSheetApi.DetectLate(rule); break;
                 case "CHECK_DUE": list = CheckSheetApi.DetectDue(rule); break;
                 case "CHECK_MOLD": list = CheckSheetApi.DetectMold(rule); break;
+                case "COMM_SLOW": list = CommMonitorApi.DetectSlow(rule); break;
+                case "COMM_FLAP": list = CommMonitorApi.DetectFlap(rule); break;
+                case "SYS_DISK": list = CommMonitorApi.DetectDisk(rule); break;
                 case "SYSTEM":
                     {
                         var last = Sql.Scalar("SELECT MAX(LastUpdate) FROM dbo.MachineLive");

@@ -35,3 +35,4 @@
 29_CheckSheetMau.sql       *
 30_CheckSheetViec.sql       *
 31_CheckSheetViews.sql      *
+32_GiamSatTruyenThong.sql  *
