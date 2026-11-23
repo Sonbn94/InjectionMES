@@ -16,7 +16,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Tài liệu**: đã cập nhật Hướng dẫn mục 11 (HTML + PDF + 4 ảnh mới), `TINH_NANG.md`. Xuất Excel theo mẫu giấy để giai đoạn sau.
 **Đã kiểm tra** (MES_THU + web thử 8099): API đủ luồng (thiếu ảnh, NG, số sai kiểu, xung đột, khóa / mở khóa, không áp dụng, điền bù, sửa mẫu → phiên bản mới, chặn đổi loại đối tượng / xóa mẫu có phiếu), giao diện trên 5 cỡ không lỗi, thông báo được tạo, ảnh có dấu, ảnh bộ đếm khuôn vẫn lưu đúng. **Chưa**: camera thật trên điện thoại, push thật, QR máy trong trang, dữ liệu nhiều tháng.
 **Quay lại**: bản `MesWeb.exe` / web cũ trong `Backup\` (CAP_NHAT.bat tạo); các bảng Cs* không ảnh hưởng chức năng cũ nếu để nguyên.
-**Trạng thái**: CHƯA cài trên server (chờ anh Sơn đồng ý).
+**Trạng thái**: ĐÃ CÀI trên server 23/11/2026 18:42 (THÀNH CÔNG; MesWeb + InjectionCollector Running, web 200, API check sheet 401 khi chưa đăng nhập, MesWeb.exe khớp bản build, 7 bảng Cs* + 13 mẫu nạp tắt). Chưa thử camera / push thật trên điện thoại.
 
 ---
 

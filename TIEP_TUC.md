@@ -21,7 +21,7 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
-- **23/11/2026 – gói `2026-11-23b_check_sheet_dien_tu` (check sheet điện tử; Spec Kit `specs-electronic-checksheet`) đã build + thử trên MES_THU, CHƯA cài server – chờ anh Sơn đồng ý; chưa thử camera / push thật trên điện thoại. Cài xong: tạo mẫu ở Quản trị → Mẫu check sheet.**
+- **23/11/2026 – gói `2026-11-23b_check_sheet_dien_tu` (check sheet điện tử; Spec Kit `specs-electronic-checksheet`) đã build, thử trên MES_THU và ĐÃ CÀI server 23/11 18:42 (THÀNH CÔNG), kèm 13 mẫu có sẵn (nạp TẮT – Quản trị → Mẫu check sheet: chỉnh line / máy rồi Bật); chưa thử camera / push thật trên điện thoại.**
 - **23/11/2026 – gói `2026-11-23a_dau_ngay_gio_anh` (đóng dấu ngày giờ lên ảnh bộ đếm; Spec Kit `specs-photo-timestamp-watermark`) đã build + thử trên MES_THU và ĐÃ CÀI server 23/11 17:12 (THÀNH CÔNG); đóng dấu lỗi thì lưu ảnh gốc + ghi nhật ký; chưa thử chụp thật trên điện thoại.**
 - Commit mới nhất: xem `git log -1` (gói n – sắp xếp cột, phân quyền & bật/tắt chức năng, bộ lọc tra cứu).
 - **Mọi gói đã cài trên server** (đến n, 18/11 16:50, THÀNH CÔNG; không còn gói chờ).
