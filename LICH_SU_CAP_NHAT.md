@@ -11,7 +11,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 ## 2026-11-24 (c) – Grafana: dashboard Andon TV, playlist tự xoay, hướng dẫn kiosk (không đổi MES, không đổi DB)
 **Lý do**: anh Sơn 23/11 tối hỏi mục 8 (Andon trong MES) so với Grafana → chốt dùng Grafana cho màn hình TV (không làm riêng trong MES), làm 3 việc: dashboard Andon, playlist tự xoay, link kiosk.
 **Nội dung**: `Grafana\dashboards\05-andon-tv.json` (12 panel, sinh bởi `CongCu\TaoDashboardAndon.ps1`; 10 giây; chữ lớn); `Scripts\TaoPlaylistGrafana.ps1` (tạo / cập nhật playlist "TV xưởng" qua API Grafana, hỏi mật khẩu admin, không lưu); `HUONG_DAN_TV.md` (địa chỉ kiosk, Chrome toàn màn hình, tự mở khi bật máy); `KE_HOACH_MO_RONG.md` (mục 8 chuyển sang Grafana).
-**Đã kiểm tra**: Grafana trên server đang chạy, đã nạp "4. Check sheet"; 12 câu SQL của Andon chạy đúng trên DB thật (3 chạy, 2 dừng, 1 mất kết nối, OEE 58,1%, 355 shot ca…). **Chưa**: xem dashboard Andon hiển thị trên Grafana (nạp sau khi cập nhật git ≤ 60 giây), chạy `TaoPlaylistGrafana.ps1` (cần mật khẩu admin Grafana), thử trên TV thật.
+**Đã kiểm tra**: Grafana trên server đang chạy, đã nạp "4. Check sheet"; 12 câu SQL của Andon chạy đúng trên DB thật (3 chạy, 2 dừng, 1 mất kết nối, OEE 58,1%, 355 shot ca…). **Sau cập nhật 23/11 20:3x**: Grafana đã nạp "5. Andon TV" (12 panel, làm mới 10 giây) và cả 12 câu SQL chạy đúng qua Grafana bằng tài khoản chỉ đọc. **Chưa**: nhìn dashboard trên TV thật, chạy `TaoPlaylistGrafana.ps1` (cần mật khẩu admin Grafana), thử trên TV thật.
 **Cách cập nhật**: chạy `CAP_NHAT.bat` (kéo git; không có gói mới nên không khởi động lại dịch vụ).
 
 ---
