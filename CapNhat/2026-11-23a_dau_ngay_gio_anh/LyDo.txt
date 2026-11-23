@@ -2,8 +2,8 @@
 Lý do: anh Sơn 23/11: ảnh chụp shot (và ảnh tải lên sau này) đều phải có ngày giờ kiểu time mark để làm bằng chứng.
 Anh chọn: dấu = ngày giờ + họ tên người tải + mã máy + mã khuôn (thiếu máy/khuôn thì bỏ phần đó); góc dưới trái, 1 dòng;
 ảnh cũ giữ nguyên; chỉ lưu bản có dấu; ảnh cắt vùng số cho OCR / huấn luyện AI vẫn lưu riêng, không dấu.
-- Web\MesWeb.exe: ảnh được đóng dấu ở máy chủ trong SavePhoto (giờ máy chủ, không dùng giờ điện thoại); lỗi đóng dấu thì không lưu ảnh.
+- Web\MesWeb.exe: ảnh được đóng dấu ở máy chủ trong SavePhoto (giờ máy chủ, không dùng giờ điện thoại); lỗi đóng dấu thì vẫn lưu ảnh gốc (ghi nhật ký).
 - Web\wwwroot\huongdan.html: hướng dẫn có đoạn về dấu thời gian.
 Không có SQL, không đổi giao diện.
 Đã thử trên bản sao DB (MES_THU từ bản sao lưu 23/11 02:00, web thử 8099): ảnh sáng / tối / dọc / nhỏ có dấu đúng, đọc rõ, không che số; khuôn không gắn máy → không in "Máy";
-ảnh không phải JPEG báo lỗi như cũ; đã xóa MES_THU. Chưa thử trên điện thoại thật, chưa thử lỗi đóng dấu cố ý.
+ảnh không phải JPEG báo lỗi như cũ; đã xóa MES_THU. Đã thử lỗi đóng dấu (JPEG hỏng giải mã): lưu ảnh gốc + ghi nhật ký. Chưa thử trên điện thoại thật.

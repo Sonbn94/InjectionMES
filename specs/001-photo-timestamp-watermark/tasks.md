@@ -3,7 +3,7 @@
 Đặc tả: [spec.md](spec.md) · Kế hoạch: [plan.md](plan.md)
 
 - [x] T001 Thêm `src\MesWeb\PhotoStamp.cs` (vẽ dấu bằng GDI+) và tham chiếu `System.Drawing` trong `MesWeb.csproj`
-- [x] T002 Sửa `SavePhoto` trong `MoldShot.cs`: nhận ngữ cảnh (người dùng, máy, khuôn), đóng dấu trước khi ghi; lỗi → 500, không lưu
+- [x] T002 Sửa `SavePhoto` trong `MoldShot.cs`: nhận ngữ cảnh (người dùng, máy, khuôn), đóng dấu trước khi ghi; lỗi → ghi nhật ký, lưu ảnh gốc
 - [x] T003 Sửa 3 nơi gọi (tháo khuôn, lắp khuôn, đọc kiểm tra/bảo dưỡng) truyền họ tên / máy / khuôn
 - [x] T004 Build bằng MSBuild
 - [x] T005 Thử trên `MES_THU` (đạt: ảnh sáng/tối/dọc/nhỏ, thiếu máy, ảnh không phải JPEG). CHƯA thử: ảnh >4 MB, `_so.jpg`, lỗi đóng dấu cố ý, điện thoại thật

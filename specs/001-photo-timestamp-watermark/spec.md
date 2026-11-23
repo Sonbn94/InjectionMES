@@ -56,7 +56,7 @@ Hệ thống tự nhận QR, tự cắt vùng màn số để học nhận dạn
 
 - Ảnh quá nhỏ hoặc dọc/ngang khác nhau: cỡ chữ dấu tự co theo kích thước ảnh, vẫn đọc rõ.
 - Ảnh gửi lên không phải JPEG hoặc hỏng: giữ nguyên cách báo lỗi hiện tại, không lưu.
-- Đóng dấu thất bại: ảnh KHÔNG được lưu như ảnh chưa dấu mà không báo; người dùng thấy lỗi và chụp/gửi lại.
+- Đóng dấu thất bại: ảnh gốc vẫn được lưu, lỗi ghi vào nhật ký (FR-009).
 - Ảnh đã có dấu rồi (tải lại, chụp lại): không in chồng hai lớp dấu.
 - Ảnh cũ đã lưu trước khi có tính năng: giữ nguyên (FR-011).
 - Dọn ảnh sau 3 năm: không bị ảnh hưởng.
@@ -74,7 +74,7 @@ Hệ thống tự nhận QR, tự cắt vùng màn số để học nhận dạn
 - **FR-007**: Quy tắc đóng dấu PHẢI áp dụng tại một nơi duy nhất mà mọi đường tải ảnh đều đi qua, kể cả chức năng tải ảnh thêm về sau.
 - **FR-008**: Ảnh vùng số cắt riêng và dữ liệu phục vụ nhận dạng số (OCR) / huấn luyện AI PHẢI vẫn được lưu đầy đủ như hiện tại (giữ vĩnh viễn, không bị dọn sau 3 năm) và KHÔNG bị đóng dấu, để dữ liệu huấn luyện sạch.
 - **FR-008b**: Việc tự nhận QR và nhận dạng số trên ảnh vừa chụp PHẢI chạy trên ảnh chưa đóng dấu; dấu chỉ được in ở bước lưu ảnh bằng chứng.
-- **FR-009**: Khi đóng dấu không thành công, hệ thống PHẢI từ chối lưu và báo lỗi rõ cho người dùng, không lưu ảnh không dấu.
+- **FR-009**: Khi đóng dấu không thành công, hệ thống PHẢI vẫn lưu ảnh gốc (không dấu) để không mất ảnh của người dùng, đồng thời ghi lỗi vào nhật ký để quản trị biết. (Anh Sơn quyết định 23/11/2026, thay cho "từ chối lưu".)
 - **FR-010**: Hệ thống KHÔNG được in chồng dấu lên ảnh đã có dấu.
 - **FR-011**: Ảnh đã lưu trước khi tính năng có hiệu lực PHẢI giữ nguyên, không bị sửa hay đóng dấu bổ sung.
 - **FR-012**: Hướng dẫn sử dụng (HTML, PDF), `TINH_NANG.md`, `LICH_SU_CAP_NHAT.md` và `TIEP_TUC.md` PHẢI được cập nhật cùng gói; giao diện không thêm dòng chữ giải thích.

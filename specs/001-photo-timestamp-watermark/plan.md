@@ -35,7 +35,7 @@ Không có vi phạm cần ngoại lệ.
 ### Luồng xử lý (trong `SavePhoto`)
 1. Giải mã base64, kiểm JPEG, kiểm kích thước (như hiện tại).
 2. **Mới**: `PhotoStamp.Apply(jpegBytes, text)` → vẽ dòng dấu vào ảnh, mã hóa lại JPEG chất lượng 90.
-3. Ghi file như cũ. Nếu bước 2 lỗi → ném `ApiException(500, "Không đóng dấu được ảnh…")`, không lưu (FR-009).
+3. Ghi file như cũ. Nếu bước 2 lỗi → ghi nhật ký và **lưu ảnh gốc** (anh Sơn quyết định 23/11/2026), không chặn người dùng (FR-009).
 
 ### Nội dung dấu (FR-002..FR-004)
 `dd/MM/yyyy HH:mm:ss · <Họ tên> · Máy <mã máy> · Khuôn <mã khuôn>`
@@ -67,7 +67,7 @@ Quy ước: mọi chức năng tải ảnh mới PHẢI lưu bằng `SavePhoto` 
 | Rủi ro | Cách xử lý |
 |---|---|
 | Dấu che dãy số trên màn bộ đếm | Dấu nhỏ, góc dưới; thử bộ ảnh mẫu thật, xem mắt |
-| GDI+ lỗi trên dịch vụ Windows (thiếu phông, quyền) | Thử trên web thử chạy `/console` và chạy như dịch vụ; lỗi → báo rõ, không lưu ảnh không dấu |
+| GDI+ lỗi trên dịch vụ Windows (thiếu phông, quyền) | Thử trên web thử chạy `/console` và chạy như dịch vụ; lỗi → ghi nhật ký, lưu ảnh gốc |
 | Ảnh có EXIF xoay | Ảnh gửi lên đã vẽ lại qua canvas trên điện thoại (không còn EXIF); vẫn kiểm bằng ảnh mẫu |
 | Tăng dung lượng đĩa E: | Ước tính tăng nhỏ; kiểm dung lượng sau 1 tuần |
 

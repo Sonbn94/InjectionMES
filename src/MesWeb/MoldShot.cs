@@ -382,9 +382,9 @@ namespace MesWeb
             catch (FormatException) { throw new ApiException(400, "Ảnh gửi lên không hợp lệ."); }
             if (data.Length < 100 || data[0] != 0xFF || data[1] != 0xD8) throw new ApiException(400, "Ảnh phải là JPEG.");
             if (data.Length > MaxPhotoBytes) throw new ApiException(413, "Ảnh quá lớn.");
-            // Dấu thời gian làm bằng chứng (đóng đúng 1 lần, tại đây). Lỗi → không lưu ảnh không dấu.
+            // Dấu thời gian làm bằng chứng (đóng đúng 1 lần, tại đây). Lỗi đóng dấu → ghi nhật ký và LƯU ẢNH GỐC (không mất ảnh của người dùng).
             try { data = PhotoStamp.Apply(data, StampText(c, mold, machine)); }
-            catch (Exception ex) { throw new ApiException(500, "Không đóng dấu được ảnh: " + ex.Message); }
+            catch (Exception ex) { Program.Log("Shot khuôn: không đóng dấu được ảnh khuôn " + mold + ", lưu ảnh gốc: " + ex.Message); }
             string rel = t.ToString("yyyy") + "\\" + t.ToString("MM") + "\\" + "K" + mold + "_" + t.ToString("yyyyMMdd_HHmm") + "_" + tag + "_" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".jpg";
             string full = Path.Combine(PhotoDir, rel);
             try
