@@ -86,7 +86,7 @@ Cập nhật 21/11/2026. Xưởng đúc nhựa KB Tech.
   - máy / khuôn không có thì bỏ phần đó; chữ trắng viền đen, tự co theo cỡ ảnh, quá dài thì xuống 2 dòng;
   - dấu vẽ thẳng vào ảnh (tải về / gửi khách vẫn còn); chỉ lưu bản có dấu, không giữ bản gốc; **ảnh cũ giữ nguyên**;
   - ảnh cắt vùng số `_so.jpg` (huấn luyện OCR) **không đóng dấu**, vẫn giữ mãi; nhận QR / phân tích số chạy trên ảnh chưa dấu;
-  - đóng dấu lỗi thì **vẫn lưu ảnh gốc** (không dấu) và ghi nhật ký `Logsweb_*.log` ("không đóng dấu được ảnh…"); mọi chức năng tải ảnh mới **phải lưu bằng `SavePhoto`** (`MoldShot.cs`) để tự có dấu.
+  - đóng dấu lỗi thì **vẫn lưu ảnh gốc** (không dấu) và ghi nhật ký `Logs/web_*.log` ("không đóng dấu được ảnh…"); mọi chức năng tải ảnh mới **phải lưu bằng `SavePhoto`** (`MoldShot.cs`) để tự có dấu.
 
 ## 4. Mã QR
 
