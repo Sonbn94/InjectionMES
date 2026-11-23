@@ -423,3 +423,81 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 .srres { flex: 0 1 auto; max-height: 55%; display: flex; flex-direction: column; min-height: 0; }
 .srfiles { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 150px; }
 @media (max-width: 760px) { .srres, .srfiles { display: block; max-height: none; min-height: 0; } }
+
+/* ===== Check sheet điện tử (23/11/2026) ===== */
+.csbar { flex-wrap: wrap; gap: 8px; align-items: center; }
+.csbar select, .csbar input { min-height: 36px; }
+.cstgt { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.csbody { flex: 1; min-height: 0; overflow: auto; }
+.cschips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.cschip { border: 1px solid var(--line); background: #fff; border-radius: 18px; padding: 8px 14px; min-height: 40px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.cschip.on { outline: 2px solid var(--accent, #2563eb); font-weight: 600; }
+.cschip.open { border-color: #2563eb; }
+.cschip.late { border-color: #d97706; background: #fffbeb; }
+.cschip.closed { border-color: #dc2626; background: #fef2f2; }
+.cschip.future { color: #9ca3af; }
+.cschip.done, .cschip.bu { background: #ecfdf5; border-color: #16a34a; }
+.cschip.conf { background: #dcfce7; border-color: #15803d; }
+.cschip.na { background: #f3f4f6; color: #6b7280; }
+.csstat { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; }
+.csform { display: flex; flex-direction: column; gap: 6px; }
+.csgroup { font-weight: 700; margin-top: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.csitem { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+.csitem.has { border-left: 4px solid #16a34a; }
+.csitem.ng { border-left: 4px solid #dc2626; background: #fef2f2; }
+.cstext { display: flex; flex-direction: column; }
+.cstext small { color: var(--dim, #6b7280); }
+.csctl { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cssym { min-width: 52px; min-height: 44px; border: 1px solid var(--line); background: #f9fafb; border-radius: 8px; font-size: 16px; cursor: pointer; }
+.cssym.on { background: #16a34a; color: #fff; border-color: #16a34a; }
+.cssym.abn.on { background: #dc2626; border-color: #dc2626; }
+.csunit { color: var(--dim, #6b7280); }
+.csbadge { font-weight: 700; }
+.csextra { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.csph { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.csx { border: 0; background: #e5e7eb; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; margin-left: -10px; }
+.cthumb.big { height: 90px; max-width: 140px; }
+.csfoot { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 16px; position: sticky; bottom: 0; background: var(--bg, #f3f4f6); padding: 8px 0; }
+.csfoot .btn { min-height: 44px; }
+.csmonth { overflow: auto; min-height: 0; flex: 1; }
+.csgrid { border-collapse: collapse; font-size: 12px; }
+.csgrid th, .csgrid td { border: 1px solid var(--line); padding: 2px 4px; text-align: center; white-space: nowrap; }
+.csgrid .csfirst { position: sticky; left: 0; background: #f9fafb; text-align: left; max-width: 240px; min-width: 150px; white-space: normal; z-index: 1; }
+.csgrid .csday { background: #eef2ff; }
+.csgrid .csday.today { background: #bfdbfe; }
+.csgrid .csslot { font-size: 10px; color: var(--dim, #6b7280); }
+.csgrid .csgrp td { background: #f3f4f6; text-align: left; font-weight: 700; }
+.csgrid .cscell.ok { background: #ecfdf5; cursor: pointer; }
+.csgrid .cscell.ng { background: #fee2e2; color: #b91c1c; font-weight: 700; cursor: pointer; }
+.csgrid .cscell.bu { outline: 1px dashed #d97706; outline-offset: -2px; }
+.csgrid .cscell.ph { text-decoration: underline; }
+.csgrid .cscell.miss { color: #dc2626; background: #fff7ed; }
+.csgrid .cscell.na { background: #f3f4f6; color: #9ca3af; }
+.csgrid .csgone td { opacity: .55; }
+.csgrid .csconf .cscell { cursor: pointer; }
+.cscfg { min-height: 0; overflow: auto; flex: 1; }
+.csrowbtns { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.csdlg { max-width: 980px; width: 96vw; max-height: 94vh; display: flex; flex-direction: column; }
+.csdlg .body { overflow: auto; min-height: 0; flex: 1; }
+.cseditor h4 { margin: 14px 0 6px; }
+.csie { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 8px; background: #fafafa; display: flex; flex-direction: column; gap: 6px; }
+.csiehead, .csieline, .cssyms { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.cssymed { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; background: #fff; }
+.csed input[type=text] { width: 100%; }
+@media (max-width: 760px) {
+  .csbar { flex-direction: column; align-items: stretch; }
+  .csbar select, .csbar input, .cstgt select { width: 100%; max-width: none; }
+  .cssym { min-width: 56px; min-height: 48px; }
+  .csiehead input { width: 100% !important; }
+  .csdlg { width: 100vw; max-height: 100vh; border-radius: 0; }
+}
+.csed { border-collapse: collapse; width: 100%; }
+.csed th, .csed td { border: 1px solid var(--line); padding: 3px 5px; text-align: left; }
+.csed td input[type=text] { width: 100%; }
+.csmonth { background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+@media (max-width: 760px) { .csgrid .csfirst { min-width: 110px; max-width: 120px; font-size: 11px; } .csgrid { font-size: 11px; } }
+.csgrid .csgrp td { position: sticky; left: 0; z-index: 1; }
+.csslots { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.csslotrow { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: #fafafa; }
+.csf { display: inline-flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--dim, #6b7280); }
+.csf input[type=checkbox] { width: 22px; height: 22px; }

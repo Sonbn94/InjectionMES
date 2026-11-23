@@ -57,6 +57,8 @@
     <Compile Include="Access.cs" />
     <Compile Include="MoldShot.cs" />
     <Compile Include="PhotoStamp.cs" />
+    <Compile Include="PhotoStore.cs" />
+    <Compile Include="CheckSheet.cs" />
     <Compile Include="Qr.cs" />
     <Compile Include="WebPush.cs" />
     <Compile Include="Notify.cs" />

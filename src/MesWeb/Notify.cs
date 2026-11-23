@@ -53,6 +53,15 @@ namespace MesWeb
                 Roles = new[] { "Admin" }, RepeatMin = 0, RepeatMax = 0,
                 Title = "MES: {van_de}", Body = "{noi_dung}", Url = "#overview",
                 Vars = new[] { new[] { "van_de", "tên sự cố" }, new[] { "noi_dung", "chi tiết" } } },
+            new Def { Code = "CHECK_NG", Name = "Check sheet bất thường", Group = "Check sheet", ThrLabel = "Tự đóng sau", Unit = "giờ", Thr = 24,
+                Roles = new[] { "Engineer", "Supervisor" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "Check sheet: {doi_tuong} bất thường", Body = "{mau} – {hang_muc}: {gia_tri} ({cot}, {nguoi} {gio})", Url = "#checksheet?sheet={id}",
+                Vars = new[] { new[] { "mau", "tên check sheet" }, new[] { "doi_tuong", "máy / khuôn / line" }, new[] { "hang_muc", "nội dung hạng mục" }, new[] { "gia_tri", "giá trị / ký hiệu đã ghi" },
+                               new[] { "cot", "cột (ngày / ca / giờ)" }, new[] { "nguoi", "người điền" }, new[] { "gio", "giờ điền (HH:mm)" } } },
+            new Def { Code = "CHECK_LATE", Name = "Check sheet quá hạn chưa điền", Group = "Check sheet", ThrLabel = "Quá hạn thêm", Unit = "phút", Thr = 0,
+                Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 60, RepeatMax = 2,
+                Title = "Check sheet quá hạn: {doi_tuong}", Body = "{mau} – cột {cot} (hạn {han} ngày {ngay}) chưa điền.", Url = "#checksheet?template={id}",
+                Vars = new[] { new[] { "mau", "tên check sheet" }, new[] { "doi_tuong", "máy / khuôn / line" }, new[] { "cot", "cột (ngày / ca / giờ)" }, new[] { "han", "giờ hạn (HH:mm)" }, new[] { "ngay", "ngày làm việc (dd/MM)" } } },
         };
         static Def DefOf(string code) { return Defs.FirstOrDefault(d => d.Code == code); }
 
@@ -505,6 +514,8 @@ namespace MesWeb
                         }
                         break;
                     }
+                case "CHECK_NG": list = CheckSheetApi.DetectNg(rule); break;
+                case "CHECK_LATE": list = CheckSheetApi.DetectLate(rule); break;
                 case "SYSTEM":
                     {
                         var last = Sql.Scalar("SELECT MAX(LastUpdate) FROM dbo.MachineLive");

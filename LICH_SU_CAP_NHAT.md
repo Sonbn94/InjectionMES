@@ -8,6 +8,17 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-23 (b) – Check sheet điện tử: mẫu tùy chỉnh, ảnh theo hạng mục, bảng tháng, xác nhận, thông báo (gói `2026-11-23b_check_sheet_dien_tu`)
+**Lý do**: anh Sơn 23/11: check sheet điện tử (file mẫu 23 trang tính: 3D5S, kiểm tra thiết bị hằng ngày, nhiệt độ bracket…), tạo nhiều loại tùy chỉnh giống trang Thông báo, hạng mục nào cần thì chụp ảnh. Làm theo Spec Kit: `specs\002-electronic-checksheet\` (spec, plan, data-model, quickstart, review, tasks).
+**Nội dung**: `Database\28_CheckSheet.sql` (7 bảng Cs*); `MesWeb.exe` – `CheckSheet.cs` (API người dùng + quản trị, phiên bản mẫu bất biến, lưu cột nguyên tử, ảnh tải riêng có dấu qua `PhotoStore.cs`, xác nhận / khóa / mở khóa, bảng tháng, thông báo `CHECK_NG` / `CHECK_LATE`); `app.js` / `app.css` – trang **Check sheet** (điền phiếu + Bảng tháng) và **Quản trị → Mẫu check sheet**; chức năng `checksheet` trong Phân quyền.
+**Quyết định**: mỗi mẫu tự chọn vai trò điền (Tổ trưởng / Kỹ thuật / Quản trị) và xác nhận; xác nhận từng cột; điền trễ đến hết ngày hôm sau ("bù"), quá nữa ghi lý do; ca đêm sau nửa đêm thuộc ngày hôm trước; ≤ 12 cột, ≤ 120 hạng mục, ≤ 3 ảnh / hạng mục.
+**Tài liệu**: đã cập nhật Hướng dẫn mục 11 (HTML + PDF + 4 ảnh mới), `TINH_NANG.md`. Xuất Excel theo mẫu giấy để giai đoạn sau.
+**Đã kiểm tra** (MES_THU + web thử 8099): API đủ luồng (thiếu ảnh, NG, số sai kiểu, xung đột, khóa / mở khóa, không áp dụng, điền bù, sửa mẫu → phiên bản mới, chặn đổi loại đối tượng / xóa mẫu có phiếu), giao diện trên 5 cỡ không lỗi, thông báo được tạo, ảnh có dấu, ảnh bộ đếm khuôn vẫn lưu đúng. **Chưa**: camera thật trên điện thoại, push thật, QR máy trong trang, dữ liệu nhiều tháng.
+**Quay lại**: bản `MesWeb.exe` / web cũ trong `Backup\` (CAP_NHAT.bat tạo); các bảng Cs* không ảnh hưởng chức năng cũ nếu để nguyên.
+**Trạng thái**: CHƯA cài trên server (chờ anh Sơn đồng ý).
+
+---
+
 ## 2026-11-23 (a) – Đóng dấu ngày giờ lên ảnh bộ đếm làm bằng chứng (gói `2026-11-23a_dau_ngay_gio_anh`)
 **Lý do**: anh Sơn 23/11: ảnh chụp shot và ảnh tải lên sau này đều phải có ngày giờ kiểu time mark làm bằng chứng. Làm theo Spec Kit: `specs\001-photo-timestamp-watermark\` (spec, plan, tasks, quickstart).
 **Nội dung**: `MesWeb.exe` – `PhotoStamp.cs` (GDI+) + `SavePhoto` đóng dấu 1 lần: `dd/MM/yyyy HH:mm:ss · Họ tên · Máy … · Khuôn …` ở góc dưới trái (giờ máy chủ; thiếu máy/khuôn thì bỏ). Ảnh cũ giữ nguyên; ảnh cắt vùng số `_so.jpg` không dấu; đóng dấu lỗi → lưu ảnh gốc + ghi nhật ký. Không SQL, không đổi giao diện.

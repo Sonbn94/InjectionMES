@@ -121,6 +121,7 @@
     <li><a href="#p8">Quét QR nhanh &amp; Hoạt động máy</a></li>
     <li><a href="#p9">Việc mỗi ca &amp; lỗi thường gặp</a></li>
     <li><a href="#p10">Báo cáo shot gửi khách hàng</a></li>
+    <li><a href="#p11">Check sheet điện tử</a></li>
   </ol>
 </nav>
 
@@ -482,6 +483,59 @@
       </ol>
       <div class="tip">Lần đầu với mỗi khuôn, MES tự tìm “phần cộng trước bộ đếm” từ ô Shot hiện tại trong file khách (VD <i>=49880+204297+148970</i> → bộ đếm đang chỉ 204297). Khi tích <b>Bộ đếm đã thay / về 0</b> lúc đọc số, MES tự cộng dồn tiếp.</div>
       <div class="warn">Sửa tay file đã tải về thì nhớ <b>Nạp file khách</b> lại, nếu không ngày hôm sau MES tạo tiếp từ bản cũ của MES.</div>
+    </div>
+  </div>
+</section>
+<!-- ============================================================ 11 -->
+<section class="part" id="p11">
+  <h2><span class="no">11</span> Check sheet điện tử (điền phiếu, bảng tháng, tạo mẫu)</h2>
+  <p class="lead">Thay tờ check sheet giấy: mỗi loại (kiểm tra thiết bị hằng ngày, 3D5S, nhiệt độ bracket…) do <b>Quản trị tự tạo</b>; người làm điền trên điện thoại, hạng mục nào cần thì <b>chụp ảnh</b> – ảnh tự có <b>dấu ngày giờ · họ tên · tên mẫu · đối tượng · hạng mục</b>.</p>
+  <h3>Điền phiếu (Tổ trưởng trở lên)</h3>
+  <div class="step two">
+    <figure class="shot"><img src="anh/24_checksheet_chon.jpg" alt="Chọn mẫu, máy và cột"></figure>
+    <div class="txt">
+      <ol>
+        <li>Menu → <b>Check sheet</b>. Chọn <b>loại check sheet</b>, chọn <b>máy</b> (hoặc bấm <span class="btnlike">▦ QR máy</span> quét tem trên máy; loại gắn khuôn / line thì chọn khuôn / line), chọn ngày (mặc định là ngày làm việc hiện tại).</li>
+        <li>Hàng nút phía dưới là các <b>cột</b> (ngày / ca / khung giờ): <b>viền xanh</b> đang đến giờ điền · <b>cam !</b> quá giờ · <b>đỏ</b> quá hạn bù · <b>✓</b> đã điền · <b>bù</b> điền trễ · <b>✔</b> đã xác nhận · <b>–</b> không áp dụng · xám: chưa đến giờ. Ca đêm sau nửa đêm vẫn tính vào ngày hôm trước.</li>
+        <li>Mỗi hạng mục chọn kết quả: nút <b>O / Δ / X / I</b> (hoặc OK / NG theo mẫu), hoặc nhập <b>số đo</b> – nhập ngoài tiêu chuẩn thì hiện <b>NG</b> đỏ.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="step two">
+    <figure class="shot"><img src="anh/25_checksheet_dien.jpg" alt="Điền hạng mục, NG, ảnh và ghi chú"></figure>
+    <div class="txt">
+      <ol>
+        <li>Hạng mục có nút <span class="btnlike">📷 *</span>: <b>bắt buộc chụp ảnh</b> (mỗi hạng mục tối đa 3 ảnh). Bấm 📷 → chụp → thấy ảnh nhỏ bên cạnh; bấm ✕ để chụp lại.</li>
+        <li>Hạng mục NG có thể yêu cầu <b>ảnh</b> và <b>ghi chú</b> (ô có dấu *). Thiếu thì bấm Lưu sẽ báo đúng hạng mục còn thiếu.</li>
+        <li><span class="btnlike">Tất cả OK</span> chọn nhanh OK cho các mục chưa chọn → sửa mục nào khác rồi <span class="btnlike">Lưu cột</span>. Lưu là cả cột hoặc không lưu gì.</li>
+        <li><span class="btnlike">Không áp dụng</span>: máy nghỉ / không chạy ca đó – ghi lý do; cột này không bị tính quá hạn.</li>
+        <li>Quên điền: cho điền bù đến hết ngày hôm sau (ô đánh dấu <b>bù</b>); quá nữa phải ghi <b>lý do</b>.</li>
+      </ol>
+      <div class="tip">Ảnh tải lên có dấu ngày giờ do <b>máy chủ</b> in, không phụ thuộc đồng hồ điện thoại – làm bằng chứng.</div>
+    </div>
+  </div>
+  <h3>Bảng tháng &amp; xác nhận</h3>
+  <div class="step two">
+    <figure class="shot"><img src="anh/26_checksheet_thang.jpg" alt="Bảng tháng"></figure>
+    <div class="txt">
+      <ol>
+        <li>Tab <b>Bảng tháng</b>: hàng = hạng mục, cột = ngày × ca / giờ. Ô <b>xanh</b> OK · <b>đỏ</b> NG · ô gạch chân có ảnh · viền cam đứt = điền bù · chấm đỏ = chưa điền · <b>–</b> không áp dụng. Bấm một ô để xem người điền, giờ, ảnh.</li>
+        <li>Dòng cuối <b>Xác nhận</b>: bấm ô để mở phiếu ngày đó, rồi bấm <span class="btnlike">Xác nhận cột</span> (Kỹ thuật trở lên, mặc định; người điền không tự xác nhận cột của mình). Cột đã xác nhận bị <b>khóa</b>; chỉ Quản trị <span class="btnlike">Mở khóa</span> kèm lý do.</li>
+        <li>Có mục NG hoặc cột quá hạn chưa điền thì người phụ trách nhận <b>thông báo</b> (cài ở Quản trị → Thông báo: <i>Check sheet bất thường</i>, <i>Check sheet quá hạn chưa điền</i>).</li>
+      </ol>
+    </div>
+  </div>
+  <h3>Tạo / sửa mẫu (Quản trị)</h3>
+  <div class="step two">
+    <figure class="shot"><img src="anh/28_mau_soan.jpg" alt="Soạn mẫu check sheet"></figure>
+    <div class="txt">
+      <ol>
+        <li>Menu → Quản trị → <b>Mẫu check sheet</b> → <span class="btnlike">+ Thêm mẫu</span> (hoặc bấm một mẫu để sửa; <span class="btnlike">Sao chép</span> để làm mẫu tương tự).</li>
+        <li>Khai báo: <b>tên</b>, <b>mã tài liệu</b>, <b>đối tượng</b> (Máy / Khuôn / Line / Khác; Máy có thể chọn máy áp dụng), <b>vai trò điền</b> và <b>vai trò xác nhận</b>, thông báo khi bất thường / quá hạn.</li>
+        <li><b>Cột</b>: tên (Ngày, Ca đêm, 9h…), <b>giờ hạn</b>, “sang ngày sau” cho khung giờ sau nửa đêm, thời gian cho phép trễ, thời gian được điền trước hạn.</li>
+        <li><b>Hạng mục</b>: nhóm, nội dung, tiêu chuẩn, phương pháp; kiểu kết quả <b>Ký hiệu</b> (O/Δ/X/I hoặc OK/NG, tích “Bất thường” cho ký hiệu tính là hỏng), <b>Số đo</b> (giới hạn từ – đến, đơn vị) hoặc <b>Văn bản</b>; <b>Ảnh</b>: không / luôn cần / khi bất thường; <b>Ghi chú</b> bắt buộc khi bất thường. <span class="btnlike">Dán nhiều dòng</span> thêm nhanh nhiều hạng mục từ Excel.</li>
+        <li><span class="btnlike">Lưu (phiên bản mới)</span>: phiếu đã điền giữ nguyên nội dung cũ, từ lúc lưu trở đi dùng bản mới. Mẫu đã có phiếu thì không xóa, chỉ <b>Tắt</b>; không đổi được loại đối tượng.</li>
+      </ol>
     </div>
   </div>
 </section>

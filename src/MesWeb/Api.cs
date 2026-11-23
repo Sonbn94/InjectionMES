@@ -72,6 +72,7 @@ namespace MesWeb
                 "SELECT UserId, UserName, FullName, Role, Active, MustChangePassword, CreatedAt, LastLogin FROM dbo.AppUser ORDER BY UserName"));
             w.Map("POST", "/api/users", Role.Admin, SaveUser);
             MoldShotApi.Register(w);                                       // shot khuôn: ảnh bộ đếm, bảo dưỡng (18/11/2026)
+            CheckSheetApi.Register(w);                                     // check sheet điện tử (23/11/2026)
             QrApi.Register(w);                                             // quét QR khuôn (mã tài sản) / máy đúc (mã máy) (18/11/2026)
             w.Map("GET", "/api/access", Role.Viewer, Access.Get);          // phân quyền + bật/tắt chức năng
             w.Map("POST", "/api/access", Role.Admin, Access.Save);

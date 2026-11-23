@@ -33,7 +33,7 @@ window.__audit = function () {
   return issues.filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 6);
 };
 window.__runAudit = async function () {
-  var ids = ['overview', 'lookup', 'changes', 'cond', 'alarms', 'oee', 'moldshot', 'shotreport', 'downtime', 'molds', 'rejects', 'catalog', 'users', 'access', 'audit', 'notify', 'install', 'guide'], res = {};
+  var ids = ['overview', 'lookup', 'changes', 'cond', 'alarms', 'oee', 'moldshot', 'checksheet', 'checksheetcfg', 'shotreport', 'downtime', 'molds', 'rejects', 'catalog', 'users', 'access', 'audit', 'notify', 'install', 'guide'], res = {};
   window.__res = null;
   for (var id of ids) {
     location.hash = '#' + id; await new Promise(function (r) { setTimeout(r, 2500); });

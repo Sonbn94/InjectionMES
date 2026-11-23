@@ -31,3 +31,4 @@
 24_ThongBao.sql             *
 25_GhiNhoDangNhap.sql       *
 27_BaoCaoShotKhachHang.sql  *
+28_CheckSheet.sql          *

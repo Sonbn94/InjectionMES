@@ -1,0 +1,9 @@
+﻿2026-11-23 (b) – Check sheet điện tử (mẫu tùy chỉnh, ảnh theo hạng mục, bảng tháng, xác nhận, thông báo) – Spec Kit: specs\002-electronic-checksheet
+Lý do: anh Sơn 23/11: làm check sheet điện tử thay tờ giấy (file mẫu 23 trang tính), tạo được nhiều loại check sheet tùy chỉnh nội dung giống trang cài đặt Thông báo; hạng mục nào cần thì chụp ảnh.
+Anh chọn: có cả thông báo khi bất thường / quá hạn; mỗi mẫu tự chọn vai trò điền và xác nhận; xác nhận theo từng cột; sửa mẫu giữa tháng thì phiếu cũ giữ nguyên; điền trễ đến hết ngày hôm sau (đánh dấu "bù"); ca lấy từ Danh mục Ca / giờ hạn khai báo từng cột.
+- Database\28_CheckSheet.sql: 7 bảng mới CsTemplate, CsTemplateVer, CsSheet, CsSlot, CsResult, CsPhoto, CsHistory (không đụng bảng đang chạy).
+- Web\MesWeb.exe: API check sheet (CheckSheet.cs), lưu ảnh dùng chung có dấu ngày giờ (PhotoStore.cs), 2 loại thông báo CHECK_NG / CHECK_LATE, chức năng "Check sheet" trong Phân quyền.
+- Web\wwwroot\app.js, app.css: trang Check sheet (điền phiếu, Bảng tháng) + trang Quản trị → Mẫu check sheet; huongdan.html: mục 11 mới.
+Cài xong: Quản trị → Mẫu check sheet → thêm mẫu (chưa có mẫu nào); Quản trị → Thông báo: xem 2 loại mới "Check sheet bất thường" / "quá hạn chưa điền" và chọn người nhận; Phân quyền: chức năng Check sheet (mặc định xem: mọi người, điền: Tổ trưởng trở lên).
+Đã thử trên bản sao DB (MES_THU từ bản sao lưu 23/11 02:00, web thử 8099): tạo / sửa / sao chép / tắt mẫu, kiểm tra thiếu ảnh / NG / số sai kiểu / xung đột / khóa / mở khóa / không áp dụng / điền bù, bảng tháng, phiên bản mẫu, thông báo CHECK_NG + CHECK_LATE được tạo; ảnh có dấu; rà giao diện 2 trang mới ở 5 cỡ (375, 768, 1024, 1366, 1920): không lỗi. Đã xóa MES_THU sau khi thử.
+Chưa thử: chụp ảnh thật bằng camera điện thoại, push thông báo thật tới điện thoại, quét QR máy trong trang này, bảng tháng với nhiều tháng dữ liệu thật.
