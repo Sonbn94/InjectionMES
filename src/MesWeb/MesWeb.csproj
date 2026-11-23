@@ -35,6 +35,7 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
     <Reference Include="System.Data" />
     <Reference Include="System.Xml" />
     <Reference Include="System.Xml.Linq" />
@@ -55,6 +56,7 @@
     <Compile Include="MoldCondition.cs" />
     <Compile Include="Access.cs" />
     <Compile Include="MoldShot.cs" />
+    <Compile Include="PhotoStamp.cs" />
     <Compile Include="Qr.cs" />
     <Compile Include="WebPush.cs" />
     <Compile Include="Notify.cs" />

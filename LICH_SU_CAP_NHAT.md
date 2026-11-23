@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-23 (a) – Đóng dấu ngày giờ lên ảnh bộ đếm làm bằng chứng (gói `2026-11-23a_dau_ngay_gio_anh`)
+**Lý do**: anh Sơn 23/11: ảnh chụp shot và ảnh tải lên sau này đều phải có ngày giờ kiểu time mark làm bằng chứng. Làm theo Spec Kit: `specs\001-photo-timestamp-watermark\` (spec, plan, tasks, quickstart).
+**Nội dung**: `MesWeb.exe` – `PhotoStamp.cs` (GDI+) + `SavePhoto` đóng dấu 1 lần: `dd/MM/yyyy HH:mm:ss · Họ tên · Máy … · Khuôn …` ở góc dưới trái (giờ máy chủ; thiếu máy/khuôn thì bỏ). Ảnh cũ giữ nguyên; ảnh cắt vùng số `_so.jpg` không dấu; đóng dấu lỗi → không lưu ảnh. Không SQL, không đổi giao diện.
+**Tài liệu**: đã cập nhật Hướng dẫn (HTML + PDF), `TINH_NANG.md`.
+**Đã kiểm tra**: build Release; thử trên MES_THU + web 8099 với ảnh sáng / tối / dọc / nhỏ, khuôn không gắn máy, ảnh không phải JPEG – đạt. **Chưa**: thử trên điện thoại thật, thử lỗi đóng dấu cố ý, rà giao diện 5 cỡ (không đổi giao diện).
+**Quay lại**: bản cũ trong `Backup\` (do CAP_NHAT.bat tạo).
+**Trạng thái**: CHƯA cài trên server (chờ anh Sơn đồng ý).
+
+---
+
 ## 2026-11-21 (d) – Báo cáo shot khuôn gửi khách hàng (Samkwang / Seowon / UIL) (gói `2026-11-21d_bao_cao_shot_khach_hang`)
 **Lý do**: anh Sơn 21/11: khách yêu cầu báo cáo shot counter hằng ngày theo mẫu của khách (`Data\Mold Counter Form`) – giữ nguyên format, MES tạo mỗi ngày. Anh đồng ý phương án A1–A8: cả 3 khách; điền vào chính file khách; số = lần đọc bộ đếm có ảnh tới giờ chốt (mặc định 08:00), không có số đọc thì giữ số hôm trước; phần cộng trước bộ đếm tự tính lần đầu từ file khách; nút tải + tự tạo mỗi ngày; chưa gửi email; Tổ trưởng trở lên tạo / tải, Quản trị nạp file gốc + cài đặt.
 - `Database\27_BaoCaoShotKhachHang.sql` (thêm vào `THU_TU_CAI_DAT.txt`): `Mold.ShotOffset`, `Mold.ShotOffsetAt`.

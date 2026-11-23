@@ -81,6 +81,12 @@ Cập nhật 21/11/2026. Xưởng đúc nhựa KB Tech.
   - web tự tìm tem QR bộ đếm (ShotLine, Samsung), cắt và phóng to vùng số để dễ đọc, cảnh báo ảnh lóa;
   - bộ đếm cơ thì bấm "Khoanh vùng số";
   - chụp xong con trỏ nhảy vào ô số.
+- **Dấu thời gian trên ảnh** (23/11/2026): mọi ảnh bộ đếm (đọc kiểm tra, bảo dưỡng, thay khuôn) khi lưu được MES **in 1 dòng vào góc dưới trái ảnh** làm bằng chứng: `dd/MM/yyyy HH:mm:ss · Họ tên · Máy A-02 · Khuôn …`.
+  - giờ lấy từ **máy chủ MES** lúc nhận ảnh (không phụ thuộc đồng hồ điện thoại); họ tên lấy từ tài khoản đang đăng nhập;
+  - máy / khuôn không có thì bỏ phần đó; chữ trắng viền đen, tự co theo cỡ ảnh, quá dài thì xuống 2 dòng;
+  - dấu vẽ thẳng vào ảnh (tải về / gửi khách vẫn còn); chỉ lưu bản có dấu, không giữ bản gốc; **ảnh cũ giữ nguyên**;
+  - ảnh cắt vùng số `_so.jpg` (huấn luyện OCR) **không đóng dấu**, vẫn giữ mãi; nhận QR / phân tích số chạy trên ảnh chưa dấu;
+  - đóng dấu lỗi thì không lưu ảnh và báo lỗi; mọi chức năng tải ảnh mới **phải lưu bằng `SavePhoto`** (`MoldShot.cs`) để tự có dấu.
 
 ## 4. Mã QR
 

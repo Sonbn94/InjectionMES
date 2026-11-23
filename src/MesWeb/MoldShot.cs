@@ -244,7 +244,7 @@ namespace MesWeb
                 p.QrOk = QrApi.Verify(c.S("oldQr"), prev.MoldId, prev.MoldName + " (khuôn tháo ra)");
                 if (prev.NoCounter && !v.HasValue) p.Status = "OK";
                 else Evaluate(p, "khuôn tháo ra");
-                p.Photo = SavePhoto(photo, prev.MoldId, t, "T");
+                p.Photo = SavePhoto(photo, prev.MoldId, t, "T", c, machine);
                 ReadOcr(c, "old", p);
                 plan.Items.Add(p);
             }
@@ -259,7 +259,7 @@ namespace MesWeb
                 // khuôn không có bộ đếm, không số, không ảnh: chỉ ghi khi có quét QR xác nhận
                 if (k.NoCounter && !p.Value.HasValue) { if (string.IsNullOrEmpty(c.S("newPhoto")) && p.QrOk == null) return plan; p.Status = "OK"; }
                 else Evaluate(p, "khuôn lắp vào");
-                p.Photo = SavePhoto(c.S("newPhoto"), newMold.Value, t, "L");
+                p.Photo = SavePhoto(c.S("newPhoto"), newMold.Value, t, "L", c, machine);
                 ReadOcr(c, "new", p);
                 plan.Items.Add(p);
             }
@@ -356,8 +356,24 @@ namespace MesWeb
         static bool Flag(Ctx c, string name) { string s = c.S(name, ""); return s == "true" || s == "1"; }
         static string Trim(string s, int max) { if (string.IsNullOrWhiteSpace(s)) return null; s = s.Trim(); return s.Length > max ? s.Substring(0, max) : s; }
 
+        /// <summary>Nội dung dấu: ngày giờ máy chủ · họ tên người tải · Máy {mã} · Khuôn {mã}. Trường không có thì bỏ.</summary>
+        static string StampText(Ctx c, int mold, int? machine)
+        {
+            var parts = new List<string> { DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture) };
+            string who = c.Session == null ? null : (string.IsNullOrWhiteSpace(c.Session.FullName) ? c.Session.UserName : c.Session.FullName);
+            if (!string.IsNullOrWhiteSpace(who)) parts.Add(who.Trim());
+            object mc = machine.HasValue
+                ? Sql.Scalar("SELECT Code FROM dbo.Machine WHERE MachineId = @m", "@m", machine.Value)
+                : Sql.Scalar("SELECT m.Code FROM dbo.vw_MoldShotStatus s JOIN dbo.Machine m ON m.MachineId = s.MountedMachineId WHERE s.MoldId = @k", "@k", mold);
+            if (mc != null && !(mc is DBNull) && Convert.ToString(mc).Trim() != "") parts.Add("Máy " + Convert.ToString(mc).Trim());
+            var k = MoldInfo(mold);
+            string kc = string.IsNullOrWhiteSpace(k.Code) ? k.Name : k.Code;
+            if (!string.IsNullOrWhiteSpace(kc)) parts.Add("Khuôn " + kc.Trim());
+            return string.Join(" · ", parts);
+        }
+
         /// <summary>Ảnh gửi lên dạng data URL JPEG (đã thu nhỏ trên điện thoại). Trả tên file tương đối trong PhotoDir, null nếu không có ảnh.</summary>
-        static string SavePhoto(string dataUrl, int mold, DateTime t, string tag)
+        static string SavePhoto(string dataUrl, int mold, DateTime t, string tag, Ctx c, int? machine)
         {
             if (string.IsNullOrEmpty(dataUrl)) return null;
             int i = dataUrl.IndexOf("base64,", StringComparison.Ordinal);
@@ -366,6 +382,9 @@ namespace MesWeb
             catch (FormatException) { throw new ApiException(400, "Ảnh gửi lên không hợp lệ."); }
             if (data.Length < 100 || data[0] != 0xFF || data[1] != 0xD8) throw new ApiException(400, "Ảnh phải là JPEG.");
             if (data.Length > MaxPhotoBytes) throw new ApiException(413, "Ảnh quá lớn.");
+            // Dấu thời gian làm bằng chứng (đóng đúng 1 lần, tại đây). Lỗi → không lưu ảnh không dấu.
+            try { data = PhotoStamp.Apply(data, StampText(c, mold, machine)); }
+            catch (Exception ex) { throw new ApiException(500, "Không đóng dấu được ảnh: " + ex.Message); }
             string rel = t.ToString("yyyy") + "\\" + t.ToString("MM") + "\\" + "K" + mold + "_" + t.ToString("yyyyMMdd_HHmm") + "_" + tag + "_" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".jpg";
             string full = Path.Combine(PhotoDir, rel);
             try
@@ -409,7 +428,7 @@ namespace MesWeb
             if (p.Value.HasValue) Evaluate(p, "");
             if (p.Status == "Pending" && kind == "Check" && p.MachineShots > 0 && !Deviates(p.Deviation ?? 0, p.MachineShots.Value)) p.Status = "OK";
             if (kind == "Maint" && p.Status == "Missing") p.Status = "OK";
-            p.Photo = SavePhoto(c.S("photo"), mold, t, kind == "Maint" ? "B" : "K");
+            p.Photo = SavePhoto(c.S("photo"), mold, t, kind == "Maint" ? "B" : "K", c, null);
             ReadOcr(c, "", p);
             try { Insert(p, null, c.Session.UserName); }
             catch { Discard(new ChangePlan { Items = { p } }); throw; }
