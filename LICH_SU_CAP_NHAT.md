@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-24 (c) – Grafana: dashboard Andon TV, playlist tự xoay, hướng dẫn kiosk (không đổi MES, không đổi DB)
+**Lý do**: anh Sơn 23/11 tối hỏi mục 8 (Andon trong MES) so với Grafana → chốt dùng Grafana cho màn hình TV (không làm riêng trong MES), làm 3 việc: dashboard Andon, playlist tự xoay, link kiosk.
+**Nội dung**: `Grafana\dashboards\05-andon-tv.json` (12 panel, sinh bởi `CongCu\TaoDashboardAndon.ps1`; 10 giây; chữ lớn); `Scripts\TaoPlaylistGrafana.ps1` (tạo / cập nhật playlist "TV xưởng" qua API Grafana, hỏi mật khẩu admin, không lưu); `HUONG_DAN_TV.md` (địa chỉ kiosk, Chrome toàn màn hình, tự mở khi bật máy); `KE_HOACH_MO_RONG.md` (mục 8 chuyển sang Grafana).
+**Đã kiểm tra**: Grafana trên server đang chạy, đã nạp "4. Check sheet"; 12 câu SQL của Andon chạy đúng trên DB thật (3 chạy, 2 dừng, 1 mất kết nối, OEE 58,1%, 355 shot ca…). **Chưa**: xem dashboard Andon hiển thị trên Grafana (nạp sau khi cập nhật git ≤ 60 giây), chạy `TaoPlaylistGrafana.ps1` (cần mật khẩu admin Grafana), thử trên TV thật.
+**Cách cập nhật**: chạy `CAP_NHAT.bat` (kéo git; không có gói mới nên không khởi động lại dịch vụ).
+
+---
+
 ## 2026-11-25 (a) – Check sheet: việc cần xử lý, nhắc trước giờ, sau thay khuôn, thư viện ảnh NG, nháp ngoại tuyến, view Grafana (gói `2026-11-25a_check_sheet_viec_mo_rong`)
 **Lý do**: anh Sơn 23/11 tối: "làm hết các hạng mục từ 1–6" trong danh sách hướng mở rộng (Nhóm 5 `KE_HOACH_MO_RONG.md`). Spec Kit: `specs\004-checksheet-actions\`.
 **Nội dung**: `Database\30_CheckSheetViec.sql` (bảng `CsAction`), `31_CheckSheetViews.sql` (3 view cho Grafana), `29_CheckSheetMau.sql` (thêm mẫu `CS_SAUTHAYKHUON`, nạp TẮT); `MesWeb.exe` – việc cần xử lý (tự tạo từ NG, nhận / giao / xong + ảnh sau / hủy / mở lại, tự hủy khi sửa thành OK), cờ theo máy (`machine-flags`), thư viện ảnh (`photos`, ảnh nhỏ `?w=`), mẫu kiểu *sau thay khuôn* (`trigger: moldchange`), thông báo `CHECK_DUE` + `CHECK_MOLD`, `summary` thêm số việc / máy chưa kiểm; `app.js` / `app.css` – tab *Việc cần xử lý* và *Ảnh*, chấm 🛠 / ⏳ trên ô máy Tổng quan + ô *Check sheet cần xử lý*, banner ở Hoạt động máy, hàng chờ + nháp ngoại tuyến (IndexedDB), ô *Kiểu điền* trong trình dựng mẫu; `Grafana\dashboards\04-check-sheet.json`.

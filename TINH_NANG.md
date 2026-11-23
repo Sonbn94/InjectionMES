@@ -12,7 +12,7 @@ Cập nhật 21/11/2026. Xưởng đúc nhựa KB Tech.
 | **InjectionCollector** (dịch vụ Windows) | Đọc máy đúc mỗi giây: FANUC ROBOSHOT qua FOCAS2, Euromap 63, module I/O Modbus. Phát hiện shot, trạng thái chạy / dừng / lỗi / mất kết nối, thông số cài đặt và theo dõi, cảnh báo máy. Ghi SQL Server; tính OEE theo ca mỗi 5 phút |
 | **SQL Server 2025 Express** – DB `MES` | Lưu danh mục, shot, thông số, trạng thái, OEE, khuôn, số đếm khuôn, người dùng, nhật ký. Sao lưu tự động 02:00 mỗi đêm (giữ 30 ngày), dữ liệu shot giữ 2 năm |
 | **MesWeb** (dịch vụ Windows, không cần IIS) | Web cho máy tính và điện thoại: `http://192.168.70.250:8080` (hoặc cổng 80), HTTPS `:8443` để cài app trên điện thoại |
-| **Grafana** (tùy chọn) | TV sơ đồ xưởng, dashboard Tổng quan / OEE / Chi tiết máy |
+| **Grafana** (cổng 3000, xem không cần đăng nhập) | TV sơ đồ xưởng, dashboard Tổng quan / OEE / Chi tiết máy / **Check sheet** / **Andon TV** (24/11/2026: chữ lớn, 10 giây, kiosk); playlist tự xoay bằng `ScriptsTaoPlaylistGrafana.ps1` – xem `HUONG_DAN_TV.md` |
 
 **Vai trò người dùng:** Chỉ xem · Tổ trưởng · Kỹ thuật · Quản trị. Quyền xem / sửa từng chức năng và bật / tắt chức năng chỉnh ở trang **Phân quyền & tính năng**.
 

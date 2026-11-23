@@ -62,7 +62,7 @@ Số liệu hiện tại: 6 máy bật thu thập nhưng chỉ 4 gửi dữ li�
 - [ ] **OEE & dừng máy nâng cao**: Pareto lý do dừng theo máy / khuôn / ca; OEE theo khuôn và theo sản phẩm; so sánh ca ngày / đêm và xu hướng tuần; xuất Excel / in A4 như check sheet.
 - [ ] **Báo cáo cuối ca tự gửi** (Zalo / email): OEE, lần dừng chưa có lý do, số đọc bộ đếm thiếu, check sheet quá hạn / NG, việc cần xử lý còn mở.
 - [ ] **Hàng chờ ngoại tuyến dùng chung**: mở rộng cơ chế hàng chờ của check sheet cho Lý do dừng, Thay khuôn, Đọc bộ đếm khi Wi-Fi xưởng yếu.
-- [ ] **Chế độ màn hình TV (Andon)** ngay trong MES: toàn màn hình, tự xoay Tổng quan / việc cần xử lý / check sheet quá hạn, chữ lớn, không cần đăng nhập thao tác.
+- [→ Grafana] **Màn hình TV (Andon)**: KHÔNG làm riêng trong MES (24/11/2026, anh Sơn chốt dùng Grafana) – dashboard `5. Andon TV` + playlist tự xoay + kiosk, xem `HUONG_DAN_TV.md`.
 - [ ] **Điều kiện đúc**: báo lệch + xác nhận "chỉnh tạm" (xem Nhóm 1).
 - [ ] **Người dùng & bảo mật**: báo cáo hoạt động người dùng (ai điền / ai đăng nhập), khóa tài khoản không dùng 60 ngày, nhật ký thao tác có lọc + xuất Excel; hết hạn mật khẩu tùy chọn.
 - [ ] **Tìm kiếm toàn cục** (một ô tìm ở thanh trên): máy, khuôn, phiếu check sheet, việc cần xử lý, lý do dừng.
