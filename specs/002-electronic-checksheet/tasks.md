@@ -26,7 +26,7 @@
 - [x] T011 Rà giao diện 5 cỡ cho 2 trang mới + hộp soạn mẫu (không lỗi)
 - [x] T012 Hướng dẫn mục 11 + 4 ảnh + PDF, `TINH_NANG.md`, `LICH_SU_CAP_NHAT.md`, `TIEP_TUC.md`
 - [x] T013 Gói `CapNhat\2026-11-23b_check_sheet_dien_tu`, commit + push
-- [x] T015 Nạp 14 mẫu có sẵn (29_CheckSheetMau.sql, rà soát nội dung: mau-co-san.md), sấy / Hours / thông báo quá hạn gộp, tối đa 24 cột
+- [x] T015 Nạp 13 mẫu có sẵn (29_CheckSheetMau.sql, rà soát nội dung: mau-co-san.md), sấy / Hours / thông báo quá hạn gộp, tối đa 24 cột
 - [ ] T014 Hỏi anh Sơn đồng ý rồi cài lên server, kiểm tra sau cài
 
 ## Chưa kiểm chứng (ghi rõ)

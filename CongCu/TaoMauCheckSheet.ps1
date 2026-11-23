@@ -135,10 +135,6 @@ Tpl 'CS_BRK_W2019' 'Nhiệt độ bracket W2019 (Upper Insert)' 'PD-PR-010-IJ-00
 Tpl 'CS_BRK_A600' 'Nhiệt độ bracket A600P (Rear)' 'PD-PR-010-IJ-008' 'Other' @('CVT1', 'CVT2') $brSlots @(
   (NItem 'Nhiệt độ' 'Nhiệt độ bracket ở khuôn sau khi Robot xong' '140 °C ± 10 °C' '°C' 130 150)) 51
 
-# 11. Nhiệt độ bracket T835 / T825 -------------------------------------------------------------------------------------------------
-Tpl 'CS_BRK_T835' 'Nhiệt độ bracket T835 / T825' 'PD-PR-010-IJ-010' 'Machine' @() @((Slot '9h' '09:00' $false 60 60), (Slot '14h' '14:00' $false 60 60), (Slot '18h' '18:00' $false 60 60), (Slot '21h' '21:00' $false 60 60), (Slot '2h' '02:00' $true 60 60), (Slot '6h' '06:00' $true 60 60)) @(
-  (NItem 'Nhiệt độ' 'Nhiệt độ thực tế trên khuôn' '140 °C ~ 160 °C' '°C' 140 160)) 52
-
 # 12. Mức nhựa tồn trên hopper -------------------------------------------------------------------------------------------------------
 Tpl 'CS_HOPPER' 'Mức nhựa tồn trên hopper' 'PD-PR-010-IJ-011' 'Machine' @() @((Slot '9h' '09:00' $false 60 60), (Slot '13h' '13:00' $false 60 60), (Slot '18h' '18:00' $false 60 60), (Slot '21h' '21:00' $false 60 60), (Slot '1h' '01:00' $true 60 60), (Slot '6h' '06:00' $true 60 60)) @(
   (TItem 'Nhựa' 'Loại nhựa'), (TItem 'Nhựa' 'Tên nhựa'), (TItem 'Nhựa' 'Màu sắc'),

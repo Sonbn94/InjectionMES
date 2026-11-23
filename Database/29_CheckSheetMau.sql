@@ -104,16 +104,6 @@ BEGIN
     UPDATE dbo.CsTemplate SET CurrentVerId = @v WHERE Id = @t;
 END
 GO
-IF OBJECT_ID(N'dbo.CsTemplate') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.CsTemplate WHERE Code = N'CS_BRK_T835')
-BEGIN
-    DECLARE @t int, @v int;
-    INSERT dbo.CsTemplate (Code, Name, DocCode, TargetKind, TargetList, FillRole, ConfirmRole, Active, Sort, CreatedBy) VALUES (N'CS_BRK_T835', N'Nhiệt độ bracket T835 / T825', N'PD-PR-010-IJ-010', 'Machine', NULL, 'Supervisor', 'Engineer', 0, 52, N'seed');
-    SET @t = SCOPE_IDENTITY();
-    INSERT dbo.CsTemplateVer (TemplateId, Ver, Definition, CreatedBy) VALUES (@t, 1, N'{"slots":[{"key":"s1","label":"9h","due":"09:00","nextDay":false,"grace":60,"openBefore":60},{"key":"s2","label":"14h","due":"14:00","nextDay":false,"grace":60,"openBefore":60},{"key":"s3","label":"18h","due":"18:00","nextDay":false,"grace":60,"openBefore":60},{"key":"s4","label":"21h","due":"21:00","nextDay":false,"grace":60,"openBefore":60},{"key":"s5","label":"2h","due":"02:00","nextDay":true,"grace":60,"openBefore":60},{"key":"s6","label":"6h","due":"06:00","nextDay":true,"grace":60,"openBefore":60}],"items":[{"key":"i1","group":"Nhiệt độ","text":"Nhiệt độ thực tế trên khuôn","std":"140 °C ~ 160 °C","method":"Đo bằng thiết bị","type":"num","symbols":[],"unit":"°C","min":140,"max":160,"photo":"abnormal","note":"abnormal","optional":false}],"notify":{"onAbnormal":true,"onLate":true}}', N'seed');
-    SET @v = SCOPE_IDENTITY();
-    UPDATE dbo.CsTemplate SET CurrentVerId = @v WHERE Id = @t;
-END
-GO
 IF OBJECT_ID(N'dbo.CsTemplate') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.CsTemplate WHERE Code = N'CS_HOPPER')
 BEGIN
     DECLARE @t int, @v int;

@@ -2,7 +2,7 @@
 
 Nguồn: `CHECK_SHEET_KIỂM_TRA_THIẾT_BỊ_HẰNG_NGÀY.xls` (23 trang tính: 12 trang hiện, 11 trang ẩn). Script nạp: `Database\29_CheckSheetMau.sql`, sinh bởi `CongCu\TaoMauCheckSheet.ps1` (sửa nội dung ở script rồi chạy lại). Tất cả mẫu nạp ở trạng thái **TẮT**; chỉ nạp khi chưa có mã đó (không ghi đè mẫu đã sửa).
 
-## 14 mẫu đã nạp
+## 13 mẫu đã nạp
 
 | Mã | Mẫu | Đối tượng | Cột | Hạng mục | Từ trang tính |
 |---|---|---|---|---|---|
@@ -16,7 +16,6 @@ Nguồn: `CHECK_SHEET_KIỂM_TRA_THIẾT_BỊ_HẰNG_NGÀY.xls` (23 trang tính:
 | CS_SANDING | Máy sanding | Khác: "Máy sanding" | 1 | 9 | KIỂM TRA THIẾT BỊ SANDING |
 | CS_BRK_W2019 | Nhiệt độ bracket W2019 (IJ-008) | Khác: CVT1, CVT2 | 4 (9h, 15h, 21h, 3h) | 1 (150 ± 10 °C) | NHIỆT ĐỘ BRACKET W2019 |
 | CS_BRK_A600 | Nhiệt độ bracket A600P (IJ-008) | Khác: CVT1, CVT2 | 4 | 1 (140 ± 10 °C) | NHIỆT ĐỘ BRACKET A600 |
-| CS_BRK_T835 | Nhiệt độ bracket T835 / T825 (IJ-010) | Máy | 6 (9h, 14h, 18h, 21h, 2h, 6h) | 1 (140 – 160 °C) | NHIỆT ĐỘ BRACKET T835, T825 010 (ẩn: bản (2) 225–255 °C bỏ) |
 | CS_HOPPER | Mức nhựa tồn trên hopper (IJ-011) | Máy | 6 (9h, 13h, 18h, 21h, 1h, 6h) | 5 | NHỰA TỒN HOPPER 011 (ẩn) |
 | CS_SAY | Sấy nhựa hằng ngày (IJ-015) | Khác: Máy sấy 1–4 | 1 (10h) | 6 | NHIỆT ĐỘ SẤY 015 + THỜI GIAN SẤY 014 (ẩn, gộp) |
 | CS_XILANH | Nhiệt độ xi lanh hằng ngày (CTQ) | Máy | 2 (ca ngày, ca đêm) | 14 | XI LANH, XI LANH (2) (ẩn, gộp FANUC / SUMI) |
@@ -53,11 +52,12 @@ Nguồn: `CHECK_SHEET_KIỂM_TRA_THIẾT_BỊ_HẰNG_NGÀY.xls` (23 trang tính:
 |---|---|
 | THAY ĐỔI ĐK INJECTION 007 | MES đã có trang **Điều kiện đúc** (tự lưu theo cặp khuôn + máy, so với chuẩn) – làm thêm check sheet sẽ trùng. |
 | CHECK LIST KHUÔN (lịch sử thay khuôn) | MES đã có trang **Thay khuôn** ghi lên / xuống khuôn, thời gian, số shot. |
+| NHIỆT ĐỘ BRACKET T835, T825 (010) | Model đã drop – anh Sơn chốt bỏ. |
 | QUẢN LÝ CTQ 002 / TREND QUẢN LÝ CTQ (bỏ) | Biểu đồ trend nhiệt độ khuôn (tên đã ghi "bỏ"); trang tính là biểu đồ, không có hạng mục. |
 | VỆ SINH FILTER 012, LÒ SẤY CƯỠNG BỨC 013 | Trang ẩn, chỉ có hình ảnh – không đọc được nội dung. Cần anh chụp / gửi nội dung để nạp. |
 
-## Chỗ cần anh xác nhận thực tế
-1. Danh sách **line** của 3D5S ("Xưởng ép phun" là giá trị tạm), tên máy cắt gate, jig, sanding, máy sấy 1–4: sửa ở Quản trị → Mẫu check sheet → mẫu → Danh sách.
-2. "Quản lý timer – 2 giờ / lần" ở trang thiết bị 003 chưa rõ nghĩa nên **không nạp**; nếu cần thì thêm lại với chu kỳ rõ.
-3. Nhiệt độ bracket T835 / T825: bảng ghi 6 mốc giờ nhưng ghi chú ghi "kiểm tra 1 lần trên ca" – em theo bảng (6 mốc).
-4. Giờ hạn các cột là giờ theo bảng giấy (cho phép trễ 30–180 phút tùy mẫu); sửa nếu khác thực tế ca.
+## Anh Sơn đã chốt (23/11/2026)
+1. Danh sách line / tên máy cắt gate, jig, sanding, máy sấy: anh tự sửa sau ở Quản trị → Mẫu check sheet.
+2. Bracket T835 / T825: model đã drop → **bỏ** (mẫu này không nạp). Còn lại 13 mẫu.
+3. "Quản lý timer – 2 giờ / lần", "Vệ sinh filter 012", "Lò sấy cưỡng bức 013": bỏ.
+4. Giờ hạn các cột theo bảng giấy (cho phép trễ 30–180 phút tùy mẫu); sửa nếu khác thực tế ca.
