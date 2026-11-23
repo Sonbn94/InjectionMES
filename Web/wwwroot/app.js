@@ -665,6 +665,11 @@ function shellBuild() {
     [links.downtime, tabLinks.downtime, sheetLinks.downtime].forEach(function (a) { if (!a) return; var b = h('span', { class: 'navcount', style: 'display:none' }); a.appendChild(b); state.dtBadge.push(b); });
     refreshDtBadge(); state.dtTimer = setInterval(function () { if (!state.user) { clearInterval(state.dtTimer); return; } refreshDtBadge(); }, 120000);
   }
+  clearInterval(state.csTimer); state.csBadge = [];                 // việc check sheet cần chú ý cạnh "Check sheet" (24/11/2026)
+  if (links.checksheet) {
+    [links.checksheet, tabLinks.checksheet, sheetLinks.checksheet].forEach(function (a) { if (!a) return; var b = h('span', { class: 'navcount', style: 'display:none' }); a.appendChild(b); state.csBadge.push(b); });
+    refreshCsBadge(); state.csTimer = setInterval(function () { if (!state.user) { clearInterval(state.csTimer); return; } refreshCsBadge(); }, 120000);
+  }
   clearInterval(state.bellTimer); state.bell = bell;                // chuông 🔔 thông báo (19/11/2026): 60 giây/lần
   refreshBell().then(syncPushSub);
   state.bellTimer = setInterval(function () { if (!state.user) { clearInterval(state.bellTimer); return; } refreshBell(); }, 60000);
@@ -1605,6 +1610,14 @@ function refreshDtBadge() {
   api('GET', '/api/downtime/pending').then(function (s) {
     els.forEach(function (b) { b.textContent = s.pending > 99 ? '99+' : s.pending || ''; b.style.display = s.pending ? '' : 'none';
       b.title = s.pending ? s.pending + ' lần dừng từ ' + s.minMinutes + ' phút trong 24 giờ qua chưa có lý do' : ''; });
+  }, function () { });
+}
+
+function refreshCsBadge() {
+  var els = state.csBadge; if (!els || !els.length) return;
+  api('GET', '/api/checksheet/summary').then(function (s) {
+    var n = (s.late || 0) + (s.ng || 0);
+    els.forEach(function (b) { b.textContent = n > 99 ? '99+' : n || ''; b.style.display = n ? '' : 'none'; b.title = n ? s.late + ' mẫu quá hạn chưa điền, ' + s.ng + ' mục NG chưa xác nhận' : ''; });
   }, function () { });
 }
 
@@ -3631,15 +3644,36 @@ function csTrendChart(box, r) {
   draw(); var ro = function () { if (box.isConnected) draw(); }; window.addEventListener('resize', ro);
 }
 
+/** Xuất báo cáo check sheet đang xem ra Excel (mỗi bảng 1 khối, tiêu đề cột có màu). */
+function csReportXlsx(cur) {
+  var rows = [], H = function (a) { return a.map(function (x) { return { v: x, s: 4 }; }); }, C = function (a) { return a.map(function (x) { return { v: x === undefined ? null : x, s: 6 }; }); };
+  function block(title, head, data) { rows.push([{ v: title, s: 3 }]); rows.push(H(head)); data.forEach(function (d) { rows.push(C(d)); }); rows.push([]); }
+  var name = cur.type, r = cur.r;
+  if (name === 'comp') {
+    block('Điền đúng giờ theo mẫu và đối tượng (' + r.from + ' → ' + r.to + ')', ['Mẫu', 'Đối tượng', 'Cần điền', 'Đúng hạn', 'Điền bù', 'Bỏ trống', 'Chưa đến hạn bù', 'Không áp dụng', 'Đúng hạn %'],
+      r.rows.map(function (x) { return [x.template, x.target, x.expected, x.onTime, x.late, x.missing, x.pending, x.na, x.rate]; }));
+    block('Theo cột (ca / giờ)', ['Mẫu', 'Cột', 'Cần điền', 'Đúng hạn', 'Điền bù', 'Bỏ trống'], r.slots.map(function (x) { return [x.template, x.slot, x.expected, x.onTime, x.late, x.missing]; }));
+    block('Theo người điền', ['Người điền', 'Đã điền', 'Đúng hạn', 'Điền bù'], r.users.map(function (x) { return [x.user, x.filled, x.onTime, x.late]; }));
+  } else if (name === 'par') {
+    block('Hạng mục hay NG nhất (' + r.from + ' → ' + r.to + ')', ['Mẫu', 'Hạng mục', 'Số lần NG', 'Tổng số lần kiểm', 'Tỉ lệ NG %', 'Lũy kế %'], r.items.map(function (x) { return [x.template, x.name, x.ng, x.total, x.rate, x.cum]; }));
+    block('Đối tượng hay NG nhất', ['Mẫu', 'Đối tượng', 'Số lần NG', 'Tổng số lần kiểm', 'Tỉ lệ NG %', 'Lũy kế %'], r.targets.map(function (x) { return [x.template, x.name, x.ng, x.total, x.rate, x.cum]; }));
+  } else {
+    block(r.text + ' – ' + r.target + (r.unit ? ' (' + r.unit + ')' : '') + ' – giới hạn ' + (r.min === null ? '' : r.min) + ' … ' + (r.max === null ? '' : r.max), ['Thời điểm', 'Cột', 'Giá trị', 'Kết quả', 'Người điền'],
+      r.points.map(function (p) { return [fmtDT(p.t).slice(0, 16), p.slot, p.v, p.st, p.by]; }));
+  }
+  var wid = [34, 26, 14, 14, 14, 14, 16, 16, 12];
+  download(makeXlsx('Báo cáo', rows, wid, { plain: true, stylesXml: CS_XLS_STYLES }), 'CheckSheet_BaoCao_' + { comp: 'DungGio', par: 'Pareto', trend: 'XuHuong' }[name] + '_' + r.from + '_' + r.to + '.xlsx');
+}
+
 /** Tab Báo cáo: điền đúng giờ / Pareto NG / xu hướng số đo. S = trạng thái của pageCheckSheet. */
 function csReport(box, S) {
-  var type = 'comp', now = new Date(), from = ym1(now), to = localInput(now).slice(0, 10), out = h('div', { class: 'csrep' });
+  var type = 'comp', cur = null, now = new Date(), from = ym1(now), to = localInput(now).slice(0, 10), out = h('div', { class: 'csrep' });
   function ym1(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-01'; }
   var tsel = sel([{ id: 'comp', name: 'Điền đúng giờ' }, { id: 'par', name: 'Pareto hạng mục NG' }, { id: 'trend', name: 'Xu hướng số đo' }], type);
   var tpl = sel([{ id: '', name: 'Tất cả mẫu' }].concat(S.tpls.map(function (t) { return { id: t.id, name: t.name }; })), '');
   var fi = h('input', { type: 'date', value: from }), ti = h('input', { type: 'date', value: to });
   var item = h('select', { class: 'csitemsel' });
-  var bar = h('div', { class: 'bar csbar' }, [tsel, tpl, item, h('label', { text: 'Từ' }), fi, h('label', { text: 'đến' }), ti]);
+  var bar = h('div', { class: 'bar csbar' }, [tsel, tpl, item, h('label', { text: 'Từ' }), fi, h('label', { text: 'đến' }), ti, btn('Xuất Excel', function () { if (cur) csReportXlsx(cur); })]);
   box.appendChild(bar); box.appendChild(out);
   function curTpl() { return S.tpl; }
   function fillItems() {
@@ -3654,6 +3688,7 @@ function csReport(box, S) {
     if (tsel.value === 'comp') {
       if (tpl.value) q.template = tpl.value;
       api('GET', '/api/checksheet/stats/compliance?' + qs(q)).then(function (r) {
+        cur = { type: 'comp', r: r };
         clear(out);
         out.appendChild(h('h4', { text: 'Theo mẫu và đối tượng' }));
         out.appendChild(grid(r.rows, [
@@ -3670,6 +3705,7 @@ function csReport(box, S) {
     } else if (tsel.value === 'par') {
       if (tpl.value) q.template = tpl.value;
       api('GET', '/api/checksheet/stats/pareto?' + qs(q)).then(function (r) {
+        cur = { type: 'par', r: r };
         clear(out);
         function bars(title, list, label) {
           out.appendChild(h('h4', { text: title })); if (!list.length) { out.appendChild(h('div', { class: 'empty', text: 'Không có mục NG trong khoảng đã chọn.' })); return; }
@@ -3687,6 +3723,7 @@ function csReport(box, S) {
       if (!item.value) { clear(out).appendChild(h('div', { class: 'empty', text: 'Mẫu này không có hạng mục số đo.' })); return; }
       var tgt = S.tpl && String(S.tpl.id) === tpl.value ? S.target : (t && t.targets && t.targets[0] ? (t.targets[0].id !== undefined ? t.targets[0].id : t.targets[0]) : '');
       api('GET', '/api/checksheet/stats/trend?' + qs({ from: fi.value, to: ti.value, template: tpl.value, target: tgt, item: item.value })).then(function (r) {
+        cur = { type: 'trend', r: r };
         clear(out); out.appendChild(h('h4', { text: r.text + ' – ' + r.target + (r.unit ? ' (' + r.unit + ')' : '') })); var cb = h('div', { class: 'cstrend' }); out.appendChild(cb); csTrendChart(cb, r);
       }, fail);
     }

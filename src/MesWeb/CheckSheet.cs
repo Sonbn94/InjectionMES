@@ -236,6 +236,7 @@ namespace MesWeb
             w.Map("GET", "/api/checksheet/sheet", Role.Viewer, GetSheet);
             w.Map("GET", "/api/checksheet/month", Role.Viewer, Month);
             w.Map("GET", "/api/checksheet/photo/{id}", Role.Viewer, Photo);
+            w.Map("GET", "/api/checksheet/summary", Role.Viewer, Summary);
             w.Map("GET", "/api/checksheet/stats/compliance", Role.Viewer, StatsCompliance);
             w.Map("GET", "/api/checksheet/stats/pareto", Role.Viewer, StatsPareto);
             w.Map("GET", "/api/checksheet/stats/trend", Role.Viewer, StatsTrend);
@@ -688,6 +689,16 @@ namespace MesWeb
             Sql.Exec("UPDATE dbo.CsTemplate SET CurrentVerId = NULL WHERE Id = @t; DELETE dbo.CsTemplateVer WHERE TemplateId = @t; DELETE dbo.CsTemplate WHERE Id = @t", "@t", t.Id);
             c.Audit("Check sheet xóa loại", t.Name);
             return Json.Obj("ok", true);
+        }
+
+        /// <summary>Số việc cần chú ý cho huy hiệu trên menu: cột quá hạn chưa điền (gộp theo mẫu + đối tượng + ngày) và mục NG chưa xác nhận trong 24 giờ.</summary>
+        static object Summary(Ctx c)
+        {
+            if (!Installed()) return Json.Obj("late", 0, "ng", 0);
+            int late = 0, ng = 0;
+            try { late = DetectLate(new NotifyApi.Rule { Thr = 0 }).Count; } catch (Exception ex) { Program.Log("Check sheet: tóm tắt quá hạn: " + ex.Message); }
+            try { ng = DetectNg(new NotifyApi.Rule { Thr = 24 }).Count; } catch (Exception ex) { Program.Log("Check sheet: tóm tắt NG: " + ex.Message); }
+            return Json.Obj("late", late, "ng", ng);
         }
 
         // ================================================================== thống kê (23/11/2026 – specs\003-checksheet-reports)

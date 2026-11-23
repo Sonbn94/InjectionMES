@@ -22,7 +22,7 @@
 - [x] T2 Xuất Excel (bảng tháng) · [x] T3 In A4 · [x] T4 Tab Báo cáo (3 báo cáo)
 - [x] T5 Thử trên MES_THU: số liệu mẫu, đọc lại .xlsx bằng ACE, dựng bản in, rà giao diện 5 cỡ
 - [x] T6 Hướng dẫn mục 11 (+ PDF), `TINH_NANG.md`, `LICH_SU_CAP_NHAT.md`; gói `CapNhat\2026-11-24a_check_sheet_bao_cao`
-- [ ] T7 Cài lên server + kiểm tra sau cài
+- [x] T7 Cài lên server 23/11 19:19 (THÀNH CÔNG)
 
 ## Chưa kiểm chứng
 Mở .xlsx bằng Microsoft Excel thật; in thật ra giấy; dữ liệu nhiều tháng / nhiều máy thật.

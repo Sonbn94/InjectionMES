@@ -1,0 +1,7 @@
+﻿2026-11-24 (b) – Check sheet: số đỏ cảnh báo trên menu + xuất Excel báo cáo
+Lý do: anh Sơn 23/11 tối: cài ngay, đề xuất thêm hướng mở rộng và cập nhật thêm các tính năng hiện có.
+- Web\MesWeb.exe: API chỉ đọc /api/checksheet/summary (số mẫu quá hạn chưa điền + số mục NG chưa xác nhận trong 24 giờ).
+- Web\wwwroot\app.js: số đỏ cạnh mục Check sheet trên menu (máy tính, thanh dưới, Menu điện thoại; 2 phút / lần); nút Xuất Excel ở 3 báo cáo.
+- Web\wwwroot\huongdan.html: mục 11 bổ sung. Hướng mở rộng mới: KE_HOACH_MO_RONG.md (Nhóm 5). Không đổi DB.
+Đã thử trên bản sao DB (MES_THU, web thử 8099): API đúng; số đỏ hiện trên menu; file Excel báo cáo đọc lại bằng ACE đúng. Đã xóa MES_THU.
+Chưa thử: Excel thật, điện thoại thật.

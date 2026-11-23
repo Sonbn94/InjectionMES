@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-24 (b) – Check sheet: số đỏ cảnh báo trên menu + xuất Excel báo cáo (gói `2026-11-24b_check_sheet_so_do_xuat_bao_cao`)
+**Lý do**: anh Sơn 23/11 tối: "cài ngay, đề xuất thêm hướng mở rộng và update thêm các tính năng hiện có". Cập nhật Check sheet: người dùng thấy ngay việc cần làm mà không phải mở trang; báo cáo xuất được Excel. Hướng mở rộng mới ghi ở `KE_HOACH_MO_RONG.md` (Nhóm 5).
+**Nội dung**: `MesWeb.exe` – API chỉ đọc `/api/checksheet/summary` (số mẫu quá hạn chưa điền + số mục NG chưa xác nhận 24 giờ); `app.js` – huy hiệu đỏ cạnh mục Check sheet (menu máy tính, thanh dưới, bảng Menu điện thoại; 2 phút / lần), nút **Xuất Excel** ở 3 báo cáo. Không đổi DB.
+**Tài liệu**: Hướng dẫn mục 11 (HTML + PDF), `TINH_NANG.md`, `KE_HOACH_MO_RONG.md`.
+**Đã kiểm tra** (MES_THU + web thử): API trả đúng (0 quá hạn, 3 NG theo dữ liệu mẫu); huy hiệu hiện "3" trên menu; file Excel báo cáo đọc lại bằng ACE đúng. **Chưa**: Excel thật, điện thoại thật.
+**Trạng thái**: CHƯA cài trên server.
+
+---
+
 ## 2026-11-24 (a) – Check sheet giai đoạn 2: xuất Excel, in A4, báo cáo đúng giờ / Pareto NG / xu hướng số đo (gói `2026-11-24a_check_sheet_bao_cao`)
 **Lý do**: anh Sơn 23/11: kiểm tra các tính năng có thể mở rộng và triển khai thêm → chọn Check sheet giai đoạn 2: xuất Excel + in A4 đúng dáng tờ giấy; thống kê điền đúng giờ theo ca / người; Pareto hạng mục NG; biểu đồ xu hướng số đo (thay trang TREND CTQ đã bỏ). Spec Kit: `specs\003-checksheet-reports\`.
 **Nội dung**: `MesWeb.exe` – 3 API chỉ đọc `/api/checksheet/stats/compliance|pareto|trend`, bảng tháng trả thêm ký hiệu; `app.js` / `app.css` – nút **Xuất Excel** (file .xlsx tạo ngay trên trình duyệt: gộp ô, màu, cố định cột + dòng tiêu đề, in ngang), nút **In A4** (khổ A4 ngang + chỗ ký), tab **Báo cáo**; sửa dòng nhóm trong bảng tháng và khung cuộn trên điện thoại; mở phiếu tự chọn đúng cột đang đến giờ (mẫu theo giờ). Không đổi DB.
@@ -15,7 +24,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Tài liệu**: Hướng dẫn mục 11 (HTML + PDF, 2 ảnh mới + ảnh bảng tháng chụp lại), `TINH_NANG.md`.
 **Đã kiểm tra** (MES_THU + web thử): 3 API đúng số liệu mẫu; file .xlsx đọc lại bằng bộ đọc Access (ACE) đúng nội dung, XML hợp lệ; bản in dựng đúng A4 ngang; rà giao diện 5 cỡ tab Bảng tháng / Báo cáo (3 báo cáo): không lỗi. **Chưa**: mở file .xlsx bằng Microsoft Excel thật (Excel tự động hóa trên server không phản hồi), in thật ra giấy, camera \/ push thật.
 **Quay lại**: bản cũ trong `Backup\` (CAP_NHAT.bat tạo).
-**Trạng thái**: CHƯA cài trên server.
+**Trạng thái**: ĐÃ CÀI trên server 23/11/2026 19:19 (THÀNH CÔNG; 2 dịch vụ Running, web 200, MesWeb.exe khớp bản build).
 
 ---
 
