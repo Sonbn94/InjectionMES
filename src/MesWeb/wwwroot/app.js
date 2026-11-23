@@ -2633,8 +2633,9 @@ function makeXlsx(sheetName, rows, widths, opts) {
   var enc = new TextEncoder(), imgs = (opts && opts.images) || [], rh = (opts && opts.rowHeights) || {};
   var sd = rows.map(function (r, ri) {
     return '<row r="' + (ri + 1) + '"' + (rh[ri] ? ' ht="' + rh[ri] + '" customHeight="1"' : '') + '>' + r.map(function (v, ci) {
-      var ref = colName(ci) + (ri + 1), st = ri === 0 ? ' s="1"' : '';
-      if (v === null || v === undefined || v === '') return '';
+      var ref = colName(ci) + (ri + 1), st = ri === 0 && !(opts && opts.plain) ? ' s="1"' : '';
+      if (v !== null && typeof v === 'object') { st = ' s="' + v.s + '"'; v = v.v; }
+      if (v === null || v === undefined || v === '') return st ? '<c r="' + ref + '"' + st + '/>' : '';
       if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>';
       return '<c r="' + ref + '"' + st + ' t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(v) + '</t></is></c>';
     }).join('') + '</row>';
@@ -2653,8 +2654,8 @@ function makeXlsx(sheetName, rows, widths, opts) {
     ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
     ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + xmlEsc(sheetName.slice(0, 31)) + '" sheetId="1" r:id="rId1"/></sheets></workbook>'],
     ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
-    ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>'],
-    ['xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="' + NS_R + '"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + sd + '</sheetData>' + (imgs.length ? '<drawing r:id="rId1"/>' : '') + '</worksheet>']
+    ['xl/styles.xml', (opts && opts.stylesXml) || '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>'],
+    ['xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="' + NS_R + '">' + (opts && opts.landscape ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') + (opts && opts.freeze ? '<sheetViews><sheetView workbookViewId="0"><pane xSplit="' + opts.freeze.x + '" ySplit="' + opts.freeze.y + '" topLeftCell="' + colName(opts.freeze.x) + (opts.freeze.y + 1) + '" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>' : '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>') + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + sd + '</sheetData>' + (opts && opts.merges && opts.merges.length ? '<mergeCells count="' + opts.merges.length + '">' + opts.merges.map(function (r) { return '<mergeCell ref="' + r + '"/>'; }).join('') + '</mergeCells>' : '') + (opts && opts.landscape ? '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : '') + (imgs.length ? '<drawing r:id="rId1"/>' : '') + '</worksheet>']
   ];
   if (imgs.length) {
     files.push(['xl/worksheets/_rels/sheet1.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + NS_R + '/drawing" Target="../drawings/drawing1.xml"/></Relationships>']);
@@ -3497,12 +3498,209 @@ function csViewPhotos(ids, i) {
 }
 function csFmtNum(n) { return n === null || n === undefined ? '' : String(Math.round(n * 1000) / 1000).replace('.', ','); }
 
+// ------------------------------------------------------------ Check sheet: xuất Excel / in A4 / báo cáo (23/11/2026 – specs\003-checksheet-reports)
+/** Mô hình bảng tháng dùng chung cho Excel và trang in: { title, doc, target, ym, days:[{d, span}], slots, rows:[{group}|{text,std,cells:[{t,c}]}], conf:[], filler:[], legend }. */
+function csMonthModel(m) {
+  var ym = m.ym, y = Number(ym.slice(0, 4)), mo = Number(ym.slice(5, 7)), nd = new Date(y, mo, 0).getDate(), days = {};
+  m.days.forEach(function (x) { days[x.date] = x; });
+  var todayS = String(m.today).slice(0, 10), model = { title: m.template.name, doc: m.template.docCode || '', target: m.target.label, ym: mo + '/' + y, nd: nd, slots: m.slots, rows: [], conf: [], filler: [] }, group = null;
+  var legend = {}; m.items.forEach(function (it) { (it.symbols || []).forEach(function (s) { legend[s.code] = s.label; }); });
+  model.legend = Object.keys(legend).map(function (k) { return k + ': ' + legend[k]; }).join('   ·   ') + '   ·   bù = điền trễ   ·   – = không áp dụng';
+  m.items.forEach(function (it) {
+    if (it.group && it.group !== group) { group = it.group; model.rows.push({ group: group }); }
+    var cells = [];
+    for (var d = 1; d <= nd; d++) {
+      var ds = ym + '-' + (d < 10 ? '0' : '') + d, day = days[ds];
+      m.slots.forEach(function (s) {
+        var sl = day && day.slots[s.key], r = day && day.results[s.key + '|' + it.key], c = { t: '', c: 'blank' };
+        if (sl && sl.na) c = { t: '–', c: 'na' };
+        else if (r) c = { t: it.type === 'sym' ? (r.symbol || '') : it.type === 'num' ? csFmtNum(r.num) : String(r.text || '').slice(0, 14), c: (r.status === 'NG' ? 'ng' : (sl && sl.late ? 'bu' : 'ok')) };
+        else if (ds < todayS && day) c = { t: '·', c: 'miss' };
+        cells.push(c);
+      });
+    }
+    model.rows.push({ text: it.text, std: [it.std, it.unit && !it.std ? it.unit : ''].filter(Boolean).join(' '), cells: cells, removed: it.removed });
+  });
+  for (var d2 = 1; d2 <= nd; d2++) {
+    var ds2 = ym + '-' + (d2 < 10 ? '0' : '') + d2, day2 = days[ds2];
+    m.slots.forEach(function (s) {
+      var sl = day2 && day2.slots[s.key];
+      model.conf.push({ t: sl && sl.confirmedBy ? '✔ ' + String(sl.confirmedBy).slice(0, 10) : '', c: sl && sl.confirmedBy ? 'ok' : 'blank' });
+      model.filler.push({ t: sl && sl.by ? String(sl.by).slice(0, 10) : '', c: 'blank' });
+    });
+  }
+  return model;
+}
+var CS_XLS_STYLES = (function () {
+  var fonts = ['<font><sz val="10"/><name val="Arial"/></font>', '<font><b/><sz val="10"/><name val="Arial"/></font>', '<font><b/><sz val="14"/><name val="Arial"/></font>', '<font><b/><sz val="9"/><color rgb="FFB91C1C"/><name val="Arial"/></font>', '<font><sz val="9"/><name val="Arial"/></font>', '<font><sz val="9"/><color rgb="FF6B7280"/><name val="Arial"/></font>'];
+  var fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'].concat(['DDEBF7', 'FEE2E2', 'ECFDF5', 'FEF3C7', 'F3F4F6', 'FFF7ED'].map(function (c) { return '<fill><patternFill patternType="solid"><fgColor rgb="FF' + c + '"/></patternFill></fill>'; }));
+  var border = '<border><left style="thin"><color rgb="FF9CA3AF"/></left><right style="thin"><color rgb="FF9CA3AF"/></right><top style="thin"><color rgb="FF9CA3AF"/></top><bottom style="thin"><color rgb="FF9CA3AF"/></bottom><diagonal/></border>';
+  function xf(font, fill, bd, h, wrap) { return '<xf numFmtId="0" fontId="' + font + '" fillId="' + fill + '" borderId="' + bd + '" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="' + h + '" vertical="center"' + (wrap ? ' wrapText="1"' : '') + '/></xf>'; }
+  var xfs = [xf(0, 0, 0, 'left'), xf(1, 2, 0, 'left'),                      // 0 mặc định, 1 tiêu đề cột kiểu cũ
+    xf(2, 0, 0, 'left'), xf(1, 0, 0, 'left'),                               // 2 tên mẫu, 3 nhãn đậm
+    xf(1, 2, 1, 'center', true), xf(5, 2, 1, 'center', true),               // 4 ngày, 5 cột (ca / giờ)
+    xf(4, 0, 1, 'left', true), xf(4, 4, 1, 'center'), xf(3, 3, 1, 'center'), // 6 hạng mục, 7 OK, 8 NG
+    xf(4, 5, 1, 'center'), xf(5, 6, 1, 'center'), xf(3, 7, 1, 'center'),    // 9 bù, 10 không áp dụng, 11 chưa điền
+    xf(1, 6, 1, 'left'), xf(4, 0, 1, 'center'), xf(5, 0, 0, 'left')];       // 12 nhóm, 13 ô trống, 14 chú giải
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="' + fonts.length + '">' + fonts.join('') + '</fonts><fills count="' + fills.length + '">' + fills.join('') +
+    '</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' + border + '</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="' + xfs.length + '">' + xfs.join('') + '</cellXfs></styleSheet>';
+})();
+var CS_XLS_CLS = { ok: 7, ng: 8, bu: 9, na: 10, miss: 11, blank: 13 };
+
+function csAscii(t) { return String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\w]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40); }
+function csMonthXlsx(m) {
+  var M = csMonthModel(m), ns = M.slots.length, cols = 2 + M.nd * ns, rows = [], merges = [], blank = function (n) { var a = []; for (var i = 0; i < n; i++) a.push(null); return a; };
+  rows.push([{ v: M.title, s: 2 }].concat(blank(cols - 1)));
+  rows.push([{ v: 'Mã tài liệu: ' + (M.doc || '–') + '     Đối tượng: ' + M.target + '     Tháng: ' + M.ym, s: 3 }].concat(blank(cols - 1)));
+  rows.push(blank(cols));
+  var h1 = [{ v: 'Hạng mục', s: 4 }, { v: 'Tiêu chuẩn', s: 4 }], h2 = [{ v: '', s: 4 }, { v: '', s: 4 }];
+  for (var d = 1; d <= M.nd; d++) for (var k = 0; k < ns; k++) { h1.push({ v: k === 0 ? d : '', s: 4 }); h2.push({ v: M.slots[k].label, s: 5 }); }
+  rows.push(h1); rows.push(h2);
+  merges.push('A4:A5', 'B4:B5');
+  if (ns > 1) for (var d2 = 0; d2 < M.nd; d2++) merges.push(colName(2 + d2 * ns) + '4:' + colName(2 + d2 * ns + ns - 1) + '4');
+  M.rows.forEach(function (r) {
+    if (r.group) { rows.push([{ v: r.group, s: 12 }].concat(blank(cols - 1).map(function () { return { v: '', s: 12 }; }))); return; }
+    rows.push([{ v: r.text, s: 6 }, { v: r.std, s: 6 }].concat(r.cells.map(function (c) { return { v: c.t, s: CS_XLS_CLS[c.c] || 13 }; })));
+  });
+  rows.push([{ v: 'Người điền', s: 6 }, { v: '', s: 6 }].concat(M.filler.map(function (c) { return { v: c.t, s: 13 }; })));
+  rows.push([{ v: 'Xác nhận', s: 6 }, { v: '', s: 6 }].concat(M.conf.map(function (c) { return { v: c.t, s: c.c === 'ok' ? 7 : 13 }; })));
+  rows.push(blank(cols)); rows.push([{ v: M.legend, s: 14 }].concat(blank(cols - 1)));
+  var widths = [44, 16]; for (var i = 0; i < M.nd * ns; i++) widths.push(ns > 4 ? 6 : 8);
+  var heights = { 3: 22, 4: 30 };
+  return makeXlsx('Bảng tháng ' + M.ym.replace('/', '-'), rows, widths, { plain: true, stylesXml: CS_XLS_STYLES, merges: merges, freeze: { x: 2, y: 5 }, landscape: true, rowHeights: heights });
+}
+
+function csPrintMonth(m) {
+  var M = csMonthModel(m), ns = M.slots.length, old = document.getElementById('csprint'); if (old) old.remove();
+  var box = h('div', { id: 'csprint' }), t = h('table', { class: 'csptab' }), th1 = h('tr'), th2 = h('tr');
+  th1.appendChild(h('th', { rowspan: 2, class: 'cspl', text: 'Hạng mục' }));
+  for (var d = 1; d <= M.nd; d++) th1.appendChild(h('th', { colspan: ns, text: d }));
+  for (var d2 = 1; d2 <= M.nd; d2++) M.slots.forEach(function (s) { th2.appendChild(h('th', { class: 'csps', text: s.label.slice(0, 5) })); });
+  t.appendChild(h('thead', null, [th1, th2]));
+  var tb = h('tbody');
+  M.rows.forEach(function (r) {
+    if (r.group) { tb.appendChild(h('tr', { class: 'cspg' }, h('td', { colspan: 1 + M.nd * ns, text: r.group }))); return; }
+    var tr = h('tr'); tr.appendChild(h('td', { class: 'cspl', text: r.text + (r.std ? ' (' + r.std + ')' : '') }));
+    r.cells.forEach(function (c) { tr.appendChild(h('td', { class: 'cspc ' + c.c, text: c.t })); }); tb.appendChild(tr);
+  });
+  [['Người điền', M.filler], ['Xác nhận', M.conf]].forEach(function (x) {
+    var tr = h('tr'); tr.appendChild(h('td', { class: 'cspl', text: x[0] })); x[1].forEach(function (c) { tr.appendChild(h('td', { class: 'cspc small', text: c.t })); }); tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+  box.appendChild(h('div', { class: 'csphead' }, [h('b', { text: M.title }), h('span', { text: 'Mã tài liệu: ' + (M.doc || '–') + '   ·   Đối tượng: ' + M.target + '   ·   Tháng ' + M.ym })]));
+  box.appendChild(t); box.appendChild(h('div', { class: 'cspleg', text: M.legend }));
+  box.appendChild(h('div', { class: 'cspsign' }, [h('span', { text: 'Người lập' }), h('span', { text: 'Kiểm tra' }), h('span', { text: 'Phê duyệt' })]));
+  document.body.appendChild(box); document.body.classList.add('csprinting');
+  var done = function () { document.body.classList.remove('csprinting'); box.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done); setTimeout(function () { window.print(); }, 150);
+}
+
+/** Biểu đồ xu hướng số đo: điểm theo thời gian, vùng giữa giới hạn dưới – trên, điểm NG màu đỏ. */
+function csTrendChart(box, r) {
+  clear(box); var P = r.points || [];
+  if (!P.length) { box.appendChild(h('div', { class: 'empty', text: 'Không có số đo trong khoảng đã chọn.' })); return; }
+  var cv = h('canvas', { style: 'width:100%;height:300px;display:block' }), tip = h('div', { class: 'cstip', style: 'display:none' }); box.appendChild(cv); box.appendChild(tip);
+  var ts = P.map(function (p) { return new Date(p.t).getTime(); }), vs = P.map(function (p) { return p.v; });
+  var lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs);
+  if (r.min !== null && r.min !== undefined) lo = Math.min(lo, r.min); if (r.max !== null && r.max !== undefined) hi = Math.max(hi, r.max);
+  if (hi - lo < 1e-9) { lo -= 1; hi += 1; } var pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
+  var t0 = Math.min.apply(null, ts), t1 = Math.max.apply(null, ts); if (t1 - t0 < 3600000) { t0 -= 1800000; t1 += 1800000; }
+  var ML = 54, MR = 14, MT = 12, MB = 26, pos = [];
+  function draw() {
+    var W = box.clientWidth, H = 300, dpr = window.devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr;
+    var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.font = '12px "Segoe UI", Arial, sans-serif';
+    var px = function (t) { return ML + (t - t0) / (t1 - t0) * (W - ML - MR); }, py = function (v) { return H - MB - (v - lo) / (hi - lo) * (H - MT - MB); };
+    if (r.min !== null && r.min !== undefined && r.max !== null && r.max !== undefined) { g.fillStyle = 'rgba(22,163,74,.10)'; g.fillRect(ML, py(r.max), W - ML - MR, py(r.min) - py(r.max)); }
+    g.strokeStyle = '#e5e7eb'; g.fillStyle = '#6b7280'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.lineWidth = 1;
+    for (var k = 0; k <= 4; k++) { var v = lo + (hi - lo) * k / 4, y = Math.round(py(v)) + 0.5; g.beginPath(); g.moveTo(ML, y); g.lineTo(W - MR, y); g.stroke(); g.fillText(csFmtNum(Math.round(v * 10) / 10), ML - 6, y); }
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    for (var j = 0; j <= 5; j++) { var tt = t0 + (t1 - t0) * j / 5, dd = new Date(tt); g.fillText(dd.getDate() + '/' + (dd.getMonth() + 1), px(tt), H - MB + 6); }
+    [['min', r.min], ['max', r.max]].forEach(function (l) { if (l[1] === null || l[1] === undefined) return; g.strokeStyle = '#dc2626'; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(ML, py(l[1])); g.lineTo(W - MR, py(l[1])); g.stroke(); g.setLineDash([]); g.fillStyle = '#dc2626'; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText((l[0] === 'min' ? 'Dưới ' : 'Trên ') + csFmtNum(l[1]), ML + 4, py(l[1]) - 2); });
+    g.strokeStyle = '#2563eb'; g.lineWidth = 1.4; g.beginPath(); pos = [];
+    P.forEach(function (p, i) { var x = px(ts[i]), y = py(vs[i]); pos.push([x, y]); if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }); g.stroke();
+    P.forEach(function (p, i) { g.fillStyle = p.st === 'NG' ? '#dc2626' : '#2563eb'; g.beginPath(); g.arc(pos[i][0], pos[i][1], p.st === 'NG' ? 4.5 : 3, 0, 7); g.fill(); });
+  }
+  cv.addEventListener('mousemove', function (e) {
+    var rc = cv.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top, best = -1, bd = 14;
+    pos.forEach(function (p, i) { var d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = i; } });
+    if (best < 0) { tip.style.display = 'none'; return; }
+    var p = P[best]; tip.textContent = fmtDT(p.t).slice(0, 16) + (p.slot ? ' (' + p.slot + ')' : '') + ' · ' + csFmtNum(p.v) + ' ' + (r.unit || '') + ' · ' + (p.by || '') + (p.st === 'NG' ? ' · NG' : '');
+    tip.style.display = ''; tip.style.left = Math.min(x + 10, rc.width - 220) + 'px'; tip.style.top = (y + 14) + 'px';
+  });
+  cv.addEventListener('mouseleave', function () { tip.style.display = 'none'; });
+  draw(); var ro = function () { if (box.isConnected) draw(); }; window.addEventListener('resize', ro);
+}
+
+/** Tab Báo cáo: điền đúng giờ / Pareto NG / xu hướng số đo. S = trạng thái của pageCheckSheet. */
+function csReport(box, S) {
+  var type = 'comp', now = new Date(), from = ym1(now), to = localInput(now).slice(0, 10), out = h('div', { class: 'csrep' });
+  function ym1(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-01'; }
+  var tsel = sel([{ id: 'comp', name: 'Điền đúng giờ' }, { id: 'par', name: 'Pareto hạng mục NG' }, { id: 'trend', name: 'Xu hướng số đo' }], type);
+  var tpl = sel([{ id: '', name: 'Tất cả mẫu' }].concat(S.tpls.map(function (t) { return { id: t.id, name: t.name }; })), '');
+  var fi = h('input', { type: 'date', value: from }), ti = h('input', { type: 'date', value: to });
+  var item = h('select', { class: 'csitemsel' });
+  var bar = h('div', { class: 'bar csbar' }, [tsel, tpl, item, h('label', { text: 'Từ' }), fi, h('label', { text: 'đến' }), ti]);
+  box.appendChild(bar); box.appendChild(out);
+  function curTpl() { return S.tpl; }
+  function fillItems() {
+    clear(item); var t = tpl.value ? S.tpls.filter(function (x) { return String(x.id) === tpl.value; })[0] : S.tpl; (t && t.numItems || []).forEach(function (n) { item.appendChild(h('option', { value: n.key, text: n.text + (n.unit ? ' (' + n.unit + ')' : '') })); });
+  }
+  function syncUi() {
+    var tr = tsel.value === 'trend'; item.style.display = tr ? '' : 'none';
+    if (tr) { tpl.value = tpl.value || String(S.tpl.id); fillItems(); }
+  }
+  function load() {
+    var q = { from: fi.value, to: ti.value };
+    if (tsel.value === 'comp') {
+      if (tpl.value) q.template = tpl.value;
+      api('GET', '/api/checksheet/stats/compliance?' + qs(q)).then(function (r) {
+        clear(out);
+        out.appendChild(h('h4', { text: 'Theo mẫu và đối tượng' }));
+        out.appendChild(grid(r.rows, [
+          { key: 'template', label: 'Mẫu' }, { key: 'target', label: 'Đối tượng' }, { key: 'expected', label: 'Cần điền', num: true }, { key: 'onTime', label: 'Đúng hạn', num: true },
+          { key: 'late', label: 'Điền bù', num: true, cls: function (v) { return v ? 'warn' : ''; } }, { key: 'missing', label: 'Bỏ trống', num: true, cls: function (v) { return v ? 'bad' : ''; } },
+          { key: 'pending', label: 'Chưa đến hạn bù', num: true }, { key: 'na', label: 'Không áp dụng', num: true },
+          { key: 'rate', label: 'Đúng hạn %', num: true, fmt: function (v) { return v === null ? '–' : num(v, 1) + '%'; }, cls: function (v) { return v === null ? '' : v >= 95 ? 'good' : v >= 80 ? 'warn' : 'bad'; } }], { noSort: true }));
+        out.appendChild(h('h4', { text: 'Theo cột (ca / khung giờ)' }));
+        out.appendChild(grid(r.slots, [{ key: 'template', label: 'Mẫu' }, { key: 'slot', label: 'Cột' }, { key: 'expected', label: 'Cần điền', num: true }, { key: 'onTime', label: 'Đúng hạn', num: true },
+          { key: 'late', label: 'Điền bù', num: true }, { key: 'missing', label: 'Bỏ trống', num: true, cls: function (v) { return v ? 'bad' : ''; } }], { noSort: true }));
+        out.appendChild(h('h4', { text: 'Theo người điền' }));
+        out.appendChild(grid(r.users, [{ key: 'user', label: 'Người điền' }, { key: 'filled', label: 'Đã điền', num: true }, { key: 'onTime', label: 'Đúng hạn', num: true }, { key: 'late', label: 'Điền bù', num: true, cls: function (v) { return v ? 'warn' : ''; } }], { noSort: true }));
+      }, fail);
+    } else if (tsel.value === 'par') {
+      if (tpl.value) q.template = tpl.value;
+      api('GET', '/api/checksheet/stats/pareto?' + qs(q)).then(function (r) {
+        clear(out);
+        function bars(title, list, label) {
+          out.appendChild(h('h4', { text: title })); if (!list.length) { out.appendChild(h('div', { class: 'empty', text: 'Không có mục NG trong khoảng đã chọn.' })); return; }
+          var mx = list[0].ng, box2 = h('div', { class: 'cspar' });
+          list.forEach(function (x) { box2.appendChild(h('div', { class: 'csparrow' }, [h('span', { class: 'csparname', text: (tpl.value ? '' : x.template + ' · ') + x.name }),
+            h('span', { class: 'cspartrack' }, h('span', { class: 'csparbar', style: 'width:' + Math.max(2, Math.round(100 * x.ng / mx)) + '%' })),
+            h('span', { class: 'csparnum', text: x.ng + ' / ' + x.total + ' (' + num(x.rate, 1) + '%) · lũy kế ' + num(x.cum, 0) + '%' })])); });
+          out.appendChild(box2);
+        }
+        bars('Hạng mục hay NG nhất', r.items); bars('Đối tượng hay NG nhất', r.targets);
+      }, fail);
+    } else {
+      if (!tpl.value) { clear(out); return; }
+      var t = S.tpls.filter(function (x) { return String(x.id) === tpl.value; })[0];
+      if (!item.value) { clear(out).appendChild(h('div', { class: 'empty', text: 'Mẫu này không có hạng mục số đo.' })); return; }
+      var tgt = S.tpl && String(S.tpl.id) === tpl.value ? S.target : (t && t.targets && t.targets[0] ? (t.targets[0].id !== undefined ? t.targets[0].id : t.targets[0]) : '');
+      api('GET', '/api/checksheet/stats/trend?' + qs({ from: fi.value, to: ti.value, template: tpl.value, target: tgt, item: item.value })).then(function (r) {
+        clear(out); out.appendChild(h('h4', { text: r.text + ' – ' + r.target + (r.unit ? ' (' + r.unit + ')' : '') })); var cb = h('div', { class: 'cstrend' }); out.appendChild(cb); csTrendChart(cb, r);
+      }, fail);
+    }
+  }
+  [tsel, tpl, item, fi, ti].forEach(function (e) { e.addEventListener('change', function () { if (e === tsel || e === tpl) syncUi(); load(); }); });
+  syncUi(); load();
+}
+
 function pageCheckSheet(page, params) {
   params = params || {};
   var S = { tpls: [], molds: [], tpl: null, target: '', date: '', ym: '', tab: 'fill', data: null, slot: null, vals: {}, month: null };
   var tplSel = h('select', { class: 'cstpl' }), tgtBox = h('span', { class: 'cstgt' }), dateIn = h('input', { type: 'date', class: 'csdate' });
   var bar = h('div', { class: 'bar csbar' }, [tplSel, tgtBox, dateIn]), tabs = h('div', { class: 'tabs' }), body = h('div', { class: 'csbody' });
-  [['fill', 'Điền phiếu'], ['month', 'Bảng tháng']].forEach(function (t) {
+  [['fill', 'Điền phiếu'], ['month', 'Bảng tháng'], ['report', 'Báo cáo']].forEach(function (t) {
     tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], class: t[0] === 'fill' ? 'on' : '', onclick: function () { S.tab = t[0]; markTabs(); draw(); } }));
   });
   function markTabs() { [].forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.getAttribute('data-id') === S.tab); }); }
@@ -3548,6 +3746,7 @@ function pageCheckSheet(page, params) {
   function refresh() {
     if (!S.tpl || !S.target) { clear(body).appendChild(h('div', { class: 'empty', text: 'Chọn đối tượng.' })); return Promise.resolve(); }
     if (S.tab === 'month') return drawMonth();
+    if (S.tab === 'report') return drawReport();
     return api('GET', '/api/checksheet/sheet?' + qs({ template: S.tpl.id, target: S.target, date: S.date })).then(function (d) {
       S.data = d;
       if (!S.slot || !d.def.slots.some(function (x) { return x.key === S.slot; })) S.slot = defaultSlot(d);
@@ -3574,7 +3773,8 @@ function pageCheckSheet(page, params) {
         photos: (r.photos || []).map(function (p) { return p.id; }) };
     });
   }
-  function draw() { markTabs(); if (S.tab === 'month') { drawMonth(); return; } drawFill(); }
+  function draw() { markTabs(); if (S.tab === 'month') { drawMonth(); return; } if (S.tab === 'report') { drawReport(); return; } drawFill(); }
+  function drawReport() { clear(body); if (S.tpl) csReport(body, S); }
 
   // ------------------------------------------------------------ điền phiếu
   function drawFill() {
@@ -3692,9 +3892,12 @@ function pageCheckSheet(page, params) {
   function drawMonth() {
     clear(body); if (!S.tpl || !S.target) return;
     var ym = S.ym || S.date.slice(0, 7), mi = h('input', { type: 'month', value: ym, onchange: function (e) { S.ym = e.target.value; drawMonth(); } });
-    body.appendChild(h('div', { class: 'bar' }, [h('label', { text: 'Tháng' }), mi]));
+    body.appendChild(h('div', { class: 'bar' }, [h('label', { text: 'Tháng' }), mi,
+      btn('Xuất Excel', function () { if (S.month) download(csMonthXlsx(S.month), 'CheckSheet_' + String(S.month.template.name).replace(/[^\w]+/g, '_') + '_' + String(S.month.target.label).replace(/[^\w]+/g, '_') + '_' + S.month.ym + '.xlsx'); }),
+      btn('In A4', function () { if (S.month) csPrintMonth(S.month); })]));
     var box = h('div', { class: 'csmonth' }); body.appendChild(box);
     api('GET', '/api/checksheet/month?' + qs({ template: S.tpl.id, target: S.target, ym: ym })).then(function (m) {
+      S.month = m;
       var days = {}; m.days.forEach(function (x) { days[x.date] = x; });
       var y = Number(ym.slice(0, 4)), mo = Number(ym.slice(5, 7)), nd = new Date(y, mo, 0).getDate(), tb = h('table', { class: 'csgrid' }), hd = h('tr'), hd2 = h('tr');
       hd.appendChild(h('th', { rowspan: 2, class: 'csfirst', text: 'Hạng mục' }));
@@ -3703,7 +3906,7 @@ function pageCheckSheet(page, params) {
       tb.appendChild(h('thead', null, [hd, hd2]));
       var tbody = h('tbody'), group = null, todayS = String(m.today).slice(0, 10);
       m.items.forEach(function (it) {
-        if (it.group && it.group !== group) { group = it.group; tbody.appendChild(h('tr', { class: 'csgrp' }, h('td', { colspan: 1 + nd * m.slots.length, text: group }))); }
+        if (it.group && it.group !== group) { group = it.group; tbody.appendChild(h('tr', { class: 'csgrp' }, [h('td', { class: 'csfirst', text: group }), h('td', { colspan: nd * m.slots.length })])); }
         var tr = h('tr', { class: it.removed ? 'csgone' : '' }); tr.appendChild(h('td', { class: 'csfirst', text: it.text, title: it.std || '' }));
         for (var dd = 1; dd <= nd; dd++) {
           var ds = ym + '-' + (dd < 10 ? '0' : '') + dd, day = days[ds];

@@ -8,6 +8,17 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-24 (a) – Check sheet giai đoạn 2: xuất Excel, in A4, báo cáo đúng giờ / Pareto NG / xu hướng số đo (gói `2026-11-24a_check_sheet_bao_cao`)
+**Lý do**: anh Sơn 23/11: kiểm tra các tính năng có thể mở rộng và triển khai thêm → chọn Check sheet giai đoạn 2: xuất Excel + in A4 đúng dáng tờ giấy; thống kê điền đúng giờ theo ca / người; Pareto hạng mục NG; biểu đồ xu hướng số đo (thay trang TREND CTQ đã bỏ). Spec Kit: `specs\003-checksheet-reports\`.
+**Nội dung**: `MesWeb.exe` – 3 API chỉ đọc `/api/checksheet/stats/compliance|pareto|trend`, bảng tháng trả thêm ký hiệu; `app.js` / `app.css` – nút **Xuất Excel** (file .xlsx tạo ngay trên trình duyệt: gộp ô, màu, cố định cột + dòng tiêu đề, in ngang), nút **In A4** (khổ A4 ngang + chỗ ký), tab **Báo cáo**; sửa dòng nhóm trong bảng tháng và khung cuộn trên điện thoại; mở phiếu tự chọn đúng cột đang đến giờ (mẫu theo giờ). Không đổi DB.
+**Cách tính**: *Điền đúng giờ* – cột đã đến hạn mới tính; đúng hạn = điền trước hạn + thời gian cho phép; bù = điền sau đó; bỏ trống = quá hạn bù (hết ngày làm việc kế tiếp) mà chưa điền; không tính cột trước khi mẫu tồn tại (trừ ngày đã có phiếu) và cột Không áp dụng. *Xu hướng* – thời điểm đo = ngày làm việc + giờ của cột (không lấy giờ nhập, vì điền bù sẽ lệch).
+**Tài liệu**: Hướng dẫn mục 11 (HTML + PDF, 2 ảnh mới + ảnh bảng tháng chụp lại), `TINH_NANG.md`.
+**Đã kiểm tra** (MES_THU + web thử): 3 API đúng số liệu mẫu; file .xlsx đọc lại bằng bộ đọc Access (ACE) đúng nội dung, XML hợp lệ; bản in dựng đúng A4 ngang; rà giao diện 5 cỡ tab Bảng tháng / Báo cáo (3 báo cáo): không lỗi. **Chưa**: mở file .xlsx bằng Microsoft Excel thật (Excel tự động hóa trên server không phản hồi), in thật ra giấy, camera \/ push thật.
+**Quay lại**: bản cũ trong `Backup\` (CAP_NHAT.bat tạo).
+**Trạng thái**: CHƯA cài trên server.
+
+---
+
 ## 2026-11-23 (b) – Check sheet điện tử: mẫu tùy chỉnh, ảnh theo hạng mục, bảng tháng, xác nhận, thông báo (gói `2026-11-23b_check_sheet_dien_tu`)
 **Lý do**: anh Sơn 23/11: check sheet điện tử (file mẫu 23 trang tính: 3D5S, kiểm tra thiết bị hằng ngày, nhiệt độ bracket…), tạo nhiều loại tùy chỉnh giống trang Thông báo, hạng mục nào cần thì chụp ảnh. Làm theo Spec Kit: `specs\002-electronic-checksheet\` (spec, plan, data-model, quickstart, review, tasks).
 **Nội dung**: `Database\28_CheckSheet.sql` (7 bảng Cs*); `MesWeb.exe` – `CheckSheet.cs` (API người dùng + quản trị, phiên bản mẫu bất biến, lưu cột nguyên tử, ảnh tải riêng có dấu qua `PhotoStore.cs`, xác nhận / khóa / mở khóa, bảng tháng, thông báo `CHECK_NG` / `CHECK_LATE`); `app.js` / `app.css` – trang **Check sheet** (điền phiếu + Bảng tháng) và **Quản trị → Mẫu check sheet**; chức năng `checksheet` trong Phân quyền.

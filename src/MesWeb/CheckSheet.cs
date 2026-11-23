@@ -236,6 +236,9 @@ namespace MesWeb
             w.Map("GET", "/api/checksheet/sheet", Role.Viewer, GetSheet);
             w.Map("GET", "/api/checksheet/month", Role.Viewer, Month);
             w.Map("GET", "/api/checksheet/photo/{id}", Role.Viewer, Photo);
+            w.Map("GET", "/api/checksheet/stats/compliance", Role.Viewer, StatsCompliance);
+            w.Map("GET", "/api/checksheet/stats/pareto", Role.Viewer, StatsPareto);
+            w.Map("GET", "/api/checksheet/stats/trend", Role.Viewer, StatsTrend);
             w.Map("POST", "/api/checksheet/photo", Role.Supervisor, UploadPhoto);
             w.Map("POST", "/api/checksheet/slot/save", Role.Supervisor, SaveSlot);
             w.Map("POST", "/api/checksheet/slot/na", Role.Supervisor, SlotNa);
@@ -265,7 +268,7 @@ namespace MesWeb
                 else if (t.Kind == "Line" || t.Kind == "Other") targets = TargetListOf(t);
                 else needMolds = true;
                 list.Add(Json.Obj("id", t.Id, "name", t.Name, "docCode", t.DocCode, "kind", t.Kind, "canFill", CanFill(c, t), "canConfirm", CanConfirm(c, t),
-                                  "targets", targets, "slots", def.Slots.Count, "defaultDate", DefaultDate(def, DateTime.Now).ToString("yyyy-MM-dd")));
+                                  "targets", targets, "slots", def.Slots.Count, "numItems", def.Items.Where(i => i.Type == "num").Select(i => Json.Obj("key", i.Key, "text", i.Text, "unit", i.Unit, "min", i.Min, "max", i.Max)).ToList(), "defaultDate", DefaultDate(def, DateTime.Now).ToString("yyyy-MM-dd")));
             }
             object molds = needMolds ? (object)Sql.Query("SELECT md.MoldId AS id, " + Api.MoldNameSqlPublic + " AS label FROM dbo.Mold md WHERE md.Active = 1 ORDER BY 2") : null;
             return Json.Obj("templates", list, "molds", molds, "now", DateTime.Now);
@@ -587,7 +590,7 @@ namespace MesWeb
             return Json.Obj("template", Json.Obj("id", t.Id, "name", t.Name, "docCode", t.DocCode, "kind", t.Kind, "canConfirm", CanConfirm(c, t)),
                             "target", Json.Obj("target", tg.Id.HasValue ? tg.Id.Value.ToString() : tg.Label, "label", tg.Label), "ym", ym.ToString("yyyy-MM"),
                             "slots", slots.Select(s => Json.Obj("key", s.Key, "label", s.Label)).ToList(),
-                            "items", items.Select(i => Json.Obj("key", i.Key, "group", i.Group, "text", i.Text, "std", i.Std, "type", i.Type, "unit", i.Unit, "min", i.Min, "max", i.Max, "removed", !curItems.Contains(i.Key))).ToList(),
+                            "items", items.Select(i => Json.Obj("key", i.Key, "group", i.Group, "text", i.Text, "std", i.Std, "type", i.Type, "unit", i.Unit, "min", i.Min, "max", i.Max, "removed", !curItems.Contains(i.Key), "symbols", i.Syms.Select(y => Json.Obj("code", y.Code, "label", y.Label)).ToList())).ToList(),
                             "days", days, "today", DateTime.Now.Date);
         }
 
@@ -685,6 +688,144 @@ namespace MesWeb
             Sql.Exec("UPDATE dbo.CsTemplate SET CurrentVerId = NULL WHERE Id = @t; DELETE dbo.CsTemplateVer WHERE TemplateId = @t; DELETE dbo.CsTemplate WHERE Id = @t", "@t", t.Id);
             c.Audit("Check sheet xóa loại", t.Name);
             return Json.Obj("ok", true);
+        }
+
+        // ================================================================== thống kê (23/11/2026 – specs\003-checksheet-reports)
+        static void Range(Ctx c, out DateTime from, out DateTime to)
+        {
+            to = ParseDate(c.Q("to"), DateTime.Now.Date); from = ParseDate(c.Q("from"), new DateTime(to.Year, to.Month, 1));
+            if (from > to) { var t = from; from = to; to = t; }
+            if ((to - from).TotalDays > 92) from = to.AddDays(-92);
+        }
+        static List<Target> ExpectedTargets(Tpl t)
+        {
+            var list = new List<Target>();
+            if (t.Kind == "Machine")
+            {
+                var ids = TargetListOf(t).Select(x => Convert.ToInt32(x)).ToList();
+                foreach (DataRow m in Sql.Query("SELECT MachineId, Code FROM dbo.Machine WHERE Enabled = 1" + (ids.Count > 0 ? " AND MachineId IN (" + string.Join(",", ids) + ")" : "") + " ORDER BY Code").Rows)
+                    list.Add(new Target { Key = "M" + m["MachineId"], Id = Convert.ToInt32(m["MachineId"]), Label = (string)m["Code"] });
+            }
+            else if (t.Kind == "Line" || t.Kind == "Other") foreach (var x in TargetListOf(t)) list.Add(new Target { Key = "L:" + Convert.ToString(x), Label = Convert.ToString(x) });
+            return list;
+        }
+
+        /// <summary>Tỉ lệ điền đúng hạn: mẫu × đối tượng, theo cột (ca / giờ) và theo người điền. Chỉ mẫu có danh sách đối tượng bắt buộc (máy / line / khác).</summary>
+        static object StatsCompliance(Ctx c)
+        {
+            NeedInstalled(); DateTime from, to; Range(c, out from, out to); var now = DateTime.Now;
+            int onlyTpl = c.QInt("template") ?? 0;
+            var rows = new List<object>(); var users = new Dictionary<string, int[]>(); var slotAgg = new Dictionary<string, object[]>();
+            foreach (DataRow tr in Sql.Query("SELECT * FROM dbo.CsTemplate WHERE CurrentVerId IS NOT NULL" + (onlyTpl > 0 ? " AND Id = " + onlyTpl : " AND Active = 1") + " ORDER BY Sort, Name").Rows)
+            {
+                var t = ReadTpl(tr); var targets = ExpectedTargets(t); if (targets.Count == 0) continue;
+                var curDef = ParseDef(VerJson(t.CurrentVerId));
+                var first = (Sql.Scalar("SELECT MIN(CreatedAt) FROM dbo.CsTemplateVer WHERE TemplateId = @t", "@t", t.Id) as DateTime?) ?? DateTime.MinValue;
+                var sheets = new Dictionary<string, Tuple<int, int>>();
+                foreach (DataRow s in Sql.Query("SELECT Id, VerId, TargetKey, WorkDate FROM dbo.CsSheet WHERE TemplateId = @t AND WorkDate BETWEEN @a AND @b", "@t", t.Id, "@a", from, "@b", to).Rows)
+                    sheets[s["TargetKey"] + "|" + ((DateTime)s["WorkDate"]).ToString("yyyyMMdd")] = Tuple.Create(Convert.ToInt32(s["Id"]), Convert.ToInt32(s["VerId"]));
+                var slotRows = new Dictionary<string, DataRow>();
+                foreach (DataRow s in Sql.Query("SELECT k.SheetId, k.SlotKey, k.FilledBy, k.FilledAt, k.IsLate, k.NotApplicable FROM dbo.CsSlot k JOIN dbo.CsSheet s ON s.Id = k.SheetId WHERE s.TemplateId = @t AND s.WorkDate BETWEEN @a AND @b", "@t", t.Id, "@a", from, "@b", to).Rows)
+                    slotRows[s["SheetId"] + "|" + s["SlotKey"]] = s;
+                var defs = new Dictionary<int, Def>();
+                foreach (var tg in targets)
+                {
+                    int ontime = 0, late = 0, missing = 0, pending = 0, na = 0;
+                    for (var d = from; d <= to; d = d.AddDays(1))
+                    {
+                        Tuple<int, int> sh; sheets.TryGetValue(tg.Key + "|" + d.ToString("yyyyMMdd"), out sh);
+                        Def def; if (sh == null) def = curDef; else { if (!defs.TryGetValue(sh.Item2, out def)) defs[sh.Item2] = def = ParseDef(VerJson(sh.Item2)); }
+                        foreach (var s in def.Slots)
+                        {
+                            if (DueAt(d, s) > now || (DueAt(d, s) < first && sh == null)) continue;
+                            DataRow row = null; if (sh != null) slotRows.TryGetValue(sh.Item1 + "|" + s.Key, out row);
+                            string sk = t.Name + "|" + s.Label; object[] a; if (!slotAgg.TryGetValue(sk, out a)) slotAgg[sk] = a = new object[] { t.Name, s.Label, 0, 0, 0, 0 };
+                            if (row != null && Convert.ToBoolean(row["NotApplicable"])) { na++; continue; }
+                            if (row != null)
+                            {
+                                bool isLate = Convert.ToBoolean(row["IsLate"]) || (DateTime)row["FilledAt"] > GraceEnd(d, s);
+                                if (isLate) { late++; a[4] = (int)a[4] + 1; } else { ontime++; a[3] = (int)a[3] + 1; }
+                                a[2] = (int)a[2] + 1;
+                                string u = row["FilledBy"] as string ?? "?"; int[] ua; if (!users.TryGetValue(u, out ua)) users[u] = ua = new int[3];
+                                ua[0]++; if (isLate) ua[2]++; else ua[1]++;
+                            }
+                            else if (now > BuEnd(d)) { missing++; a[2] = (int)a[2] + 1; a[5] = (int)a[5] + 1; }
+                            else { pending++; a[2] = (int)a[2] + 1; }
+                        }
+                    }
+                    int expected = ontime + late + missing + pending;
+                    if (expected + na > 0) rows.Add(Json.Obj("template", t.Name, "target", tg.Label, "expected", expected, "onTime", ontime, "late", late, "missing", missing, "pending", pending, "na", na,
+                                                              "rate", expected - pending > 0 ? (object)Math.Round(100.0 * ontime / (expected - pending), 1) : null));
+                }
+            }
+            return Json.Obj("from", from.ToString("yyyy-MM-dd"), "to", to.ToString("yyyy-MM-dd"), "rows", rows,
+                            "slots", slotAgg.Values.Select(a => Json.Obj("template", a[0], "slot", a[1], "expected", a[2], "onTime", a[3], "late", a[4], "missing", a[5])).ToList(),
+                            "users", users.OrderByDescending(kv => kv.Value[0]).Select(kv => Json.Obj("user", kv.Key, "filled", kv.Value[0], "onTime", kv.Value[1], "late", kv.Value[2])).ToList());
+        }
+
+        /// <summary>Pareto hạng mục NG: số lần NG / tổng số lần kiểm theo hạng mục và theo đối tượng.</summary>
+        static object StatsPareto(Ctx c)
+        {
+            NeedInstalled(); DateTime from, to; Range(c, out from, out to);
+            int tpl = c.QInt("template") ?? 0; string tgt = c.Q("target");
+            string where = " WHERE s.WorkDate BETWEEN @a AND @b" + (tpl > 0 ? " AND s.TemplateId = " + tpl : "") + (tgt != null ? " AND s.TargetLabel = @g" : "");
+            object[] p = tgt != null ? new object[] { "@a", from, "@b", to, "@g", tgt } : new object[] { "@a", from, "@b", to };
+            var ng = Sql.Query("SELECT s.TemplateId, t.Name AS Tpl, r.ItemKey, s.TargetLabel, COUNT(*) AS N FROM dbo.CsResult r JOIN dbo.CsSheet s ON s.Id = r.SheetId JOIN dbo.CsTemplate t ON t.Id = s.TemplateId" +
+                               where + " AND r.Status = 'NG' GROUP BY s.TemplateId, t.Name, r.ItemKey, s.TargetLabel", p);
+            var tot = Sql.Query("SELECT s.TemplateId, r.ItemKey, s.TargetLabel, COUNT(*) AS N FROM dbo.CsResult r JOIN dbo.CsSheet s ON s.Id = r.SheetId" + where + " GROUP BY s.TemplateId, r.ItemKey, s.TargetLabel", p);
+            var texts = new Dictionary<int, Dictionary<string, string>>();
+            Func<int, string, string> TextOf = (ti, ik) =>
+            {
+                Dictionary<string, string> m; if (!texts.TryGetValue(ti, out m))
+                {
+                    texts[ti] = m = new Dictionary<string, string>();
+                    foreach (DataRow v in Sql.Query("SELECT Definition FROM dbo.CsTemplateVer WHERE TemplateId = @t ORDER BY Ver", "@t", ti).Rows)
+                        foreach (var it in ParseDef((string)v[0]).Items) m[it.Key] = it.Text;
+                }
+                string x; return m.TryGetValue(ik, out x) ? x : ik;
+            };
+            var items = new Dictionary<string, object[]>(); var targets = new Dictionary<string, object[]>();
+            foreach (DataRow r in tot.Rows)
+            {
+                string ik = r["TemplateId"] + "|" + r["ItemKey"]; object[] a; if (!items.TryGetValue(ik, out a)) items[ik] = a = new object[] { null, null, 0, 0 }; a[3] = (int)a[3] + Convert.ToInt32(r["N"]);
+                string tk = r["TemplateId"] + "|" + r["TargetLabel"]; if (!targets.TryGetValue(tk, out a)) targets[tk] = a = new object[] { null, r["TargetLabel"], 0, 0 }; a[3] = (int)a[3] + Convert.ToInt32(r["N"]);
+            }
+            foreach (DataRow r in ng.Rows)
+            {
+                int ti = Convert.ToInt32(r["TemplateId"]); int n = Convert.ToInt32(r["N"]);
+                var a = items[ti + "|" + r["ItemKey"]]; a[0] = r["Tpl"]; a[1] = TextOf(ti, (string)r["ItemKey"]); a[2] = (int)a[2] + n;
+                var b = targets[ti + "|" + r["TargetLabel"]]; b[0] = r["Tpl"]; b[2] = (int)b[2] + n;
+            }
+            Func<IEnumerable<object[]>, List<object>> Fmt = src =>
+            {
+                var l = src.Where(a => (int)a[2] > 0).OrderByDescending(a => (int)a[2]).Take(15).ToList(); int sum = l.Sum(a => (int)a[2]), cum = 0; var o = new List<object>();
+                foreach (var a in l) { cum += (int)a[2]; o.Add(Json.Obj("template", a[0], "name", a[1], "ng", a[2], "total", a[3], "rate", (int)a[3] > 0 ? Math.Round(100.0 * (int)a[2] / (int)a[3], 1) : 0, "cum", sum > 0 ? Math.Round(100.0 * cum / sum, 1) : 0)); }
+                return o;
+            };
+            return Json.Obj("from", from.ToString("yyyy-MM-dd"), "to", to.ToString("yyyy-MM-dd"), "items", Fmt(items.Values), "targets", Fmt(targets.Values));
+        }
+
+        /// <summary>Xu hướng một hạng mục số đo của một đối tượng: các điểm + giới hạn trên / dưới của mẫu hiện tại.</summary>
+        static object StatsTrend(Ctx c)
+        {
+            NeedInstalled(); DateTime from, to; Range(c, out from, out to);
+            var t = LoadTpl(c.QInt("template") ?? 0); var tg = ResolveTarget(t, c.Q("target")); string key = c.Q("item"); if (string.IsNullOrEmpty(key)) throw new ApiException(400, "Chọn hạng mục.");
+            var it = ParseDef(VerJson(t.CurrentVerId)).Items.FirstOrDefault(x => x.Key == key && x.Type == "num");
+            if (it == null) throw new ApiException(400, "Hạng mục không phải số đo.");
+            var pts = new List<object>(); var defs = new Dictionary<int, Def>();
+            foreach (DataRow r in Sql.Query("SELECT r.NumValue, r.Status, r.FilledAt, r.FilledBy, r.SlotKey, s.WorkDate, s.VerId FROM dbo.CsResult r JOIN dbo.CsSheet s ON s.Id = r.SheetId " +
+                                            "WHERE s.TemplateId = @t AND s.TargetKey = @k AND r.ItemKey = @i AND r.NumValue IS NOT NULL AND s.WorkDate BETWEEN @a AND @b ORDER BY s.WorkDate, r.SlotKey",
+                                            "@t", t.Id, "@k", tg.Key, "@i", key, "@a", from, "@b", to).Rows)
+            {
+                // thời điểm đo = ngày làm việc + giờ của cột (không dùng giờ nhập, vì điền bù sẽ lệch)
+                int ver = Convert.ToInt32(r["VerId"]); Def d; if (!defs.TryGetValue(ver, out d)) defs[ver] = d = ParseDef(VerJson(ver));
+                var sl = d.Slots.FirstOrDefault(x => x.Key == (string)r["SlotKey"]); var wd = ((DateTime)r["WorkDate"]).Date;
+                var when = sl == null ? wd.AddHours(12) : DueAt(wd, sl);
+                pts.Add(Json.Obj("t", when, "v", r["NumValue"], "st", r["Status"], "by", r["FilledBy"], "slot", sl == null ? "" : sl.Label, "date", wd.ToString("yyyy-MM-dd")));
+            }
+            pts = pts.OrderBy(p => (DateTime)((Dictionary<string, object>)p)["t"]).ToList();
+            
+            return Json.Obj("from", from.ToString("yyyy-MM-dd"), "to", to.ToString("yyyy-MM-dd"), "text", it.Text, "unit", it.Unit, "min", it.Min, "max", it.Max, "target", tg.Label, "points", pts);
         }
 
         // ================================================================== thông báo (Notify.cs gọi)

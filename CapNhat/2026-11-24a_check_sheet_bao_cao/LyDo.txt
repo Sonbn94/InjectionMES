@@ -1,0 +1,8 @@
+﻿2026-11-24 (a) – Check sheet giai đoạn 2: xuất Excel, in A4, báo cáo đúng giờ / Pareto NG / xu hướng số đo (Spec Kit: specs\003-checksheet-reports)
+Lý do: anh Sơn 23/11: kiểm tra các tính năng có thể mở rộng và triển khai thêm → chọn Check sheet giai đoạn 2: xuất cả Excel và trang in A4; thống kê điền đúng giờ theo ca / người, Pareto hạng mục NG, biểu đồ xu hướng số đo.
+- Web\MesWeb.exe: 3 API chỉ đọc /api/checksheet/stats/compliance, pareto, trend; bảng tháng trả thêm ký hiệu; danh sách mẫu trả thêm hạng mục số đo.
+- Web\wwwroot\app.js, app.css: nút Xuất Excel + In A4 ở Bảng tháng, tab Báo cáo (Điền đúng giờ / Pareto NG / Xu hướng số đo); sửa dòng nhóm bảng tháng và khung cuộn trên điện thoại; mở phiếu tự chọn đúng cột đang đến giờ.
+- Web\wwwroot\huongdan.html: mục 11 thêm "Xuất Excel, in A4 và báo cáo".
+Không có SQL, không đổi DB.
+Đã thử trên bản sao DB (MES_THU từ bản sao lưu 23/11 02:00, web thử 8099): số liệu 3 báo cáo đúng; file .xlsx đọc lại bằng bộ đọc Access (ACE) đúng, XML hợp lệ; bản in A4 ngang dựng đúng; rà giao diện 5 cỡ không lỗi. Đã xóa MES_THU.
+Chưa thử: mở .xlsx bằng Microsoft Excel thật, in thật ra giấy, dữ liệu nhiều tháng thật.
