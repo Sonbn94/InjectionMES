@@ -576,7 +576,7 @@ var PAGES = [
   { id: 'shotreport', title: 'Báo cáo shot khách hàng', short: 'Báo cáo KH', icon: '📤', level: 1, render: pageShotReport },   // 21/11/2026
   { id: 'rejects', title: 'Sản phẩm lỗi', short: 'SP lỗi', icon: '❌', level: 1, render: pageRejects },
   { id: 'catalog', group: 'QUẢN TRỊ', title: 'Danh mục', short: 'Danh mục', icon: '📋', level: 2, render: pageCatalog },
-  { id: 'comm', title: 'Giám sát truyền thông', short: 'Truyền thông', icon: '📡', level: 2, render: pageComm },   // 24/11/2026
+  { id: 'comm', title: 'Giám sát truyền thông', short: 'Truyền thông', icon: '📡', level: 1, render: pageComm },   // 24/11/2026
   { id: 'users', title: 'Người dùng', short: 'Người dùng', icon: '👥', level: 3, render: pageUsers },
   { id: 'access', title: 'Phân quyền & tính năng', short: 'Phân quyền', icon: '🔐', level: 3, render: pageAccess },
   { id: 'audit', title: 'Nhật ký thao tác', short: 'Nhật ký', icon: '📜', level: 3, render: pageAudit },
@@ -3748,158 +3748,158 @@ function csReport(box, S) {
   syncUi(); load();
 }
 
-// ------------------------------------------------------------ Check sheet: việc cần xử lý, thư viện ảnh NG, nháp ngoại tuyến, cờ máy (24/11/2026 – specs\004-checksheet-actions)
-var CS_ACT = { New: ['Mới', '#dc2626'], Doing: ['Đang xử lý', '#d97706'], Done: ['Đã xử lý', '#16a34a'], Cancel: ['Hủy', '#6b7280'] };
-
-/** Chụp ảnh bằng camera của app rồi trả data URL (dùng trong hộp thoại xử lý việc). */
-function csPickPhoto(thumb, state) {
-  return btn('📷 Chụp ảnh', function () {
-    camera({ mode: 'photo', title: 'Ảnh sau xử lý' }).then(function (d) { state.photo = d; thumb.src = d; thumb.style.display = ''; }, function (e) { if (e) fail(e); });
-  });
-}
-
-/** Tab "Việc cần xử lý": danh sách việc tự tạo từ mục NG; nhận việc → đã xử lý (ghi cách xử lý + ảnh sau). */
-function csActionsView(box, S, init) {
-  var st = sel([{ id: 'open', name: 'Đang mở' }, { id: 'mine', name: 'Của tôi' }, { id: 'done', name: 'Đã đóng' }], init && init.status || 'open'), out = h('div', { class: 'csacts' }), machine = init && init.machine || '';
-  box.appendChild(h('div', { class: 'bar csbar' }, [st, btn('Tải lại', function () { load(); })])); box.appendChild(out);
-  st.addEventListener('change', function () { load(); });
-  function load() {
-    var q = { status: st.value === 'mine' ? 'open' : st.value }; if (st.value === 'mine') q.mine = 1; if (machine) q.machine = machine;
-    api('GET', '/api/checksheet/actions?' + qs(q)).then(render, fail);
-  }
-  function post(id, body, msg) { return api('POST', '/api/checksheet/actions/' + id, body).then(function () { toast(msg); load(); refreshCsBadge(); }, fail); }
-  function render(r) {
-    clear(out);
-    if (!r.actions.length) { out.appendChild(h('div', { class: 'empty', text: st.value === 'done' ? 'Chưa có việc nào đã đóng.' : 'Không có việc cần xử lý.' })); return; }
-    r.actions.forEach(function (a) {
-      var s = CS_ACT[a.Status] || [a.Status, '#6b7280'], open = a.Status === 'New' || a.Status === 'Doing';
-      var card = h('div', { class: 'csact' }, [
-        h('div', { class: 'csacthead' }, [h('span', { class: 'badge', style: 'background:' + s[1], text: s[0] }), h('b', { text: a.Title })]),
-        h('div', { class: 'hint', text: a.Tpl + ' · phát hiện ' + fmtDT(a.CreatedAt).slice(0, 16) + (a.CreatedBy ? ' bởi ' + a.CreatedBy : '') + (a.AssignedTo ? ' · giao ' + a.AssignedTo : '') }),
-        a.Detail ? h('div', { text: a.Detail }) : null,
-        h('div', { class: 'csph' }, [a.PhotoBefore ? h('img', { class: 'cthumb big', src: '/api/checksheet/photo/' + a.PhotoBefore + '?w=240', alt: 'ảnh NG', title: 'Ảnh lúc phát hiện', onclick: function () { csViewPhotos([a.PhotoBefore], 0); } }) : null,
-          a.PhotoAfter ? h('img', { class: 'cthumb big', src: '/api/checksheet/photo/' + a.PhotoAfter + '?w=240', alt: 'ảnh sau xử lý', title: 'Ảnh sau xử lý', onclick: function () { csViewPhotos([a.PhotoAfter], 0); } }) : null]),
-        a.DoneNote ? h('div', { class: 'good', text: 'Xử lý: ' + a.DoneNote + ' – ' + (a.DoneBy || '') + ' ' + fmtDT(a.DoneAt).slice(0, 16) }) : null]);
-      var foot = h('div', { class: 'csfoot2' });
-      if (a.Status === 'New') foot.appendChild(btn('Nhận việc', function () { post(a.Id, { op: 'take' }, 'Đã nhận việc.'); }, 'primary'));
-      if (open) foot.appendChild(btn('Đã xử lý', function () { doneDialog(a); }, a.Status === 'Doing' ? 'primary' : ''));
-      if (open && r.canAssign) {
-        foot.appendChild(btn('Giao việc', function () {
-          dialog('Giao việc', [{ name: 'to', label: 'Giao cho', type: 'select', value: a.AssignedTo || '', options: [{ id: '', name: '(chưa giao)' }].concat((r.users || []).map(function (u) { return { id: u.UserName, name: (u.FullName || u.UserName) + ' (' + u.UserName + ')' }; })) }],
-            function (v) { return api('POST', '/api/checksheet/actions/' + a.Id, { op: 'assign', assignedTo: v.to }).then(function () { toast('Đã giao.'); load(); }); }, { okText: 'Giao' }); }));
-        foot.appendChild(btn('Hủy việc', function () {
-          dialog('Hủy việc', [{ name: 'note', label: 'Lý do hủy' }], function (v) { return api('POST', '/api/checksheet/actions/' + a.Id, { op: 'cancel', note: v.note }).then(function () { toast('Đã hủy.'); load(); refreshCsBadge(); }); }, { okText: 'Hủy việc' }); }, 'danger'));
-      }
-      if (!open && r.canAssign) foot.appendChild(btn('Mở lại', function () { post(a.Id, { op: 'reopen' }, 'Đã mở lại.'); }));
-      card.appendChild(foot); out.appendChild(card);
-    });
-  }
-  function doneDialog(a) {
-    var ps = { photo: null }, thumb = h('img', { class: 'cthumb big', style: 'display:none', alt: 'ảnh' });
-    var d = dialog('Đã xử lý: ' + a.TargetLabel, [{ name: 'note', label: 'Cách xử lý' }], function (v) {
-      var b = { op: 'done', note: v.note }; if (ps.photo) b.photo = ps.photo;
-      return api('POST', '/api/checksheet/actions/' + a.Id, b).then(function () { toast('Đã đóng việc.'); load(); refreshCsBadge(); });
-    }, { okText: 'Đóng việc' });
-    var bd = d.inputs.note.parentNode.parentNode; bd.appendChild(h('div', { class: 'row' }, [csPickPhoto(thumb, ps), thumb]));
-  }
-  load();
-}
-
-/** Tab "Ảnh": thư viện ảnh check sheet (mặc định chỉ ảnh mục NG), lọc theo mẫu / đối tượng / ngày. */
-function csPhotosView(box, S) {
-  var now = new Date(), to = localInput(now).slice(0, 10), from = localInput(new Date(now.getTime() - 30 * 864e5)).slice(0, 10), list = [];
-  var tpl = sel([{ id: '', name: 'Tất cả mẫu' }].concat(S.tpls.map(function (t) { return { id: t.id, name: t.name }; })), ''), tg = h('select'), kind = sel([{ id: '', name: 'Chỉ ảnh mục NG' }, { id: '1', name: 'Tất cả ảnh' }], '');
-  var fi = h('input', { type: 'date', value: from }), ti = h('input', { type: 'date', value: to }), grid2 = h('div', { class: 'csgal' });
-  var bar = h('div', { class: 'bar csbar' }, [kind, tpl, tg, h('label', { text: 'Từ' }), fi, h('label', { text: 'đến' }), ti, btn('Xuất Excel', function () { if (list.length) exportList(); })]);
-  box.appendChild(bar); box.appendChild(grid2);
-  function fillTargets() {
-    clear(tg); tg.appendChild(h('option', { value: '', text: 'Tất cả đối tượng' }));
-    var t = S.tpls.filter(function (x) { return String(x.id) === tpl.value; })[0];
-    ((t && t.targets) || []).forEach(function (x) { var lbl = x.label !== undefined ? x.label : x; tg.appendChild(h('option', { value: lbl, text: lbl })); });
-    tg.style.display = t && t.targets && t.targets.length ? '' : 'none';
-  }
-  function load() {
-    api('GET', '/api/checksheet/photos?' + qs({ from: fi.value, to: ti.value, template: tpl.value, target: tg.value, all: kind.value })).then(function (r) {
-      list = r.photos; clear(grid2);
-      if (!list.length) { grid2.appendChild(h('div', { class: 'empty', text: 'Không có ảnh trong khoảng đã chọn.' })); return; }
-      var ids = list.map(function (p) { return p.id; });
-      list.forEach(function (p, i) {
-        grid2.appendChild(h('figure', { class: 'csgalitem' + (p.status === 'NG' ? ' ng' : '') }, [
-          h('img', { src: '/api/checksheet/photo/' + p.id + '?w=240', loading: 'lazy', alt: 'ảnh', onclick: function () { viewer(i); } }),
-          h('figcaption', null, [h('b', { text: p.target }), h('span', { text: p.item }), h('small', { text: p.date + ' · ' + p.slot + (p.value ? ' · ' + p.value : '') })])]));
-      });
-    }, fail);
-  }
-  function viewer(i) {
-    var ov = h('div', { class: 'overlay' }), pos = i;
-    function draw() {
-      var p = list[pos]; clear(ov);
-      ov.appendChild(h('div', { class: 'photoview' }, [h('img', { src: '/api/checksheet/photo/' + p.id, alt: 'ảnh' }),
-        h('div', { class: 'hint', text: p.template + ' · ' + p.target + ' · ' + p.item + ' · ' + p.date + ' ' + p.slot + ' · ' + (p.value || '') + (p.note ? ' · ' + p.note : '') + ' · ' + (p.by || '') + ' (' + (pos + 1) + '/' + list.length + ')' }),
-        h('div', { class: 'csviewbtns' }, [btn('‹', function (e) { e.stopPropagation(); pos = (pos + list.length - 1) % list.length; draw(); }), h('a', { class: 'btn', href: '/api/checksheet/photo/' + p.id, download: 'CheckSheet_' + p.id + '.jpg', text: 'Tải ảnh', onclick: function (e) { e.stopPropagation(); } }),
-          btn('Đóng', function (e) { e.stopPropagation(); ov.remove(); }), btn('›', function (e) { e.stopPropagation(); pos = (pos + 1) % list.length; draw(); })])]));
-    }
-    ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); }); draw(); document.body.appendChild(ov);
-  }
-  function exportList() {
-    var H = function (a) { return a.map(function (x) { return { v: x, s: 4 }; }); }, rows = [H(['Ngày', 'Cột', 'Mẫu', 'Đối tượng', 'Hạng mục', 'Giá trị', 'Kết quả', 'Ghi chú', 'Người chụp', 'Giờ tải ảnh', 'Mã ảnh'])];
-    list.forEach(function (p) { rows.push([p.date, p.slot, p.template, p.target, p.item, p.value, p.status, p.note, p.by, fmtDT(p.at).slice(0, 16), p.id].map(function (x) { return { v: x === null ? '' : x, s: 6 }; })); });
-    download(makeXlsx('Ảnh check sheet', rows, [12, 14, 34, 16, 44, 14, 10, 30, 16, 18, 10], { plain: true, stylesXml: CS_XLS_STYLES }), 'CheckSheet_Anh_' + fi.value + '_' + ti.value + '.xlsx');
-  }
-  [kind, tpl, tg, fi, ti].forEach(function (e) { e.addEventListener('change', function () { if (e === tpl) fillTargets(); load(); }); });
-  fillTargets(); load();
-}
-
-// ---- nháp ngoại tuyến: phiếu lưu khi mất mạng được giữ trong IndexedDB, tự gửi lại khi có mạng ----
-function csIdb() {
-  return new Promise(function (ok, bad) {
-    if (!window.indexedDB) { bad(new Error('Trình duyệt không hỗ trợ lưu nháp ngoại tuyến.')); return; }
-    var rq = indexedDB.open('mes_cs', 1);
-    rq.onupgradeneeded = function () { rq.result.createObjectStore('queue', { keyPath: 'id' }); };
-    rq.onsuccess = function () { ok(rq.result); }; rq.onerror = function () { bad(rq.error); };
-  });
-}
-function csQ(mode, fn) {
-  return csIdb().then(function (db) { return new Promise(function (ok, bad) { var tx = db.transaction('queue', mode), st = tx.objectStore('queue'), rq = fn(st); tx.oncomplete = function () { ok(rq && rq.result); db.close(); }; tx.onerror = function () { bad(tx.error); }; }); });
-}
-function csQAll() { return csQ('readonly', function (st) { return st.getAll(); }).then(function (r) { return r || []; }); }
-function csQPut(e) { return csQ('readwrite', function (st) { return st.put(e); }); }
-function csQDel(id) { return csQ('readwrite', function (st) { return st.delete(id); }); }
-var csSyncing = false;
-/** Gửi lại các phiếu chờ: tải ảnh trước, rồi lưu cột. Dừng khi còn mất mạng. Trả Promise<số phiếu đã gửi>. */
-function csSyncQueue() {
-  if (csSyncing) return Promise.resolve(0); csSyncing = true; var sent = 0;
-  function one(list, i) {
-    if (i >= list.length) return Promise.resolve();
-    var e = list[i], b = e.body, ups = e.uploads || [], p = Promise.resolve();
-    ups.forEach(function (u) {
-      p = p.then(function () {
-        if (u.id) return; return api('POST', '/api/checksheet/photo', { template: b.template, target: b.target, date: b.date, slot: b.slot, item: u.item, photo: u.data }).then(function (r) {
-          u.id = r.id; var it = b.items.filter(function (x) { return x.key === u.item; })[0]; if (it) (it.photos = it.photos || []).push(r.id); });
-      });
-    });
-    return p.then(function () { b.force = 'true'; return api('POST', '/api/checksheet/slot/save', b); }).then(function () { sent++; return csQDel(e.id); }).then(function () { return one(list, i + 1); }, function (err) {
-      if (/Không kết nối/.test(err.message)) throw err;                      // còn mất mạng: dừng, giữ nguyên
-      e.error = err.message; return csQPut(e).then(function () { return one(list, i + 1); });   // lỗi nghiệp vụ: ghi lỗi, để người dùng xử lý
-    });
-  }
-  return csQAll().then(function (list) { return one(list, 0); }).then(function () { csSyncing = false; return sent; }, function () { csSyncing = false; return sent; });
-}
-
-/** Cờ theo máy (Tổng quan): việc check sheet đang mở + phiếu sau thay khuôn còn thiếu. */
-function csTileFlags(tiles) {
-  if (!PAGES.some(function (p) { return p.id === 'checksheet' && canView(p); })) return;
-  api('GET', '/api/checksheet/machine-flags').then(function (r) {
-    r.machines.forEach(function (m) {
-      var t = tiles.querySelector('.tile[data-mid="' + m.machineId + '"]'); if (!t) return;
-      var line = h('div', { class: 'csflags' });
-      if (m.actions) line.appendChild(h('a', { class: 'csflag bad', href: '#checksheet?tab=act&machine=' + m.machineId, title: 'Việc check sheet đang mở', text: '🛠 ' + m.actions + ' việc', onclick: function (e) { e.stopPropagation(); } }));
-      (m.afterMold || []).forEach(function (a) { line.appendChild(h('a', { class: 'csflag warn', href: '#checksheet?template=' + a.templateId + '&target=' + m.machineId, title: a.template + ' – khuôn ' + a.mold, text: '⏳ chưa kiểm sau thay khuôn', onclick: function (e) { e.stopPropagation(); } })); });
-      if (line.childNodes.length) t.appendChild(line);
-    });
-  }, function () { });
-}
-
+// ------------------------------------------------------------ Check sheet: việc cần xử lý, thư viện ảnh NG, nháp ngoại tuyến, cờ máy (24/11/2026 – specs\004-checksheet-actions)
+var CS_ACT = { New: ['Mới', '#dc2626'], Doing: ['Đang xử lý', '#d97706'], Done: ['Đã xử lý', '#16a34a'], Cancel: ['Hủy', '#6b7280'] };
+
+/** Chụp ảnh bằng camera của app rồi trả data URL (dùng trong hộp thoại xử lý việc). */
+function csPickPhoto(thumb, state) {
+  return btn('📷 Chụp ảnh', function () {
+    camera({ mode: 'photo', title: 'Ảnh sau xử lý' }).then(function (d) { state.photo = d; thumb.src = d; thumb.style.display = ''; }, function (e) { if (e) fail(e); });
+  });
+}
+
+/** Tab "Việc cần xử lý": danh sách việc tự tạo từ mục NG; nhận việc → đã xử lý (ghi cách xử lý + ảnh sau). */
+function csActionsView(box, S, init) {
+  var st = sel([{ id: 'open', name: 'Đang mở' }, { id: 'mine', name: 'Của tôi' }, { id: 'done', name: 'Đã đóng' }], init && init.status || 'open'), out = h('div', { class: 'csacts' }), machine = init && init.machine || '';
+  box.appendChild(h('div', { class: 'bar csbar' }, [st, btn('Tải lại', function () { load(); })])); box.appendChild(out);
+  st.addEventListener('change', function () { load(); });
+  function load() {
+    var q = { status: st.value === 'mine' ? 'open' : st.value }; if (st.value === 'mine') q.mine = 1; if (machine) q.machine = machine;
+    api('GET', '/api/checksheet/actions?' + qs(q)).then(render, fail);
+  }
+  function post(id, body, msg) { return api('POST', '/api/checksheet/actions/' + id, body).then(function () { toast(msg); load(); refreshCsBadge(); }, fail); }
+  function render(r) {
+    clear(out);
+    if (!r.actions.length) { out.appendChild(h('div', { class: 'empty', text: st.value === 'done' ? 'Chưa có việc nào đã đóng.' : 'Không có việc cần xử lý.' })); return; }
+    r.actions.forEach(function (a) {
+      var s = CS_ACT[a.Status] || [a.Status, '#6b7280'], open = a.Status === 'New' || a.Status === 'Doing';
+      var card = h('div', { class: 'csact' }, [
+        h('div', { class: 'csacthead' }, [h('span', { class: 'badge', style: 'background:' + s[1], text: s[0] }), h('b', { text: a.Title })]),
+        h('div', { class: 'hint', text: a.Tpl + ' · phát hiện ' + fmtDT(a.CreatedAt).slice(0, 16) + (a.CreatedBy ? ' bởi ' + a.CreatedBy : '') + (a.AssignedTo ? ' · giao ' + a.AssignedTo : '') }),
+        a.Detail ? h('div', { text: a.Detail }) : null,
+        h('div', { class: 'csph' }, [a.PhotoBefore ? h('img', { class: 'cthumb big', src: '/api/checksheet/photo/' + a.PhotoBefore + '?w=240', alt: 'ảnh NG', title: 'Ảnh lúc phát hiện', onclick: function () { csViewPhotos([a.PhotoBefore], 0); } }) : null,
+          a.PhotoAfter ? h('img', { class: 'cthumb big', src: '/api/checksheet/photo/' + a.PhotoAfter + '?w=240', alt: 'ảnh sau xử lý', title: 'Ảnh sau xử lý', onclick: function () { csViewPhotos([a.PhotoAfter], 0); } }) : null]),
+        a.DoneNote ? h('div', { class: 'good', text: 'Xử lý: ' + a.DoneNote + ' – ' + (a.DoneBy || '') + ' ' + fmtDT(a.DoneAt).slice(0, 16) }) : null]);
+      var foot = h('div', { class: 'csfoot2' });
+      if (a.Status === 'New') foot.appendChild(btn('Nhận việc', function () { post(a.Id, { op: 'take' }, 'Đã nhận việc.'); }, 'primary'));
+      if (open) foot.appendChild(btn('Đã xử lý', function () { doneDialog(a); }, a.Status === 'Doing' ? 'primary' : ''));
+      if (open && r.canAssign) {
+        foot.appendChild(btn('Giao việc', function () {
+          dialog('Giao việc', [{ name: 'to', label: 'Giao cho', type: 'select', value: a.AssignedTo || '', options: [{ id: '', name: '(chưa giao)' }].concat((r.users || []).map(function (u) { return { id: u.UserName, name: (u.FullName || u.UserName) + ' (' + u.UserName + ')' }; })) }],
+            function (v) { return api('POST', '/api/checksheet/actions/' + a.Id, { op: 'assign', assignedTo: v.to }).then(function () { toast('Đã giao.'); load(); }); }, { okText: 'Giao' }); }));
+        foot.appendChild(btn('Hủy việc', function () {
+          dialog('Hủy việc', [{ name: 'note', label: 'Lý do hủy' }], function (v) { return api('POST', '/api/checksheet/actions/' + a.Id, { op: 'cancel', note: v.note }).then(function () { toast('Đã hủy.'); load(); refreshCsBadge(); }); }, { okText: 'Hủy việc' }); }, 'danger'));
+      }
+      if (!open && r.canAssign) foot.appendChild(btn('Mở lại', function () { post(a.Id, { op: 'reopen' }, 'Đã mở lại.'); }));
+      card.appendChild(foot); out.appendChild(card);
+    });
+  }
+  function doneDialog(a) {
+    var ps = { photo: null }, thumb = h('img', { class: 'cthumb big', style: 'display:none', alt: 'ảnh' });
+    var d = dialog('Đã xử lý: ' + a.TargetLabel, [{ name: 'note', label: 'Cách xử lý' }], function (v) {
+      var b = { op: 'done', note: v.note }; if (ps.photo) b.photo = ps.photo;
+      return api('POST', '/api/checksheet/actions/' + a.Id, b).then(function () { toast('Đã đóng việc.'); load(); refreshCsBadge(); });
+    }, { okText: 'Đóng việc' });
+    var bd = d.inputs.note.parentNode.parentNode; bd.appendChild(h('div', { class: 'row' }, [csPickPhoto(thumb, ps), thumb]));
+  }
+  load();
+}
+
+/** Tab "Ảnh": thư viện ảnh check sheet (mặc định chỉ ảnh mục NG), lọc theo mẫu / đối tượng / ngày. */
+function csPhotosView(box, S) {
+  var now = new Date(), to = localInput(now).slice(0, 10), from = localInput(new Date(now.getTime() - 30 * 864e5)).slice(0, 10), list = [];
+  var tpl = sel([{ id: '', name: 'Tất cả mẫu' }].concat(S.tpls.map(function (t) { return { id: t.id, name: t.name }; })), ''), tg = h('select'), kind = sel([{ id: '', name: 'Chỉ ảnh mục NG' }, { id: '1', name: 'Tất cả ảnh' }], '');
+  var fi = h('input', { type: 'date', value: from }), ti = h('input', { type: 'date', value: to }), grid2 = h('div', { class: 'csgal' });
+  var bar = h('div', { class: 'bar csbar' }, [kind, tpl, tg, h('label', { text: 'Từ' }), fi, h('label', { text: 'đến' }), ti, btn('Xuất Excel', function () { if (list.length) exportList(); })]);
+  box.appendChild(bar); box.appendChild(grid2);
+  function fillTargets() {
+    clear(tg); tg.appendChild(h('option', { value: '', text: 'Tất cả đối tượng' }));
+    var t = S.tpls.filter(function (x) { return String(x.id) === tpl.value; })[0];
+    ((t && t.targets) || []).forEach(function (x) { var lbl = x.label !== undefined ? x.label : x; tg.appendChild(h('option', { value: lbl, text: lbl })); });
+    tg.style.display = t && t.targets && t.targets.length ? '' : 'none';
+  }
+  function load() {
+    api('GET', '/api/checksheet/photos?' + qs({ from: fi.value, to: ti.value, template: tpl.value, target: tg.value, all: kind.value })).then(function (r) {
+      list = r.photos; clear(grid2);
+      if (!list.length) { grid2.appendChild(h('div', { class: 'empty', text: 'Không có ảnh trong khoảng đã chọn.' })); return; }
+      var ids = list.map(function (p) { return p.id; });
+      list.forEach(function (p, i) {
+        grid2.appendChild(h('figure', { class: 'csgalitem' + (p.status === 'NG' ? ' ng' : '') }, [
+          h('img', { src: '/api/checksheet/photo/' + p.id + '?w=240', loading: 'lazy', alt: 'ảnh', onclick: function () { viewer(i); } }),
+          h('figcaption', null, [h('b', { text: p.target }), h('span', { text: p.item }), h('small', { text: p.date + ' · ' + p.slot + (p.value ? ' · ' + p.value : '') })])]));
+      });
+    }, fail);
+  }
+  function viewer(i) {
+    var ov = h('div', { class: 'overlay' }), pos = i;
+    function draw() {
+      var p = list[pos]; clear(ov);
+      ov.appendChild(h('div', { class: 'photoview' }, [h('img', { src: '/api/checksheet/photo/' + p.id, alt: 'ảnh' }),
+        h('div', { class: 'hint', text: p.template + ' · ' + p.target + ' · ' + p.item + ' · ' + p.date + ' ' + p.slot + ' · ' + (p.value || '') + (p.note ? ' · ' + p.note : '') + ' · ' + (p.by || '') + ' (' + (pos + 1) + '/' + list.length + ')' }),
+        h('div', { class: 'csviewbtns' }, [btn('‹', function (e) { e.stopPropagation(); pos = (pos + list.length - 1) % list.length; draw(); }), h('a', { class: 'btn', href: '/api/checksheet/photo/' + p.id, download: 'CheckSheet_' + p.id + '.jpg', text: 'Tải ảnh', onclick: function (e) { e.stopPropagation(); } }),
+          btn('Đóng', function (e) { e.stopPropagation(); ov.remove(); }), btn('›', function (e) { e.stopPropagation(); pos = (pos + 1) % list.length; draw(); })])]));
+    }
+    ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); }); draw(); document.body.appendChild(ov);
+  }
+  function exportList() {
+    var H = function (a) { return a.map(function (x) { return { v: x, s: 4 }; }); }, rows = [H(['Ngày', 'Cột', 'Mẫu', 'Đối tượng', 'Hạng mục', 'Giá trị', 'Kết quả', 'Ghi chú', 'Người chụp', 'Giờ tải ảnh', 'Mã ảnh'])];
+    list.forEach(function (p) { rows.push([p.date, p.slot, p.template, p.target, p.item, p.value, p.status, p.note, p.by, fmtDT(p.at).slice(0, 16), p.id].map(function (x) { return { v: x === null ? '' : x, s: 6 }; })); });
+    download(makeXlsx('Ảnh check sheet', rows, [12, 14, 34, 16, 44, 14, 10, 30, 16, 18, 10], { plain: true, stylesXml: CS_XLS_STYLES }), 'CheckSheet_Anh_' + fi.value + '_' + ti.value + '.xlsx');
+  }
+  [kind, tpl, tg, fi, ti].forEach(function (e) { e.addEventListener('change', function () { if (e === tpl) fillTargets(); load(); }); });
+  fillTargets(); load();
+}
+
+// ---- nháp ngoại tuyến: phiếu lưu khi mất mạng được giữ trong IndexedDB, tự gửi lại khi có mạng ----
+function csIdb() {
+  return new Promise(function (ok, bad) {
+    if (!window.indexedDB) { bad(new Error('Trình duyệt không hỗ trợ lưu nháp ngoại tuyến.')); return; }
+    var rq = indexedDB.open('mes_cs', 1);
+    rq.onupgradeneeded = function () { rq.result.createObjectStore('queue', { keyPath: 'id' }); };
+    rq.onsuccess = function () { ok(rq.result); }; rq.onerror = function () { bad(rq.error); };
+  });
+}
+function csQ(mode, fn) {
+  return csIdb().then(function (db) { return new Promise(function (ok, bad) { var tx = db.transaction('queue', mode), st = tx.objectStore('queue'), rq = fn(st); tx.oncomplete = function () { ok(rq && rq.result); db.close(); }; tx.onerror = function () { bad(tx.error); }; }); });
+}
+function csQAll() { return csQ('readonly', function (st) { return st.getAll(); }).then(function (r) { return r || []; }); }
+function csQPut(e) { return csQ('readwrite', function (st) { return st.put(e); }); }
+function csQDel(id) { return csQ('readwrite', function (st) { return st.delete(id); }); }
+var csSyncing = false;
+/** Gửi lại các phiếu chờ: tải ảnh trước, rồi lưu cột. Dừng khi còn mất mạng. Trả Promise<số phiếu đã gửi>. */
+function csSyncQueue() {
+  if (csSyncing) return Promise.resolve(0); csSyncing = true; var sent = 0;
+  function one(list, i) {
+    if (i >= list.length) return Promise.resolve();
+    var e = list[i], b = e.body, ups = e.uploads || [], p = Promise.resolve();
+    ups.forEach(function (u) {
+      p = p.then(function () {
+        if (u.id) return; return api('POST', '/api/checksheet/photo', { template: b.template, target: b.target, date: b.date, slot: b.slot, item: u.item, photo: u.data }).then(function (r) {
+          u.id = r.id; var it = b.items.filter(function (x) { return x.key === u.item; })[0]; if (it) (it.photos = it.photos || []).push(r.id); });
+      });
+    });
+    return p.then(function () { b.force = 'true'; return api('POST', '/api/checksheet/slot/save', b); }).then(function () { sent++; return csQDel(e.id); }).then(function () { return one(list, i + 1); }, function (err) {
+      if (/Không kết nối/.test(err.message)) throw err;                      // còn mất mạng: dừng, giữ nguyên
+      e.error = err.message; return csQPut(e).then(function () { return one(list, i + 1); });   // lỗi nghiệp vụ: ghi lỗi, để người dùng xử lý
+    });
+  }
+  return csQAll().then(function (list) { return one(list, 0); }).then(function () { csSyncing = false; return sent; }, function () { csSyncing = false; return sent; });
+}
+
+/** Cờ theo máy (Tổng quan): việc check sheet đang mở + phiếu sau thay khuôn còn thiếu. */
+function csTileFlags(tiles) {
+  if (!PAGES.some(function (p) { return p.id === 'checksheet' && canView(p); })) return;
+  api('GET', '/api/checksheet/machine-flags').then(function (r) {
+    r.machines.forEach(function (m) {
+      var t = tiles.querySelector('.tile[data-mid="' + m.machineId + '"]'); if (!t) return;
+      var line = h('div', { class: 'csflags' });
+      if (m.actions) line.appendChild(h('a', { class: 'csflag bad', href: '#checksheet?tab=act&machine=' + m.machineId, title: 'Việc check sheet đang mở', text: '🛠 ' + m.actions + ' việc', onclick: function (e) { e.stopPropagation(); } }));
+      (m.afterMold || []).forEach(function (a) { line.appendChild(h('a', { class: 'csflag warn', href: '#checksheet?template=' + a.templateId + '&target=' + m.machineId, title: a.template + ' – khuôn ' + a.mold, text: '⏳ chưa kiểm sau thay khuôn', onclick: function (e) { e.stopPropagation(); } })); });
+      if (line.childNodes.length) t.appendChild(line);
+    });
+  }, function () { });
+}
+
 // ============================================================ Giám sát truyền thông máy đúc + máy chủ (24/11/2026 – specs\005-giam-sat-truyen-thong)
 function commAge(s) {
   if (s === null || s === undefined) return '–'; s = Number(s);
@@ -3918,7 +3918,7 @@ function commStat(label, value, cls, title) { return h('div', { class: 'commcard
 
 function pageComm(page) {
   var tab = 'm', box = h('div', { class: 'commbox' }), tabs = h('div', { class: 'tabs' }), stop = false;
-  [['m', 'Máy đúc'], ['s', 'Máy chủ'], ['e', 'Mất kết nối']].forEach(function (t) {
+  [['m', 'Máy đúc'], ['s', 'Máy chủ'], ['e', 'Mất kết nối']].filter(function (t) { return t[0] !== 's' || state.user.level >= 2; }).forEach(function (t) {
     tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], class: t[0] === 'm' ? 'on' : '', onclick: function () { tab = t[0]; [].forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.getAttribute('data-id') === tab); }); draw(); } }));
   });
   page.appendChild(tabs); page.appendChild(box);

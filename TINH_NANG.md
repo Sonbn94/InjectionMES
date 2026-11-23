@@ -28,7 +28,7 @@ Cập nhật 21/11/2026. Xưởng đúc nhựa KB Tech.
 | **Cảnh báo máy** | Mã và nội dung cảnh báo FANUC, số phút, cảnh báo xuất hiện nhiều nhất (đang tắt ở Phân quyền & tính năng) |
 | **OEE theo ca** | A / P / Q / OEE từng máy từng ca, giờ chạy / dừng / lỗi / mất kết nối, xuất CSV |
 | **Hoạt động máy** (mở bằng Quét QR máy hoặc bấm ô máy ở Tổng quan) | Trạng thái hiện tại, **dải màu chạy / dừng / lỗi** 8 giờ – 7 ngày, tổng giờ, các lần dừng, cảnh báo, lắp / tháo khuôn gần đây; nút Thay khuôn / Nhập shot khuôn (chọn sẵn khuôn đang lắp) / Lý do dừng / SP lỗi / Tra cứu – chọn sẵn máy |
-| **Giám sát truyền thông** (24/11/2026, Kỹ sư trở lên) | 3 tab: *Máy đúc* (sức khỏe, kết nối 24 giờ / 7 ngày, số lần + phút mất kết nối, độ trễ đọc trung bình / p95 / lớn nhất, tỉ lệ lỗi đọc, ping và mất gói; bấm máy xem biểu đồ), *Máy chủ* (CPU, RAM, ổ C / E, SQL, web trả lời, tuổi dữ liệu Collector), *Mất kết nối* (từng lần, lọc, xuất Excel). Số liệu mỗi phút, giữ 45 ngày (bảng CommStat, SysStat). Thông báo COMM_SLOW, COMM_FLAP, SYS_DISK. Dashboard Grafana *6. Truyền thông* |
+| **Giám sát truyền thông** (24/11/2026, Tổ trưởng trở lên; tab Máy chủ chỉ Kỹ sư trở lên) | 3 tab: *Máy đúc* (sức khỏe, kết nối 24 giờ / 7 ngày, số lần + phút mất kết nối, độ trễ đọc trung bình / p95 / lớn nhất, tỉ lệ lỗi đọc, ping và mất gói; bấm máy xem biểu đồ), *Máy chủ* (CPU, RAM, ổ C / E, SQL, web trả lời, tuổi dữ liệu Collector), *Mất kết nối* (từng lần, lọc, xuất Excel). Số liệu mỗi phút, giữ 45 ngày (bảng CommStat, SysStat). Thông báo COMM_SLOW, COMM_FLAP, SYS_DISK. Dashboard Grafana *6. Truyền thông* |
 
 ### NHẬP LIỆU (mỗi trang có tab **✎ Nhập liệu** chỉ gồm ô cần nhập và tab **☰ Lịch sử** riêng)
 | Trang | Tính năng |

@@ -36,10 +36,10 @@ namespace MesWeb
 
         public static void Register(WebServer w)
         {
-            w.Map("GET", "/api/comm/overview", Role.Engineer, Overview);
-            w.Map("GET", "/api/comm/machine", Role.Engineer, MachineSeries);
+            w.Map("GET", "/api/comm/overview", Role.Viewer, Overview);
+            w.Map("GET", "/api/comm/machine", Role.Viewer, MachineSeries);
             w.Map("GET", "/api/comm/system", Role.Engineer, System_);
-            w.Map("GET", "/api/comm/outages", Role.Engineer, Outages);
+            w.Map("GET", "/api/comm/outages", Role.Viewer, Outages);
         }
 
         // ---------------------------------------------------------------- lấy mẫu mỗi phút

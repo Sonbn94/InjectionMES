@@ -13,7 +13,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 - `Database\32_GiamSatTruyenThong.sql`: bảng CommStat (theo máy, theo phút) và SysStat (máy chủ, theo phút) + 3 view cho Grafana.
 - `Collector\InjectionCollector.exe`: đo thời gian đọc / kết nối từng máy, ghi mỗi phút (**dịch vụ InjectionCollector khởi động lại vài giây**).
 - `Web\MesWeb.exe` + app.js/css + huongdan.html: trang Giám sát truyền thông (3 tab), ping máy + lấy mẫu máy chủ mỗi phút, 3 thông báo mới (chậm: TB 5 phút > 1000 ms; chập chờn: ≥ 3 lần / 60 phút; ổ đĩa: < 20 GB), hướng dẫn mục 12. Grafana: `06-truyen-thong.json`.
-- Thử trên bản sao DB (MES_THU): API, giao diện 5 cỡ, thông báo, quyền (Tổ trưởng bị chặn). Cột độ trễ thật chỉ có sau khi Collector mới chạy trên server.
+- Thử trên bản sao DB (MES_THU): API, giao diện 5 cỡ, thông báo. **Quyền (chỉnh 23/11 tối)**: Tổ trưởng trở lên xem tab Máy đúc + Mất kết nối; tab Máy chủ chỉ Kỹ sư trở lên; Người xem không vào; Quản trị chỉnh lại ở Phân quyền & tính năng. Cột độ trễ thật chỉ có sau khi Collector mới chạy trên server.
 - Lưu ý: ổ C còn khoảng 22,7 GB, gần ngưỡng cảnh báo 20 GB. Quay lại: cài lại gói trước; bảng mới không ảnh hưởng chỗ khác.
 
 ## 2026-11-24 (c) – Grafana: dashboard Andon TV, playlist tự xoay, hướng dẫn kiosk (không đổi MES, không đổi DB)

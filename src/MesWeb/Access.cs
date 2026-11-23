@@ -39,7 +39,7 @@ namespace MesWeb
             P("shotreport", "Báo cáo shot khách hàng", Role.Supervisor, Role.Supervisor, "tạo báo cáo, sửa phần cộng trước bộ đếm"),
             P("rejects", "Sản phẩm lỗi", Role.Supervisor, Role.Supervisor, "nhập / xóa sản phẩm lỗi"),
             P("catalog", "Danh mục", Role.Engineer, Role.Engineer, "thêm / sửa / xóa / nhập Excel"),
-            P("comm", "Giám sát truyền thông", Role.Engineer, null),
+            P("comm", "Giám sát truyền thông", Role.Supervisor, null),
             P("install", "Cài app lên điện thoại", Role.Viewer, null),
         };
 
