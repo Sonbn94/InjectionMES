@@ -31,7 +31,7 @@ namespace MesWeb
             public int Id, CurrentVerId; public string Code, Name, DocCode, Kind, FillRole, ConfirmRole; public bool Active; public string TargetList; public int Sort;
         }
 
-        const int MaxSlots = 12, MaxItems = 120, MaxSyms = 12, MaxPhotosPerItem = 3, MaxDefBytes = 100 * 1024;
+        const int MaxSlots = 24, MaxItems = 120, MaxSyms = 12, MaxPhotosPerItem = 3, MaxDefBytes = 100 * 1024;
         static readonly Regex KeyRx = new Regex("^[A-Za-z0-9_]{1,20}$");
         static readonly string[] Kinds = { "Machine", "Mold", "Line", "Other" };
 
@@ -97,7 +97,7 @@ namespace MesWeb
                 }
                 double? min = type == "num" ? NumOrNull(d, "min") : null, max = type == "num" ? NumOrNull(d, "max") : null;
                 if (min.HasValue && max.HasValue && min > max) throw new ApiException(400, "Giới hạn dưới lớn hơn giới hạn trên ở hạng mục \"" + text + "\".");
-                outItems.Add(Json.Obj("key", key, "group", Str(d, "group", 60, ""), "text", text, "std", Str(d, "std", 100, ""), "method", Str(d, "method", 100, ""),
+                outItems.Add(Json.Obj("key", key, "group", Str(d, "group", 60, ""), "text", text, "std", Str(d, "std", 300, ""), "method", Str(d, "method", 100, ""),
                     "type", type, "symbols", syms, "unit", Str(d, "unit", 12, ""), "min", min, "max", max, "photo", photo, "note", note, "optional", Bool(d, "optional", false)));
             }
             var nt = MiniJson.Obj(raw, "notify");
@@ -729,6 +729,7 @@ namespace MesWeb
                 }
                 else foreach (var x in TargetListOf(t)) targets.Add(new Target { Key = "L:" + Convert.ToString(x), Label = Convert.ToString(x) });
                 var curDef = ParseDef(VerJson(t.CurrentVerId)); if (!curDef.NotifyLate) continue;
+                var verCreated = (Sql.Scalar("SELECT CreatedAt FROM dbo.CsTemplateVer WHERE Id = @i", "@i", t.CurrentVerId) as DateTime?) ?? DateTime.MinValue;
                 foreach (var date in new[] { now.Date, now.Date.AddDays(-1) })
                 {
                     var sheets = Sql.Query("SELECT Id, VerId, TargetKey FROM dbo.CsSheet WHERE TemplateId = @t AND WorkDate = @d", "@t", t.Id, "@d", date).Rows.Cast<DataRow>().ToList();
@@ -738,14 +739,23 @@ namespace MesWeb
                     {
                         var sh = sheets.FirstOrDefault(x => (string)x["TargetKey"] == tg.Key);
                         var def = sh == null ? curDef : ParseDef(VerJson(Convert.ToInt32(sh["VerId"])));
+                        // gộp theo (mẫu, đối tượng, ngày): 1 thông báo cho mọi cột quá hạn – tránh báo từng giờ với mẫu nhiều cột
+                        var late = new List<Slot>();
                         foreach (var s in def.Slots)
                         {
                             var due = GraceEnd(date, s).AddMinutes(rule.Thr);
                             if (now < due || now > due.AddHours(24)) continue;
+                            if (DueAt(date, s) < verCreated) continue;                   // mẫu chưa tồn tại lúc đó
                             if (sh != null && done.Contains(sh["Id"] + "|" + s.Key)) continue;
-                            var inc = new NotifyApi.Incident { Id = t.Id, MachineId = tg.Id, Key = "LATE:" + t.Id + ":" + tg.Key + ":" + date.ToString("yyyyMMdd") + ":" + s.Key };
-                            inc.Vars["mau"] = t.Name; inc.Vars["doi_tuong"] = tg.Label; inc.Vars["cot"] = s.Label; inc.Vars["ngay"] = date.ToString("dd/MM");
-                            inc.Vars["han"] = DueAt(date, s).ToString("HH:mm");
+                            late.Add(s);
+                        }
+                        if (late.Count > 0)
+                        {
+                            var inc = new NotifyApi.Incident { Id = t.Id, MachineId = tg.Id, Key = "LATE:" + t.Id + ":" + tg.Key + ":" + date.ToString("yyyyMMdd") };
+                            inc.Vars["mau"] = t.Name; inc.Vars["doi_tuong"] = tg.Label; inc.Vars["ngay"] = date.ToString("dd/MM");
+                            inc.Vars["so_cot"] = late.Count.ToString();
+                            inc.Vars["cot"] = string.Join(", ", late.Take(4).Select(x => x.Label)) + (late.Count > 4 ? "…" : "");
+                            inc.Vars["han"] = DueAt(date, late[0]).ToString("HH:mm");
                             list.Add(inc);
                         }
                     }

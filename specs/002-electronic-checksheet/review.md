@@ -11,7 +11,7 @@
 | 5 | Trung bình | Thông báo `CHECK_NG` chưa có quy tắc "hết sự cố" (hệ thống Thông báo tự đóng khi dò không còn thấy) | `CHECK_NG` tồn tại cho tới khi **cột được xác nhận** hoặc quá 24 giờ kể từ lúc điền; `CHECK_LATE` tồn tại tới khi cột được điền (hoặc đánh dấu Không áp dụng) |
 | 6 | Trung bình | Vai trò điền thấp nhất: Viewer không ghi được theo `Access` (ghi cần ≥ Tổ trưởng) | Ô chọn vai trò điền / xác nhận chỉ cho Tổ trưởng / Kỹ thuật / Quản trị; kiểm tra ở máy chủ |
 | 7 | Trung bình | Đổi loại đối tượng (máy → khuôn) của mẫu đã có phiếu sẽ làm hỏng phiếu cũ | Khóa `TargetKind` khi mẫu đã có phiếu; muốn đổi thì sao chép sang mẫu mới |
-| 8 | Thấp | JSON mẫu không giới hạn kích thước | Giới hạn: ≤ 12 cột, ≤ 120 hạng mục, ≤ 12 ký hiệu mỗi hạng mục, chuỗi ≤ 300 ký tự, JSON ≤ 100 KB; kiểm tra ở máy chủ, mã hạng mục / cột chỉ chữ-số-gạch |
+| 8 | Thấp | JSON mẫu không giới hạn kích thước | Giới hạn: ≤ 24 cột, ≤ 120 hạng mục, ≤ 12 ký hiệu mỗi hạng mục, chuỗi ≤ 300 ký tự, JSON ≤ 100 KB; kiểm tra ở máy chủ, mã hạng mục / cột chỉ chữ-số-gạch |
 | 9 | Thấp | Cùng lúc nhiều người mở một phiếu: ai đến sau ghi đè nhưng người xem cũ không biết | Lệnh lưu gửi kèm "giờ ô được sửa lần cuối"; ô đã bị người khác sửa trong lúc đang mở → máy chủ báo xung đột, hiện giá trị mới để chọn |
 
 ## Kết luận

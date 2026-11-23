@@ -60,8 +60,8 @@ namespace MesWeb
                                new[] { "cot", "cột (ngày / ca / giờ)" }, new[] { "nguoi", "người điền" }, new[] { "gio", "giờ điền (HH:mm)" } } },
             new Def { Code = "CHECK_LATE", Name = "Check sheet quá hạn chưa điền", Group = "Check sheet", ThrLabel = "Quá hạn thêm", Unit = "phút", Thr = 0,
                 Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 60, RepeatMax = 2,
-                Title = "Check sheet quá hạn: {doi_tuong}", Body = "{mau} – cột {cot} (hạn {han} ngày {ngay}) chưa điền.", Url = "#checksheet?template={id}",
-                Vars = new[] { new[] { "mau", "tên check sheet" }, new[] { "doi_tuong", "máy / khuôn / line" }, new[] { "cot", "cột (ngày / ca / giờ)" }, new[] { "han", "giờ hạn (HH:mm)" }, new[] { "ngay", "ngày làm việc (dd/MM)" } } },
+                Title = "Check sheet quá hạn: {doi_tuong}", Body = "{mau}: {so_cot} cột chưa điền ({cot}), hạn sớm nhất {han} ngày {ngay}.", Url = "#checksheet?template={id}",
+                Vars = new[] { new[] { "mau", "tên check sheet" }, new[] { "doi_tuong", "máy / khuôn / line" }, new[] { "cot", "các cột quá hạn (tối đa 4)" }, new[] { "so_cot", "số cột quá hạn" }, new[] { "han", "giờ hạn sớm nhất (HH:mm)" }, new[] { "ngay", "ngày làm việc (dd/MM)" } } },
         };
         static Def DefOf(string code) { return Defs.FirstOrDefault(d => d.Code == code); }
 

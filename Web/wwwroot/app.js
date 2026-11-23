@@ -3145,7 +3145,7 @@ function pageAudit(page) {
 var NOTI = { me: null };
 var NOTI_SAMPLE = { may: 'A-05', phut: '25', gio: '08:15', so_lan: '4', loi: 'EMERGENCY', khuon: 'SM-X236B / BRACKET_MAIN CAM #1', shot: '45.120', chu_ky_bd: '50.000',
   pt: '90', tren_may: ' – đang lắp A-05', van_de: 'Collector ngừng ghi dữ liệu', noi_dung: 'Không có dữ liệu máy mới từ 08:00 20/11.',
-  mau: '3D5S', doi_tuong: 'A-05', hang_muc: 'Nhiệt độ bracket', gia_tri: '155 °C', cot: 'Ca ngày', nguoi: 'Nguyễn Văn A', han: '09:00', ngay: '23/11' };
+  mau: '3D5S', doi_tuong: 'A-05', hang_muc: 'Nhiệt độ bracket', gia_tri: '155 °C', cot: 'Ca ngày, 9h', so_cot: '2', nguoi: 'Nguyễn Văn A', han: '09:00', ngay: '23/11' };
 function notiFill(t, v) { return String(t || '').replace(/\{(\w+)\}/g, function (m, k) { return v[k] !== undefined ? v[k] : m; }); }
 function b64uToBytes(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
 function bytesToB64u(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
@@ -3560,8 +3560,9 @@ function pageCheckSheet(page, params) {
   }
   function defaultSlot(d) {
     var order = d.def.slots.slice();
-    var pend = order.filter(function (s) { var st = slotState(d, s.key); return st === 'open' || st === 'late'; });
-    if (pend.length) return pend[0].key;
+    var opens = order.filter(function (s) { return slotState(d, s.key) === 'open'; }), lates = order.filter(function (s) { return slotState(d, s.key) === 'late'; });
+    if (opens.length) return opens[0].key;
+    if (lates.length) return lates[lates.length - 1].key;
     var un = order.filter(function (s) { return !d.slots[s.key]; });
     return (un[0] || order[0]).key;
   }
@@ -3835,7 +3836,7 @@ function pageCheckSheetCfg(page) {
       var photo = sel([{ id: 'none', name: 'Ảnh: không' }, { id: 'always', name: 'Ảnh: luôn cần' }, { id: 'abnormal', name: 'Ảnh: khi bất thường' }], it.photo); photo.onchange = function () { it.photo = photo.value; };
       var note = sel([{ id: 'none', name: 'Ghi chú: không' }, { id: 'abnormal', name: 'Ghi chú: khi bất thường' }], it.note); note.onchange = function () { it.note = note.value; };
       c.appendChild(h('div', { class: 'csiehead' }, [h('b', { text: (i + 1) + '.' }), inp(it.group, '110px', 'Nhóm', function (v) { it.group = v; }, 60),
-        inp(it.text, '260px', 'Nội dung kiểm tra', function (v) { it.text = v; }), inp(it.std, '120px', 'Tiêu chuẩn', function (v) { it.std = v; }, 100), inp(it.method, '120px', 'Phương pháp', function (v) { it.method = v; }, 100),
+        inp(it.text, '260px', 'Nội dung kiểm tra', function (v) { it.text = v; }), inp(it.std, '120px', 'Tiêu chuẩn', function (v) { it.std = v; }, 300), inp(it.method, '120px', 'Phương pháp', function (v) { it.method = v; }, 100),
         h('span', { class: 'csrowbtns' }, [btn('↑', function () { move(D.items, i, -1); }), btn('↓', function () { move(D.items, i, 1); }), btn('✕', function () { D.items.splice(i, 1); drawBody(); }, 'danger')])]));
       var opt = h('label', { class: 'chk' }, [h('input', { type: 'checkbox', checked: it.optional, onchange: function (e) { it.optional = e.target.checked; } }), ' Không bắt buộc']);
       var line = h('div', { class: 'csieline' }, [type, photo, note, opt]);

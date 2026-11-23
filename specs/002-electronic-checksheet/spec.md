@@ -186,4 +186,4 @@ Xuất bảng tháng ra Excel giữ dáng tờ giấy hiện nay để in / gử
 - **FR-025**: Ảnh PHẢI được tải lên riêng từng ảnh ngay khi chụp (máy chủ đóng dấu, lưu, trả mã ảnh chờ); lệnh lưu cột chỉ tham chiếu mã ảnh và PHẢI lưu cả cột hoặc không lưu gì (nguyên tử).
 - **FR-026**: Một cột chỉ được điền từ (hạn − 120 phút, chỉnh được theo cột) trở đi; khi mở phiếu hệ thống chọn sẵn cột chưa điền gần hạn nhất; cột sau nửa đêm (ví dụ 1h, 3h) thuộc ngày làm việc hôm trước.
 - **FR-027**: Nếu một ô đã bị người khác sửa trong lúc người dùng đang mở phiếu, hệ thống PHẢI báo xung đột và cho chọn giữ giá trị nào.
-- **FR-028**: Quản trị không đổi được loại đối tượng của mẫu đã có phiếu; mẫu bị giới hạn kích thước (≤ 12 cột, ≤ 120 hạng mục).
+- **FR-028**: Quản trị không đổi được loại đối tượng của mẫu đã có phiếu; mẫu bị giới hạn kích thước (≤ 24 cột, ≤ 120 hạng mục).
