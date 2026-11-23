@@ -10,4 +10,4 @@
 - [x] T006 Rà giao diện 5 cỡ: BỎ QUA có chủ ý (không đổi giao diện; app.js/css không đổi)
 - [x] T007 Cập nhật `HuongDan.html` (+ ảnh, PDF), `TINH_NANG.md`, `LICH_SU_CAP_NHAT.md`, `TIEP_TUC.md`
 - [x] T008 Đóng gói `CapNhat\2026-11-23a_dau_ngay_gio_anh`, commit + push
-- [ ] T009 Hỏi anh Sơn đồng ý rồi cài lên server, kiểm tra sau cài
+- [x] T009 Hỏi anh Sơn đồng ý rồi cài lên server, kiểm tra sau cài

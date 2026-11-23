@@ -14,7 +14,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Tài liệu**: đã cập nhật Hướng dẫn (HTML + PDF), `TINH_NANG.md`.
 **Đã kiểm tra**: build Release; thử trên MES_THU + web 8099 với ảnh sáng / tối / dọc / nhỏ, khuôn không gắn máy, ảnh không phải JPEG – đạt. **Chưa**: thử trên điện thoại thật, rà giao diện 5 cỡ (không đổi giao diện).
 **Quay lại**: bản cũ trong `Backup\` (do CAP_NHAT.bat tạo).
-**Trạng thái**: CHƯA cài trên server (chờ anh Sơn đồng ý).
+**Trạng thái**: ĐÃ CÀI trên server 23/11/2026 17:12 (THÀNH CÔNG; MesWeb + InjectionCollector Running, web 200, MesWeb.exe khớp bản build). Chưa thử chụp ảnh thật trên điện thoại sau cài.
 
 ---
 
