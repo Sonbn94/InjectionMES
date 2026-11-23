@@ -14,7 +14,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Tài liệu**: Hướng dẫn mục 11 (HTML + PDF, 3 ảnh mới), `TINH_NANG.md`, `KE_HOACH_MO_RONG.md` (6 mục đánh [x]).
 **Đã kiểm tra** (MES_THU + web thử): API đủ luồng việc (nhận / giao 403 với Tổ trưởng / xong thiếu ghi chú bị chặn / tự hủy khi sửa OK / mở lại), thư viện ảnh (ảnh nhỏ 4 KB so với 76 KB), sau thay khuôn (cờ 6 máy → điền → còn 5), 3 thông báo mới được tạo (CHECK_DUE, CHECK_MOLD, CHECK_NG), 3 view trả dữ liệu, mất mạng giả lập (chặn fetch) → xếp hàng → gửi lại thành công, rà giao diện 5 cỡ (tab mới + Tổng quan): không lỗi. **Chưa**: Grafana nạp dashboard (chưa mở Grafana), camera thật khi chụp ảnh sau xử lý, mất mạng thật trên điện thoại, push thật.
 **Lưu ý**: chạy `30_CheckSheetViec.sql` bằng sqlcmd cần `SET QUOTED_IDENTIFIER ON` (đã có trong script). Trang tải lần đầu cần có mạng (nháp ngoại tuyến chỉ giữ phiếu, không mở trang khi chưa nạp).
-**Trạng thái**: CHƯA cài trên server.
+**Trạng thái**: ĐÃ CÀI trên server 23/11/2026 20:14 (THÀNH CÔNG; 2 dịch vụ Running, web 200, API 401 khi chưa đăng nhập, MesWeb.exe khớp bản build; DB có CsAction + 3 view + 14 mẫu, tất cả mẫu đang tắt).
 
 ---
 

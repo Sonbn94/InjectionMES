@@ -52,3 +52,17 @@
 - [x] **View Grafana cho check sheet**: tỉ lệ điền đúng giờ, số NG theo máy / ca (dùng dữ liệu Cs*).
 - [ ] **Báo cáo cuối ca tự gửi** (Zalo / email): OEE, lần dừng chưa có lý do, số đọc bộ đếm còn thiếu, check sheet quá hạn / NG của ca.
 - [ ] **Báo lệch điều kiện đúc** và **Bảo trì máy**: xem Nhóm 1 / Nhóm 4 (thiết kế sẵn).
+
+## Nhóm 6 – Nâng cao các tính năng hiện có (rà soát 23/11/2026 tối, dựa trên dữ liệu thật)
+Số liệu hiện tại: 6 máy bật thu thập nhưng chỉ 4 gửi dữ liệu trong 24 giờ; 21 lần đọc bộ đếm / 30 ngày cho 184 khuôn; 15 tài khoản; 10 ảnh vùng số cho OCR.
+- [ ] **Sức khỏe thu thập & hệ thống** (ưu tiên cao): trang cho Quản trị – độ trễ dữ liệu từng máy, thời gian mất kết nối trong tuần (uptime %), dung lượng ổ `E:` (ảnh tăng dần) và `MES_Backup`, kết quả sao lưu gần nhất, lỗi trong nhật ký; cảnh báo đầy ổ (thông báo `SYSTEM`). Lý do: 2/6 máy không có dữ liệu, ảnh check sheet + bộ đếm sẽ lớn dần.
+- [ ] **Tăng tỉ lệ đọc bộ đếm khuôn**: nhắc (thông báo) khuôn đang lắp quá N ngày chưa đọc / khuôn sắp tới hạn mà chưa có số; ô "Khuôn chưa đọc quá 7 ngày" ở Tổng quan; đọc nhanh nhiều khuôn bằng QR liên tiếp. Lý do: chỉ 21 lần đọc / 30 ngày.
+- [ ] **OCR bộ đếm**: khi đủ ~300 ảnh có vùng số + số đã nhập → huấn luyện / thử mô hình, gợi ý số trước khi người dùng gõ (hiện 10 ảnh) – xem `PHUONG_AN_OCR_BO_DEM.md`.
+- [ ] **Báo cáo shot khách hàng tự gửi**: sau khi tạo file lúc giờ chốt → gửi email (SMTP) kèm file cho khách; nhật ký đã gửi; thử gửi cho nội bộ trước.
+- [ ] **OEE & dừng máy nâng cao**: Pareto lý do dừng theo máy / khuôn / ca; OEE theo khuôn và theo sản phẩm; so sánh ca ngày / đêm và xu hướng tuần; xuất Excel / in A4 như check sheet.
+- [ ] **Báo cáo cuối ca tự gửi** (Zalo / email): OEE, lần dừng chưa có lý do, số đọc bộ đếm thiếu, check sheet quá hạn / NG, việc cần xử lý còn mở.
+- [ ] **Hàng chờ ngoại tuyến dùng chung**: mở rộng cơ chế hàng chờ của check sheet cho Lý do dừng, Thay khuôn, Đọc bộ đếm khi Wi-Fi xưởng yếu.
+- [ ] **Chế độ màn hình TV (Andon)** ngay trong MES: toàn màn hình, tự xoay Tổng quan / việc cần xử lý / check sheet quá hạn, chữ lớn, không cần đăng nhập thao tác.
+- [ ] **Điều kiện đúc**: báo lệch + xác nhận "chỉnh tạm" (xem Nhóm 1).
+- [ ] **Người dùng & bảo mật**: báo cáo hoạt động người dùng (ai điền / ai đăng nhập), khóa tài khoản không dùng 60 ngày, nhật ký thao tác có lọc + xuất Excel; hết hạn mật khẩu tùy chọn.
+- [ ] **Tìm kiếm toàn cục** (một ô tìm ở thanh trên): máy, khuôn, phiếu check sheet, việc cần xử lý, lý do dừng.
