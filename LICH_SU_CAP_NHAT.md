@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-25 (a) – Check sheet: việc cần xử lý, nhắc trước giờ, sau thay khuôn, thư viện ảnh NG, nháp ngoại tuyến, view Grafana (gói `2026-11-25a_check_sheet_viec_mo_rong`)
+**Lý do**: anh Sơn 23/11 tối: "làm hết các hạng mục từ 1–6" trong danh sách hướng mở rộng (Nhóm 5 `KE_HOACH_MO_RONG.md`). Spec Kit: `specs\004-checksheet-actions\`.
+**Nội dung**: `Database\30_CheckSheetViec.sql` (bảng `CsAction`), `31_CheckSheetViews.sql` (3 view cho Grafana), `29_CheckSheetMau.sql` (thêm mẫu `CS_SAUTHAYKHUON`, nạp TẮT); `MesWeb.exe` – việc cần xử lý (tự tạo từ NG, nhận / giao / xong + ảnh sau / hủy / mở lại, tự hủy khi sửa thành OK), cờ theo máy (`machine-flags`), thư viện ảnh (`photos`, ảnh nhỏ `?w=`), mẫu kiểu *sau thay khuôn* (`trigger: moldchange`), thông báo `CHECK_DUE` + `CHECK_MOLD`, `summary` thêm số việc / máy chưa kiểm; `app.js` / `app.css` – tab *Việc cần xử lý* và *Ảnh*, chấm 🛠 / ⏳ trên ô máy Tổng quan + ô *Check sheet cần xử lý*, banner ở Hoạt động máy, hàng chờ + nháp ngoại tuyến (IndexedDB), ô *Kiểu điền* trong trình dựng mẫu; `Grafana\dashboards\04-check-sheet.json`.
+**Tài liệu**: Hướng dẫn mục 11 (HTML + PDF, 3 ảnh mới), `TINH_NANG.md`, `KE_HOACH_MO_RONG.md` (6 mục đánh [x]).
+**Đã kiểm tra** (MES_THU + web thử): API đủ luồng việc (nhận / giao 403 với Tổ trưởng / xong thiếu ghi chú bị chặn / tự hủy khi sửa OK / mở lại), thư viện ảnh (ảnh nhỏ 4 KB so với 76 KB), sau thay khuôn (cờ 6 máy → điền → còn 5), 3 thông báo mới được tạo (CHECK_DUE, CHECK_MOLD, CHECK_NG), 3 view trả dữ liệu, mất mạng giả lập (chặn fetch) → xếp hàng → gửi lại thành công, rà giao diện 5 cỡ (tab mới + Tổng quan): không lỗi. **Chưa**: Grafana nạp dashboard (chưa mở Grafana), camera thật khi chụp ảnh sau xử lý, mất mạng thật trên điện thoại, push thật.
+**Lưu ý**: chạy `30_CheckSheetViec.sql` bằng sqlcmd cần `SET QUOTED_IDENTIFIER ON` (đã có trong script). Trang tải lần đầu cần có mạng (nháp ngoại tuyến chỉ giữ phiếu, không mở trang khi chưa nạp).
+**Trạng thái**: CHƯA cài trên server.
+
+---
+
 ## 2026-11-24 (b) – Check sheet: số đỏ cảnh báo trên menu + xuất Excel báo cáo (gói `2026-11-24b_check_sheet_so_do_xuat_bao_cao`)
 **Lý do**: anh Sơn 23/11 tối: "cài ngay, đề xuất thêm hướng mở rộng và update thêm các tính năng hiện có". Cập nhật Check sheet: người dùng thấy ngay việc cần làm mà không phải mở trang; báo cáo xuất được Excel. Hướng mở rộng mới ghi ở `KE_HOACH_MO_RONG.md` (Nhóm 5).
 **Nội dung**: `MesWeb.exe` – API chỉ đọc `/api/checksheet/summary` (số mẫu quá hạn chưa điền + số mục NG chưa xác nhận 24 giờ); `app.js` – huy hiệu đỏ cạnh mục Check sheet (menu máy tính, thanh dưới, bảng Menu điện thoại; 2 phút / lần), nút **Xuất Excel** ở 3 báo cáo. Không đổi DB.

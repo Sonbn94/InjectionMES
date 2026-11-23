@@ -490,7 +490,7 @@
 <section class="part" id="p11">
   <h2><span class="no">11</span> Check sheet điện tử (điền phiếu, bảng tháng, tạo mẫu)</h2>
   <p class="lead">Thay tờ check sheet giấy: mỗi loại (kiểm tra thiết bị hằng ngày, 3D5S, nhiệt độ bracket…) do <b>Quản trị tự tạo</b>; người làm điền trên điện thoại, hạng mục nào cần thì <b>chụp ảnh</b> – ảnh tự có <b>dấu ngày giờ · họ tên · tên mẫu · đối tượng · hạng mục</b>.</p>
-  <div class="tip">Có sẵn <b>13 mẫu</b> lấy từ các tờ giấy đang dùng (3D5S, thiết bị máy ép, tràn nhựa Nozzle, bảo quản khuôn, PM khuôn, máy cắt gate, jig insert, sanding, nhiệt độ bracket W2019 / A600, nhựa tồn hopper, sấy nhựa, nhiệt độ xi lanh) – đang <b>tắt</b>: Quản trị mở <b>Mẫu check sheet</b>, kiểm tra danh sách line / máy, rồi bấm <span class="btnlike">Bật</span> mẫu nào bắt đầu dùng.</div>
+  <div class="tip">Có sẵn <b>14 mẫu</b> lấy từ các tờ giấy đang dùng (3D5S, thiết bị máy ép, tràn nhựa Nozzle, bảo quản khuôn, PM khuôn, máy cắt gate, jig insert, sanding, nhiệt độ bracket W2019 / A600, nhựa tồn hopper, sấy nhựa, nhiệt độ xi lanh, kiểm tra sau thay khuôn) – đang <b>tắt</b>: Quản trị mở <b>Mẫu check sheet</b>, kiểm tra danh sách line / máy, rồi bấm <span class="btnlike">Bật</span> mẫu nào bắt đầu dùng.</div>
   <h3>Điền phiếu (Tổ trưởng trở lên)</h3>
   <div class="step two">
     <figure class="shot"><img src="anh/24_checksheet_chon.jpg" alt="Chọn mẫu, máy và cột"></figure>
@@ -549,6 +549,37 @@
       </ol>
     </div>
   </div>
+  <h3>Việc cần xử lý, ảnh NG, sau thay khuôn, mất mạng</h3>
+  <div class="step two">
+    <figure class="shot"><img src="anh/31_checksheet_viec.jpg" alt="Việc cần xử lý"></figure>
+    <div class="txt">
+      <ol>
+        <li>Mục <b>X / NG</b> khi lưu cột sẽ <b>tự tạo một việc</b> ở tab <b>Việc cần xử lý</b> (kèm ảnh lúc phát hiện). Lọc: <i>Đang mở</i> · <i>Của tôi</i> · <i>Đã đóng</i>.</li>
+        <li><span class="btnlike">Nhận việc</span> → làm xong bấm <span class="btnlike">Đã xử lý</span>: ghi <b>cách xử lý</b> và chụp <b>ảnh sau xử lý</b> (ảnh cũng có dấu ngày giờ). Kỹ thuật trở lên có thêm <span class="btnlike">Giao việc</span>, <span class="btnlike">Hủy việc</span>, <span class="btnlike">Mở lại</span>.</li>
+        <li>Sửa kết quả mục đó thành OK thì việc đang mở <b>tự hủy</b>. Mỗi mục NG chỉ có một việc đang mở.</li>
+        <li><b>Số đỏ</b> cạnh <b>Check sheet</b> trên menu = mẫu quá hạn + việc đang mở + máy chưa kiểm sau thay khuôn. Trang <b>Tổng quan</b> có ô <i>Check sheet cần xử lý</i> và chấm <b>🛠 n việc</b> trên ô từng máy.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="step two">
+    <figure class="shot"><img src="anh/33_checksheet_sau_thay_khuon.jpg" alt="Chưa kiểm sau thay khuôn"></figure>
+    <div class="txt">
+      <ol>
+        <li>Mẫu <b>Kiểm tra sau thay khuôn</b> (Quản trị bật): máy vừa lắp khuôn thì ô máy ở Tổng quan và màn <b>Hoạt động máy</b> hiện <b>⏳ chưa kiểm sau thay khuôn</b> cho tới khi có phiếu được điền sau lúc lắp; bấm <span class="btnlike">Điền phiếu</span>. Phiếu này điền bất cứ lúc nào, không tính quá hạn theo giờ.</li>
+        <li>Thông báo: <i>Chưa kiểm sau thay khuôn</i> (sau 30 phút, mặc định) và <i>Sắp đến giờ điền check sheet</i> (nhắc trước hạn 10 phút) – người nhận chỉnh ở Quản trị → Thông báo.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="step two">
+    <figure class="shot"><img src="anh/32_checksheet_anh.jpg" alt="Thư viện ảnh NG"></figure>
+    <div class="txt">
+      <ol>
+        <li>Tab <b>Ảnh</b>: thư viện ảnh check sheet – mặc định chỉ ảnh <b>mục NG</b> 30 ngày gần nhất; lọc theo mẫu, đối tượng, ngày, hoặc chọn <i>Tất cả ảnh</i>. Bấm ảnh để xem lớn kèm ngày, cột, giá trị, ghi chú, người chụp; <span class="btnlike">Tải ảnh</span> để gửi khách / họp chất lượng; <span class="btnlike">Xuất Excel</span> danh sách.</li>
+        <li><b>Mất mạng khi điền</b>: vẫn bấm Lưu cột bình thường – phiếu (và ảnh chụp) được <b>giữ trên điện thoại</b>, thanh vàng <b>⏳ n phiếu chờ gửi</b> hiện ở đầu trang; có mạng lại tự gửi (hoặc bấm <span class="btnlike">Gửi ngay</span>). Đang điền dở mà thoát trang: lần sau mở lại có <b>bản nháp</b> trong 24 giờ.</li>
+        <li>Dùng Grafana: dashboard <i>4. Check sheet</i> (tỉ lệ đúng hạn, NG theo ngày / hạng mục / máy, việc đang mở).</li>
+      </ol>
+    </div>
+  </div>
   <h3>Tạo / sửa mẫu (Quản trị)</h3>
   <div class="step two">
     <figure class="shot"><img src="anh/28_mau_soan.jpg" alt="Soạn mẫu check sheet"></figure>
@@ -557,7 +588,7 @@
         <li>Menu → Quản trị → <b>Mẫu check sheet</b> → <span class="btnlike">+ Thêm mẫu</span> (hoặc bấm một mẫu để sửa; <span class="btnlike">Sao chép</span> để làm mẫu tương tự).</li>
         <li>Khai báo: <b>tên</b>, <b>mã tài liệu</b>, <b>đối tượng</b> (Máy / Khuôn / Line / Khác; Máy có thể chọn máy áp dụng), <b>vai trò điền</b> và <b>vai trò xác nhận</b>, thông báo khi bất thường / quá hạn.</li>
         <li><b>Cột</b>: tên (Ngày, Ca đêm, 9h…), <b>giờ hạn</b>, “sang ngày sau” cho khung giờ sau nửa đêm, thời gian cho phép trễ, thời gian được điền trước hạn.</li>
-        <li><b>Hạng mục</b>: nhóm, nội dung, tiêu chuẩn, phương pháp; kiểu kết quả <b>Ký hiệu</b> (O/Δ/X/I hoặc OK/NG, tích “Bất thường” cho ký hiệu tính là hỏng), <b>Số đo</b> (giới hạn từ – đến, đơn vị) hoặc <b>Văn bản</b>; <b>Ảnh</b>: không / luôn cần / khi bất thường; <b>Ghi chú</b> bắt buộc khi bất thường. <span class="btnlike">Dán nhiều dòng</span> thêm nhanh nhiều hạng mục từ Excel.</li>
+        <li><b>Hạng mục</b>: nhóm, nội dung, tiêu chuẩn, phương pháp; kiểu kết quả <b>Ký hiệu</b> (O/Δ/X/I hoặc OK/NG, tích “Bất thường” cho ký hiệu tính là hỏng), <b>Số đo</b> (giới hạn từ – đến, đơn vị) hoặc <b>Văn bản</b>; <b>Ảnh</b>: không / luôn cần / khi bất thường; <b>Ghi chú</b> bắt buộc khi bất thường. <b>Kiểu điền</b> (mẫu gắn máy): theo cột giờ / ca, hoặc <b>bắt buộc sau thay khuôn</b>. <span class="btnlike">Dán nhiều dòng</span> thêm nhanh nhiều hạng mục từ Excel.</li>
         <li><span class="btnlike">Lưu (phiên bản mới)</span>: phiếu đã điền giữ nguyên nội dung cũ, từ lúc lưu trở đi dùng bản mới. Mẫu đã có phiếu thì không xóa, chỉ <b>Tắt</b>; không đổi được loại đối tượng.</li>
       </ol>
     </div>

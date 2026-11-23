@@ -40,8 +40,8 @@ function NItem($group, $text, $std, $unit, $min, $max, $photo = 'abnormal') { It
 function TItem($group, $text, $opt = $true) { Item $group $text '' '' 'text' $null '' $null $null 'none' 'none' $opt }
 
 $T = New-Object Collections.Generic.List[object]
-function Tpl($code, $name, $doc, $kind, $targets, $slots, $items, $sort, $fill = 'Supervisor', $confirm = 'Engineer') {
-  $T.Add([pscustomobject]@{ code = $code; name = $name; doc = $doc; kind = $kind; targets = $targets; slots = $slots; items = $items; sort = $sort; fill = $fill; confirm = $confirm })
+function Tpl($code, $name, $doc, $kind, $targets, $slots, $items, $sort, $fill = 'Supervisor', $confirm = 'Engineer', $trigger = '') {
+  $T.Add([pscustomobject]@{ code = $code; name = $name; doc = $doc; kind = $kind; targets = $targets; slots = $slots; items = $items; sort = $sort; fill = $fill; confirm = $confirm; trigger = $trigger })
 }
 function Hours($list, $grace = 30, $open = 30) { $r = @(); foreach ($h in $list) { $hh = [int]($h -split ':')[0]; $next = ($h -like '*+'); $d = ($h -replace '\+', ''); $lbl = ('{0}h' -f $hh); $r += (Slot $lbl $d $next $grace $open) }; $r }
 
@@ -156,6 +156,16 @@ Tpl 'CS_SAY' 'Sấy nhựa hằng ngày (máy hút ẩm)' 'PD-PR-010-IJ-015' 'Ot
 $xl = @(); 1..7 | % { $xl += (Item 'Vị trí' ('Vị trí ' + $_ + ' – cài đặt') '' 'Đọc trên màn hình máy' 'num' $null '°C' $null $null 'none' 'none') ; $xl += (Item 'Vị trí' ('Vị trí ' + $_ + ' – thực tế') '' 'Đọc trên màn hình máy' 'num' $null '°C' $null $null 'none' 'none') }
 Tpl 'CS_XILANH' 'Nhiệt độ xi lanh hằng ngày (CTQ)' '' 'Machine' @() @((Slot 'Ca ngày' '10:00' $false 120 120), (Slot 'Ca đêm' '22:00' $false 120 120)) $xl 62
 
+# 15. Kiểm tra sau thay khuôn (bắt buộc sau khi lắp khuôn; điền bất kỳ lúc nào, không tính quá hạn theo giờ) ----------------------------
+Tpl 'CS_SAUTHAYKHUON' 'Kiểm tra sau thay khuôn' '' 'Machine' @() @((Slot 'Sau thay khuôn' '00:00' $false 0 1440)) @(
+  (SItem 'Lắp khuôn' 'Khuôn lắp chắc, đúng vị trí, kẹp khuôn đủ lực' '' $tb $SYM_OXDI),
+  (SItem 'Lắp khuôn' 'Đường nước làm mát khuôn nối đúng, không rò rỉ' '' $tb $SYM_OXDI),
+  (SItem 'Lắp khuôn' 'Đường dầu / khí và sensor của khuôn nối đúng' '' $tb $SYM_OXDI),
+  (SItem 'Khuôn' 'Bề mặt khuôn sạch, đã bôi mỡ / chống gỉ đủ' '' $tb $SYM_OXDI),
+  (SItem 'Điều kiện' 'Đã nạp điều kiện đúc đúng theo khuôn này (so với bản chuẩn)' '' 'Đối chiếu màn hình máy' $SYM_OXDI),
+  (NItem 'Điều kiện' 'Nhiệt độ khuôn đạt trước khi chạy' '' '°C' $null $null 'none'),
+  (Item 'Sản phẩm mẫu' 'Sản phẩm mẫu đầu đạt (ngoại quan, kích thước)' '' 'Kiểm tra bằng mắt, dưỡng' 'sym' $SYM_OXDI '' $null $null 'always' 'abnormal')) 70 'Supervisor' 'Engineer' 'moldchange'
+
 # ---- sinh SQL ---------------------------------------------------------------------------------------------------------------------------
 function DefJson($t) {
   $slots = @(); $i = 0
@@ -166,7 +176,7 @@ function DefJson($t) {
     if ($it.type -eq 'sym') { foreach ($y in $it.syms) { $syms += ('{"code":' + (JStr $y.code) + ',"label":' + (JStr $y.label) + ',"abnormal":' + (JBool $y.abn) + '}') } }
     $items += ('{"key":' + (JStr "i$i") + ',"group":' + (JStr $it.group) + ',"text":' + (JStr $it.text) + ',"std":' + (JStr $it.std) + ',"method":' + (JStr $it.method) + ',"type":' + (JStr $it.type) + ',"symbols":[' + ($syms -join ',') + '],"unit":' + (JStr $it.unit) + ',"min":' + (JNum $it.min) + ',"max":' + (JNum $it.max) + ',"photo":' + (JStr $it.photo) + ',"note":' + (JStr $it.note) + ',"optional":' + (JBool $it.opt) + '}')
   }
-  '{"slots":[' + ($slots -join ',') + '],"items":[' + ($items -join ',') + '],"notify":{"onAbnormal":true,"onLate":true}}'
+  '{"slots":[' + ($slots -join ',') + '],"items":[' + ($items -join ',') + '],"notify":{"onAbnormal":true,"onLate":true}' + $(if ($t.trigger) { ',"trigger":' + (JStr $t.trigger) } else { '' }) + '}'
 }
 function Q([string]$s) { "N'" + $s.Replace("'", "''") + "'" }
 

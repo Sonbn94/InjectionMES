@@ -33,3 +33,5 @@
 27_BaoCaoShotKhachHang.sql  *
 28_CheckSheet.sql          *
 29_CheckSheetMau.sql       *
+30_CheckSheetViec.sql       *
+31_CheckSheetViews.sql      *

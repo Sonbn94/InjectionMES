@@ -1,0 +1,394 @@
+{
+    "uid":  "mes-checksheet",
+    "title":  "4. Check sheet",
+    "tags":  [
+                 "InjectionMES"
+             ],
+    "timezone":  "browser",
+    "refresh":  "1m",
+    "schemaVersion":  41,
+    "version":  1,
+    "editable":  true,
+    "graphTooltip":  0,
+    "time":  {
+                 "to":  "now",
+                 "from":  "now-30d"
+             },
+    "templating":  {
+                       "list":  [
+
+                                ]
+                   },
+    "annotations":  {
+                        "list":  [
+
+                                 ]
+                    },
+    "links":  [
+                  {
+                      "keepTime":  true,
+                      "tags":  [
+                                   "InjectionMES"
+                               ],
+                      "includeVars":  false,
+                      "type":  "dashboards",
+                      "title":  "Dashboard InjectionMES",
+                      "asDropdown":  true
+                  }
+              ],
+    "panels":  [
+                   {
+                       "id":  1,
+                       "type":  "stat",
+                       "title":  "Mục NG trong khoảng đã chọn",
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  6,
+                                       "h":  4,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT COUNT(*) AS [Mục NG] FROM dbo.vw_CsResultFlat WHERE Status = \u0027NG\u0027 AND $__timeFilter(FilledAt)",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+
+                                   }
+                   },
+                   {
+                       "id":  2,
+                       "type":  "stat",
+                       "title":  "Việc cần xử lý đang mở",
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  6,
+                                       "h":  4,
+                                       "x":  6
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT COUNT(*) AS [Đang mở] FROM dbo.vw_CsActionFlat WHERE Status IN (\u0027New\u0027,\u0027Doing\u0027)",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+
+                                   }
+                   },
+                   {
+                       "id":  3,
+                       "type":  "stat",
+                       "title":  "Điền đúng hạn %",
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  6,
+                                       "h":  4,
+                                       "x":  12
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT CAST(100.0 * SUM(CASE WHEN OnTime = 1 THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN NotApplicable = 0 THEN 1 ELSE 0 END), 0) AS decimal(5,1)) AS [Đúng hạn %] FROM dbo.vw_CsSlotFlat WHERE $__timeFilter(FilledAt)",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+
+                                   }
+                   },
+                   {
+                       "id":  4,
+                       "type":  "stat",
+                       "title":  "Thời gian xử lý trung bình (giờ)",
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  6,
+                                       "h":  4,
+                                       "x":  18
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT CAST(AVG(HoursOpen) AS decimal(9,1)) AS [Giờ] FROM dbo.vw_CsActionFlat WHERE Status = \u0027Done\u0027 AND $__timeFilter(DoneAt)",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+
+                                   }
+                   },
+                   {
+                       "id":  5,
+                       "type":  "timeseries",
+                       "title":  "Số mục NG theo ngày",
+                       "gridPos":  {
+                                       "y":  4,
+                                       "w":  12,
+                                       "h":  8,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT CAST(WorkDate AS datetime) AS time, COUNT(*) AS [NG] FROM dbo.vw_CsResultFlat WHERE Status = \u0027NG\u0027 AND $__timeFilter(FilledAt) GROUP BY WorkDate ORDER BY WorkDate",
+                                           "format":  "time_series"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+
+                                   }
+                   },
+                   {
+                       "id":  6,
+                       "type":  "barchart",
+                       "title":  "Hạng mục hay NG nhất",
+                       "gridPos":  {
+                                       "y":  4,
+                                       "w":  12,
+                                       "h":  8,
+                                       "x":  12
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT TOP 10 LEFT(Item, 50) AS [Hạng mục], COUNT(*) AS [NG] FROM dbo.vw_CsResultFlat WHERE Status = \u0027NG\u0027 AND $__timeFilter(FilledAt) GROUP BY Item ORDER BY COUNT(*) DESC",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "xField":  "Hạng mục",
+                                       "orientation":  "horizontal"
+                                   }
+                   },
+                   {
+                       "id":  7,
+                       "type":  "barchart",
+                       "title":  "Máy / đối tượng hay NG nhất",
+                       "gridPos":  {
+                                       "y":  12,
+                                       "w":  12,
+                                       "h":  8,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT TOP 10 Target AS [Đối tượng], COUNT(*) AS [NG] FROM dbo.vw_CsResultFlat WHERE Status = \u0027NG\u0027 AND $__timeFilter(FilledAt) GROUP BY Target ORDER BY COUNT(*) DESC",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "xField":  "Đối tượng",
+                                       "orientation":  "horizontal"
+                                   }
+                   },
+                   {
+                       "id":  8,
+                       "type":  "table",
+                       "title":  "Điền đúng hạn theo người",
+                       "gridPos":  {
+                                       "y":  12,
+                                       "w":  12,
+                                       "h":  8,
+                                       "x":  12
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT FilledBy AS [Người điền], COUNT(*) AS [Đã điền], SUM(CASE WHEN OnTime = 1 THEN 1 ELSE 0 END) AS [Đúng hạn], SUM(CASE WHEN OnTime = 0 THEN 1 ELSE 0 END) AS [Điền bù] FROM dbo.vw_CsSlotFlat WHERE NotApplicable = 0 AND $__timeFilter(FilledAt) GROUP BY FilledBy ORDER BY COUNT(*) DESC",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+
+                                   }
+                   },
+                   {
+                       "id":  9,
+                       "type":  "table",
+                       "title":  "Việc cần xử lý đang mở",
+                       "gridPos":  {
+                                       "y":  20,
+                                       "w":  24,
+                                       "h":  9,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "SELECT Id, CreatedAt AS [Phát hiện], Target AS [Đối tượng], Title AS [Nội dung], Status AS [Trạng thái], AssignedTo AS [Người nhận], HoursOpen AS [Giờ đã mở] FROM dbo.vw_CsActionFlat WHERE Status IN (\u0027New\u0027,\u0027Doing\u0027) ORDER BY CreatedAt",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+
+                                   }
+                   }
+               ]
+}

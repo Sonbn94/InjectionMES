@@ -44,11 +44,11 @@
 
 ## Nhóm 5 – Check sheet và vận hành (đề xuất 23/11/2026, sau khi Check sheet giai đoạn 1–2 đã cài)
 - [x] **Check sheet điện tử + 13 mẫu có sẵn + xuất Excel / in A4 + báo cáo đúng giờ / Pareto NG / xu hướng** → `specs\002-…`, `specs\003-…` (gói 23b, 24a, 24b).
-- [ ] **Việc cần xử lý từ check sheet**: mục X / NG tự tạo việc (máy, hạng mục, ảnh lúc phát hiện), giao cho kỹ thuật, trạng thái Mới → Đang xử lý → Đã xử lý (kèm ảnh sau), hạn xử lý; ô máy ở Tổng quan hiện chấm khi còn việc mở. Là nền cho Bảo trì máy.
-- [ ] **Nhắc trước giờ điền** (`CHECK_DUE`): thông báo đẩy cho người phụ trách ~10 phút trước hạn cột (hiện chỉ báo khi đã quá hạn).
-- [ ] **Phiếu bắt buộc sau thay khuôn**: lắp khuôn xong tự mở "Kiểm tra sau thay khuôn" (bảo quản khuôn, điều kiện đúc, mẫu đầu); chưa điền xong thì Hoạt động máy báo "chưa kiểm sau thay khuôn".
-- [ ] **Nháp ngoại tuyến khi điền phiếu**: Wi-Fi xưởng yếu thì lưu nháp trên điện thoại, tự gửi khi có mạng (ảnh gửi sau).
-- [ ] **Thư viện ảnh NG**: tìm ảnh bất thường theo máy / khuôn / hạng mục / ngày (dùng cho họp chất lượng, gửi khách).
-- [ ] **View Grafana cho check sheet**: tỉ lệ điền đúng giờ, số NG theo máy / ca (dùng dữ liệu Cs*).
+- [x] **Việc cần xử lý từ check sheet**: mục X / NG tự tạo việc (máy, hạng mục, ảnh lúc phát hiện), giao cho kỹ thuật, trạng thái Mới → Đang xử lý → Đã xử lý (kèm ảnh sau), hạn xử lý; ô máy ở Tổng quan hiện chấm khi còn việc mở. Là nền cho Bảo trì máy.
+- [x] **Nhắc trước giờ điền** (`CHECK_DUE`): thông báo đẩy cho người phụ trách ~10 phút trước hạn cột (hiện chỉ báo khi đã quá hạn).
+- [x] **Phiếu bắt buộc sau thay khuôn**: lắp khuôn xong tự mở "Kiểm tra sau thay khuôn" (bảo quản khuôn, điều kiện đúc, mẫu đầu); chưa điền xong thì Hoạt động máy báo "chưa kiểm sau thay khuôn".
+- [x] **Nháp ngoại tuyến khi điền phiếu**: Wi-Fi xưởng yếu thì lưu nháp trên điện thoại, tự gửi khi có mạng (ảnh gửi sau).
+- [x] **Thư viện ảnh NG**: tìm ảnh bất thường theo máy / khuôn / hạng mục / ngày (dùng cho họp chất lượng, gửi khách).
+- [x] **View Grafana cho check sheet**: tỉ lệ điền đúng giờ, số NG theo máy / ca (dùng dữ liệu Cs*).
 - [ ] **Báo cáo cuối ca tự gửi** (Zalo / email): OEE, lần dừng chưa có lý do, số đọc bộ đếm còn thiếu, check sheet quá hạn / NG của ca.
 - [ ] **Báo lệch điều kiện đúc** và **Bảo trì máy**: xem Nhóm 1 / Nhóm 4 (thiết kế sẵn).

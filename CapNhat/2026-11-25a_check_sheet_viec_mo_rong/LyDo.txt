@@ -1,0 +1,9 @@
+﻿2026-11-25 (a) – Check sheet: việc cần xử lý từ NG, nhắc trước giờ, kiểm sau thay khuôn, thư viện ảnh NG, nháp ngoại tuyến, view Grafana
+Lý do: anh Sơn 23/11 tối: làm hết các hạng mục 1–6 trong hướng mở rộng đã đề xuất (Spec Kit: specs\004-checksheet-actions).
+- Database\30_CheckSheetViec.sql: bảng CsAction (việc cần xử lý). Database\31_CheckSheetViews.sql: 3 view chỉ đọc cho Grafana (cấp SELECT cho mes_grafana). Database\29_CheckSheetMau.sql: thêm mẫu "Kiểm tra sau thay khuôn" (nạp TẮT; mẫu đã có không bị ghi đè).
+- Web\MesWeb.exe: API việc cần xử lý, cờ theo máy, thư viện ảnh (+ ảnh nhỏ), mẫu kiểu sau thay khuôn, thông báo CHECK_DUE + CHECK_MOLD, tóm tắt thêm số việc.
+- Web\wwwroot\app.js, app.css, huongdan.html: tab Việc cần xử lý và Ảnh; chấm 🛠 / ⏳ trên ô máy Tổng quan và ô Check sheet cần xử lý; banner ở Hoạt động máy; hàng chờ + nháp ngoại tuyến; ô Kiểu điền trong trình dựng mẫu; hướng dẫn mục 11.
+- Grafana\dashboards\04-check-sheet.json (có sẵn trong thư mục dự án, Grafana tự nạp nếu đã cài).
+Sau khi cài: Quản trị → Mẫu check sheet → bật "Kiểm tra sau thay khuôn" khi muốn dùng (mẫu nhắc cho mọi máy đang lắp khuôn ≤ 14 ngày, điền 1 lần là hết); Quản trị → Thông báo: xem 2 loại mới (Sắp đến giờ điền check sheet, Chưa kiểm sau thay khuôn).
+Đã thử trên bản sao DB (MES_THU, web thử 8099): luồng việc, thư viện ảnh, sau thay khuôn, thông báo, view, mất mạng giả lập, rà giao diện 5 cỡ đều đạt. Đã xóa MES_THU.
+Chưa thử: Grafana thật, camera thật, mất mạng thật trên điện thoại, push thật.

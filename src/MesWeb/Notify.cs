@@ -62,6 +62,15 @@ namespace MesWeb
                 Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 60, RepeatMax = 2,
                 Title = "Check sheet quá hạn: {doi_tuong}", Body = "{mau}: {so_cot} cột chưa điền ({cot}), hạn sớm nhất {han} ngày {ngay}.", Url = "#checksheet?template={id}",
                 Vars = new[] { new[] { "mau", "tên check sheet" }, new[] { "doi_tuong", "máy / khuôn / line" }, new[] { "cot", "các cột quá hạn (tối đa 4)" }, new[] { "so_cot", "số cột quá hạn" }, new[] { "han", "giờ hạn sớm nhất (HH:mm)" }, new[] { "ngay", "ngày làm việc (dd/MM)" } } },
+            new Def { Code = "CHECK_DUE", Name = "Sắp đến giờ điền check sheet", Group = "Check sheet", ThrLabel = "Nhắc trước hạn", Unit = "phút", Thr = 10,
+                Roles = new[] { "Supervisor" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "Sắp đến giờ check sheet: {doi_tuong}", Body = "{mau}: cột {cot} hạn {han} (còn {phut} phút).", Url = "#checksheet?template={id}",
+                Vars = new[] { new[] { "mau", "tên check sheet" }, new[] { "doi_tuong", "máy / khuôn / line" }, new[] { "cot", "cột (ngày / ca / giờ)" }, new[] { "han", "giờ hạn (HH:mm)" }, new[] { "phut", "số phút còn lại" } } },
+            new Def { Code = "CHECK_MOLD", Name = "Chưa kiểm sau thay khuôn", Group = "Check sheet", MachineRule = true, ThrLabel = "Chưa kiểm sau", Unit = "phút", Thr = 30,
+                Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 30, RepeatMax = 2,
+                Title = "{may}: chưa kiểm sau thay khuôn", Body = "Khuôn {khuon} lắp lúc {gio} ({phut} phút), chưa có phiếu \"{mau}\".", Url = "#machine?id={id}",
+                Vars = new[] { new[] { "may", "mã máy" }, new[] { "khuon", "tên khuôn" }, new[] { "mau", "tên phiếu" }, new[] { "gio", "giờ lắp khuôn (HH:mm)" }, new[] { "phut", "số phút từ lúc lắp" } } },
+
         };
         static Def DefOf(string code) { return Defs.FirstOrDefault(d => d.Code == code); }
 
@@ -516,6 +525,8 @@ namespace MesWeb
                     }
                 case "CHECK_NG": list = CheckSheetApi.DetectNg(rule); break;
                 case "CHECK_LATE": list = CheckSheetApi.DetectLate(rule); break;
+                case "CHECK_DUE": list = CheckSheetApi.DetectDue(rule); break;
+                case "CHECK_MOLD": list = CheckSheetApi.DetectMold(rule); break;
                 case "SYSTEM":
                     {
                         var last = Sql.Scalar("SELECT MAX(LastUpdate) FROM dbo.MachineLive");
