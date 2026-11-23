@@ -13,7 +13,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Nội dung**: `MesWeb.exe` – API chỉ đọc `/api/checksheet/summary` (số mẫu quá hạn chưa điền + số mục NG chưa xác nhận 24 giờ); `app.js` – huy hiệu đỏ cạnh mục Check sheet (menu máy tính, thanh dưới, bảng Menu điện thoại; 2 phút / lần), nút **Xuất Excel** ở 3 báo cáo. Không đổi DB.
 **Tài liệu**: Hướng dẫn mục 11 (HTML + PDF), `TINH_NANG.md`, `KE_HOACH_MO_RONG.md`.
 **Đã kiểm tra** (MES_THU + web thử): API trả đúng (0 quá hạn, 3 NG theo dữ liệu mẫu); huy hiệu hiện "3" trên menu; file Excel báo cáo đọc lại bằng ACE đúng. **Chưa**: Excel thật, điện thoại thật.
-**Trạng thái**: CHƯA cài trên server.
+**Trạng thái**: ĐÃ CÀI trên server 23/11/2026 19:22 (THÀNH CÔNG; 2 dịch vụ Running, web 200, API summary 401 khi chưa đăng nhập, MesWeb.exe khớp bản build).
 
 ---
 
