@@ -294,7 +294,10 @@ namespace InjectionCollector.Drivers
                 catch (FocasException ex)
                 {
                     if (IsConnLost(ex.Code)) { Fail(); throw; }
-                    if (rg.Items.Count <= 1)                                // giá trị đơn lẻ sai địa chỉ: bỏ qua (báo 1 lần)
+                    // 24/11/2026: bận / đang reset (EW_BUSY -1, EW_RESET -2) là lỗi tạm: bỏ dải này ở lần đọc này,
+                    // KHÔNG tách vĩnh viễn thành từng giá trị (trước đây 1 lần bận làm 11 lần gọi / chu kỳ thành 88 cho tới khi khởi động lại)
+                    if (ex.Code == -1 || ex.Code == -2) { if (replaced != null) replaced.Add(rg); continue; }
+                    if (rg.Items.Count <= 1)                               // giá trị đơn lẻ sai địa chỉ: bỏ qua (báo 1 lần)
                     {
                         string key = rg.Area + rg.Start;
                         if (_warnedBad.Add(key))
@@ -379,7 +382,8 @@ namespace InjectionCollector.Drivers
                 var buf = new byte[76 * 10];
                 short rc = Focas2.cnc_rdalmmsg2(_h, -1, ref num, buf);
                 if (IsConnLost(rc)) return;                                   // lần đọc sau sẽ phát hiện mất kết nối
-                if (rc != Focas2.EW_OK) { _readAlarmMsg = false; return; }    // không hỗ trợ -> thôi không gọi nữa
+                if (rc == 1 || rc == 6) { _readAlarmMsg = false; return; }     // EW_FUNC / EW_NOOPT: không hỗ trợ -> thôi không gọi nữa
+                if (rc != Focas2.EW_OK) return;                                // lỗi tạm (bận…): lần sau đọc lại – 24/11/2026
                 r.Alarms = new List<AlarmItem>();
                 if (emergency) r.Alarms.Add(new AlarmItem { Message = "EMERGENCY" });
                 for (int i = 0; i < num && i < 10; i++)

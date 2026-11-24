@@ -336,11 +336,20 @@ namespace InjectionCollector.Core
             using (var cmd = new SqlCommand(sql, c)) cmd.ExecuteNonQuery();
         }
 
+        /// <summary>
+        /// Lỗi do DỮ LIỆU của lệnh (vi phạm khóa, sai kiểu…) – chỉ những lỗi này mới bỏ lệnh.
+        /// 24/11/2026: quá thời gian chờ (-2), deadlock (1205), chờ khóa (1222), lỗi mạng / phiên là lỗi TẠM: giữ lô, thử lại
+        /// (trước đây bị coi là lỗi dữ liệu → mất shot / trạng thái khi SQL bận lúc xóa dữ liệu cũ, sao lưu, Grafana nặng).
+        /// </summary>
         static bool IsDataError(Exception ex, SqlConnection conn)
         {
             var se = ex as SqlException;
-            return se != null && se.Class < 17 && conn != null && conn.State == ConnectionState.Open;
+            if (se == null || se.Class >= 17 || conn == null || conn.State != ConnectionState.Open) return false;
+            foreach (SqlError e in se.Errors)
+                if (Array.IndexOf(TransientSql, e.Number) >= 0) return false;
+            return true;
         }
+        static readonly int[] TransientSql = { -2, 1205, 1222, 233, 64, 121, 10053, 10054, 10060, 4060, 3960, 8645, 701, 802, 1204, 17197, 18456 };
 
         /// <summary>
         /// Ghi theo LÔ: gom tối đa 200 lệnh đang chờ vào một transaction (1 lần ghi log của SQL Server thay vì 200).
@@ -400,7 +409,7 @@ namespace InjectionCollector.Core
                     }
                     if ((DateTime.Now - lastErrLog).TotalSeconds > 60)
                     {
-                        Log.Warn("Mất kết nối SQL Server: " + ex.Message + " – giữ " + (_queue.Count + batch.Count) + " lệnh chờ ghi");
+                        Log.Warn("SQL Server lỗi tạm / mất kết nối: " + ex.Message + " – giữ " + (_queue.Count + batch.Count) + " lệnh chờ ghi");
                         lastErrLog = DateTime.Now;
                     }
                     try { if (conn != null) conn.Dispose(); } catch { }

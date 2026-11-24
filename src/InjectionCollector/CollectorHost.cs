@@ -15,6 +15,7 @@ namespace InjectionCollector
     {
         readonly Db _db;
         readonly Dictionary<int, MachineRunner> _runners = new Dictionary<int, MachineRunner>();
+        readonly Dictionary<int, MachineRunner> _stopping = new Dictionary<int, MachineRunner>();   // bộ đọc vừa gỡ (đổi cấu hình)
         readonly int _reloadSec, _oeeMin;
         Thread _sup;
         volatile bool _stop;
@@ -56,7 +57,7 @@ namespace InjectionCollector
             if (_sup != null) _sup.Join(5000);
             List<MachineRunner> all;
             lock (_runners) { all = _runners.Values.ToList(); _runners.Clear(); }
-            foreach (var r in all) r.RequestStop();
+            foreach (var r in all) r.RequestStop(serviceStopping: true);     // mỗi máy ghi "Mất kết nối" trước khi dừng (24/11/2026)
             foreach (var r in all) r.Join(10000);
             _db.StopWriter(15000);
             Log.Info("=== InjectionCollector đã dừng ===");
@@ -110,6 +111,7 @@ namespace InjectionCollector
                         r.RequestStop();
                         r.Join(10000);
                         _runners.Remove(id);
+                        _stopping[id] = r;                                         // giữ lại: trạng thái cho bộ đọc mới, chờ luồng cũ dừng hẳn
                         Log.Info(r.Info.Code + ": gỡ khỏi danh sách (tắt hoặc đổi cấu hình)");
                     }
                 }
@@ -117,10 +119,19 @@ namespace InjectionCollector
                 foreach (var m in machines)
                 {
                     if (_runners.ContainsKey(m.MachineId)) continue;
+                    MachineRunner old;
+                    if (_stopping.TryGetValue(m.MachineId, out old))
+                    {
+                        // 24/11/2026: luồng cũ chưa dừng (đang chờ máy trả lời) → chưa chạy luồng mới, tránh 2 luồng đọc 1 máy (ghi shot trùng)
+                        if (old.IsAlive) { Log.Info(m.Code + ": chờ luồng đọc cũ dừng hẳn rồi mới chạy lại"); continue; }
+                        _stopping.Remove(m.MachineId);
+                    }
                     var r = new MachineRunner(m, _db);
+                    if (old != null) r.TakeOver(old);                              // bộ đếm / shot cuối trong bộ nhớ – không đếm trùng
                     _runners[m.MachineId] = r;
                     r.Start();
                 }
+                foreach (var id in _stopping.Keys.ToList()) if (!_stopping[id].IsAlive && !wanted.ContainsKey(id)) _stopping.Remove(id);
             }
         }
     }

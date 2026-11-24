@@ -38,18 +38,18 @@ Bản sửa nằm trong gói `2026-11-25d_loi_duc_phan_tich`, đã thử trên b
 
 ## 2. Chưa sửa – đề xuất, cần anh quyết
 
-### A. Thu thập dữ liệu máy (InjectionCollector) – ảnh hưởng số liệu, cần thử trên máy thật, khởi động lại dịch vụ
+### A. Thu thập dữ liệu máy (InjectionCollector) – ĐÃ SỬA 24/11/2026 các dòng có ✅ (gói `2026-11-25e_collector_khong_mat_shot`, thử bằng máy giả lập Modbus)
 | Mức | Vấn đề | Đề xuất |
 |---|---|---|
-| **Cao** | SQL quá thời gian chờ / deadlock bị coi là "dữ liệu lỗi" → **bỏ luôn dòng shot / trạng thái** (vd. lúc xóa dữ liệu cũ 2 h sáng, sao lưu, Grafana nặng) | Coi -2 / 1205 / 1222 / lỗi kết nối là tạm thời: giữ lại, thử lại |
-| TB | Mỗi lần dừng tính thêm ~1 chu kỳ chuẩn (≥ 30 s, không khuôn 120 s) vào thời gian chạy → A cao, P thấp | Ghi giờ dừng = shot cuối + chu kỳ chuẩn |
-| TB | Mất kết nối rồi nối lại: bước nhảy bộ đếm > 500 shot bị **bỏ hẳn** (vd. 3 giờ × 20 s = 540 shot mất), ≤ 500 dồn vào 1 dòng | Nhận bước nhảy hợp lý theo thời gian mất kết nối, đánh dấu "bù" |
-| TB | Sửa cấu hình máy → khởi động lại bộ đọc có thể đếm trùng shot / 2 luồng đọc 1 máy | Chuyển trạng thái trong bộ nhớ, chờ luồng cũ dừng hẳn |
+| ✅ **Cao** | SQL quá thời gian chờ / deadlock bị coi là "dữ liệu lỗi" → **bỏ luôn dòng shot / trạng thái** (vd. lúc xóa dữ liệu cũ 2 h sáng, sao lưu, Grafana nặng) | Coi -2 / 1205 / 1222 / lỗi kết nối là tạm thời: giữ lại, thử lại |
+| ✅ TB | Mỗi lần dừng tính thêm ~1 chu kỳ chuẩn (≥ 30 s, không khuôn 120 s) vào thời gian chạy → A cao, P thấp | Ghi giờ dừng = shot cuối + chu kỳ chuẩn |
+| ✅ TB | Mất kết nối rồi nối lại: bước nhảy bộ đếm > 500 shot bị **bỏ hẳn** (vd. 3 giờ × 20 s = 540 shot mất), ≤ 500 dồn vào 1 dòng | Nhận bước nhảy hợp lý theo thời gian mất kết nối, đánh dấu "bù" |
+| ✅ TB | Sửa cấu hình máy → khởi động lại bộ đọc có thể đếm trùng shot / 2 luồng đọc 1 máy | Chuyển trạng thái trong bộ nhớ, chờ luồng cũ dừng hẳn |
 | TB (chưa xảy ra) | Giờ nghỉ: máy chạy trong giờ nghỉ làm A > 1 bị cắt về 1 (đang chưa khai giờ nghỉ nên chưa ảnh hưởng) | Tính thời gian chạy ngoài giờ nghỉ |
 | TB (chưa có máy) | Euromap 63 không bao giờ báo mất kết nối | Kiểm tuổi file dữ liệu |
-| Thấp | Lỗi FOCAS lẻ làm đọc chậm vĩnh viễn (88 lần đọc / chu kỳ thay vì 11); mất chữ cảnh báo | Chỉ tách sau nhiều lần lỗi liên tiếp, dựng lại khi kết nối lại |
+| ✅ Thấp | Lỗi FOCAS lẻ làm đọc chậm vĩnh viễn (88 lần đọc / chu kỳ thay vì 11); mất chữ cảnh báo | Chỉ tách sau nhiều lần lỗi liên tiếp, dựng lại khi kết nối lại |
 | Thấp | Máy tắt / Protocol None hiện OEE 0 % kéo trung bình xuống | OEE trống khi mất kết nối cả ca |
-| Thấp | Bộ đếm Modbus 16 bit quay vòng mất shot; dừng dịch vụ không ghi trạng thái Mất kết nối | Xử lý quay vòng; ghi Offline khi dừng |
+| ✅ Thấp | Bộ đếm Modbus 16 bit quay vòng mất shot; dừng dịch vụ không ghi trạng thái Mất kết nối | Xử lý quay vòng; ghi Offline khi dừng |
 
 ### B. Cơ sở dữ liệu
 - Bật `READ_COMMITTED_SNAPSHOT` để báo cáo / sao lưu / xóa dữ liệu cũ không chặn ghi shot (cần vài giây không ai dùng).

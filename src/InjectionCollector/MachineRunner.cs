@@ -29,7 +29,10 @@ namespace InjectionCollector
 
         IMachineDriver _driver;
         long? _lastCounter;
+        DateTime? _lastCounterAt;                  // lúc đọc được bộ đếm lần cuối (để bù shot sau khi mất kết nối)
         DateTime? _lastShot;
+        bool _handedOver;                          // nhận trạng thái từ bộ đọc cũ (đổi cấu hình máy) – không đọc lại MachineLive
+        volatile bool _writeOfflineOnStop;         // dịch vụ dừng: ghi "Mất kết nối" để khoảng dịch vụ tắt không bị tính là Chạy
         MachineStatus _status = MachineStatus.Offline;
         DateTime _since = DateTime.Now;
         bool _statusKnown;
@@ -81,8 +84,19 @@ namespace InjectionCollector
             _thread.Start();
         }
 
-        public void RequestStop() { _stop = true; }
+        public void RequestStop(bool serviceStopping = false) { _writeOfflineOnStop = serviceStopping; _stop = true; }
         public void Join(int ms) { if (_thread != null) _thread.Join(ms); }
+        public bool IsAlive { get { return _thread != null && _thread.IsAlive; } }
+
+        /// <summary>Bộ đọc mới thay bộ đọc cũ của cùng máy (đổi cấu hình): lấy bộ đếm / shot cuối / trạng thái trong bộ nhớ,
+        /// không đọc MachineLive (có thể chưa kịp ghi vì còn trong hàng đợi → đếm trùng shot). 24/11/2026.</summary>
+        public void TakeOver(MachineRunner old)
+        {
+            if (old == null || !old._statusKnown) return;
+            _lastCounter = old._lastCounter; _lastCounterAt = old._lastCounterAt; _lastShot = old._lastShot;
+            _status = old._status; _since = old._since; _statusKnown = true; _lastCycle = old._lastCycle;
+            _handedOver = true;
+        }
 
         IMachineDriver CreateDriver()
         {
@@ -104,11 +118,12 @@ namespace InjectionCollector
         void Loop()
         {
             Log.Info(Info.Code + ": bắt đầu (" + Info.Protocol + " " + Info.IpAddress + ")");
+            if (!_handedOver)
             try
             {
                 long? c; DateTime? ls; byte? st; DateTime? since, lastUpdate;
                 _db.LoadLive(Info.MachineId, out c, out ls, out st, out since, out lastUpdate);
-                _lastCounter = c; _lastShot = ls;
+                _lastCounter = c; _lastShot = ls; _lastCounterAt = c.HasValue ? lastUpdate : null;
                 if (st.HasValue) { _status = (MachineStatus)st.Value; _since = since ?? DateTime.Now; _statusKnown = true; }
                 // Dịch vụ đã dừng một lúc (tắt server, cập nhật...): khoảng đó không biết máy làm gì,
                 // ghi là "Mất kết nối" từ lần cập nhật cuối để không bị tính nhầm là Chạy khi tính OEE.
@@ -190,6 +205,13 @@ namespace InjectionCollector
             }
 
             try { _driver.Dispose(); } catch { }
+            if (_writeOfflineOnStop && _statusKnown && _status != MachineStatus.Offline)
+            {
+                // dịch vụ dừng (cập nhật, tắt máy chủ): ghi Mất kết nối ngay, không để trạng thái cũ kéo dài tới lúc chạy lại (24/11/2026)
+                _status = MachineStatus.Offline; _since = DateTime.Now;
+                _db.EnqueueStatus(Info.MachineId, _since, MachineStatus.Offline, null);
+                WriteLive("Dịch vụ thu thập dừng");
+            }
             Log.Info(Info.Code + ": dừng");
         }
 
@@ -210,6 +232,13 @@ namespace InjectionCollector
             DateTime now = DateTime.Now;
             bool wroteShot = false;
 
+            // ---- chu kỳ chuẩn của khuôn hiện tại (làm mới mỗi phút; nạp trước bộ đếm để giới hạn bù shot đúng)
+            if ((now - _stdLoaded).TotalSeconds > 60)
+            {
+                try { _stdCycle = _db.LoadStdCycle(Info.MachineId); } catch { }
+                _stdLoaded = now;
+            }
+
             // ---- bộ đếm shot
             long? counter = r.ShotCounter;
             if (r.ExtraShots > 0) counter = (_lastCounter ?? 0) + r.ExtraShots;
@@ -217,20 +246,28 @@ namespace InjectionCollector
 
             if (counter.HasValue)
             {
-                int shots = 0;
+                int shots = 0; bool recovered = false;
                 if (_lastCounter.HasValue)
                 {
                     long d = counter.Value - _lastCounter.Value;
-                    if (d > 0 && d <= MaxShotJump) shots = (int)d;
+                    if (d > 0 && d <= MaxShotJump) { shots = (int)d; recovered = d > 1 && _lastCounterAt.HasValue && (now - _lastCounterAt.Value).TotalSeconds > 60; }
+                    else if (d > MaxShotJump && d <= MaxRecoverShots(now))
+                    {
+                        // 24/11/2026: mất kết nối / dịch vụ tắt lâu, máy vẫn chạy – bước nhảy phù hợp với thời gian gián đoạn và chu kỳ thì BÙ
+                        // (trước đây > 500 shot bị bỏ hẳn, vd. 3 giờ × 20 s = 540 shot mất khỏi sản lượng và số shot khuôn)
+                        shots = (int)d; recovered = true;
+                    }
                     else if (d < 0 && counter.Value > 0 && counter.Value <= 5) shots = (int)counter.Value;   // máy vừa đặt lại bộ đếm
                     else if (d != 0) Log.Warn(Info.Code + ": bộ đếm shot đổi từ " + _lastCounter + " thành " + counter + " – lấy làm mốc mới", Info.MachineId);
+                    if (recovered)
+                        Log.Warn(Info.Code + ": bù " + d + " shot máy chạy trong lúc gián đoạn từ " + _lastCounterAt.Value.ToString("dd/MM HH:mm:ss") + " (bộ đếm " + _lastCounter + " → " + counter + ")", Info.MachineId);
                 }
-                _lastCounter = counter;
+                _lastCounter = counter; _lastCounterAt = now;
 
                 if (shots > 0)
                 {
-                    double? cycle = r.CycleTimeSec;
-                    if (!cycle.HasValue && shots == 1 && _lastShot.HasValue)
+                    double? cycle = recovered ? null : r.CycleTimeSec;           // dòng bù nhiều shot: không gán chu kỳ của shot cuối cho cả dòng
+                    if (!cycle.HasValue && !recovered && shots == 1 && _lastShot.HasValue)
                     {
                         double s = (now - _lastShot.Value).TotalSeconds;
                         if (s > 0 && s < 3600) cycle = Math.Round(s, 2);
@@ -244,12 +281,6 @@ namespace InjectionCollector
                 }
             }
 
-            // ---- chu kỳ chuẩn của khuôn hiện tại (làm mới mỗi phút)
-            if ((now - _stdLoaded).TotalSeconds > 60)
-            {
-                try { _stdCycle = _db.LoadStdCycle(Info.MachineId); } catch { }
-                _stdLoaded = now;
-            }
             double window = _stdCycle.HasValue ? Math.Max(2 * _stdCycle.Value, 30) : 120;
 
             // ---- trạng thái
@@ -260,7 +291,15 @@ namespace InjectionCollector
             else st = MachineStatus.Idle;
 
             _lastError = null;
-            bool changed = SetStatus(st, r.Alarm == true ? r.AlarmText : null, null);
+            // 24/11/2026: hết shot (máy vẫn Auto, không lỗi) → Dừng tính từ lúc shot đáng lẽ đã ra (shot cuối + 1 chu kỳ),
+            // không phải lúc phát hiện (trễ thêm cả cửa sổ chạy ≥ 30 s mỗi lần dừng → thời gian chạy bị cộng thừa, A cao / P thấp)
+            DateTime? at = null;
+            if (st == MachineStatus.Idle && r.AutoMode != false && _statusKnown && _status == MachineStatus.Running && _lastShot.HasValue)
+            {
+                var t = _lastShot.Value.AddSeconds(_stdCycle ?? _lastCycle ?? 0);
+                at = t < _since ? _since : t > now ? now : t;
+            }
+            bool changed = SetStatus(st, r.Alarm == true ? r.AlarmText : null, null, at);
 
             if (!changed && (wroteShot || (now - _lastLive).TotalSeconds >= LiveWriteEverySec))
                 WriteLive();
@@ -286,6 +325,17 @@ namespace InjectionCollector
                     if (vals.Count > 0) _db.EnqueueSample(Info.MachineId, now, JsonOut.Object(vals));
                 }
             }
+        }
+
+        /// <summary>Số shot tối đa có thể bù sau gián đoạn: thời gian từ lần đọc bộ đếm cuối ÷ chu kỳ ngắn nhất hợp lý
+        /// (0,8 × chu kỳ chuẩn, không dưới 5 s; chưa khai khuôn: 8 s), tối đa 20 000. Không biết lúc đọc cuối → 0 (không bù).</summary>
+        long MaxRecoverShots(DateTime now)
+        {
+            if (!_lastCounterAt.HasValue) return 0;
+            double sec = (now - _lastCounterAt.Value).TotalSeconds;
+            if (sec <= 0) return 0;
+            double minCycle = _stdCycle.HasValue ? Math.Max(5, 0.8 * _stdCycle.Value) : 8;
+            return Math.Min(20000, (long)(sec / minCycle));
         }
 
         static bool IsSet(Reading r, string name) { return r.Setpoints != null && r.Setpoints.Contains(name); }
@@ -347,12 +397,12 @@ namespace InjectionCollector
         }
 
         /// <returns>true nếu trạng thái thay đổi (đã ghi live).</returns>
-        bool SetStatus(MachineStatus st, string alarmText, string error)
+        bool SetStatus(MachineStatus st, string alarmText, string error, DateTime? at = null)
         {
             bool changed = !_statusKnown || st != _status;
             if (changed)
             {
-                _status = st; _since = DateTime.Now; _statusKnown = true;
+                _status = st; _since = at ?? DateTime.Now; _statusKnown = true;
                 _db.EnqueueStatus(Info.MachineId, _since, st, alarmText);
             }
             _alarmText = alarmText;

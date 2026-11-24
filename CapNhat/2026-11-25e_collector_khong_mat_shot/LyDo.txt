@@ -1,0 +1,12 @@
+﻿2026-11-25 (e) – Collector không mất shot (sửa theo rà soát code 24/11, BAO_CAO_RA_SOAT_CODE_2026-11-24.md mục 2A)
+Lý do: anh Sơn 24/11: sửa tiếp phần Collector. Rà soát thấy Collector có thể mất shot / trạng thái thật và tính thời gian chạy dư.
+- Collector\InjectionCollector.exe (dịch vụ InjectionCollector khởi động lại vài giây; không đổi CSDL):
+  1. SQL quá thời gian chờ / deadlock / lỗi mạng = lỗi TẠM: giữ lô và ghi lại (trước đây bỏ luôn dòng shot / trạng thái, vd. lúc xóa dữ liệu cũ 2 giờ sáng, sao lưu).
+  2. Mất kết nối / dịch vụ tắt mà máy vẫn chạy: BÙ shot khi bước nhảy bộ đếm hợp lý với thời gian gián đoạn (≤ thời gian ÷ 0,8 chu kỳ chuẩn, tối đa 20 000; trước đây > 500 shot bị bỏ hẳn). Dòng bù không có chu kỳ; nhật ký ghi "bù N shot".
+  3. Hết shot → trạng thái Dừng tính từ shot cuối + 1 chu kỳ chuẩn (trước đây từ lúc phát hiện, trễ ≥ 30 giây mỗi lần dừng → A cao, P thấp).
+  4. Dừng dịch vụ (cập nhật, tắt máy chủ): mỗi máy ghi "Mất kết nối" ngay.
+  5. Sửa cấu hình máy: bộ đọc mới nhận bộ đếm trong bộ nhớ của bộ đọc cũ (không đếm trùng shot), chờ luồng cũ dừng hẳn (không 2 luồng đọc 1 máy).
+  6. FOCAS: lỗi bận / reset (EW_BUSY, EW_RESET) không còn tách dải đọc vĩnh viễn; chỉ thôi đọc nội dung cảnh báo khi máy thật sự không hỗ trợ.
+  7. Bộ đếm Modbus 16 bit quay vòng 65535 → 0 không mất shot; JSON lồng sâu không làm tràn ngăn xếp.
+Đã thử (máy giả lập Modbus + Collector bản mới trên bản sao DB MES_THU, 6 máy thật tắt trong bản sao): chạy bình thường; dừng → giờ Dừng = shot cuối + 5 s; mất kết nối 75 s bù 12 shot; dừng dịch vụ ghi Mất kết nối; chạy lại sau 2 giờ bù 800 shot; bước nhảy vô lý 5 000 shot sau vài giây bị bỏ; khóa bảng Shot 45 giây (SQL quá thời gian chờ) → 41/41 shot liên tục, không trùng, không bỏ; đổi cấu hình giữa chừng → không trùng shot, không trạng thái thừa; 16 bit qua 65535 liên tục. Chưa thử: FOCAS báo bận trên máy thật.
+Sau khi cài: chạy KiemTra.sql – mọi máy đang chạy có shot trong 5 phút gần nhất.

@@ -21,6 +21,7 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
+- **24/11/2026 – gói `2026-11-25e_collector_khong_mat_shot` (Collector: không bỏ shot khi SQL bận, bù shot sau mất kết nối, giờ Dừng đúng, Mất kết nối khi dừng dịch vụ, đổi cấu hình không đếm trùng; chỉ InjectionCollector.exe) đã thử bằng máy giả lập Modbus trên MES_THU.**
 - **24/11/2026 – gói `2026-11-25d_loi_duc_phan_tich` (nhập lỗi đúc theo khuôn + Phân tích sản xuất: Pareto lỗi / dừng máy, theo khuôn, thời gian thay khuôn; SQL 33 + MesWeb.exe + web) đã thử trên MES_THU, CHƯA CÀI server. Sau khi cài: bật "Sản phẩm lỗi" ở Phân quyền. Gói kèm sửa 25 lỗi rà soát code; đề xuất còn lại (Collector mất shot khi SQL chậm, bù shot sau mất kết nối, RCSI, xóa dữ liệu cũ…) ở `BAO_CAO_RA_SOAT_CODE_2026-11-24.md` mục 2 – chờ anh Sơn quyết.**
 - **24/11/2026 – gói `2026-11-25c_mau_check_sheet_form_excel` (form Excel chung cho mẫu check sheet + xem trước Tờ giấy / Điện thoại khi soạn; chỉ web, không đổi DB) đã thử trên MES_THU + Excel thật, CHƯA CÀI server.**
 - **23/11/2026 – gói `2026-11-23b_check_sheet_dien_tu` (check sheet điện tử; Spec Kit `specs-electronic-checksheet`) đã build, thử trên MES_THU và ĐÃ CÀI server 23/11 18:42 (THÀNH CÔNG), kèm 13 mẫu có sẵn (nạp TẮT – Quản trị → Mẫu check sheet: chỉnh line / máy rồi Bật); chưa thử camera / push thật trên điện thoại.**

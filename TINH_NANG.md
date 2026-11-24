@@ -124,6 +124,7 @@ Mọi ô tìm kiếm tìm theo **toàn bộ thông tin** của mục:
 - **Bù áp suất theo đường kính trục vít** (`ScrewDiameter`; máy D32 nhân 1,2656).
 - Làm tròn áp suất và % về số nguyên.
 - Đọc gộp: 11 lần đọc cho 88 tag mỗi chu kỳ. Thay đổi cài đặt chỉ ghi khi đọc được 2 lần liên tiếp (lọc nhiễu).
+- **Không mất dữ liệu** (24/11/2026): SQL bận / quá thời gian chờ / deadlock thì giữ hàng đợi và ghi lại; mất kết nối hoặc dịch vụ tắt mà máy vẫn chạy thì **bù shot** khi bước nhảy bộ đếm hợp lý với thời gian gián đoạn (≤ thời gian ÷ max(5 s, 0,8 × chu kỳ chuẩn), tối đa 20 000; dòng bù không có chu kỳ, nhật ký *bù N shot*), bước nhảy vô lý thì lấy làm mốc mới. Hết shot → **Dừng tính từ shot cuối + 1 chu kỳ chuẩn**. Dừng dịch vụ → mọi máy ghi Mất kết nối. Sửa cấu hình máy: bộ đọc mới nhận bộ đếm của bộ đọc cũ, không đếm trùng. Bộ đếm Modbus 16 bit quay vòng không mất shot.
 - `src\FanucMatcher`: app đối chiếu / dò địa chỉ PMC mới (chỉ đọc).
 
 ## 8. Kế hoạch / để sau

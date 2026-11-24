@@ -85,6 +85,7 @@ namespace InjectionCollector.Drivers
         readonly int _port, _timeout, _cycleIn, _autoIn, _alarmIn;
         readonly byte _unit;
         readonly bool _useCounter, _counterHolding, _counter32, _lowFirst, _coils, _alarmLow;
+        long? _raw16; long _wrap16;                 // bộ đếm 16 bit: giá trị thô lần trước + phần đã quay vòng
         readonly ushort _counterReg;
         ModbusTcpClient _c;
         bool? _lastCycleBit;
@@ -156,6 +157,12 @@ namespace InjectionCollector.Drivers
                     long n = !_counter32 ? regs[0]
                            : _lowFirst ? ((long)regs[1] << 16) | regs[0]
                                        : ((long)regs[0] << 16) | regs[1];
+                    if (!_counter32)
+                    {
+                        // 24/11/2026: bộ đếm 16 bit quay vòng 65535 → 0: cộng dồn để không mất shot (giảm mạnh = quay vòng, giảm ít = đặt lại)
+                        if (_raw16.HasValue && n < _raw16.Value && _raw16.Value - n > 32768) _wrap16 += 65536;
+                        _raw16 = n; n += _wrap16;
+                    }
                     r.ShotCounter = n;
                 }
             }
