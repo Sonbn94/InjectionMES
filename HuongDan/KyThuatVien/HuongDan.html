@@ -590,7 +590,20 @@
         <li>Khai báo: <b>tên</b>, <b>mã tài liệu</b>, <b>đối tượng</b> (Máy / Khuôn / Line / Khác; Máy có thể chọn máy áp dụng), <b>vai trò điền</b> và <b>vai trò xác nhận</b>, thông báo khi bất thường / quá hạn.</li>
         <li><b>Cột</b>: tên (Ngày, Ca đêm, 9h…), <b>giờ hạn</b>, “sang ngày sau” cho khung giờ sau nửa đêm, thời gian cho phép trễ, thời gian được điền trước hạn.</li>
         <li><b>Hạng mục</b>: nhóm, nội dung, tiêu chuẩn, phương pháp; kiểu kết quả <b>Ký hiệu</b> (O/Δ/X/I hoặc OK/NG, tích “Bất thường” cho ký hiệu tính là hỏng), <b>Số đo</b> (giới hạn từ – đến, đơn vị) hoặc <b>Văn bản</b>; <b>Ảnh</b>: không / luôn cần / khi bất thường; <b>Ghi chú</b> bắt buộc khi bất thường. <b>Kiểu điền</b> (mẫu gắn máy): theo cột giờ / ca, hoặc <b>bắt buộc sau thay khuôn</b>. <span class="btnlike">Dán nhiều dòng</span> thêm nhanh nhiều hạng mục từ Excel.</li>
+        <li>Khung <b>Xem trước</b> bên phải cập nhật ngay khi gõ: tab <span class="btnlike">Tờ giấy</span> (bảng hạng mục × ngày × cột như bản in A4, có chỗ ký) và tab <span class="btnlike">Điện thoại</span> (màn tổ trưởng sẽ điền). Trên điện thoại / máy tính bảng bấm <span class="btnlike">Soạn</span> / <span class="btnlike">Xem trước</span> để chuyển.</li>
         <li><span class="btnlike">Lưu (phiên bản mới)</span>: phiếu đã điền giữ nguyên nội dung cũ, từ lúc lưu trở đi dùng bản mới. Mẫu đã có phiếu thì không xóa, chỉ <b>Tắt</b>; không đổi được loại đối tượng.</li>
+      </ol>
+    </div>
+  </div>
+  <h3>Tạo mẫu bằng form Excel chung</h3>
+  <div class="step two">
+    <figure class="shot"><img src="anh/28b_mau_xem_truoc.jpg" alt="Xem trước mẫu check sheet"></figure>
+    <div class="txt">
+      <ol>
+        <li>Quản trị → <b>Mẫu check sheet</b> → <span class="btnlike">Tải form Excel</span>: file <i>Form_CheckSheet.xlsx</i> dùng chung cho mọi check sheet, gồm 3 sheet cần điền – <b>Thông tin</b> (tên, mã tài liệu, đối tượng, máy / line áp dụng, kiểu điền, vai trò, thông báo), <b>Cột</b> (tên cột, giờ hạn HH:mm, sang ngày sau, cho trễ, mở trước), <b>Hạng mục</b> (nhóm, nội dung, tiêu chuẩn, phương pháp, kiểu kết quả, ký hiệu, từ – đến, đơn vị, ảnh, ghi chú, bắt buộc) – và sheet <b>Hướng dẫn</b>. Các ô kiểu / có–không có danh sách chọn sẵn.</li>
+        <li>Ký hiệu ghi dạng <i>Mã=Tên</i>, cách nhau dấu <b>;</b>, thêm <b>!</b> ở cuối ký hiệu tính là bất thường. Ví dụ <i>O=OK; Δ=Chú ý; X=Hỏng!; I=Máy dừng</i>. Để trống = <i>O=OK; X=NG!</i>.</li>
+        <li>Điền xong bấm <span class="btnlike">Tạo từ Excel</span> → chọn file: MES đổ nội dung vào màn soạn + xem trước, báo rõ dòng nào sai (máy không có, giờ sai dạng, ký hiệu trùng…). Xem lại, sửa nếu cần rồi bấm <span class="btnlike">Lưu (phiên bản mới)</span> – chưa bấm Lưu thì chưa có gì được lưu.</li>
+        <li>Sửa mẫu đang có bằng Excel: nút <span class="btnlike">Excel</span> trên dòng mẫu (hoặc <span class="btnlike">Tải Excel</span> trong màn soạn) tải mẫu ra đúng form trên → sửa → mở mẫu → <span class="btnlike">Nạp từ Excel</span> → Lưu. <b>Giữ nguyên cột Mã</b> ở sheet Cột / Hạng mục để báo cáo nối liền giữa các phiên bản; dòng thêm mới để trống Mã.</li>
       </ol>
     </div>
   </div>

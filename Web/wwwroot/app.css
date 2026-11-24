@@ -502,6 +502,43 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 .csf { display: inline-flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--dim, #6b7280); }
 .csf input[type=checkbox] { width: 22px; height: 22px; }
 
+/* ===== Mẫu check sheet: soạn + xem trước + form Excel (24/11/2026) ===== */
+.dialog.csdlg { width: 96vw; max-width: 1500px; height: 94vh; }
+.csdlg > h3 { margin-bottom: 0; }
+.csdlg > .err { white-space: pre-line; max-height: 22vh; overflow: auto; flex: none; }
+.csdlg > .err:empty { display: none; }
+.csxbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px 16px 0; }
+.csxmodes, .csxtabs { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.csxmodes { margin-left: auto; display: none; }
+.csedwrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px; overflow: hidden !important; }
+.csedwrap > .cseditor { overflow: auto; min-height: 0; padding-right: 4px; }
+.csprev { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; border-left: 1px solid var(--line); padding-left: 12px; }
+.csxpv { flex: 1; min-height: 0; overflow: auto; background: #f3f4f6; border-radius: 6px; padding: 10px; }
+.csxsheet { background: #fff; border: 1px solid var(--line); padding: 10px; display: flex; flex-direction: column; gap: 6px; width: max-content; min-width: 100%; box-sizing: border-box; }
+.csxshead { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.csxshead b { font-size: 15px; }
+.csxpaper .csxstd { font-size: 11px; color: var(--dim, #6b7280); white-space: normal; min-width: 70px; max-width: 140px; text-align: left; }
+.csxpaper .cscell { min-width: 22px; height: 20px; }
+.csxpaper .csxsig td { background: #fafafa; }
+.csxleg { font-size: 11px; color: #374151; }
+.csxsign { display: flex; justify-content: space-around; margin-top: 18px; font-size: 12px; }
+.csxsign span { border-top: 1px solid #000; padding: 2px 24px; }
+.csxphone { width: 360px; max-width: 100%; margin: 0 auto; background: var(--bg, #f3f4f6); border: 8px solid #111827; border-radius: 22px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.csxphead { display: flex; flex-direction: column; }
+.csxphead small { color: var(--dim, #6b7280); }
+.csxphone .cssym, .csxphone input, .csxphone .btn { pointer-events: none; }
+.csxpfoot { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 1100px) {
+  .csxmodes { display: inline-flex; }
+  .csedwrap { display: block; overflow: auto !important; }
+  .csedwrap.mode-pv { display: flex; flex-direction: column; overflow: hidden !important; }
+  .csedwrap.mode-pv > .csprev { flex: 1; }
+  .csedwrap > .cseditor { overflow: visible; padding-right: 0; }
+  .csedwrap.mode-ed > .csprev, .csedwrap.mode-pv > .cseditor { display: none; }
+  .csprev { border-left: 0; padding-left: 0; }
+}
+@media (max-width: 760px) { .dialog.csdlg { width: 100vw; height: 100vh; } .csxbar { padding: 8px 10px 0; } .csxbar .btn { flex: 1 1 auto; } .csxphone { border: 0; border-radius: 0; padding: 0; } .csxpv { padding: 6px; } .csxmodes { margin-left: 0; width: 100%; } .csxmodes .btn { flex: 1; } }
+
 /* ===== Check sheet: báo cáo, in A4 (23/11/2026) ===== */
 .csrep h4 { margin: 14px 0 6px; }
 .cspar { display: flex; flex-direction: column; gap: 4px; }

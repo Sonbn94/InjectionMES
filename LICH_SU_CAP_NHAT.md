@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-25 (c) – Mẫu check sheet: form Excel chung + xem trước khi soạn (gói `2026-11-25c_mau_check_sheet_form_excel`)
+**Lý do**: anh Sơn 24/11: một form chung cho toàn bộ check sheet; tạo mới bằng cách tải form về, điền rồi upload lên; hoặc khởi tạo ngay trên MES và xem trước cùng lúc.
+**Nội dung**: chỉ `Web\wwwroot\app.js`, `app.css`, `huongdan.html` (không đổi CSDL / MesWeb.exe). Quản trị → Mẫu check sheet: *Tải form Excel* (`Form_CheckSheet.xlsx` – sheet Thông tin / Cột / Hạng mục / Hướng dẫn, ô chọn sẵn), *Tạo từ Excel*, nút *Excel* trên từng mẫu. Màn soạn: *Tải Excel*, *Nạp từ Excel* (đổ vào màn soạn, báo dòng sai, chỉ lưu khi bấm Lưu = phiên bản mới), khung **Xem trước** Tờ giấy / Điện thoại cập nhật khi gõ; màn ≤ 1100 px chuyển Soạn / Xem trước. Bộ ghi xlsx thêm nhiều sheet + ô chọn; bộ đọc đọc mọi sheet. Hướng dẫn mục 11 + PDF cập nhật.
+**Cách cập nhật**: `CAP_NHAT.bat` (Run as administrator) → Ctrl+F5 trên web.
+**Đã kiểm tra** (MES_THU, web thử 8099): xuất → đọc lại cả 14 mẫu khớp 100%; file mở bằng Excel thật, sửa + lưu bằng Excel rồi nạp lại đúng (giờ Excel đổi thành số vẫn đọc đúng); tạo mẫu từ file + lưu qua máy chủ; báo lỗi máy không có / kiểu sai / ký hiệu dài; nạp đè mẫu đã có phiếu giữ nguyên Đối tượng + báo; KiemTraGiaoDien toàn bộ trang ở 1366×650 và 375×812 không lỗi, màn soạn ở đủ 5 cỡ không lỗi.
+**Quay lại**: chép `app.js`, `app.css`, `huongdan.html` từ `Backup\` của lần cài này vào `Web\wwwroot`.
+
 ## 2026-11-25 (b) – Giám sát truyền thông máy đúc và máy chủ (gói `2026-11-25b_giam_sat_truyen_thong`)
 **Lý do**: anh Sơn 23/11 tối: thêm giám sát truyền thông máy đúc + server, thống kê độ trễ, mất kết nối, tốc độ phản hồi (Spec Kit: `specs\005-giam-sat-truyen-thong`).
 - `Database\32_GiamSatTruyenThong.sql`: bảng CommStat (theo máy, theo phút) và SysStat (máy chủ, theo phút) + 3 view cho Grafana.
