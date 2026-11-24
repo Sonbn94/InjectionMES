@@ -1,4 +1,4 @@
-# LỊCH SỬ CẬP NHẬT – InjectionMES
+﻿# LỊCH SỬ CẬP NHẬT – InjectionMES
 
 Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, nội dung thay đổi/thêm, cách cập nhật, đã kiểm tra gì, cách quay lại.
 
@@ -1050,3 +1050,23 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-21c_menu_dien_thoai_bo_ghi_chu** lúc 2026-11-21 13:13:25 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-21c_menu_dien_thoai_bo_ghi_chu_20261121_131318`
 
 > **Đã cài gói 2026-11-21d_bao_cao_shot_khach_hang** lúc 2026-11-21 15:02:33 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-21d_bao_cao_shot_khach_hang_20261121_150226`
+
+> **Đã cài gói 2026-11-23a_dau_ngay_gio_anh** lúc 2026-11-23 17:12:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-23a_dau_ngay_gio_anh_20261123_171249`
+
+> **Đã cài gói 2026-11-23b_check_sheet_dien_tu** lúc 2026-11-23 18:42:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-23b_check_sheet_dien_tu_20261123_184241`
+
+> **Đã cài gói 2026-11-24a_check_sheet_bao_cao** lúc 2026-11-23 19:19:14 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-24a_check_sheet_bao_cao_20261123_191907`
+
+> **Đã cài gói 2026-11-24b_check_sheet_so_do_xuat_bao_cao** lúc 2026-11-23 19:22:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-24b_check_sheet_so_do_xuat_bao_cao_20261123_192216`
+
+> **Đã cài gói 2026-11-25a_check_sheet_viec_mo_rong** lúc 2026-11-23 20:14:27 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-25a_check_sheet_viec_mo_rong_20261123_201420`
+
+> **Đã cài gói 2026-11-25b_giam_sat_truyen_thong** lúc 2026-11-23 21:50:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-25b_giam_sat_truyen_thong_20261123_215011`
+
+> **Đã cài gói 2026-11-25d_loi_duc_phan_tich** lúc 2026-11-24 14:07:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-25d_loi_duc_phan_tich_20261124_140659`
+
+> **Đã cài gói 2026-11-25c_mau_check_sheet_form_excel** lúc 2026-11-24 14:07:14 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-25c_mau_check_sheet_form_excel_20261124_140707`
+
+> **Đã cài gói 2026-11-25e_collector_khong_mat_shot** lúc 2026-11-24 14:27:28 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-25e_collector_khong_mat_shot_20261124_142721`
+
+> **Dọn dẹp 24/11/2026:** 19 gói đã cài (19o → 25e) chuyển vào `LuuTru\GoiCapNhat_2026-11\` (chỉ giữ LyDo.txt, DA_CAI.txt, KiemTra.sql, Database\*.sql); bỏ file chương trình trong gói (~40 MB) và các bản sao lưu `Backup\` trước 23/11.

@@ -1,3 +1,3 @@
 ﻿Thư mục gói cập nhật MỚI (chờ cài). CAP_NHAT.bat cài mọi thư mục con chưa có DA_CAI.txt.
 Mỗi gói: <yyyy-mm-dd><chữ>_<tên>\ gồm LyDo.txt, tùy chọn Database\*.sql, Web\…, Collector\…, Grafana\…, KiemTra.sql.
-Thư mục trống (chỉ có file này) = mọi gói đã cài. Gói đã cài trước 20/11/2026: LuuTru\GoiCapNhat_2026-11\ (chỉ còn LyDo + SQL làm hồ sơ).
+Thư mục trống (chỉ có file này) = mọi gói đã cài. Gói đã cài đến 24/11/2026 (gói 25e): LuuTru\GoiCapNhat_2026-11\ (chỉ còn LyDo + SQL làm hồ sơ).
