@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
@@ -217,6 +217,7 @@ namespace MesWeb
         /// <summary>Máy chủ: mẫu mới nhất + chuỗi CPU / RAM / ổ đĩa / SQL / web / tuổi dữ liệu collector.</summary>
         static object System_(Ctx c)
         {
+            if (c.Session.Role < Role.Engineer) throw new ApiException(403, "Tab Máy chủ chỉ dành cho Kỹ sư trở lên.");   // trang comm mở cho Tổ trưởng, API này thì không
             Need(); DateTime to; var from = Win(c, 6, out to); int b = BucketMin((to - from).TotalHours);
             var last = Sql.Query("SELECT TOP (1) * FROM dbo.SysStat ORDER BY At DESC");
             var t = Sql.Query("SELECT DATEADD(minute, (DATEDIFF(minute, 0, At) / @b) * @b, 0) AS T, AVG(CAST(CpuPct AS float)) AS Cpu, MAX(MemPct) AS Mem, MIN(DiskCFreeGB) AS DiskC, MIN(DiskEFreeGB) AS DiskE, " +

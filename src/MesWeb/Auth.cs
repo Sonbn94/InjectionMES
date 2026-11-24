@@ -58,9 +58,9 @@ namespace MesWeb
 
         public static void Remove(string token) { Session s; if (token != null) All.TryRemove(token, out s); }
 
-        public static void RemoveUser(int userId)
+        public static void RemoveUser(int userId, string keepToken = null)
         {
-            foreach (var s in All.Values.Where(x => x.UserId == userId).ToList()) Remove(s.Token);
+            foreach (var s in All.Values.Where(x => x.UserId == userId && x.Token != keepToken).ToList()) Remove(s.Token);
         }
     }
 
@@ -148,32 +148,32 @@ namespace MesWeb
         static object Cut(string s, int n) { return s == null ? (object)DBNull.Value : (s.Length > n ? s.Substring(0, n) : s); }
     }
 
-    /// <summary>Chống dò mật khẩu: sai 5 lần liên tiếp (theo tên đăng nhập + địa chỉ máy) thì khóa 5 phút.</summary>
+    /// <summary>Chống dò mật khẩu: quá 5 lần thử (theo tên đăng nhập + địa chỉ máy) trong 15 phút thì khóa 5 phút.
+    /// 24/11/2026: tính lần thử TRƯỚC khi kiểm mật khẩu (gửi song song nhiều yêu cầu cũng không vượt 5 lần), lần thử cũ quá 15 phút bỏ,
+    /// dọn bớt mục cũ khi bảng lớn.</summary>
     internal static class LoginThrottle
     {
-        class Entry { public int Fails; public DateTime Until; }
+        class Entry { public int Tries; public DateTime Until, First; }
         static readonly ConcurrentDictionary<string, Entry> Map = new ConcurrentDictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
 
-        public static int LockedSeconds(string key)
+        /// <summary>Gọi trước khi kiểm mật khẩu. Trả số giây còn bị khóa (0 = được thử).</summary>
+        public static int Begin(string key)
         {
-            Entry e;
-            if (Map.TryGetValue(key, out e) && e.Until > DateTime.Now) return (int)(e.Until - DateTime.Now).TotalSeconds + 1;
-            return 0;
-        }
-
-        public static void Fail(string key)
-        {
-            var e = Map.GetOrAdd(key, k => new Entry());
+            var now = DateTime.Now;
+            if (Map.Count > 2000)
+                foreach (var kv in Map) if (kv.Value.Until < now && (now - kv.Value.First).TotalMinutes > 15) { Entry x; Map.TryRemove(kv.Key, out x); }
+            var e = Map.GetOrAdd(key, k => new Entry { First = now });
             lock (e)
             {
-                e.Fails++;
-                if (e.Fails >= 5) { e.Until = DateTime.Now.AddMinutes(5); e.Fails = 0; }
+                if (e.Until > now) return (int)(e.Until - now).TotalSeconds + 1;
+                if ((now - e.First).TotalMinutes > 15) { e.Tries = 0; e.First = now; }
+                if (++e.Tries > 5) { e.Until = now.AddMinutes(5); e.Tries = 0; e.First = now; return 300; }
+                return 0;
             }
         }
 
         public static void Success(string key) { Entry e; Map.TryRemove(key, out e); }
     }
-
     /// <summary>Băm mật khẩu PBKDF2 (muối ngẫu nhiên 16 byte, 100.000 vòng, kết quả 32 byte) – cùng định dạng bảng AppUser.</summary>
     internal static class Passwords
     {

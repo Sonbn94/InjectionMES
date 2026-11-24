@@ -55,7 +55,12 @@ namespace MesWeb
             w.Map("POST", "/api/downtime/reason", Role.Supervisor, SetReason);
             w.Map("POST", "/api/moldchanges", Role.Supervisor, AddMoldChange);
             w.Map("DELETE", "/api/moldchanges/{id}", Role.Supervisor, DeleteMoldChange);
-            w.Map("DELETE", "/api/rejects/{id}", Role.Supervisor, c => DeleteById(c, "Reject", "Xóa dòng lỗi"));
+            w.Map("DELETE", "/api/rejects/{id}", Role.Supervisor, c => {
+                long rid; var day = long.TryParse(c.Route["id"], out rid) ? Sql.Scalar("SELECT ShiftDate FROM dbo.Reject WHERE Id = @id", "@id", rid) : null;
+                var r = DeleteById(c, "Reject", "Xóa dòng lỗi");
+                if (day is DateTime) AnalysisApi.RecalcOee((DateTime)day, (DateTime)day);       // Q của ca cũ cũng đúng lại (24/11/2026)
+                return r;
+            });
 
             // ---- danh mục (Kỹ thuật trở lên)
             w.Map("GET", "/api/catalog/{table}", Role.Engineer, CatalogGet);
@@ -105,19 +110,20 @@ namespace MesWeb
             return null;
         }
 
+        static readonly byte[] DummySalt = new byte[32];
         static object Login(Ctx c)
         {
             string user = c.Need("userName"), pass = c.S("password", "");
             string key = user + "|" + c.Client;
-            int locked = LoginThrottle.LockedSeconds(key);
+            int locked = LoginThrottle.Begin(key);
             if (locked > 0) throw new ApiException(429, "Đăng nhập sai quá nhiều lần. Thử lại sau " + locked + " giây.");
 
             var t = Sql.Query("SELECT UserId, UserName, FullName, Role, PasswordHash, Salt, Iterations, Active, MustChangePassword FROM dbo.AppUser WHERE UserName = @u", "@u", user);
+            if (t.Rows.Count != 1) Passwords.Verify(pass, DummySalt, Passwords.DefaultIterations, DummySalt);   // cùng thời gian dù tên không có (không lộ tên đăng nhập)
             bool ok = t.Rows.Count == 1 && Convert.ToBoolean(t.Rows[0]["Active"])
                       && Passwords.Verify(pass, (byte[])t.Rows[0]["Salt"], Convert.ToInt32(t.Rows[0]["Iterations"]), (byte[])t.Rows[0]["PasswordHash"]);
             if (!ok)
             {
-                LoginThrottle.Fail(key);
                 Sql.Audit(user, c.Client, "Đăng nhập thất bại");
                 throw new ApiException(401, "Sai tên đăng nhập hoặc mật khẩu, hoặc tài khoản đã bị khóa.");
             }
@@ -157,6 +163,7 @@ namespace MesWeb
             if (err != null) throw new ApiException(400, err);
             Passwords.Set(c.Session.UserId, pw, false);
             c.Session.MustChange = false;
+            Sessions.RemoveUser(c.Session.UserId, c.Session.Token);                // phiên đang mở ở thiết bị khác cũng phải đăng nhập lại
             RememberTokens.RemoveUser(c.Session.UserId, WebServer.RememberOf(c));   // thiết bị khác đã ghi nhớ phải đăng nhập lại bằng mật khẩu mới
             c.Audit("Đổi mật khẩu");
             return null;
@@ -186,6 +193,7 @@ namespace MesWeb
             to = c.QDate("to", DateTime.Now);
             from = c.QDate("from", to.AddHours(-defaultHours));
             if (to <= from) throw new ApiException(400, "Thời điểm 'Đến' phải sau 'Từ'.");
+            if ((to - from).TotalDays > 366) throw new ApiException(400, "Chọn tối đa 1 năm.");   // chặn truy vấn cả bảng (24/11/2026)
         }
 
         static object Oee(Ctx c)
@@ -235,7 +243,7 @@ namespace MesWeb
                 if (n == CycleName)
                 {
                     var pts = new List<object>();
-                    foreach (DataRow r in Sql.Query("SELECT Ts, CycleTimeSec FROM dbo.Shot WHERE MachineId = @m AND Ts >= @f AND Ts < @t AND CycleTimeSec IS NOT NULL ORDER BY Ts",
+                    foreach (DataRow r in Sql.Query("SELECT TOP (" + MaxPoints + ") Ts, CycleTimeSec FROM dbo.Shot WHERE MachineId = @m AND Ts >= @f AND Ts < @t AND CycleTimeSec IS NOT NULL ORDER BY Ts",
                                                     "@m", m, "@f", from, "@t", to).Rows)
                         pts.Add(new object[] { Ms((DateTime)r[0]), Convert.ToDouble(r[1]) });
                     result.Add(Json.Obj("name", n, "kind", "Process", "step", false, "points", pts));
@@ -337,7 +345,7 @@ namespace MesWeb
                 "SELECT TOP (5000) Id, MachineCode AS Machine, StartTime, EndTime, CAST(DATEDIFF(second, StartTime, EndTime) / 60.0 AS decimal(9,1)) AS Minutes, " +
                 "Status, AlarmText, ReasonName, Note FROM dbo.vw_StatusInterval WHERE Status IN (2, 3) AND StartTime >= @f " +
                 "AND (@m IS NULL OR MachineId = @m) AND DATEDIFF(second, StartTime, EndTime) >= @sec AND (@only = 0 OR ReasonCode IS NULL) ORDER BY StartTime DESC",
-                "@f", c.QDate("from", DateTime.Today.AddDays(-1)), "@m", (object)c.QInt("machine"),
+                "@f", DtFrom(c, DateTime.Today.AddDays(-1)), "@m", (object)c.QInt("machine"),
                 "@sec", (c.QInt("minMinutes") ?? 3) * 60, "@only", c.Q("onlyNoReason", "1") == "1" ? 1 : 0);
         }
 
@@ -371,6 +379,9 @@ namespace MesWeb
             "  SUM(CASE WHEN Status = 3 THEN Sec ELSE 0 END) AS ErrSec, SUM(CASE WHEN ReasonCode IS NULL THEN 1 ELSE 0 END) AS NoReason, " +
             "  COUNT(DISTINCT ReasonCode) AS Reasons, MIN(ReasonCode) AS ReasonCode, STRING_AGG(CAST(Id AS varchar(max)), ',') AS Ids FROM k GROUP BY MachineId, Grp) ";
 
+        /// <summary>Mốc 'from' của các truy vấn lần dừng: không xa hơn 93 ngày (truy vấn gộp lần dừng chạy hàm cửa sổ trên StatusEvent).</summary>
+        static DateTime DtFrom(Ctx c, DateTime def) { var f = c.QDate("from", def); var min = DateTime.Today.AddDays(-93); return f < min ? min : f; }
+
         static object DowntimeGroups(Ctx c)
         {
             int minM, run; DtCfg(out minM, out run);
@@ -389,7 +400,7 @@ namespace MesWeb
                 // gợi ý (người dùng vẫn phải bấm gán): dừng >= 4 giờ, lỗi < 10% thời gian → Không có kế hoạch; ngắn hơn mà có lắp/tháo khuôn → Thay khuôn
                 "LEFT JOIN dbo.StopReason sg ON sg.Code = CASE WHEN a.StopSec >= 4 * 3600 AND a.ErrSec * 10 < a.StopSec THEN 'KHONGKH' WHEN x.MoldChanges > 0 THEN 'KHUON' END " +
                 "WHERE a.EndTime >= @f AND a.StopSec >= @sec AND (@only = 0 OR a.NoReason > 0) ORDER BY a.StartTime DESC",
-                "@f", c.QDate("from", DateTime.Today.AddDays(-1)), "@m", (object)c.QInt("machine"), "@run", run,
+                "@f", DtFrom(c, DateTime.Today.AddDays(-1)), "@m", (object)c.QInt("machine"), "@run", run,
                 "@sec", Math.Max(0, min) * 60, "@only", c.Q("onlyNoReason", "1") == "1" ? 1 : 0);
             return t;
         }
@@ -406,7 +417,7 @@ namespace MesWeb
                 "SUM(CASE WHEN StopSec < @sec THEN 1 ELSE 0 END) AS ShortCount, " +
                 "CAST(ISNULL(SUM(CASE WHEN StopSec < @sec THEN StopSec END), 0) / 60.0 AS decimal(9,1)) AS ShortMinutes " +
                 "FROM a WHERE a.EndTime >= @f",
-                "@f", c.QDate("from", DateTime.Now.AddHours(-24)), "@m", (object)c.QInt("machine"), "@run", run, "@sec", minM * 60);
+                "@f", DtFrom(c, DateTime.Now.AddHours(-24)), "@m", (object)c.QInt("machine"), "@run", run, "@sec", minM * 60);
             var o = Json.Obj("minMinutes", minM, "runSec", run, "pending", 0, "pendingMinutes", 0m, "longCount", 0, "longMinutes", 0m, "shortCount", 0, "shortMinutes", 0m);
             if (t.Rows.Count == 1)
             {
@@ -449,6 +460,9 @@ namespace MesWeb
                 Sql.Exec("UPDATE dbo.StatusEvent SET ReasonCode = @r, Note = @n, UpdatedBy = @u WHERE Status IN (2, 3) AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
                          "@r", reason, "@n", note.Trim() == "" ? null : note.Trim(), "@u", c.Session.UserName,
                          "@ids", string.Join(",", list.GetRange(i, Math.Min(1000, list.Count - i))));
+            var span = Sql.Query("SELECT MIN(StartTime), MAX(StartTime) FROM dbo.StatusEvent WHERE Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))", "@ids", string.Join(",", list.Take(20000)));
+            if (span.Rows.Count == 1 && span.Rows[0][0] is DateTime)                     // lý do có kế hoạch đổi A của ca cũ → tính lại (24/11/2026)
+                AnalysisApi.RecalcOee(((DateTime)span.Rows[0][0]).AddDays(-1), (DateTime)span.Rows[0][1]);
             c.Audit("Gán lý do dừng", (c.S("groups", "") != "" ? c.S("groups", "") + " lần dừng, " : "") + ids.Count + " sự kiện → " + reason);
             return null;
         }

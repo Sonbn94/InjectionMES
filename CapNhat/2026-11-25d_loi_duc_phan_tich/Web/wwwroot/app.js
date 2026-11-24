@@ -27,8 +27,9 @@ function h(tag, attrs, kids) {
 function cleanNum(s, kind) {
   s = String(s === null || s === undefined ? '' : s);
   if (kind !== 'num') { var d = s.replace(/[^\d]/g, ''); return kind === 'count' && d ? Number(d).toLocaleString('vi-VN') : d; }
+  var neg = /^\s*-/.test(s) ? '-' : '';                                 // số âm (sai lệch kích thước, giới hạn dưới) – 24/11/2026
   s = s.replace(/,/g, '.').replace(/[^\d.]/g, ''); var p = s.indexOf('.');
-  return p < 0 ? s : s.slice(0, p + 1) + s.slice(p + 1).replace(/\./g, '');
+  return neg + (p < 0 ? s : s.slice(0, p + 1) + s.slice(p + 1).replace(/\./g, ''));
 }
 var NUMK = { count: 1, 'int': 1, num: 1 };
 function numVal(s, kind) { return kind === 'num' ? cleanNum(s, 'num') : String(s || '').replace(/[^\d]/g, ''); }
@@ -265,6 +266,7 @@ function dialog(title, fields, onOk, opts) {
   var cancel = function () { close(); if (opts.onCancel) opts.onCancel(); };
   var ok = btn(opts.okText || 'Lưu', submit, 'primary');
   function submit() {
+    if (ok.disabled) return;                                   // Enter khi đang gửi: không gửi lần 2 (24/11/2026)
     var v = {};
     fields.forEach(function (f) { var i = inputs[f.name]; v[f.name] = f.type === 'bool' ? i.checked : NUMK[f.type] ? numVal(i.value, f.type) : i.value; });
     err.textContent = ''; ok.disabled = true;
@@ -483,7 +485,7 @@ function boot() {
     clear(app).appendChild(h('div', { class: 'empty' }, [h('p', { text: e.message }), btn('Thử lại', boot, 'primary')]));
   });
 }
-onUnauthorized = function () { if (state.user) { state.user = null; stopPage(); loginForm(); toast('Phiên đăng nhập đã hết hạn.', true); } };
+onUnauthorized = function () { if (state.user) { state.user = null; stopPage(); window.onhashchange = null; loginForm(); toast('Phiên đăng nhập đã hết hạn.', true); } };
 
 function loginForm() {
   clear(app);
@@ -961,7 +963,7 @@ function pageLookup(page, params) {
   }
   function refreshCurrent() {         // tự làm mới mỗi 15 giây khi đang xem Giá trị hiện tại
     if (tab !== 'current' || !machine.value || document.hidden) return;
-    api('GET', '/api/params/list?machine=' + machine.value).then(function (rows) { current = rows; fx.loaded = false; show(); }, function () { });
+    var m0 = machine.value; api('GET', '/api/params/list?machine=' + m0).then(function (rows) { if (machine.value !== m0) return; current = rows; fx.loaded = false; show(); }, function () { });
   }
   var curTimer = setInterval(refreshCurrent, 15000);
   var TABS = [['chart', 'Biểu đồ'], ['table', 'Bảng dữ liệu'], ['stats', 'Thống kê'], ['current', 'Giá trị hiện tại (mọi thông số)']];
@@ -987,7 +989,9 @@ function pageLookup(page, params) {
   function machineChanged() {
     if (!machine.value) return;
     fx = { loaded: false };
-    api('GET', '/api/params/list?machine=' + machine.value).then(function (rows) {
+    var m0 = machine.value;                                       // đổi máy nhanh: bỏ kết quả của máy trước (24/11/2026)
+    api('GET', '/api/params/list?machine=' + m0).then(function (rows) {
+      if (machine.value !== m0) return;
       current = rows;
       all = [{ name: CYCLE, kind: 'Process', label: CYCLE, group: 'Chu kỳ', o: -1 }].concat(rows.map(function (r) {
         var pi = pInfo(r.name); return { name: r.name, kind: r.kind, label: pi.l, group: pi.g, o: pi.gi * 10000 + pi.o };
@@ -1403,8 +1407,11 @@ function pageCond(page, params) {
 // ------------------------------------------------------------ trang dạng "bộ lọc + bảng"
 function listPage(page, o) {
   var out = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }), info = h('div', { class: 'info' }), rows = [];
+  var seq = 0;
   function load() {
+    var my = ++seq;                                              // đổi bộ lọc nhanh: bỏ kết quả của lần tải cũ về sau (24/11/2026)
     api('GET', o.url()).then(function (r) {
+      if (my !== seq) return;
       rows = r; clear(out);
       var g = o.render ? o.render(rows, out) : grid(rows, o.cols, o.gridOpts);
       if (g) out.appendChild(g);
@@ -2539,7 +2546,9 @@ function pageRejects(page, params) {
   var L = state.lookups, d = h('input', { type: 'date', value: dateInput(new Date()) }), shift = sel(L.shifts), machine = sel(L.machines),
     mold = sel([{ id: '', name: '(Khuôn đang lắp lúc cuối ca)' }].concat(L.molds || [])), note = h('input', { type: 'text', placeholder: 'Ghi chú', maxlength: 200, class: 'rjnote' }),
     kind = 0, counts = {}, tiles = {}, photo = null, mounted = null, moldTouched = false;
-  var cs = curShift(L.shifts); if (cs) { shift.value = String(cs.id); d.value = dateInput(cs.date); }
+  var shiftTouched = false;                                      // máy tính bảng để sẵn trang qua giờ đổi ca: tự theo ca hiện tại khi Lưu (trừ khi đã chọn tay)
+  function autoShift() { if (shiftTouched) return; var cs = curShift(L.shifts); if (cs) { shift.value = String(cs.id); d.value = dateInput(cs.date); } }
+  autoShift(); [d, shift].forEach(function (e) { e.addEventListener("change", function () { shiftTouched = true; }); });
   var lastM = params && params.machine || lsGet('mes.rejMachine');   // #rejects?machine= (từ Hoạt động máy) ưu tiên hơn máy nhập lần trước
   if (lastM) { machine.value = lastM; if (!machine.value && machine.options.length) machine.selectedIndex = 0; }
 
@@ -2584,6 +2593,7 @@ function pageRejects(page, params) {
   mold.addEventListener('change', function () { moldTouched = true; });
 
   var save = btn('Lưu', function () {
+    autoShift();
     var items = Object.keys(counts).filter(function (k) { return counts[k] > 0; }).map(function (k) { return { type: k, qty: counts[k] }; });
     if (!items.length) { toast('Bấm vào loại lỗi hoặc nhập số lượng.', true); return; }
     save.disabled = true;
@@ -3628,7 +3638,7 @@ function pageNotify(page) {
       btn('Hủy', close),
       btn('Lưu', function () {
         var n = parseFloat(numVal(thr.value, 'num'));
-        if (!(n > 0)) { err.textContent = 'Ngưỡng phải lớn hơn 0.'; return; }
+        if (!(n > 0) && !(n === 0 && d.def.thr === 0)) { err.textContent = 'Ngưỡng phải lớn hơn 0.'; return; }
         if (!title.value.trim()) { err.textContent = 'Tiêu đề bắt buộc.'; return; }
         r.thr = n; r.title = title.value.trim(); r.body = text.value.trim(); r.urgent = urgent.checked; r.quiet = quiet.checked;
         r.repeatMin = +numVal(repM.value, 'int') || 0; r.repeatMax = +numVal(repX.value, 'int') || 0;
@@ -4125,9 +4135,11 @@ function csSyncQueue() {
           u.id = r.id; var it = b.items.filter(function (x) { return x.key === u.item; })[0]; if (it) (it.photos = it.photos || []).push(r.id); });
       });
     });
-    return p.then(function () { b.force = 'true'; return api('POST', '/api/checksheet/slot/save', b); }).then(function () { sent++; return csQDel(e.id); }).then(function () { return one(list, i + 1); }, function (err) {
-      if (/Không kết nối/.test(err.message)) throw err;                      // còn mất mạng: dừng, giữ nguyên
-      e.error = err.message; return csQPut(e).then(function () { return one(list, i + 1); });   // lỗi nghiệp vụ: ghi lỗi, để người dùng xử lý
+    // 24/11/2026: không tự lưu đè – người khác đã sửa cột này trong lúc mất mạng thì báo xung đột, người dùng bấm "Gửi đè" mới đè
+    return p.then(function () { b.force = e.forceOk ? 'true' : 'false'; return api('POST', '/api/checksheet/slot/save', b); }).then(function () { sent++; return csQDel(e.id); }).then(function () { return one(list, i + 1); }, function (err) {
+      if (/Không kết nối/.test(err.message)) return csQPut(e).then(function () { throw err; }, function () { throw err; });   // còn mất mạng: dừng; nhớ ảnh đã tải (u.id) để lần sau không tải lại
+      e.error = err.message; e.conflict = /vừa sửa/.test(err.message); e.forceOk = false;
+      return csQPut(e).then(function () { return one(list, i + 1); });   // lỗi nghiệp vụ: ghi lỗi, để người dùng xử lý
     });
   }
   return csQAll().then(function (list) { return one(list, 0); }).then(function () { csSyncing = false; return sent; }, function () { csSyncing = false; return sent; });
@@ -4317,7 +4329,9 @@ page.appendChild(bar); page.appendChild(qbar); page.appendChild(tabs); page.appe
     if (!S.tpl || !S.target) { clear(body).appendChild(h('div', { class: 'empty', text: 'Chọn đối tượng.' })); return Promise.resolve(); }
     if (S.tab === 'month') return drawMonth();
     if (S.tab === 'report') return drawReport();
+    var want = S.tpl.id + '|' + S.target + '|' + S.date;
     return api('GET', '/api/checksheet/sheet?' + qs({ template: S.tpl.id, target: S.target, date: S.date })).then(function (d) {
+      if (!S.tpl || want !== S.tpl.id + '|' + S.target + '|' + S.date) return;   // đã đổi mẫu / đối tượng / ngày: bỏ kết quả cũ (không lưu nhầm sang máy khác) – 24/11/2026
       S.data = d;
       if (!S.slot || !d.def.slots.some(function (x) { return x.key === S.slot; })) S.slot = defaultSlot(d);
       initVals(); draw();
@@ -4476,6 +4490,7 @@ page.appendChild(bar); page.appendChild(qbar); page.appendChild(tabs); page.appe
     }).catch(function (e) { if (e) fail(e); });
   }
   function saveSlot(force, lateReason) {
+    if (S.saving) return;                                       // bấm Lưu 2 lần: không gửi 2 lần (ảnh trùng, báo xung đột với chính mình) – 24/11/2026
     var d = S.data, items = d.def.items.map(function (it) { var v = S.vals[it.key]; return { key: it.key, symbol: v.symbol, num: v.num, text: v.text, note: v.note, photos: v.photos }; });
     var info = d.info[S.slot], sl = d.slots[S.slot];
     if (info.state === 'closed' && !lateReason && !(sl && sl.late)) {
@@ -4483,14 +4498,15 @@ page.appendChild(bar); page.appendChild(qbar); page.appendChild(tabs); page.appe
     }
     var b = slotBody({ items: items, since: sl ? sl.filledAt : '', force: force ? 'true' : 'false' }); if (lateReason) b.lateReason = lateReason;
     var uploads = []; d.def.items.forEach(function (it) { S.vals[it.key].local.forEach(function (u) { uploads.push({ item: it.key, data: u }); }); });
-    var p = Promise.resolve();
+    var p = Promise.resolve(); S.saving = true;
     uploads.forEach(function (u) {
       p = p.then(function () {
         return api('POST', '/api/checksheet/photo', slotBody({ item: u.item, photo: u.data })).then(function (r) {
           var v = S.vals[u.item]; v.photos.push(r.id); v.local.splice(v.local.indexOf(u.data), 1); items.filter(function (x) { return x.key === u.item; })[0].photos = v.photos.slice(); u.done = true; });
       });
     });
-    p.then(function () { return api('POST', '/api/checksheet/slot/save', b); }).then(function (r) { draftClear(); toast(r.ng ? 'Đã lưu – ' + r.ng + ' mục bất thường.' : 'Đã lưu.'); refresh(); refreshCsBadge(); }, function (e) {
+    p.then(function () { return api('POST', '/api/checksheet/slot/save', b); }).then(function (r) { S.saving = false; draftClear(); toast(r.ng ? 'Đã lưu – ' + r.ng + ' mục bất thường.' : 'Đã lưu.'); refresh(); refreshCsBadge(); }, function (e) {
+      S.saving = false;
       if (/Không kết nối/.test(e.message)) {                                   // mất mạng: giữ phiếu (và ảnh chưa tải) trên máy, tự gửi lại khi có mạng
         var left = uploads.filter(function (u) { return !u.done; }).map(function (u) { return { item: u.item, data: u.data }; });
         var slotLabel = (d.def.slots.filter(function (x) { return x.key === S.slot; })[0] || {}).label || S.slot;
@@ -4567,6 +4583,7 @@ page.appendChild(bar); page.appendChild(qbar); page.appendChild(tabs); page.appe
       qbar.appendChild(btn('Gửi ngay', function () { syncNow(true); }, 'primary'));
       list.forEach(function (e) {
         qbar.appendChild(h('div', { class: 'csqrow' }, [h('span', { text: e.label }), e.error ? h('span', { class: 'bad', text: ' – ' + e.error }) : null,
+          e.conflict ? btn('Gửi đè', function () { if (confirmBox('Lưu đè giá trị người khác vừa nhập cho cột này?')) { e.forceOk = true; e.error = ''; e.conflict = false; csQPut(e).then(function () { syncNow(true); }); } }) : null,
           btn('✕', function () { if (confirmBox('Bỏ phiếu chờ này (chưa gửi)?')) csQDel(e.id).then(refreshQueue); })]));
       });
     }, function () { });
@@ -4949,9 +4966,10 @@ function pageCheckSheetCfg(page) {
       btn('Tải Excel', function () { download(csxBook(T, S.machines), 'CheckSheet_' + csAscii(T.name || 'Mau') + '.xlsx'); }),
       btn('Nạp từ Excel', function () { csxPickFile(S.machines, applyImport); }), modes]);
     var okBtn = btn('Lưu (phiên bản mới)', function () {
-      err.textContent = '';
+      if (okBtn.disabled) return;
+      err.textContent = ''; okBtn.disabled = true;                // bấm 2 lần: không tạo 2 mẫu / 2 phiên bản (24/11/2026)
       var b = { id: T.id, name: T.name, docCode: T.docCode, kind: T.kind, targetList: T.targetList, fillRole: T.fillRole, confirmRole: T.confirmRole, sort: T.sort, def: D };
-      api('POST', '/api/checksheet-admin/templates', b).then(function (r) { toast(r.newVersion === false ? 'Không có thay đổi nội dung mẫu.' : 'Đã lưu.'); close(); load(); }, function (e) { err.textContent = e.message; });
+      api('POST', '/api/checksheet-admin/templates', b).then(function (r) { toast(r.newVersion === false ? 'Không có thay đổi nội dung mẫu.' : 'Đã lưu.'); close(); load(); }, function (e) { okBtn.disabled = false; err.textContent = e.message; });
     }, 'primary');
     var dlg = h('div', { class: 'dialog wide csdlg' }, [h('h3', { text: T.id ? 'Sửa mẫu: ' + T.name : 'Thêm mẫu check sheet' }), xbar, wrap, err, h('div', { class: 'foot' }, [btn('Hủy', close), okBtn])]);
     ov = h('div', { class: 'overlay' }, dlg); document.body.appendChild(ov);

@@ -49,13 +49,15 @@ namespace InjectionCollector.Core
             }
         }
 
-        static object ReadValue(string s, ref int i)
+        const int MaxDepth = 64;   // chống JSON lồng sâu làm tràn ngăn xếp (StackOverflow không bắt được → sập dịch vụ), 24/11/2026
+        static object ReadValue(string s, ref int i, int depth = 0)
         {
             SkipWs(s, ref i);
             if (i >= s.Length) throw Err(s, i, "Thiếu giá trị");
             char c = s[i];
-            if (c == '{') return ReadObject(s, ref i);
-            if (c == '[') return ReadArray(s, ref i);
+            if (depth > MaxDepth) throw Err(s, i, "Lồng quá sâu");
+            if (c == '{') return ReadObject(s, ref i, depth + 1);
+            if (c == '[') return ReadArray(s, ref i, depth + 1);
             if (c == '"') return ReadString(s, ref i);
             if (Match(s, ref i, "true")) return true;
             if (Match(s, ref i, "false")) return false;
@@ -69,7 +71,7 @@ namespace InjectionCollector.Core
             return false;
         }
 
-        static Dictionary<string, object> ReadObject(string s, ref int i)
+        static Dictionary<string, object> ReadObject(string s, ref int i, int depth)
         {
             var d = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
             i++; // {
@@ -83,7 +85,7 @@ namespace InjectionCollector.Core
                 SkipWs(s, ref i);
                 if (i >= s.Length || s[i] != ':') throw Err(s, i, "Thiếu ':' sau \"" + key + "\"");
                 i++;
-                d[key] = ReadValue(s, ref i);
+                d[key] = ReadValue(s, ref i, depth);
                 SkipWs(s, ref i);
                 if (i < s.Length && s[i] == ',') { i++; continue; }
                 if (i < s.Length && s[i] == '}') { i++; return d; }
@@ -91,7 +93,7 @@ namespace InjectionCollector.Core
             }
         }
 
-        static List<object> ReadArray(string s, ref int i)
+        static List<object> ReadArray(string s, ref int i, int depth)
         {
             var list = new List<object>();
             i++; // [
@@ -100,7 +102,7 @@ namespace InjectionCollector.Core
                 SkipWs(s, ref i);
                 if (i >= s.Length) throw Err(s, i, "Thiếu ']'");
                 if (s[i] == ']') { i++; return list; }
-                list.Add(ReadValue(s, ref i));
+                list.Add(ReadValue(s, ref i, depth));
                 SkipWs(s, ref i);
                 if (i < s.Length && s[i] == ',') { i++; continue; }
                 if (i < s.Length && s[i] == ']') { i++; return list; }

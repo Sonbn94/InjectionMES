@@ -310,7 +310,7 @@ namespace MesWeb
             foreach (var kv in cfg.Rules)
             {
                 var d = DefOf(kv.Key); var r = kv.Value;
-                if (r.Thr <= 0 || r.Thr > 100000) throw new ApiException(400, d.Name + ": ngưỡng không hợp lệ.");
+                if (r.Thr < 0 || (r.Thr == 0 && d.Thr > 0) || r.Thr > 100000) throw new ApiException(400, d.Name + ": ngưỡng không hợp lệ.");   // loại có ngưỡng mặc định 0 (CHECK_LATE) được để 0 – 24/11/2026
                 if (r.RepeatMin < 0 || r.RepeatMin > 1440 || r.RepeatMax < 0 || r.RepeatMax > 20) throw new ApiException(400, d.Name + ": nhắc lại 0–1440 phút, tối đa 0–20 lần.");
                 if (string.IsNullOrWhiteSpace(r.Title) || r.Title.Length > 150 || (r.Body ?? "").Length > 500) throw new ApiException(400, d.Name + ": tiêu đề bắt buộc (≤150 ký tự), nội dung ≤500 ký tự.");
             }

@@ -144,9 +144,19 @@ namespace MesWeb
             Sql.Exec(sql.ToString(), args.ToArray());
             c.Audit(kind == 1 ? "Nhập phế khởi động" : "Nhập lỗi",
                     "máy " + machine + (mold.HasValue ? " khuôn " + mold : "") + " " + d.ToString("dd/MM/yyyy") + " ca " + shift + ": " + string.Join(", ", items.Select(x => x.Value + " " + x.Key)));
+            RecalcOee(d, d);
             return Json.Obj("rows", items.Count, "moldId", (object)mold);
         }
 
+        /// <summary>Tính lại OEE các ngày ca bị ảnh hưởng (Collector chỉ tự tính hôm qua + hôm nay) – lỗi nhập / xóa, lý do dừng gán cho ca cũ. Lỗi thì chỉ ghi nhật ký.</summary>
+        internal static void RecalcOee(DateTime from, DateTime to)
+        {
+            if (to.Date >= DateTime.Today.AddDays(-1) && from.Date >= DateTime.Today.AddDays(-1)) return;   // Collector tự tính trong 5 phút
+            if (from < DateTime.Today.AddDays(-93)) from = DateTime.Today.AddDays(-93);
+            if (to < from) return;
+            try { Sql.Exec("EXEC dbo.usp_CalcOee @FromDate = @f, @ToDate = @t", "@f", from.Date, "@t", to.Date); }
+            catch (Exception ex) { Program.Log("Tính lại OEE " + from.ToString("dd/MM") + "–" + to.ToString("dd/MM") + " lỗi: " + ex.Message); }
+        }
         /// <summary>Khuôn lắp trên máy trong ca: lúc kết thúc ca (hoặc bây giờ nếu ca chưa hết).</summary>
         static int? MountedMold(int machine, int shift, DateTime date)
         {
@@ -279,7 +289,7 @@ namespace MesWeb
                 "  STUFF((SELECT DISTINCT N', ' + mm.Code FROM s JOIN dbo.Machine mm ON mm.MachineId = s.MachineId WHERE s.MoldId = g.MoldId FOR XML PATH(''), TYPE).value('.', 'nvarchar(400)'), 1, 2, N'') AS Machines, " +
                 "  g.Cavity, g.StdCycle, CAST(g.CycleSum / NULLIF(g.NormShots, 0) AS decimal(9,2)) AS AvgCycle, g.Shots, g.Parts, " +
                 "  CAST(g.CycleSum / 3600.0 AS decimal(12,2)) AS RunHours, CAST(g.SlowSec / 3600.0 AS decimal(12,2)) AS SlowHours, " +
-                "  CAST(CASE WHEN g.CycleSum > 0 THEN g.StdCycle * g.NormShots / g.CycleSum END AS decimal(6,4)) AS P, " +
+                "  CAST(CASE WHEN g.CycleSum > 0 THEN g.StdCycle * g.NormShots / g.CycleSum END AS decimal(12,4)) AS P, " +
                 "  ISNULL(r.Rejects, 0) AS Rejects, " +
                 "  CAST(CASE WHEN g.Parts > 0 THEN 1.0 - CAST(CASE WHEN ISNULL(r.Rejects, 0) > g.Parts THEN g.Parts ELSE ISNULL(r.Rejects, 0) END AS float) / g.Parts END AS decimal(6,4)) AS Q, " +
                 "  CAST(CASE WHEN g.Parts > 0 THEN ISNULL(r.Rejects, 0) * 1000000.0 / g.Parts END AS decimal(12,0)) AS Ppm " +

@@ -41,6 +41,11 @@ namespace MesWeb
             }
         }
 
+        static float Width(Graphics g, string text, float size)
+        {
+            using (var f = new Font("Arial", size, FontStyle.Bold, GraphicsUnit.Pixel)) return g.MeasureString(text, f).Width;
+        }
+
         static void Draw(Graphics g, int w, int h, string text)
         {
             float size = Math.Max(12f, Math.Min(w, h) * 0.022f), margin = size * 0.6f, maxW = w - 2 * margin;
@@ -49,9 +54,9 @@ namespace MesWeb
             {
                 // vừa 1 dòng: thu nhỏ chữ (tối thiểu 10 px); vẫn quá dài: tách 2 dòng (ngày giờ / phần còn lại)
                 float s = size;
-                while (s > 10f && g.MeasureString(text, new Font("Arial", s, FontStyle.Bold, GraphicsUnit.Pixel)).Width > maxW) s -= 1f;
+                while (s > 10f && Width(g, text, s) > maxW) s -= 1f;        // mỗi Font giải phóng ngay (GDI+), 24/11/2026
                 size = s;
-                if (g.MeasureString(text, new Font("Arial", size, FontStyle.Bold, GraphicsUnit.Pixel)).Width > maxW)
+                if (Width(g, text, size) > maxW)
                 {
                     int i = text.IndexOf(" · ", StringComparison.Ordinal);
                     if (i > 0) lines = new[] { text.Substring(0, i), text.Substring(i + 3) };

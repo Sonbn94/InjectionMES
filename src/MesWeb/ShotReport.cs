@@ -978,23 +978,31 @@ namespace MesWeb
             _timer = new Timer(_ => Tick(), null, TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(5));
         }
 
+        static int _busy;
+        static readonly Dictionary<string, DateTime> _failedAt = new Dictionary<string, DateTime>();
         static void Tick()
         {
+            if (System.Threading.Interlocked.Exchange(ref _busy, 1) == 1) return;      // lần trước chưa xong (file khách lớn) – 24/11/2026
             try
             {
                 var s = LoadSettings();
-                DateTime today = DateTime.Today;
-                if (s.Auto && DateTime.Now >= today + s.Cutoff + TimeSpan.FromMinutes(5))
+                DateTime today = DateTime.Today, cut = today + s.Cutoff;
+                if (s.Auto && DateTime.Now >= cut + TimeSpan.FromMinutes(5))
                     foreach (var k in Custs)
                     {
-                        if (File.Exists(OutPath(k, today))) continue;
+                        // file đã có: chỉ bỏ qua khi tạo SAU giờ chốt (tạo tay trước giờ chốt thì thiếu số đọc cuối – tạo lại 1 lần)
+                        string o = OutPath(k, today);
+                        if (File.Exists(o) && File.GetLastWriteTime(o) >= cut) continue;
                         if (BaseFor(k, today) == null) continue;
-                        try { Generate(k, today, "tự động"); }
-                        catch (Exception ex) { Program.Log("Báo cáo shot " + k.Name + ": lỗi tự tạo – " + ex.Message); }
+                        DateTime f;                                                          // lỗi lâu dài: thử lại mỗi giờ, không phải 5 phút
+                        if (_failedAt.TryGetValue(k.Name, out f) && f.Date == today && (DateTime.Now - f).TotalMinutes < 60) continue;
+                        try { Generate(k, today, "tự động"); _failedAt.Remove(k.Name); }
+                        catch (Exception ex) { _failedAt[k.Name] = DateTime.Now; Program.Log("Báo cáo shot " + k.Name + ": lỗi tự tạo – " + ex.Message); }
                     }
                 if (_cleaned != today) { _cleaned = today; Clean(); }
             }
             catch (Exception ex) { Program.Log("Báo cáo shot: lỗi – " + ex.Message); }
+            finally { System.Threading.Interlocked.Exchange(ref _busy, 0); }
         }
 
         static void Clean()

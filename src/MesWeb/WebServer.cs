@@ -143,7 +143,11 @@ namespace MesWeb
         {
             HttpListenerContext http;
             try { http = _listener.EndGetContext(ar); }
-            catch { return; }                                   // listener đã dừng
+            catch
+            {   // listener đã dừng – hoặc lỗi tạm (bắt tay TLS hỏng…): vẫn nhận yêu cầu tiếp, web không ngừng trả lời (24/11/2026)
+                if (_listener.IsListening) try { _listener.BeginGetContext(OnContext, null); } catch { }
+                return;
+            }
             try { _listener.BeginGetContext(OnContext, null); } catch { }
             ThreadPool.QueueUserWorkItem(_ => Handle(http));
         }
@@ -240,8 +244,16 @@ namespace MesWeb
                 {
                     if (req.ContentLength64 > MaxBody) throw new ApiException(413, "Dữ liệu gửi lên quá lớn.");
                     string text;
-                    using (var sr = new StreamReader(req.InputStream, Encoding.UTF8)) text = sr.ReadToEnd();
-                    if (text.Length > MaxBody) throw new ApiException(413, "Dữ liệu gửi lên quá lớn.");
+                    using (var sr = new StreamReader(req.InputStream, Encoding.UTF8))       // đọc có giới hạn: gửi kiểu chunked không có Content-Length (24/11/2026)
+                    {
+                        var sbb = new StringBuilder(); var buf = new char[65536]; int k;
+                        while ((k = sr.Read(buf, 0, buf.Length)) > 0)
+                        {
+                            sbb.Append(buf, 0, k);
+                            if (sbb.Length > MaxBody) throw new ApiException(413, "Dữ liệu gửi lên quá lớn.");
+                        }
+                        text = sbb.ToString();
+                    }
                     if (text.Trim().Length > 0)
                     {
                         Dictionary<string, object> body;

@@ -116,7 +116,7 @@ BEGIN
     JOIN dbo.Shot s ON s.Ts >= w.ShiftStart AND s.Ts < w.EffEnd
     OUTER APPLY (SELECT TOP (1) mc.MoldId FROM dbo.MoldChange mc
                  WHERE mc.MachineId = s.MachineId AND mc.StartTime <= s.Ts
-                 ORDER BY mc.StartTime DESC) cm
+                 ORDER BY mc.StartTime DESC, mc.Id DESC) cm
     LEFT JOIN dbo.Mold md ON md.MoldId = cm.MoldId
     GROUP BY s.MachineId, w.ShiftId, w.ShiftDate;
 
@@ -173,24 +173,7 @@ BEGIN
 END
 GO
 
-/* ---------------------------------------------------------------------
-   dbo.usp_PurgeOldData – xóa dữ liệu shot cũ để database nằm trong giới hạn của bản Express.
-   OeeShift và StatusEvent được giữ lại (nhỏ).
-   --------------------------------------------------------------------- */
-CREATE OR ALTER PROCEDURE dbo.usp_PurgeOldData
-    @KeepShotDays int = 730
-AS
-BEGIN
-    SET NOCOUNT ON;
-    DECLARE @cut datetime2(3) = DATEADD(day, -@KeepShotDays, SYSDATETIME());
-    WHILE 1 = 1
-    BEGIN
-        DELETE TOP (50000) FROM dbo.Shot WHERE Ts < @cut;
-        IF @@ROWCOUNT = 0 BREAK;
-    END
-    DELETE FROM dbo.CollectorLog WHERE Ts < DATEADD(day, -90, SYSDATETIME());
-END
-GO
+/* dbo.usp_PurgeOldData: định nghĩa ở 05_Upgrade_v2.sql (xóa cả Shot + Sample). Bỏ khỏi đây 24/11/2026: chạy lại riêng 02 không còn làm thủ tục xóa về bản cũ. */
 
 /* ---------------------------------------------------------------------
    Đổi giờ cho Grafana: database lưu GIỜ ĐỊA PHƯƠNG (UTC+7), Grafana làm việc theo UTC.
