@@ -55,7 +55,7 @@ function Q($sql, $db = 'master') { $o = & $sq @sqo -S $Srv -E -b -W -h -1 -f 650
 $ver = Q "SELECT CAST(SERVERPROPERTY('ProductVersion') AS varchar(20))"
 if ($qe -ne 0) { Stop-All "Không kết nối được SQL $Srv bằng tài khoản Windows: $ver" }
 W "   Phiên bản SQL: $ver"
-if (-not (Test-Path 'E:\')) { W '   [CHÚ Ý] Không có ổ E: – sao lưu (E:\MES_Backup) và ảnh bộ đếm (E:\MES_AnhBoDem) cần ổ E:. Sửa CaiSaoLuu.ps1 / PhotoDir trong Web\MesWeb.exe.config nếu dùng ổ khác.' Yellow; $loi++ }
+if (-not (Test-Path 'E:\')) { W '   [CHÚ Ý] Không có ổ E: → sao lưu ở C:\MES_Backup; ảnh / báo cáo shot theo PhotoDir, ShotReportDir trong Web\MesWeb.exe.config (trống = C:\InjectionMES\Data\…).' Yellow }
 
 # ------------------------------------------------------------------ 2. database
 W ''; W '2. DATABASE MES' Cyan

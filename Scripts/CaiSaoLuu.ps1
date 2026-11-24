@@ -8,7 +8,7 @@ Set-Content $Out "CÀI SAO LƯU – $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" -
 function W($t) { Write-Host $t; Add-Content $Out $t -Encoding UTF8 }
 $sq = 'C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\180\Tools\Binn\SQLCMD.EXE'
 function Q($sql) { $o = & $sq -S '.\SQLEXPRESS01' -E -C -W -s ' | ' -Q "SET NOCOUNT ON; $sql" 2>&1 | ForEach-Object { "$_" }; ($o -join "`r`n").TrimEnd() }
-$Dir = 'E:\MES_Backup'
+$Dir = if (Test-Path 'E:\') { 'E:\MES_Backup' } else { 'C:\MES_Backup' }   # không có ổ E: → C:\MES_Backup (24/11/2026)
 
 W '1. Nơi lưu dữ liệu MES:'
 W (Q "SELECT name AS TenFile, type_desc AS Loai, physical_name AS DuongDan, CAST(size*8/1024.0 AS decimal(10,1)) AS MB FROM sys.master_files WHERE database_id = DB_ID('MES')")
@@ -36,7 +36,7 @@ $bak = Get-ChildItem $Dir -Filter 'MES_*.bak' -ErrorAction SilentlyContinue | So
 if ($bak -and $bak.LastWriteTime -ge $t0.AddSeconds(-5)) {
     W ("   File sao lưu: {0} ({1:N1} MB)" -f $bak.FullName, ($bak.Length / 1MB))
     W ('   Kiểm tra file đọc lại được: ' + (Q "RESTORE VERIFYONLY FROM DISK = N'$($bak.FullName)'"))
-} else { W '[LỖI] Không thấy file sao lưu mới trong E:\MES_Backup.' }
+} else { W "[LỖI] Không thấy file sao lưu mới trong $Dir." }
 W ''
 W 'Lịch sử sao lưu (5 lần gần nhất):'
 W (Q "SELECT TOP 5 CONVERT(varchar(19), backup_finish_date, 120) AS Luc, CAST(backup_size/1048576.0 AS decimal(10,1)) AS MB, physical_device_name AS File FROM msdb.dbo.backupset b JOIN msdb.dbo.backupmediafamily f ON f.media_set_id = b.media_set_id WHERE database_name = 'MES' ORDER BY backup_finish_date DESC")
