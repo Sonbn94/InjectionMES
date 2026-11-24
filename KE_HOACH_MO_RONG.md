@@ -71,9 +71,9 @@ Số liệu hiện tại: 6 máy bật thu thập nhưng chỉ 4 gửi dữ li�
 Số liệu lúc rà: 6 máy bật thu thập, 5 máy có shot trong 7 ngày (46 254 shot); OEE TB 7 ngày 71,8 % (A 76,0 % · P 92,1 % · **Q 100 %**); **0 dòng sản phẩm lỗi trong 30 ngày** (trang SP lỗi đang tắt → Q luôn 100 %, OEE đang ảo cao); 4 887 sự kiện dừng / lỗi thô trong 7 ngày, 363 có lý do; 21 lần đọc bộ đếm khuôn / 30 ngày; check sheet chưa có phiếu (vừa cài).
 
 **A. Làm nhanh, dùng dữ liệu sẵn có**
-- [ ] **A1. Nhập lỗi đúc nhanh → OEE có Q thật**: bật lại SP lỗi dạng ô bấm trên điện thoại theo **khuôn đang lắp** (chọn sẵn qua QR máy): danh mục lỗi đúc chuẩn – bavia / thiếu liệu (short shot) / co rút lõm (sink) / cong vênh / bọt khí / vết dòng chảy / cháy đen / vết bạc (silver) / trầy xước / tạp chất / sai màu; nút +1 / +10, ảnh lỗi; số **phế khi khởi động máy / thay khuôn** tách riêng. Pareto lỗi theo khuôn / máy / ca, PPM.
-- [ ] **A2. Thời gian thay khuôn (SMED)**: tự tính từ dữ liệu sẵn có – shot cuối khuôn cũ → tháo → lắp → **shot ổn định đầu tiên** khuôn mới; bảng theo khuôn / ca / người, xu hướng tháng, mục tiêu phút. Không cần nhập thêm.
-- [ ] **A3. Pareto dừng máy + OEE theo khuôn / sản phẩm** (đã có ở Nhóm 6): thêm **mất chu kỳ** (chu kỳ thực − chuẩn) × shot = giờ mất do chạy chậm theo khuôn.
+- [x] **A1. Nhập lỗi đúc nhanh → OEE có Q thật**: bật lại SP lỗi dạng ô bấm trên điện thoại theo **khuôn đang lắp** (chọn sẵn qua QR máy): danh mục lỗi đúc chuẩn – bavia / thiếu liệu (short shot) / co rút lõm (sink) / cong vênh / bọt khí / vết dòng chảy / cháy đen / vết bạc (silver) / trầy xước / tạp chất / sai màu; nút +1 / +10, ảnh lỗi; số **phế khi khởi động máy / thay khuôn** tách riêng. Pareto lỗi theo khuôn / máy / ca, PPM.
+- [x] **A2. Thời gian thay khuôn (SMED)**: tự tính từ dữ liệu sẵn có – shot cuối khuôn cũ → tháo → lắp → **shot ổn định đầu tiên** khuôn mới; bảng theo khuôn / ca / người, xu hướng tháng, mục tiêu phút. Không cần nhập thêm.
+- [x] **A3. Pareto dừng máy + OEE theo khuôn / sản phẩm** (đã có ở Nhóm 6): thêm **mất chu kỳ** (chu kỳ thực − chuẩn) × shot = giờ mất do chạy chậm theo khuôn.
 - [ ] **A4. Báo cáo cuối ca tự gửi** (Nhóm 5/6): OEE, dừng chưa lý do, SP lỗi, bộ đếm thiếu, check sheet NG / quá hạn.
 
 **B. Chuyên sâu đúc nhựa**
@@ -88,5 +88,7 @@ Số liệu lúc rà: 6 máy bật thu thập, 5 máy có shot trong 7 ngày (46
 - [ ] **C2. Tem thùng + truy xuất**: in tem QR khi đóng thùng (máy, khuôn, ca, người, lô nhựa, điều kiện đúc) → quét tem ra toàn bộ lịch sử.
 - [ ] **C3. Bảo trì máy**: phiếu báo hỏng, lịch theo giờ chạy, MTBF / MTTR (dùng nền Việc cần xử lý của check sheet).
 - [ ] **C4. Điện năng / phụ trợ** (đồng hồ điện, máy sấy, điều nhiệt khuôn qua Modbus): kWh / sản phẩm.
+
+**Đã làm (24/11/2026, gói `2026-11-25d_loi_duc_phan_tich`):** A1, A2, A3 – trang Sản phẩm lỗi mới + Phân tích sản xuất.
 
 **Thứ tự khuyên làm:** A1 → A2 → A3 → B2 → B1 → B3 → C1 → B4/B5 → C2/C3 → C4. Lý do: A1 sửa OEE đang sai (Q 100 %); A2, A3 không cần nhập thêm; B1 cần dò địa chỉ FOCAS trước.

@@ -50,15 +50,11 @@ namespace MesWeb
                 "SELECT i.MachineId, m.Code AS Machine, i.MoldId, " + MoldNameSql + " AS MoldName, i.StartTime FROM dbo.vw_MoldInterval i " +
                 "JOIN dbo.Machine m ON m.MachineId = i.MachineId JOIN dbo.Mold md ON md.MoldId = i.MoldId " +
                 "WHERE i.EndTime IS NULL AND i.StartTime <= SYSDATETIME() ORDER BY m.SortOrder, m.Code"));
-            w.Map("GET", "/api/rejects", Role.Viewer, c => Sql.Query(
-                "SELECT TOP (500) r.Id, r.ShiftDate, s.Name AS Shift, m.Code AS Machine, r.Qty, r.DefectType, r.Note, r.EnteredBy, r.EnteredAt " +
-                "FROM dbo.Reject r JOIN dbo.Machine m ON m.MachineId = r.MachineId JOIN dbo.Shift s ON s.ShiftId = r.ShiftId ORDER BY r.ShiftDate DESC, r.EnteredAt DESC"));
 
             // ---- nhập liệu (Tổ trưởng trở lên)
             w.Map("POST", "/api/downtime/reason", Role.Supervisor, SetReason);
             w.Map("POST", "/api/moldchanges", Role.Supervisor, AddMoldChange);
             w.Map("DELETE", "/api/moldchanges/{id}", Role.Supervisor, DeleteMoldChange);
-            w.Map("POST", "/api/rejects", Role.Supervisor, AddReject);
             w.Map("DELETE", "/api/rejects/{id}", Role.Supervisor, c => DeleteById(c, "Reject", "Xóa dòng lỗi"));
 
             // ---- danh mục (Kỹ thuật trở lên)
@@ -74,6 +70,7 @@ namespace MesWeb
             MoldShotApi.Register(w);                                       // shot khuôn: ảnh bộ đếm, bảo dưỡng (18/11/2026)
             CheckSheetApi.Register(w);                                     // check sheet điện tử (23/11/2026)
             QrApi.Register(w);                                             // quét QR khuôn (mã tài sản) / máy đúc (mã máy) (18/11/2026)
+            AnalysisApi.Register(w);                                       // nhập lỗi đúc theo khuôn + phân tích sản xuất (24/11/2026)
             w.Map("GET", "/api/access", Role.Viewer, Access.Get);          // phân quyền + bật/tắt chức năng
             w.Map("POST", "/api/access", Role.Admin, Access.Save);
             w.Map("GET", "/api/audit", Role.Admin, c => {
@@ -173,7 +170,8 @@ namespace MesWeb
                 "molds", Sql.Query("SELECT MoldId AS id, Code, Model, Item, MoldNo, ProductName, AssetCode, CASE WHEN Model IS NULL AND Item IS NULL THEN Code ELSE ISNULL(Model, N'') + N' / ' + ISNULL(Item, N'') + ISNULL(N' #' + MoldNo, N'') END + " +
                     "ISNULL(N' – ' + NULLIF(ProductName, N''), N'') + N' (' + CAST(StdCycleSec AS nvarchar(20)) + N' s)' AS name FROM dbo.Mold WHERE Active = 1 ORDER BY Model, Item, MoldNo, Code"),
                 "shifts", Sql.Query("SELECT ShiftId AS id, Name AS name, CONVERT(char(5), StartTime, 108) AS s, CONVERT(char(5), EndTime, 108) AS e FROM dbo.Shift WHERE Active = 1 ORDER BY StartTime"),
-                "reasons", Sql.Query("SELECT Code AS id, Name + CASE WHEN IsPlanned = 1 THEN N' (có kế hoạch)' ELSE N'' END AS name FROM dbo.StopReason ORDER BY Category, Name"));
+                "reasons", Sql.Query("SELECT Code AS id, Name + CASE WHEN IsPlanned = 1 THEN N' (có kế hoạch)' ELSE N'' END AS name FROM dbo.StopReason ORDER BY Category, Name"),
+                "defects", AnalysisApi.Installed() ? Sql.Query("SELECT Code AS id, Name AS name, Category AS cat FROM dbo.DefectType WHERE Active = 1 ORDER BY SortOrder, Name") : null);
         }
 
         static int NeedMachine(Ctx c)
@@ -591,38 +589,6 @@ namespace MesWeb
             return null;
         }
 
-        static object AddReject(Ctx c)
-        {
-            DateTime d;
-            if (!DateTime.TryParse(c.Need("shiftDate"), CultureInfo.InvariantCulture, DateTimeStyles.None, out d)) throw new ApiException(400, "Ngày không hợp lệ.");
-            int qty = int.Parse(c.Need("qty"));
-            if (qty <= 0 || qty > 1000000) throw new ApiException(400, "Số lượng lỗi phải lớn hơn 0.");
-            int machine = int.Parse(c.Need("machineId")), shift = int.Parse(c.Need("shiftId"));
-            CheckReject(machine, shift, d.Date, qty);
-            Sql.Exec("INSERT dbo.Reject (MachineId, ShiftDate, ShiftId, Qty, DefectType, Note, EnteredBy) VALUES (@m, @d, @s, @q, @t, @n, @u)",
-                     "@m", machine, "@d", d.Date, "@s", shift, "@q", qty, "@t", c.S("defectType", ""), "@n", c.S("note", ""), "@u", c.Session.UserName);
-            c.Audit("Nhập lỗi", "máy " + machine + " " + d.ToString("dd/MM/yyyy") + " ca " + shift + ": " + qty + " " + c.S("defectType", ""));
-            return null;
-        }
-
-        /// <summary>Số lỗi nhập (cộng các lần đã nhập) không được vượt số sản phẩm máy làm ra trong ca đó; ca chưa bắt đầu thì chưa nhập được.</summary>
-        static void CheckReject(int machine, int shift, DateTime date, int qty)
-        {
-            var s = Sql.Query("SELECT Name, StartTime, EndTime, Active FROM dbo.Shift WHERE ShiftId = @s", "@s", shift);
-            if (s.Rows.Count == 0) throw new ApiException(400, "Ca không tồn tại.");
-            TimeSpan st = (TimeSpan)s.Rows[0][1], en = (TimeSpan)s.Rows[0][2];
-            DateTime a = date + st, b = (en <= st ? date.AddDays(1) : date) + en;
-            if (a > DateTime.Now) throw new ApiException(400, Convert.ToString(s.Rows[0][0]) + " ngày " + date.ToString("dd/MM/yyyy") + " chưa bắt đầu – chưa nhập lỗi được.");
-            long parts = Convert.ToInt64(Sql.Scalar(
-                "SELECT ISNULL(SUM(CAST(s.ShotDelta AS bigint) * ISNULL(md.Cavity, 1)), 0) FROM dbo.Shot s " +
-                "OUTER APPLY (SELECT TOP (1) mc.MoldId FROM dbo.MoldChange mc WHERE mc.MachineId = s.MachineId AND mc.StartTime <= s.Ts ORDER BY mc.StartTime DESC, mc.Id DESC) cm " +
-                "LEFT JOIN dbo.Mold md ON md.MoldId = cm.MoldId WHERE s.MachineId = @m AND s.Ts >= @a AND s.Ts < @b", "@m", machine, "@a", a, "@b", b));
-            long done = Convert.ToInt64(Sql.Scalar("SELECT ISNULL(SUM(CAST(Qty AS bigint)), 0) FROM dbo.Reject WHERE MachineId = @m AND ShiftDate = @d AND ShiftId = @s",
-                                                   "@m", machine, "@d", date, "@s", shift));
-            if (done + qty > parts)
-                throw new ApiException(400, "Tổng số lỗi (" + (done + qty).ToString("N0", Vi) + (done > 0 ? ", gồm " + done.ToString("N0", Vi) + " đã nhập trước" : "") +
-                                            ") vượt số sản phẩm máy làm ra trong ca (" + parts.ToString("N0", Vi) + "). Kiểm tra lại máy, ngày, ca.");
-        }
         static readonly CultureInfo Vi = new CultureInfo("vi-VN");
 
         static object DeleteById(Ctx c, string table, string action)
@@ -664,6 +630,8 @@ namespace MesWeb
                 C("ShiftId", "int", "Mã ca (ShiftId)", true), C("Name", "text", "Tên"), C("StartTime", "time", "Bắt đầu", true), C("EndTime", "time", "Kết thúc", true) } } },
             { "stopreason", new Table { Name = "StopReason", Title = "Lý do dừng", Key = "Code", Identity = false, OrderBy = "Category, Code", Unique = new[] { "Code" }, Cols = new[] {
                 C("Code", "text", "Mã", true), C("Name", "text", "Tên lý do", true), C("Category", "text", "Nhóm"), C("IsPlanned", "bool", "Có kế hoạch (không tính vào OEE)") } } },
+            { "defecttype", new Table { Name = "DefectType", Title = "Loại lỗi đúc", Key = "Code", Identity = false, OrderBy = "SortOrder, Name", Unique = new[] { "Code" }, Cols = new[] {
+                C("Code", "text", "Mã", true), C("Name", "text", "Tên lỗi", true), C("Category", "text", "Nhóm"), C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
         };
 
         static Table TableOf(Ctx c)

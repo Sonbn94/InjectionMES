@@ -569,6 +569,7 @@ var PAGES = [
   { id: 'cond', title: 'Điều kiện đúc', short: 'Điều kiện đúc', icon: '🎛️', level: 0, render: pageCond },
   { id: 'alarms', title: 'Cảnh báo máy', short: 'Cảnh báo', icon: '⚠️', level: 0, render: pageAlarms },
   { id: 'oee', title: 'OEE theo ca', short: 'OEE', icon: '📊', level: 0, render: pageOee },
+  { id: 'analysis', title: 'Phân tích sản xuất', short: 'Phân tích', icon: '📈', level: 0, render: pageAnalysis },   // lỗi đúc, dừng máy, theo khuôn, thay khuôn (24/11/2026)
   { id: 'downtime', group: 'NHẬP LIỆU', title: 'Lý do dừng', short: 'Lý do dừng', icon: '⏸️', level: 1, render: pageDowntime },
   { id: 'molds', title: 'Thay khuôn', short: 'Thay khuôn', icon: '🔄', level: 1, render: pageMolds },
   { id: 'moldshot', title: 'Shot khuôn', short: 'Shot khuôn', icon: '🔢', level: 0, render: pageMoldShot },
@@ -2524,30 +2525,253 @@ function pageMoldShot(page, params) {
   }
 }
 
+/* Sản phẩm lỗi (24/11/2026 – nhóm 7 A1): nhập nhanh nhiều loại lỗi một lần theo máy + khuôn đang lắp + ca; kiểu Lỗi / Phế khởi động;
+   bấm tên lỗi = +1, ô số gõ thẳng, −1 / +10; ảnh lỗi (có dấu ngày giờ). Lỗi (cả phế khởi động) trừ vào Q của OEE. Danh mục lỗi: Danh mục → Loại lỗi đúc. */
+var REJ_DEF = ['Bavia', 'Thiếu liệu', 'Co ngót / lõm', 'Cong vênh', 'Bọt khí / rỗ', 'Vệt dòng chảy / đường hàn', 'Cháy / đen', 'Vệt bạc (ẩm)', 'Trầy xước / va đập', 'Tạp chất / đốm đen', 'Sai màu', 'Sai kích thước', 'Khác'];
+var REJ_KIND = ['Lỗi sản phẩm', 'Phế khởi động / chỉnh máy'];
+function rejDefects() { var d = state.lookups.defects; return d && d.length ? d.map(function (x) { return x.name; }) : REJ_DEF; }
+function rejPhoto(id) {
+  var ov = h('div', { class: 'overlay', onclick: function () { ov.remove(); } }, h('div', { class: 'photoview' }, [
+    h('img', { src: '/api/rejects/photo/' + id, alt: 'Ảnh lỗi' }), h('div', { class: 'hint', text: 'Bấm để đóng' })]));
+  document.body.appendChild(ov);
+}
 function pageRejects(page, params) {
   var L = state.lookups, d = h('input', { type: 'date', value: dateInput(new Date()) }), shift = sel(L.shifts), machine = sel(L.machines),
-    qty = numInput('int', { style: 'width:90px' }), type = h('input', { type: 'text', list: 'defects', placeholder: 'Loại lỗi', style: 'width:150px' }), note = h('input', { type: 'text', placeholder: 'Ghi chú' });
-  var dl = h('datalist', { id: 'defects' }, ['Thiếu liệu', 'Bavia', 'Co ngót / lõm', 'Cong vênh', 'Bọt khí', 'Cháy / đen', 'Vệt dòng chảy', 'Trầy xước', 'Khác'].map(function (x) { return h('option', { value: x }); }));
-  var cols = [{ key: 'ShiftDate', label: 'Ngày', fmt: fmtD }, { key: 'Shift', label: 'Ca' }, { key: 'Machine', label: 'Máy' }, { key: 'Qty', label: 'Số lượng lỗi', num: true }, { key: 'DefectType', label: 'Loại lỗi' },
-    { key: 'Note', label: 'Ghi chú', wrap: true }, { key: 'EnteredBy', label: 'Người nhập' }, { key: 'EnteredAt', label: 'Lúc nhập', fmt: fmtDT },
-    { key: 'Id', label: '', fmt: function (v, r) { return btn('Xóa', function () {
-      if (confirmBox('Xóa dòng ' + r.Qty + ' sản phẩm lỗi của ' + r.Machine + '?')) api('DELETE', '/api/rejects/' + v).then(reload, fail); }, 'danger'); }, csv: function () { return ''; } }];
-  // tối giản (19/11/2026): tự chọn ca + ngày ca theo giờ hiện tại, nhớ máy nhập lần trước, Enter ở ô số = Lưu
+    mold = sel([{ id: '', name: '(Khuôn đang lắp lúc cuối ca)' }].concat(L.molds || [])), note = h('input', { type: 'text', placeholder: 'Ghi chú', maxlength: 200, class: 'rjnote' }),
+    kind = 0, counts = {}, tiles = {}, photo = null, mounted = null, moldTouched = false;
   var cs = curShift(L.shifts); if (cs) { shift.value = String(cs.id); d.value = dateInput(cs.date); }
   var lastM = params && params.machine || lsGet('mes.rejMachine');   // #rejects?machine= (từ Hoạt động máy) ưu tiên hơn máy nhập lần trước
   if (lastM) { machine.value = lastM; if (!machine.value && machine.options.length) machine.selectedIndex = 0; }
+
+  var kindBox = h('div', { class: 'rjkind' }), kbs = REJ_KIND.map(function (t, i) {
+    var b = h('button', { type: 'button', text: t, onclick: function () { kind = i; kbs.forEach(function (x, j) { x.classList.toggle('on', j === i); }); } });
+    kindBox.appendChild(b); return b;
+  });
+  kbs[0].classList.add('on');
+
+  var grid_ = h('div', { class: 'rjgrid' });
+  rejDefects().forEach(function (name) {
+    var inp = numInput('int', { class: 'rjnum', placeholder: '0', 'aria-label': name });
+    var tile = h('div', { class: 'rjtile' });
+    function set(v) { v = Math.max(0, Math.min(999999, v | 0)); inp.value = v ? String(v) : ''; counts[name] = v; upd(); }
+    inp.addEventListener('input', function () { counts[name] = Number(inp.value) || 0; upd(); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
+    tile.appendChild(h('button', { type: 'button', class: 'rjname', text: name, onclick: function () { set((counts[name] || 0) + 1); } }));
+    tile.appendChild(h('div', { class: 'rjctl' }, [h('button', { type: 'button', class: 'btn', text: '−1', onclick: function () { set((counts[name] || 0) - 1); } }), inp,
+      h('button', { type: 'button', class: 'btn', text: '+10', onclick: function () { set((counts[name] || 0) + 10); } })]));
+    tiles[name] = { el: tile, set: set }; grid_.appendChild(tile);
+  });
+  function total() { return Object.keys(counts).reduce(function (s, k) { return s + (counts[k] || 0); }, 0); }
+  function upd() {
+    Object.keys(tiles).forEach(function (k) { tiles[k].el.classList.toggle('on', (counts[k] || 0) > 0); });
+    var n = total(); save.textContent = n ? 'Lưu ' + num(n) + ' sản phẩm' : 'Lưu';
+  }
+
+  var thumb = h('img', { class: 'rjthumb', alt: 'Ảnh lỗi', style: 'display:none' }), unphoto = btn('✕', function () { photo = null; thumb.style.display = 'none'; unphoto.style.display = 'none'; });
+  unphoto.style.display = 'none';
+  var shoot = btn('📷 Ảnh lỗi', function () {
+    camera({ mode: 'photo', title: 'Ảnh sản phẩm lỗi' }).then(function (u) { photo = u; thumb.src = u; thumb.style.display = ''; unphoto.style.display = ''; }, function (e) { if (e) fail(e); });
+  });
+
+  function pickMounted() {
+    if (moldTouched || !mounted) return;
+    var m = mounted.filter(function (x) { return String(x.MachineId) === String(machine.value); })[0];
+    mold.value = m ? String(m.MoldId) : '';
+    if (m && mold.value !== String(m.MoldId)) mold.value = '';          // khuôn đã ngừng dùng: không có trong danh sách
+  }
+  api('GET', '/api/molds/mounted').then(function (r) { mounted = r; pickMounted(); }, function () { });
+  machine.addEventListener('change', function () { moldTouched = false; pickMounted(); });
+  mold.addEventListener('change', function () { moldTouched = true; });
+
   var save = btn('Lưu', function () {
-    if (!(Number(qty.value) > 0)) { toast('Nhập số lượng lỗi.', true); qty.focus(); return; }
+    var items = Object.keys(counts).filter(function (k) { return counts[k] > 0; }).map(function (k) { return { type: k, qty: counts[k] }; });
+    if (!items.length) { toast('Bấm vào loại lỗi hoặc nhập số lượng.', true); return; }
     save.disabled = true;
-    api('POST', '/api/rejects', { machineId: machine.value, shiftId: shift.value, shiftDate: d.value, qty: qty.value, defectType: type.value, note: note.value })
-      .then(function () { toast('Đã lưu.'); lsSet('mes.rejMachine', machine.value); qty.value = ''; note.value = ''; qty.focus(); reload(); }, fail).then(function () { save.disabled = false; });
+    api('POST', '/api/rejects', { machineId: machine.value, shiftId: shift.value, shiftDate: d.value, moldId: mold.value, kind: String(kind), items: items, note: note.value, photo: photo })
+      .then(function () {
+        toast('Đã lưu ' + num(total()) + ' sản phẩm ' + (kind ? 'phế khởi động' : 'lỗi') + '.'); lsSet('mes.rejMachine', machine.value);
+        Object.keys(tiles).forEach(function (k) { tiles[k].set(0); }); note.value = ''; unphoto.click();
+        if (et.histLoaded()) reload();
+      }, fail).then(function () { save.disabled = false; });
   }, 'primary');
-  [qty, type, note].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save.click(); } }); });
+
+  var from = h('input', { type: 'date', value: dateInput(hoursAgo(24 * 6)) }), to = h('input', { type: 'date', value: dateInput(new Date()) }), hm = sel(L.machines, null, true);
+  var cols = [{ key: 'ShiftDate', label: 'Ngày', fmt: fmtD }, { key: 'Shift', label: 'Ca' }, { key: 'Machine', label: 'Máy' }, { key: 'Mold', label: 'Khuôn', wrap: true },
+    { key: 'Kind', label: 'Kiểu', fmt: function (v) { return v ? 'Phế khởi động' : 'Lỗi'; } },
+    { key: 'DefectType', label: 'Loại lỗi' }, { key: 'Qty', label: 'Số lượng', num: true },
+    { key: 'Note', label: 'Ghi chú', wrap: true }, { key: 'EnteredBy', label: 'Người nhập' }, { key: 'EnteredAt', label: 'Lúc nhập', fmt: fmtDT },
+    { key: 'HasPhoto', label: 'Ảnh', fmt: function (v, r) { return v ? btn('📷', function () { rejPhoto(r.Id); }) : ''; }, csv: function (v) { return v ? 'có' : ''; } },
+    { key: 'Id', label: '', fmt: function (v, r) { return btn('Xóa', function () {
+      if (confirmBox('Xóa dòng ' + r.Qty + ' sản phẩm ' + (r.Kind ? 'phế khởi động' : 'lỗi') + ' của ' + r.Machine + '?')) api('DELETE', '/api/rejects/' + v).then(reload, fail); }, 'danger'); }, csv: function () { return ''; } }];
   if (!canEdit('rejects')) cols = cols.filter(function (c) { return c.key !== 'Id'; });
   var et = entryTabs(page, canEdit('rejects'), 'Lịch sử nhập lỗi');
-  et.entry.appendChild(h('div', { class: 'bar' }, [].concat(field('Ngày', d), field('Ca', shift), field('Máy', machine), [machineQrBtn(machine)], field('Số lỗi', qty), [type, dl, note, save])));
-  var reload = listPage(et.hist, { lazy: true, csvName: 'SanPhamLoi', cols: cols, url: function () { return '/api/rejects'; } });
+  et.entry.classList.add('rjentry');
+  et.entry.appendChild(h('div', { class: 'bar rjbar' }, [].concat(field('Ngày', d), field('Ca', shift), mfield(machine), field('Khuôn', mold))));
+  et.entry.appendChild(kindBox);
+  et.entry.appendChild(grid_);
+  et.entry.appendChild(h('div', { class: 'bar rjfoot' }, [note, shoot, thumb, unphoto, save]));
+  var reload = listPage(et.hist, { lazy: true, csvName: 'SanPhamLoi', cols: cols, filters: [].concat(field('Từ ngày', from), field('Đến ngày', to), mfield(hm)),
+    url: function () { return '/api/rejects?' + qs({ from: from.value, to: to.value, machine: hm.value }); } });
   et.onHist(reload);
+}
+
+// ------------------------------------------------------------ Phân tích sản xuất (24/11/2026 – nhóm 7 A1, A2, A3)
+/** Dải thanh ngang kiểu Pareto: list [{name, v, text}] đã sắp giảm dần. */
+function parBars(list, color) {
+  var mx = list.length ? Math.max.apply(null, list.map(function (x) { return x.v; })) : 0, box = h('div', { class: 'cspar' });
+  list.forEach(function (x) {
+    box.appendChild(h('div', { class: 'csparrow' }, [h('span', { class: 'csparname', text: x.name }),
+      h('span', { class: 'cspartrack' }, h('span', { class: 'csparbar', style: 'width:' + (mx > 0 ? Math.max(2, Math.round(100 * x.v / mx)) : 0) + '%' + (color ? ';background:' + color : '') })),
+      h('span', { class: 'csparnum', text: x.text })]));
+  });
+  return box;
+}
+function ppm(rej, parts) { return parts > 0 ? Math.round(rej * 1e6 / parts) : null; }
+function mins(v) { return v === null || v === undefined ? '' : num(v, 1); }
+
+function pageAnalysis(page, params) {
+  var L = state.lookups, tab = params && params.tab || lsGet('mes.anaTab') || 'def', cur = null;
+  var machine = sel(L.machines, params && params.machine || null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(24 * 6)) }), to = h('input', { type: 'date', value: dateInput(new Date()) });
+  var TABS = [['def', 'Lỗi đúc'], ['stop', 'Dừng máy'], ['mold', 'Theo khuôn'], ['co', 'Thay khuôn']];
+  var tabs = h('div', { class: 'tabs' }), out = h('div', { class: 'anaout' }), info = h('div', { class: 'info' });
+  TABS.forEach(function (t) { tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], onclick: function () { tab = t[0]; lsSet('mes.anaTab', tab); load(); } })); });
+  var bar = h('div', { class: 'bar' }, [].concat(field('Từ ngày', from), field('Đến ngày', to), mfield(machine), [btn('Tải', function () { load(); }, 'primary'), btn('Xuất Excel', function () { xlsx(); })]));
+  [from, to, machine].forEach(function (e) { e.addEventListener('change', function () { load(); }); });
+  page.appendChild(tabs); page.appendChild(bar); page.appendChild(out); page.appendChild(info);
+
+  function q() { return qs({ from: from.value, to: to.value, machine: machine.value }); }
+  function h4(t) { out.appendChild(h('h4', { text: t })); }
+  function load() {
+    Array.prototype.forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.getAttribute('data-id') === tab); });
+    clear(out).appendChild(h('div', { class: 'empty', text: 'Đang tải…' })); info.textContent = ''; cur = null;
+    var t = tab;
+    var done = function (r) { if (t !== tab) return; clear(out); cur = { tab: t, r: r }; ({ def: showDef, stop: showStop, mold: showMold, co: showCo })[t](r); };
+    api('GET', '/api/analysis/' + { def: 'defects', stop: 'stops', mold: 'molds', co: 'changeovers' }[t] + '?' + q()).then(done, function (e) { clear(out); fail(e); });
+  }
+
+  // ---- Lỗi đúc: Pareto loại lỗi, PPM theo khuôn / máy
+  function showDef(r) {
+    var types = {}, totDef = 0, totSt = 0;
+    r.byType.forEach(function (x) { var k = x.Name; types[k] = (types[k] || 0) + (x.Kind ? 0 : x.Qty); if (x.Kind) totSt += x.Qty; else totDef += x.Qty; });
+    var parts = r.byMachine.reduce(function (s, x) { return s + x.Parts; }, 0);
+    var list = Object.keys(types).filter(function (k) { return types[k] > 0; }).map(function (k) { return { name: k, v: types[k] }; }).sort(function (a, b) { return b.v - a.v; });
+    var cum = 0; list.forEach(function (x) { cum += x.v; x.cum = totDef ? cum * 100 / totDef : 0; x.text = num(x.v) + ' sp · ' + num(x.v * 100 / (totDef || 1), 1) + '% · lũy kế ' + num(x.cum, 0) + '%'; });
+    cur.list = list;
+    out.appendChild(h('div', { class: 'anakpi' }, [kpi('Sản phẩm', num(parts)), kpi('Lỗi', num(totDef)), kpi('Phế khởi động', num(totSt)),
+      kpi('Tỉ lệ lỗi (PPM)', parts ? num(ppm(totDef + totSt, parts)) : '–'), kpi('Q', parts ? pct(1 - Math.min(1, (totDef + totSt) / parts)) : '–')]));
+    h4('Pareto loại lỗi');
+    out.appendChild(list.length ? parBars(list) : h('div', { class: 'empty', text: 'Chưa có sản phẩm lỗi nào được nhập trong khoảng này.' }));
+    var pc = function (k) { return { key: k, label: k === 'Ppm' ? 'PPM' : 'Q', num: true, fmt: function (v, x) { var n = x.Defects + x.Startup; return k === 'Ppm' ? (x.Parts ? num(ppm(n, x.Parts)) : '') : (x.Parts ? pct(1 - Math.min(1, n / x.Parts)) : ''); },
+      sortBy: function (v, x) { return x.Parts ? (x.Defects + x.Startup) / x.Parts : null; } }; };
+    if (r.installed) {
+      h4('Theo khuôn');
+      out.appendChild(grid(r.byMold, [{ key: 'Mold', label: 'Khuôn', wrap: true }, { key: 'Shots', label: 'Shot', num: true }, { key: 'Parts', label: 'Sản phẩm', num: true },
+        { key: 'Defects', label: 'Lỗi', num: true, cls: function (v) { return v ? 'bad' : ''; } }, { key: 'Startup', label: 'Phế khởi động', num: true }, pc('Ppm'), pc('Q')], { sortId: 'ana-def-mold', empty: 'Không có dữ liệu.' }));
+    }
+    h4('Theo máy');
+    out.appendChild(grid(r.byMachine, [{ key: 'Machine', label: 'Máy' }, { key: 'Shots', label: 'Shot', num: true }, { key: 'Parts', label: 'Sản phẩm', num: true },
+      { key: 'Defects', label: 'Lỗi', num: true, cls: function (v) { return v ? 'bad' : ''; } }, { key: 'Startup', label: 'Phế khởi động', num: true }, pc('Ppm'), pc('Q')], { sortId: 'ana-def-mc', empty: 'Không có dữ liệu.' }));
+  }
+  function kpi(label, value) { return h('div', { class: 'anabox' }, [h('div', { class: 'anav', text: value }), h('div', { class: 'anal', text: label })]); }
+
+  // ---- Dừng máy: Pareto lý do (phút), theo máy
+  function showStop(r) {
+    var by = {}, mc = {}, tot = 0, cnt = 0;
+    r.rows.forEach(function (x) {
+      var b = by[x.Code] || (by[x.Code] = { name: x.Reason, code: x.Code, planned: x.Planned, v: 0, n: 0 }); b.v += x.Minutes; b.n += x.Stops;
+      var m = mc[x.Machine] || (mc[x.Machine] = { Machine: x.Machine, Minutes: 0, Stops: 0, NoReason: 0, Short: 0, ErrMinutes: 0 });
+      m.Minutes += x.Minutes; m.Stops += x.Stops; m.ErrMinutes += x.ErrMinutes; if (x.Code === 'NONE') m.NoReason += x.Minutes; if (x.Code === 'SHORT') m.Short += x.Minutes;
+      tot += x.Minutes; cnt += x.Stops;
+    });
+    var list = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.v - a.v; }), cum = 0;
+    list.forEach(function (x) { cum += x.v; x.cum = tot ? cum * 100 / tot : 0; x.text = num(x.v / 60, 1) + ' giờ · ' + x.n + ' lần · ' + num(x.v * 100 / (tot || 1), 1) + '% · lũy kế ' + num(x.cum, 0) + '%'; });
+    cur.list = list; cur.machines = Object.keys(mc).map(function (k) { return mc[k]; }).sort(function (a, b) { return b.Minutes - a.Minutes; });
+    var none = by.NONE ? by.NONE.v : 0;
+    out.appendChild(h('div', { class: 'anakpi' }, [kpi('Thời gian dừng', num(tot / 60, 1) + ' giờ'), kpi('Số lần dừng', num(cnt)),
+      kpi('Chưa có lý do', tot ? num(none * 100 / tot, 0) + '%' : '–'), kpi('Dừng ngắn', by.SHORT ? num(by.SHORT.v / 60, 1) + ' giờ' : '0')]));
+    h4('Pareto lý do dừng (giờ)');
+    out.appendChild(list.length ? parBars(list.map(function (x) {
+      return { name: x.name + (x.planned ? ' (có kế hoạch)' : ''), v: x.v, text: x.text };
+    }), '#d97706') : h('div', { class: 'empty', text: 'Không có lần dừng trong khoảng này.' }));
+    h4('Theo máy');
+    out.appendChild(grid(cur.machines, [{ key: 'Machine', label: 'Máy' }, { key: 'Stops', label: 'Số lần', num: true },
+      { key: 'Minutes', label: 'Giờ dừng', num: true, fmt: function (v) { return num(v / 60, 1); } }, { key: 'ErrMinutes', label: 'Giờ lỗi máy', num: true, fmt: function (v) { return num(v / 60, 1); } },
+      { key: 'NoReason', label: 'Giờ chưa có lý do', num: true, fmt: function (v) { return num(v / 60, 1); }, cls: function (v) { return v ? 'warn' : ''; } },
+      { key: 'Short', label: 'Giờ dừng ngắn', num: true, fmt: function (v) { return num(v / 60, 1); } }], { sortId: 'ana-stop-mc', empty: 'Không có dữ liệu.' }));
+  }
+
+  // ---- Theo khuôn: chu kỳ thực tế so với chuẩn, giờ mất do chạy chậm, P, Q
+  function showMold(rows) {
+    var slow = rows.reduce(function (s, x) { return s + (x.SlowHours || 0); }, 0), run = rows.reduce(function (s, x) { return s + (x.RunHours || 0); }, 0);
+    out.appendChild(h('div', { class: 'anakpi' }, [kpi('Khuôn đã chạy', num(rows.length)), kpi('Giờ chạy', num(run, 1)), kpi('Mất do chạy chậm', num(slow, 1) + ' giờ'),
+      kpi('Tỉ lệ mất', run ? num(slow * 100 / run, 1) + '%' : '–')]));
+    var top = rows.filter(function (x) { return x.SlowHours > 0; }).slice(0, 10);
+    if (top.length) { h4('Khuôn mất nhiều giờ nhất do chạy chậm hơn chu kỳ chuẩn'); out.appendChild(parBars(top.map(function (x) {
+      return { name: x.Mold, v: x.SlowHours, text: num(x.SlowHours, 1) + ' giờ · chuẩn ' + num(x.StdCycle) + ' s, thực ' + num(x.AvgCycle) + ' s' }; }), '#2563eb')); }
+    h4('Chi tiết theo khuôn');
+    out.appendChild(grid(rows, [{ key: 'Mold', label: 'Khuôn', wrap: true }, { key: 'Machines', label: 'Máy' }, { key: 'Cavity', label: 'Cavity', num: true },
+      { key: 'StdCycle', label: 'Chu kỳ chuẩn (s)', num: true }, { key: 'AvgCycle', label: 'Chu kỳ thực (s)', num: true, cls: function (v, x) { return v && x.StdCycle && v > x.StdCycle * 1.05 ? 'warn' : ''; } },
+      { key: 'Shots', label: 'Shot', num: true }, { key: 'Parts', label: 'Sản phẩm', num: true }, { key: 'RunHours', label: 'Giờ chạy', num: true, fmt: function (v) { return num(v, 1); } },
+      { key: 'SlowHours', label: 'Giờ mất do chậm', num: true, fmt: function (v) { return num(v, 1); }, cls: function (v) { return v >= 1 ? 'warn' : ''; } },
+      { key: 'P', label: 'P', num: true, fmt: pct }, { key: 'Rejects', label: 'Lỗi', num: true }, { key: 'Q', label: 'Q', num: true, fmt: pct }, { key: 'Ppm', label: 'PPM', num: true }],
+      { sortId: 'ana-mold', empty: 'Không có shot nào trên khuôn đã khai báo trong khoảng này.' }));
+  }
+
+  // ---- Thay khuôn (SMED)
+  function showCo(r) {
+    var rows = r.rows, ok = rows.filter(function (x) { return x.TotalMin !== null; });
+    var avg = function (k, a) { a = a.filter(function (x) { return x[k] !== null; }); return a.length ? a.reduce(function (s, x) { return s + x[k]; }, 0) / a.length : null; };
+    out.appendChild(h('div', { class: 'anakpi' }, [kpi('Lần lắp khuôn', num(rows.length)), kpi('TB dừng thay khuôn', avg('StopMin', rows) === null ? '–' : num(avg('StopMin', rows), 0) + ' phút'),
+      kpi('TB chỉnh máy', avg('AdjustMin', rows) === null ? '–' : num(avg('AdjustMin', rows), 0) + ' phút'), kpi('TB tổng', avg('TotalMin', ok) === null ? '–' : num(avg('TotalMin', ok), 0) + ' phút'),
+      kpi('Shot chỉnh máy', num(rows.reduce(function (s, x) { return s + (x.StartupShots || 0); }, 0)))]));
+    var bm = {}; rows.forEach(function (x) { var b = bm[x.Mold] || (bm[x.Mold] = { Mold: x.Mold, n: 0, a: [] }); b.n++; b.a.push(x); });
+    cur.byMold = Object.keys(bm).map(function (k) { var b = bm[k]; return { Mold: b.Mold, Count: b.n, StopMin: avg('StopMin', b.a), AdjustMin: avg('AdjustMin', b.a), TotalMin: avg('TotalMin', b.a.filter(function (x) { return x.TotalMin !== null; })),
+      StartupShots: b.a.reduce(function (s, x) { return s + (x.StartupShots || 0); }, 0) }; }).sort(function (a, b) { return (b.TotalMin || 0) - (a.TotalMin || 0); });
+    h4('Từng lần lắp khuôn');
+    out.appendChild(grid(rows, [{ key: 'Machine', label: 'Máy' }, { key: 'PrevMold', label: 'Khuôn trước', wrap: true }, { key: 'Mold', label: 'Khuôn lắp', wrap: true },
+      { key: 'LastShot', label: 'Shot cuối khuôn trước', fmt: fmtDT }, { key: 'MountTime', label: 'Ghi lắp', fmt: fmtDT }, { key: 'FirstShot', label: 'Shot đầu', fmt: fmtDT },
+      { key: 'StableShot', label: 'Chạy ổn định', fmt: fmtDT },
+      { key: 'StopMin', label: 'Dừng thay (phút)', num: true, fmt: mins }, { key: 'AdjustMin', label: 'Chỉnh máy (phút)', num: true, fmt: mins },
+      { key: 'TotalMin', label: 'Tổng (phút)', num: true, fmt: mins, cls: function (v) { return v >= 120 ? 'bad' : v >= 60 ? 'warn' : ''; } },
+      { key: 'StartupShots', label: 'Shot chỉnh máy', num: true }, { key: 'CreatedBy', label: 'Người ghi' },
+      { key: 'Status', label: 'Ghi chú', fmt: function (v) { return v === 'OK' ? '' : v; } }], { sortId: 'ana-co', empty: 'Không có lần lắp khuôn nào trong khoảng này.' }));
+    h4('Trung bình theo khuôn');
+    out.appendChild(grid(cur.byMold, [{ key: 'Mold', label: 'Khuôn', wrap: true }, { key: 'Count', label: 'Số lần', num: true }, { key: 'StopMin', label: 'TB dừng thay (phút)', num: true, fmt: mins },
+      { key: 'AdjustMin', label: 'TB chỉnh máy (phút)', num: true, fmt: mins }, { key: 'TotalMin', label: 'TB tổng (phút)', num: true, fmt: mins }, { key: 'StartupShots', label: 'Shot chỉnh máy', num: true }], { sortId: 'ana-co-mold' }));
+  }
+
+  // ---- Xuất Excel đúng bảng đang xem
+  function xlsx() {
+    if (!cur) { toast('Chưa có dữ liệu để xuất.', true); return; }
+    var rows = [], H = function (a) { return a.map(function (x) { return { v: x, s: 4 }; }); }, C = function (a) { return a.map(function (x) { return { v: x === undefined ? null : x, s: 6 }; }); };
+    function block(title, head, data) { rows.push([{ v: title, s: 3 }]); rows.push(H(head)); data.forEach(function (x) { rows.push(C(x)); }); rows.push([]); }
+    var r = cur.r, rg = ' (' + fmtD(from.value) + ' → ' + fmtD(to.value) + (machine.value ? ', máy ' + machine.options[machine.selectedIndex].text : '') + ')', name;
+    var P = function (x) { return x.Parts ? Math.round((x.Defects + x.Startup) * 1e6 / x.Parts) : null; };
+    if (cur.tab === 'def') {
+      name = 'LoiDuc';
+      block('Pareto loại lỗi' + rg, ['Loại lỗi', 'Số lượng', 'Lũy kế %'], cur.list.map(function (x) { return [x.name, x.v, Math.round(x.cum * 10) / 10]; }));
+      if (r.installed) block('Theo khuôn', ['Khuôn', 'Shot', 'Sản phẩm', 'Lỗi', 'Phế khởi động', 'PPM'], r.byMold.map(function (x) { return [x.Mold, x.Shots, x.Parts, x.Defects, x.Startup, P(x)]; }));
+      block('Theo máy', ['Máy', 'Shot', 'Sản phẩm', 'Lỗi', 'Phế khởi động', 'PPM'], r.byMachine.map(function (x) { return [x.Machine, x.Shots, x.Parts, x.Defects, x.Startup, P(x)]; }));
+    } else if (cur.tab === 'stop') {
+      name = 'DungMay';
+      block('Pareto lý do dừng' + rg, ['Lý do', 'Có kế hoạch', 'Số lần', 'Giờ dừng', 'Lũy kế %'], cur.list.map(function (x) { return [x.name, x.planned ? 'có' : '', x.n, Math.round(x.v / 6) / 10, Math.round(x.cum * 10) / 10]; }));
+      block('Theo máy', ['Máy', 'Số lần', 'Giờ dừng', 'Giờ lỗi máy', 'Giờ chưa có lý do', 'Giờ dừng ngắn'], cur.machines.map(function (x) {
+        return [x.Machine, x.Stops, Math.round(x.Minutes / 6) / 10, Math.round(x.ErrMinutes / 6) / 10, Math.round(x.NoReason / 6) / 10, Math.round(x.Short / 6) / 10]; }));
+    } else if (cur.tab === 'mold') {
+      name = 'TheoKhuon';
+      block('Hiệu suất theo khuôn' + rg, ['Khuôn', 'Máy', 'Cavity', 'Chu kỳ chuẩn (s)', 'Chu kỳ thực (s)', 'Shot', 'Sản phẩm', 'Giờ chạy', 'Giờ mất do chậm', 'P %', 'Lỗi', 'Q %', 'PPM'],
+        r.map(function (x) { return [x.Mold, x.Machines, x.Cavity, x.StdCycle, x.AvgCycle, x.Shots, x.Parts, x.RunHours, x.SlowHours, x.P === null ? null : Math.round(x.P * 1000) / 10, x.Rejects, x.Q === null ? null : Math.round(x.Q * 1000) / 10, x.Ppm]; }));
+    } else {
+      name = 'ThayKhuon';
+      var T = function (v) { return v ? fmtDT(v).slice(0, 16) : ''; };
+      block('Thời gian thay khuôn' + rg, ['Máy', 'Khuôn trước', 'Khuôn lắp', 'Shot cuối khuôn trước', 'Ghi lắp', 'Shot đầu', 'Chạy ổn định', 'Dừng thay (phút)', 'Chỉnh máy (phút)', 'Tổng (phút)', 'Shot chỉnh máy', 'Người ghi', 'Ghi chú'],
+        r.rows.map(function (x) { return [x.Machine, x.PrevMold, x.Mold, T(x.LastShot), T(x.MountTime), T(x.FirstShot), T(x.StableShot), x.StopMin, x.AdjustMin, x.TotalMin, x.StartupShots, x.CreatedBy, x.Status === 'OK' ? '' : x.Status]; }));
+      block('Trung bình theo khuôn', ['Khuôn', 'Số lần', 'TB dừng thay (phút)', 'TB chỉnh máy (phút)', 'TB tổng (phút)', 'Shot chỉnh máy'],
+        cur.byMold.map(function (x) { var R = function (v) { return v === null ? null : Math.round(v * 10) / 10; }; return [x.Mold, x.Count, R(x.StopMin), R(x.AdjustMin), R(x.TotalMin), x.StartupShots]; }));
+    }
+    download(makeXlsx('Phân tích', rows, [34, 18, 18, 16, 16, 16, 16, 14, 14, 14, 12, 14, 16], { plain: true, stylesXml: CS_XLS_STYLES }), 'PhanTich_' + name + '_' + from.value + '_' + to.value + '.xlsx');
+  }
+  load();
 }
 
 // ------------------------------------------------------------ Danh mục
@@ -2836,7 +3060,7 @@ function mapCatalogRows(meta, cols, table) {
 }
 
 function pageCatalog(page) {
-  var TABLES = [['machine', 'Máy'], ['mold', 'Khuôn'], ['shift', 'Ca'], ['shiftbreak', 'Giờ nghỉ'], ['stopreason', 'Lý do dừng']], cur = 'machine';
+  var TABLES = [['machine', 'Máy'], ['mold', 'Khuôn'], ['shift', 'Ca'], ['shiftbreak', 'Giờ nghỉ'], ['stopreason', 'Lý do dừng'], ['defecttype', 'Loại lỗi đúc']], cur = 'machine';
   var tabs = h('div', { class: 'tabs' }), body = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });
   TABLES.forEach(function (t) { tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], onclick: function () { if (cur !== t[0]) catQ.value = ''; cur = t[0]; load(); } })); });
   // ô tìm (19/11/2026): lọc theo mọi cột, nhiều từ, không dấu – vd. "seowon pogo" ra khuôn của khách SEOWON có chữ POGO
@@ -2875,7 +3099,7 @@ function pageCatalog(page) {
   function refreshLookups() { api('GET', '/api/lookups').then(function (l) { state.lookups = l; }, function () { }); }
 
   // ---- file mẫu / xuất ra Excel
-  var FILENAME = { machine: 'May', mold: 'Khuon', shift: 'Ca', shiftbreak: 'GioNghi', stopreason: 'LyDoDung' };
+  var FILENAME = { machine: 'May', mold: 'Khuon', shift: 'Ca', shiftbreak: 'GioNghi', stopreason: 'LyDoDung', defecttype: 'LoaiLoiDuc' };
   function sheetOf(meta, rows) {
     var cols = editCols(meta);
     var data = [cols.map(function (c) { return c.label + (c.required ? ' *' : ''); })].concat((rows || []).map(function (r) {

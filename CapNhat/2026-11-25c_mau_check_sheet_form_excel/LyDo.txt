@@ -4,3 +4,4 @@ Lý do: anh Sơn 24/11: tạo form chung cho toàn bộ check sheet; khi tạo m
 - Web\wwwroot\huongdan.html: mục 11 thêm "Tạo mẫu bằng form Excel chung", ảnh màn soạn mới.
 Không đổi CSDL, không đổi MesWeb.exe, không khởi động lại dịch vụ. Sau khi cài: Ctrl+F5.
 Đã thử trên bản sao DB (MES_THU, web thử 8099): xuất → đọc lại 14 mẫu khớp 100%; file mở bằng Excel thật (4 sheet, ô chọn), sửa + lưu bằng Excel rồi nạp lại đúng; tạo mẫu từ file + lưu qua máy chủ; báo lỗi dòng sai; giao diện 5 cỡ màn hình không lỗi.
+Ghi chú 24/11 (gói 25d): app.js / app.css / huongdan.html trong gói này đã thay bằng bản mới của gói 2026-11-25d (cần MesWeb.exe của gói 25d – CAP_NHAT cài cả hai).

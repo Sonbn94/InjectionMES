@@ -21,6 +21,7 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
+- **24/11/2026 – gói `2026-11-25d_loi_duc_phan_tich` (nhập lỗi đúc theo khuôn + Phân tích sản xuất: Pareto lỗi / dừng máy, theo khuôn, thời gian thay khuôn; SQL 33 + MesWeb.exe + web) đã thử trên MES_THU, CHƯA CÀI server. Sau khi cài: bật "Sản phẩm lỗi" ở Phân quyền.**
 - **24/11/2026 – gói `2026-11-25c_mau_check_sheet_form_excel` (form Excel chung cho mẫu check sheet + xem trước Tờ giấy / Điện thoại khi soạn; chỉ web, không đổi DB) đã thử trên MES_THU + Excel thật, CHƯA CÀI server.**
 - **23/11/2026 – gói `2026-11-23b_check_sheet_dien_tu` (check sheet điện tử; Spec Kit `specs-electronic-checksheet`) đã build, thử trên MES_THU và ĐÃ CÀI server 23/11 18:42 (THÀNH CÔNG), kèm 13 mẫu có sẵn (nạp TẮT – Quản trị → Mẫu check sheet: chỉnh line / máy rồi Bật); chưa thử camera / push thật trên điện thoại.**
 - **23/11/2026 – gói `2026-11-23a_dau_ngay_gio_anh` (đóng dấu ngày giờ lên ảnh bộ đếm; Spec Kit `specs-photo-timestamp-watermark`) đã build + thử trên MES_THU và ĐÃ CÀI server 23/11 17:12 (THÀNH CÔNG); đóng dấu lỗi thì lưu ảnh gốc + ghi nhật ký; chưa thử chụp thật trên điện thoại.**

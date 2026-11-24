@@ -104,7 +104,7 @@
 <body>
 <header class="top"><div class="wrap">
   <h1>Hướng dẫn sử dụng InjectionMES cho kỹ thuật viên</h1>
-  <p>Từ lần đăng nhập đầu tiên → cài app lên điện thoại → nhập liệu hằng ngày (lý do dừng, thay khuôn, shot khuôn, quét QR). Bản 21/11/2026.</p>
+  <p>Từ lần đăng nhập đầu tiên → cài app lên điện thoại → nhập liệu hằng ngày (lý do dừng, thay khuôn, shot khuôn, quét QR). Bản 24/11/2026.</p>
 </div></header>
 
 <main>
@@ -123,6 +123,7 @@
     <li><a href="#p10">Báo cáo shot gửi khách hàng</a></li>
     <li><a href="#p11">Check sheet điện tử</a></li>
     <li><a href="#p12">Giám sát truyền thông</a></li>
+    <li><a href="#p13">Sản phẩm lỗi &amp; Phân tích sản xuất</a></li>
   </ol>
 </nav>
 
@@ -640,6 +641,71 @@
       <ol>
         <li>Danh sách từng lần mất kết nối: máy, bắt đầu, kết thúc, số phút. Lọc theo máy, khoảng thời gian, thời gian tối thiểu; <span class="btnlike">Xuất Excel</span>.</li>
         <li>Thông báo tự động (Quản trị → Thông báo): <b>Máy phản hồi chậm</b>, <b>Máy mất kết nối nhiều lần</b>, <b>Ổ đĩa máy chủ sắp đầy</b>; ngưỡng chỉnh được.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+<!-- ============================================================ 13 -->
+<section class="part" id="p13">
+  <h2><span class="no">13</span> Sản phẩm lỗi &amp; Phân tích sản xuất</h2>
+  <p class="lead">Nhập số sản phẩm lỗi theo máy và khuôn để <b>OEE tính đúng chất lượng (Q)</b>: chưa nhập lỗi thì Q luôn là 100 %. Trang <b>Phân tích sản xuất</b> gom số liệu lỗi, dừng máy, chu kỳ theo khuôn và thời gian thay khuôn.</p>
+  <h3>Nhập sản phẩm lỗi (Tổ trưởng trở lên)</h3>
+  <div class="step two">
+    <figure class="shot"><img src="anh/37_sp_loi_nhap.jpg" alt="Nhập sản phẩm lỗi"></figure>
+    <div class="txt">
+      <ol>
+        <li>Menu → <b>Sản phẩm lỗi</b> (hoặc nút <span class="btnlike">✕ SP lỗi</span> ở Hoạt động máy). Ngày và ca tự chọn theo giờ hiện tại.</li>
+        <li>Chọn <b>Máy</b> (hoặc <span class="btnlike">▦ QR máy</span>): ô <b>Khuôn</b> tự điền khuôn đang lắp; đổi nếu lỗi thuộc khuôn khác.</li>
+        <li>Chọn kiểu: <b>Lỗi sản phẩm</b> hoặc <b>Phế khởi động / chỉnh máy</b> (sản phẩm bỏ đi lúc mới chạy máy, sau thay khuôn).</li>
+        <li>Bấm vào <b>tên lỗi</b> để cộng 1, <span class="btnlike">+10</span> / <span class="btnlike">−1</span>, hoặc gõ số vào ô. Ô có số chuyển viền đỏ. Nhập được nhiều loại lỗi một lần.</li>
+        <li>Có thể ghi chú và chụp <span class="btnlike">📷 Ảnh lỗi</span> (ảnh có dấu ngày giờ, tên người, máy, khuôn) → <span class="btnlike">Lưu … sản phẩm</span>.</li>
+        <li>Tổng lỗi của một ca không được vượt số sản phẩm máy làm ra trong ca đó. Ca chưa bắt đầu thì chưa nhập được.</li>
+        <li>Tab <b>Lịch sử nhập lỗi</b>: lọc theo ngày, máy; xem ảnh (📷), xóa dòng nhập nhầm, xuất CSV.</li>
+        <li>Danh sách loại lỗi do Quản trị sửa ở <b>Danh mục → Loại lỗi đúc</b> (tên, nhóm, thứ tự, đang dùng).</li>
+      </ol>
+    </div>
+  </div>
+  <h3>Phân tích sản xuất – Lỗi đúc</h3>
+  <div class="step two">
+    <figure class="shot"><img src="anh/38_phan_tich_loi.jpg" alt="Phân tích lỗi đúc"></figure>
+    <div class="txt">
+      <ol>
+        <li>Menu → <b>Phân tích sản xuất</b>; chọn <b>Từ ngày / Đến ngày</b>, máy (tất cả hoặc một máy). Mỗi tab có <span class="btnlike">Xuất Excel</span>.</li>
+        <li>Ô tổng: sản phẩm, lỗi, phế khởi động, <b>PPM</b> (số sản phẩm lỗi trên 1 triệu sản phẩm) và <b>Q</b>.</li>
+        <li><b>Pareto loại lỗi</b>: lỗi nhiều nhất ở trên, kèm % và lũy kế – tập trung xử lý vài lỗi đầu là giảm được phần lớn phế phẩm.</li>
+        <li>Bảng <b>Theo khuôn</b> và <b>Theo máy</b>: shot, sản phẩm, lỗi, phế khởi động, PPM, Q. Sản phẩm = shot × cavity của khuôn đang lắp lúc bắn.</li>
+      </ol>
+    </div>
+  </div>
+  <h3>Dừng máy và Theo khuôn</h3>
+  <div class="step two">
+    <figure class="shot"><img src="anh/39_phan_tich_dung.jpg" alt="Pareto dừng máy"></figure>
+    <div class="txt">
+      <ol>
+        <li>Tab <b>Dừng máy</b>: tổng giờ dừng theo lý do (lần dừng đã gộp như trang Lý do dừng). <b>Chưa có lý do</b> lớn nghĩa là cần nhắc ghi lý do dừng; <b>Dừng ngắn</b> là các lần dưới ngưỡng hỏi lý do (mặc định 5 phút). Mất kết nối không tính.</li>
+        <li>Bảng theo máy: số lần, giờ dừng, giờ lỗi máy, giờ chưa có lý do, giờ dừng ngắn.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="step two">
+    <figure class="shot"><img src="anh/40_phan_tich_khuon.jpg" alt="Hiệu suất theo khuôn"></figure>
+    <div class="txt">
+      <ol>
+        <li>Tab <b>Theo khuôn</b>: chu kỳ chuẩn và <b>chu kỳ thực</b> (trung bình các shot chạy liền, chu kỳ ≤ 3 lần chuẩn; khoảng dài hơn là dừng máy).</li>
+        <li><b>Giờ mất do chậm</b> = tổng phần chu kỳ vượt chuẩn của từng shot – khuôn đứng đầu là khuôn nên xem lại điều kiện đúc hoặc sửa chu kỳ chuẩn (Danh mục → Khuôn) nếu chuẩn đặt sai.</li>
+        <li>Cột <b>P</b> = chu kỳ chuẩn ÷ chu kỳ thực; <b>Q</b>, <b>PPM</b> từ số lỗi đã nhập cho khuôn đó.</li>
+      </ol>
+    </div>
+  </div>
+  <h3>Thời gian thay khuôn</h3>
+  <div class="step two">
+    <figure class="shot"><img src="anh/41_phan_tich_thay_khuon.jpg" alt="Thời gian thay khuôn"></figure>
+    <div class="txt">
+      <ol>
+        <li>Tab <b>Thay khuôn</b>: mỗi lần lắp khuôn, MES tự tìm <b>shot cuối khuôn trước</b>, <b>shot đầu khuôn mới</b> và lúc <b>chạy ổn định</b> (5 shot liền chu kỳ ≤ 1,2 × chuẩn hoặc ≤ 1,1 × chu kỳ thường chạy) – không cần nhập thêm.</li>
+        <li><b>Dừng thay</b> = shot cuối → shot đầu; <b>Chỉnh máy</b> = shot đầu → chạy ổn định; <b>Tổng</b> = cả hai. Ô đỏ: tổng từ 120 phút, vàng: từ 60 phút. <b>Shot chỉnh máy</b> = số shot trước khi ổn định (thường là phế khởi động).</li>
+        <li>Giờ ghi lắp khuôn có thể trễ hơn thực tế: MES lấy khoảng dừng dài nhất quanh lúc ghi tháo / lắp (± 60 phút). Ghi chú <i>Chưa chạy khuôn mới</i>, <i>Chưa chạy ổn định trong 8 giờ</i>, <i>Không có shot khuôn trước</i> là các lần không đủ dữ liệu để tính.</li>
+        <li>Bảng <b>Trung bình theo khuôn</b> để đặt mục tiêu thời gian thay khuôn cho từng khuôn.</li>
       </ol>
     </div>
   </div>
