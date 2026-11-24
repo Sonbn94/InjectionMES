@@ -49,7 +49,7 @@ if (-not ($ips | Where-Object { $_ -like '192.168.10.*' })) { W '   [CHÚ Ý] Ch
 # không ngủ, múi giờ như máy cũ
 powercfg /change standby-timeout-ac 0 | Out-Null; powercfg /change hibernate-timeout-ac 0 | Out-Null; powercfg /hibernate off 2>&1 | Out-Null
 W '   Nguồn điện: tắt chế độ ngủ / ngủ đông'
-$tz = ($info | Where-Object { $_ -match 'múi giờ: (\S+)' } | ForEach-Object { $Matches[1] } | Select-Object -First 1); if (-not $tz) { $tz = 'SE Asia Standard Time' }
+$tz = ($info | Where-Object { $_ -match 'múi giờ: (.+?)\s*$' } | ForEach-Object { $Matches[1] } | Select-Object -First 1); if (-not $tz) { $tz = 'SE Asia Standard Time' }
 if ((Get-TimeZone).Id -ne $tz) { try { Set-TimeZone -Id $tz -ErrorAction Stop; W "   Múi giờ: đổi thành $tz" } catch { W "   [CHÚ Ý] Không đổi được múi giờ $tz" Yellow } } else { W "   Múi giờ: $tz" }
 W "   Giờ máy: $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss') – kiểm tra đúng giờ thật (OEE / ca làm việc theo giờ máy chủ)"
 

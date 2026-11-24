@@ -1,5 +1,7 @@
 ﻿# InjectionMES – Thu thập dữ liệu & OEE cho ~30 máy đúc
 
+> **24/11/2026 – đổi PC server:** máy cũ chạy `CHUYEN_MAY_1_XUAT_GOI.bat` → máy mới chạy `CAI_DAT_SERVER_MOI.bat` trong gói ([HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md) mục đầu).
+>
 > **19/11/2026 – tài liệu mới:** cài máy chủ mới / chuyển máy → [HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md) (chạy `CAI_DAT_MAY_CHU_MOI.bat`) · danh sách tính năng → [TINH_NANG.md](TINH_NANG.md) · cập nhật → `CAP_NHAT.bat`.
 > Các mục cài đặt bên dưới (`install_database.bat` / `install_service.bat` / `setup_*`) là cách làm tay cũ, giữ để tham khảo; `setup_backup_task.bat`, `setup_grafana.bat`, `open_sql_firewall.bat` đã chuyển vào `Scripts\LuuTru\` (thay bằng `CongCu\CAI_SAO_LUU.bat`, `CAI_GRAFANA.bat`).
 

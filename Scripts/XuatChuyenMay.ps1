@@ -55,7 +55,7 @@ if ($ChinhThuc -match '^[Yy]') {
 W ''; W '2. SAO LƯU DATABASE MES' Cyan
 $bakTmp = "E:\MES_Backup\MES_ChuyenMay_$(Get-Date -Format 'yyyyMMdd_HHmm').bak"
 if (-not (Test-Path 'E:\MES_Backup')) { $bakTmp = "C:\MES_SaoLuu\MES_ChuyenMay_$(Get-Date -Format 'yyyyMMdd_HHmm').bak"; New-Item (Split-Path $bakTmp) -ItemType Directory -Force | Out-Null; icacls (Split-Path $bakTmp) /grant 'NT Service\MSSQL$SQLEXPRESS01:(OI)(CI)M' | Out-Null }
-$o = Q "BACKUP DATABASE MES TO DISK = N'$bakTmp' WITH COPY_ONLY, INIT, COMPRESSION, CHECKSUM"
+$o = Q "BACKUP DATABASE MES TO DISK = N'$bakTmp' WITH COPY_ONLY, INIT, CHECKSUM"     # bản Express không nén được
 if ($qe -ne 0) { Stop-All "Sao lưu lỗi: $o" }
 $o = Q "RESTORE VERIFYONLY FROM DISK = N'$bakTmp' WITH CHECKSUM"
 if ($qe -ne 0) { Stop-All "File sao lưu không đọc lại được: $o" }
