@@ -1,744 +1,742 @@
 {
-    "uid":  "mes-andon",
-    "title":  "5. Andon TV",
-    "tags":  [
-                 "InjectionMES",
-                 "TV"
-             ],
-    "timezone":  "browser",
-    "refresh":  "10s",
-    "schemaVersion":  41,
-    "version":  1,
-    "editable":  true,
-    "graphTooltip":  0,
-    "time":  {
-                 "to":  "now",
-                 "from":  "now-1h"
-             },
-    "timepicker":  {
-                       "hidden":  true
-                   },
-    "templating":  {
-                       "list":  [
-
-                                ]
-                   },
-    "annotations":  {
-                        "list":  [
-
-                                 ]
-                    },
-    "links":  [
+  "uid": "mes-andon",
+  "title": "5. Andon TV",
+  "tags": [
+    "InjectionMES",
+    "TV"
+  ],
+  "timezone": "browser",
+  "refresh": "10s",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 0,
+  "time": {
+    "to": "now",
+    "from": "now-1h"
+  },
+  "timepicker": {
+    "hidden": true
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "keepTime": true,
+      "tags": [
+        "InjectionMES"
+      ],
+      "includeVars": false,
+      "type": "dashboards",
+      "title": "Dashboard InjectionMES",
+      "asDropdown": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "ĐANG CHẠY",
+      "gridPos": {
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "x": 0
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 1",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "fixedColor": "green",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "unit": ""
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value",
+        "text": {
+          "valueSize": 84,
+          "titleSize": 28
+        },
+        "graphMode": "none",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "justifyMode": "center",
+        "colorMode": "background"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "DỪNG",
+      "gridPos": {
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "x": 4
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 2",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "fixedColor": "orange",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "unit": ""
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value",
+        "text": {
+          "valueSize": 84,
+          "titleSize": 28
+        },
+        "graphMode": "none",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "justifyMode": "center",
+        "colorMode": "background"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "LỖI",
+      "gridPos": {
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "x": 8
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 3",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "fixedColor": "red",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "unit": ""
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value",
+        "text": {
+          "valueSize": 84,
+          "titleSize": 28
+        },
+        "graphMode": "none",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "justifyMode": "center",
+        "colorMode": "background"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "MẤT KẾT NỐI",
+      "gridPos": {
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "x": 12
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 0",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "fixedColor": "dark-gray",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "unit": ""
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value",
+        "text": {
+          "valueSize": 84,
+          "titleSize": 28
+        },
+        "graphMode": "none",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "justifyMode": "center",
+        "colorMode": "background"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "OEE CA HIỆN TẠI",
+      "gridPos": {
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "x": 16
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT CAST(AVG(OEE) * 100 AS decimal(5,1)) AS v FROM dbo.vw_MachineOverview WHERE OEE IS NOT NULL",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
+          "decimals": 1,
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value",
+        "text": {
+          "valueSize": 84,
+          "titleSize": 28
+        },
+        "graphMode": "none",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "justifyMode": "center",
+        "colorMode": "background"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "SHOT CA HIỆN TẠI",
+      "gridPos": {
+        "y": 0,
+        "w": 4,
+        "h": 5,
+        "x": 20
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT ISNULL(SUM(ShiftShots), 0) AS v FROM dbo.vw_MachineOverview",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "fixedColor": "dark-blue",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "unit": ""
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value",
+        "text": {
+          "valueSize": 84,
+          "titleSize": 28
+        },
+        "graphMode": "none",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "justifyMode": "center",
+        "colorMode": "background"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "VIỆC CHECK SHEET ĐANG MỞ",
+      "gridPos": {
+        "y": 5,
+        "w": 6,
+        "h": 4,
+        "x": 0
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS v FROM dbo.vw_CsActionFlat WHERE Status IN ('New','Doing')",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "fixedColor": "red",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "unit": ""
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value",
+        "text": {
+          "valueSize": 84,
+          "titleSize": 28
+        },
+        "graphMode": "none",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "justifyMode": "center",
+        "colorMode": "background"
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "MỤC NG (24 GIỜ)",
+      "gridPos": {
+        "y": 5,
+        "w": 6,
+        "h": 4,
+        "x": 6
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS v FROM dbo.vw_CsResultFlat WHERE Status = 'NG' AND FilledAt >= DATEADD(hour, -24, SYSDATETIME())",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "fixedColor": "orange",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "unit": ""
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value",
+        "text": {
+          "valueSize": 84,
+          "titleSize": 28
+        },
+        "graphMode": "none",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "justifyMode": "center",
+        "colorMode": "background"
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "KHUÔN CHỜ NHẬP SỐ SHOT",
+      "gridPos": {
+        "y": 5,
+        "w": 6,
+        "h": 4,
+        "x": 12
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT ISNULL(SUM(MissingCount), 0) AS v FROM dbo.vw_MoldShotStatus WHERE Active = 1",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "fixedColor": "yellow",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "unit": ""
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value",
+        "text": {
+          "valueSize": 84,
+          "titleSize": 28
+        },
+        "graphMode": "none",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "justifyMode": "center",
+        "colorMode": "background"
+      }
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "KHUÔN QUÁ HẠN BẢO DƯỠNG",
+      "gridPos": {
+        "y": 5,
+        "w": 6,
+        "h": 4,
+        "x": 18
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS v FROM dbo.vw_MoldShotStatus WHERE Active = 1 AND MaintLevel = 2",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "color": {
+            "fixedColor": "red",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "unit": ""
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value",
+        "text": {
+          "valueSize": 84,
+          "titleSize": 28
+        },
+        "graphMode": "none",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "justifyMode": "center",
+        "colorMode": "background"
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "MÁY CẦN CHÚ Ý (dừng / lỗi / mất kết nối)",
+      "gridPos": {
+        "y": 9,
+        "w": 12,
+        "h": 10,
+        "x": 0
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT MachineCode AS [Máy], CASE Status WHEN 2 THEN N'Dừng' WHEN 3 THEN N'Lỗi' ELSE N'Mất kết nối' END AS [Trạng thái], StatusMinutes AS [Phút], COALESCE(AlarmText, LastError, N'') AS [Ghi chú] FROM dbo.vw_MachineOverview WHERE Status <> 1 ORDER BY Status DESC, StatusMinutes DESC",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "fontSize": "lg"
+          }
+        },
+        "overrides": [
+          {
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
                   {
-                      "keepTime":  true,
-                      "tags":  [
-                                   "InjectionMES"
-                               ],
-                      "includeVars":  false,
-                      "type":  "dashboards",
-                      "title":  "Dashboard InjectionMES",
-                      "asDropdown":  true
+                    "options": {
+                      "Mất kết nối": {
+                        "index": 2,
+                        "color": "dark-gray"
+                      },
+                      "Dừng": {
+                        "index": 0,
+                        "color": "orange"
+                      },
+                      "Lỗi": {
+                        "index": 1,
+                        "color": "red"
+                      }
+                    },
+                    "type": "value"
                   }
-              ],
-    "panels":  [
-                   {
-                       "id":  1,
-                       "type":  "stat",
-                       "title":  "ĐANG CHẠY",
-                       "gridPos":  {
-                                       "y":  0,
-                                       "w":  4,
-                                       "h":  5,
-                                       "x":  0
-                                   },
-                       "datasource":  {
-                                          "type":  "mssql",
-                                          "uid":  "mes-mssql"
-                                      },
-                       "targets":  {
-                                       "editorMode":  "code",
-                                       "refId":  "A",
-                                       "datasource":  {
-                                                          "type":  "mssql",
-                                                          "uid":  "mes-mssql"
-                                                      },
-                                       "rawQuery":  true,
-                                       "rawSql":  "SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 1",
-                                       "format":  "table"
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "noValue":  "0",
-                                                            "color":  {
-                                                                          "fixedColor":  "green",
-                                                                          "mode":  "fixed"
-                                                                      },
-                                                            "decimals":  0,
-                                                            "unit":  ""
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "textMode":  "value",
-                                       "text":  {
-                                                    "valueSize":  84,
-                                                    "titleSize":  28
-                                                },
-                                       "graphMode":  "none",
-                                       "reduceOptions":  {
-                                                             "values":  false,
-                                                             "calcs":  [
-                                                                           "lastNotNull"
-                                                                       ],
-                                                             "fields":  ""
-                                                         },
-                                       "justifyMode":  "center",
-                                       "colorMode":  "background"
-                                   }
-                   },
-                   {
-                       "id":  2,
-                       "type":  "stat",
-                       "title":  "DỪNG",
-                       "gridPos":  {
-                                       "y":  0,
-                                       "w":  4,
-                                       "h":  5,
-                                       "x":  4
-                                   },
-                       "datasource":  {
-                                          "type":  "mssql",
-                                          "uid":  "mes-mssql"
-                                      },
-                       "targets":  {
-                                       "editorMode":  "code",
-                                       "refId":  "A",
-                                       "datasource":  {
-                                                          "type":  "mssql",
-                                                          "uid":  "mes-mssql"
-                                                      },
-                                       "rawQuery":  true,
-                                       "rawSql":  "SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 2",
-                                       "format":  "table"
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "noValue":  "0",
-                                                            "color":  {
-                                                                          "fixedColor":  "orange",
-                                                                          "mode":  "fixed"
-                                                                      },
-                                                            "decimals":  0,
-                                                            "unit":  ""
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "textMode":  "value",
-                                       "text":  {
-                                                    "valueSize":  84,
-                                                    "titleSize":  28
-                                                },
-                                       "graphMode":  "none",
-                                       "reduceOptions":  {
-                                                             "values":  false,
-                                                             "calcs":  [
-                                                                           "lastNotNull"
-                                                                       ],
-                                                             "fields":  ""
-                                                         },
-                                       "justifyMode":  "center",
-                                       "colorMode":  "background"
-                                   }
-                   },
-                   {
-                       "id":  3,
-                       "type":  "stat",
-                       "title":  "LỖI",
-                       "gridPos":  {
-                                       "y":  0,
-                                       "w":  4,
-                                       "h":  5,
-                                       "x":  8
-                                   },
-                       "datasource":  {
-                                          "type":  "mssql",
-                                          "uid":  "mes-mssql"
-                                      },
-                       "targets":  {
-                                       "editorMode":  "code",
-                                       "refId":  "A",
-                                       "datasource":  {
-                                                          "type":  "mssql",
-                                                          "uid":  "mes-mssql"
-                                                      },
-                                       "rawQuery":  true,
-                                       "rawSql":  "SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 3",
-                                       "format":  "table"
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "noValue":  "0",
-                                                            "color":  {
-                                                                          "fixedColor":  "red",
-                                                                          "mode":  "fixed"
-                                                                      },
-                                                            "decimals":  0,
-                                                            "unit":  ""
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "textMode":  "value",
-                                       "text":  {
-                                                    "valueSize":  84,
-                                                    "titleSize":  28
-                                                },
-                                       "graphMode":  "none",
-                                       "reduceOptions":  {
-                                                             "values":  false,
-                                                             "calcs":  [
-                                                                           "lastNotNull"
-                                                                       ],
-                                                             "fields":  ""
-                                                         },
-                                       "justifyMode":  "center",
-                                       "colorMode":  "background"
-                                   }
-                   },
-                   {
-                       "id":  4,
-                       "type":  "stat",
-                       "title":  "MẤT KẾT NỐI",
-                       "gridPos":  {
-                                       "y":  0,
-                                       "w":  4,
-                                       "h":  5,
-                                       "x":  12
-                                   },
-                       "datasource":  {
-                                          "type":  "mssql",
-                                          "uid":  "mes-mssql"
-                                      },
-                       "targets":  {
-                                       "editorMode":  "code",
-                                       "refId":  "A",
-                                       "datasource":  {
-                                                          "type":  "mssql",
-                                                          "uid":  "mes-mssql"
-                                                      },
-                                       "rawQuery":  true,
-                                       "rawSql":  "SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 0",
-                                       "format":  "table"
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "noValue":  "0",
-                                                            "color":  {
-                                                                          "fixedColor":  "dark-gray",
-                                                                          "mode":  "fixed"
-                                                                      },
-                                                            "decimals":  0,
-                                                            "unit":  ""
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "textMode":  "value",
-                                       "text":  {
-                                                    "valueSize":  84,
-                                                    "titleSize":  28
-                                                },
-                                       "graphMode":  "none",
-                                       "reduceOptions":  {
-                                                             "values":  false,
-                                                             "calcs":  [
-                                                                           "lastNotNull"
-                                                                       ],
-                                                             "fields":  ""
-                                                         },
-                                       "justifyMode":  "center",
-                                       "colorMode":  "background"
-                                   }
-                   },
-                   {
-                       "id":  5,
-                       "type":  "stat",
-                       "title":  "OEE CA HIỆN TẠI",
-                       "gridPos":  {
-                                       "y":  0,
-                                       "w":  4,
-                                       "h":  5,
-                                       "x":  16
-                                   },
-                       "datasource":  {
-                                          "type":  "mssql",
-                                          "uid":  "mes-mssql"
-                                      },
-                       "targets":  {
-                                       "editorMode":  "code",
-                                       "refId":  "A",
-                                       "datasource":  {
-                                                          "type":  "mssql",
-                                                          "uid":  "mes-mssql"
-                                                      },
-                                       "rawQuery":  true,
-                                       "rawSql":  "SELECT CAST(AVG(OEE) * 100 AS decimal(5,1)) AS v FROM dbo.vw_MachineOverview WHERE OEE IS NOT NULL",
-                                       "format":  "table"
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "noValue":  "0",
-                                                            "color":  {
-                                                                          "fixedColor":  "blue",
-                                                                          "mode":  "fixed"
-                                                                      },
-                                                            "decimals":  1,
-                                                            "unit":  "percent"
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "textMode":  "value",
-                                       "text":  {
-                                                    "valueSize":  84,
-                                                    "titleSize":  28
-                                                },
-                                       "graphMode":  "none",
-                                       "reduceOptions":  {
-                                                             "values":  false,
-                                                             "calcs":  [
-                                                                           "lastNotNull"
-                                                                       ],
-                                                             "fields":  ""
-                                                         },
-                                       "justifyMode":  "center",
-                                       "colorMode":  "background"
-                                   }
-                   },
-                   {
-                       "id":  6,
-                       "type":  "stat",
-                       "title":  "SHOT CA HIỆN TẠI",
-                       "gridPos":  {
-                                       "y":  0,
-                                       "w":  4,
-                                       "h":  5,
-                                       "x":  20
-                                   },
-                       "datasource":  {
-                                          "type":  "mssql",
-                                          "uid":  "mes-mssql"
-                                      },
-                       "targets":  {
-                                       "editorMode":  "code",
-                                       "refId":  "A",
-                                       "datasource":  {
-                                                          "type":  "mssql",
-                                                          "uid":  "mes-mssql"
-                                                      },
-                                       "rawQuery":  true,
-                                       "rawSql":  "SELECT ISNULL(SUM(ShiftShots), 0) AS v FROM dbo.vw_MachineOverview",
-                                       "format":  "table"
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "noValue":  "0",
-                                                            "color":  {
-                                                                          "fixedColor":  "dark-blue",
-                                                                          "mode":  "fixed"
-                                                                      },
-                                                            "decimals":  0,
-                                                            "unit":  ""
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "textMode":  "value",
-                                       "text":  {
-                                                    "valueSize":  84,
-                                                    "titleSize":  28
-                                                },
-                                       "graphMode":  "none",
-                                       "reduceOptions":  {
-                                                             "values":  false,
-                                                             "calcs":  [
-                                                                           "lastNotNull"
-                                                                       ],
-                                                             "fields":  ""
-                                                         },
-                                       "justifyMode":  "center",
-                                       "colorMode":  "background"
-                                   }
-                   },
-                   {
-                       "id":  7,
-                       "type":  "stat",
-                       "title":  "VIỆC CHECK SHEET ĐANG MỞ",
-                       "gridPos":  {
-                                       "y":  5,
-                                       "w":  6,
-                                       "h":  4,
-                                       "x":  0
-                                   },
-                       "datasource":  {
-                                          "type":  "mssql",
-                                          "uid":  "mes-mssql"
-                                      },
-                       "targets":  {
-                                       "editorMode":  "code",
-                                       "refId":  "A",
-                                       "datasource":  {
-                                                          "type":  "mssql",
-                                                          "uid":  "mes-mssql"
-                                                      },
-                                       "rawQuery":  true,
-                                       "rawSql":  "SELECT COUNT(*) AS v FROM dbo.vw_CsActionFlat WHERE Status IN (\u0027New\u0027,\u0027Doing\u0027)",
-                                       "format":  "table"
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "noValue":  "0",
-                                                            "color":  {
-                                                                          "fixedColor":  "red",
-                                                                          "mode":  "fixed"
-                                                                      },
-                                                            "decimals":  0,
-                                                            "unit":  ""
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "textMode":  "value",
-                                       "text":  {
-                                                    "valueSize":  84,
-                                                    "titleSize":  28
-                                                },
-                                       "graphMode":  "none",
-                                       "reduceOptions":  {
-                                                             "values":  false,
-                                                             "calcs":  [
-                                                                           "lastNotNull"
-                                                                       ],
-                                                             "fields":  ""
-                                                         },
-                                       "justifyMode":  "center",
-                                       "colorMode":  "background"
-                                   }
-                   },
-                   {
-                       "id":  8,
-                       "type":  "stat",
-                       "title":  "MỤC NG (24 GIỜ)",
-                       "gridPos":  {
-                                       "y":  5,
-                                       "w":  6,
-                                       "h":  4,
-                                       "x":  6
-                                   },
-                       "datasource":  {
-                                          "type":  "mssql",
-                                          "uid":  "mes-mssql"
-                                      },
-                       "targets":  {
-                                       "editorMode":  "code",
-                                       "refId":  "A",
-                                       "datasource":  {
-                                                          "type":  "mssql",
-                                                          "uid":  "mes-mssql"
-                                                      },
-                                       "rawQuery":  true,
-                                       "rawSql":  "SELECT COUNT(*) AS v FROM dbo.vw_CsResultFlat WHERE Status = \u0027NG\u0027 AND FilledAt \u003e= DATEADD(hour, -24, SYSDATETIME())",
-                                       "format":  "table"
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "noValue":  "0",
-                                                            "color":  {
-                                                                          "fixedColor":  "orange",
-                                                                          "mode":  "fixed"
-                                                                      },
-                                                            "decimals":  0,
-                                                            "unit":  ""
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "textMode":  "value",
-                                       "text":  {
-                                                    "valueSize":  84,
-                                                    "titleSize":  28
-                                                },
-                                       "graphMode":  "none",
-                                       "reduceOptions":  {
-                                                             "values":  false,
-                                                             "calcs":  [
-                                                                           "lastNotNull"
-                                                                       ],
-                                                             "fields":  ""
-                                                         },
-                                       "justifyMode":  "center",
-                                       "colorMode":  "background"
-                                   }
-                   },
-                   {
-                       "id":  9,
-                       "type":  "stat",
-                       "title":  "KHUÔN CHỜ NHẬP SỐ SHOT",
-                       "gridPos":  {
-                                       "y":  5,
-                                       "w":  6,
-                                       "h":  4,
-                                       "x":  12
-                                   },
-                       "datasource":  {
-                                          "type":  "mssql",
-                                          "uid":  "mes-mssql"
-                                      },
-                       "targets":  {
-                                       "editorMode":  "code",
-                                       "refId":  "A",
-                                       "datasource":  {
-                                                          "type":  "mssql",
-                                                          "uid":  "mes-mssql"
-                                                      },
-                                       "rawQuery":  true,
-                                       "rawSql":  "SELECT ISNULL(SUM(MissingCount), 0) AS v FROM dbo.vw_MoldShotStatus WHERE Active = 1",
-                                       "format":  "table"
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "noValue":  "0",
-                                                            "color":  {
-                                                                          "fixedColor":  "yellow",
-                                                                          "mode":  "fixed"
-                                                                      },
-                                                            "decimals":  0,
-                                                            "unit":  ""
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "textMode":  "value",
-                                       "text":  {
-                                                    "valueSize":  84,
-                                                    "titleSize":  28
-                                                },
-                                       "graphMode":  "none",
-                                       "reduceOptions":  {
-                                                             "values":  false,
-                                                             "calcs":  [
-                                                                           "lastNotNull"
-                                                                       ],
-                                                             "fields":  ""
-                                                         },
-                                       "justifyMode":  "center",
-                                       "colorMode":  "background"
-                                   }
-                   },
-                   {
-                       "id":  10,
-                       "type":  "stat",
-                       "title":  "KHUÔN QUÁ HẠN BẢO DƯỠNG",
-                       "gridPos":  {
-                                       "y":  5,
-                                       "w":  6,
-                                       "h":  4,
-                                       "x":  18
-                                   },
-                       "datasource":  {
-                                          "type":  "mssql",
-                                          "uid":  "mes-mssql"
-                                      },
-                       "targets":  {
-                                       "editorMode":  "code",
-                                       "refId":  "A",
-                                       "datasource":  {
-                                                          "type":  "mssql",
-                                                          "uid":  "mes-mssql"
-                                                      },
-                                       "rawQuery":  true,
-                                       "rawSql":  "SELECT COUNT(*) AS v FROM dbo.vw_MoldShotStatus WHERE Active = 1 AND MaintLevel = 2",
-                                       "format":  "table"
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "noValue":  "0",
-                                                            "color":  {
-                                                                          "fixedColor":  "red",
-                                                                          "mode":  "fixed"
-                                                                      },
-                                                            "decimals":  0,
-                                                            "unit":  ""
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "textMode":  "value",
-                                       "text":  {
-                                                    "valueSize":  84,
-                                                    "titleSize":  28
-                                                },
-                                       "graphMode":  "none",
-                                       "reduceOptions":  {
-                                                             "values":  false,
-                                                             "calcs":  [
-                                                                           "lastNotNull"
-                                                                       ],
-                                                             "fields":  ""
-                                                         },
-                                       "justifyMode":  "center",
-                                       "colorMode":  "background"
-                                   }
-                   },
-                   {
-                       "id":  11,
-                       "type":  "table",
-                       "title":  "MÁY CẦN CHÚ Ý (dừng / lỗi / mất kết nối)",
-                       "gridPos":  {
-                                       "y":  9,
-                                       "w":  12,
-                                       "h":  10,
-                                       "x":  0
-                                   },
-                       "datasource":  {
-                                          "type":  "mssql",
-                                          "uid":  "mes-mssql"
-                                      },
-                       "targets":  {
-                                       "editorMode":  "code",
-                                       "refId":  "A",
-                                       "datasource":  {
-                                                          "type":  "mssql",
-                                                          "uid":  "mes-mssql"
-                                                      },
-                                       "rawQuery":  true,
-                                       "rawSql":  "SELECT MachineCode AS [Máy], CASE Status WHEN 2 THEN N\u0027Dừng\u0027 WHEN 3 THEN N\u0027Lỗi\u0027 ELSE N\u0027Mất kết nối\u0027 END AS [Trạng thái], StatusMinutes AS [Phút], COALESCE(AlarmText, LastError, N\u0027\u0027) AS [Ghi chú] FROM dbo.vw_MachineOverview WHERE Status \u003c\u003e 1 ORDER BY Status DESC, StatusMinutes DESC",
-                                       "format":  "table"
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "custom":  {
-                                                                           "align":  "left",
-                                                                           "cellOptions":  {
-                                                                                               "type":  "auto"
-                                                                                           },
-                                                                           "fontSize":  "lg"
-                                                                       }
-                                                        },
-                                           "overrides":  [
-                                                             {
-                                                                 "properties":  [
-                                                                                    {
-                                                                                        "id":  "mappings",
-                                                                                        "value":  [
-                                                                                                      {
-                                                                                                          "options":  {
-                                                                                                                          "Mất kết nối":  {
-                                                                                                                                              "index":  2,
-                                                                                                                                              "color":  "dark-gray"
-                                                                                                                                          },
-                                                                                                                          "Dừng":  {
-                                                                                                                                       "index":  0,
-                                                                                                                                       "color":  "orange"
-                                                                                                                                   },
-                                                                                                                          "Lỗi":  {
-                                                                                                                                      "index":  1,
-                                                                                                                                      "color":  "red"
-                                                                                                                                  }
-                                                                                                                      },
-                                                                                                          "type":  "value"
-                                                                                                      }
-                                                                                                  ]
-                                                                                    },
-                                                                                    {
-                                                                                        "id":  "custom.cellOptions",
-                                                                                        "value":  {
-                                                                                                      "type":  "color-background"
-                                                                                                  }
-                                                                                    }
-                                                                                ],
-                                                                 "matcher":  {
-                                                                                 "id":  "byName",
-                                                                                 "options":  "Trạng thái"
-                                                                             }
-                                                             }
-                                                         ]
-                                       },
-                       "options":  {
-                                       "showHeader":  true,
-                                       "footer":  {
-                                                      "show":  false
-                                                  },
-                                       "cellHeight":  "lg"
-                                   }
-                   },
-                   {
-                       "id":  12,
-                       "type":  "table",
-                       "title":  "VIỆC CHECK SHEET ĐANG MỞ",
-                       "gridPos":  {
-                                       "y":  9,
-                                       "w":  12,
-                                       "h":  10,
-                                       "x":  12
-                                   },
-                       "datasource":  {
-                                          "type":  "mssql",
-                                          "uid":  "mes-mssql"
-                                      },
-                       "targets":  {
-                                       "editorMode":  "code",
-                                       "refId":  "A",
-                                       "datasource":  {
-                                                          "type":  "mssql",
-                                                          "uid":  "mes-mssql"
-                                                      },
-                                       "rawQuery":  true,
-                                       "rawSql":  "SELECT Target AS [Đối tượng], Title AS [Nội dung], Status AS [Trạng thái], ISNULL(AssignedTo, N\u0027-\u0027) AS [Người nhận], HoursOpen AS [Giờ mở] FROM dbo.vw_CsActionFlat WHERE Status IN (\u0027New\u0027,\u0027Doing\u0027) ORDER BY CreatedAt",
-                                       "format":  "table"
-                                   },
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "custom":  {
-                                                                           "align":  "left",
-                                                                           "cellOptions":  {
-                                                                                               "type":  "auto"
-                                                                                           },
-                                                                           "fontSize":  "lg"
-                                                                       }
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "showHeader":  true,
-                                       "footer":  {
-                                                      "show":  false
-                                                  },
-                                       "cellHeight":  "lg"
-                                   }
-                   }
-               ]
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              }
+            ],
+            "matcher": {
+              "id": "byName",
+              "options": "Trạng thái"
+            }
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        },
+        "cellHeight": "lg"
+      }
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "VIỆC CHECK SHEET ĐANG MỞ",
+      "gridPos": {
+        "y": 9,
+        "w": 12,
+        "h": 10,
+        "x": 12
+      },
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT Target AS [Đối tượng], Title AS [Nội dung], Status AS [Trạng thái], ISNULL(AssignedTo, N'-') AS [Người nhận], HoursOpen AS [Giờ mở] FROM dbo.vw_CsActionFlat WHERE Status IN ('New','Doing') ORDER BY CreatedAt",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "fontSize": "lg"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        },
+        "cellHeight": "lg"
+      }
+    }
+  ]
 }
