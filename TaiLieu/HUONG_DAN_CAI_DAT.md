@@ -133,6 +133,8 @@ Chạy lại file này bao nhiêu lần cũng được. Khi đã có DB `MES`, s
    - **Danh mục → Máy → In tem QR**;
    - **Danh mục → Khuôn → In tem QR**, hoặc dùng file sẵn `TemQR\TemQR_Khuon_*.pdf`.
 
+**Địa chỉ không cần ghi cổng (từ 25/11/2026):** `CaiHttps.ps1` cho MesWeb nghe thêm cổng chuẩn, nên gõ `http://192.168.70.250` (cổng 80) hoặc `https://192.168.70.250` (cổng 443) là vào. `:8080` và `:8443` vẫn dùng được. Máy đang chạy IIS thì bỏ qua cổng 80/443, dùng `CongCu\MES_CONG_80.bat`.
+
 ## Bước 4. Khi IP máy chủ khác 192.168.70.250
 
 - Sửa dòng `var SERVER_IP = '192.168.70.250';` ở đầu file `Web\wwwroot\app.js`. Dòng này dùng cho trang Cài app và nút mở bằng HTTPS.

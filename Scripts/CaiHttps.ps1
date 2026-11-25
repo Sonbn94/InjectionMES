@@ -56,12 +56,26 @@ W "3. Gắn chứng chỉ vào cổng ${Port}: $(($o | Where-Object { $_ -match 
 & netsh advfirewall firewall add rule name="InjectionMES Web $Port" dir=in action=allow protocol=TCP localport=$Port remoteip=LocalSubnet 2>&1 | Out-Null
 W "   Tường lửa: mở cổng $Port cho mạng nội bộ"
 
+# ---- 3b. Cổng chuẩn 80 (http) + 443 (https): gõ http://192.168.70.250 hoặc https://192.168.70.250 không cần ghi cổng.
+# Máy đang chạy IIS (W3SVC) thì bỏ qua để khỏi tranh cổng – dùng CongCu\MES_CONG_80.bat.
+$stdPorts = -not (Get-Service W3SVC -ErrorAction SilentlyContinue | Where-Object Status -eq 'Running')
+if ($stdPorts) {
+    & netsh http delete sslcert ipport=0.0.0.0:443 2>&1 | Out-Null
+    $o = & netsh http add sslcert ipport=0.0.0.0:443 certhash=$($srv.Thumbprint) appid=$AppId certstorename=MY 2>&1
+    W "   Gắn chứng chỉ vào cổng 443: $(($o | Where-Object { $_ -match '\S' }) -join ' ')"
+    foreach ($fp in 80, 443) {
+        & netsh advfirewall firewall delete rule name="InjectionMES Web $fp" 2>&1 | Out-Null
+        & netsh advfirewall firewall add rule name="InjectionMES Web $fp" dir=in action=allow protocol=TCP localport=$fp remoteip=LocalSubnet 2>&1 | Out-Null
+    }
+    W '   Tường lửa: mở cổng 80, 443 cho mạng nội bộ'
+} else { W '   IIS đang chạy → không dùng cổng 80/443 cho MES (chạy CongCu\MES_CONG_80.bat nếu muốn).' }
+
 # ---- 4. MesWeb nghe cả HTTP và HTTPS
 $cfg = "$R\Web\MesWeb.exe.config"
 Copy-Item $cfg "$cfg.bak_$(Get-Date -Format yyyyMMdd_HHmmss)"
 [xml]$x = Get-Content $cfg -Encoding UTF8
 $n = $x.configuration.appSettings.add | Where-Object { $_.key -eq 'UrlPrefix' }
-$n.value = "http://+:8080/;https://+:$Port/"
+$n.value = if ($stdPorts) { "http://+:80/;http://+:8080/;https://+:443/;https://+:$Port/" } else { "http://+:8080/;https://+:$Port/" }
 $x.Save($cfg)
 W "4. MesWeb.exe.config: UrlPrefix = $($n.value)"
 Restart-Service MesWeb -Force
@@ -69,7 +83,7 @@ Start-Sleep 4
 W "   Dịch vụ MesWeb: $((Get-Service MesWeb).Status)"
 
 # ---- 5. kiểm tra
-foreach ($u in "http://localhost:8080/", "https://localhost:$Port/") {
+foreach ($u in @("http://localhost:8080/", "https://localhost:$Port/") + $(if ($stdPorts) { 'http://localhost/', 'https://localhost/' })) {
     try { $resp = Invoke-WebRequest $u -UseBasicParsing -TimeoutSec 10; W "5. $u → $($resp.StatusCode)" } catch { W "5. [LỖI] $u → $($_.Exception.Message)" }
 }
 $wl = Get-ChildItem "$R\Web\Logs" -Filter 'web_*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
