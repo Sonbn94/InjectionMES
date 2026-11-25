@@ -30,7 +30,8 @@ Quy tắc chọn ổ: `Scripts\OLuuTru.ps1` – chỉ ổ cứng cố định, t
 
 ## Lưu ý
 
-- Hai ổ Toshiba 2 TB hiện chỉ thấy gộp thành một ổ D: 1863 GB. Cần biết chúng đang chạy **RAID 1 (gương)** hay **gộp/riêng lẻ** thì xem Disk Management hoặc BIOS/Intel RST. Nếu không phải gương thì sao lưu D: vẫn chưa an toàn trước hỏng ổ – nên chép thêm ra NAS / USB định kỳ.
+- Hai ổ Toshiba 2 TB là **ổ Dynamic, volume D: kiểu Mirror (RAID 1 phần mềm của Windows)** – xác nhận bằng `diskpart` 25/11/2026. Lúc kiểm tra trạng thái là **Rebuild** (gương đang đồng bộ lại), chưa đủ dự phòng cho đến khi chuyển sang Healthy (xem Disk Management). Gương không thay cho sao lưu: vẫn nên chép `D:\MES_Backup` ra NAS / USB định kỳ.
+- Grafana 13.3.1 cài 25/11/2026 (cổng 3000, đủ 7 dashboard, nguồn dữ liệu MES OK). Lần đầu đăng nhập `admin / admin` rồi **đổi mật khẩu ngay**.
 - SQL Server Express chỉ dùng tối đa 1 GB RAM cho bộ nhớ đệm và 4 nhân, nên 32 GB RAM dư rất nhiều; không cần chỉnh.
 - Muốn đổi ổ dữ liệu: gắn ổ mới, chạy `CongCu\CHUYEN_DU_LIEU_SANG_O_CUNG.bat`.
 - Chuyển máy lần sau: xem [HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md).
