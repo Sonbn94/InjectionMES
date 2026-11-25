@@ -69,9 +69,9 @@ W "2. Đã ghi nguồn dữ liệu MES (localhost:14330, user mes_grafana) và n
 
 # ---- 3. custom.ini: giờ VN, không gửi dữ liệu thống kê, không kiểm tra cập nhật
 $ini = "$GF\conf\custom.ini"
-if (-not (Test-Path $ini)) {
-    @'
-# InjectionMES - cau hinh rieng (ghi de defaults.ini)
+if (Test-Path $ini) { Copy-Item $ini "$ini.bak_$(Get-Date -Format yyyyMMdd_HHmmss)" }   # luôn ghi lại bản chuẩn, giữ bản cũ để quay lại
+@'
+# InjectionMES - cau hinh rieng (ghi de defaults.ini). Tao boi Scripts\CaiGrafana.ps1 (giong CaiSoDoXuong.ps1)
 [server]
 http_port = 3000
 
@@ -86,13 +86,23 @@ default_theme = dark
 [date_formats]
 default_timezone = browser
 
-# Doi enabled = true de TV xuong xem khong can dang nhap (vai tro Viewer):
+# TV xuong / may khac xem KHONG CAN DANG NHAP, chi duoc xem (Viewer). Sua dashboard: dang nhap admin.
+# Muon tat: doi enabled = false roi khoi dong lai dich vu Grafana.
 [auth.anonymous]
-enabled = false
+enabled = true
+org_name = Main Org.
 org_role = Viewer
+hide_version = true
+
+# Mo http://server:3000 la vao thang so do xuong
+[dashboards]
+default_home_dashboard_path = C:/InjectionMES/Grafana/dashboards/00-so-do-xuong.json
+
+# Server chi dung datasource MSSQL - khong nap plugin khac
+[plugins]
+disable_plugins = cloudwatch,stackdriver,elasticsearch,influxdb,grafana-postgresql-datasource,jaeger,loki,mysql,opentsdb,prometheus,grafana-pyroscope-datasource,tempo,zipkin,grafana-azure-monitor-datasource,graphite,parca,grafana-testdata-datasource
 '@ | Set-Content $ini -Encoding ASCII
-    W '3. Đã tạo custom.ini (cổng 3000, tắt gửi thống kê/kiểm tra cập nhật).'
-} else { W '3. custom.ini đã có – giữ nguyên.' }
+W '3. Đã ghi custom.ini: cổng 3000, xem không cần đăng nhập (Viewer), trang chủ = Sơ đồ xưởng, tắt gửi thống kê.'
 
 # ---- 4. Tường lửa: cổng 3000 chỉ cho mạng LAN
 netsh advfirewall firewall delete rule name="Grafana 3000" | Out-Null
