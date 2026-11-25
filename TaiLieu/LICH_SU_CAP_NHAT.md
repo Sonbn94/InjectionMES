@@ -1086,3 +1086,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã bật HTTPS cổng 8443** lúc 2026-11-25 08:31:45 – chứng chỉ server hết hạn 02/02/2029.
 
 > **Đã bật HTTPS cổng 8443** lúc 2026-11-25 09:51:27 – chứng chỉ server hết hạn 02/02/2029.
+
+> **Đã cài gói 2026-11-25f_menu_gon_shot_theo_gio** lúc 2026-11-25 13:02:45 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-25f_menu_gon_shot_theo_gio_20261125_130233`

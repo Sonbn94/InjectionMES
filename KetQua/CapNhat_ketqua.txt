@@ -1,66 +1,63 @@
-﻿CẬP NHẬT – 2026-11-24 14:27:21
-Gói: 2026-11-25e_collector_khong_mat_shot
+﻿CẬP NHẬT – 2026-11-25 13:02:33
+Gói: 2026-11-25f_menu_gon_shot_theo_gio
 Lý do / nội dung:
-   2026-11-25 (e) – Collector không mất shot (sửa theo rà soát code 24/11, BAO_CAO_RA_SOAT_CODE_2026-11-24.md mục 2A)
-   Lý do: anh Sơn 24/11: sửa tiếp phần Collector. Rà soát thấy Collector có thể mất shot / trạng thái thật và tính thời gian chạy dư.
-   - Collector\InjectionCollector.exe (dịch vụ InjectionCollector khởi động lại vài giây; không đổi CSDL):
-     1. SQL quá thời gian chờ / deadlock / lỗi mạng = lỗi TẠM: giữ lô và ghi lại (trước đây bỏ luôn dòng shot / trạng thái, vd. lúc xóa dữ liệu cũ 2 giờ sáng, sao lưu).
-     2. Mất kết nối / dịch vụ tắt mà máy vẫn chạy: BÙ shot khi bước nhảy bộ đếm hợp lý với thời gian gián đoạn (≤ thời gian ÷ 0,8 chu kỳ chuẩn, tối đa 20 000; trước đây > 500 shot bị bỏ hẳn). Dòng bù không có chu kỳ; nhật ký ghi "bù N shot".
-     3. Hết shot → trạng thái Dừng tính từ shot cuối + 1 chu kỳ chuẩn (trước đây từ lúc phát hiện, trễ ≥ 30 giây mỗi lần dừng → A cao, P thấp).
-     4. Dừng dịch vụ (cập nhật, tắt máy chủ): mỗi máy ghi "Mất kết nối" ngay.
-     5. Sửa cấu hình máy: bộ đọc mới nhận bộ đếm trong bộ nhớ của bộ đọc cũ (không đếm trùng shot), chờ luồng cũ dừng hẳn (không 2 luồng đọc 1 máy).
-     6. FOCAS: lỗi bận / reset (EW_BUSY, EW_RESET) không còn tách dải đọc vĩnh viễn; chỉ thôi đọc nội dung cảnh báo khi máy thật sự không hỗ trợ.
-     7. Bộ đếm Modbus 16 bit quay vòng 65535 → 0 không mất shot; JSON lồng sâu không làm tràn ngăn xếp.
-   Đã thử (máy giả lập Modbus + Collector bản mới trên bản sao DB MES_THU, 6 máy thật tắt trong bản sao): chạy bình thường; dừng → giờ Dừng = shot cuối + 5 s; mất kết nối 75 s bù 12 shot; dừng dịch vụ ghi Mất kết nối; chạy lại sau 2 giờ bù 800 shot; bước nhảy vô lý 5 000 shot sau vài giây bị bỏ; khóa bảng Shot 45 giây (SQL quá thời gian chờ) → 41/41 shot liên tục, không trùng, không bỏ; đổi cấu hình giữa chừng → không trùng shot, không trạng thái thừa; 16 bit qua 65535 liên tục. Chưa thử: FOCAS báo bận trên máy thật.
-   Sau khi cài: chạy KiemTra.sql – mọi máy đang chạy có shot trong 5 phút gần nhất.
-2. Cập nhật Collector (dịch vụ InjectionCollector)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-25e_collector_khong_mat_shot_20261124_142721\Collector
-   + InjectionCollector.exe
-   Dịch vụ InjectionCollector: Running
+   2026-11-25 (f) – Tên cột gọn, cột Khách hàng, menu gom nhóm, Shot theo giờ
+   Lý do: anh Sơn 25/11:
+   1. Tên cột trên MES bỏ phần trong ngoặc – ghi chú cách nhập chỉ để ở file mẫu tải xuống.
+      - Danh mục: tên cột ngắn (Mã khuôn, Chu kỳ chuẩn, Chu kỳ bảo dưỡng, Mã tài sản, Chu kỳ đọc, Mã ca, Có kế hoạch…); ghi chú chuyển vào dòng tiêu đề của FILE MẪU,
+        gợi ý mờ trong ô nhập và chú thích khi rê chuột lên tên cột. File Excel cũ (tên cột cũ) vẫn nhập được.
+      - Mọi bảng khác: tên cột không hiện phần "(…)" (vd. "Chạy (h)" → "Chạy"); đầy đủ khi rê chuột và trong file CSV / Excel xuất ra.
+   2. Danh mục khuôn: cột "Sản phẩm" đổi thành "Khách hàng"; SQL 34 bỏ phần " | Asset Jxxxx" (mã tài sản đã ở cột Mã tài sản) → cột chỉ còn tên khách (SAMKWANG / SEOWON / UIL).
+   3. Menu gọn: thanh bên còn 8 mục (Tổng quan xưởng · Thông số máy · Nhập liệu sản xuất · Check sheet · Hiệu suất & báo cáo · Danh mục · Hệ thống · Trợ giúp);
+      mục nhiều trang hiện các trang con thành thẻ phía trên trang, bấm mục mở lại trang con xem gần nhất. Điện thoại: Menu ô nhóm theo các mục này. Liên kết cũ (#downtime…) vẫn đúng.
+   4. Shot theo giờ (Hiệu suất & báo cáo → Shot theo giờ): SQL 34 tạo bảng dbo.ShotHour (shot, sản phẩm, phút chạy / dừng / lỗi / mất kết nối, giờ nghỉ, dừng có kế hoạch, chu kỳ TB, khuôn – theo máy × giờ, giữ lâu dài)
+      + thủ tục dbo.usp_CalcShotHour + view dbo.vw_ShotHour (A, P theo giờ, dùng được cho Grafana). Đã tính lại toàn bộ dữ liệu cũ khi cài. MesWeb tự tính mỗi 5 phút.
+      Trang web: bảng máy × 24 giờ của 1 ngày sản xuất (08:00 → 08:00), ô = số shot, màu theo A×P; bấm máy xem chi tiết từng giờ; Xuất CSV.
+   - Database\34_ShotTheoGio_KhachHang.sql · Web\MesWeb.exe · Web\wwwroot\app.js, app.css
+   Đã thử: SQL 34 trên DB MES (tổng shot theo giờ = tổng bảng Shot 48 853; 24/11 khớp OEE ca), build MesWeb, giao diện trên bản thử cổng 8091 (dữ liệu thật 25/11 nạp giả lập, máy tính + điện thoại), nhập Excel tên cột mới / cũ.
+   Chưa thử: gọi /api/shothour và /api/catalog khi đăng nhập thật (cần tài khoản) – kiểm tra sau khi cài.
+1. Chạy 34_ShotTheoGio_KhachHang.sql ...
+   Changed database context to 'MES'.
+   34_ShotTheoGio_KhachHang: ShotHour 2460 dòng; khuôn còn "| Asset" trong Khách hàng: 0
+2. Cập nhật Web (dịch vụ MesWeb)
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-25f_menu_gon_shot_theo_gio_20261125_130233\Web
+   + MesWeb.exe
+   + wwwroot\app.css
+   + wwwroot\app.js
+   Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
-   5 dòng cuối web_20261124.log:
-     2026-11-24 14:07:03 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-24 14:07:07 === MesWeb đã dừng ===
-     2026-11-24 14:07:10 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:8443/ ===
-     2026-11-24 14:07:10 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-24 14:07:34 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+   5 dòng cuối web_20261125.log:
+     2026-11-25 12:49:49 Lỗi xử lý yêu cầu: The specified network name is no longer available
+     2026-11-25 12:49:49 Lỗi xử lý yêu cầu: The specified network name is no longer available
+     2026-11-25 13:02:33 === MesWeb đã dừng ===
+     2026-11-25 13:02:41 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-25 13:02:41 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
    Changed database context to 'MES'.
-   Code Shot5Phut ShotCuoi
-   ---- --------- --------
-   A-01 0 NULL
-   A-02 0 NULL
-   A-03 0 NULL
-   A-04 0 NULL
-   A-05 0 NULL
-   A-06 0 NULL
+   SoGio ShotTheoGio ShotGoc TinhLuc
+   ----- ----------- ------- -------
+   2460 48946 49035 2026-11-25 12:55:55
+   
+   (1 rows affected)
+   MachineCode HourStart Shots RunSec Availability Performance
+   ----------- --------- ----- ------ ------------ -----------
+   A-01 2026-11-25 12:00:00 150 3354 1.0000 .9839
+   A-02 2026-11-25 12:00:00 69 1956 .5832 .9877
+   A-03 2026-11-25 12:00:00 138 3354 1.0000 .9052
+   A-04 2026-11-25 12:00:00 113 3289 .9806 .9620
+   A-05 2026-11-25 12:00:00 0 0 .0000 NULL
+   A-06 2026-11-25 12:00:00 0 0 .0000 NULL
    
    (6 rows affected)
-   Ts Level MachineId Message
-   -- ----- --------- -------
-   2026-11-23 21:50:32 WARN 6 A-06: Kết nối thất bại: cnc_allclibhndl3 192.168.10.16 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:42:36 WARN 1 A-01: Kết nối thất bại: cnc_allclibhndl3 192.168.10.11 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:42:36 WARN 3 A-03: Kết nối thất bại: cnc_allclibhndl3 192.168.10.13 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:42:36 WARN 4 A-04: Kết nối thất bại: cnc_allclibhndl3 192.168.10.14 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:42:36 WARN 2 A-02: Kết nối thất bại: cnc_allclibhndl3 192.168.10.12 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:42:36 WARN 5 A-05: Kết nối thất bại: cnc_allclibhndl3 192.168.10.15 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:42:26 WARN 3 A-03: Lỗi đọc: pmc_rdpmcrng D8232–8235 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:42:26 WARN 2 A-02: Lỗi đọc: pmc_rdpmcrng D8232–8235 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:42:26 WARN 1 A-01: Lỗi đọc: pmc_rdpmcrng D8232–8235 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:42:26 WARN 4 A-04: Lỗi đọc: pmc_rdpmcrng D8232–8235 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:42:26 WARN 5 A-05: Lỗi đọc: pmc_rdpmcrng D8232–8235 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:36:52 WARN 5 A-05: Kết nối thất bại: cnc_allclibhndl3 192.168.10.15 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:36:52 WARN 4 A-04: Kết nối thất bại: cnc_allclibhndl3 192.168.10.14 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:36:52 WARN 2 A-02: Kết nối thất bại: cnc_allclibhndl3 192.168.10.12 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:36:52 WARN 1 A-01: Kết nối thất bại: cnc_allclibhndl3 192.168.10.11 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:36:52 WARN 3 A-03: Kết nối thất bại: cnc_allclibhndl3 192.168.10.13 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:36:42 WARN 5 A-05: Lỗi đọc: pmc_rdpmcrng D8232–8235 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:36:42 WARN 4 A-04: Lỗi đọc: pmc_rdpmcrng D8232–8235 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:36:42 WARN 1 A-01: Lỗi đọc: pmc_rdpmcrng D8232–8235 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
-   2026-11-23 10:36:42 WARN 2 A-02: Lỗi đọc: pmc_rdpmcrng D8232–8235 → EW_SOCKET: lỗi socket – sai IP, sai port, máy chưa bật FOCAS hoặc firewall chặn
+   KhachHang SoKhuon
+   --------- -------
+   SAMKWANG 98
+   SEOWON 78
+   UIL 14
+   NULL 1
    
-   (20 rows affected)
+   (4 rows affected)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-25e_collector_khong_mat_shot_20261124_142721\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-25f_menu_gon_shot_theo_gio_20261125_130233\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

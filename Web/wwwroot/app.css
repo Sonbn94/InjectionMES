@@ -647,3 +647,19 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
   .anaout .tablewrap { max-height: none; }
 }
 @media (min-width: 761px) { .anaout td.wrap { min-width: 220px; } }
+
+/* ---------- menu gọn (25/11/2026): mục chung ở thanh bên + thẻ trang con phía trên trang ---------- */
+.nav { padding-top: 4px; }
+.nav a { display: flex; align-items: center; gap: 6px; }
+.nav a .hubn { margin-left: auto; font-size: 11px; color: #9ca3af; background: rgba(255,255,255,.08); border-radius: 8px; padding: 0 6px; }
+.nav a.on .hubn { color: #fff; background: rgba(255,255,255,.2); }
+.hubbar { display: flex; gap: 2px; background: #fff; border-bottom: 1px solid var(--line); padding: 0 12px; overflow-x: auto; flex: none; }
+.hubbar a { padding: 9px 14px; color: var(--dim); text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; font-size: 14px; }
+.hubbar a:hover { color: var(--ink); }
+.hubbar a.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+@media (max-width: 760px) { .hubbar { padding: 0 4px; } .hubbar a { padding: 9px 10px; font-size: 13.5px; } }
+/* Shot theo giờ */
+.shmat .tablewrap { flex: none; min-height: 0; margin-bottom: 10px; }
+table.shgrid td.shcell { min-width: 34px; text-align: center; font-size: 12.5px; }
+table.shgrid th { text-align: center; }
+.subhead { margin: 4px 0 8px; font-size: 16px; }
