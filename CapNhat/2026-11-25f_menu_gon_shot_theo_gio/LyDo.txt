@@ -1,0 +1,15 @@
+2026-11-25 (f) – Tên cột gọn, cột Khách hàng, menu gom nhóm, Shot theo giờ
+Lý do: anh Sơn 25/11:
+1. Tên cột trên MES bỏ phần trong ngoặc – ghi chú cách nhập chỉ để ở file mẫu tải xuống.
+   - Danh mục: tên cột ngắn (Mã khuôn, Chu kỳ chuẩn, Chu kỳ bảo dưỡng, Mã tài sản, Chu kỳ đọc, Mã ca, Có kế hoạch…); ghi chú chuyển vào dòng tiêu đề của FILE MẪU,
+     gợi ý mờ trong ô nhập và chú thích khi rê chuột lên tên cột. File Excel cũ (tên cột cũ) vẫn nhập được.
+   - Mọi bảng khác: tên cột không hiện phần "(…)" (vd. "Chạy (h)" → "Chạy"); đầy đủ khi rê chuột và trong file CSV / Excel xuất ra.
+2. Danh mục khuôn: cột "Sản phẩm" đổi thành "Khách hàng"; SQL 34 bỏ phần " | Asset Jxxxx" (mã tài sản đã ở cột Mã tài sản) → cột chỉ còn tên khách (SAMKWANG / SEOWON / UIL).
+3. Menu gọn: thanh bên còn 8 mục (Tổng quan xưởng · Thông số máy · Nhập liệu sản xuất · Check sheet · Hiệu suất & báo cáo · Danh mục · Hệ thống · Trợ giúp);
+   mục nhiều trang hiện các trang con thành thẻ phía trên trang, bấm mục mở lại trang con xem gần nhất. Điện thoại: Menu ô nhóm theo các mục này. Liên kết cũ (#downtime…) vẫn đúng.
+4. Shot theo giờ (Hiệu suất & báo cáo → Shot theo giờ): SQL 34 tạo bảng dbo.ShotHour (shot, sản phẩm, phút chạy / dừng / lỗi / mất kết nối, giờ nghỉ, dừng có kế hoạch, chu kỳ TB, khuôn – theo máy × giờ, giữ lâu dài)
+   + thủ tục dbo.usp_CalcShotHour + view dbo.vw_ShotHour (A, P theo giờ, dùng được cho Grafana). Đã tính lại toàn bộ dữ liệu cũ khi cài. MesWeb tự tính mỗi 5 phút.
+   Trang web: bảng máy × 24 giờ của 1 ngày sản xuất (08:00 → 08:00), ô = số shot, màu theo A×P; bấm máy xem chi tiết từng giờ; Xuất CSV.
+- Database\34_ShotTheoGio_KhachHang.sql · Web\MesWeb.exe · Web\wwwroot\app.js, app.css
+Đã thử: SQL 34 trên DB MES (tổng shot theo giờ = tổng bảng Shot 48 853; 24/11 khớp OEE ca), build MesWeb, giao diện trên bản thử cổng 8091 (dữ liệu thật 25/11 nạp giả lập, máy tính + điện thoại), nhập Excel tên cột mới / cũ.
+Chưa thử: gọi /api/shothour và /api/catalog khi đăng nhập thật (cần tài khoản) – kiểm tra sau khi cài.

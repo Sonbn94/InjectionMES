@@ -616,7 +616,9 @@ namespace MesWeb
         }
 
         // ================================================================== danh mục
-        class Col { public string Name, Type, Label; public string[] Options; public bool Required; }
+        class Col { public string Name, Type, Label, Hint; public string[] Options, Old; public bool Required;
+            /// <summary>Ghi chú cách nhập (chỉ hiện ở file mẫu Excel + gợi ý trong ô nhập, KHÔNG ghi vào tên cột trên web – 25/11/2026); Old = tên cột cũ (file Excel cũ vẫn nhập được).</summary>
+            public Col H(string hint, params string[] old) { Hint = hint; Old = old; return this; } }
         class Table { public string Name, Title, Key; public bool Identity; public Col[] Cols; public string OrderBy; public string[] Unique; }
 
         static Col C(string name, string type, string label, bool required = false, params string[] options)
@@ -630,20 +632,20 @@ namespace MesWeb
             { "machine", new Table { Name = "Machine", Title = "Máy", Key = "MachineId", Identity = true, OrderBy = "SortOrder, Code", Unique = new[] { "Code" }, Cols = new[] {
                 C("Code", "text", "Mã máy", true), C("Name", "text", "Tên"), C("Brand", "text", "Hãng", true), C("Model", "text", "Model"), C("Area", "text", "Khu vực"),
                 C("IpAddress", "text", "Địa chỉ IP"), C("Protocol", "select", "Giao thức", true, "Focas", "Euromap63", "ModbusIO", "None"),
-                C("PollIntervalMs", "int", "Chu kỳ đọc (ms)", true), C("Enabled", "bool", "Bật thu thập"), C("SortOrder", "int", "Thứ tự", true),
-                C("ConfigJson", "json", "ConfigJson") } } },
+                C("PollIntervalMs", "int", "Chu kỳ đọc", true).H("mili giây, 1000 = 1 giây", "Chu kỳ đọc (ms)"), C("Enabled", "bool", "Bật thu thập"), C("SortOrder", "int", "Thứ tự", true),
+                C("ConfigJson", "json", "ConfigJson").H("cấu hình địa chỉ đọc của máy, dạng JSON") } } },
             { "mold", new Table { Name = "Mold", Title = "Khuôn", Key = "MoldId", Identity = true, OrderBy = "Model, Item, MoldNo, Code", Unique = new[] { "Code" }, Cols = new[] {
                 C("Model", "text", "Model", true), C("Item", "text", "Item", true), C("MoldNo", "text", "Số # khuôn", true),
-                C("Code", "text", "Mã khuôn (trống = tự tạo Model-Item#Số)"), C("ProductName", "text", "Sản phẩm"), C("Cavity", "int", "Số cavity", true),
-                C("StdCycleSec", "num", "Chu kỳ chuẩn (s)", true), C("Active", "bool", "Đang dùng"),
-                C("NoCounter", "bool", "Không có bộ đếm shot"), C("MaintIntervalShots", "int", "Chu kỳ bảo dưỡng (shot, trống = 50 000)"),
-                C("AssetCode", "text", "Mã tài sản (tem QR trên khuôn, trống = chưa có)") } } },
+                C("Code", "text", "Mã khuôn").H("để trống = tự tạo Model-Item#Số", "Mã khuôn (trống = tự tạo Model-Item#Số)"), C("ProductName", "text", "Khách hàng").H("tên khách hàng, vd. SAMKWANG", "Sản phẩm", "Customer"), C("Cavity", "int", "Số cavity", true),
+                C("StdCycleSec", "num", "Chu kỳ chuẩn", true).H("giây / shot", "Chu kỳ chuẩn (s)"), C("Active", "bool", "Đang dùng"),
+                C("NoCounter", "bool", "Không có bộ đếm shot").H("1 = khuôn không gắn bộ đếm, 0 = có"), C("MaintIntervalShots", "int", "Chu kỳ bảo dưỡng").H("số shot, để trống = 50 000", "Chu kỳ bảo dưỡng (shot, trống = 50 000)"),
+                C("AssetCode", "text", "Mã tài sản").H("số trên tem QR của khuôn, để trống = chưa có", "Mã tài sản (tem QR trên khuôn, trống = chưa có)") } } },
             { "shift", new Table { Name = "Shift", Title = "Ca", Key = "ShiftId", Identity = true, OrderBy = "StartTime", Unique = new[] { "Name" }, Cols = new[] {
-                C("Name", "text", "Tên ca", true), C("StartTime", "time", "Bắt đầu", true), C("EndTime", "time", "Kết thúc", true), C("Active", "bool", "Đang dùng") } } },
+                C("Name", "text", "Tên ca", true), C("StartTime", "time", "Bắt đầu", true).H("giờ:phút, vd. 08:00"), C("EndTime", "time", "Kết thúc", true).H("giờ:phút, vd. 20:00"), C("Active", "bool", "Đang dùng") } } },
             { "shiftbreak", new Table { Name = "ShiftBreak", Title = "Giờ nghỉ", Key = "Id", Identity = true, OrderBy = "ShiftId, StartTime", Unique = new[] { "ShiftId", "StartTime" }, Cols = new[] {
-                C("ShiftId", "int", "Mã ca (ShiftId)", true), C("Name", "text", "Tên"), C("StartTime", "time", "Bắt đầu", true), C("EndTime", "time", "Kết thúc", true) } } },
+                C("ShiftId", "int", "Mã ca", true).H("số ID của ca – xem cột ID ở tab Ca", "Mã ca (ShiftId)"), C("Name", "text", "Tên"), C("StartTime", "time", "Bắt đầu", true), C("EndTime", "time", "Kết thúc", true) } } },
             { "stopreason", new Table { Name = "StopReason", Title = "Lý do dừng", Key = "Code", Identity = false, OrderBy = "Category, Code", Unique = new[] { "Code" }, Cols = new[] {
-                C("Code", "text", "Mã", true), C("Name", "text", "Tên lý do", true), C("Category", "text", "Nhóm"), C("IsPlanned", "bool", "Có kế hoạch (không tính vào OEE)") } } },
+                C("Code", "text", "Mã", true), C("Name", "text", "Tên lý do", true), C("Category", "text", "Nhóm"), C("IsPlanned", "bool", "Có kế hoạch").H("1 = dừng có kế hoạch, không tính vào OEE", "Có kế hoạch (không tính vào OEE)") } } },
             { "defecttype", new Table { Name = "DefectType", Title = "Loại lỗi đúc", Key = "Code", Identity = false, OrderBy = "SortOrder, Name", Unique = new[] { "Code" }, Cols = new[] {
                 C("Code", "text", "Mã", true), C("Name", "text", "Tên lỗi", true), C("Category", "text", "Nhóm"), C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
         };
@@ -658,7 +660,7 @@ namespace MesWeb
         static object CatalogGet(Ctx c)
         {
             var t = TableOf(c);
-            var cols = t.Cols.Select(x => (object)Json.Obj("name", x.Name, "type", x.Type, "label", x.Label, "required", x.Required, "options", x.Options)).ToList();
+            var cols = t.Cols.Select(x => (object)Json.Obj("name", x.Name, "type", x.Type, "label", x.Label, "hint", x.Hint, "aliases", x.Old, "required", x.Required, "options", x.Options)).ToList();
             string list = string.Join(", ", new[] { t.Key }.Concat(t.Cols.Where(x => x.Name != t.Key).Select(x => x.Name)));
             return Json.Obj("title", t.Title, "key", t.Key, "identity", t.Identity, "columns", cols, "unique", t.Unique,
                             "rows", Sql.Query("SELECT " + list + " FROM dbo." + t.Name + " ORDER BY " + t.OrderBy));

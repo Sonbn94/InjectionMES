@@ -63,11 +63,15 @@ namespace MesWeb
             NotifyApi.Register(server);                 // thông báo đẩy + chuông (19/11/2026)
             ShotReportApi.Register(server);             // báo cáo shot khuôn gửi khách hàng (21/11/2026)
             CommMonitorApi.Register(server);            // giám sát truyền thông máy đúc + máy chủ (24/11/2026)
+            ShotHourApi.Register(server);               // shot theo giờ / OEE theo giờ (25/11/2026)
             server.Start();
+            if (Environment.GetCommandLineArgs().Any(a => a.Equals("/nojobs", StringComparison.OrdinalIgnoreCase)))
+            { Log("=== MesWeb chạy thử tại " + prefix + " – KHÔNG chạy việc nền (/nojobs) ==="); return server; }   // chạy thử song song bản chính (25/11/2026)
             MoldConditionApi.StartAuto();               // tự chụp điều kiện đúc mỗi 60 giây
             MoldShotApi.StartCleanup();                 // xóa ảnh bộ đếm khuôn quá hạn lưu (mỗi ngày)
             NotifyApi.Start();                          // dò sự cố gửi thông báo mỗi 30 giây
             CommMonitorApi.Start();                     // ping máy + lấy mẫu máy chủ mỗi phút
+            ShotHourApi.Start();                        // tính shot theo giờ mỗi 5 phút
             ShotReportApi.StartAuto();                  // tự tạo báo cáo shot khách hàng sau giờ chốt mỗi ngày
             Log("=== MesWeb đang chạy tại " + prefix + " ===");
             try { string cs = Sql.ConnectionString; Log("Cấu hình: " + Sql.PasswordNote); }

@@ -37,3 +37,4 @@
 31_CheckSheetViews.sql      *
 32_GiamSatTruyenThong.sql  *
 33_LoiDucPhanTich.sql      *
+34_ShotTheoGio_KhachHang.sql *

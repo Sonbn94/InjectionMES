@@ -66,6 +66,7 @@
     <Compile Include="Xlsx.cs" />
     <Compile Include="ShotReport.cs" />
     <Compile Include="Analysis.cs" />
+    <Compile Include="ShotHour.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="..\InjectionCollector\Core\MiniJson.cs">
       <Link>MiniJson.cs</Link>
