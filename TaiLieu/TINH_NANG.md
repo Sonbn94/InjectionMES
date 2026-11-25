@@ -3,7 +3,7 @@
 Cập nhật 24/11/2026. Xưởng đúc nhựa KB Tech.
 - Cài máy chủ mới: [HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md).
 - Chi tiết từng lần sửa: [LICH_SU_CAP_NHAT.md](LICH_SU_CAP_NHAT.md).
-- Hướng dẫn bằng hình cho kỹ thuật viên (đăng nhập → cài app → nhập liệu hằng ngày): [HuongDan/HUONG_DAN_KY_THUAT_VIEN.html](HuongDan/HUONG_DAN_KY_THUAT_VIEN.html).
+- Hướng dẫn bằng hình cho kỹ thuật viên (đăng nhập → cài app → nhập liệu hằng ngày): [HuongDan/HUONG_DAN_KY_THUAT_VIEN.html](../HuongDan/HUONG_DAN_KY_THUAT_VIEN.html).
 
 ## 1. Tổng quan hệ thống
 

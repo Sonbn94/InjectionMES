@@ -77,5 +77,5 @@ W ''
 W 'ĐỊA CHỈ MES: http://192.168.70.250  (vẫn dùng được :8080 và https://192.168.70.250:8443)'
 W "Trang /login cũ (IIS): http://192.168.70.250:$NewPort"
 W "Quay lại: chép MesWeb.exe.config.bak_$Ts thành MesWeb.exe.config + khởi động lại MesWeb; IIS: chép KetQua\applicationHost_$Ts.config.bak về C:\Windows\System32\inetsrv\config\applicationHost.config"
-Add-Content "$Root\LICH_SU_CAP_NHAT.md" "`r`n> **MES nhận cổng 80** lúc $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') – xem KetQua\Cong80_ketqua.txt." -Encoding UTF8
+Add-Content "$Root\TaiLieu\LICH_SU_CAP_NHAT.md" "`r`n> **MES nhận cổng 80** lúc $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') – xem KetQua\Cong80_ketqua.txt." -Encoding UTF8
 W "Đã lưu: $Out"

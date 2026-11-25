@@ -72,7 +72,9 @@ Có **2 trường hợp**, cả hai đều chạy cùng một file `CAI_DAT_MAY_
      - card mạng văn phòng: **192.168.70.250** (máy tính, điện thoại, TV dùng địa chỉ này);
      - card mạng máy đúc: **192.168.10.10**.
    - Dùng IP khác thì xem mục 4.
-   - Cần **ổ E:** để chứa bản sao lưu `E:\MES_Backup` và ảnh bộ đếm `E:\MES_AnhBoDem`.
+   - Cần **một ổ cứng dữ liệu riêng** (không phải ổ C:, không phải USB) để chứa sao lưu `<ổ>:\MES_Backup`, ảnh bộ đếm `<ổ>:\MES_AnhBoDem`, báo cáo shot `<ổ>:\MES_BaoCaoShot`.
+     - Bộ cài tự chọn theo thứ tự **E: → D: → ổ khác → C:** và **bỏ qua USB / CD** (`Scripts\OLuuTru.ps1`). Máy hiện tại dùng **D:**, xem [MAY_CHU.md](MAY_CHU.md).
+     - Đã lỡ cài dữ liệu vào C: hoặc ra USB: chạy `CongCu\CHUYEN_DU_LIEU_SANG_O_CUNG.bat` (không xóa gì, chỉ chép sang ổ cứng + đặt lại lịch sao lưu).
 2. **SQL Server 2025 Express**, đặt tên instance **`SQLEXPRESS01`**. Mọi script và cấu hình đều dùng tên này.
    - Không cần chỉnh gì thêm: script tự bật đăng nhập Mixed và cổng TCP 14330.
    - Nên cài thêm **SSMS** để xem dữ liệu khi cần.
@@ -153,7 +155,8 @@ C:\InjectionMES\
 ├─ CAP_NHAT.bat              ★ cập nhật bản mới (GitHub + gói CapNhat\)
 ├─ DON_DEP.bat                 dọn file thừa, log cũ, bản sao lưu cũ (liệt kê trước, gõ Y mới làm)
 ├─ MatKhau.txt               ★ mật khẩu 3 tài khoản SQL – file DUY NHẤT chứa mật khẩu (KHÔNG nằm trong git từ 19/11/2026; mẫu: MatKhau.mau.txt)
-├─ HUONG_DAN_CAI_DAT.md · TINH_NANG.md · README.md · LICH_SU_CAP_NHAT.md · TIEP_TUC.md
+├─ TaiLieu\                  ★ TẤT CẢ file .md: HUONG_DAN_CAI_DAT · TINH_NANG · README · LICH_SU_CAP_NHAT · TIEP_TUC · MAY_CHU · PHUONG_AN_* · KE_HOACH_MO_RONG · BAO_CAO_*
+│                              (riêng specs\, .specify\, src\FanucMatcher\README.md giữ chỗ cũ vì công cụ khác dùng)
 ├─ Collector\  Web\            chương trình đang chạy (2 dịch vụ) – CAP_NHAT ghi vào đây
 ├─ Database\                   01…23_*.sql, THU_TU_CAI_DAT.txt (thứ tự cài), install_database.bat, backup_database.bat, 99_SelfTest.sql
 ├─ CapNhat\                    gói cập nhật mới (chờ cài) – trống là đã cài hết

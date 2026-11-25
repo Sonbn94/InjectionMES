@@ -1,7 +1,7 @@
 ﻿#Requires -RunAsAdministrator
 # CÀI InjectionMES LÊN MÁY CHỦ MỚI (19/11/2026) – chạy bằng CAI_DAT_MAY_CHU_MOI.bat (Run as administrator). Chạy lại được.
 # Cần sẵn: thư mục C:\InjectionMES (git clone / chép nguyên thư mục), SQL Server 2025 Express instance SQLEXPRESS01,
-#          MatKhau.txt đã điền 3 mật khẩu. Hướng dẫn đầy đủ: HUONG_DAN_CAI_DAT.md
+#          MatKhau.txt đã điền 3 mật khẩu. Hướng dẫn đầy đủ: TaiLieu\HUONG_DAN_CAI_DAT.md
 # Các bước:
 #   1. Kiểm tra: quyền admin, thư mục, MatKhau.txt, sqlcmd, SQL Server, ổ E: (sao lưu + ảnh bộ đếm)
 #   2. Database MES: đã có → nâng cấp; chưa có → KHÔI PHỤC từ file sao lưu .bak (chuyển máy) hoặc TẠO MỚI (trống, tùy chọn nạp danh sách khuôn)
@@ -55,7 +55,9 @@ function Q($sql, $db = 'master') { $o = & $sq @sqo -S $Srv -E -b -W -h -1 -f 650
 $ver = Q "SELECT CAST(SERVERPROPERTY('ProductVersion') AS varchar(20))"
 if ($qe -ne 0) { Stop-All "Không kết nối được SQL $Srv bằng tài khoản Windows: $ver" }
 W "   Phiên bản SQL: $ver"
-if (-not (Test-Path 'E:\')) { W '   [CHÚ Ý] Không có ổ E: → sao lưu ở C:\MES_Backup; ảnh / báo cáo shot theo PhotoDir, ShotReportDir trong Web\MesWeb.exe.config (trống = C:\InjectionMES\Data\…).' Yellow }
+$dd = [string](& "$R\Scripts\OLuuTru.ps1")
+if ($dd -eq 'C:') { W '   [CHÚ Ý] Máy không có ổ cứng dữ liệu thứ 2 → sao lưu ở C:\MES_Backup (cùng ổ với hệ điều hành).' Yellow }
+else { W "   Ổ lưu dữ liệu (sao lưu, ảnh, báo cáo): $dd  (USB / CD không được dùng)" }
 
 # ------------------------------------------------------------------ 2. database
 W ''; W '2. DATABASE MES' Cyan

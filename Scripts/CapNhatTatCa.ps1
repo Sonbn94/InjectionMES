@@ -41,7 +41,7 @@ function Update-FromGit {
 
     $changed = @(G diff --name-only $old $new | Where-Object { $_ -ne '' })
     $dirty = @(G status --porcelain --untracked-files=no | Where-Object { $_.Length -gt 3 } | ForEach-Object { $_.Substring(3).Trim('"') })
-    $isLog = { param($p) $p -eq 'LICH_SU_CAP_NHAT.md' -or $p -like 'KetQua/*' }
+    $isLog = { param($p) $p -eq 'LICH_SU_CAP_NHAT.md' -or $p -eq 'TaiLieu/LICH_SU_CAP_NHAT.md' -or $p -like 'KetQua/*' }
     $same = @(); $bad = @(); $logs = @()
     foreach ($d in $dirty) {
         if ($changed -notcontains $d) { continue }                         # bản mới không đụng file này -> giữ nguyên thay đổi trên server

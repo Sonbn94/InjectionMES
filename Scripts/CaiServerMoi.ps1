@@ -98,10 +98,14 @@ if (Test-Path "$gitExe") {
 
 # ------------------------------------------------------------------ 4. dữ liệu
 W ''; W '4. DỮ LIỆU (ảnh, báo cáo, sao lưu)' Cyan
-$hasE = Test-Path 'E:\'
-if ($hasE -and (Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='E:'").DriveType -ne 3) { $hasE = $false; W '   E: không phải ổ cứng cố định (USB / CD) → dùng C:\MES_Data' Yellow }
+$dd = [string](& "$R\Scripts\OLuuTru.ps1")   # ổ cứng cố định để lưu dữ liệu: E: → D: → ổ khác → C: (bỏ qua USB / CD)
+W "   Ổ lưu dữ liệu: $dd"
 $web = "$R\Web\MesWeb.exe.config"
-if ($hasE) { $photo = 'E:\MES_AnhBoDem'; $rep = 'E:\MES_BaoCaoShot'; $bkDir = 'E:\MES_Backup' }
+if ($dd -ne 'C:') {
+  $photo = "$dd\MES_AnhBoDem"; $rep = "$dd\MES_BaoCaoShot"; $bkDir = "$dd\MES_Backup"
+  Set-Cfg $web 'PhotoDir' $photo; Set-Cfg $web 'ShotReportDir' $rep
+  W "   Ảnh / báo cáo / sao lưu → $dd\MES_* (đã ghi PhotoDir, ShotReportDir vào MesWeb.exe.config)"
+}
 else {
   $photo = 'C:\MES_Data\AnhBoDem'; $rep = 'C:\MES_Data\BaoCaoShot'; $bkDir = 'C:\MES_Backup'
   Set-Cfg $web 'PhotoDir' $photo; Set-Cfg $web 'ShotReportDir' $rep

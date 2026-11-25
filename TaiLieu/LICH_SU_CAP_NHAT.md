@@ -1076,3 +1076,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-25e_collector_khong_mat_shot** lúc 2026-11-24 14:27:28 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-25e_collector_khong_mat_shot_20261124_142721`
 
 > **Dọn dẹp 24/11/2026:** 19 gói đã cài (19o → 25e) chuyển vào `LuuTru\GoiCapNhat_2026-11\` (chỉ giữ LyDo.txt, DA_CAI.txt, KiemTra.sql, Database\*.sql); bỏ file chương trình trong gói (~40 MB) và các bản sao lưu `Backup\` trước 23/11.
+
+> **Đã bật HTTPS cổng 8443** lúc 2026-11-25 08:31:45 – chứng chỉ server hết hạn 02/02/2029.

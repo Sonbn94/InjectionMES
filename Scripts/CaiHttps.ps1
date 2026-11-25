@@ -78,5 +78,5 @@ W ''
 W 'ĐỊA CHỈ CHO ĐIỆN THOẠI:'
 foreach ($ip in ($ips | Where-Object { $_ -like '192.168.*' })) { W "   https://${ip}:$Port/   (cài chứng chỉ trước: http://${ip}:8080/ca.cer)" }
 W 'Hướng dẫn từng bước: mở web → menu "Cài app lên điện thoại".'
-Add-Content "$R\LICH_SU_CAP_NHAT.md" "`r`n> **Đã bật HTTPS cổng $Port** lúc $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') – chứng chỉ server hết hạn $($srv.NotAfter.ToString('dd/MM/yyyy'))." -Encoding UTF8
+Add-Content "$R\TaiLieu\LICH_SU_CAP_NHAT.md" "`r`n> **Đã bật HTTPS cổng $Port** lúc $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') – chứng chỉ server hết hạn $($srv.NotAfter.ToString('dd/MM/yyyy'))." -Encoding UTF8
 W "Đã lưu: $Out"

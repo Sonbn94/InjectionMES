@@ -135,7 +135,7 @@ if (Test-Path "$Pkg\KiemTra.sql") {
 # ---------------------------------------------------------------- 4. Ghi lịch sử
 $kq = if ($ok) { 'THÀNH CÔNG' } else { 'CÓ LỖI – xem CapNhat_ketqua.txt' }
 Set-Content "$Pkg\DA_CAI.txt" "Đã cài $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') – $kq – sao lưu: $Bak" -Encoding UTF8
-Add-Content "$Root\LICH_SU_CAP_NHAT.md" "`r`n> **Đã cài gói $Name** lúc $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') – $kq. Sao lưu bản cũ: ``$Bak``" -Encoding UTF8
+Add-Content "$Root\TaiLieu\LICH_SU_CAP_NHAT.md" "`r`n> **Đã cài gói $Name** lúc $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') – $kq. Sao lưu bản cũ: ``$Bak``" -Encoding UTF8
 W ''
 W "KẾT QUẢ: $kq"
 W "Quay lại bản cũ: chép nội dung $Bak\Web vào $Root\Web (dừng dịch vụ MesWeb trước)."

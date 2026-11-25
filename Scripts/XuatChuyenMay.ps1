@@ -53,8 +53,9 @@ if ($ChinhThuc -match '^[Yy]') {
 
 # ------------------------------------------------------------------ 2. sao lưu database
 W ''; W '2. SAO LƯU DATABASE MES' Cyan
-$bakTmp = "E:\MES_Backup\MES_ChuyenMay_$(Get-Date -Format 'yyyyMMdd_HHmm').bak"
-if (-not (Test-Path 'E:\MES_Backup')) { $bakTmp = "C:\MES_SaoLuu\MES_ChuyenMay_$(Get-Date -Format 'yyyyMMdd_HHmm').bak"; New-Item (Split-Path $bakTmp) -ItemType Directory -Force | Out-Null; icacls (Split-Path $bakTmp) /grant 'NT Service\MSSQL$SQLEXPRESS01:(OI)(CI)M' | Out-Null }
+$dd = [string](& "$R\Scripts\OLuuTru.ps1")   # ổ cứng cố định (E: → D: → ổ khác → C:), không dùng USB
+$bakTmp = "$dd\MES_Backup\MES_ChuyenMay_$(Get-Date -Format 'yyyyMMdd_HHmm').bak"
+if (-not (Test-Path "$dd\MES_Backup")) { $bakTmp = "C:\MES_SaoLuu\MES_ChuyenMay_$(Get-Date -Format 'yyyyMMdd_HHmm').bak"; New-Item (Split-Path $bakTmp) -ItemType Directory -Force | Out-Null; icacls (Split-Path $bakTmp) /grant 'NT Service\MSSQL$SQLEXPRESS01:(OI)(CI)M' | Out-Null }
 $o = Q "BACKUP DATABASE MES TO DISK = N'$bakTmp' WITH COPY_ONLY, INIT, CHECKSUM"     # bản Express không nén được
 if ($qe -ne 0) { Stop-All "Sao lưu lỗi: $o" }
 $o = Q "RESTORE VERIFYONLY FROM DISK = N'$bakTmp' WITH CHECKSUM"
@@ -76,8 +77,8 @@ W "   InjectionMES: $(MB "$G\InjectionMES") MB (gồm git, MatKhau.txt, Web\ + C
 W ''; W '4. ẢNH + BÁO CÁO + GRAFANA + CHỨNG CHỈ' Cyan
 [xml]$wc = Get-Content "$R\Web\MesWeb.exe.config" -Encoding UTF8
 function Cfg($k) { ($wc.configuration.appSettings.add | Where-Object { $_.key -eq $k }).value }
-$photo = Cfg 'PhotoDir'; if (-not $photo) { $photo = if (Test-Path 'E:\') { 'E:\MES_AnhBoDem' } else { "$R\Data\AnhBoDem" } }
-$rep = Cfg 'ShotReportDir'; if (-not $rep) { $rep = if (Test-Path 'E:\') { 'E:\MES_BaoCaoShot' } else { "$R\Data\BaoCaoShot" } }
+$photo = Cfg 'PhotoDir'; if (-not $photo) { $photo = if ($dd -ne 'C:') { "$dd\MES_AnhBoDem" } else { "$R\Data\AnhBoDem" } }
+$rep = Cfg 'ShotReportDir'; if (-not $rep) { $rep = if ($dd -ne 'C:') { "$dd\MES_BaoCaoShot" } else { "$R\Data\BaoCaoShot" } }
 foreach ($x in @(@($photo, 'AnhBoDem', 'Ảnh bộ đếm / lỗi đúc / check sheet'), @($rep, 'BaoCaoShot', 'Báo cáo shot khách hàng'))) {
   if (Test-Path $x[0]) { if (Copy-Dir $x[0] "$G\DuLieu\$($x[1])") { W "   $($x[2]): $($x[0]) → DuLieu\$($x[1]) ($(MB "$G\DuLieu\$($x[1])") MB)" } else { $loi++; W "   [LỖI] chép $($x[0])" Red } }
   else { W "   $($x[2]): chưa có thư mục $($x[0]) – bỏ qua" }

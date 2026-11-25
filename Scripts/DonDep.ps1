@@ -108,5 +108,5 @@ catch { $ok = $false; W "   [LỖI] Web :8080 không trả lời: $($_.Exception
 $after = SizeOf $Root
 $kq = if ($ok) { 'THÀNH CÔNG' } else { 'CÓ LỖI – xem KetQua\DonDep_ketqua.txt' }
 W ("   Dung lượng C:\InjectionMES: {0:N1} MB → {1:N1} MB" -f ($before / 1MB), ($after / 1MB))
-Add-Content "$Root\LICH_SU_CAP_NHAT.md" "`r`n> **Đã dọn dẹp C:\InjectionMES (bản 2)** lúc $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') – $kq (xóa $([math]::Round($tot / 1MB, 1)) MB, chuyển $($mv.Count) mục vào LuuTru)." -Encoding UTF8
+Add-Content "$Root\TaiLieu\LICH_SU_CAP_NHAT.md" "`r`n> **Đã dọn dẹp C:\InjectionMES (bản 2)** lúc $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') – $kq (xóa $([math]::Round($tot / 1MB, 1)) MB, chuyển $($mv.Count) mục vào LuuTru)." -Encoding UTF8
 W ''; W "KẾT QUẢ: $kq"; W "Đã lưu: $Out"
