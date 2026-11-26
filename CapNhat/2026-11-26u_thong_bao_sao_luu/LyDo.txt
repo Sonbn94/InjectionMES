@@ -1,0 +1,4 @@
+﻿2026-11-26 (u) – Sao lưu: thông báo hiện đúng kết quả lần vừa chạy
+Lý do: Thử kết nối Drive iNET trên server thành công nhưng thông báo hiện lỗi của lần sao lưu cũ ("Dừng giữa chừng").
+- Web\wwwrootpp.js: báo kết quả của đúng lần vừa chạy (thử kết nối / sao lưu / khôi phục thử).
+Sau khi cài: Ctrl+F5 trên trang.  Cách cài: CAP_NHAT.bat (Run as administrator).
