@@ -1,0 +1,14 @@
+2026-11-26 (e) – Phân tích sản xuất: tối ưu giao diện điện thoại
+Lý do: anh Sơn 26/11: kiểm tra giao diện điện thoại của các mục trong Phân tích sản xuất và tối ưu.
+Trước (màn 375 px): tab con xuống 2 dòng, bộ lọc chiếm cả màn hình đầu, ô chỉ số to, bảng thành thẻ rất dài (mỗi cột 1 dòng – Thay khuôn 13 dòng/thẻ),
+Pareto 3 dòng/mục với chữ dài.
+Sau:
+- 4 tab (Lỗi đúc · Dừng máy · Theo khuôn · Thay khuôn) thành 4 ô có icon trên 1 dòng, ô đang xem nền xanh.
+- Bộ lọc gọn: Từ ngày | Đến ngày 1 dòng, Máy + QR máy 1 dòng, Tải | Excel 1 dòng.
+- Ô chỉ số 3 ô/dòng (4 ô thì 2 × 2), chữ nhỏ gọn.
+- Pareto: tên + số chính (giờ / số sp) cùng 1 dòng, thanh mảnh, chi tiết chữ nhỏ bên dưới.
+- Bảng → thẻ lưới 3 cột: tên máy / khuôn làm tiêu đề đậm, mỗi ô nhãn nhỏ trên – số đậm dưới, ô trống ẩn → 3 thẻ / màn hình thay vì 1.
+- Máy tính: giữ như cũ (thêm icon trên tab, nút Tải / Excel có icon).
+- Web\wwwroot\app.js, app.css (chỉ web).
+Đã thử: bản thử cổng 8091 (DB MES_THU, dữ liệu 20–26/11) ở 375 px: 4 tab; máy tính 1024 px.
+Cách cài: CAP_NHAT.bat (Run as administrator) rồi tải lại app trên điện thoại.
