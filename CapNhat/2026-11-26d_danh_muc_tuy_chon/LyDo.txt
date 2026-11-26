@@ -1,0 +1,13 @@
+2026-11-26 (d) – Danh mục tự sửa: lý do dừng có icon, lý do lệch số đếm, ghi chú nhanh
+Lý do: anh Sơn 26/11: các nội dung tùy chọn (lý do dừng máy…) phải thêm / xóa / chọn icon được trên web, không cần sửa code; các hạng mục tương tự cũng vậy.
+1. Danh mục → Lý do dừng: thêm cột Icon (chọn trong bảng ~1100 icon Tabler, tìm bằng tiếng Việt hoặc tiếng Anh), Thứ tự, Đang dùng
+   (bỏ tích = ẩn khỏi bảng chọn, lịch sử vẫn giữ; lý do đã dùng không xóa được – bỏ tích thay vì xóa).
+   Trang Lý do dừng: nút lý do hiện đúng icon / thứ tự / chỉ lý do đang dùng.
+2. Danh mục → Loại lỗi đúc: thêm cột Icon – hiện trên ô lỗi ở trang Sản phẩm lỗi.
+3. Danh mục mới "Lý do lệch số đếm" (trước cố định trong code) – dùng ở Shot khuôn khi số đếm lệch / Trưởng ca xác nhận.
+4. Danh mục mới "Ghi chú nhanh (dừng máy)" – hiện thành nút bấm (màu xanh) khi gán lý do dừng.
+5. Thêm mới dòng danh mục: ô "Có kế hoạch" / "Không có bộ đếm" mặc định KHÔNG tích (trước mặc định tích).
+- Database\36_DanhMucTuyChon.sql · Web\MesWeb.exe · Web\wwwroot\app.js, app.css, huongdan.html, tabler-icons.json (bộ icon để chọn, chỉ tải khi cần)
+Đã thử: SQL 36 chạy 2 lần trên MES_THU (khôi phục từ bản sao lưu 26/11 02:00); MesWeb mới cổng 8091 /nojobs nối MES_THU: /api/lookups, Danh mục (thêm lý do có icon, icon sai tên bị từ chối),
+  bảng chọn icon (tìm "nhiệt"), trang Lý do dừng (lý do mới + ghi chú nhanh, gán thật → StatusEvent đúng mã + ghi chú), Sản phẩm lỗi có icon, Shot khuôn lấy lý do từ danh mục.
+Cách cài: CAP_NHAT.bat (Run as administrator) rồi Ctrl+F5.

@@ -177,8 +177,24 @@ namespace MesWeb
                 "molds", Sql.Query("SELECT MoldId AS id, Code, Model, Item, MoldNo, ProductName, AssetCode, CASE WHEN Model IS NULL AND Item IS NULL THEN Code ELSE ISNULL(Model, N'') + N' / ' + ISNULL(Item, N'') + ISNULL(N' #' + MoldNo, N'') END + " +
                     "ISNULL(N' – ' + NULLIF(ProductName, N''), N'') + N' (' + CAST(StdCycleSec AS nvarchar(20)) + N' s)' AS name FROM dbo.Mold WHERE Active = 1 ORDER BY Model, Item, MoldNo, Code"),
                 "shifts", Sql.Query("SELECT ShiftId AS id, Name AS name, CONVERT(char(5), StartTime, 108) AS s, CONVERT(char(5), EndTime, 108) AS e FROM dbo.Shift WHERE Active = 1 ORDER BY StartTime"),
-                "reasons", Sql.Query("SELECT Code AS id, Name + CASE WHEN IsPlanned = 1 THEN N' (có kế hoạch)' ELSE N'' END AS name FROM dbo.StopReason ORDER BY Category, Name"),
-                "defects", AnalysisApi.Installed() ? Sql.Query("SELECT Code AS id, Name AS name, Category AS cat FROM dbo.DefectType WHERE Active = 1 ORDER BY SortOrder, Name") : null);
+                "reasons", OptionsInstalled()
+                    ? Sql.Query("SELECT Code AS id, Name + CASE WHEN IsPlanned = 1 THEN N' (có kế hoạch)' ELSE N'' END AS name, Icon AS icon, Category AS cat, IsPlanned AS planned " +
+                                "FROM dbo.StopReason WHERE Active = 1 ORDER BY SortOrder, Category, Name")
+                    : Sql.Query("SELECT Code AS id, Name + CASE WHEN IsPlanned = 1 THEN N' (có kế hoạch)' ELSE N'' END AS name FROM dbo.StopReason ORDER BY Category, Name"),
+                "defects", AnalysisApi.Installed() ? Sql.Query("SELECT Code AS id, Name AS name, Category AS cat" + (OptionsInstalled() ? ", Icon AS icon" : "") +
+                    " FROM dbo.DefectType WHERE Active = 1 ORDER BY SortOrder, Name") : null,
+                // danh sách tự sửa ở Danh mục (SQL 36); chưa cài thì web dùng danh sách mặc định
+                "shotReasons", OptionsInstalled() ? Sql.Query("SELECT Code AS id, Name AS name, Icon AS icon FROM dbo.ShotDiffReason WHERE Active = 1 ORDER BY SortOrder, Name") : null,
+                "dtNotes", OptionsInstalled() ? Sql.Query("SELECT Id AS id, Text AS name FROM dbo.DowntimeNote WHERE Active = 1 ORDER BY SortOrder, Text") : null);
+        }
+
+        static bool? _optInst;
+        /// <summary>Đã cài Database_DanhMucTuyChon.sql (lý do dừng có Icon / Đang dùng, bảng ShotDiffReason, DowntimeNote) chưa.</summary>
+        internal static bool OptionsInstalled()
+        {
+            if (_optInst == true) return true;
+            _optInst = Convert.ToInt32(Sql.Scalar("SELECT CASE WHEN COL_LENGTH(N'dbo.StopReason', N'Active') IS NOT NULL AND OBJECT_ID(N'dbo.DowntimeNote') IS NOT NULL THEN 1 ELSE 0 END")) == 1;
+            return _optInst.Value;
         }
 
         static int NeedMachine(Ctx c)
@@ -644,10 +660,16 @@ namespace MesWeb
                 C("Name", "text", "Tên ca", true), C("StartTime", "time", "Bắt đầu", true).H("giờ:phút, vd. 08:00"), C("EndTime", "time", "Kết thúc", true).H("giờ:phút, vd. 20:00"), C("Active", "bool", "Đang dùng") } } },
             { "shiftbreak", new Table { Name = "ShiftBreak", Title = "Giờ nghỉ", Key = "Id", Identity = true, OrderBy = "ShiftId, StartTime", Unique = new[] { "ShiftId", "StartTime" }, Cols = new[] {
                 C("ShiftId", "int", "Mã ca", true).H("số ID của ca – xem cột ID ở tab Ca", "Mã ca (ShiftId)"), C("Name", "text", "Tên"), C("StartTime", "time", "Bắt đầu", true), C("EndTime", "time", "Kết thúc", true) } } },
-            { "stopreason", new Table { Name = "StopReason", Title = "Lý do dừng", Key = "Code", Identity = false, OrderBy = "Category, Code", Unique = new[] { "Code" }, Cols = new[] {
-                C("Code", "text", "Mã", true), C("Name", "text", "Tên lý do", true), C("Category", "text", "Nhóm"), C("IsPlanned", "bool", "Có kế hoạch").H("1 = dừng có kế hoạch, không tính vào OEE", "Có kế hoạch (không tính vào OEE)") } } },
+            // Icon = tên icon Tabler (tabler.io/icons), chọn trong bảng icon trên web; Đang dùng bỏ tích = ẩn khỏi bảng chọn, lịch sử vẫn giữ (26/11/2026 – SQL 36)
+            { "stopreason", new Table { Name = "StopReason", Title = "Lý do dừng", Key = "Code", Identity = false, OrderBy = "SortOrder, Category, Code", Unique = new[] { "Code" }, Cols = new[] {
+                C("Code", "text", "Mã", true).H("chữ / số không dấu, tối đa 10 ký tự, vd. MAYHONG"), C("Name", "text", "Tên lý do", true), C("Category", "text", "Nhóm"), C("Icon", "icon", "Icon").H("tên icon Tabler, vd. tool"),
+                C("IsPlanned", "bool", "Có kế hoạch").H("1 = dừng có kế hoạch, không tính vào OEE", "Có kế hoạch (không tính vào OEE)"), C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
             { "defecttype", new Table { Name = "DefectType", Title = "Loại lỗi đúc", Key = "Code", Identity = false, OrderBy = "SortOrder, Name", Unique = new[] { "Code" }, Cols = new[] {
-                C("Code", "text", "Mã", true), C("Name", "text", "Tên lỗi", true), C("Category", "text", "Nhóm"), C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
+                C("Code", "text", "Mã", true), C("Name", "text", "Tên lỗi", true), C("Category", "text", "Nhóm"), C("Icon", "icon", "Icon").H("tên icon Tabler, vd. droplet"), C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
+            { "shotreason", new Table { Name = "ShotDiffReason", Title = "Lý do lệch số đếm", Key = "Code", Identity = false, OrderBy = "SortOrder, Name", Unique = new[] { "Code" }, Cols = new[] {
+                C("Code", "text", "Mã", true).H("chữ / số không dấu, tối đa 20 ký tự"), C("Name", "text", "Tên lý do", true), C("Icon", "icon", "Icon").H("tên icon Tabler"), C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
+            { "dtnote", new Table { Name = "DowntimeNote", Title = "Ghi chú nhanh (dừng máy)", Key = "Id", Identity = true, OrderBy = "SortOrder, Text", Unique = new[] { "Text" }, Cols = new[] {
+                C("Text", "text", "Ghi chú", true).H("hiện thành nút bấm khi gán lý do dừng"), C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
         };
 
         static Table TableOf(Ctx c)
@@ -688,6 +710,10 @@ namespace MesWeb
                     case "json":
                         MiniJson.Parse(s);              // kiểm tra cú pháp trước khi lưu
                         return s;
+                    case "icon":                        // tên icon Tabler: chữ thường, số, gạch nối
+                        s = s.ToLowerInvariant();
+                        if (s.Length > 40 || !System.Text.RegularExpressions.Regex.IsMatch(s, "^[a-z0-9]+(-[a-z0-9]+)*$")) throw new FormatException();
+                        return s;
                     default: return s;
                 }
             }
@@ -699,7 +725,7 @@ namespace MesWeb
         {
             switch (ex.Number)
             {
-                case 547: return "Không thực hiện được vì dòng này đang được dữ liệu khác sử dụng (hoặc giá trị ngoài phạm vi cho phép).";
+                case 547: return "Không thực hiện được vì dòng này đang được dữ liệu khác sử dụng (hoặc giá trị ngoài phạm vi cho phép). Muốn ẩn khỏi bảng chọn: sửa dòng, bỏ tích \"Đang dùng\".";
                 case 2627: case 2601: return "Mã đã tồn tại – không được trùng.";
                 default: return null;
             }

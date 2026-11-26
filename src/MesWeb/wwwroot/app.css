@@ -715,3 +715,19 @@ table.shgrid th { text-align: center; }
   .dtq .dialog { width: 100%; max-width: none; max-height: 92vh; overflow-y: auto; border-radius: 14px 14px 0 0; margin: 0; }
   .dtbulkf .btn.primary { width: 100%; }
 }
+/* ---- Danh mục tự sửa: chọn icon (26/11/2026) */
+.btn.iconin { min-width: 150px; justify-content: flex-start; }
+.icell { display: inline-flex; align-items: center; gap: 6px; }
+.icell svg.ti { width: 20px; height: 20px; color: var(--accent, #2563eb); }
+.icell small { color: var(--dim); }
+.tipickd { width: 760px; }
+.tipick { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; max-height: 55vh; overflow-y: auto; margin-top: 8px; }
+.tipick button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; font: inherit; }
+.tipick button:hover { border-color: var(--accent, #2563eb); background: #eff6ff; }
+.tipick button.on { border-color: var(--accent, #2563eb); background: #dbeafe; }
+.tipick svg.ti { width: 26px; height: 26px; }
+.tipick small { font-size: 10.5px; color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rnotes button.preset { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+.rjname:has(svg.ti) { display: flex; align-items: center; gap: 8px; }
+.rjname svg.ti { width: 22px; height: 22px; color: var(--accent, #2563eb); }
+@media (max-width: 700px) { .tipick { grid-template-columns: repeat(4, 1fr); } }

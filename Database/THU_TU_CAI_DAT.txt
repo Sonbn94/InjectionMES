@@ -39,3 +39,4 @@
 33_LoiDucPhanTich.sql      *
 34_ShotTheoGio_KhachHang.sql *
 35_QuyenGrafanaHamGio.sql    *
+36_DanhMucTuyChon.sql       *
