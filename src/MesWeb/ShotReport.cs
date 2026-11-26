@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
@@ -660,11 +660,8 @@ namespace MesWeb
             int n = 0;
             foreach (var pc in pics)
             {
-                string full;
-                try { full = Path.GetFullPath(Path.Combine(MoldShotApi.PhotoDir, pc.Item2.Crop)); }
-                catch { continue; }
-                if (!full.StartsWith(Path.GetFullPath(MoldShotApi.PhotoDir), StringComparison.OrdinalIgnoreCase) || !File.Exists(full)) continue;
-                byte[] data = File.ReadAllBytes(full);
+                byte[] data = PhotoStore.Read(pc.Item2.Crop);
+                if (data == null) continue;
                 int iw, ih;
                 if (!JpegSize(data, out iw, out ih)) continue;
                 XElement row; rows.TryGetValue(pc.Item1, out row);

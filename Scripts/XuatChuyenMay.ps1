@@ -77,9 +77,11 @@ W "   InjectionMES: $(MB "$G\InjectionMES") MB (gồm git, MatKhau.txt, Web\ + C
 W ''; W '4. ẢNH + BÁO CÁO + GRAFANA + CHỨNG CHỈ' Cyan
 [xml]$wc = Get-Content "$R\Web\MesWeb.exe.config" -Encoding UTF8
 function Cfg($k) { ($wc.configuration.appSettings.add | Where-Object { $_.key -eq $k }).value }
-$photo = Cfg 'PhotoDir'; if (-not $photo) { $photo = if ($dd -ne 'C:') { "$dd\MES_AnhBoDem" } else { "$R\Data\AnhBoDem" } }
+# thư mục ảnh = AnhDir; chưa ghi thì như PhotoStore.Root: MES_Anh cùng chỗ với PhotoDir cũ, hoặc <ổ dữ liệu>\MES_Anh
+$photo = Cfg 'AnhDir'; $old = Cfg 'PhotoDir'
+if (-not $photo) { $photo = if ($old) { Join-Path (Split-Path $old -Parent) 'MES_Anh' } elseif ($dd -ne 'C:') { "$dd\MES_Anh" } else { "$R\Data\Anh" } }
 $rep = Cfg 'ShotReportDir'; if (-not $rep) { $rep = if ($dd -ne 'C:') { "$dd\MES_BaoCaoShot" } else { "$R\Data\BaoCaoShot" } }
-foreach ($x in @(@($photo, 'AnhBoDem', 'Ảnh bộ đếm / lỗi đúc / check sheet'), @($rep, 'BaoCaoShot', 'Báo cáo shot khách hàng'))) {
+foreach ($x in @(@($photo, 'Anh', 'Ảnh (bộ đếm / check sheet / lỗi đúc…)'), @($rep, 'BaoCaoShot', 'Báo cáo shot khách hàng'))) {
   if (Test-Path $x[0]) { if (Copy-Dir $x[0] "$G\DuLieu\$($x[1])") { W "   $($x[2]): $($x[0]) → DuLieu\$($x[1]) ($(MB "$G\DuLieu\$($x[1])") MB)" } else { $loi++; W "   [LỖI] chép $($x[0])" Red } }
   else { W "   $($x[2]): chưa có thư mục $($x[0]) – bỏ qua" }
 }

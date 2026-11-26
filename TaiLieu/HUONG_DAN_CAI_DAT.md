@@ -72,7 +72,7 @@ Có **2 trường hợp**, cả hai đều chạy cùng một file `CAI_DAT_MAY_
      - card mạng văn phòng: **192.168.70.250** (máy tính, điện thoại, TV dùng địa chỉ này);
      - card mạng máy đúc: **192.168.10.10**.
    - Dùng IP khác thì xem mục 4.
-   - Cần **một ổ cứng dữ liệu riêng** (không phải ổ C:, không phải USB) để chứa sao lưu `<ổ>:\MES_Backup`, ảnh bộ đếm `<ổ>:\MES_AnhBoDem`, báo cáo shot `<ổ>:\MES_BaoCaoShot`.
+   - Cần **một ổ cứng dữ liệu riêng** (không phải ổ C:, không phải USB) để chứa sao lưu `<ổ>:\MES_Backup`, ảnh `<ổ>:\MES_Anh`, báo cáo shot `<ổ>:\MES_BaoCaoShot`.
      - Bộ cài tự chọn theo thứ tự **E: → D: → ổ khác → C:** và **bỏ qua USB / CD** (`Scripts\OLuuTru.ps1`). Máy hiện tại dùng **D:**, xem [MAY_CHU.md](MAY_CHU.md).
      - Đã lỡ cài dữ liệu vào C: hoặc ra USB: chạy `CongCu\CHUYEN_DU_LIEU_SANG_O_CUNG.bat` (không xóa gì, chỉ chép sang ổ cứng + đặt lại lịch sao lưu).
 2. **SQL Server 2025 Express**, đặt tên instance **`SQLEXPRESS01`**. Mọi script và cấu hình đều dùng tên này.
@@ -90,7 +90,7 @@ Có **2 trường hợp**, cả hai đều chạy cùng một file `CAI_DAT_MAY_
    - Cài mới thì tự đặt 3 dòng `COLLECTOR=`, `APP=`, `GRAFANA=`: dài 8–64 ký tự, chỉ gồm chữ không dấu, số và `@ # _ . -`.
 6. **Chuyển máy:** chép file sao lưu mới nhất `E:\MES_Backup\MES_yyyyMMdd_HHmm.bak` từ máy cũ sang máy mới, đặt vào `E:\MES_Backup\`.
    - Nên dừng 2 dịch vụ trên máy cũ rồi chạy `Database\backup_database.bat` để có bản sao lưu cuối cùng.
-   - Chép cả thư mục ảnh `E:\MES_AnhBoDem\` nếu muốn giữ ảnh bộ đếm.
+   - Chép cả thư mục ảnh `<ổ>:\MES_Anh\` (bản cũ: `MES_AnhBoDem\`) nếu muốn giữ ảnh.
 
 ## Bước 2. Chạy cài đặt
 

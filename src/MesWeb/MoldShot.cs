@@ -11,7 +11,7 @@ namespace MesWeb
     /// <summary>
     /// Shot khuôn (18/11/2026): số đếm bộ đếm trên khuôn khi lắp / tháo (kèm ảnh chụp), đọc kiểm tra, bảo dưỡng,
     /// đối chiếu với shot máy đếm, cảnh báo đến hạn bảo dưỡng. Bảng dbo.MoldCounter, view vw_MoldShotStatus (Database\20_ShotKhuon.sql).
-    /// Ảnh lưu file trong PhotoDir (mặc định E:\MES_AnhBoDem), giữ PhotoKeepYears năm (mặc định 3) rồi tự xóa – số đếm vẫn giữ.
+    /// Ảnh lưu qua PhotoStore (mục BoDemShot), giữ PhotoKeepYears năm (mặc định 3) rồi tự xóa – số đếm vẫn giữ.
     /// </summary>
     internal static class MoldShotApi
     {
@@ -19,19 +19,6 @@ namespace MesWeb
         public const double DevPercent = 0.02;      // và lệch > 2 % shot máy
         const int MaxPhotoBytes = 4 * 1024 * 1024;
 
-        static string _photoDir;
-        public static string PhotoDir
-        {
-            get
-            {
-                if (_photoDir != null) return _photoDir;
-                string d = ConfigurationManager.AppSettings["PhotoDir"];
-                if (string.IsNullOrWhiteSpace(d))
-                    d = Directory.Exists(@"E:\") ? @"E:\MES_AnhBoDem"
-                      : Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\Data\AnhBoDem"));
-                return _photoDir = d;
-            }
-        }
 
         public static void Register(WebServer w)
         {
@@ -93,10 +80,7 @@ namespace MesWeb
             bool crop = c.Q("crop") == "1" && HasOcrColumns();
             var f = Safe(() => Sql.Scalar("SELECT " + (crop ? "CropFile" : "PhotoFile") + " FROM dbo.MoldCounter WHERE Id = @id", "@id", id)) as string;
             if (string.IsNullOrEmpty(f)) throw new ApiException(404, "Không có ảnh.");
-            string full = Path.GetFullPath(Path.Combine(PhotoDir, f));
-            if (!full.StartsWith(Path.GetFullPath(PhotoDir), StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
-                throw new ApiException(404, "Ảnh không còn (đã quá thời gian lưu hoặc bị xóa).");
-            return new RawResult { Data = File.ReadAllBytes(full), ContentType = "image/jpeg" };
+            return PhotoStore.Send(f);
         }
 
         /// <summary>
@@ -281,7 +265,7 @@ namespace MesWeb
         {
             foreach (var p in plan.Items)
                 foreach (var f in new[] { p.Photo, p.Crop })
-                    if (f != null) try { File.Delete(Path.Combine(PhotoDir, f)); } catch { }
+                    PhotoStore.Delete(f);
         }
 
         /// <summary>Xóa 1 dòng MoldChange: bỏ các số đọc tạo ra cùng lúc; số đọc lúc tháo của lần lắp này giữ lại (bỏ liên kết).</summary>
@@ -336,7 +320,7 @@ namespace MesWeb
                 byte[] data = Convert.FromBase64String(i >= 0 ? crop.Substring(i + 7) : crop);
                 if (data.Length < 100 || data.Length > 512 * 1024 || data[0] != 0xFF || data[1] != 0xD8) return;
                 string rel = p.Photo.Substring(0, p.Photo.Length - 4) + "_so.jpg";
-                File.WriteAllBytes(Path.Combine(PhotoDir, rel), data);
+                PhotoStore.Write(rel, data);
                 p.Crop = rel;
             }
             catch (Exception ex) { Program.Log("Shot khuôn: không lưu được ảnh vùng số: " + ex.Message); }
@@ -372,15 +356,14 @@ namespace MesWeb
             return string.Join(" · ", parts);
         }
 
-        /// <summary>Ảnh gửi lên dạng data URL JPEG (đã thu nhỏ trên điện thoại). Trả tên file tương đối trong PhotoDir, null nếu không có ảnh.</summary>
+        /// <summary>Ảnh gửi lên dạng data URL JPEG (đã thu nhỏ trên điện thoại). Trả đường dẫn tương đối trong PhotoStore.Root, null nếu không có ảnh.</summary>
         static string SavePhoto(string dataUrl, int mold, DateTime t, string tag, Ctx c, int? machine)
         {
             if (string.IsNullOrEmpty(dataUrl)) return null;
-            string name = "K" + mold + "_" + t.ToString("yyyyMMdd_HHmm") + "_" + tag + "_" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".jpg";
             // Dấu thời gian làm bằng chứng (PhotoStore đóng 1 lần; lỗi đóng dấu → lưu ảnh gốc + ghi nhật ký)
             string stamp;
             try { stamp = StampText(c, mold, machine); } catch (Exception ex) { Program.Log("Shot khuôn: không lấy được nội dung dấu ảnh: " + ex.Message); stamp = DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss"); }
-            return PhotoStore.Save(dataUrl, t.ToString("yyyy") + "\\" + t.ToString("MM"), name, stamp);
+            return PhotoStore.Save(PhotoStore.BoDemShot, dataUrl, "K" + mold + "_" + tag, stamp, t);
         }
 
         // ================================================================== đọc kiểm tra / bảo dưỡng / xác nhận
@@ -454,29 +437,6 @@ namespace MesWeb
             Sql.Exec("DELETE dbo.MoldCounter WHERE Id = @id", "@id", id);
             c.Audit("Xóa số đếm khuôn", "#" + id + " " + kind + " khuôn " + r.Rows[0][1] + " = " + r.Rows[0][2]);
             return null;
-        }
-
-        // ================================================================== dọn ảnh cũ
-        static Timer _cleanup;
-        public static void StartCleanup()
-        {
-            _cleanup = new Timer(_ => CleanOld(), null, TimeSpan.FromMinutes(5), TimeSpan.FromHours(24));
-        }
-
-        static void CleanOld()
-        {
-            try
-            {
-                int years;
-                if (!int.TryParse(ConfigurationManager.AppSettings["PhotoKeepYears"], out years) || years < 1) years = 3;
-                if (!Directory.Exists(PhotoDir)) return;
-                DateTime limit = DateTime.Now.AddYears(-years);
-                int n = 0;
-                foreach (var f in Directory.EnumerateFiles(PhotoDir, "*.jpg", SearchOption.AllDirectories))
-                    if (!f.EndsWith("_so.jpg", StringComparison.OrdinalIgnoreCase) && File.GetLastWriteTime(f) < limit) { try { File.Delete(f); n++; } catch { } }
-                if (n > 0) Program.Log("Shot khuôn: đã xóa " + n + " ảnh bộ đếm cũ hơn " + years + " năm.");
-            }
-            catch (Exception ex) { Program.Log("Shot khuôn: lỗi dọn ảnh cũ: " + ex.Message); }
         }
     }
 

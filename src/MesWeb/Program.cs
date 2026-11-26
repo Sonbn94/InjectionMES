@@ -68,7 +68,8 @@ namespace MesWeb
             if (Environment.GetCommandLineArgs().Any(a => a.Equals("/nojobs", StringComparison.OrdinalIgnoreCase)))
             { Log("=== MesWeb chạy thử tại " + prefix + " – KHÔNG chạy việc nền (/nojobs) ==="); return server; }   // chạy thử song song bản chính (25/11/2026)
             MoldConditionApi.StartAuto();               // tự chụp điều kiện đúc mỗi 60 giây
-            MoldShotApi.StartCleanup();                 // xóa ảnh bộ đếm khuôn quá hạn lưu (mỗi ngày)
+            try { PhotoStore.MigrateOld(); } catch (Exception ex) { Log("Ảnh: lỗi chuyển thư mục ảnh cũ: " + ex.Message); }   // 1 lần: ảnh cũ → Root\Mục\năm\tháng
+            PhotoStore.StartCleanup();                  // xóa ảnh quá hạn lưu, mọi mục (mỗi ngày)
             NotifyApi.Start();                          // dò sự cố gửi thông báo mỗi 30 giây
             CommMonitorApi.Start();                     // ping máy + lấy mẫu máy chủ mỗi phút
             ShotHourApi.Start();                        // tính shot theo giờ mỗi 5 phút

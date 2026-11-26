@@ -129,8 +129,7 @@ namespace MesWeb
                 string mname = mold.HasValue ? Convert.ToString(Sql.Scalar("SELECT " + MoldName + " FROM dbo.Mold md WHERE md.MoldId = @k", "@k", mold.Value)) : "";
                 string stamp = now.ToString("dd/MM/yyyy HH:mm:ss") + " · " + (c.Session.FullName ?? c.Session.UserName) + " · Máy " + mcode +
                                (mname != "" ? " · Khuôn " + mname : "") + " · " + (kind == 1 ? "Phế khởi động" : "Lỗi: " + string.Join(", ", items.Select(x => x.Key)));
-                photo = PhotoStore.Save(c.S("photo"), "Loi\\" + now.ToString("yyyy") + "\\" + now.ToString("MM"),
-                                        "L" + machine + "_" + now.ToString("yyyyMMdd_HHmmss") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".jpg", stamp);
+                photo = PhotoStore.Save(PhotoStore.LoiDuc, c.S("photo"), "L" + machine, stamp, now);
             }
 
             var sql = new System.Text.StringBuilder("SET XACT_ABORT ON; BEGIN TRAN; ");
@@ -199,10 +198,7 @@ namespace MesWeb
             if (!Installed()) throw new ApiException(404, "Không có ảnh.");
             var f = Sql.Scalar("SELECT PhotoFile FROM dbo.Reject WHERE Id = @id", "@id", id) as string;
             if (string.IsNullOrEmpty(f)) throw new ApiException(404, "Không có ảnh.");
-            string root = Path.GetFullPath(MoldShotApi.PhotoDir), full = Path.GetFullPath(Path.Combine(root, f));
-            if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
-                throw new ApiException(404, "Ảnh không còn (đã quá thời gian lưu hoặc bị xóa).");
-            return new RawResult { Data = File.ReadAllBytes(full), ContentType = "image/jpeg" };
+            return PhotoStore.Send(f);
         }
 
         // ================================================================== A1: Pareto lỗi đúc + PPM

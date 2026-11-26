@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
@@ -343,7 +343,7 @@ namespace MesWeb
             {
                 foreach (DataRow r in Sql.Query("SELECT Id, FileName FROM dbo.CsPhoto WHERE Attached = 0 AND UploadedAt < DATEADD(hour, -24, SYSDATETIME())").Rows)
                 {
-                    try { File.Delete(Path.Combine(MoldShotApi.PhotoDir, (string)r["FileName"])); } catch { }
+                    PhotoStore.Delete((string)r["FileName"]);
                     Sql.Exec("DELETE dbo.CsPhoto WHERE Id = @i", "@i", r["Id"]);
                 }
             }
@@ -370,9 +370,9 @@ namespace MesWeb
             NeedInstalled();
             var f = Sql.Scalar("SELECT FileName FROM dbo.CsPhoto WHERE Id = @i", "@i", int.Parse(c.Route["id"])) as string;
             if (f == null) throw new ApiException(404, "Không có ảnh.");
-            string full = Path.GetFullPath(Path.Combine(MoldShotApi.PhotoDir, f));
-            if (!full.StartsWith(Path.GetFullPath(MoldShotApi.PhotoDir), StringComparison.OrdinalIgnoreCase) || !File.Exists(full)) throw new ApiException(404, "Ảnh đã được dọn.");
-            int tw = c.QInt("w") ?? 0; byte[] bytes = File.ReadAllBytes(full);
+            byte[] bytes = PhotoStore.Read(f);
+            if (bytes == null) throw new ApiException(404, "Ảnh đã được dọn.");
+            int tw = c.QInt("w") ?? 0;
             if (tw >= 60 && tw <= 800) { try { bytes = Thumb(bytes, tw); } catch { } }
             return new RawResult { Data = bytes, ContentType = "image/jpeg" };
         }
@@ -415,8 +415,7 @@ namespace MesWeb
             string who = string.IsNullOrWhiteSpace(c.Session.FullName) ? c.Session.UserName : c.Session.FullName.Trim();
             string it = item.Text.Length > 40 ? item.Text.Substring(0, 40) + "…" : item.Text;
             string stamp = now.ToString("dd/MM/yyyy HH:mm:ss") + " · " + who + " · " + t.Name + " · " + tg.Label + " · " + it;
-            string name = "S" + sh.Id + "_" + slotKey + "_" + itemKey + "_" + now.ToString("yyyyMMdd_HHmmss") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".jpg";
-            string rel = PhotoStore.Save(c.Need("photo"), "CS\\" + now.ToString("yyyy") + "\\" + now.ToString("MM"), name, stamp);
+            string rel = PhotoStore.Save(PhotoStore.CheckSheet, c.Need("photo"), "S" + sh.Id + "_" + slotKey + "_" + itemKey, stamp, now);
             int id = Convert.ToInt32(Sql.Scalar("INSERT dbo.CsPhoto (SheetId, SlotKey, ItemKey, FileName, UploadedBy) OUTPUT INSERTED.Id VALUES (@s, @k, @i, @f, @u)",
                                                 "@s", sh.Id, "@k", slotKey, "@i", itemKey, "@f", rel, "@u", c.Session.UserName));
             return Json.Obj("id", id, "sheetId", sh.Id);
@@ -518,7 +517,7 @@ namespace MesWeb
                              "ELSE INSERT dbo.CsSlot (SheetId, SlotKey, FilledBy, IsLate, LateReason) VALUES (@sh, @sk, @u, @late, @lr);";
             P("@late", late); P("@lr", (object)lateReason);
             Sql.Exec("SET XACT_ABORT ON; BEGIN TRAN; " + slotSql + sb + " COMMIT;", pars.ToArray());
-            foreach (var f in delFiles) { try { File.Delete(Path.Combine(MoldShotApi.PhotoDir, f)); } catch { } }
+            foreach (var f in delFiles) PhotoStore.Delete(f);
             SyncActions(t, sh, tg, slot, ngs, oks, c.Session.UserName);
             c.Audit("Check sheet lưu cột", t.Name + " / " + tg.Label + " / " + date.ToString("yyyy-MM-dd") + " / " + slot.Label + (anyNg > 0 ? " (" + anyNg + " mục bất thường)" : ""));
             return Json.Obj("ok", true, "sheetId", sh.Id, "ng", anyNg, "late", late);
@@ -815,7 +814,7 @@ namespace MesWeb
                 {
                     var now = DateTime.Now; string who = string.IsNullOrWhiteSpace(c.Session.FullName) ? me : c.Session.FullName.Trim();
                     string stamp = now.ToString("dd/MM/yyyy HH:mm:ss") + " · " + who + " · Đã xử lý · " + Convert.ToString(a["TargetLabel"]);
-                    string rel = PhotoStore.Save(dataUrl, "CS\\" + now.ToString("yyyy") + "\\" + now.ToString("MM"), "A" + id + "_" + now.ToString("yyyyMMdd_HHmmss") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".jpg", stamp);
+                    string rel = PhotoStore.Save(PhotoStore.XuLyBatThuong, dataUrl, "A" + id, stamp, now);
                     photo = Convert.ToInt32(Sql.Scalar("INSERT dbo.CsPhoto (SheetId, SlotKey, ItemKey, FileName, UploadedBy, Attached) OUTPUT INSERTED.Id VALUES (@s, 'ACT', @i, @f, @u, 1)", "@s", a["SheetId"], "@i", "A" + id, "@f", rel, "@u", me));
                 }
                 Sql.Exec("UPDATE dbo.CsAction SET Status = 'Done', DoneAt = SYSDATETIME(), DoneBy = @u, DoneNote = @n, PhotoAfter = @p, StartedAt = ISNULL(StartedAt, SYSDATETIME()), AssignedTo = ISNULL(AssignedTo, @u) WHERE Id = @i", "@u", me, "@n", note, "@p", (object)photo, "@i", id);

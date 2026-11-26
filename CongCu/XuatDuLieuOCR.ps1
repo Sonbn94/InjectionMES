@@ -7,10 +7,14 @@
 param([string]$Dich = 'E:\MES_DuLieuOCR', [string]$TuNgay = '2000-01-01', [string]$Server = 'localhost\SQLEXPRESS01', [string]$Db = 'MES', [string]$AnhDir = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-# thư mục ảnh: PhotoDir trong Web\MesWeb.exe.config, mặc định E:\MES_AnhBoDem
-$photoDir = 'E:\MES_AnhBoDem'
+# thư mục ảnh (gốc, đường dẫn trong DB là BoDemShot\yyyy\MM\…): AnhDir trong Web\MesWeb.exe.config;
+# chưa ghi thì MES_Anh cùng chỗ với PhotoDir cũ, mặc định D:\MES_Anh
+$photoDir = 'D:\MES_Anh'
 $cfg = Join-Path $root 'Web\MesWeb.exe.config'
-if ($AnhDir) { $photoDir = $AnhDir } elseif (Test-Path $cfg) { $x = [xml](Get-Content $cfg -Raw -Encoding UTF8); $n = $x.configuration.appSettings.add | Where-Object { $_.key -eq 'PhotoDir' }; if ($n -and $n.value) { $photoDir = $n.value } }
+if ($AnhDir) { $photoDir = $AnhDir } elseif (Test-Path $cfg) {
+  $x = [xml](Get-Content $cfg -Raw -Encoding UTF8); $a = $x.configuration.appSettings.add
+  $n = $a | Where-Object { $_.key -eq 'AnhDir' }; $o = $a | Where-Object { $_.key -eq 'PhotoDir' }
+  if ($n -and $n.value) { $photoDir = $n.value } elseif ($o -and $o.value) { $photoDir = Join-Path (Split-Path $o.value -Parent) 'MES_Anh' } }
 
 $cn = New-Object System.Data.SqlClient.SqlConnection "Data Source=$Server;Initial Catalog=$Db;Integrated Security=True;Application Name=XuatDuLieuOCR"
 $cn.Open()

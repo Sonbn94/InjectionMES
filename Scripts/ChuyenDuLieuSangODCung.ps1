@@ -23,7 +23,7 @@ W "Ổ dữ liệu: $dd"
 
 $web = "$R\Web\MesWeb.exe.config"
 $map = @(
-  @{ Ten = 'Ảnh bộ đếm / lỗi / check sheet'; Key = 'PhotoDir';      Moi = "$dd\MES_AnhBoDem";   Cu = @('C:\MES_Data\AnhBoDem', 'E:\MES_AnhBoDem') },
+  @{ Ten = 'Ảnh (bộ đếm / check sheet / lỗi đúc…)'; Key = 'AnhDir'; Moi = "$dd\MES_Anh"; Cu = @('C:\MES_Data\Anh', 'E:\MES_Anh', 'C:\MES_Data\AnhBoDem', 'E:\MES_AnhBoDem') },   # thư mục cũ (AnhBoDem): MesWeb tự xếp lại
   @{ Ten = 'Báo cáo shot khách hàng';        Key = 'ShotReportDir'; Moi = "$dd\MES_BaoCaoShot"; Cu = @('C:\MES_Data\BaoCaoShot', 'E:\MES_BaoCaoShot') }
 )
 W ''; W '1. Dừng MesWeb, chép dữ liệu, đổi cấu hình'
@@ -41,7 +41,7 @@ foreach ($m in $map) {
 }
 Start-Service MesWeb -ErrorAction SilentlyContinue
 Start-Sleep 3
-W "   MesWeb: $((Get-Service MesWeb).Status) – PhotoDir / ShotReportDir đã trỏ sang $dd"
+W "   MesWeb: $((Get-Service MesWeb).Status) – AnhDir / ShotReportDir đã trỏ sang $dd"
 
 W ''; W '2. Chép các file sao lưu cũ sang ổ cứng'
 New-Item "$dd\MES_Backup" -ItemType Directory -Force | Out-Null

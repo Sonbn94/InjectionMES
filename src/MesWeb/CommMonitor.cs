@@ -123,7 +123,7 @@ namespace MesWeb
             object cpu = DBNull.Value, mem = DBNull.Value, memFree = DBNull.Value;
             try { if (_cpu != null) cpu = (int)Math.Round(Math.Max(0, Math.Min(100, _cpu.NextValue()))); } catch { }
             try { var m = new MemStatus(); if (GlobalMemoryStatusEx(m)) { mem = (int)m.dwMemoryLoad; memFree = (int)(m.ullAvailPhys / 1048576UL); } } catch { }
-            string photoRoot = "E:\\"; try { photoRoot = Path.GetPathRoot(Path.GetFullPath(MoldShotApi.PhotoDir)) ?? "E:\\"; } catch { }
+            string photoRoot = "E:\\"; try { photoRoot = Path.GetPathRoot(PhotoStore.Root) ?? "E:\\"; } catch { }
             var c = FreeGb("C:\\"); var e = FreeGb(photoRoot);
             int sqlMs = -1; try { var sw = System.Diagnostics.Stopwatch.StartNew(); Sql.Scalar("SELECT 1"); sqlMs = (int)sw.ElapsedMilliseconds; } catch { }
             long sum = Interlocked.Exchange(ref _webSumMs, 0); int reqs = Interlocked.Exchange(ref _webReqs, 0);

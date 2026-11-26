@@ -1,0 +1,13 @@
+﻿2026-11-26 (o) – Kho ảnh dùng chung: một quy tắc thư mục / tên file cho mọi loại ảnh
+Lý do: anh Sơn 26/11: thư mục ảnh bộ đếm shot và ảnh check sheet không đồng bộ tên / đường dẫn; sửa để sau này có mục ảnh mới
+  cũng không cần sửa code.
+- Web\MesWeb.exe: mọi ảnh lưu ở D:\MES_Anh\<Mục>\<năm>\<tháng>\<tiền tố>_yyyyMMdd_HHmmss_xxxxxx.jpg
+    BoDemShot      ảnh bộ đếm shot khuôn (+ ảnh vùng số _so.jpg)
+    CheckSheet     ảnh hạng mục check sheet
+    XuLyBatThuong  ảnh sau khi xử lý việc bất thường
+    LoiDuc         ảnh lỗi đúc / phế
+  Gốc = AnhDir trong Web\MesWeb.exe.config; chưa ghi = MES_Anh cùng chỗ với PhotoDir cũ (D:\MES_AnhBoDem → D:\MES_Anh).
+  Lần khởi động đầu: tự chuyển ảnh cũ sang chỗ mới + sửa đường dẫn trong DB; thư mục cũ rỗng thì xóa
+  (còn file lạ không có trong DB thì giữ lại, ghi nhật ký Web\Logs).
+Đã thử trên MES_THU với bản sao ảnh: chuyển 36 file / 37 đường dẫn đúng mục, xem ảnh cũ + ảnh mới qua web OK.
+Không đổi CSDL (chỉ sửa đường dẫn trong các cột ảnh). Cách cài: CAP_NHAT.bat (Run as administrator).

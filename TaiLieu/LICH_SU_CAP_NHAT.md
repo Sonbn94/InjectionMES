@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (o) – Kho ảnh dùng chung: một quy tắc thư mục / tên cho mọi loại ảnh (gói `2026-11-26o_kho_anh_chung`)
+**Lý do**: anh Sơn 26/11: thư mục ảnh bộ đếm shot và ảnh check sheet không đồng bộ tên / đường dẫn; sửa để sau này lưu ảnh ở mục mới không cần sửa code. Anh chọn gốc `D:\MES_Anh` + tên mục đầy đủ.
+**Nội dung**:
+- `PhotoStore` (MesWeb): mọi ảnh = `<Root>\<Mục>\yyyy\MM\<tiền tố>_yyyyMMdd_HHmmss_<6 ký tự>.jpg`. Root = `AnhDir` trong config; chưa ghi = `MES_Anh` cùng chỗ với `PhotoDir` cũ (server: `D:\MES_Anh`). Mục: `BoDemShot`, `CheckSheet`, `XuLyBatThuong`, `LoiDuc`. Hàm chung `Save(mục, …)` / `Read` / `Send` / `Write` / `Delete` (chặn đường dẫn ra ngoài Root) + dọn ảnh quá hạn mọi mục (`PhotoKeepYears`). Mục mới: chỉ gọi `PhotoStore.Save("TenMuc", …)`.
+- `PhotoStore.MigrateOld()` lúc MesWeb khởi động: chuyển ảnh cũ (`D:\MES_AnhBoDem\yyyy\MM`, `CS\…`, `Loi\…`) sang mục mới (giữ tên file), sửa đường dẫn trong `MoldCounter.PhotoFile/CropFile`, `CsPhoto.FileName` (SlotKey 'ACT' → XuLyBatThuong), `Reject.PhotoFile`; thư mục cũ rỗng thì xóa. Chạy lại không đổi gì.
+- Bỏ `MoldShotApi.PhotoDir`; MoldShot / CheckSheet / Analysis / ShotReport / CommMonitor dùng PhotoStore. Script `CaiServerMoi`, `ChuyenDuLieuSangODCung`, `XuatChuyenMay`, `CongCu\XuatDuLieuOCR` dùng `AnhDir` / `MES_Anh` (nhận cả thư mục cũ).
+**Đã kiểm tra**: MesWeb thử (MES_THU) + bản sao ảnh: chuyển 36 file / sửa 37 đường dẫn đúng mục, ảnh không còn vẫn sửa đường dẫn, file lạ giữ lại ở thư mục cũ; đọc ảnh cũ / ảnh vùng số qua API 200; lưu số đếm mới → `BoDemShot\2026\11\K29_K_…jpg` + `_so.jpg`.
+**Quay lại**: cài lại `Web\MesWeb.exe` cũ từ `Backup\` VÀ chuyển ảnh về cách cũ (đường dẫn trong DB đã đổi) – nên sửa tiếp thay vì quay lại.
+
 ## 2026-11-26 (n) – Gọn danh mục Máy: bỏ mục trùng Mẫu cấu hình / không dùng (gói `2026-11-26n_gon_danh_muc_may`)
 **Lý do**: anh Sơn 26/11: setup máy vẫn còn chọn Giao thức giống trong mẫu – bỏ đi, kiểm tra và bỏ các mục trùng / không dùng (anh chọn bỏ cả 4 mục).
 **Nội dung**:

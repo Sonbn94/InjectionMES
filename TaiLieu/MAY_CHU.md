@@ -23,7 +23,7 @@ Cập nhật 25/11/2026 (sau khi chuyển sang máy mới). Tên máy: **MES-SER
 | Chương trình, 2 dịch vụ, git | `C:\InjectionMES` |
 | Database MES (`.mdf`, `.ldf`) | `C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS01\MSSQL\DATA` (SSD, nhanh) |
 | Sao lưu hàng đêm 02:00 (giữ 30 ngày) | `D:\MES_Backup` |
-| Ảnh bộ đếm / lỗi đúc / check sheet | `D:\MES_AnhBoDem` (`PhotoDir` trong `Web\MesWeb.exe.config`) |
+| Ảnh (bộ đếm / check sheet / xử lý bất thường / lỗi đúc) | `D:\MES_Anh\<Mục>\<năm>\<tháng>` – mục `BoDemShot`, `CheckSheet`, `XuLyBatThuong`, `LoiDuc` (`AnhDir` trong `Web\MesWeb.exe.config`; chưa ghi = `MES_Anh` cùng chỗ với `PhotoDir` cũ). Trước 26/11/2026 là `D:\MES_AnhBoDem` – MesWeb tự chuyển sang khi khởi động |
 | Báo cáo shot khách hàng | `D:\MES_BaoCaoShot` (`ShotReportDir`) |
 
 Quy tắc chọn ổ: `Scripts\OLuuTru.ps1` – chỉ ổ cứng cố định, thứ tự E: → D: → ổ khác → C:, **không bao giờ chọn USB / CD**.

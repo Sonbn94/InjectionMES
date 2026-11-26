@@ -21,6 +21,7 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
+- **26/11/2026 – gói `2026-11-26o_kho_anh_chung` (kho ảnh dùng chung `D:\MES_Anh\<Mục>\yyyy\MM`, tự chuyển ảnh cũ từ `D:\MES_AnhBoDem`; chỉ Web) – CHƯA CÀI.**
 - **26/11/2026 – gói `2026-11-26n_gon_danh_muc_may` (bỏ Machine.Protocol / PollIntervalMs / ConfigJson, MachineTemplate.Active – giao thức + chu kỳ đọc theo mẫu; SQL 39 + Collector + Web) – ĐÃ CÀI 26/11 19:39, THÀNH CÔNG.** 30 máy chạy (22 FANUC + 8 Sumitomo chờ máy kết nối).
 - **26/11/2026 – gói `2026-11-26m_giao_thuc_sumitomo` (giao thức SumitomoIII – máy ép SUMITOMO iii-System; Collector + SQL 38 + Web + tường lửa 4 cổng) – ĐÃ CÀI 26/11 15:15 (THÀNH CÔNG).** Chưa thử máy thật. Việc tiếp: thêm máy Sumitomo trên web, cài ServerIP trên máy ép, chốt nghĩa mã cột (xem `TaiLieu\Sumitomo_iii.md` mục 8–9).
 - **26/11/2026 – gói `2026-11-26l_mau_cau_hinh_may` (mẫu cấu hình máy dùng chung `ROBOSHOT-S2000I` + cột Đường kính trục vít; SQL 37 + Web + Collector) – ĐÃ CÀI 26/11 14:53 (THÀNH CÔNG; 12 máy FANUC chạy lại, đường kính đúng).**

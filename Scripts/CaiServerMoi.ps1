@@ -102,16 +102,17 @@ $dd = [string](& "$R\Scripts\OLuuTru.ps1")   # ổ cứng cố định để lư
 W "   Ổ lưu dữ liệu: $dd"
 $web = "$R\Web\MesWeb.exe.config"
 if ($dd -ne 'C:') {
-  $photo = "$dd\MES_AnhBoDem"; $rep = "$dd\MES_BaoCaoShot"; $bkDir = "$dd\MES_Backup"
-  Set-Cfg $web 'PhotoDir' $photo; Set-Cfg $web 'ShotReportDir' $rep
-  W "   Ảnh / báo cáo / sao lưu → $dd\MES_* (đã ghi PhotoDir, ShotReportDir vào MesWeb.exe.config)"
+  $photo = "$dd\MES_Anh"; $rep = "$dd\MES_BaoCaoShot"; $bkDir = "$dd\MES_Backup"
+  Set-Cfg $web 'AnhDir' $photo; Set-Cfg $web 'ShotReportDir' $rep
+  W "   Ảnh / báo cáo / sao lưu → $dd\MES_* (đã ghi AnhDir, ShotReportDir vào MesWeb.exe.config)"
 }
 else {
-  $photo = 'C:\MES_Data\AnhBoDem'; $rep = 'C:\MES_Data\BaoCaoShot'; $bkDir = 'C:\MES_Backup'
-  Set-Cfg $web 'PhotoDir' $photo; Set-Cfg $web 'ShotReportDir' $rep
-  W '   Không có ổ E: → ảnh / báo cáo ở C:\MES_Data, sao lưu ở C:\MES_Backup (đã ghi PhotoDir, ShotReportDir vào MesWeb.exe.config)' Yellow
+  $photo = 'C:\MES_Data\Anh'; $rep = 'C:\MES_Data\BaoCaoShot'; $bkDir = 'C:\MES_Backup'
+  Set-Cfg $web 'AnhDir' $photo; Set-Cfg $web 'ShotReportDir' $rep
+  W '   Không có ổ E: → ảnh / báo cáo ở C:\MES_Data, sao lưu ở C:\MES_Backup (đã ghi AnhDir, ShotReportDir vào MesWeb.exe.config)' Yellow
 }
-foreach ($x in @(@("$D\AnhBoDem", $photo, 'Ảnh bộ đếm / lỗi / check sheet'), @("$D\BaoCaoShot", $rep, 'Báo cáo shot khách hàng'))) {
+# ảnh: gói mới = DuLieu\Anh (Mục\năm\tháng); gói cũ = DuLieu\AnhBoDem (MesWeb tự xếp lại khi khởi động – PhotoStore.MigrateOld)
+foreach ($x in @(@("$D\Anh", $photo, 'Ảnh (bộ đếm / check sheet / lỗi đúc…)'), @("$D\AnhBoDem", $photo, 'Ảnh (gói cũ)'), @("$D\BaoCaoShot", $rep, 'Báo cáo shot khách hàng'))) {
   New-Item $x[1] -ItemType Directory -Force | Out-Null
   if (Test-Path $x[0]) { if (Copy-Dir $x[0] $x[1]) { W "   $($x[2]) → $($x[1]) ($((Get-ChildItem $x[1] -Recurse -File).Count) file)" } else { $loi++; W "   [LỖI] chép $($x[2])" Red } }
 }
