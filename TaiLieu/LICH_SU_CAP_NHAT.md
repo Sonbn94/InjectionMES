@@ -18,6 +18,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 - SQL 42: `usp_PurgeOldData` đọc thời hạn từ cài đặt (backup_database.bat bỏ `@KeepShotDays = 730`); `vw_MoldShotStatus` Sắp hạn / Quá hạn theo đúng ngưỡng thông báo MOLD_DUE / MOLD_OVER + chu kỳ BD mặc định theo cài đặt; danh mục `ParamGroup` / `ParamLabel` (124 tên từ app.js) / `RejectKind` (bỏ CK Kind IN (0,1); Phân tích dùng cờ IsStartup).
 - Web: màu OEE, thay khuôn, chu kỳ chậm, sức khoẻ truyền thông / máy chủ, sao lưu, tự làm mới Tổng quan, IP server trang Cài app theo cài đặt; tên / nhóm thông số và nút loại phế theo danh mục.
 **Đã kiểm tra** (MES_THU + MesWeb thử :8091 + Collector thử): SQL 42 chạy 2 lần; view khuôn đổi cấp BD khi đổi chu kỳ mặc định, thủ tục dọn in đúng thời hạn từ cài đặt (trong giao dịch, hoàn tác); lưu cài đặt: chặn ngoài giới hạn / số lẻ / OEE vàng > xanh, ô trống = mặc định, `/api/system/ui` cập nhật ngay, nhật ký ghi thay đổi; Collector đọc cài đặt, 17 máy chạy, bù shot; rà giao diện lại 3 cỡ: 0 lỗi. Chưa thử: nhập SP lỗi qua web (trang SP lỗi đang tắt ở MES_THU), khoá đăng nhập thực tế.
+**Đã cài** 27/11 06:30 (THÀNH CÔNG): SQL 42 (124 tên thông số, 7 nhóm, 2 loại phế, bỏ CK), web 200, Collector 30 máy chạy lại, không lỗi.
 **Quay lại**: Web / Collector cũ từ `Backup\`; SQL 42 để lại không hại (bản cũ dùng mặc định cũ).
 
 ## 2026-11-26 (u) – Sao lưu: thông báo hiện đúng kết quả lần vừa chạy (gói `2026-11-26u_thong_bao_sao_luu`)
@@ -1296,3 +1297,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-26t_sua_dia_chi_drive** lúc 2026-11-26 23:25:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26t_sua_dia_chi_drive_20261126_232545`
 
 > **Đã cài gói 2026-11-26u_thong_bao_sao_luu** lúc 2026-11-26 23:29:10 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26u_thong_bao_sao_luu_20261126_232858`
+
+> **Đã cài gói 2026-11-27a_cai_dat_he_thong** lúc 2026-11-27 06:31:01 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27a_cai_dat_he_thong_20261127_063041`

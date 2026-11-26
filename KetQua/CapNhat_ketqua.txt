@@ -1,33 +1,55 @@
-﻿CẬP NHẬT – 2026-11-26 23:28:58
-Gói: 2026-11-26u_thong_bao_sao_luu
+﻿CẬP NHẬT – 2026-11-27 06:30:41
+Gói: 2026-11-27a_cai_dat_he_thong
 Lý do / nội dung:
-   2026-11-26 (u) – Sao lưu: thông báo hiện đúng kết quả lần vừa chạy
-   Lý do: Thử kết nối Drive iNET trên server thành công nhưng thông báo hiện lỗi của lần sao lưu cũ ("Dừng giữa chừng").
-   - Web\wwwrootpp.js: báo kết quả của đúng lần vừa chạy (thử kết nối / sao lưu / khôi phục thử).
-   Sau khi cài: Ctrl+F5 trên trang.  Cách cài: CAP_NHAT.bat (Run as administrator).
+   2026-11-27 (a) – Cài đặt hệ thống trên web + rà giao diện
+   Lý do: anh Sơn 26/11: kiểm tra toàn bộ giao diện, sửa lỗi hiển thị; mọi tuỳ chọn để Quản trị cài trên giao diện, không sửa code.
+   - Web: trang mới Hệ thống → Cài đặt hệ thống (~60 tuỳ chọn: thu thập máy, lưu trữ, ngưỡng sản xuất, ngưỡng màu truyền thông /
+     máy chủ, đăng nhập & bảo mật, IP server). Danh mục mới: Tên thông số, Nhóm thông số, Loại phế.
+     Sửa lỗi hiển thị (thanh cuộn ngang bị khuất 4 trang, chữ nút lý do dừng bị cắt), lỗi Phân tích → Lỗi đúc,
+     ghi nhớ đăng nhập không bị mất khi mạng chập chờn.
+   - Collector\InjectionCollector.exe: quy tắc Chạy / Dừng / mở cửa / bù shot / chu kỳ OEE theo Cài đặt hệ thống.
+   - Database\42_CaiDatHeThong.sql: dọn dữ liệu theo cài đặt; màu bảo dưỡng khuôn theo đúng ngưỡng thông báo; 3 danh mục mới.
+   Mọi giá trị mặc định giữ như trước – cài xong không có gì thay đổi cho tới khi Quản trị sửa.
+   Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.
+1. Chạy 42_CaiDatHeThong.sql ...
+   Changed database context to 'MES'.
+   
+   (7 rows affected)
+   
+   (124 rows affected)
+   
+   (2 rows affected)
+   42_CaiDatHeThong: xong
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26u_thong_bao_sao_luu_20261126_232858\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-27a_cai_dat_he_thong_20261127_063041\Web
+   + MesWeb.exe
+   + wwwroot\app.css
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
+2. Cập nhật Collector (dịch vụ InjectionCollector)
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-27a_cai_dat_he_thong_20261127_063041\Collector
+   + InjectionCollector.exe
+   Dịch vụ InjectionCollector: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
-   5 dòng cuối web_20261126.log:
-     2026-11-26 23:25:48 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-26 23:26:16 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-11-26 23:28:58 === MesWeb đã dừng ===
-     2026-11-26 23:29:05 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-11-26 23:29:05 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+   5 dòng cuối web_20261127.log:
+     2026-11-27 03:11:34 Điều kiện đúc: tự lưu A-07 #177 CHANGE (1 thông số đổi)
+     2026-11-27 05:35:35 Điều kiện đúc: tự lưu A-02 #178 CHANGE (1 thông số đổi)
+     2026-11-27 06:30:42 === MesWeb đã dừng ===
+     2026-11-27 06:30:50 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-27 06:30:50 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
    Changed database context to 'MES'.
-   Id Kind StartAt CloudOk CloudPath Error
-   -- ---- ------- ------- --------- -----
-   5 Test 2026-11-26 23:27:23 1 MES_Backup/_thu/MES_ThuKetNoi_20261126_232722.txt NULL
-   4 Test 2026-11-26 23:27:09 1 MES_Backup/_thu/MES_ThuKetNoi_20261126_232709.txt NULL
-   3 Test 2026-11-26 23:26:55 1 MES_Backup/_thu/MES_ThuKetNoi_20261126_232655.txt NULL
-   2 Manual 2026-11-26 23:22:54 NULL NULL Dừng giữa chừng (MesWeb khởi động lại).
-   1 Test 2026-11-26 23:22:43 NULL NULL FormatException: config.json dòng 1: Giá trị không hợp lệ
+   TenThongSo NhomThongSo LoaiPhe RangBuocKind
+   ---------- ----------- ------- ------------
+   124 7 2 da bo CK
    
-   (5 rows affected)
+   (1 rows affected)
+   MaintLevel SoKhuon
+   ---------- -------
+   0 191
+   
+   (1 rows affected)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26u_thong_bao_sao_luu_20261126_232858\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-27a_cai_dat_he_thong_20261127_063041\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
