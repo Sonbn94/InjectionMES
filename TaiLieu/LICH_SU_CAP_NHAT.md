@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (q) – Collector không bỏ dữ liệu khi SQL Server cắt kết nối (gói `2026-11-26q_collector_giu_lenh_khi_mat_ket_noi`)
+**Lý do**: lúc cài 26p, SQL 40 cắt kết nối (`WITH ROLLBACK IMMEDIATE`) → Collector coi "The connection is broken and recovery is not possible" là lỗi dữ liệu, bỏ 11 497 lệnh ghi (mất 2 shot A-01, A-25). Anh Sơn: sửa rồi push và cài.
+**Nội dung**: `Core\Db.cs IsDataError`: lỗi "connection is broken" → mất kết nối tạm (giữ lệnh, thử lại sau 5 giây); lỗi còn nghi → `Alive()` (SELECT 1, chờ 5 giây): SQL không trả lời = mất kết nối, chỉ bỏ lệnh hỏng khi SQL vẫn trả lời.
+**Đã kiểm tra**: Collector thử → MES_THU, cắt kết nối 2 lần: 0 lệnh bị bỏ, ghi tiếp; shot đủ (13 / 13).
+**Quay lại**: `Collector\InjectionCollector.exe` cũ từ `Backup\`.
+
 ## 2026-11-26 (p) – Sức khỏe hệ thống (sao lưu), DB chịu tải + dọn dữ liệu cũ, bảo mật web (gói `2026-11-26p_suc_khoe_rcsi_bao_mat`)
 **Lý do**: anh Sơn 26/11: rà soát hạng mục nâng cấp → làm hạng mục 2 (sức khỏe hệ thống), 3 (RCSI + dọn theo lô), 4 (bảo mật web). Hạng mục 1 (sao lưu lên cloud Drive mail.kbtech.biz): chỉ lập phương án `PHUONG_AN_SAO_LUU_CLOUD.md`.
 **Nội dung**:

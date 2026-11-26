@@ -354,7 +354,17 @@ namespace InjectionCollector.Core
             if (se == null || se.Class >= 17 || conn == null || conn.State != ConnectionState.Open) return false;
             foreach (SqlError e in se.Errors)
                 if (Array.IndexOf(TransientSql, e.Number) >= 0) return false;
-            return true;
+            // 26/11/2026: kết nối bị SQL Server cắt (ALTER DATABASE … WITH ROLLBACK IMMEDIATE, khởi động lại SQL) báo lỗi cấp thấp
+            // "The connection is broken and recovery is not possible" trong khi conn.State vẫn Open → không phải lỗi dữ liệu
+            if (se.Message.IndexOf("connection is broken", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+            return Alive(conn);   // còn nghi: hỏi thử SQL; không trả lời được = mất kết nối, KHÔNG bỏ lệnh
+        }
+
+        /// <summary>Kết nối còn dùng được không (SELECT 1). Dùng để phân biệt lệnh hỏng thật với kết nối đã bị cắt.</summary>
+        static bool Alive(SqlConnection conn)
+        {
+            try { using (var cmd = new SqlCommand("IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION; SELECT 1", conn) { CommandTimeout = 5 }) cmd.ExecuteScalar(); return true; }
+            catch { return false; }
         }
         static readonly int[] TransientSql = { -2, 1205, 1222, 233, 64, 121, 10053, 10054, 10060, 4060, 3960, 8645, 701, 802, 1204, 17197, 18456 };
 

@@ -1,0 +1,8 @@
+﻿2026-11-26 (q) – Collector: không bỏ dữ liệu khi SQL Server cắt kết nối
+Lý do: lúc cài gói 26p (22:44), SQL 40 cắt kết nối DB vài giây; Collector nhận lỗi "The connection is broken and recovery is not possible"
+  nhưng coi là lỗi dữ liệu → bỏ 11 497 lệnh ghi đang chờ (mất 2 shot A-01, A-25). Anh Sơn 26/11: sửa Collector rồi push và cài.
+- Collector\InjectionCollector.exe (Core\Db.cs IsDataError): lỗi "connection is broken" = mất kết nối tạm (giữ lệnh, 5 giây sau ghi lại);
+  lỗi còn nghi thì hỏi thử SQL (SELECT 1) – SQL không trả lời = mất kết nối, chỉ bỏ lệnh khi SQL vẫn trả lời (lệnh hỏng thật).
+Đã thử: Collector thử ghi MES_THU, cắt kết nối 2 lần (ALTER DATABASE … WITH ROLLBACK IMMEDIATE): 0 lệnh bị bỏ, ghi lại tiếp,
+  shot đủ (bộ đếm tăng 13 = 13 dòng shot).
+Cách cài: CAP_NHAT.bat (Run as administrator).
