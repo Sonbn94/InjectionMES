@@ -1,55 +1,58 @@
-﻿CẬP NHẬT – 2026-11-27 06:30:41
-Gói: 2026-11-27a_cai_dat_he_thong
+﻿CẬP NHẬT – 2026-11-27 06:51:27
+Gói: 2026-11-27b_vpn_tai_khoan
 Lý do / nội dung:
-   2026-11-27 (a) – Cài đặt hệ thống trên web + rà giao diện
-   Lý do: anh Sơn 26/11: kiểm tra toàn bộ giao diện, sửa lỗi hiển thị; mọi tuỳ chọn để Quản trị cài trên giao diện, không sửa code.
-   - Web: trang mới Hệ thống → Cài đặt hệ thống (~60 tuỳ chọn: thu thập máy, lưu trữ, ngưỡng sản xuất, ngưỡng màu truyền thông /
-     máy chủ, đăng nhập & bảo mật, IP server). Danh mục mới: Tên thông số, Nhóm thông số, Loại phế.
-     Sửa lỗi hiển thị (thanh cuộn ngang bị khuất 4 trang, chữ nút lý do dừng bị cắt), lỗi Phân tích → Lỗi đúc,
-     ghi nhớ đăng nhập không bị mất khi mạng chập chờn.
-   - Collector\InjectionCollector.exe: quy tắc Chạy / Dừng / mở cửa / bù shot / chu kỳ OEE theo Cài đặt hệ thống.
-   - Database\42_CaiDatHeThong.sql: dọn dữ liệu theo cài đặt; màu bảo dưỡng khuôn theo đúng ngưỡng thông báo; 3 danh mục mới.
-   Mọi giá trị mặc định giữ như trước – cài xong không có gì thay đổi cho tới khi Quản trị sửa.
+   2026-11-27 (b) – Truy cập MES từ ngoài mạng công ty (VPN / 4G): tick "Cho dùng VPN" trên từng tài khoản
+   Lý do: anh Sơn 27/11: muốn vào MES bằng 4G, chọn cách VPN, có tuỳ chọn ai được dùng VPN trong trang tài khoản.
+   - Web: trang Người dùng có ô "Cho dùng VPN" + cột VPN. Truy cập từ ngoài mạng công ty (Tailscale 100.x, 4G...) chỉ đăng nhập được với tài khoản được tick;
+     tài khoản không được tick bị từ chối (ghi Nhật ký "Đăng nhập bị chặn"), phiên đang mở cũng bị cắt khi đổi sang mạng ngoài.
+     Trong mạng công ty (192.168.x, 10.x, 172.16-31.x) hoạt động như cũ.
+   - Trang mới Hệ thống → VPN truy cập từ ngoài: chọn loại VPN (Tailscale), tài khoản, khoá xác thực (mã hoá trên server), nút Kết nối / Ngắt / Đăng xuất VPN và Thử kết nối (kiểm tra cài đặt, dịch vụ, đăng nhập, địa chỉ VPN, MES trả lời qua VPN, thiết bị khác).
+   - Cài đặt hệ thống → Đăng nhập & bảo mật: bật / tắt giới hạn này; thêm dải mạng nội bộ nếu cần.
+   - Database\43_VpnTaiKhoan.sql: cột AppUser.VpnAccess (Quản trị hiện có được tick sẵn, tài khoản khác không).
+   Phần VPN (cài Tailscale trên server + điện thoại): xem TaiLieu\HUONG_DAN_VPN_TAILSCALE.md – làm 1 lần, không phải cài đặt của gói.
    Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.
-1. Chạy 42_CaiDatHeThong.sql ...
+1. Chạy 43_VpnTaiKhoan.sql ...
    Changed database context to 'MES'.
    
-   (7 rows affected)
-   
-   (124 rows affected)
-   
-   (2 rows affected)
-   42_CaiDatHeThong: xong
+   (1 rows affected)
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-27a_cai_dat_he_thong_20261127_063041\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-27b_vpn_tai_khoan_20261127_065127\Web
    + MesWeb.exe
    + wwwroot\app.css
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
-2. Cập nhật Collector (dịch vụ InjectionCollector)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-27a_cai_dat_he_thong_20261127_063041\Collector
-   + InjectionCollector.exe
-   Dịch vụ InjectionCollector: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261127.log:
-     2026-11-27 03:11:34 Điều kiện đúc: tự lưu A-07 #177 CHANGE (1 thông số đổi)
-     2026-11-27 05:35:35 Điều kiện đúc: tự lưu A-02 #178 CHANGE (1 thông số đổi)
-     2026-11-27 06:30:42 === MesWeb đã dừng ===
-     2026-11-27 06:30:50 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
      2026-11-27 06:30:50 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-27 06:31:17 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-11-27 06:51:28 === MesWeb đã dừng ===
+     2026-11-27 06:51:36 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-27 06:51:36 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
    Changed database context to 'MES'.
-   TenThongSo NhomThongSo LoaiPhe RangBuocKind
-   ---------- ----------- ------- ------------
-   124 7 2 da bo CK
+   UserName Role VpnAccess
+   -------- ---- ---------
+   admin Admin 1
+   common Viewer 0
+   dai.inj Engineer 0
+   dat.inj Engineer 0
+   duong.inj Engineer 0
+   hieu.inj Engineer 0
+   huong.inj Engineer 0
+   khanh.inj Engineer 0
+   luyen.inj Engineer 0
+   moldid Engineer 0
+   phuongnt.inj Engineer 0
+   phuongnv.inj Engineer 0
+   quang.inj Engineer 0
+   thanh.inj Engineer 0
+   tien.inj Engineer 0
+   trong.sales Viewer 0
+   trung.inj Engineer 0
+   tuynh.inj Engineer 0
    
-   (1 rows affected)
-   MaintLevel SoKhuon
-   ---------- -------
-   0 191
-   
-   (1 rows affected)
+   (18 rows affected)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-27a_cai_dat_he_thong_20261127_063041\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-27b_vpn_tai_khoan_20261127_065127\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

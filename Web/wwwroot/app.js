@@ -799,6 +799,7 @@ var PAGES = [
   { id: 'audit', title: 'Nhật ký thao tác', short: 'Nhật ký', icon: 'history', level: 3, render: pageAudit },
   { id: 'notify', title: 'Thông báo', short: 'Cài thông báo', icon: 'speakerphone', level: 3, render: pageNotify },              // thông báo đẩy (19/11/2026)
   { id: 'backup', title: 'Sao lưu dữ liệu', short: 'Sao lưu', icon: 'database-export', level: 3, render: pageBackup },            // 26/11/2026
+  { id: 'vpn', title: 'VPN truy cập từ ngoài', short: 'VPN', icon: 'adjustments', level: 3, render: pageVpn },                  // 27/11/2026
   { id: 'syscfg', title: 'Cài đặt hệ thống', short: 'Cài đặt', icon: 'adjustments', level: 3, render: pageSysCfg },            // 26/11/2026 – mọi tuỳ chọn
   { id: 'checksheetcfg', title: 'Mẫu check sheet', short: 'Mẫu check sheet', icon: 'puzzle', level: 3, render: pageCheckSheetCfg },
   { id: 'install', title: 'Cài app lên điện thoại', short: 'Cài app', icon: 'device-mobile-down', level: 0, render: pageInstall },
@@ -815,7 +816,7 @@ var HUBS = [
   { id: 'checksheet', title: 'Check sheet', icon: 'clipboard-check', pages: ['checksheet'] },
   { id: 'h_perf', title: 'Hiệu suất & báo cáo', icon: 'chart-bar', pages: ['oee', 'shothour', 'analysis', 'shotreport'] },
   { id: 'catalog', title: 'Danh mục', icon: 'list-details', pages: ['catalog'] },
-  { id: 'h_sys', title: 'Hệ thống', icon: 'settings', pages: ['users', 'access', 'syscfg', 'notify', 'checksheetcfg', 'comm', 'backup', 'audit'] },
+  { id: 'h_sys', title: 'Hệ thống', icon: 'settings', pages: ['users', 'access', 'syscfg', 'vpn', 'notify', 'checksheetcfg', 'comm', 'backup', 'audit'] },
   { id: 'h_help', title: 'Trợ giúp', icon: 'help-circle', pages: ['guide', 'install'] }
 ];
 /* ---- Số đỏ (26/11/2026): 1 nơi giữ số đếm, mọi chỗ trỏ tới mục đó cùng hiện – menu nhóm (tổng các trang con), thẻ trang con, thanh dưới,
@@ -836,7 +837,7 @@ function pageById(id) { return PAGES.filter(function (p) { return p.id === id; }
 function hubOf(id) { return HUBS.filter(function (x) { return x.pages.indexOf(id) >= 0; })[0] || null; }
 /** Trang trong mục mà người dùng được xem (bỏ trang ẩn). */
 function hubPages(hub) { return hub.pages.map(pageById).filter(function (p) { return p && !p.hidden && canView(p); }); }
-var ADMIN_PAGES = { users: 1, audit: 1, access: 1, notify: 1, checksheetcfg: 1, backup: 1, syscfg: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, checksheet: 1, shotreport: 1, rejects: 1, catalog: 2 };
+var ADMIN_PAGES = { users: 1, audit: 1, access: 1, notify: 1, checksheetcfg: 1, backup: 1, syscfg: 1, vpn: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, checksheet: 1, shotreport: 1, rejects: 1, catalog: 2 };
 function canView(p) {
   var u = state.user; if (ADMIN_PAGES[p.id]) return u.level >= 3;
   var a = state.access && state.access[p.id]; if (!a) return u.level >= p.level;
@@ -3954,6 +3955,8 @@ function pageUsers(page) {
     dialog(u ? 'Sửa người dùng' : 'Thêm người dùng', [
       { name: 'userName', label: 'Tên đăng nhập', value: u ? u.UserName : '', readonly: !!u }, { name: 'fullName', label: 'Họ tên', value: u ? u.FullName : '' },
       { name: 'role', label: 'Vai trò', type: 'select', options: roleOpts, value: u ? u.Role : 'Viewer' }, { name: 'active', label: 'Đang hoạt động', type: 'bool', value: u ? u.Active : true },
+      { name: 'vpn', label: 'Cho dùng VPN (truy cập từ ngoài mạng công ty, 4G)', type: 'bool', value: u ? !!u.VpnAccess : false,
+        note: 'Cần cài Tailscale trên điện thoại. Không tick = chỉ vào được khi ở trong mạng công ty. Quản trị (Hệ thống → Cài đặt hệ thống → Đăng nhập & bảo mật) có thể tắt giới hạn này.' },
       { name: 'password', label: u ? 'Đặt lại mật khẩu' : 'Mật khẩu tạm', type: 'text',
         note: u ? 'Để trống nếu không đặt lại. Nếu đặt lại, người dùng phải đổi mật khẩu khi đăng nhập.' : 'Người dùng phải đổi mật khẩu ở lần đăng nhập đầu tiên.' }],
       function (v) { v.userId = u ? u.UserId : null; return api('POST', '/api/users', v).then(function () { toast('Đã lưu.'); load(); }); });
@@ -3962,6 +3965,7 @@ function pageUsers(page) {
     api('GET', '/api/users').then(function (rows) {
       clear(out).appendChild(grid(rows, [{ key: 'UserName', label: 'Tên đăng nhập' }, { key: 'FullName', label: 'Họ tên' }, { key: 'Role', label: 'Vai trò', fmt: function (v) { return ROLES[v] || v; } },
         { key: 'Active', label: 'Trạng thái', fmt: function (v, r) { return v ? (r.MustChangePassword ? 'Hoạt động (chờ đổi mật khẩu)' : 'Hoạt động') : 'Đã khóa'; } },
+        { key: 'VpnAccess', label: 'VPN', fmt: function (v) { return v ? 'Được dùng' : '–'; } },
         { key: 'CreatedAt', label: 'Tạo lúc', fmt: fmtDT }, { key: 'LastLogin', label: 'Đăng nhập gần nhất', fmt: fmtDT }], { onRow: edit }));
     }, fail);
   }
@@ -4009,6 +4013,71 @@ function pageAudit(page) {
   listPage(page, { csvName: 'NhatKyThaoTac', filters: [].concat(field('Từ ngày', from), field('Tìm', q)),
     cols: [{ key: 'Ts', label: 'Thời gian', fmt: fmtDT }, { key: 'UserName', label: 'Người dùng' }, { key: 'Computer', label: 'Máy tính' }, { key: 'Action', label: 'Thao tác' }, { key: 'Detail', label: 'Chi tiết', wrap: true }],
     url: function () { return '/api/audit?' + qs({ from: from.value + 'T00:00', q: q.value.trim() }); } });
+}
+
+// ------------------------------------------------------------ VPN truy cập từ ngoài (27/11/2026 – Quản trị)
+function pageVpn(page) {
+  var head = h('div', { class: 'commcards' }), box = h('div', { class: 'bkbox' }), S = null, busy = false, result = null;
+  page.appendChild(head); page.appendChild(box);
+  function load() { return api('GET', '/api/vpn').then(function (r) { S = r; draw(); }, fail); }
+  function stateInfo(st) {
+    if (!st.installed) return ['Chưa cài', 'bad'];
+    if (!st.ok) return ['Dịch vụ không chạy', 'bad'];
+    return { Running: ['Đã kết nối', 'good'], NeedsLogin: ['Chưa đăng nhập', 'warn'], Stopped: ['Đã ngắt', 'warn'], Starting: ['Đang khởi động', 'warn'] }[st.state] || [st.state || '?', 'warn'];
+  }
+  function drawHead() {
+    clear(head); var st = S.status, si = stateInfo(st);
+    head.appendChild(commStat('Trạng thái VPN', si[0], si[1], st.error || ''));
+    head.appendChild(commStat('Địa chỉ VPN của server', st.ip || '–', st.ip ? 'good' : '', st.dns || ''));
+    head.appendChild(commStat('Mạng VPN', st.tailnet || '–', ''));
+    head.appendChild(commStat('Thiết bị khác trực tuyến', st.ok ? st.peersOnline + ' / ' + st.peers.length : '–', st.ok && st.peersOnline > 0 ? 'good' : 'warn'));
+    head.appendChild(commStat('Tài khoản MES được dùng VPN', S.restrict ? String(S.vpnUsers) : 'không giới hạn', S.restrict && !S.vpnUsers ? 'bad' : '', S.restrict ? 'Người dùng → ô "Cho dùng VPN"' : 'Giới hạn đang tắt (Cài đặt hệ thống)'));
+  }
+  function run(label, path, body, ok) {
+    if (busy) return; busy = true; toast(label + '…');
+    api('POST', path, body || {}).then(function (r) { busy = false; if (r && r.cfg) S = r.status ? { cfg: r.cfg, status: r.status, types: S.types, restrict: S.restrict, vpnUsers: S.vpnUsers } : S; ok && ok(r); draw(); }, function (e) { busy = false; fail(e); draw(); });
+  }
+  function draw() {
+    if (!S) return; drawHead(); clear(box);
+    var c = S.cfg, st = S.status, f = h('div', { class: 'bkform' });
+    function row(label, el, hint) { f.appendChild(h('label', { text: label })); f.appendChild(h('div', { class: 'bkrow' }, [el].concat(hint ? [h('small', { class: 'hint', text: hint })] : []))); }
+    function sec(t) { f.appendChild(h('h3', { class: 'bksec', text: t })); }
+    sec('Loại VPN và tài khoản');
+    var type = sel(S.types, c.type); row('Loại VPN', type, 'Hiện hỗ trợ Tailscale: server và điện thoại cùng đăng nhập 1 tài khoản, không phải mở cổng router.');
+    var acc = h('input', { type: 'text', value: c.account || '', placeholder: 'vd. mes@kbtech.biz', style: 'width:300px;max-width:100%' }); row('Tài khoản', acc, 'Email đăng nhập Tailscale (ghi để nhớ, không dùng để đăng nhập).');
+    var key = h('input', { type: 'password', value: '', placeholder: c.hasKey ? 'đã lưu ●●●● – nhập để đổi' : 'tskey-auth-…', autocomplete: 'new-password', style: 'width:300px;max-width:100%' });
+    row('Khoá xác thực', key, 'Tạo ở trang Tailscale → Settings → Keys → Generate auth key (nên chọn Reusable, không hết hạn sớm). Lưu mã hoá trên server. Để trống = đăng nhập bằng link (không cần mật khẩu).');
+    var clr = h('input', { type: 'checkbox' }); if (c.hasKey) row('', h('label', { class: 'chk' }, [clr, ' Xoá khoá đã lưu']));
+    var note = h('input', { type: 'text', value: c.note || '', placeholder: 'ghi chú', style: 'width:300px;max-width:100%' }); row('Ghi chú', note);
+    box.appendChild(f);
+    var bar = h('div', { class: 'bar' }); box.appendChild(bar);
+    bar.appendChild(btn('Lưu cài đặt', function () {
+      run('Đang lưu', '/api/vpn/settings', { type: type.value, account: acc.value.trim(), authKey: key.value.trim(), clearKey: clr.checked ? 'true' : 'false', note: note.value.trim() }, function () { toast('Đã lưu.'); load(); });
+    }, 'primary'));
+    bar.appendChild(btn(st.state === 'Running' ? 'Kết nối lại' : 'Kết nối', function () {
+      run('Đang kết nối VPN (tối đa ~30 giây)', '/api/vpn/connect', {}, function (r) {
+        result = null;
+        if (r.loginUrl) { result = { url: r.loginUrl }; toast('Cần đăng nhập: mở link bên dưới.'); } else toast('Đã kết nối VPN.');
+        load();
+      });
+    }));
+    bar.appendChild(btn('Thử kết nối', function () { run('Đang kiểm tra', '/api/vpn/test', {}, function (r) { result = { checks: r.checks, ok: r.ok }; toast(r.ok ? 'Mọi mục đạt.' : 'Có mục chưa đạt – xem bảng bên dưới.', !r.ok); }); }));
+    bar.appendChild(btn('Ngắt VPN', function () { if (confirmBox('Ngắt VPN? Điện thoại đang vào bằng 4G sẽ mất kết nối tới MES.')) run('Đang ngắt', '/api/vpn/disconnect', {}, function () { result = null; toast('Đã ngắt VPN.'); }); }));
+    bar.appendChild(btn('Đăng xuất tài khoản VPN', function () { if (confirmBox('Đăng xuất tài khoản VPN khỏi server? Muốn dùng lại phải đăng nhập (khoá xác thực hoặc link).')) run('Đang đăng xuất', '/api/vpn/logout', {}, function () { result = null; toast('Đã đăng xuất.'); }); }));
+    var loginUrl = result && result.url || (st.state === 'NeedsLogin' && st.authUrl ? st.authUrl : null);
+    if (loginUrl) box.appendChild(h('div', { class: 'note' }, [h('b', { text: 'Mở link này, đăng nhập Tailscale rồi bấm Thử kết nối: ' }), h('a', { href: loginUrl, target: '_blank', rel: 'noopener', text: loginUrl })]));
+    if (result && result.checks) {
+      var t = h('table', { class: 'grid' }, [h('thead', null, h('tr', null, [h('th', { text: 'Kiểm tra' }), h('th', { text: 'Kết quả' }), h('th', { text: 'Chi tiết' })]))]), tb = h('tbody');
+      result.checks.forEach(function (k) { tb.appendChild(h('tr', null, [h('td', { text: k.name }), h('td', { text: k.ok ? '✔ Đạt' : '✘ Chưa đạt', style: 'font-weight:600;color:var(' + (k.ok ? '--ok,#1a7f37' : '--bad,#c62828') + ')' }), h('td', { class: 'wrap', text: k.msg })])); });
+      t.appendChild(tb); box.appendChild(h('div', { class: 'tablewrap' }, t));
+    }
+    if (st.peers && st.peers.length) {
+      var t2 = h('table', { class: 'grid' }, [h('thead', null, h('tr', null, [h('th', { text: 'Thiết bị trong mạng VPN' }), h('th', { text: 'Địa chỉ' }), h('th', { text: 'Hệ điều hành' }), h('th', { text: 'Trạng thái' })]))]), tb2 = h('tbody');
+      st.peers.forEach(function (p) { tb2.appendChild(h('tr', null, [h('td', { text: p.name }), h('td', { text: p.ip }), h('td', { text: p.os }), h('td', { text: p.online ? 'Trực tuyến' : 'Ngoại tuyến' })])); });
+      t2.appendChild(tb2); box.appendChild(h('div', { class: 'tablewrap' }, t2));
+    }
+  }
+  load();
 }
 
 // ------------------------------------------------------------ Cài đặt hệ thống (26/11/2026 – Quản trị)

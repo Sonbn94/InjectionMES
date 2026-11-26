@@ -12,6 +12,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Lý do**: anh Sơn 27/11 muốn vào MES bằng 4G; chọn VPN, có tuỳ chọn ai được dùng VPN trong trang tài khoản. Chọn Tailscale + cờ trên tài khoản (không mở cổng router).
 **Nội dung**: `AppUser.VpnAccess` (SQL 43; Quản trị hiện có = 1, còn lại 0); `NetZone.IsLan` (192.168/16, 10/8, 172.16/12, loopback, link-local, IPv6 nội bộ + "Dải mạng nội bộ thêm"); `NetZone.Blocked` kiểm tra khi đăng nhập (sau khi mật khẩu đúng), khi khôi phục từ "ghi nhớ đăng nhập" và ở MỌI yêu cầu API (phiên bị cắt nếu đổi sang mạng ngoài). Cài đặt hệ thống: `vpnRestrict` (mặc định bật), `lanExtra`. Trang Người dùng: ô "Cho dùng VPN" + cột VPN; nhật ký ghi thay đổi và "Đăng nhập bị chặn". Trang **Hệ thống → VPN truy cập từ ngoài** (`Vpn.cs`, `pageVpn`): loại VPN (hiện Tailscale), tài khoản, khoá xác thực `tskey-…` (DPAPI, WebSetting 'Vpn'), Kết nối (`tailscale up --unattended`, khoá qua file tạm xoá ngay; không có khoá thì trả link đăng nhập), Ngắt, Đăng xuất VPN, Thử kết nối (7 mục), bảng thiết bị trong mạng VPN. Hướng dẫn cài Tailscale: `TaiLieu\HUONG_DAN_VPN_TAILSCALE.md`.
 **Đã kiểm tra** (MES_THU + MesWeb thử): phân loại 12 địa chỉ (LAN / 100.x / 8.8.8.8 / IPv6 / sai định dạng) đúng; `/api/users` trả VpnAccess; lưu tick bật / tắt đúng DB + nhật ký; đăng nhập sai vẫn 401; trang VPN: đọc trạng thái, Thử kết nối (server đã cài Tailscale 1.104.7, chưa đăng nhập → 4 mục Đạt / 3 Chưa đạt đúng), Kết nối trả link đăng nhập, khoá sai định dạng bị từ chối, giao diện máy tính + điện thoại. **Chưa thử**: kết nối thật có khoá xác thực, truy cập qua Tailscale / 4G.
+**Đã cài** 27/11 06:51 (THÀNH CÔNG; lần đầu SQL 43 thiếu `USE MES` nên dừng trước khi thay file – đã sửa và cài lại): cột VpnAccess (admin = 1), web 200, 3 dịch vụ chạy.
 **Quay lại**: MesWeb.exe cũ từ `Backup\`; cột VpnAccess để lại không hại.
 
 ## 2026-11-27 (a) – Cài đặt hệ thống trên web + rà giao diện (gói `2026-11-27a_cai_dat_he_thong`)
@@ -1305,3 +1306,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-26u_thong_bao_sao_luu** lúc 2026-11-26 23:29:10 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26u_thong_bao_sao_luu_20261126_232858`
 
 > **Đã cài gói 2026-11-27a_cai_dat_he_thong** lúc 2026-11-27 06:31:01 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27a_cai_dat_he_thong_20261127_063041`
+
+> **Đã cài gói 2026-11-27b_vpn_tai_khoan** lúc 2026-11-27 06:51:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27b_vpn_tai_khoan_20261127_065127`
