@@ -375,7 +375,7 @@ function grid(rows, cols, opts) {
     clear(body);
     rows.slice(0, limit).forEach(function (r) {
       var tr = h('tr', { class: (opts.rowClass ? opts.rowClass(r) : '') + (opts.onRow ? ' click' : '') + (selected.has(r) ? ' sel' : '') });
-      if (opts.select) tr.appendChild(h('td', null, h('input', { type: 'checkbox', checked: selected.has(r), onchange: function (e) {
+      if (opts.select) tr.appendChild(h('td', { class: 'selc' }, h('input', { type: 'checkbox', checked: selected.has(r), onchange: function (e) {
         if (e.target.checked) selected.add(r); else selected.delete(r);
         tr.classList.toggle('sel', e.target.checked);
         changed();
@@ -1573,7 +1573,7 @@ function pageCond(page, params) {
     filt.addEventListener('input', fillMolds);
     moldSel.addEventListener('change', function () { curId = null; loadVersions(); });
     machine.addEventListener('change', function () { curId = null; loadVersions(); });
-    body.appendChild(h('div', { class: 'bar' }, [].concat(field('Khuôn', moldSel), [filt, qrFindBtn(filt, 'mold', function (r) { fillMolds(); moldSel.value = String(r.id); moldSel.dispatchEvent(new Event('change')); })], mfield(machine),
+    body.appendChild(h('div', { class: 'bar' }, [].concat([h('label', { text: 'Khuôn' }), filt, qrFindBtn(filt, 'mold', function (r) { fillMolds(); moldSel.value = String(r.id); moldSel.dispatchEvent(new Event('change')); }), moldSel], mfield(machine),
       [btn('Tải', loadVersions, 'primary'), btn('So sánh các máy', compare),
        btn('Xuất CSV danh sách', function () { exportCsv('DieuKienDuc_PhienBan', versions, vcols); })])));
     body.appendChild(top); body.appendChild(info); body.appendChild(det);
@@ -1909,14 +1909,22 @@ function pageDowntime(page, params) {
     }, function () { sum.textContent = ''; });
   }
   var reload = listPage(page, { csvName: 'LyDoDung', lazy: true,
-    filters: [].concat(field('Máy', machine), [machineQrBtn(machine)], field('Từ ngày', from), field('Dừng từ (phút)', minM),
-      [h('label', null, [only, ' Chỉ lần chưa có lý do']), h('label', { title: 'Bảng cũ: mỗi lần chuyển trạng thái 1 dòng, không gộp' }, [raw, ' Từng sự kiện'])],
+    barClass: 'anabar',                                                         // bộ lọc gọn trên điện thoại (26/11/2026)
+    filters: [].concat([h('div', { class: 'af afm' }, field('Máy', machine).concat([machineQrBtn(machine)])), h('div', { class: 'af' }, field('Từ ngày', from)),
+      h('div', { class: 'af' }, field('Dừng từ (phút)', minM)),
+      h('div', { class: 'afc' }, [h('label', null, [only, ' Chỉ lần chưa có lý do']), h('label', { title: 'Bảng cũ: mỗi lần chuyển trạng thái 1 dòng, không gộp' }, [raw, ' Từng sự kiện'])])],
       [btn('Xuất CSV', function () { exportCsv(grouped() ? 'LanDung' : 'LyDoDung', lastRows, grouped() ? grpCols : rawCols); })],
       state.user.level >= 3 ? [btn('⚙ Ngưỡng', settings)] : []),
     url: function () { loadSum(); return (grouped() ? '/api/downtime/groups?' : '/api/downtime?') + qs({ machine: machine.value, from: from.value + 'T00:00', minMinutes: minM.value, onlyNoReason: only.checked ? 1 : 0 }); },
     render: function (rows) {
       touched = false; lastRows = rows; if (edit) bulkShow(0);
-      return g = grid(rows, grouped() ? grpCols : rawCols, { select: canEdit('downtime'), sortId: grouped() ? 'dt-grp' : 'dt-raw', empty: 'Không có lần dừng nào cần gán lý do.',
+      return g = grid(rows, grouped() ? grpCols : rawCols, { select: canEdit('downtime'),
+        mobile: function (r) {                                                 // điện thoại: 1 dòng / lần dừng (26/11/2026)
+          var t0 = fmtDT(r.StartTime), t1 = r.Ongoing ? 'đang dừng' : fmtDT(r.EndTime).slice(11, 16);
+          return mline(r.Machine + ' · ' + num(r.Minutes, 1) + ' phút', t0.slice(0, 5) + ' ' + t0.slice(11, 16) + ' → ' + t1 +
+            (r.AlarmText ? ' · ' + r.AlarmText : '') + (r.SuggestName && r.NoReason ? ' · gợi ý: ' + r.SuggestName : '') + (r.Note ? ' · ' + r.Note : ''),
+            grouped() ? reasonCell((r.ReasonName || '') + (r.ReasonName && r.NoReason ? ' (còn ' + r.NoReason + ')' : ''), r) : reasonCell(r.ReasonName, r));
+        }, sortId: grouped() ? 'dt-grp' : 'dt-raw', empty: 'Không có lần dừng nào cần gán lý do.',
         onSelect: function (s) {                                                 // đánh dấu các lần cùng gợi ý → tự điền ô Lý do (nếu chưa tự chọn tay)
           bulkShow(s.length);
           if (touched || !s.length) return;
@@ -3764,7 +3772,7 @@ function pageCatalog(page) {
       if (ce) body.appendChild(h('div', { class: 'bar catbar' }, [btn('Thêm mới', function () { edit(meta, null); }, 'primary'), bEdit, bCopy, bDel, bNone, nSel]));
       body.appendChild(h('div', { class: 'bar' }, [
         ce ? btn('Nhập nhiều dòng (Excel/CSV/dán)', function () { importDlg(meta); }) : null, ce ? btn('Tải file mẫu', function () { template(meta); }) : null, btn('Xuất ra Excel', function () { exportAll(meta); }),
-        QRSPEC[cur] ? qrIcon('In tem QR', function () { var p = g ? g.selected() : []; printQr(p.length ? p : meta.rows); }) : null]));
+        QRSPEC[cur] ? qrIcon('In tem QR', function () { var p = g ? g.selected() : []; printQr(p.length ? p : meta.rows); }, 'qrprint') : null]));
       catQ.placeholder = cur === 'mold' ? MOLD_Q : 'Tìm trong mọi cột…';
       body.appendChild(h('div', { class: 'bar' }, [catQ, cur === 'mold' || cur === 'machine' ? qrFindBtn(catQ, cur) : null, catN]));
       var gbox = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });

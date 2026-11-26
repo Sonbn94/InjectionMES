@@ -1,44 +1,32 @@
-﻿CẬP NHẬT – 2026-11-26 13:50:04
-Gói: 2026-11-26h_check_sheet_gon
+﻿CẬP NHẬT – 2026-11-26 14:05:10
+Gói: 2026-11-26i_tim_kiem_gon
 Lý do / nội dung:
-   2026-11-26 (h) – Check sheet: điền hằng ngày gọn hơn, trình soạn mẫu đơn giản, hết lỗi nhảy lên đầu
-   Lý do: anh Sơn 26/11: tối ưu giao diện check sheet hằng ngày; đơn giản hóa giao diện tạo mẫu, sửa lỗi thao tác bị kéo lên đầu, kiểm soát lỗi.
-   1. Lỗi nhảy lên đầu (đã tái hiện: bấm ↓ ở hạng mục 2 → khung soạn từ vị trí 1500 về 440): mỗi thao tác dựng lại cả khung, nút vừa bấm
-      bị xóa nên trình duyệt chuyển tiêu điểm và cuộn. Sửa bằng keepScroll(): giữ vị trí cuộn khi dựng lại (trình soạn mẫu, chọn cột, "Tất cả OK").
-   2. Trình soạn mẫu:
-      - 3 phần rõ: Thông tin chung (lưới 2–3 cột) · Cột · Hạng mục kiểm tra.
-      - Mỗi hạng mục: ô nội dung + nút icon Lên / Xuống / Nhân bản / Xóa; kiểu kết quả 3 nút (Ký hiệu / Số đo / Văn bản);
-        bộ ký hiệu chọn nhanh (O/X, O Δ X I, Tùy chỉnh…); nhóm, tiêu chuẩn, phương pháp, ảnh, ghi chú, không bắt buộc gập trong "Chi tiết" (hiện tóm tắt).
-      - Hạng mục mới chép nhóm + bộ ký hiệu của mục trước, mặc định ghi chú bắt buộc khi bất thường; thêm / nhân bản → tự cuộn tới và đặt con trỏ.
-      - Cột: "Mẫu nhanh: 1 lần / ngày", "Mẫu nhanh: theo ca" (lấy từ Danh mục → Ca).
-      - Kiểm tra trước khi lưu (giống máy chủ): tên mẫu, danh sách đối tượng, tên / giờ cột trống hoặc trùng, nội dung trống, ký hiệu trống / trùng, Từ > Đến
-        → tô đỏ, danh sách lỗi bấm để tới, không gửi khi còn lỗi. Xóa hạng mục có nội dung phải xác nhận.
-      - Đóng (Hủy / Esc) khi có thay đổi chưa lưu → hỏi trước.
-   3. Điền hằng ngày:
-      - Thanh tiến độ "Đã điền x / y mục" + nút "Mục còn thiếu".
-      - Ký hiệu có chữ giải thích bên dưới (O OK, X Hỏng…); nút chụp ảnh cùng hàng ký hiệu (bớt 1 dòng mỗi mục).
-      - Điện thoại: chân trang Tất cả OK / Lưu cột / Không áp dụng dính đáy màn hình (trước nằm cuối trang).
-      - Lưu: kiểm tra thiếu giá trị / ảnh bắt buộc / ghi chú bất thường → tô đỏ "Chưa điền / Cần chụp ảnh / Cần ghi chú", cuộn tới, không gửi.
-      - Khung "Cần làm" thu gọn được (mặc định gọn khi > 12 việc, nhớ trên máy).
-   - Web\wwwroot\app.js, app.css, tabler-icons.json (chỉ web).
-   Đã thử: bản thử cổng 8091 (DB MES_THU, bật tạm 3 mẫu rồi tắt lại): trình soạn – ↑↓ bấm thật không nhảy, kiểm tra lỗi (không gửi), tạo mẫu mới "theo ca" lưu được (đã xóa);
-     điền – Tất cả OK giữ vị trí, Lưu khi thiếu tô đỏ + không gửi, điền đủ lưu được; điện thoại 375 px + máy tính 1400 px.
+   2026-11-26 (i) – Điện thoại: khu vực tìm kiếm gọn, nút QR cạnh ô tìm / ô chọn
+   Lý do: anh Sơn 26/11: trên điện thoại khu vực tìm kiếm khuôn thu gọn, nút QR nằm cạnh ô tìm kiếm và chọn khuôn; các khu vực tìm kiếm khác cũng vậy.
+   - Mọi thanh lọc (CSS chung, ≤ 760 px): ô tìm / ô chọn + nút QR (chỉ icon) cùng 1 hàng – [Máy ▾][QR], [Tìm khuôn][QR] rồi [Chọn khuôn].
+     Áp dụng: Thay khuôn, Shot khuôn (nhập + danh sách), Điều kiện đúc (3 tab; tab "theo khuôn" đổi thứ tự thành Tìm → Chọn như trang Thay khuôn),
+     Lý do dừng, Danh mục (tìm), Check sheet (máy / khuôn), OEE, Shot theo giờ, Phân tích, Cảnh báo, Tra cứu… Nút "In tem QR" giữ chữ.
+   - Lý do dừng: bộ lọc 2 cột (Máy+QR · Từ ngày | Dừng từ · 2 ô tích 1 hàng · 3 nút 1 hàng); mỗi lần dừng 1 dòng
+     "A-08 · 6,7 phút / 25/11 23:39 → 23:46 · lỗi…" + nút Chọn lý do, ô tích vẫn dùng được (chạm dòng = tích).
+   - Thẻ (tabs) trên điện thoại 1 hàng cuộn ngang thay vì xuống nhiều dòng (Danh mục, Điều kiện đúc, Check sheet…).
+   - Máy tính không đổi.
+   - Web\wwwroot\app.js, app.css (chỉ web).
+   Đã thử: bản thử cổng 8091 (MES_THU) 375 px: Thay khuôn, Shot khuôn, Lý do dừng (tích chọn), Danh mục, Điều kiện đúc, Check sheet; máy tính 1300 px.
    Cách cài: CAP_NHAT.bat (Run as administrator), tải lại app.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26h_check_sheet_gon_20261126_135004\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26i_tim_kiem_gon_20261126_140510\Web
    + wwwroot\app.css
    + wwwroot\app.js
-   + wwwroot\tabler-icons.json
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261126.log:
-     2026-11-26 13:31:01 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-11-26 13:34:06 Điều kiện đúc: tự lưu A-07 #124 CHANGE (5 thông số đổi)
-     2026-11-26 13:50:05 === MesWeb đã dừng ===
-     2026-11-26 13:50:12 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-11-26 13:50:12 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-26 13:54:37 Điều kiện đúc: tự lưu A-01 #125 CHANGE (1 thông số đổi)
+     2026-11-26 14:03:37 Điều kiện đúc: tự lưu A-01 #126 CHANGE (3 thông số đổi)
+     2026-11-26 14:05:10 === MesWeb đã dừng ===
+     2026-11-26 14:05:17 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-26 14:05:17 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26h_check_sheet_gon_20261126_135004\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26i_tim_kiem_gon_20261126_140510\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

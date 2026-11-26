@@ -21,6 +21,7 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
+- **26/11/2026 – gói `2026-11-26i_tim_kiem_gon` (điện thoại: ô tìm/chọn + QR cùng hàng, Lý do dừng gọn, tabs cuộn ngang; chỉ web) – ĐÃ CÀI 26/11 14:05 (THÀNH CÔNG).**
 - **26/11/2026 – gói `2026-11-26h_check_sheet_gon` (check sheet: `keepScroll` hết nhảy lên đầu, trình soạn gọn + `validate()`, điền có tiến độ / kiểm tra thiếu; chỉ web) – ĐÃ CÀI 26/11 13:50 (THÀNH CÔNG).**
 - **26/11/2026 – gói `2026-11-26g_so_do_dung_muc` (số đỏ đúng mục: `setBadge`/`badgeEl`; Check sheet khung "Cần làm"; MesWeb.exe + web) – ĐÃ CÀI 26/11 13:30 (THÀNH CÔNG).**
 - **26/11/2026 – gói `2026-11-26f_oee_shot_gio_dien_thoai` (OEE theo ca / Shot theo giờ gọn trên điện thoại; `grid()` có `opts.mobile`; chỉ web) – ĐÃ CÀI 26/11 13:06 (THÀNH CÔNG).**
