@@ -1,34 +1,33 @@
-﻿CẬP NHẬT – 2026-11-26 12:59:39
-Gói: 2026-11-26e_phan_tich_dien_thoai
+﻿CẬP NHẬT – 2026-11-26 13:06:06
+Gói: 2026-11-26f_oee_shot_gio_dien_thoai
 Lý do / nội dung:
-   2026-11-26 (e) – Phân tích sản xuất: tối ưu giao diện điện thoại
-   Lý do: anh Sơn 26/11: kiểm tra giao diện điện thoại của các mục trong Phân tích sản xuất và tối ưu.
-   Trước (màn 375 px): tab con xuống 2 dòng, bộ lọc chiếm cả màn hình đầu, ô chỉ số to, bảng thành thẻ rất dài (mỗi cột 1 dòng – Thay khuôn 13 dòng/thẻ),
-   Pareto 3 dòng/mục với chữ dài.
+   2026-11-26 (f) – OEE theo ca, Shot theo giờ: gọn trên điện thoại
+   Lý do: anh Sơn 26/11: OEE theo ca và Shot theo giờ trên điện thoại phải kéo xuống nhiều.
+   Trước (màn 375 px, dữ liệu 19–26/11): OEE theo ca cao ~39 500 px (108 ca × mỗi ca 15 dòng); Shot theo giờ: bảng máy × 24 giờ bị tách thành thẻ (mỗi máy ~28 dòng),
+   chi tiết từng giờ cũng vậy.
    Sau:
-   - 4 tab (Lỗi đúc · Dừng máy · Theo khuôn · Thay khuôn) thành 4 ô có icon trên 1 dòng, ô đang xem nền xanh.
-   - Bộ lọc gọn: Từ ngày | Đến ngày 1 dòng, Máy + QR máy 1 dòng, Tải | Excel 1 dòng.
-   - Ô chỉ số 3 ô/dòng (4 ô thì 2 × 2), chữ nhỏ gọn.
-   - Pareto: tên + số chính (giờ / số sp) cùng 1 dòng, thanh mảnh, chi tiết chữ nhỏ bên dưới.
-   - Bảng → thẻ lưới 3 cột: tên máy / khuôn làm tiêu đề đậm, mỗi ô nhãn nhỏ trên – số đậm dưới, ô trống ẩn → 3 thẻ / màn hình thay vì 1.
-   - Máy tính: giữ như cũ (thêm icon trên tab, nút Tải / Excel có icon).
+   - OEE theo ca: mỗi ca 1 dòng "A-01 · Ca đêm / 25/11 · 966 sp · A 100 P 99 Q 100" + huy hiệu OEE màu; chạm dòng để mở đủ cột → ~6 500 px (gọn hơn 6 lần).
+   - Shot theo giờ: bảng máy × giờ giữ dạng bảng (cuộn ngang, cột Máy cố định, chữ nhỏ); chú giải màu thay dòng chữ dài;
+     chi tiết từng giờ 1 dòng / giờ "09:00 · 83 shot / chu kỳ 43,5/28 s · chạy 44 · dừng 1 · lỗi 15 ph" + huy hiệu A×P.
+   - Bộ lọc 2 trang gọn: Máy + QR 1 dòng, Từ | Đến 1 dòng, Tải | CSV 1 dòng.
+   - Chung: grid() thêm tùy chọn mobile (dòng tóm tắt trên điện thoại, chạm để mở) – dùng được cho các trang khác. Máy tính không đổi.
    - Web\wwwroot\app.js, app.css (chỉ web).
-   Đã thử: bản thử cổng 8091 (DB MES_THU, dữ liệu 20–26/11) ở 375 px: 4 tab; máy tính 1024 px.
+   Đã thử: bản thử cổng 8091 (DB MES_THU) ở 375 px và máy tính 1024 px.
    Cách cài: CAP_NHAT.bat (Run as administrator) rồi tải lại app trên điện thoại.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26e_phan_tich_dien_thoai_20261126_125939\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26f_oee_shot_gio_dien_thoai_20261126_130606\Web
    + wwwroot\app.css
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261126.log:
-     2026-11-26 12:48:02 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-26 12:48:24 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-11-26 12:59:39 === MesWeb đã dừng ===
-     2026-11-26 12:59:46 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
      2026-11-26 12:59:46 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-26 13:00:07 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-11-26 13:06:06 === MesWeb đã dừng ===
+     2026-11-26 13:06:13 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-26 13:06:13 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26e_phan_tich_dien_thoai_20261126_125939\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26f_oee_shot_gio_dien_thoai_20261126_130606\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

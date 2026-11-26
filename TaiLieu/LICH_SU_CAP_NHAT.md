@@ -1134,3 +1134,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-26a_camera_check_sheet** lúc 2026-11-26 12:48:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26a_camera_check_sheet_20261126_124759`
 
 > **Đã cài gói 2026-11-26e_phan_tich_dien_thoai** lúc 2026-11-26 12:59:50 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26e_phan_tich_dien_thoai_20261126_125939`
+
+> **Đã cài gói 2026-11-26f_oee_shot_gio_dien_thoai** lúc 2026-11-26 13:06:17 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26f_oee_shot_gio_dien_thoai_20261126_130606`
