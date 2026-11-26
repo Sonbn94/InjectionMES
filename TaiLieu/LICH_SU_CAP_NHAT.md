@@ -13,6 +13,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Cách làm**: anh đăng nhập mail.kbtech.biz trong trình duyệt của Claude (Claude không gõ mật khẩu); Claude ghi lại các lệnh trang Drive gọi (chỉ trong thư mục thử `MES_ThuNghiem`, đã xóa hẳn sau khi thử, không đụng file khác).
 **Nội dung**: `InetDriveTarget` (`src\MesWeb\Backup.cs`): đăng nhập `/api/user/login` (account, password, fingerPrintId cố định theo máy) → cookie `onemail-session`, hết phiên (401) tự đăng nhập lại; tài khoản bật 2 lớp → báo rõ. Liệt kê `user-fm-list` (page_size 50, lật trang). Tải lên ≤ 200 MB: `user-fm-fast-upload-file` → PUT S3 → xác nhận `upload_custom`, rồi so kích thước. Xóa bản cũ: chuyển thùng rác → xóa hẳn đúng file. Web: bỏ dòng "chưa hoàn thiện".
 **Đã kiểm tra** (MesWeb thử :8091 + tài khoản Drive thật anh nhập trên trang): Thử kết nối OK; Sao lưu ngay → `MES_ThuNghiem/2026/MES_20261126_2318.7z` 4,9 MB, liệt kê đúng; 35 bản giả 01/09–05/10 + sao lưu lần nữa → xóa đúng 5 bản (02–06/09), còn 32 (30 ngày + đầu tháng 9 / 11), thùng rác Drive trống (xóa hẳn). Lỗi page_size 500 (Drive chỉ nhận ≤ 50) phát hiện khi thử – đã sửa. Đã xóa tài khoản / mật khẩu khỏi MES_THU.
+**Đã cài** 26/11 23:21 (THÀNH CÔNG), web 200.
 **Quay lại**: Web cũ từ `Backup\`.
 
 ## 2026-11-26 (r) – Trang "Sao lưu dữ liệu" trên web (gói `2026-11-26r_trang_sao_luu`)
@@ -1266,3 +1267,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-26q_collector_giu_lenh_khi_mat_ket_noi** lúc 2026-11-26 22:50:00 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26q_collector_giu_lenh_khi_mat_ket_noi_20261126_224953`
 
 > **Đã cài gói 2026-11-26r_trang_sao_luu** lúc 2026-11-26 23:06:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26r_trang_sao_luu_20261126_230641`
+
+> **Đã cài gói 2026-11-26s_drive_inet** lúc 2026-11-26 23:21:41 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26s_drive_inet_20261126_232128`
