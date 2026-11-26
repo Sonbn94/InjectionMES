@@ -21,6 +21,7 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
+- **26/11/2026 – gói `2026-11-26t_sua_dia_chi_drive` (Drive iNET: địa chỉ có /drive bị lỗi JSON – tự lấy https://máy; chỉ MesWeb.exe) – CHƯA CÀI.**
 - **26/11/2026 – gói `2026-11-26s_drive_inet` (Sao lưu dữ liệu: nơi lưu Drive iNET mail.kbtech.biz chạy được – đã thử bằng tài khoản thật; MesWeb.exe + app.js) – ĐÃ CÀI 26/11 23:21, THÀNH CÔNG (web 200).** Sau khi cài: Quản trị nhập tài khoản Drive (nên là `mes-backup@kbtech.biz`, không bật 2 lớp), mật khẩu mã hóa, bật lịch.
 - **26/11/2026 – gói `2026-11-26r_trang_sao_luu` (trang Hệ thống → Sao lưu dữ liệu: lịch, 7z mã hóa, thư mục thứ 2, NAS / Email, lịch sử, khôi phục thử; SQL 41 + MesWeb.exe + app.js / app.css) – ĐÃ CÀI 26/11 23:06, THÀNH CÔNG (BackupRun có, web 200; lịch web đang TẮT – Quản trị đặt mật khẩu mã hóa + nơi lưu trên trang).** Còn Drive iNET: anh tạo `mes-backup@kbtech.biz` (không 2FA) rồi đăng nhập Drive 1 lần trong trình duyệt của Claude. `D:\MES_Thu_SaoLuu` (175 MB file thử) – anh xóa tay.
 - **26/11/2026 – gói `2026-11-26q_collector_giu_lenh_khi_mat_ket_noi` (Collector không bỏ lệnh ghi khi SQL cắt kết nối; chỉ Collector) – ĐÃ CÀI 26/11 22:50, THÀNH CÔNG (30 máy cập nhật, 0 lệnh bị bỏ).**

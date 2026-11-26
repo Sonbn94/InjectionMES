@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (t) – Sao lưu Drive iNET: sửa lỗi địa chỉ có "/drive" (gói `2026-11-26t_sua_dia_chi_drive`)
+**Lý do**: anh Sơn 26/11 sao lưu trên server báo "config.json dòng 1: Giá trị không hợp lệ" – ô Địa chỉ nhập `https://mail.kbtech.biz/drive` → lệnh đăng nhập gửi tới `/drive/api/user/login` nhận về trang web (không phải JSON).
+**Nội dung**: `InetDriveTarget.Origin()` chỉ lấy `https://máy` (bỏ /drive, /my-files, dấu / cuối; thiếu https:// thì thêm) – khi tạo kết nối và khi lưu cài đặt; trả lời không phải JSON → báo "kiểm tra Địa chỉ"; MesWeb khởi động đánh dấu lần sao lưu dở dang (EndAt trống) là lỗi "Dừng giữa chừng".
+**Đã kiểm tra** (bản thử :8091): `https://mail.kbtech.biz/drive`, `mail.kbtech.biz/`, `…/drive/my-files` đều lưu thành `https://mail.kbtech.biz`; thử kết nối với tài khoản giả gọi đúng lệnh đăng nhập (báo sai tài khoản, không còn lỗi JSON).
+**Quay lại**: Web cũ từ `Backup\`.
+
 ## 2026-11-26 (s) – Sao lưu lên Drive iNET (mail.kbtech.biz) (gói `2026-11-26s_drive_inet`)
 **Lý do**: anh Sơn 26/11: thử đăng nhập Drive iNET để hoàn thiện loại nơi lưu Drive iNET của trang Sao lưu dữ liệu.
 **Cách làm**: anh đăng nhập mail.kbtech.biz trong trình duyệt của Claude (Claude không gõ mật khẩu); Claude ghi lại các lệnh trang Drive gọi (chỉ trong thư mục thử `MES_ThuNghiem`, đã xóa hẳn sau khi thử, không đụng file khác).

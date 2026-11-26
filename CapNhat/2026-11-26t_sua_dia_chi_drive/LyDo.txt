@@ -1,0 +1,6 @@
+﻿2026-11-26 (t) – Sao lưu Drive iNET: sửa lỗi địa chỉ có "/drive"
+Lý do: anh Sơn sao lưu báo "config.json dòng 1: Giá trị không hợp lệ" – Địa chỉ nhập https://mail.kbtech.biz/drive.
+- Web\MesWeb.exe: tự lấy https://mail.kbtech.biz dù nhập thêm /drive, dấu / hoặc thiếu https://; báo rõ khi địa chỉ sai;
+  lần sao lưu dở dang do khởi động lại dịch vụ được đánh dấu lỗi.
+Sau khi cài: không cần nhập lại – bấm Thử kết nối rồi Sao lưu ngay.
+Cách cài: CAP_NHAT.bat (Run as administrator).

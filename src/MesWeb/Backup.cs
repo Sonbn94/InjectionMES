@@ -138,7 +138,12 @@ namespace MesWeb
         static void Need() { if (!Installed()) throw new ApiException(503, "Chưa cài Database\\41_SaoLuuWeb.sql."); }
 
         static Timer _timer;
-        public static void Start() { _timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(30)); }
+        public static void Start()
+        {
+            // lần chạy dở dang do dịch vụ dừng / khởi động lại (luồng sao lưu mất theo) → đánh dấu lỗi, không treo "đang chạy"
+            try { if (Installed()) Sql.Exec("UPDATE dbo.BackupRun SET EndAt = SYSDATETIME(), Error = N'Dừng giữa chừng (MesWeb khởi động lại).' WHERE EndAt IS NULL"); } catch { }
+            _timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(30));
+        }
 
         static void Tick()
         {
@@ -508,6 +513,7 @@ namespace MesWeb
                 if (s.CloudType == "folder" && !Path.IsPathRooted(s.Url)) throw new ApiException(400, "Nhập đường dẫn thư mục (\\\\máy\\thư mục hoặc E:\\…).");
                 if (s.CloudType == "email" && (s.SmtpHost == "" || s.MailTo == "")) throw new ApiException(400, "Nhập máy chủ SMTP và địa chỉ nhận.");
                 if (s.CloudType == "inet" && (s.Url == "" || s.User == "")) throw new ApiException(400, "Nhập địa chỉ Drive và tài khoản.");
+                if (s.CloudType == "inet") s.Url = InetDriveTarget.Origin(s.Url);   // lưu gọn https://mail.kbtech.biz
             }
             Save(s, c.Session.UserName);
             var now = ToJson(s, false); var diff = now.Where(kv => !old.ContainsKey(kv.Key) || Json.Write(old[kv.Key]) != Json.Write(kv.Value)).Select(kv => kv.Key + "=" + Json.Write(kv.Value));
@@ -674,7 +680,15 @@ namespace MesWeb
         {
             readonly string _url, _user, _pass;
             System.Net.CookieContainer _jar;
-            public InetDriveTarget(string url, string user, string pass) { _url = (url ?? "").Trim().TrimEnd('/'); _user = (user ?? "").Trim(); _pass = pass ?? ""; }
+            public InetDriveTarget(string url, string user, string pass) { _url = Origin(url); _user = (user ?? "").Trim(); _pass = pass ?? ""; }
+
+            /// <summary>Chỉ lấy https://máy (bỏ /drive, /login, dấu / cuối; thiếu https:// thì thêm) – 26/11/2026 anh nhập ".../drive" bị lỗi.</summary>
+            internal static string Origin(string url)
+            {
+                string u = (url ?? "").Trim(); if (u == "") return "";
+                if (!u.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !u.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) u = "https://" + u;
+                Uri x; return Uri.TryCreate(u, UriKind.Absolute, out x) ? x.GetLeftPart(UriPartial.Authority) : u.TrimEnd('/');
+            }
             public string Name { get { return "Drive iNET " + _url.Replace("https://", ""); } }
 
             static string FingerPrint()   // cố định theo máy server (Drive nhớ thiết bị đã đăng nhập)
@@ -699,8 +713,9 @@ namespace MesWeb
                     using (res) using (var rd = new StreamReader(res.GetResponseStream(), Encoding.UTF8)) { text = rd.ReadToEnd(); code = (int)res.StatusCode; }
                     if (code == 401 && !login) throw new UnauthorizedAccessException();
                 }
-                var j = MiniJson.Parse(text) as Dictionary<string, object>;
-                if (j == null) throw new BackupException("Drive trả lời không hợp lệ (HTTP " + code + ").");
+                Dictionary<string, object> j = null;
+                try { j = MiniJson.Parse(text) as Dictionary<string, object>; } catch (FormatException) { }
+                if (j == null) throw new BackupException("Drive trả lời không phải dữ liệu (HTTP " + code + ", " + url + ") – kiểm tra Địa chỉ (chỉ cần https://mail.kbtech.biz).");
                 return j;
             }
             static string Msg(Dictionary<string, object> j)
