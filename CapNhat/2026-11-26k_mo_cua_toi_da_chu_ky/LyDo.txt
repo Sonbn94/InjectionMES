@@ -1,0 +1,12 @@
+2026-11-26 (k) – Máy mở cửa lấy hàng: cửa mở tối đa 1 chu kỳ chuẩn vẫn tính Chạy
+Lý do: anh Sơn 26/11: cho thời gian dừng mở cửa (máy mở cửa lấy hàng bằng tay, như A-11) tối đa bằng thời gian chu kỳ tiêu chuẩn.
+Anh Sơn chốt: quá 1 chu kỳ chuẩn → CẢ LẦN mở cửa tính Dừng (từ lúc mở cửa); khuôn chưa khai báo chu kỳ chuẩn → 60 giây.
+- Collector\InjectionCollector.exe (MachineRunner):
+  máy tự nhận biết là máy mở cửa lấy hàng (>= 5 lần "EMERGENCY rồi lại ra shot" trong 2 giờ):
+    cửa mở (EMERGENCY, không alarm thật) <= chu kỳ chuẩn khuôn đang lắp (60 s nếu chưa có) → giữ Chạy;
+    cửa mở lâu hơn → Dừng "MỞ CỬA" tính từ lúc mở cửa; không bao giờ tính Lỗi, không ghi Cảnh báo máy.
+  máy chưa nhận biết: còn ra shot trong cửa sổ chạy → Chạy; hết shot mà EMERGENCY → Lỗi (như gói 26j).
+Số liệu kiểm tra (6 giờ qua, trước khi cài): A-11 chu kỳ chuẩn 55 s, mở cửa trung bình 15 s, 10 / 312 lần > 45 s (dài nhất 1 046 s);
+  A-02 chu kỳ chuẩn 28 s, mở cửa trung bình 10 s.
+Đã thử: build x86 thành công; chưa thử với máy thật – sau khi cài xem A-11 trên Tổng quan.
+Cách cài: CAP_NHAT.bat (Run as administrator).

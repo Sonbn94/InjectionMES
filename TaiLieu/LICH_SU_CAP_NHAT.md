@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (k) – Máy mở cửa lấy hàng: cửa mở tối đa 1 chu kỳ chuẩn vẫn tính Chạy (gói `2026-11-26k_mo_cua_toi_da_chu_ky`)
+**Lý do**: anh Sơn 26/11: thời gian dừng mở cửa tối đa bằng chu kỳ chuẩn; chốt: quá 1 chu kỳ → cả lần mở cửa là Dừng (từ lúc mở), khuôn chưa có chu kỳ chuẩn → 60 s.
+**Nội dung**: `MachineRunner`: `_doorSince` (lúc EMERGENCY bật), máy `doorLike` (tự nhận biết): mở <= `_stdCycle ?? 60` s → `doorRun` (giữ Chạy nếu đang Chạy), quá → `doorIdle` Dừng "MỞ CỬA", `at` = `_doorSince`. Máy chưa nhận biết giữ logic 26j.
+**Cách cập nhật**: `CAP_NHAT.bat` (Collector\InjectionCollector.exe).
+**Đã kiểm tra**: build x86; số liệu 6 h: A-11 chu kỳ chuẩn 55 s, mở cửa TB 15 s (10/312 lần > 45 s); A-02 28 s / TB 10 s. Chưa thử máy thật.
+
 ## 2026-11-26 (j) – EMERGENCY khi vẫn ra shot không tính Lỗi; lý do dừng tự nối (gói `2026-11-26j_emergency_ly_do_tu_noi`)
 **Lý do**: anh Sơn 26/11: A-11 gán "Không có KHSX" rồi 2 phút sau lại báo chưa có lý do.
 **Nguyên nhân**: A-11 LỖI "EMERGENCY" ~37 s / CHẠY ~10 s lặp liên tục nhưng vẫn ra shot (1 / ~48 s); mỗi LỖI mới là sự kiện dừng mới chưa có lý do. 24 h qua: A-02 1 874 lần EMERGENCY, A-11 996, A-04 108, A-08 73, A-07 57 – giờ chạy / OEE bị tính thấp.

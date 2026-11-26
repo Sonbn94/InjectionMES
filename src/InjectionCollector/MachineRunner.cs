@@ -44,6 +44,8 @@ namespace InjectionCollector
         // 26/11/2026: tự nhận biết máy mở cửa lấy hàng bằng tay (FANUC báo EMERGENCY khi cửa mở): lúc ra các shot có EMERGENCY xen giữa
         readonly Queue<DateTime> _emgShots = new Queue<DateTime>();
         bool _emgSinceShot;
+        DateTime? _doorSince;                      // lúc cửa bắt đầu mở (EMERGENCY bật) – máy mở cửa lấy hàng
+        const double DoorNoStdSec = 60;            // khuôn chưa khai báo chu kỳ chuẩn: cửa mở tối đa 60 s vẫn tính Chạy
         const int DoorLikeMin = 5;                 // >= 5 lần "EMERGENCY rồi lại ra shot" trong 2 giờ → coi là máy mở cửa lấy hàng
 
         // thống kê truyền thông theo phút (ghi vào dbo.CommStat): số lần đọc / lỗi, độ trễ đọc, kết nối (24/11/2026)
@@ -294,26 +296,39 @@ namespace InjectionCollector
 
             // 26/11/2026: FANUC báo cờ EMERGENCY (cnc_statinfo.emergency, KHÔNG kèm alarm thật) mỗi lần mở cửa an toàn lấy hàng bằng tay
             // (A-11; A-02: 1 874 lần / 24 h mà vẫn ra shot). Trước đây tính là Lỗi → giờ chạy, OEE thấp sai, lần dừng sinh sự kiện mới liên tục.
-            //  - Còn ra shot trong cửa sổ chạy → Chạy (mọi máy).
-            //  - Hết shot, EMERGENCY vẫn bật: máy TỰ NHẬN BIẾT là máy mở cửa lấy hàng (>= 5 lần "EMERGENCY rồi lại ra shot" trong 2 giờ) → Dừng, ghi "MỞ CỬA";
-            //    máy khác → Lỗi như cũ. Không cần cấu hình từng máy.
-            if (emgOnly) _emgSinceShot = true;
+            //  - Máy TỰ NHẬN BIẾT là máy mở cửa lấy hàng: >= 5 lần "EMERGENCY rồi lại ra shot" trong 2 giờ (không cần cấu hình từng máy).
+            //    Máy đó: cửa mở <= 1 chu kỳ chuẩn (60 s nếu khuôn chưa có chu kỳ chuẩn) → vẫn Chạy (lấy hàng bình thường);
+            //    cửa mở lâu hơn → CẢ LẦN mở cửa tính Dừng, ghi "MỞ CỬA" (tính từ lúc mở cửa) – anh Sơn chốt 26/11/2026.
+            //  - Máy chưa nhận biết: còn ra shot trong cửa sổ chạy → Chạy; hết shot mà EMERGENCY → Lỗi như cũ.
+            if (emgOnly) { _emgSinceShot = true; if (!_doorSince.HasValue) _doorSince = now; } else _doorSince = null;
             while (_emgShots.Count > 0 && (now - _emgShots.Peek()).TotalHours > 2) _emgShots.Dequeue();
-            bool doorLike = _emgShots.Count >= DoorLikeMin, producing = _lastShot.HasValue && (now - _lastShot.Value).TotalSeconds <= window, doorIdle = false;
-            if (emgOnly && (producing || doorLike)) { doorIdle = !producing; r.Alarm = false; r.AlarmText = null; r.Alarms = null; }   // không ghi Cảnh báo máy
+            bool doorLike = _emgShots.Count >= DoorLikeMin, producing = _lastShot.HasValue && (now - _lastShot.Value).TotalSeconds <= window;
+            bool doorIdle = false, doorRun = false;
+            if (emgOnly && doorLike)
+            {
+                r.Alarm = false; r.AlarmText = null; r.Alarms = null;                     // mở cửa – không phải lỗi, không ghi Cảnh báo máy
+                double lim = _stdCycle ?? DoorNoStdSec;
+                if ((now - _doorSince.Value).TotalSeconds > lim) doorIdle = true;        // mở quá 1 chu kỳ → Dừng cả lần mở cửa
+                else doorRun = _statusKnown && _status == MachineStatus.Running;       // đang lấy hàng giữa 2 shot → giữ Chạy
+            }
+            else if (emgOnly && producing) { r.Alarm = false; r.AlarmText = null; r.Alarms = null; }
 
             // ---- trạng thái
             MachineStatus st;
             if (r.Alarm == true) st = MachineStatus.Alarm;
+            else if (doorIdle) st = MachineStatus.Idle;
+            else if (doorRun) st = MachineStatus.Running;
             else if (r.AutoMode == false) st = MachineStatus.Idle;
-            else if (_lastShot.HasValue && (now - _lastShot.Value).TotalSeconds <= window) st = MachineStatus.Running;
+            else if (producing) st = MachineStatus.Running;
             else st = MachineStatus.Idle;
 
             _lastError = null;
             // 24/11/2026: hết shot (máy vẫn Auto, không lỗi) → Dừng tính từ lúc shot đáng lẽ đã ra (shot cuối + 1 chu kỳ),
             // không phải lúc phát hiện (trễ thêm cả cửa sổ chạy ≥ 30 s mỗi lần dừng → thời gian chạy bị cộng thừa, A cao / P thấp)
             DateTime? at = null;
-            if ((st == MachineStatus.Idle && r.AutoMode != false || st == MachineStatus.Alarm && emgOnly) && _statusKnown && _status == MachineStatus.Running && _lastShot.HasValue)
+            if (doorIdle && _statusKnown && _status == MachineStatus.Running)
+                at = _doorSince.Value < _since ? _since : _doorSince.Value;               // Dừng "MỞ CỬA" tính từ lúc mở cửa
+            else if ((st == MachineStatus.Idle && r.AutoMode != false || st == MachineStatus.Alarm && emgOnly) && _statusKnown && _status == MachineStatus.Running && _lastShot.HasValue)
             {
                 var t = _lastShot.Value.AddSeconds(_stdCycle ?? _lastCycle ?? 0);
                 at = t < _since ? _since : t > now ? now : t;
