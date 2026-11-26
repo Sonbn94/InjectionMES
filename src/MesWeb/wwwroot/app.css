@@ -300,11 +300,21 @@ table.grid tr.rowbad td { background: #fee2e2; }
 .photoview img.pvcrop { display: block; margin: 0 auto 8px; width: 420px; max-width: 96vw; max-height: 30vh; object-fit: contain; background: #000; }
 /* ---- camera có khung ngắm + quét QR (18/11/2026) */
 td.good { color: var(--run); font-weight: 700; }
-.btn.qr { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
-/* Biểu tượng QR: Tabler Icons "qrcode" (MIT, tabler.io/icons) – 26/11/2026 */
-.qri { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.25em; background-color: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M4 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M7 17l0 .01'/%3E%3Cpath d='M14 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M7 7l0 .01'/%3E%3Cpath d='M4 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M17 7l0 .01'/%3E%3Cpath d='M14 14l3 0'/%3E%3Cpath d='M20 14l0 .01'/%3E%3Cpath d='M14 14l0 3'/%3E%3Cpath d='M14 20l3 0'/%3E%3Cpath d='M17 17l3 0'/%3E%3Cpath d='M20 17l0 3'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M4 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M7 17l0 .01'/%3E%3Cpath d='M14 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M7 7l0 .01'/%3E%3Cpath d='M4 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M17 7l0 .01'/%3E%3Cpath d='M14 14l3 0'/%3E%3Cpath d='M20 14l0 .01'/%3E%3Cpath d='M14 14l0 3'/%3E%3Cpath d='M14 20l3 0'/%3E%3Cpath d='M17 17l3 0'/%3E%3Cpath d='M20 17l0 3'/%3E%3C/svg%3E") center / contain no-repeat; }
-.btn.qr .qri { color: var(--accent, #2563eb); }
-.btn.qr.primary .qri { color: inherit; }
+/* Icon Tabler (tabler.io/icons, MIT) – svg.ti do tiIcon() / setBtn() trong app.js tạo (26/11/2026) */
+svg.ti { width: 1.2em; height: 1.2em; flex: none; vertical-align: -.22em; stroke-width: 2; }
+.btn.hasti { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.btn.hasti svg.ti { width: 18px; height: 18px; }
+.btn.qr svg.ti, .btn.hasti:not(.primary) svg.ti { color: var(--accent, #2563eb); }
+.btn.danger svg.ti { color: inherit; }
+.nav a { display: flex; align-items: center; gap: 10px; }
+.nav a svg.ti { width: 20px; height: 20px; opacity: .85; }
+.nav a.on svg.ti { opacity: 1; }
+.hubbar a { display: inline-flex; align-items: center; gap: 6px; }
+.hubbar a svg.ti { width: 17px; height: 17px; }
+.userbox button { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.userbox button svg.ti { width: 16px; height: 16px; }
+.menubtn svg.ti { width: 26px; height: 26px; display: block; }
+.bellbtn svg.ti { width: 22px; height: 22px; display: block; }
 .qrver { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .qrmark { font-size: 13px; color: var(--dim); }
 .qrmark.ok { color: var(--run); font-weight: 700; }
@@ -398,7 +408,11 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
   .bottomnav a, .bottomnav button { min-height: 52px; -webkit-tap-highlight-color: transparent; }
   .bottomnav button.qrnav { position: relative; }
   .bottomnav button.qrnav b { width: 54px; height: 54px; margin: -22px auto 2px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 26px; line-height: 54px; box-shadow: 0 3px 10px rgba(37,99,235,.45); border: 3px solid #fff; display: flex; align-items: center; justify-content: center; }
-  .bottomnav button.qrnav b .qri { width: 28px; height: 28px; vertical-align: 0; }
+  .bottomnav button.qrnav b svg.ti { width: 28px; height: 28px; }
+  .bottomnav a b svg.ti, .bottomnav button b svg.ti { width: 23px; height: 23px; vertical-align: middle; }
+  .sgrid a b svg.ti { width: 28px; height: 28px; display: block; }
+  .suser button { display: inline-flex; align-items: center; gap: 6px; }
+  .suser button svg.ti { width: 20px; height: 20px; }
   .bottomnav button.qrnav span { color: var(--accent); font-weight: 600; }
   .shell.sheet-open .scrim { display: block; position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0,0,0,.4); z-index: 55; }
   .sheet { display: flex; flex-direction: column; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; max-height: 86vh; max-height: 86dvh;
@@ -668,3 +682,36 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 table.shgrid td.shcell { min-width: 34px; text-align: center; font-size: 12.5px; }
 table.shgrid th { text-align: center; }
 .subhead { margin: 4px 0 8px; font-size: 16px; }
+/* ---- Chọn lý do dừng nhanh (26/11/2026) */
+.rpad { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
+.rchip { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  font: inherit; font-size: 14px; text-align: left; line-height: 1.2; cursor: pointer; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+.rchip svg.ti { width: 24px; height: 24px; color: var(--accent, #2563eb); }
+.rchip span { flex: 1; }
+.rchip small { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; }
+.rchip.plan svg.ti { color: #64748b; }
+.rchip.sug { border-color: #f59e0b; background: #fffbeb; }
+.rchip.sug small { color: #b45309; font-weight: 600; }
+.rchip:active { transform: scale(.98); }
+.rchip.on { border-color: var(--accent, #2563eb); background: var(--accent, #2563eb); color: #fff; }
+.rchip.on svg.ti, .rchip.on small { color: #fff; }
+.rnote input { width: 100%; box-sizing: border-box; min-height: 40px; }
+.rnotes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.rnotes:empty { display: none; }
+.rnotes button { border: 1px solid var(--line); background: #f3f4f6; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn.rbtn { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+.btn.rbtn.need { border-color: #f59e0b; background: #fffbeb; color: #92400e; font-weight: 600; }
+.btn.rbtn.need svg.ti { color: #d97706; }
+.dtbulk { border: 1px solid var(--accent, #2563eb); border-radius: 10px; background: #eff6ff; padding: 10px 12px; margin: 8px 0; }
+.dtbulkh { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dtbulkf { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.dtbulkf .rnote { flex: 1; min-width: 220px; }
+.dtbulkf .btn.primary { min-height: 40px; }
+.dtq .dialog { max-width: 640px; width: calc(100% - 24px); }
+@media (max-width: 700px) {
+  .rpad { grid-template-columns: 1fr 1fr; }
+  .rchip { min-height: 56px; font-size: 14.5px; }
+  .dtq { align-items: flex-end; padding: 0; }
+  .dtq .dialog { width: 100%; max-width: none; max-height: 92vh; overflow-y: auto; border-radius: 14px 14px 0 0; margin: 0; }
+  .dtbulkf .btn.primary { width: 100%; }
+}

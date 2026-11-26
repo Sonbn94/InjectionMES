@@ -1,0 +1,14 @@
+2026-11-26 (c) – Icon Tabler cho toàn MES, chọn lý do dừng nhanh
+Lý do: anh Sơn 26/11:
+1. Chỗ nhập lý do dừng máy: kỹ thuật viên chọn / điền nhanh.
+   - Mỗi lần dừng có nút "Chọn lý do" (viền cam) ngay ở cột Lý do (đưa lên cạnh Phút dừng) → bảng nút lý do to có icon (trên điện thoại trượt từ dưới lên):
+     bấm 1 lý do là lưu luôn; lý do gợi ý (thay khuôn / không có kế hoạch) viền vàng, xếp đầu; ghi chú điền trước nếu cần, có nút ghi chú gần đây.
+   - Gán nhiều lần: tích các lần dừng → hiện khung "Gán cùng lý do" (nút lý do, ghi chú, nút "Gán lý do cho N lần"); bỏ tích là ẩn.
+   - Lý do hay dùng trên máy / điện thoại đó tự xếp lên đầu; nhớ 10 ghi chú gần nhất (lưu ở trình duyệt).
+2. Icon của MES lấy từ Tabler Icons (https://tabler.io/icons, MIT, @tabler/icons 3.19.0), nhúng sẵn trong app.js (không cần internet):
+   menu bên trái, thẻ trang con, thanh dưới điện thoại, Menu ô, chuông, đăng xuất / đổi mật khẩu, các nút (camera, đèn, ngưỡng, QR, xóa, lên / xuống…).
+   Thêm icon: ghi tên vào Scripts\TaoIconTabler.py rồi chạy python -I Scripts\TaoIconTabler.py.
+- Web\wwwroot\app.js, app.css, huongdan.html (chỉ web, không đổi DB / exe). Gói 26a, 26b cũng được thay file bản mới.
+Đã thử: http://localhost:8080 với dữ liệu giả (không có tài khoản thử): chọn nhanh 1 lần, gán nhiều lần, gợi ý, ghi chú gần đây, máy tính + điện thoại 375 px, Menu điện thoại.
+Chưa thử: gán lý do thật khi đăng nhập (API không đổi).
+Cách cài: CAP_NHAT.bat (Run as administrator) rồi Ctrl+F5.

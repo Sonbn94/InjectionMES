@@ -21,6 +21,7 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
+- **26/11/2026 – gói `2026-11-26c_icon_tabler_ly_do_dung` (icon Tabler toàn MES – thêm icon bằng `Scripts\TaoIconTabler.py`, gọi `tiIcon(tên)` / `btn(chữ, hàm, lớp, tên icon)`; chọn lý do dừng nhanh) – `Web\wwwroot` đã chép (có hiệu lực ngay). Chưa thử gán thật khi đăng nhập.**
 - **26/11/2026 – gói `2026-11-26b_bieu_tuong_qr` (icon QR Tabler "qrcode", lớp CSS `.qri`; chỉ web) – `Web\wwwroot` đã chép (có hiệu lực ngay).**
 - **26/11/2026 – gói `2026-11-26a_camera_check_sheet` (camera check sheet bỏ khung, chạm màn hình để chụp; chỉ app.js) – `Web\wwwroot\app.js` đã chép (có hiệu lực ngay), chưa thử trên điện thoại thật.**
 - **25/11/2026 – gói `2026-11-25f_menu_gon_shot_theo_gio` (tên cột gọn + ghi chú ở file mẫu, cột Khách hàng, menu 8 mục `HUBS`, Shot theo giờ `ShotHour`) – ĐÃ CÀI 25/11 13:02 (Claude tự chạy CapNhatTatCa.ps1 nogit, THÀNH CÔNG), `Web\` đã commit.** Kiểm tra: đăng nhập → Hiệu suất & báo cáo → Shot theo giờ; Danh mục → Khuôn (cột Khách hàng, Tải file mẫu).

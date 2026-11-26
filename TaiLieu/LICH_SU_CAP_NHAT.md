@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (c) – Icon Tabler cho toàn MES, chọn lý do dừng nhanh (gói `2026-11-26c_icon_tabler_ly_do_dung`)
+**Lý do**: anh Sơn 26/11: (1) nhập lý do dừng cho kỹ thuật viên chọn / điền nhanh; (2) icon của MES lấy từ Tabler Icons, hợp với từng chức năng.
+**Nội dung**: `app.js`: khối `TI` (62 icon Tabler 3.19.0, sinh bằng `Scripts\TaoIconTabler.py`), `tiIcon()`, `setBtn()` (nút có ký tự / emoji cũ ở đầu tự đổi sang icon theo `GLYPH_TI`), `btn(text, onclick, cls, icon)`; `PAGES` / `HUBS` / `MOBILE_TABS` dùng tên icon Tabler. Lý do dừng: `reasonCell` (nút Chọn lý do ở từng dòng, cột Lý do đưa lên sau Phút dừng), `dtQuick` (bảng chọn – bấm là lưu), `reasonPad` (nút lý do có icon theo mã `DT_ICON` hoặc đoán theo tên, gợi ý xếp đầu, hay dùng xếp trước – `localStorage mes.dtUse`), `dtNoteBox` (ghi chú gần đây – `mes.dtNotes`), `dtAssign`; khung "Gán cùng lý do" chỉ hiện khi đã tích dòng. `grid()`: bấm vào phần tử trong nút (icon) không tích dòng. `app.css`: `svg.ti`, `.rpad/.rchip`, `.dtbulk`, `.dtq` (điện thoại: trượt từ dưới). `huongdan.html`: mục 5 viết lại bước 4–7 (ảnh minh họa vẫn là giao diện cũ).
+**Cách cập nhật**: chỉ web – `Web\wwwroot` đã chép (có hiệu lực ngay, Ctrl+F5).
+**Đã kiểm tra**: `http://localhost:8080` với API giả lập (không có tài khoản thử): chọn nhanh 1 lần (gửi đúng ids / mã / ghi chú), gán nhiều lần, gợi ý, ghi chú gần đây, lý do hay dùng xếp đầu; máy tính + điện thoại 375 px; menu bên, thẻ trang con, thanh dưới, Menu ô có icon. **Chưa thử** gán thật khi đăng nhập (API không đổi).
+
 ## 2026-11-26 (b) – Biểu tượng QR mới (gói `2026-11-26b_bieu_tuong_qr`)
 **Lý do**: anh Sơn 26/11: biểu tượng QR (▦ / ▣) xấu, lấy icon trên internet.
 **Nội dung**: icon "qrcode" của Tabler Icons (MIT, tabler.io/icons, @tabler/icons 3.19.0) nhúng vào `app.css` thành lớp `.qri` (CSS mask, đổi màu theo chữ, không tải internet khi chạy). `qrIcon()` tự thêm icon và bỏ ký tự ▦ cũ; nút "Quét QR" ở thanh dưới điện thoại dùng icon trắng trong vòng xanh; `huongdan.html` đổi theo.
