@@ -15,6 +15,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 - Collector `Db.LoadMachines`: JOIN mẫu, giao thức của mẫu, chu kỳ đọc từ cấu hình.
 - Web: form Máy bỏ Giao thức / Chu kỳ đọc / Cấu hình riêng; bật thu thập phải có mẫu, mẫu Focas/SumitomoIII/ModbusIO cần IP. Form Mẫu bỏ Đang dùng. `99_SelfTest.sql`, README mục 4 sửa theo.
 **Đã kiểm tra**: MES_THU: SQL 39 chạy 2 lần, nhánh cấu hình riêng (tạo RIENG-A-03, Port 8194) + chu kỳ 500 ms (ghi vào mẫu); Collector thử nạp 17/17 máy có mẫu, D32 A-01/A-02 đúng; web lưu / báo lỗi đúng.
+**Đã cài**: 26/11/2026 19:39 – THÀNH CÔNG (SQL 39 OK, còn 0 cột cũ; Collector chạy 30 máy, A-01/A-02 D32; web 200).
 **Quay lại**: bản cũ không chạy với DB đã bỏ cột – thêm lại cột từ `MachineConfigBackup` rồi cài bản cũ từ `Backup\`.
 
 ## 2026-11-26 (m) – Giao thức mới SumitomoIII: đọc máy ép SUMITOMO (gói `2026-11-26m_giao_thuc_sumitomo`)
@@ -1212,3 +1213,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-26l_mau_cau_hinh_may** lúc 2026-11-26 14:53:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26l_mau_cau_hinh_may_20261126_145319`
 
 > **Đã cài gói 2026-11-26m_giao_thuc_sumitomo** lúc 2026-11-26 15:16:02 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26m_giao_thuc_sumitomo_20261126_151542`
+
+> **Đã cài gói 2026-11-26n_gon_danh_muc_may** lúc 2026-11-26 19:39:51 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26n_gon_danh_muc_may_20261126_193931`
