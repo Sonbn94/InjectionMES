@@ -552,6 +552,19 @@ namespace MesWeb
                             i.Vars["noi_dung"] = "Không có dữ liệu máy mới từ " + ((DateTime)last).ToString("HH:mm dd/MM") + ". Kiểm tra dịch vụ InjectionCollector trên server.";
                             list.Add(i);
                         }
+                        try   // sao lưu DB (02:00 mỗi đêm): quá 26 giờ chưa có bản mới → báo (26/11/2026)
+                        {
+                            int nb; var bk = CommMonitorApi.LastBackup(out nb);
+                            if (bk == null || bk.LastWriteTime.AddHours(26) < DateTime.Now)
+                            {
+                                var i = new Incident { Key = "BACKUP@" + (bk == null ? "none" : bk.Name) };
+                                i.Vars["van_de"] = "Sao lưu dữ liệu quá hạn";
+                                i.Vars["noi_dung"] = bk == null ? "Không thấy bản sao lưu MES_*.bak trong <ổ>\\MES_Backup. Chạy CongCu\\CAI_SAO_LUU.bat trên server."
+                                    : "Bản sao lưu mới nhất lúc " + bk.LastWriteTime.ToString("HH:mm dd/MM") + " (" + bk.FullName + "). Kiểm tra tác vụ 'InjectionMES Backup' (02:00) trên server.";
+                                list.Add(i);
+                            }
+                        }
+                        catch { }
                         foreach (var dr in DriveInfo.GetDrives())
                         {
                             try

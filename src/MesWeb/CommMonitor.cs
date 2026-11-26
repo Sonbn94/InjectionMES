@@ -133,6 +133,30 @@ namespace MesWeb
                      "@wa", reqs > 0 ? (object)(int)(sum / reqs) : DBNull.Value, "@wr", reqs, "@age", age);
         }
 
+        /// <summary>Ổ chứa ảnh (PhotoStore.Root), dạng "D:". Cột DiskEFreeGB của SysStat là ổ này (tên cột giữ từ bản đầu, khi ảnh ở E:).</summary>
+        internal static string DataDrive
+        {
+            get { try { return (Path.GetPathRoot(PhotoStore.Root) ?? "E:\\").TrimEnd('\\'); } catch { return "E:"; } }
+        }
+
+        /// <summary>Bản sao lưu DB mới nhất: MES_yyyyMMdd_HHmm.bak trong &lt;ổ cố định&gt;\MES_Backup (Database\backup_database.bat). null = không thấy.</summary>
+        internal static FileInfo LastBackup(out int count)
+        {
+            FileInfo best = null; count = 0;
+            foreach (var dr in DriveInfo.GetDrives())
+            {
+                try
+                {
+                    if (dr.DriveType != DriveType.Fixed || !dr.IsReady) continue;
+                    var dir = new DirectoryInfo(Path.Combine(dr.RootDirectory.FullName, "MES_Backup"));
+                    if (!dir.Exists) continue;
+                    foreach (var f in dir.GetFiles("MES_2*.bak")) { count++; if (best == null || f.LastWriteTime > best.LastWriteTime) best = f; }
+                }
+                catch { }
+            }
+            return best;
+        }
+
         // ---------------------------------------------------------------- API
         static DateTime Win(Ctx c, int defHours, out DateTime to)
         {
@@ -227,7 +251,10 @@ namespace MesWeb
             foreach (DataRow r in t.Rows)
                 pts.Add(Json.Obj("t", r["T"], "cpu", r["Cpu"] is DBNull ? null : (object)Math.Round(Convert.ToDouble(r["Cpu"]), 0), "mem", r["Mem"], "diskC", r["DiskC"], "diskE", r["DiskE"],
                                  "sqlMs", r["SqlMs"] is DBNull ? null : (object)Math.Round(Convert.ToDouble(r["SqlMs"]), 1), "sqlMax", r["SqlMax"], "webMs", r["WebMs"] is DBNull ? null : (object)Math.Round(Convert.ToDouble(r["WebMs"]), 1), "webMax", r["WebMax"], "reqs", r["Reqs"], "age", r["Age"]));
-            return Json.Obj("last", last.Rows.Count > 0 ? last : null, "from", from, "to", to, "bucketMin", b, "points", pts);
+            int nb; var bk = LastBackup(out nb);
+            object backup = bk == null ? null : Json.Obj("file", bk.FullName, "at", bk.LastWriteTime, "mb", Math.Round(bk.Length / 1048576.0, 1),
+                                                         "ageH", Math.Round((DateTime.Now - bk.LastWriteTime).TotalHours, 1), "count", nb);
+            return Json.Obj("last", last.Rows.Count > 0 ? last : null, "from", from, "to", to, "bucketMin", b, "points", pts, "dataDrive", DataDrive, "backup", backup);
         }
 
         /// <summary>Các lần mất kết nối (Status = 0): bắt đầu, kết thúc, số phút; mới nhất trước.</summary>
@@ -274,7 +301,7 @@ namespace MesWeb
             var list = new List<NotifyApi.Incident>(); if (!Installed()) return list;
             var t = Sql.Query("SELECT TOP (1) DiskCFreeGB, DiskEFreeGB FROM dbo.SysStat WHERE At >= DATEADD(minute, -10, SYSDATETIME()) ORDER BY At DESC");
             if (t.Rows.Count == 0) return list; var r = t.Rows[0];
-            foreach (var x in new[] { new { Name = "C:", Col = "DiskCFreeGB" }, new { Name = "E:", Col = "DiskEFreeGB" } })
+            foreach (var x in new[] { new { Name = "C:", Col = "DiskCFreeGB" }, new { Name = DataDrive, Col = "DiskEFreeGB" } })
             {
                 if (r[x.Col] is DBNull) continue; double gb = Convert.ToDouble(r[x.Col]); if (gb >= rule.Thr) continue;
                 var i = new NotifyApi.Incident { Id = 0, Key = "DISK:" + x.Name }; i.Vars["o"] = x.Name; i.Vars["gb"] = gb.ToString("0.#", CultureInfo.InvariantCulture); list.Add(i);

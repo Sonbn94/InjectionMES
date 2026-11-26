@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (p) – Sức khỏe hệ thống (sao lưu), DB chịu tải + dọn dữ liệu cũ, bảo mật web (gói `2026-11-26p_suc_khoe_rcsi_bao_mat`)
+**Lý do**: anh Sơn 26/11: rà soát hạng mục nâng cấp → làm hạng mục 2 (sức khỏe hệ thống), 3 (RCSI + dọn theo lô), 4 (bảo mật web). Hạng mục 1 (sao lưu lên cloud Drive mail.kbtech.biz): chỉ lập phương án `PHUONG_AN_SAO_LUU_CLOUD.md`.
+**Nội dung**:
+- Web – Giám sát truyền thông → Máy chủ: ô **Sao lưu gần nhất** (file `MES_*.bak` mới nhất trên các ổ cố định, `<ổ>\MES_Backup`; đỏ khi quá 26 giờ), ổ dữ liệu ghi đúng tên ổ chứa ảnh (server: D:, trước ghi nhầm "E"); thông báo SYS_DISK cũng đúng tên ổ. Thông báo **Sự cố hệ thống MES** báo thêm "Sao lưu dữ liệu quá hạn" (quá 26 giờ không có bản mới).
+- SQL 40: bật `READ_COMMITTED_SNAPSHOT` (cắt kết nối vài giây, Collector / web tự nối lại); `usp_PurgeOldData` xóa theo lô 4 000 dòng + thời hạn giữ (anh chốt): StatusEvent / AlarmLog / AuditLog 2 năm (StatusEvent giữ lần cuối trước mốc của mỗi máy), Notification đã hết sự cố 90 ngày, LoginToken hết hạn; ParamChange giữ mãi. Chạy 02:00 cùng sao lưu.
+- Bảo mật: vào bằng HTTPS → cookie `__Secure-mes_sid` / `__Secure-mes_rem` có cờ Secure (HTTP giữ tên cũ – dùng xen kẽ http / https không đè nhau; đăng xuất xóa cả 2); KHÔNG ép HTTP → HTTPS (anh chốt). Mã ghi nhớ đăng nhập đổi mới mỗi lần tự đăng nhập (mã cũ còn 2 phút cho yêu cầu song song; chỉ 1 yêu cầu được đổi). `api()` chờ tối đa 60 s (180 s khi gửi ảnh lớn) rồi báo "Không kết nối…" (nháp ngoại tuyến xử lý như mất mạng). Xuất CSV: ô bắt đầu bằng `= + - @` (không phải số) thêm `'` – chặn công thức Excel.
+**Đã kiểm tra**: MesWeb thử (MES_THU, :8091): tab Máy chủ hiện "Ổ D:" + sao lưu 26/11 02:00 (46,5 MB); khởi động lại → 4 yêu cầu song song chỉ tạo 1 mã ghi nhớ mới, mã cũ còn 2 phút; lọc CSV giữ `-0.03`, chặn `=1+2`, `@SUM`, `+84…`. **SQL 40 chưa chạy thử trên MES_THU** (công cụ chặn lệnh ghi DB lúc thử) – xem TIEP_TUC. HTTPS chưa thử (bản thử chỉ có HTTP).
+**Quay lại**: Web cũ từ `Backup\`; RCSI để bật không hại (tắt: `ALTER DATABASE MES SET READ_COMMITTED_SNAPSHOT OFF WITH ROLLBACK IMMEDIATE`); thủ tục dọn bản cũ ở `05_Upgrade_v2.sql`.
+
 ## 2026-11-26 (o) – Kho ảnh dùng chung: một quy tắc thư mục / tên cho mọi loại ảnh (gói `2026-11-26o_kho_anh_chung`)
 **Lý do**: anh Sơn 26/11: thư mục ảnh bộ đếm shot và ảnh check sheet không đồng bộ tên / đường dẫn; sửa để sau này lưu ảnh ở mục mới không cần sửa code. Anh chọn gốc `D:\MES_Anh` + tên mục đầy đủ.
 **Nội dung**:

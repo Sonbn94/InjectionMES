@@ -62,13 +62,20 @@ function api(method, url, body) {
   var opt = { method: method, credentials: 'same-origin', headers: {} };
   if (method !== 'GET') opt.headers['X-MES'] = '1';
   if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  // thời gian chờ tối đa (26/11/2026): Wi-Fi yếu không làm nút Lưu khóa mãi; lỗi chứa "Không kết nối" → nháp ngoại tuyến xử lý như mất mạng
+  var ctl = typeof AbortController === 'function' ? new AbortController() : null, tmr = null;
+  if (ctl) { opt.signal = ctl.signal; tmr = setTimeout(function () { ctl.abort(); }, opt.body && opt.body.length > 200000 ? 180000 : 60000); }
   return fetch(url, opt).then(function (r) {
+    clearTimeout(tmr);
     return r.json().catch(function () { return { error: 'Máy chủ trả lời không hợp lệ (' + r.status + ').' }; }).then(function (j) {
       if (r.ok) return j;
       if (r.status === 401 && onUnauthorized && url !== '/api/login') onUnauthorized();
       var e = new Error((j && j.error) || ('Lỗi ' + r.status)); e.status = r.status; throw e;
     });
-  }, function () { throw new Error('Không kết nối được máy chủ.'); });
+  }, function (e) {
+    clearTimeout(tmr);
+    throw new Error(e && e.name === 'AbortError' ? 'Không kết nối được máy chủ (quá lâu không trả lời) – kiểm tra lại trước khi lưu lần nữa.' : 'Không kết nối được máy chủ.');
+  });
 }
 function qs(o) {
   return Object.keys(o).filter(function (k) { return o[k] !== null && o[k] !== undefined && o[k] !== ''; })
@@ -408,7 +415,11 @@ function grid(rows, cols, opts) {
 /** Xuất CSV (UTF-8 có BOM, mở được bằng Excel). */
 function exportCsv(name, rows, cols) {
   if (!rows || !rows.length) { toast('Chưa có dữ liệu để xuất.', true); return; }
-  var esc = function (v) { v = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var esc = function (v) {
+    v = v === null || v === undefined ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(v) && !/^[-+]?\d[\d.,]*$/.test(v)) v = "'" + v;   // chặn công thức Excel (=, +, -, @) – số âm giữ nguyên
+    return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  };
   var lines = [cols.map(function (c) { return esc(c.label); }).join(',')];
   rows.forEach(function (r) {
     lines.push(cols.map(function (c) {
@@ -4782,7 +4793,9 @@ function pageComm(page) {
         commStat('CPU', L.CpuPct === null ? '–' : L.CpuPct + '%', L.CpuPct > 90 ? 'bad' : L.CpuPct > 70 ? 'warn' : 'good'),
         commStat('RAM đang dùng', L.MemPct === null ? '–' : L.MemPct + '%', L.MemPct > 90 ? 'bad' : L.MemPct > 80 ? 'warn' : 'good', 'Còn trống ' + num(L.MemFreeMB, 0) + ' MB'),
         commStat('Ổ C còn trống', L.DiskCFreeGB === null ? '–' : num(L.DiskCFreeGB, 1) + ' GB', L.DiskCFreeGB < 20 ? 'bad' : L.DiskCFreeGB < 50 ? 'warn' : 'good'),
-        commStat('Ổ E còn trống (ảnh, sao lưu)', L.DiskEFreeGB === null ? '–' : num(L.DiskEFreeGB, 1) + ' GB', L.DiskEFreeGB < 20 ? 'bad' : L.DiskEFreeGB < 100 ? 'warn' : 'good'),
+        commStat('Ổ ' + (r.dataDrive || 'E:') + ' còn trống (ảnh, sao lưu)', L.DiskEFreeGB === null ? '–' : num(L.DiskEFreeGB, 1) + ' GB', L.DiskEFreeGB < 20 ? 'bad' : L.DiskEFreeGB < 100 ? 'warn' : 'good'),
+        commStat('Sao lưu gần nhất', r.backup ? fmtDT(r.backup.at).slice(0, 16) : 'chưa có', !r.backup || r.backup.ageH > 26 ? 'bad' : 'good',
+          r.backup ? r.backup.file + ' · ' + num(r.backup.mb, 1) + ' MB · ' + r.backup.count + ' bản' : 'Không thấy MES_*.bak trong <ổ>\\MES_Backup'),
         commStat('SQL trả lời', L.SqlPingMs === null ? '–' : L.SqlPingMs + ' ms', L.SqlPingMs > 200 ? 'bad' : L.SqlPingMs > 50 ? 'warn' : 'good'),
         commStat('Web trả lời (TB)', L.WebAvgMs === null ? 'không có yêu cầu' : L.WebAvgMs + ' ms', L.WebAvgMs > 1000 ? 'bad' : L.WebAvgMs > 300 ? 'warn' : 'good', 'Yêu cầu API trong phút qua: ' + (L.WebReqs || 0)),
         commStat('Collector ghi dữ liệu cách đây', commAge(L.CollectorAgeSec), L.CollectorAgeSec > 300 ? 'bad' : L.CollectorAgeSec > 120 ? 'warn' : 'good')]));
@@ -4791,7 +4804,7 @@ function pageComm(page) {
       var cb = h('div', { class: 'chartbox commchart' }); box.appendChild(cb);
       var P = r.points, T = function (p) { return new Date(p.t).getTime(); };
       function ser(name, key) { return { name: name, points: P.filter(function (p) { return p[key] !== null && p[key] !== undefined; }).map(function (p) { return [T(p), Number(p[key])]; }) }; }
-      chart(cb, [ser('CPU (%)', 'cpu'), ser('RAM (%)', 'mem'), ser('SQL trả lời (ms)', 'sqlMs'), ser('Web trả lời (ms)', 'webMs'), ser('Ổ E còn trống (GB)', 'diskE'), ser('Collector ghi dữ liệu cách đây (giây)', 'age')], new Date(r.from).getTime(), new Date(r.to).getTime());
+      chart(cb, [ser('CPU (%)', 'cpu'), ser('RAM (%)', 'mem'), ser('SQL trả lời (ms)', 'sqlMs'), ser('Web trả lời (ms)', 'webMs'), ser('Ổ ' + (r.dataDrive || 'E:') + ' còn trống (GB)', 'diskE'), ser('Collector ghi dữ liệu cách đây (giây)', 'age')], new Date(r.from).getTime(), new Date(r.to).getTime());
     }, function (e) { if (!silent) fail(e); });
   }
 

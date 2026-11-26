@@ -135,11 +135,11 @@ namespace MesWeb
             s.MustChange = Convert.ToBoolean(r["MustChangePassword"]);
             Sql.Exec("UPDATE dbo.AppUser SET LastLogin = SYSDATETIME() WHERE UserId = @id", "@id", s.UserId);
             Sql.Audit(s.UserName, c.Client, "Đăng nhập");
-            c.SetCookies.Add(WebServer.SessionCookie(s.Token));
+            c.SetCookies.Add(WebServer.SessionCookie(c, s.Token));
             // Ghi nhớ đăng nhập (21/11/2026): mã cũ của thiết bị (nếu có) bỏ đi, tích ô thì cấp mã mới
             RememberTokens.Remove(WebServer.RememberOf(c));
             string rem = c.S("remember", "false") == "true" ? RememberTokens.Create(s.UserId, c.Client, c.Http.Request.UserAgent) : null;
-            c.SetCookies.Add(rem != null ? WebServer.RememberCookie(rem) : WebServer.ClearRememberCookie());
+            if (rem != null) c.SetCookies.Add(WebServer.RememberCookie(c, rem)); else WebServer.ClearRememberCookie(c);
             return Json.Obj("user", SessionInfo(s));
         }
 
@@ -147,8 +147,8 @@ namespace MesWeb
         {
             if (c.Session != null) { c.Audit("Đăng xuất"); Sessions.Remove(c.Session.Token); }
             RememberTokens.Remove(WebServer.RememberOf(c));          // đăng xuất = thiết bị này thôi ghi nhớ
-            c.SetCookies.Add(WebServer.ClearCookie());
-            c.SetCookies.Add(WebServer.ClearRememberCookie());
+            WebServer.ClearSessionCookie(c);
+            WebServer.ClearRememberCookie(c);
             return null;
         }
 

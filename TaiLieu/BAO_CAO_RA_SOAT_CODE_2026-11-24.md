@@ -52,16 +52,16 @@ Bản sửa nằm trong gói `2026-11-25d_loi_duc_phan_tich`, đã thử trên b
 | ✅ Thấp | Bộ đếm Modbus 16 bit quay vòng mất shot; dừng dịch vụ không ghi trạng thái Mất kết nối | Xử lý quay vòng; ghi Offline khi dừng |
 
 ### B. Cơ sở dữ liệu
-- Bật `READ_COMMITTED_SNAPSHOT` để báo cáo / sao lưu / xóa dữ liệu cũ không chặn ghi shot (cần vài giây không ai dùng).
-- Xóa dữ liệu cũ theo lô nhỏ (≤ 4 000 dòng) tránh khóa cả bảng; thêm thời hạn giữ cho StatusEvent, AlarmLog, ParamChange, AuditLog, NotificationUser (hiện giữ mãi, ~1,3 triệu dòng StatusEvent / năm khi đủ 19 máy).
+- ✅ (gói 26p) Bật `READ_COMMITTED_SNAPSHOT` để báo cáo / sao lưu / xóa dữ liệu cũ không chặn ghi shot (cần vài giây không ai dùng).
+- ✅ (gói 26p: StatusEvent / AlarmLog / AuditLog 2 năm, Notification 90 ngày, ParamChange giữ) Xóa dữ liệu cũ theo lô nhỏ (≤ 4 000 dòng) tránh khóa cả bảng; thêm thời hạn giữ cho StatusEvent, AlarmLog, ParamChange, AuditLog, NotificationUser (hiện giữ mãi, ~1,3 triệu dòng StatusEvent / năm khi đủ 19 máy).
 - Chỉ mục `AlarmLog (MachineId) WHERE EndTime IS NULL`; giới hạn quét StatusEvent trong thủ tục OEE và view Grafana.
 
 ### C. Web / bảo mật
-- Cookie đăng nhập gắn cờ `Secure` khi dùng HTTPS và chuyển HTTP → HTTPS (hiện mã phiên đi dạng chữ thường trong mạng LAN khi dùng :8080).
-- Mã "ghi nhớ đăng nhập" đổi mới mỗi lần dùng.
+- ✅ (gói 26p – cờ Secure; anh Sơn chốt KHÔNG ép chuyển HTTP → HTTPS) Cookie đăng nhập gắn cờ `Secure` khi dùng HTTPS và chuyển HTTP → HTTPS (hiện mã phiên đi dạng chữ thường trong mạng LAN khi dùng :8080).
+- ✅ (gói 26p) Mã "ghi nhớ đăng nhập" đổi mới mỗi lần dùng.
 - Thông báo đẩy: chỉ nhận địa chỉ của Google / Apple / Microsoft / Mozilla; tự bỏ thiết bị lỗi nhiều lần.
 - Báo cáo shot khách hàng: tự bù các ngày bị bỏ (dịch vụ tắt lúc giờ chốt); bỏ quan hệ ảnh đầu / chân trang khi chép sheet (Excel đòi sửa file).
 - Lắp khuôn: kiểm + ghi trong 1 giao dịch (2 người lắp cùng khuôn cùng lúc); ảnh lưu trước khi kiểm hợp lệ → ảnh mồ côi.
 - Check sheet: cột ca đêm sang ngày sau – thông báo quá hạn tự đóng sớm ~8 giờ; xóa hạng mục không bắt buộc còn giữ ảnh.
-- Giao diện: thời gian chờ tối đa cho mỗi yêu cầu (Wi-Fi yếu làm nút Lưu khóa lâu); ảnh chụp lúc mất mạng chỉ giữ trong bộ nhớ (đóng app là mất); Tổng quan làm mới chồng nhau khi mạng chậm (ô trùng); xuất CSV chặn ô bắt đầu bằng `=`, `+`, `-`, `@`.
+- Giao diện (✅ gói 26p: thời gian chờ 60 s / 180 s khi gửi ảnh, chặn công thức khi xuất CSV): thời gian chờ tối đa cho mỗi yêu cầu (Wi-Fi yếu làm nút Lưu khóa lâu); ảnh chụp lúc mất mạng chỉ giữ trong bộ nhớ (đóng app là mất); Tổng quan làm mới chồng nhau khi mạng chậm (ô trùng); xuất CSV chặn ô bắt đầu bằng `=`, `+`, `-`, `@`.
 - Mã lỗi: nhiều chỗ `int.Parse` trả lỗi 500 + chi tiết SQL thay vì 400; giới hạn số yêu cầu đồng thời để vài báo cáo nặng không làm treo máy chủ.

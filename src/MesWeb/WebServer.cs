@@ -211,18 +211,19 @@ namespace MesWeb
                 // Lệnh thay đổi dữ liệu phải do chính trang web của hệ thống gửi (chống giả mạo yêu cầu từ trang khác)
                 if (req.HttpMethod != "GET" && req.Headers["X-MES"] != "1") throw new ApiException(403, "Yêu cầu không hợp lệ.");
 
-                var ck = req.Cookies[Cookie];
-                ctx.Session = Sessions.Get(ck == null ? null : ck.Value);
+                ctx.Session = Sessions.Get(ReadCookie(req, Cookie));
                 if (ctx.Session == null && !path.Equals("/api/login", StringComparison.OrdinalIgnoreCase)
                     && !path.Equals("/api/logout", StringComparison.OrdinalIgnoreCase))
                 {
                     // Ghi nhớ đăng nhập (21/11/2026): phiên mất (khởi động lại dịch vụ / quá giờ) → tự tạo phiên mới từ cookie mes_rem
-                    var rk = req.Cookies[RememberCookieName];
-                    if (rk != null && rk.Value != "")
+                    // 26/11/2026: mã ghi nhớ đổi mới mỗi lần dùng (mã cũ hết sau 2 phút) – mã lộ chỉ dùng được 1 lần
+                    var rk = ReadCookie(req, RememberCookieName);
+                    if (rk != null)
                     {
-                        ctx.Session = RememberTokens.Restore(rk.Value, ctx.Client);
-                        if (ctx.Session != null) { ctx.SetCookies.Add(SessionCookie(ctx.Session.Token)); ctx.SetCookies.Add(RememberCookie(rk.Value)); }
-                        else ctx.SetCookies.Add(ClearRememberCookie());
+                        string nt;
+                        ctx.Session = RememberTokens.Restore(rk, ctx.Client, req.UserAgent, out nt);
+                        if (ctx.Session != null) { ctx.SetCookies.Add(SessionCookie(ctx, ctx.Session.Token)); if (nt != null) ctx.SetCookies.Add(RememberCookie(ctx, nt)); }
+                        else ClearRememberCookie(ctx);
                     }
                 }
                 if (route.MinRole.HasValue)
@@ -306,41 +307,52 @@ namespace MesWeb
             res.OutputStream.Write(bytes, 0, bytes.Length);
         }
 
-        public static string SessionCookie(string token)
-        {
-            // Max-Age: app trên điện thoại (iOS) đóng/mở lại vẫn giữ đăng nhập; phiên ở server vẫn hết hạn sau SessionHours không dùng
-            return Cookie + "=" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + (30 * 24 * 3600);
-        }
+        // Cookie (26/11/2026): vào bằng HTTPS → tên "__Secure-…" + cờ Secure (trình duyệt không gửi qua HTTP thường);
+        // vào bằng HTTP → tên thường như cũ. Hai tên khác nhau nên dùng xen kẽ http :8080 và https :8443 trên cùng máy không đè nhau.
+        const string SecurePrefix = "__Secure-";
+        static bool IsHttps(Ctx c) { try { return c.Http.Request.IsSecureConnection; } catch { return false; } }
 
-        public static string ClearCookie()
+        static string ReadCookie(HttpListenerRequest req, string name)
         {
-            return Cookie + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0";
-        }
-
-        const string RememberCookieName = "mes_rem";
-
-        /// <summary>Cookie ghi nhớ đăng nhập: HttpOnly (JavaScript không đọc được), sống RememberTokens.Days ngày, gia hạn mỗi lần tự đăng nhập.</summary>
-        public static string RememberCookie(string token)
-        {
-            return RememberCookieName + "=" + token + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + (RememberTokens.Days * 24 * 3600);
-        }
-
-        public static string ClearRememberCookie()
-        {
-            return RememberCookieName + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0";
-        }
-
-        public static string RememberOf(Ctx c)
-        {
-            var ck = c.Http.Request.Cookies[RememberCookieName];
+            if (req.IsSecureConnection) { var s = req.Cookies[SecurePrefix + name]; if (s != null && s.Value != "") return s.Value; }
+            var ck = req.Cookies[name];
             return ck == null || ck.Value == "" ? null : ck.Value;
         }
 
-        public static string TokenOf(Ctx c)
+        static string MakeCookie(Ctx c, string name, string value, int maxAge)
         {
-            var ck = c.Http.Request.Cookies[Cookie];
-            return ck == null ? null : ck.Value;
+            bool https = IsHttps(c);
+            return (https ? SecurePrefix : "") + name + "=" + value + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + maxAge + (https ? "; Secure" : "");
         }
+
+        /// <summary>Xóa cả 2 tên (thường + __Secure-) – đăng xuất trên HTTPS không để lại phiên HTTP cũ.</summary>
+        static void ClearBoth(Ctx c, string name)
+        {
+            c.SetCookies.Add(name + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+            if (IsHttps(c)) c.SetCookies.Add(SecurePrefix + name + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Secure");
+        }
+
+        public static string SessionCookie(Ctx c, string token)
+        {
+            // Max-Age: app trên điện thoại (iOS) đóng/mở lại vẫn giữ đăng nhập; phiên ở server vẫn hết hạn sau SessionHours không dùng
+            return MakeCookie(c, Cookie, token, 30 * 24 * 3600);
+        }
+
+        public static void ClearSessionCookie(Ctx c) { ClearBoth(c, Cookie); }
+
+        const string RememberCookieName = "mes_rem";
+
+        /// <summary>Cookie ghi nhớ đăng nhập: HttpOnly (JavaScript không đọc được), sống RememberTokens.Days ngày, đổi mã mới mỗi lần tự đăng nhập.</summary>
+        public static string RememberCookie(Ctx c, string token)
+        {
+            return MakeCookie(c, RememberCookieName, token, RememberTokens.Days * 24 * 3600);
+        }
+
+        public static void ClearRememberCookie(Ctx c) { ClearBoth(c, RememberCookieName); }
+
+        public static string RememberOf(Ctx c) { return ReadCookie(c.Http.Request, RememberCookieName); }
+
+        public static string TokenOf(Ctx c) { return ReadCookie(c.Http.Request, Cookie); }
 
         // ------------------------------------------------------------------ file tĩnh
         void HandleStatic(HttpListenerContext http, string path)

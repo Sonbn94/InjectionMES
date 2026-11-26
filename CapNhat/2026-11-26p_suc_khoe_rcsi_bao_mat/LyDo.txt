@@ -1,0 +1,10 @@
+﻿2026-11-26 (p) – Sức khỏe hệ thống (sao lưu), DB chịu tải + dọn dữ liệu cũ, bảo mật web
+Lý do: anh Sơn 26/11: rà soát nâng cấp → làm hạng mục 2, 3, 4.
+- Web (MesWeb.exe + app.js): Giám sát truyền thông → Máy chủ có ô "Sao lưu gần nhất" (đỏ khi quá 26 giờ), ổ dữ liệu đúng tên (D:);
+  thông báo "Sự cố hệ thống MES" báo thêm khi sao lưu quá 26 giờ.
+- Database\40_RcsiDonDuLieu.sql: bật READ_COMMITTED_SNAPSHOT (ngắt kết nối DB vài giây – Collector / web tự nối lại);
+  dọn dữ liệu cũ 02:00 theo lô 4 000 dòng: StatusEvent / AlarmLog / AuditLog giữ 2 năm, thông báo đã hết 90 ngày, ParamChange giữ mãi.
+- Bảo mật: HTTPS → cookie có cờ Secure (HTTP vẫn dùng như cũ, không ép chuyển); mã ghi nhớ đăng nhập đổi mới mỗi lần dùng;
+  web chờ máy chủ tối đa 60 s (ảnh 180 s); xuất CSV chặn công thức Excel.
+Sau khi cài: mọi người vẫn đăng nhập tự động (mã ghi nhớ cũ dùng được, đổi mã mới ở lần đầu).
+Cách cài: CAP_NHAT.bat (Run as administrator).

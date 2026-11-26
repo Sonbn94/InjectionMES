@@ -103,9 +103,14 @@ namespace MesWeb
             catch (Exception ex) { LogErr("tạo mã", ex); return null; }
         }
 
-        /// <summary>Mã còn hạn + tài khoản còn hoạt động → phiên mới (gia hạn mã thêm Days ngày); ngược lại null (mã sai/hết hạn bị xóa).</summary>
-        public static Session Restore(string token, string client)
+        /// <summary>
+        /// Mã còn hạn + tài khoản còn hoạt động → phiên mới; ngược lại null (mã sai/hết hạn bị xóa).
+        /// 26/11/2026: mỗi lần dùng cấp mã mới (newToken, sống Days ngày), mã cũ chỉ còn 2 phút cho các yêu cầu song song của
+        /// cùng thiết bị (những yêu cầu đó không nhận mã mới – newToken = null – để không ghi đè mã vừa cấp).
+        /// </summary>
+        public static Session Restore(string token, string client, string userAgent, out string newToken)
         {
+            newToken = null;
             if (string.IsNullOrEmpty(token) || token.Length != 64) return null;
             try
             {
@@ -118,8 +123,16 @@ namespace MesWeb
                 if (!Enum.TryParse(Convert.ToString(r["Role"]), true, out role)) return null;
                 var s = Sessions.Create(Convert.ToInt32(r["UserId"]), Convert.ToString(r["UserName"]), Convert.ToString(r["FullName"]), role, client);
                 s.MustChange = Convert.ToBoolean(r["MustChangePassword"]);
-                Sql.Exec("UPDATE dbo.LoginToken SET LastUsed = SYSDATETIME(), Client = @c, ExpiresAt = DATEADD(day, @d, SYSDATETIME()) WHERE TokenHash = @h",
-                         "@c", Cut(client, 100), "@d", Days, "@h", h);
+                // chỉ 1 yêu cầu được đổi mã: đánh dấu mã cũ còn 2 phút bằng 1 lệnh UPDATE có điều kiện (yêu cầu song song thấy 0 dòng → không đổi)
+                int mine = Sql.Exec("UPDATE dbo.LoginToken SET LastUsed = SYSDATETIME(), ExpiresAt = DATEADD(minute, 2, SYSDATETIME()) " +
+                                    "WHERE TokenHash = @h AND ExpiresAt > DATEADD(minute, 5, SYSDATETIME())", "@h", h);
+                if (mine == 1)
+                {
+                    newToken = Create(s.UserId, client, userAgent);
+                    if (newToken == null)   // không tạo được mã mới: giữ mã cũ như trước (gia hạn)
+                        Sql.Exec("UPDATE dbo.LoginToken SET Client = @c, ExpiresAt = DATEADD(day, @d, SYSDATETIME()) WHERE TokenHash = @h",
+                                 "@c", Cut(client, 100), "@d", Days, "@h", h);
+                }
                 Sql.Exec("UPDATE dbo.AppUser SET LastLogin = SYSDATETIME() WHERE UserId = @id", "@id", s.UserId);
                 Sql.Audit(s.UserName, client, "Đăng nhập", "tự động (ghi nhớ đăng nhập)");
                 return s;

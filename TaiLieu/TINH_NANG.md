@@ -10,7 +10,7 @@ Cập nhật 24/11/2026. Xưởng đúc nhựa KB Tech.
 | Thành phần | Vai trò |
 |---|---|
 | **InjectionCollector** (dịch vụ Windows) | Đọc máy đúc mỗi giây: FANUC ROBOSHOT qua FOCAS2, Euromap 63, module I/O Modbus. Phát hiện shot, trạng thái chạy / dừng / lỗi / mất kết nối, thông số cài đặt và theo dõi, cảnh báo máy. Ghi SQL Server; tính OEE theo ca mỗi 5 phút |
-| **SQL Server 2025 Express** – DB `MES` | Lưu danh mục, shot, thông số, trạng thái, OEE, khuôn, số đếm khuôn, người dùng, nhật ký. Sao lưu tự động 02:00 mỗi đêm (giữ 30 ngày), dữ liệu shot giữ 2 năm |
+| **SQL Server 2025 Express** – DB `MES` | Lưu danh mục, shot, thông số, trạng thái, OEE, khuôn, số đếm khuôn, người dùng, nhật ký. Sao lưu tự động 02:00 mỗi đêm (giữ 30 ngày), dữ liệu shot / trạng thái / cảnh báo / nhật ký giữ 2 năm (dọn theo lô nhỏ). Bật READ_COMMITTED_SNAPSHOT: báo cáo, Grafana không chặn ghi shot (26/11/2026) |
 | **MesWeb** (dịch vụ Windows, không cần IIS) | Web cho máy tính và điện thoại: `http://192.168.70.250:8080` (hoặc cổng 80), HTTPS `:8443` để cài app trên điện thoại |
 | **Grafana** (cổng 3000, xem không cần đăng nhập) | TV sơ đồ xưởng, dashboard Tổng quan / OEE / Chi tiết máy / **Check sheet** / **Andon TV** (24/11/2026: chữ lớn, 10 giây, kiosk); playlist tự xoay bằng `ScriptsTaoPlaylistGrafana.ps1` – xem `HUONG_DAN_TV.md` |
 
@@ -30,7 +30,7 @@ Cập nhật 24/11/2026. Xưởng đúc nhựa KB Tech.
 | **Shot theo giờ** (25/11/2026) | Bảng máy × 24 giờ của 1 ngày sản xuất (từ giờ vào ca đầu, 08:00 → 08:00): ô = số shot của giờ, màu theo A×P (xanh ≥ 85 %, vàng ≥ 60 %, đỏ, xám = mất kết nối / không kế hoạch), rê chuột xem khuôn, chu kỳ TB / chuẩn, phút chạy / dừng / lỗi / mất KN; bấm máy → bảng chi tiết từng giờ; Xuất CSV. Bảng `ShotHour` lưu lâu dài (kể cả khi bảng Shot dọn sau 2 năm), MesWeb tính mỗi 5 phút; view `vw_ShotHour` cho Grafana. `Database_ShotTheoGio_KhachHang.sql` |
 | **Phân tích sản xuất** (24/11/2026, mọi vai trò xem) | 4 tab, chọn ngày + máy, **Xuất Excel**: *Lỗi đúc* – Pareto loại lỗi (lũy kế %), sản phẩm / lỗi / phế khởi động / **PPM** / Q theo khuôn và theo máy (sản phẩm = shot × cavity của khuôn lắp lúc bắn); *Dừng máy* – Pareto lý do theo giờ (lần dừng đã gộp như Lý do dừng; *Chưa có lý do*, *Dừng ngắn* dưới ngưỡng, *Nhiều lý do*; không tính mất kết nối), bảng theo máy; *Theo khuôn* – chu kỳ chuẩn / **chu kỳ thực** (TB shot liền mạch: ShotDelta = 1, chu kỳ ≤ 3 × chuẩn), giờ chạy, **giờ mất do chạy chậm** (Σ phần chu kỳ vượt chuẩn), P, lỗi, Q, PPM; *Thay khuôn (SMED)* – mỗi lần lắp khuôn tự tìm shot cuối khuôn trước → shot đầu khuôn mới (khoảng dừng dài nhất quanh lúc ghi tháo / lắp ± 60 phút, vì giờ ghi có thể trễ) → **chạy ổn định** (5 shot liền chu kỳ ≤ max(1,2 × chuẩn, 1,1 × trung vị chu kỳ thực), cách nhau ≤ 2 × ngưỡng + 5 s; tìm trong 8 giờ); *Dừng thay*, *Chỉnh máy*, *Tổng*, *Shot chỉnh máy*, TB theo khuôn. API `/api/analysis/defects|stops|molds|changeovers` (`Analysis.cs`) |
 | **Hoạt động máy** (mở bằng Quét QR máy hoặc bấm ô máy ở Tổng quan) | Trạng thái hiện tại, **dải màu chạy / dừng / lỗi** 8 giờ – 7 ngày, tổng giờ, các lần dừng, cảnh báo, lắp / tháo khuôn gần đây; nút Thay khuôn / Nhập shot khuôn (chọn sẵn khuôn đang lắp) / Lý do dừng / SP lỗi / Tra cứu – chọn sẵn máy |
-| **Giám sát truyền thông** (24/11/2026, Tổ trưởng trở lên; tab Máy chủ chỉ Kỹ sư trở lên) | 3 tab: *Máy đúc* (sức khỏe, kết nối 24 giờ / 7 ngày, số lần + phút mất kết nối, độ trễ đọc trung bình / p95 / lớn nhất, tỉ lệ lỗi đọc, ping và mất gói; bấm máy xem biểu đồ), *Máy chủ* (CPU, RAM, ổ C / E, SQL, web trả lời, tuổi dữ liệu Collector), *Mất kết nối* (từng lần, lọc, xuất Excel). Số liệu mỗi phút, giữ 45 ngày (bảng CommStat, SysStat). Thông báo COMM_SLOW, COMM_FLAP, SYS_DISK. Dashboard Grafana *6. Truyền thông* |
+| **Giám sát truyền thông** (24/11/2026, Tổ trưởng trở lên; tab Máy chủ chỉ Kỹ sư trở lên) | 3 tab: *Máy đúc* (sức khỏe, kết nối 24 giờ / 7 ngày, số lần + phút mất kết nối, độ trễ đọc trung bình / p95 / lớn nhất, tỉ lệ lỗi đọc, ping và mất gói; bấm máy xem biểu đồ), *Máy chủ* (CPU, RAM, ổ C / ổ dữ liệu – ổ chứa ảnh, **sao lưu gần nhất** (đỏ khi quá 26 giờ), SQL, web trả lời, tuổi dữ liệu Collector), *Mất kết nối* (từng lần, lọc, xuất Excel). Số liệu mỗi phút, giữ 45 ngày (bảng CommStat, SysStat). Thông báo COMM_SLOW, COMM_FLAP, SYS_DISK; SYSTEM báo thêm "Sao lưu dữ liệu quá hạn" (26/11/2026). Dashboard Grafana *6. Truyền thông* |
 
 ### NHẬP LIỆU (mỗi trang có tab **✎ Nhập liệu** chỉ gồm ô cần nhập và tab **☰ Lịch sử** riêng)
 | Trang | Tính năng |
@@ -68,7 +68,7 @@ Cập nhật 24/11/2026. Xưởng đúc nhựa KB Tech.
 
 ## 3. Trên điện thoại
 
-- **Ghi nhớ đăng nhập** (tích sẵn ở màn đăng nhập): mở app là vào thẳng, kể cả sau khi cài gói cập nhật; giữ 30 ngày kể từ lần dùng gần nhất. Không lưu mật khẩu trên máy (chỉ mã ghi nhớ trong cookie HttpOnly, DB lưu SHA-256 – bảng `LoginToken`). Đăng xuất / đổi mật khẩu / quản trị khóa hoặc đặt lại mật khẩu → phải đăng nhập lại. Máy dùng chung thì bỏ tích. Chrome / Safari cũng đề nghị lưu và tự điền mật khẩu.
+- **Ghi nhớ đăng nhập** (tích sẵn ở màn đăng nhập): mở app là vào thẳng, kể cả sau khi cài gói cập nhật; giữ 30 ngày kể từ lần dùng gần nhất; mỗi lần tự đăng nhập đổi mã mới (26/11/2026). Vào bằng HTTPS thì cookie có cờ Secure (tên `__Secure-mes_sid` / `__Secure-mes_rem`). Không lưu mật khẩu trên máy (chỉ mã ghi nhớ trong cookie HttpOnly, DB lưu SHA-256 – bảng `LoginToken`). Đăng xuất / đổi mật khẩu / quản trị khóa hoặc đặt lại mật khẩu → phải đăng nhập lại. Máy dùng chung thì bỏ tích. Chrome / Safari cũng đề nghị lưu và tự điền mật khẩu.
 - **Cài như app**: Menu → ô *Cài app*. Mở HTTPS `:8443` (cài chứng chỉ theo hướng dẫn) để chạy toàn màn hình, dùng camera có khung quét và nhận thông báo. Cài từ địa chỉ http: không có khung quét QR, không nhận thông báo, Android chỉ tạo lối tắt. Trình duyệt báo "Kết nối không riêng tư" = chứng chỉ chưa cài xong (không bấm bỏ qua).
 - **Thông báo đẩy**: Menu → nút 🔔 ở dòng tài khoản (*Thông báo trên máy này*) → Bật → Gửi thử. Android: Chrome; iPhone: iOS ≥ 16.4 và phải *Thêm vào MH chính*. Tin đến cả khi không mở app; bấm tin mở đúng chỗ cần xử lý; mỗi thiết bị bật riêng.
 - **Thanh dưới (21/11/2026):** Tổng quan · Lý do dừng · **▣ Quét QR** (nút tròn nổi giữa) · Shot khuôn · Menu. Thay khuôn: bấm ô máy ở Tổng quan / quét QR máy → *Hoạt động máy*, hoặc Menu.
@@ -114,10 +114,12 @@ Mọi ô tìm kiếm tìm theo **toàn bộ thông tin** của mục:
 | Dữ liệu | Nơi lưu | Giữ |
 |---|---|---|
 | Shot + thông số từng shot, mẫu mỗi phút | DB `MES` | 2 năm |
-| Thay đổi cài đặt, trạng thái, cảnh báo, OEE, thay khuôn, điều kiện đúc, nhật ký | DB `MES` | Lâu dài |
+| Trạng thái máy (StatusEvent), cảnh báo (AlarmLog), nhật ký thao tác (AuditLog) | DB `MES` | 2 năm (26/11/2026) |
+| Thông báo (chuông / đẩy) đã hết sự cố | DB `MES` | 90 ngày |
+| Thay đổi cài đặt, OEE, thay khuôn, điều kiện đúc, số đếm khuôn, check sheet | DB `MES` | Lâu dài |
 | Mọi ảnh (có dấu ngày giờ từ 23/11/2026) | `D:\MES_Anh\<Mục>\yyyy\MM` – `BoDemShot`, `CheckSheet`, `XuLyBatThuong`, `LoiDuc`; mục mới chỉ cần gọi `PhotoStore.Save("TenMuc", …)` (26/11/2026) | 3 năm (ảnh cắt vùng số `_so.jpg`, không dấu, giữ mãi) |
 | Báo cáo shot khách hàng | `E:\MES_BaoCaoShot\<Khách>\yyyy-MM-dd\` (MES tạo), `…\Goc\` (file khách nạp lên) | 90 ngày (luôn giữ bản mới nhất); file nạp lên giữ mãi |
-| Sao lưu DB | `E:\MES_Backup\MES_*.bak` | 30 ngày |
+| Sao lưu DB | `<ổ dữ liệu>\MES_Backup\MES_*.bak` (server: `D:`) – lên cloud: `PHUONG_AN_SAO_LUU_CLOUD.md` (chưa làm) | 30 ngày |
 | Dữ liệu huấn luyện đọc số | `CongCu\XUAT_DU_LIEU_OCR.bat` → `E:\MES_DuLieuOCR` | Khi cần |
 
 ## 7. Thu thập dữ liệu máy FANUC ROBOSHOT
