@@ -67,6 +67,7 @@ namespace MesWeb
             CommMonitorApi.Register(server);            // giám sát truyền thông máy đúc + máy chủ (24/11/2026)
             ShotHourApi.Register(server);               // shot theo giờ / OEE theo giờ (25/11/2026)
             BackupApi.Register(server);                 // trang Sao lưu dữ liệu (26/11/2026)
+            VpnApi.Register(server);                    // trang VPN: loại, tài khoản, kết nối, thử (27/11/2026)
             server.Start();
             if (Environment.GetCommandLineArgs().Any(a => a.Equals("/nojobs", StringComparison.OrdinalIgnoreCase)))
             { Log("=== MesWeb chạy thử tại " + prefix + " – KHÔNG chạy việc nền (/nojobs) ==="); return server; }   // chạy thử song song bản chính (25/11/2026)
