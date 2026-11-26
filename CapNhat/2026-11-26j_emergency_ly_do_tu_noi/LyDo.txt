@@ -1,0 +1,17 @@
+2026-11-26 (j) – Máy ra shot mà báo EMERGENCY không còn tính Lỗi; lý do dừng tự nối cho sự kiện mới
+Lý do: anh Sơn 26/11: A-11 đã nhập lý do dừng "Không có KHSX" nhưng cứ 2 phút lại hiện "chưa nhập lý do dừng".
+Nguyên nhân (đã kiểm tra dữ liệu):
+- A-11 đổi trạng thái liên tục: LỖI "EMERGENCY" ~37 s rồi CHẠY ~10 s, lặp mỗi ~45 s – nhưng máy VẪN RA SHOT đều (1 shot / ~48 s, 12470 → 12474 trong 4 phút).
+  FANUC bật cờ emergency (thường do chạy bán tự động / mở cửa an toàn mỗi chu kỳ) và bộ thu thập coi là Lỗi.
+  Không riêng A-11: 24 h qua A-02 có 1 874 lần EMERGENCY (1 681 shot), A-11 996 lần, A-04 108, A-08 73, A-07 57 → giờ chạy / OEE các máy này bị tính thấp.
+- Mỗi lần LỖI mới là 1 sự kiện dừng mới chưa có lý do; lý do gán trước đó chỉ áp cho các sự kiện đã có → lần dừng (gộp) lại "còn chưa có lý do",
+  số đỏ hiện lại ở lần làm mới 2 phút.
+Sửa:
+1. Collector\InjectionCollector.exe: cờ EMERGENCY (không kèm alarm thật) mà máy còn ra shot trong cửa sổ chạy (2 × chu kỳ chuẩn, tối thiểu 30 s) → Chạy;
+   hết shot mà vẫn EMERGENCY → Lỗi, tính từ lúc shot đáng lẽ ra (shot cuối + 1 chu kỳ). Alarm thật vẫn là Lỗi ngay.
+2. Web\MesWeb.exe: sự kiện dừng chưa có lý do tự nhận lý do + ghi chú của sự kiện có lý do gần nhất TRƯỚC nó trong cùng lần dừng (cùng cách gộp
+   trang Lý do dừng); ghi người gán "… (tự nối)"; có thay đổi thì tính lại OEE. Chạy khi xem trang / số đỏ Lý do dừng (tối đa 1 lần / 20 giây, 36 giờ gần nhất).
+Lưu ý: dữ liệu trạng thái cũ (trước khi cài) không sửa lại; A-11 đã gán "Không có KHSX" trong lúc máy thực tế đang chạy – xem lại nếu cần.
+Đã thử: MesWeb mới cổng 8091 / MES_THU: gán lý do 1 sự kiện giữa lần dừng A-02 → 5 sự kiện sau nhận lý do "(tự nối)", sự kiện trước không đổi.
+  Collector: build x86 thành công; chưa thử với máy thật (sau khi cài: xem A-11 / A-02 trên Tổng quan – Chạy khi ra shot).
+Cách cài: CAP_NHAT.bat (Run as administrator).

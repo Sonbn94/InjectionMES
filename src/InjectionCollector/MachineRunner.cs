@@ -283,6 +283,12 @@ namespace InjectionCollector
 
             double window = _stdCycle.HasValue ? Math.Max(2 * _stdCycle.Value, 30) : 120;
 
+            // 26/11/2026: FANUC báo cờ EMERGENCY (cnc_statinfo.emergency, KHÔNG kèm alarm thật) trong lúc máy vẫn ra shot đều – thường do chạy
+            // bán tự động / mở cửa an toàn mỗi chu kỳ (A-02: 1 874 lần / 24 h, A-11: 996 lần mà vẫn ra shot). Trước đây tính là Lỗi → giờ chạy, OEE
+            // thấp sai và lần dừng sinh sự kiện mới liên tục (lý do dừng vừa gán lại "chưa có lý do"). Còn shot trong cửa sổ chạy → không phải lỗi.
+            bool emgOnly = r.Alarm == true && r.AlarmText == "EMERGENCY" && (r.Alarms == null || r.Alarms.All(a => a.Message == "EMERGENCY"));
+            if (emgOnly && _lastShot.HasValue && (now - _lastShot.Value).TotalSeconds <= window) { r.Alarm = false; r.AlarmText = null; r.Alarms = null; }
+
             // ---- trạng thái
             MachineStatus st;
             if (r.Alarm == true) st = MachineStatus.Alarm;
@@ -294,7 +300,7 @@ namespace InjectionCollector
             // 24/11/2026: hết shot (máy vẫn Auto, không lỗi) → Dừng tính từ lúc shot đáng lẽ đã ra (shot cuối + 1 chu kỳ),
             // không phải lúc phát hiện (trễ thêm cả cửa sổ chạy ≥ 30 s mỗi lần dừng → thời gian chạy bị cộng thừa, A cao / P thấp)
             DateTime? at = null;
-            if (st == MachineStatus.Idle && r.AutoMode != false && _statusKnown && _status == MachineStatus.Running && _lastShot.HasValue)
+            if ((st == MachineStatus.Idle && r.AutoMode != false || st == MachineStatus.Alarm && emgOnly) && _statusKnown && _status == MachineStatus.Running && _lastShot.HasValue)
             {
                 var t = _lastShot.Value.AddSeconds(_stdCycle ?? _lastCycle ?? 0);
                 at = t < _since ? _since : t > now ? now : t;

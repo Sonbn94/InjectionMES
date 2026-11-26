@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (j) – EMERGENCY khi vẫn ra shot không tính Lỗi; lý do dừng tự nối (gói `2026-11-26j_emergency_ly_do_tu_noi`)
+**Lý do**: anh Sơn 26/11: A-11 gán "Không có KHSX" rồi 2 phút sau lại báo chưa có lý do.
+**Nguyên nhân**: A-11 LỖI "EMERGENCY" ~37 s / CHẠY ~10 s lặp liên tục nhưng vẫn ra shot (1 / ~48 s); mỗi LỖI mới là sự kiện dừng mới chưa có lý do. 24 h qua: A-02 1 874 lần EMERGENCY, A-11 996, A-04 108, A-08 73, A-07 57 – giờ chạy / OEE bị tính thấp.
+**Nội dung**: `MachineRunner.Process`: `emgOnly` (cờ emergency, không alarm thật) + còn shot trong cửa sổ chạy → bỏ cờ lỗi (Chạy); hết shot → Lỗi tính lùi từ shot cuối + 1 chu kỳ. `Api.DtInherit(run)`: UPDATE sự kiện dừng chưa có lý do nhận lý do / ghi chú của sự kiện có lý do gần nhất trước nó trong cùng lần dừng (DtGroupSql), `UpdatedBy` "… (tự nối)", `RecalcOee`; gọi trong `DowntimeGroups` / `DowntimePending`, tối đa 1 lần / 20 s, 36 h gần nhất.
+**Cách cập nhật**: `CAP_NHAT.bat` (Web\MesWeb.exe + Collector\InjectionCollector.exe).
+**Đã kiểm tra**: MES_THU qua MesWeb 8091: tự nối đúng (sự kiện sau nhận, sự kiện trước không đổi). Collector chỉ build – chưa thử máy thật. Dữ liệu cũ không sửa.
+
 ## 2026-11-26 (i) – Điện thoại: tìm kiếm gọn, QR cạnh ô tìm / ô chọn (gói `2026-11-26i_tim_kiem_gon`)
 **Lý do**: anh Sơn 26/11: thu gọn khu vực tìm kiếm khuôn (và các khu vực tìm kiếm khác) trên điện thoại, nút QR cạnh ô tìm / ô chọn.
 **Nội dung**: `app.css` (≤ 760 px): `.bar > input/select:has(+ .btn.qr)` cùng hàng với nút QR (chỉ icon, trừ `.qrprint`), `.cstgt` (check sheet) sắp [tìm][QR] / [chọn], `.tabs` 1 hàng cuộn ngang, `.bar.anabar` lưới 6 cột (2–3 nút / hàng), `.afc` hàng ô tích, bảng `hasm` có ô chọn (`td.selc`). `app.js`: Lý do dừng dùng `barClass: 'anabar'` + `mobile` (1 dòng / lần dừng, nút Chọn lý do); Điều kiện đúc theo khuôn đổi thứ tự Tìm → QR → Chọn; In tem QR lớp `qrprint`; ô chọn trong `grid()` lớp `selc`.

@@ -395,12 +395,43 @@ namespace MesWeb
             "  SUM(CASE WHEN Status = 3 THEN Sec ELSE 0 END) AS ErrSec, SUM(CASE WHEN ReasonCode IS NULL THEN 1 ELSE 0 END) AS NoReason, " +
             "  COUNT(DISTINCT ReasonCode) AS Reasons, MIN(ReasonCode) AS ReasonCode, STRING_AGG(CAST(Id AS varchar(max)), ',') AS Ids FROM k GROUP BY MachineId, Grp) ";
 
+        // 26/11/2026: lần dừng đang diễn ra mà máy cứ chuyển Dừng ↔ Lỗi / chạy lại ngắn → sinh sự kiện mới chưa có lý do sau khi đã gán
+        // (A-11: "Không có KHSX" gán xong 2 phút sau lại báo chưa có lý do). Sự kiện dừng chưa có lý do nhận lý do + ghi chú của sự kiện có lý do
+        // gần nhất TRƯỚC nó trong CÙNG lần dừng (cùng cách gộp DtGroupSql). Chạy tối đa 1 lần / 20 giây, khi xem trang / số đỏ Lý do dừng.
+        static DateTime _dtInheritAt = DateTime.MinValue;
+        static readonly object _dtInheritLock = new object();
+        internal static void DtInherit(int run)
+        {
+            lock (_dtInheritLock) { if ((DateTime.Now - _dtInheritAt).TotalSeconds < 20) return; _dtInheritAt = DateTime.Now; }
+            try
+            {
+                var t = Sql.Query(
+                    "WITH e AS (SELECT e.Id, e.MachineId, e.StartTime, e.Status, e.ReasonCode, e.Note, e.UpdatedBy, " +
+                    "  ISNULL(LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id), SYSDATETIME()) AS EndTime " +
+                    "  FROM dbo.StatusEvent e WHERE e.StartTime >= DATEADD(hour, -36, SYSDATETIME())), " +
+                    "s AS (SELECT *, DATEDIFF(second, StartTime, EndTime) AS Sec FROM e), " +
+                    "g AS (SELECT *, SUM(CASE WHEN Status = 1 AND Sec >= @run THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS Grp FROM s), " +
+                    "k AS (SELECT Id, MachineId, Grp, StartTime, ReasonCode, Note, UpdatedBy FROM g WHERE Status IN (2, 3)), " +
+                    "p AS (SELECT k.Id, pr.ReasonCode, pr.Note, pr.UpdatedBy FROM k CROSS APPLY (SELECT TOP (1) k2.ReasonCode, k2.Note, k2.UpdatedBy FROM k k2 " +
+                    "  WHERE k2.MachineId = k.MachineId AND k2.Grp = k.Grp AND k2.ReasonCode IS NOT NULL AND (k2.StartTime < k.StartTime OR (k2.StartTime = k.StartTime AND k2.Id < k.Id)) " +
+                    "  ORDER BY k2.StartTime DESC, k2.Id DESC) pr WHERE k.ReasonCode IS NULL) " +
+                    "UPDATE se SET ReasonCode = p.ReasonCode, Note = ISNULL(se.Note, p.Note), UpdatedBy = LEFT(ISNULL(p.UpdatedBy, N'') + N' (tự nối)', 50) " +
+                    "OUTPUT inserted.StartTime FROM dbo.StatusEvent se JOIN p ON p.Id = se.Id WHERE se.ReasonCode IS NULL", "@run", run);
+                if (t.Rows.Count > 0)
+                {
+                    var times = t.Rows.Cast<DataRow>().Select(r => (DateTime)r[0]).ToList();
+                    AnalysisApi.RecalcOee(times.Min().AddDays(-1), times.Max());           // lý do có kế hoạch đổi A của ca
+                }
+            }
+            catch (Exception ex) { Program.Log("Lý do dừng: tự nối lý do lỗi – " + ex.Message); }
+        }
+
         /// <summary>Mốc 'from' của các truy vấn lần dừng: không xa hơn 93 ngày (truy vấn gộp lần dừng chạy hàm cửa sổ trên StatusEvent).</summary>
         static DateTime DtFrom(Ctx c, DateTime def) { var f = c.QDate("from", def); var min = DateTime.Today.AddDays(-93); return f < min ? min : f; }
 
         static object DowntimeGroups(Ctx c)
         {
-            int minM, run; DtCfg(out minM, out run);
+            int minM, run; DtCfg(out minM, out run); DtInherit(run);
             int min = c.QInt("minMinutes") ?? minM;
             var t = Sql.Query(DtGroupSql +
                 "SELECT TOP (3000) a.MachineId, m.Code AS Machine, a.StartTime, a.EndTime, CAST(a.StopSec / 60.0 AS decimal(9,1)) AS Minutes, " +
@@ -424,7 +455,7 @@ namespace MesWeb
         /// <summary>Số lần dừng chưa có lý do (cho số đỏ trên menu) + dừng ngắn không cần lý do + ngưỡng đang dùng.</summary>
         static object DowntimePending(Ctx c)
         {
-            int minM, run; DtCfg(out minM, out run);
+            int minM, run; DtCfg(out minM, out run); DtInherit(run);
             var t = Sql.Query(DtGroupSql +
                 "SELECT SUM(CASE WHEN StopSec >= @sec AND NoReason > 0 THEN 1 ELSE 0 END) AS Pending, " +
                 "CAST(ISNULL(SUM(CASE WHEN StopSec >= @sec AND NoReason > 0 THEN StopSec END), 0) / 60.0 AS decimal(9,1)) AS PendingMinutes, " +
