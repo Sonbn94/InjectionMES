@@ -1,31 +1,99 @@
-﻿CẬP NHẬT – 2026-11-26 14:33:20
-Gói: 2026-11-26k_mo_cua_toi_da_chu_ky
+﻿CẬP NHẬT – 2026-11-26 14:53:19
+Gói: 2026-11-26l_mau_cau_hinh_may
 Lý do / nội dung:
-   2026-11-26 (k) – Máy mở cửa lấy hàng: cửa mở tối đa 1 chu kỳ chuẩn vẫn tính Chạy
-   Lý do: anh Sơn 26/11: cho thời gian dừng mở cửa (máy mở cửa lấy hàng bằng tay, như A-11) tối đa bằng thời gian chu kỳ tiêu chuẩn.
-   Anh Sơn chốt: quá 1 chu kỳ chuẩn → CẢ LẦN mở cửa tính Dừng (từ lúc mở cửa); khuôn chưa khai báo chu kỳ chuẩn → 60 giây.
-   - Collector\InjectionCollector.exe (MachineRunner):
-     máy tự nhận biết là máy mở cửa lấy hàng (>= 5 lần "EMERGENCY rồi lại ra shot" trong 2 giờ):
-       cửa mở (EMERGENCY, không alarm thật) <= chu kỳ chuẩn khuôn đang lắp (60 s nếu chưa có) → giữ Chạy;
-       cửa mở lâu hơn → Dừng "MỞ CỬA" tính từ lúc mở cửa; không bao giờ tính Lỗi, không ghi Cảnh báo máy.
-     máy chưa nhận biết: còn ra shot trong cửa sổ chạy → Chạy; hết shot mà EMERGENCY → Lỗi (như gói 26j).
-   Số liệu kiểm tra (6 giờ qua, trước khi cài): A-11 chu kỳ chuẩn 55 s, mở cửa trung bình 15 s, 10 / 312 lần > 45 s (dài nhất 1 046 s);
-     A-02 chu kỳ chuẩn 28 s, mở cửa trung bình 10 s.
-   Đã thử: build x86 thành công; chưa thử với máy thật – sau khi cài xem A-11 trên Tổng quan.
-   Cách cài: CAP_NHAT.bat (Run as administrator).
+   2026-11-26 (l) – Mẫu cấu hình dùng chung cho máy đúc + cột Đường kính trục vít
+   Lý do: anh Sơn 26/11: 37 máy giữ 37 bản ConfigJson giống hệt nhau (105 tag), chỉ khác ScrewDiameter → làm mẫu dùng chung,
+   đường kính trục vít thành 1 cột dữ liệu để nhập.
+   - Database\37_MauCauHinhMay.sql:
+     bảng MachineTemplate (mẫu theo model máy), Machine thêm TemplateCode + ScrewDiameter, hàm fn_MachineConfig
+     (cấu hình thật = mẫu + cấu hình riêng của máy + đường kính trục vít).
+     Chuyển đổi 1 lần: tạo mẫu ROBOSHOT-S2000I từ cấu hình đang dùng (bỏ ScrewDiameter + 4 khóa rỗng không dùng),
+     máy giống mẫu → gán mẫu, chuyển đường kính sang cột, xóa ConfigJson. ConfigJson cũ sao lưu ở dbo.MachineConfigBackup.
+   - Collector\InjectionCollector.exe: đọc cấu hình qua fn_MachineConfig (DB chưa có hàm → đọc ConfigJson như cũ).
+   - Web: Danh mục có tab "Mẫu cấu hình máy" + nút "Bảng tag" (sửa 105 tag dạng bảng, tô đỏ trùng tên / trùng địa chỉ);
+     tab Máy có cột "Mẫu cấu hình", "Đường kính trục vít", "Cấu hình riêng" (để trống = theo mẫu). Máy chủ kiểm tra đường kính 10–200 mm,
+     máy FANUC bật thu thập phải có mẫu, trùng tag, mẫu không được ghi ScrewDiameter, giao thức mẫu khớp máy.
+   Đã thử trên MES_THU: 37/37 máy chuyển sang mẫu; cấu hình thật sau ghép GIỐNG cấu hình cũ ở cả 37 máy (so từng khóa / từng tag),
+     kể cả sau khi mở Bảng tag rồi Lưu trên web. Đường kính: A-01, A-02 = 32; B-01, B-02 = 28; B-03..B-05 = 26; còn lại 36.
+   Cách cài: CAP_NHAT.bat (Run as administrator). Kiểm tra: KiemTra.sql.
+1. Chạy 37_MauCauHinhMay.sql ...
+   Changed database context to 'MES'.
+   Đã tạo mẫu ROBOSHOT-S2000I, chuyển 37 máy sang dùng mẫu.
+   Máy giữ cấu hình riêng (không dùng mẫu):
+   Code                 Protocol             DoDai               
+   -------------------- -------------------- --------------------
+   37_MauCauHinhMay: xong
+2. Cập nhật Web (dịch vụ MesWeb)
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26l_mau_cau_hinh_may_20261126_145319\Web
+   + MesWeb.exe
+   + wwwroot\app.css
+   + wwwroot\app.js
+   Dịch vụ MesWeb: Running
 2. Cập nhật Collector (dịch vụ InjectionCollector)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26k_mo_cua_toi_da_chu_ky_20261126_143320\Collector
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26l_mau_cau_hinh_may_20261126_145319\Collector
    + InjectionCollector.exe
    Dịch vụ InjectionCollector: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261126.log:
-     2026-11-26 14:19:43 Điều kiện đúc: tự lưu A-04 #129 CHANGE (1 thông số đổi)
-     2026-11-26 14:20:58 === MesWeb đã dừng ===
-     2026-11-26 14:21:06 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
      2026-11-26 14:21:06 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
      2026-11-26 14:21:27 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-11-26 14:53:19 === MesWeb đã dừng ===
+     2026-11-26 14:53:27 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-26 14:53:27 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+   Changed database context to 'MES'.
+   Code Name Protocol DoDai
+   ---- ---- -------- -----
+   ROBOSHOT-S2000I FANUC ROBOSHOT S-2000i (CNC 31i-A) Focas 14462
+   
+   (1 rows affected)
+   Code Protocol TemplateCode ScrewDiameter CauHinhRieng CauHinhThat
+   ---- -------- ------------ ------------- ------------ -----------
+   A-01 Focas ROBOSHOT-S2000I 32.0 NULL 14454
+   A-02 Focas ROBOSHOT-S2000I 32.0 NULL 14454
+   A-03 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-04 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-05 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-06 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-07 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-08 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-09 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-10 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-11 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-12 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-13 None ROBOSHOT-S2000I 36.0 NULL 14454
+   A-14 None ROBOSHOT-S2000I 36.0 NULL 14454
+   A-15 None ROBOSHOT-S2000I 36.0 NULL 14454
+   A-16 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-17 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-18 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-21 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-22 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-23 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-24 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   A-25 Focas ROBOSHOT-S2000I 36.0 NULL 14454
+   B-01 Focas ROBOSHOT-S2000I 28.0 NULL 14454
+   B-02 Focas ROBOSHOT-S2000I 28.0 NULL 14454
+   B-03 Focas ROBOSHOT-S2000I 26.0 NULL 14454
+   B-04 Focas ROBOSHOT-S2000I 26.0 NULL 14454
+   B-05 Focas ROBOSHOT-S2000I 26.0 NULL 14454
+   B-06 None ROBOSHOT-S2000I 36.0 NULL 14454
+   B-07 None ROBOSHOT-S2000I 36.0 NULL 14454
+   B-08 None ROBOSHOT-S2000I 36.0 NULL 14454
+   B-09 None ROBOSHOT-S2000I 36.0 NULL 14454
+   B-10 None ROBOSHOT-S2000I 36.0 NULL 14454
+   B-11 None ROBOSHOT-S2000I 36.0 NULL 14454
+   B-12 None ROBOSHOT-S2000I 36.0 NULL 14454
+   B-13 None ROBOSHOT-S2000I 36.0 NULL 14454
+   B-14 None ROBOSHOT-S2000I 36.0 NULL 14454
+   
+   (37 rows affected)
+   SoMayDaSaoLuu
+   -------------
+   37
+   
+   (1 rows affected)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26k_mo_cua_toi_da_chu_ky_20261126_143320\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26l_mau_cau_hinh_may_20261126_145319\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
