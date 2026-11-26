@@ -659,19 +659,142 @@ namespace MesWeb
         }
 
         /// <summary>
-        /// Drive iNET (mail.kbtech.biz – iNET OneMail): chỉ có API nội bộ của trang web (/drive/api/v1/user-fm-*).
-        /// CHƯA HOÀN THIỆN: cần anh Sơn đăng nhập Drive 1 lần trong trình duyệt của Claude để ghi lại đúng luồng đăng nhập + tải lên
-        /// (PHUONG_AN_SAO_LUU_CLOUD.md mục 6 bước 2). Đến lúc đó báo lỗi rõ ràng thay vì đoán.
+        /// Drive iNET (mail.kbtech.biz – iNET OneMail). Không có API công khai: dùng đúng các lệnh trang web Drive gọi
+        /// (ghi lại 26/11/2026 khi anh Sơn đăng nhập trong trình duyệt của Claude):
+        ///  - Đăng nhập: POST {url}/api/user/login {account, password, fingerPrintId} → cookie "onemail-session" (mọi lệnh Drive dùng cookie này).
+        ///    Thành công: values.account; tài khoản bật xác thực 2 lớp / thiết bị lạ: values.message / values.mfaType → báo lỗi.
+        ///  - Liệt kê: POST {url}/drive/api/v1/user-fm-list {data:{page_size, start_after_path, start_number_mongo, share_id, path:"home/<thư mục>/", tag_id}}.
+        ///  - Tải lên (≤ 200 MB): user-fm-fast-upload-file {data:{fileName:"home/<thư mục>/<tên>", nameAction:"", size, share_id:""}} → values.url (S3 ký sẵn)
+        ///    → PUT nội dung (application/octet-stream) → user-fm-fast-upload-file nameAction:"upload_custom" (xác nhận). Thư mục cha tự tạo.
+        ///  - Xóa: user-fm-move-trash-file {data:[{path, meta_uuid, name, size, lastModified}]} → values[0].path "trash/…"
+        ///    → user-fm-list-trash {data:{path:"trash/<thư mục>/"}} → user-fm-delete-file (xóa hẳn đúng file đó, không xóa cả thư mục).
+        /// API nội bộ có thể đổi khi iNET nâng cấp – lỗi sẽ hiện ở Lịch sử + thông báo "Sự cố hệ thống MES".
         /// </summary>
         class InetDriveTarget : ICloudTarget
         {
-            readonly string _url;
-            public InetDriveTarget(string url, string user, string pass) { _url = url; }
-            public string Name { get { return "Drive iNET " + _url; } }
-            static Exception NotReady() { return new BackupException("Drive iNET chưa hoàn thiện: cần đăng nhập Drive 1 lần cùng Claude để ghi lại cách đăng nhập / tải file. Tạm dùng Thư mục mạng hoặc Email."); }
-            public void Upload(string local, string dir, string name) { throw NotReady(); }
-            public List<CloudFile> List(string dir) { throw NotReady(); }
-            public void Delete(string dir, string name) { throw NotReady(); }
+            readonly string _url, _user, _pass;
+            System.Net.CookieContainer _jar;
+            public InetDriveTarget(string url, string user, string pass) { _url = (url ?? "").Trim().TrimEnd('/'); _user = (user ?? "").Trim(); _pass = pass ?? ""; }
+            public string Name { get { return "Drive iNET " + _url.Replace("https://", ""); } }
+
+            static string FingerPrint()   // cố định theo máy server (Drive nhớ thiết bị đã đăng nhập)
+            {
+                using (var sha = SHA256.Create())
+                    return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes("InjectionMES|" + Environment.MachineName))).Replace("-", "").Substring(0, 32).ToLowerInvariant();
+            }
+
+            Dictionary<string, object> Send(string url, string json, bool login = false)
+            {
+                System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+                var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
+                req.Method = "POST"; req.ContentType = "application/json"; req.Accept = "application/json"; req.CookieContainer = _jar;
+                req.UserAgent = "InjectionMES-SaoLuu"; req.Timeout = 60000; req.ReadWriteTimeout = 60000;
+                var body = Encoding.UTF8.GetBytes(json); req.ContentLength = body.Length;
+                using (var st = req.GetRequestStream()) st.Write(body, 0, body.Length);
+                string text; int code;
+                try { using (var res = (System.Net.HttpWebResponse)req.GetResponse()) using (var rd = new StreamReader(res.GetResponseStream(), Encoding.UTF8)) { text = rd.ReadToEnd(); code = (int)res.StatusCode; } }
+                catch (System.Net.WebException ex)
+                {
+                    var res = ex.Response as System.Net.HttpWebResponse; if (res == null) throw new BackupException("Không kết nối được " + _url + ": " + ex.Message);
+                    using (res) using (var rd = new StreamReader(res.GetResponseStream(), Encoding.UTF8)) { text = rd.ReadToEnd(); code = (int)res.StatusCode; }
+                    if (code == 401 && !login) throw new UnauthorizedAccessException();
+                }
+                var j = MiniJson.Parse(text) as Dictionary<string, object>;
+                if (j == null) throw new BackupException("Drive trả lời không hợp lệ (HTTP " + code + ").");
+                return j;
+            }
+            static string Msg(Dictionary<string, object> j)
+            {
+                var v = MiniJson.Obj(j, "values"); string m = v != null ? MiniJson.Str(v, "message", "") : "";
+                if (m == "") m = MiniJson.Str(j, "message", ""); if (m == "") m = MiniJson.Str(j, "status", "");
+                return m;
+            }
+
+            void Login()
+            {
+                if (_url == "" || _user == "" || _pass == "") throw new BackupException("Thiếu địa chỉ / tài khoản / mật khẩu Drive iNET.");
+                _jar = new System.Net.CookieContainer();
+                var j = Send(_url + "/api/user/login", Json.Write(Json.Obj("account", _user, "password", _pass, "fingerPrintId", FingerPrint())), true);
+                var v = MiniJson.Obj(j, "values");
+                if (v != null && MiniJson.Str(v, "account", "") != "" && _jar.GetCookies(new Uri(_url))["onemail-session"] != null) return;
+                string mfa = v != null ? MiniJson.Str(v, "mfaType", "") : "";
+                string m = Msg(j);
+                throw new BackupException("Đăng nhập Drive iNET không được" + (mfa != "" ? " – tài khoản bật xác thực 2 lớp (" + mfa + "), cần tài khoản không bật 2 lớp" : "") +
+                                          (m != "" && m != "success" ? " (" + m + ")" : "") + ". Kiểm tra tài khoản / mật khẩu; thử đăng nhập trên web xem có bị hỏi mã xác nhận không.");
+            }
+
+            Dictionary<string, object> Api(string name, object data)
+            {
+                if (_jar == null) Login();
+                string json = Json.Write(Json.Obj("data", data));
+                Dictionary<string, object> j;
+                try { j = Send(_url + "/drive/api/v1/" + name, json); }
+                catch (UnauthorizedAccessException) { Login(); j = Send(_url + "/drive/api/v1/" + name, json); }
+                if (MiniJson.Str(j, "status", "") != "success") throw new BackupException("Drive iNET " + name + ": " + Cut(Json.Write(j), 300));
+                return j;
+            }
+
+            static string Home(string dir) { dir = (dir ?? "").Trim('/'); return "home/" + (dir == "" ? "" : dir + "/"); }
+
+            List<Dictionary<string, object>> Items(string dir)
+            {
+                var all = new List<Dictionary<string, object>>(); string after = "";
+                for (int page = 0; page < 200; page++)   // Drive chỉ nhận page_size ≤ 50
+                {
+                    var j = Api("user-fm-list", Json.Obj("page_size", 50, "start_after_path", after, "start_number_mongo", 1, "share_id", "", "path", Home(dir), "tag_id", ""));
+                    var v = MiniJson.Obj(j, "values"); var d = v == null ? null : MiniJson.Arr(v, "data");
+                    if (d != null) all.AddRange(d.OfType<Dictionary<string, object>>());
+                    after = v == null ? "" : MiniJson.Str(v, "nextObject", ""); if (after == "") break;
+                }
+                return all;
+            }
+
+            public void Upload(string local, string dir, string name)
+            {
+                long size = new FileInfo(local).Length;
+                if (size > 200L * 1048576) throw new BackupException("File lớn hơn 200 MB – Drive iNET phải chia khúc (chưa hỗ trợ).");
+                string key = Home(dir) + name;
+                var a = Api("user-fm-fast-upload-file", Json.Obj("fileName", key, "nameAction", "", "size", size, "share_id", ""));
+                var v = MiniJson.Obj(a, "values"); string put = v == null ? "" : MiniJson.Str(v, "url", "");
+                if (put == "") throw new BackupException("Drive iNET không cấp địa chỉ tải lên (" + Msg(a) + ").");
+                var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(put);
+                req.Method = "PUT"; req.ContentType = "application/octet-stream"; req.ContentLength = size; req.Timeout = 1800000; req.ReadWriteTimeout = 1800000; req.AllowWriteStreamBuffering = false;
+                using (var st = req.GetRequestStream()) using (var fs = File.OpenRead(local)) fs.CopyTo(st, 1 << 20);
+                try { using (var res = (System.Net.HttpWebResponse)req.GetResponse()) { if ((int)res.StatusCode >= 300) throw new BackupException("Tải lên kho Drive lỗi HTTP " + (int)res.StatusCode + "."); } }
+                catch (System.Net.WebException ex) { throw new BackupException("Tải lên kho Drive lỗi: " + ex.Message); }
+                Api("user-fm-fast-upload-file", Json.Obj("fileName", key, "nameAction", "upload_custom", "size", size, "share_id", ""));
+                var it = Items(dir).FirstOrDefault(x => MiniJson.Str(x, "name", "") == name);
+                if (it == null) throw new BackupException("Không thấy file " + name + " trên Drive sau khi tải lên.");
+                if ((long)MiniJson.Num(it, "size", -1) != size) throw new BackupException("Kích thước file trên Drive (" + MiniJson.Num(it, "size", -1) + ") khác file gốc (" + size + ").");
+            }
+
+            public List<CloudFile> List(string dir)
+            {
+                return Items(dir).Where(x => !(x.ContainsKey("isDirectory") && x["isDirectory"] is bool && (bool)x["isDirectory"])).Select(x =>
+                {
+                    DateTime t; DateTime.TryParse(MiniJson.Str(x, "lastModified", ""), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out t);
+                    return new CloudFile { Dir = dir, Name = MiniJson.Str(x, "name", ""), Size = (long)MiniJson.Num(x, "size", 0), Time = t == DateTime.MinValue ? t : t.ToLocalTime() };
+                }).ToList();
+            }
+
+            static Dictionary<string, object> Ref(Dictionary<string, object> x)
+            {
+                return Json.Obj("path", MiniJson.Str(x, "path", ""), "meta_uuid", MiniJson.Str(x, "meta_uuid", ""), "name", MiniJson.Str(x, "name", ""),
+                                "size", (long)MiniJson.Num(x, "size", 0), "lastModified", MiniJson.Str(x, "lastModified", ""));
+            }
+
+            public void Delete(string dir, string name)
+            {
+                var it = Items(dir).FirstOrDefault(x => MiniJson.Str(x, "name", "") == name); if (it == null) return;
+                var mt = Api("user-fm-move-trash-file", new List<object> { Ref(it) });
+                var vs = MiniJson.Arr(mt, "values"); var first = vs == null ? null : vs.OfType<Dictionary<string, object>>().FirstOrDefault();
+                string tp = first == null ? "" : MiniJson.Str(first, "path", ""); if (tp == "") return;   // đã vào thùng rác, không xóa hẳn được thì thôi
+                string parent = tp.Substring(0, tp.LastIndexOf('/') + 1);
+                var tr = Api("user-fm-list-trash", Json.Obj("page_size", 50, "start_after_path", "", "path", parent));
+                var tv = MiniJson.Obj(tr, "values"); var td = tv == null ? null : MiniJson.Arr(tv, "data");
+                var t = td == null ? null : td.OfType<Dictionary<string, object>>().FirstOrDefault(x => MiniJson.Str(x, "path", "") == tp);
+                if (t != null) Api("user-fm-delete-file", new List<object> { Ref(t) });
+            }
         }
     }
 }

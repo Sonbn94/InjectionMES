@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (s) – Sao lưu lên Drive iNET (mail.kbtech.biz) (gói `2026-11-26s_drive_inet`)
+**Lý do**: anh Sơn 26/11: thử đăng nhập Drive iNET để hoàn thiện loại nơi lưu Drive iNET của trang Sao lưu dữ liệu.
+**Cách làm**: anh đăng nhập mail.kbtech.biz trong trình duyệt của Claude (Claude không gõ mật khẩu); Claude ghi lại các lệnh trang Drive gọi (chỉ trong thư mục thử `MES_ThuNghiem`, đã xóa hẳn sau khi thử, không đụng file khác).
+**Nội dung**: `InetDriveTarget` (`src\MesWeb\Backup.cs`): đăng nhập `/api/user/login` (account, password, fingerPrintId cố định theo máy) → cookie `onemail-session`, hết phiên (401) tự đăng nhập lại; tài khoản bật 2 lớp → báo rõ. Liệt kê `user-fm-list` (page_size 50, lật trang). Tải lên ≤ 200 MB: `user-fm-fast-upload-file` → PUT S3 → xác nhận `upload_custom`, rồi so kích thước. Xóa bản cũ: chuyển thùng rác → xóa hẳn đúng file. Web: bỏ dòng "chưa hoàn thiện".
+**Đã kiểm tra** (MesWeb thử :8091 + tài khoản Drive thật anh nhập trên trang): Thử kết nối OK; Sao lưu ngay → `MES_ThuNghiem/2026/MES_20261126_2318.7z` 4,9 MB, liệt kê đúng; 35 bản giả 01/09–05/10 + sao lưu lần nữa → xóa đúng 5 bản (02–06/09), còn 32 (30 ngày + đầu tháng 9 / 11), thùng rác Drive trống (xóa hẳn). Lỗi page_size 500 (Drive chỉ nhận ≤ 50) phát hiện khi thử – đã sửa. Đã xóa tài khoản / mật khẩu khỏi MES_THU.
+**Quay lại**: Web cũ từ `Backup\`.
+
 ## 2026-11-26 (r) – Trang "Sao lưu dữ liệu" trên web (gói `2026-11-26r_trang_sao_luu`)
 **Lý do**: anh Sơn 26/11: làm tính năng sao lưu DB trên giao diện web – chọn loại cloud, tài khoản / mật khẩu cloud, mật khẩu mã hóa và các tùy chọn khác (`PHUONG_AN_SAO_LUU_CLOUD.md`).
 **Nội dung**:

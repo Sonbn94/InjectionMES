@@ -1,0 +1,8 @@
+﻿2026-11-26 (s) – Sao lưu lên Drive iNET (mail.kbtech.biz)
+Lý do: anh Sơn 26/11 đăng nhập Drive iNET cùng Claude để hoàn thiện loại nơi lưu "Drive iNET" của trang Sao lưu dữ liệu.
+- Web\MesWeb.exe + wwwroot\app.js: Drive iNET đăng nhập bằng email / mật khẩu (tài khoản không bật xác thực 2 lớp),
+  tải bản .7z đã mã hóa lên <thư mục>/<năm>/, kiểm kích thước, xóa hẳn bản cũ theo số ngày / bản đầu tháng.
+Đã thử bằng tài khoản thật trên bản thử: thử kết nối, sao lưu 4,9 MB lên Drive, xóa đúng 5 bản cũ; đã dọn sạch thư mục thử.
+Sau khi cài: Hệ thống → Sao lưu dữ liệu → Loại "Drive iNET", địa chỉ https://mail.kbtech.biz, tài khoản, mật khẩu, thư mục (vd. MES_Backup)
+  → Lưu → Thử kết nối → Sao lưu ngay → bật Tự sao lưu theo lịch.
+Cách cài: CAP_NHAT.bat (Run as administrator).

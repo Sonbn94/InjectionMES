@@ -1,6 +1,7 @@
 # PHƯƠNG ÁN SAO LƯU DỮ LIỆU – trang "Sao lưu dữ liệu" trên web (26/11/2026)
 
-> **Tiến độ 26/11/2026 – gói `2026-11-26r_trang_sao_luu`**: đã làm trang 3 tab, lịch, BACKUP + VERIFYONLY, 7z AES-256, chép thư mục thứ 2 (+ ảnh), nơi lưu ngoài **Thư mục mạng / NAS** và **Email (SMTP)**, giữ bản theo ngày / đầu tháng, lịch sử, tải về, khôi phục thử, mật khẩu DPAPI, thông báo lỗi. **Còn: Drive iNET** (bước 2 mục 6 – cần anh đăng nhập Drive 1 lần cùng Claude), WebDAV / S3 / Google Drive / OneDrive.
+> **Tiến độ 26/11/2026 – gói `2026-11-26r_trang_sao_luu`**: đã làm trang 3 tab, lịch, BACKUP + VERIFYONLY, 7z AES-256, chép thư mục thứ 2 (+ ảnh), nơi lưu ngoài **Thư mục mạng / NAS** và **Email (SMTP)**, giữ bản theo ngày / đầu tháng, lịch sử, tải về, khôi phục thử, mật khẩu DPAPI, thông báo lỗi. **Drive iNET: xong ở gói `2026-11-26s_drive_inet`** (anh Sơn đăng nhập Drive trong trình duyệt của Claude 26/11; luồng API ghi ở chú thích lớp `InetDriveTarget` trong `src\MesWeb\Backup.cs`). Còn: WebDAV / S3 / Google Drive / OneDrive.
+> **Luồng Drive iNET (26/11/2026)**: đăng nhập `POST /api/user/login {account, password, fingerPrintId}` → cookie `onemail-session`; liệt kê `user-fm-list` (page_size ≤ 50, path `home/<thư mục>/`); tải lên (≤ 200 MB) `user-fm-fast-upload-file` → PUT địa chỉ S3 ký sẵn → `user-fm-fast-upload-file` nameAction `upload_custom` (thư mục cha tự tạo); xóa `user-fm-move-trash-file` → `user-fm-list-trash` (path thư mục cha trong trash) → `user-fm-delete-file` đúng file đó.
 
 > Anh Sơn chốt 26/11/2026:
 > - Bản đầu: đẩy bản sao lưu DB vào **Drive iNET** của mail công ty `mail.kbtech.biz`.

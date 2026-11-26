@@ -4052,7 +4052,7 @@ function pageBackup(page) {
       clear(dyn); var t = type.value;
       if (t === 'folder') { url.placeholder = '\\\\NAS\\MES_Backup hoặc E:\\MES_Cloud'; drow('Đường dẫn', url); drow('Tài khoản NAS', user, 'Chỉ khi ổ mạng cần đăng nhập (vd. NAS\\backup).'); drow('Mật khẩu NAS', pass); }
       else if (t === 'email') { drow('Máy chủ SMTP', h('span', null, [smtpHost, ' cổng ', smtpPort, ' ', smtpSsl[0]])); drow('Tài khoản gửi', user, 'Email đăng nhập SMTP (cũng là người gửi).'); drow('Mật khẩu', pass); drow('Gửi tới', mailTo); drow('Giới hạn file (MB)', maxMB, 'Bản .7z lớn hơn sẽ báo lỗi (hộp thư thường giới hạn 20–25 MB).'); }
-      else { url.placeholder = 'https://mail.kbtech.biz'; drow('Địa chỉ', url); drow('Tài khoản', user, 'Hộp thư riêng cho sao lưu, không bật xác thực 2 lớp.'); drow('Mật khẩu', pass); dyn.appendChild(h('div', { class: 'info', style: 'grid-column:1/-1', text: 'Drive iNET chưa hoàn thiện: cần đăng nhập Drive 1 lần cùng Claude để ghi lại cách đăng nhập / tải file.' })); }
+      else { url.placeholder = 'https://mail.kbtech.biz'; drow('Địa chỉ', url); drow('Tài khoản', user, 'Email đăng nhập (vd. mes-backup@kbtech.biz) – hộp thư riêng cho sao lưu, không bật xác thực 2 lớp.'); drow('Mật khẩu', pass); }
       if (t !== 'email') drow('Thư mục trên nơi lưu', folder, 'Bản sao lưu nằm ở <thư mục>/<năm>/MES_yyyyMMdd_HHmm.7z');
       if (c.hasPass) drow('', clearP[0]);
     }
