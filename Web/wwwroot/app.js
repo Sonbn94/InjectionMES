@@ -194,14 +194,83 @@ var TI = {"layout-dashboard":"<path d=\"M5 4h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4
   "edit":"<path d=\"M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1\"/><path d=\"M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z\"/><path d=\"M16 5l3 3\"/>",
   "crop":"<path d=\"M8 5v10a1 1 0 0 0 1 1h10\"/><path d=\"M5 8h10a1 1 0 0 1 1 1v10\"/>",
   "note":"<path d=\"M13 20l7 -7\"/><path d=\"M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7\"/>",
-  "hand-click":"<path d=\"M8 13v-8.5a1.5 1.5 0 0 1 3 0v7.5\"/><path d=\"M11 11.5v-2a1.5 1.5 0 0 1 3 0v2.5\"/><path d=\"M14 10.5a1.5 1.5 0 0 1 3 0v1.5\"/><path d=\"M17 11.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7l-.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47\"/><path d=\"M5 3l-1 -1\"/><path d=\"M4 7h-1\"/><path d=\"M14 3l1 -1\"/><path d=\"M15 6h1\"/>"};
+  "hand-click":"<path d=\"M8 13v-8.5a1.5 1.5 0 0 1 3 0v7.5\"/><path d=\"M11 11.5v-2a1.5 1.5 0 0 1 3 0v2.5\"/><path d=\"M14 10.5a1.5 1.5 0 0 1 3 0v1.5\"/><path d=\"M17 11.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7l-.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47\"/><path d=\"M5 3l-1 -1\"/><path d=\"M4 7h-1\"/><path d=\"M14 3l1 -1\"/><path d=\"M15 6h1\"/>",
+  "icons":"<path d=\"M6.5 6.5m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0\"/><path d=\"M2.5 21h8l-4 -7z\"/><path d=\"M14 3l7 7\"/><path d=\"M14 10l7 -7\"/><path d=\"M14 14h7v7h-7z\"/>",
+  "plug-off":"<path d=\"M16.123 16.092l-.177 .177a5.81 5.81 0 1 1 -8.215 -8.215l.159 -.159\"/><path d=\"M4 20l3.5 -3.5\"/><path d=\"M15 4l-3.5 3.5\"/><path d=\"M20 9l-3.5 3.5\"/><path d=\"M3 3l18 18\"/>",
+  "alert-circle":"<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0\"/><path d=\"M12 8v4\"/><path d=\"M12 16h.01\"/>"};
 // </TABLER-ICONS>
-/** Icon Tabler theo tên (vd. 'camera') → <svg class="ti">; tên chưa có trong TI → null. */
+/** Icon Tabler theo tên (vd. 'camera') → <svg class="ti">. Tên chưa có trong TI (icon chọn ở Danh mục) → khung trống,
+    tải tabler-icons.json (~1100 icon) một lần rồi tự vẽ. Tên rỗng → null. */
 function tiIcon(name, cls) {
-  if (!TI[name]) return null;
+  if (!name) return null;
   var w = document.createElement('span');
-  w.innerHTML = '<svg class="ti ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + TI[name] + '</svg>';
-  return w.firstChild;
+  w.innerHTML = '<svg class="ti ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (TI[name] || '') + '</svg>';
+  var svg = w.firstChild;
+  if (!TI[name]) { svg.setAttribute('data-ti', name); tiAll().then(tiFill); }
+  return svg;
+}
+var TI_ALL = null;
+/** Bộ icon để chọn (tabler-icons.json: {icons, tags}) – tải 1 lần. */
+function tiAll() {
+  if (!TI_ALL) TI_ALL = fetch('tabler-icons.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) { Object.keys(d.icons).forEach(function (k) { if (!TI[k]) TI[k] = d.icons[k]; }); return d; }, function (e) { TI_ALL = null; throw e; });
+  return TI_ALL;
+}
+function tiFill() {
+  document.querySelectorAll('svg[data-ti]').forEach(function (e) {
+    var n = e.getAttribute('data-ti'); e.removeAttribute('data-ti');
+    e.innerHTML = TI[n] || TI['circle-dot'];
+  });
+}
+/** Từ tiếng Việt → từ khóa tiếng Anh để tìm icon. */
+var TI_VI = { 'máy': 'machine engine settings', 'khuôn': 'tool box mold', 'người': 'user', 'nhân': 'user', 'lỗi': 'alert error bug x', 'hỏng': 'alert tool',
+  'sửa': 'tool hammer', 'điện': 'bolt plug electric', 'nước': 'droplet water', 'nhiệt': 'temperature flame', 'nóng': 'flame temperature',
+  'lạnh': 'snowflake temperature', 'liệu': 'package box', 'vật tư': 'package box', 'kế hoạch': 'calendar', 'lịch': 'calendar', 'giờ': 'clock',
+  'thời gian': 'clock hourglass', 'chờ': 'hourglass clock', 'an toàn': 'shield', 'chất lượng': 'rosette shield check', 'kiểm': 'check search',
+  'xe': 'truck car', 'kho': 'building warehouse', 'sạch': 'spray clean', 'bụi': 'wind', 'dầu': 'oil droplet', 'khí': 'wind', 'áp': 'gauge',
+  'đo': 'ruler gauge', 'cân': 'scale', 'ảnh': 'photo camera', 'ghi chú': 'note', 'họp': 'users', 'ăn': 'tools-kitchen', 'nghỉ': 'coffee',
+  'bảo trì': 'tool settings', 'vệ sinh': 'spray', 'màu': 'palette', 'hàng': 'package box', 'đóng gói': 'package box', 'cắt': 'scissors',
+  'sấy': 'flame wind', 'trầy': 'scratch', 'bavia': 'scissors', 'vênh': 'wave', 'bọt': 'bubble', 'cháy': 'flame', 'mất': 'plug-off wifi-off' };
+/** Bảng chọn icon (Danh mục). Promise<tên icon | ''> ('' = bỏ icon); Hủy → reject(null). */
+function iconPick(cur) {
+  return new Promise(function (ok, no) {
+    var q = h('input', { type: 'search', placeholder: 'Tìm: máy, khuôn, tool, alert…', style: 'width:100%' }), list = h('div', { class: 'tipick' }),
+      info = h('div', { class: 'hint', text: 'Đang tải bộ icon…' });
+    function close() { ov.remove(); document.removeEventListener('keydown', key); }
+    function key(e) { if (e.key === 'Escape') { close(); no(null); } }
+    var ov = h('div', { class: 'overlay' }, h('div', { class: 'dialog wide tipickd' }, [h('h3', { text: 'Chọn icon' }),
+      h('div', { class: 'body' }, [q, info, list]),
+      h('div', { class: 'foot' }, [btn('Không dùng icon', function () { close(); ok(''); }), btn('Hủy', function () { close(); no(null); })])]));
+    document.addEventListener('keydown', key); document.body.appendChild(ov); q.focus();
+    tiAll().then(function (d) {
+      var names = Object.keys(d.icons);
+      function show() {
+        var words = q.value.trim().toLowerCase(), extra = '';
+        Object.keys(TI_VI).forEach(function (k) { if (words.indexOf(k) >= 0) extra += ' ' + TI_VI[k]; });
+        var terms = (words + extra).split(/\s+/).filter(Boolean), out = [];
+        names.forEach(function (n) {
+          if (!terms.length) { out.push(n); return; }
+          var hay = n + ' ' + (d.tags[n] || '');
+          if (terms.some(function (t) { return hay.indexOf(t) >= 0; })) out.push(n);
+        });
+        if (cur && out.indexOf(cur) > 0) { out.splice(out.indexOf(cur), 1); out.unshift(cur); }
+        clear(list);
+        out.slice(0, 400).forEach(function (n) {
+          list.appendChild(h('button', { type: 'button', class: n === cur ? 'on' : '', title: n, onclick: function () { close(); ok(n); } }, [tiIcon(n), h('small', { text: n })]));
+        });
+        info.textContent = out.length ? (out.length > 400 ? 'Hiện 400 / ' + out.length + ' icon – gõ thêm để lọc.' : out.length + ' icon') : 'Không thấy icon – thử từ tiếng Anh (vd. tool, alert, box).';
+      }
+      q.addEventListener('input', show); show();
+    }, function (e) { info.textContent = 'Không tải được bộ icon: ' + e.message; });
+  });
+}
+/** Ô chọn icon trong biểu mẫu: nút hiện icon + tên; .value = tên icon. */
+function iconInput(value) {
+  var b = h('button', { type: 'button', class: 'btn iconin' });
+  function draw() { setBtn(b, b.value || 'Chọn icon', b.value || 'icons'); }
+  b.value = value || ''; draw();
+  b.addEventListener('click', function () { iconPick(b.value).then(function (n) { b.value = n; draw(); b.dispatchEvent(new Event('change')); }, function () { }); });
+  return b;
 }
 /** Ký tự / emoji cũ đứng đầu chữ của nút → icon Tabler tương ứng. */
 var GLYPH_TI = { '📷': 'camera', '💡': 'bulb', '⚙': 'settings', '✎': 'pencil', '☰': 'history', '⇄': 'replace', '▤': 'numbers', '⏸': 'player-pause',
@@ -339,6 +408,7 @@ function dialog(title, fields, onOk, opts) {
   fields.forEach(function (f) {
     var inp;
     if (f.type === 'select') inp = sel(f.options, f.value);
+    else if (f.type === 'icon') inp = iconInput(f.value);
     else if (f.type === 'bool') inp = h('input', { type: 'checkbox', checked: !!f.value });
     else if (f.type === 'json') inp = h('textarea', { spellcheck: 'false', value: f.value || '' });
     else if (NUMK[f.type]) inp = numInput(f.type, { value: f.value, disabled: f.readonly, placeholder: f.placeholder });
@@ -1831,6 +1901,7 @@ function pageDowntime(page, params) {
 var DT_ICON = { MAYHONG: 'alert-octagon', BAOTRI: 'tools', KHUON: 'tool', KHUONKH: 'calendar-event', VATLIEU: 'package', NHANSU: 'user-off',
   CHATLUONG: 'shield-check', KHONGKH: 'calendar-off', KHAC: 'dots' };
 function reasonIcon(r) {
+  if (r.icon) return r.icon;                                         // icon chọn ở Danh mục → Lý do dừng (SQL 36)
   if (DT_ICON[r.id]) return DT_ICON[r.id];
   var n = (r.name || '').toLowerCase();
   return /hỏng|sửa máy|lỗi máy/.test(n) ? 'alert-octagon' : /bảo trì|bảo dưỡng/.test(n) ? 'tools' : /khuôn/.test(n) ? 'tool' : /liệu/.test(n) ? 'package' :
@@ -1860,7 +1931,10 @@ function reasonPad(onPick, value, suggest) {
 /** Ô ghi chú + nút ghi chú gần đây (bấm là điền). */
 function dtNoteBox() {
   var inp = h('input', { type: 'text', placeholder: 'Ghi chú (không bắt buộc)', maxlength: 300, enterkeyhint: 'done' }), recent = h('div', { class: 'rnotes' });
-  lsJson('mes.dtNotes', []).slice(0, 6).forEach(function (t) { recent.appendChild(h('button', { type: 'button', text: t, onclick: function () { inp.value = t; } })); });
+  var preset = (state.lookups.dtNotes || []).map(function (x) { return x.name; });        // Danh mục → Ghi chú nhanh (dừng máy)
+  preset.forEach(function (t) { recent.appendChild(h('button', { type: 'button', class: 'preset', text: t, onclick: function () { inp.value = t; } })); });
+  lsJson('mes.dtNotes', []).filter(function (t) { return preset.indexOf(t) < 0; }).slice(0, 6)
+    .forEach(function (t) { recent.appendChild(h('button', { type: 'button', text: t, onclick: function () { inp.value = t; } })); });
   var box = { el: h('div', { class: 'rnote' }, [inp, recent]), input: inp };
   Object.defineProperty(box, 'value', { get: function () { return inp.value.trim(); }, set: function (v) { inp.value = v; } });
   return box;
@@ -2080,6 +2154,8 @@ function pageMolds(page, params) {
 }
 
 // ============================================================ Shot khuôn: số đếm bộ đếm khuôn + ảnh (18/11/2026)
+/** Lý do lệch số đếm: Danh mục → Lý do lệch số đếm (SQL 36); chưa cài thì dùng danh sách mặc định dưới. */
+function shotReasons() { var l = state.lookups && state.lookups.shotReasons; return l && l.length ? l.map(function (x) { return x.name; }) : SHOT_REASONS; }
 var SHOT_REASONS = ['Giai đoạn đầu MP – tháo bộ đếm', 'Bộ đếm hỏng / kẹt', 'Lần đọc trước ghi nhầm', 'Máy chưa kết nối / mất dữ liệu shot', 'Khác'];
 function cnum(s) { return Number(String(s).replace(/[^\d]/g, '')); }
 
@@ -2597,7 +2673,7 @@ function askReasons(list) {
   return list.reduce(function (p, x) {
     return p.then(function () {
       return new Promise(function (ok, no) {
-        dialog('Số đếm khuôn bị lệch', [{ name: 'r', label: 'Lý do', type: 'select', options: SHOT_REASONS.map(function (s) { return { id: s, name: s }; }), value: SHOT_REASONS[0] },
+        dialog('Số đếm khuôn bị lệch', [{ name: 'r', label: 'Lý do', type: 'select', options: shotReasons().map(function (s) { return { id: s, name: s }; }), value: shotReasons()[0] },
           { name: 'n', label: 'Ghi chú thêm', value: '' }], function (v) { x.box.reason = v.r + (v.n ? ': ' + v.n : ''); ok(); },
           { note: x.text + ' Vẫn ghi được – trưởng ca xác nhận sau ở trang Shot khuôn.', okText: 'Ghi tiếp', onCancel: function () { no(null); } });
       });
@@ -2798,7 +2874,7 @@ function pageMoldShot(page, params) {
     function titleText() { return 'Shot khuôn – ' + moldLabel(m) + (m.AssetCode ? ' · QR ' + m.AssetCode : ' · chưa có mã QR'); }
     var title = h('h3', { text: titleText() });
     function confirmReading(r) {
-      dialog('Trưởng ca xác nhận số đếm', [{ name: 'reason', label: 'Lý do', type: 'select', options: SHOT_REASONS.map(function (s) { return { id: s, name: s }; }), value: r.Reason && SHOT_REASONS.indexOf(r.Reason.split(':')[0]) >= 0 ? r.Reason.split(':')[0] : SHOT_REASONS[0] },
+      dialog('Trưởng ca xác nhận số đếm', [{ name: 'reason', label: 'Lý do', type: 'select', options: shotReasons().map(function (s) { return { id: s, name: s }; }), value: r.Reason && shotReasons().indexOf(r.Reason.split(':')[0]) >= 0 ? r.Reason.split(':')[0] : shotReasons()[0] },
         { name: 'note', label: 'Ghi chú xác nhận', value: '' }],
         function (v) { return api('POST', '/api/moldshot/confirm/' + r.Id, { reason: r.Reason ? null : v.reason, note: v.note }).then(function () { toast('Đã xác nhận.'); reload(); load(); }); },
         { note: (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + ': số đọc ' + (r.CounterValue === null ? '–' : num(r.CounterValue)) + (r.ExpectedValue !== null ? ', dự kiến ' + num(r.ExpectedValue) : '') + (r.Reason ? ' · lý do: ' + r.Reason : ''), okText: 'Xác nhận' });
@@ -2824,6 +2900,8 @@ function pageMoldShot(page, params) {
    bấm tên lỗi = +1, ô số gõ thẳng, −1 / +10; ảnh lỗi (có dấu ngày giờ). Lỗi (cả phế khởi động) trừ vào Q của OEE. Danh mục lỗi: Danh mục → Loại lỗi đúc. */
 var REJ_DEF = ['Bavia', 'Thiếu liệu', 'Co ngót / lõm', 'Cong vênh', 'Bọt khí / rỗ', 'Vệt dòng chảy / đường hàn', 'Cháy / đen', 'Vệt bạc (ẩm)', 'Trầy xước / va đập', 'Tạp chất / đốm đen', 'Sai màu', 'Sai kích thước', 'Khác'];
 var REJ_KIND = ['Lỗi sản phẩm', 'Phế khởi động / chỉnh máy'];
+/** Icon loại lỗi (Danh mục → Loại lỗi đúc, SQL 36); chưa chọn → không có icon. */
+function defectIcon(name) { var d = (state.lookups.defects || []).filter(function (x) { return x.name === name; })[0]; return d && d.icon || null; }
 function rejDefects() { var d = state.lookups.defects; return d && d.length ? d.map(function (x) { return x.name; }) : REJ_DEF; }
 function rejPhoto(id) {
   var ov = h('div', { class: 'overlay', onclick: function () { ov.remove(); } }, h('div', { class: 'photoview' }, [
@@ -2853,7 +2931,7 @@ function pageRejects(page, params) {
     function set(v) { v = Math.max(0, Math.min(999999, v | 0)); inp.value = v ? String(v) : ''; counts[name] = v; upd(); }
     inp.addEventListener('input', function () { counts[name] = Number(inp.value) || 0; upd(); });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
-    tile.appendChild(h('button', { type: 'button', class: 'rjname', text: name, onclick: function () { set((counts[name] || 0) + 1); } }));
+    tile.appendChild(h('button', { type: 'button', class: 'rjname', onclick: function () { set((counts[name] || 0) + 1); } }, [tiIcon(defectIcon(name)), h('span', { text: name })]));
     tile.appendChild(h('div', { class: 'rjctl' }, [h('button', { type: 'button', class: 'btn', text: '−1', onclick: function () { set((counts[name] || 0) - 1); } }), inp,
       h('button', { type: 'button', class: 'btn', text: '+10', onclick: function () { set((counts[name] || 0) + 10); } })]));
     tiles[name] = { el: tile, set: set }; grid_.appendChild(tile);
@@ -3360,8 +3438,11 @@ function mapCatalogRows(meta, cols, table) {
   return { rows: rows, unknown: unknown, noHeader: noHeader };
 }
 
+/** Ô icon trong bảng danh mục: icon + tên. */
+function iconCell(v) { return v ? h('span', { class: 'icell' }, [tiIcon(v), h('small', { text: v })]) : ''; }
 function pageCatalog(page) {
-  var TABLES = [['machine', 'Máy'], ['mold', 'Khuôn'], ['shift', 'Ca'], ['shiftbreak', 'Giờ nghỉ'], ['stopreason', 'Lý do dừng'], ['defecttype', 'Loại lỗi đúc']], cur = 'machine';
+  var TABLES = [['machine', 'Máy'], ['mold', 'Khuôn'], ['shift', 'Ca'], ['shiftbreak', 'Giờ nghỉ'], ['stopreason', 'Lý do dừng'], ['defecttype', 'Loại lỗi đúc'],
+    ['shotreason', 'Lý do lệch số đếm'], ['dtnote', 'Ghi chú nhanh (dừng máy)']], cur = 'machine';   // 2 danh mục cuối: SQL 36 (26/11/2026)
   var tabs = h('div', { class: 'tabs' }), body = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });
   TABLES.forEach(function (t) { tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], onclick: function () { if (cur !== t[0]) catQ.value = ''; cur = t[0]; load(); } })); });
   // ô tìm (19/11/2026): lọc theo mọi cột, nhiều từ, không dấu – vd. "seowon pogo" ra khuôn của khách SEOWON có chữ POGO
@@ -3376,7 +3457,7 @@ function pageCatalog(page) {
     more = more || {};
     var isNew = !row || copy, uniq = meta.unique || [];
     var fields = meta.columns.map(function (c) {
-      var v = row ? row[c.name] : (c.type === 'bool' ? true : c.name === 'PollIntervalMs' ? 1000 : c.name === 'SortOrder' ? 0 : c.name === 'Cavity' ? 1 : c.name === 'Brand' ? 'FANUC' : '');
+      var v = row ? row[c.name] : (c.type === 'bool' ? c.name !== 'IsPlanned' && c.name !== 'NoCounter' : c.name === 'PollIntervalMs' ? 1000 : c.name === 'SortOrder' ? 0 : c.name === 'Cavity' ? 1 : c.name === 'Brand' ? 'FANUC' : '');
       if (copy) {
         if (uniq.indexOf(c.name) >= 0 && !(cur === 'shiftbreak')) v = '';                       // mã phải nhập mới
         if (cur === 'mold' && (c.name === 'MoldNo' || c.name === 'Code' || c.name === 'AssetCode')) v = '';   // khuôn: nhập số # mới, mã tự tạo, mã tài sản riêng
@@ -3400,7 +3481,7 @@ function pageCatalog(page) {
   function refreshLookups() { api('GET', '/api/lookups').then(function (l) { state.lookups = l; }, function () { }); }
 
   // ---- file mẫu / xuất ra Excel
-  var FILENAME = { machine: 'May', mold: 'Khuon', shift: 'Ca', shiftbreak: 'GioNghi', stopreason: 'LyDoDung', defecttype: 'LoaiLoiDuc' };
+  var FILENAME = { machine: 'May', mold: 'Khuon', shift: 'Ca', shiftbreak: 'GioNghi', stopreason: 'LyDoDung', defecttype: 'LoaiLoiDuc', shotreason: 'LyDoLechSoDem', dtnote: 'GhiChuNhanhDungMay' };
   /** hints = true: file mẫu – tiêu đề kèm ghi chú cách nhập trong ngoặc, vd. "Mã khuôn (để trống = tự tạo Model-Item#Số)". */
   function sheetOf(meta, rows, hints) {
     var cols = editCols(meta);
@@ -3474,7 +3555,7 @@ function pageCatalog(page) {
       info.textContent = parsed.length + ' dòng dữ liệu' + (m.noHeader ? ' · không thấy dòng tiêu đề → đọc theo thứ tự cột của file mẫu' : '')
         + (m.unknown.length ? ' · bỏ qua cột không nhận ra: ' + m.unknown.join(', ') : '') + (miss.length ? ' · có dòng thiếu: ' + miss.join(', ') : '');
       if (parsed.length) prev.appendChild(grid(parsed, [{ key: '__line', label: 'Dòng', num: true }].concat(cols.map(function (c) {
-        return { key: c.name, label: c.label, fmt: c.type === 'bool' ? function (v) { return v ? '✓' : ''; } : c.type === 'json' ? function (v) { return v ? String(v).slice(0, 40) + (String(v).length > 40 ? '…' : '') : ''; } : null };
+        return { key: c.name, label: c.label, fmt: c.type === 'icon' ? iconCell : c.type === 'bool' ? function (v) { return v ? '✓' : ''; } : c.type === 'json' ? function (v) { return v ? String(v).slice(0, 40) + (String(v).length > 40 ? '…' : '') : ''; } : null };
       })), { limit: 300 }));
       ok.disabled = !parsed.length; ok.textContent = 'Thêm ' + parsed.length + ' dòng vào danh mục';
     }
@@ -3521,6 +3602,7 @@ function pageCatalog(page) {
     cols.forEach(function (c) {
       var first = rows[0][c.name], same = rows.every(function (r) { return String(r[c.name]) === String(first); });
       var i = c.type === 'select' ? sel(c.options.map(function (o) { return { id: o, name: o }; }), same ? first : null)
+        : c.type === 'icon' ? iconInput(same ? first : '')
         : c.type === 'bool' ? h('input', { type: 'checkbox', checked: same && !!first })
         : c.type === 'json' ? h('textarea', { spellcheck: 'false', value: same && first ? first : '' })
         : NUMK[c.type] ? numInput(c.type, { value: same && first !== null && first !== undefined ? first : '', placeholder: same ? '' : '(các dòng khác nhau)' })
@@ -3598,7 +3680,7 @@ function pageCatalog(page) {
       var ce = canEdit('catalog');
       var cols = [{ key: meta.key, label: meta.identity ? 'ID' : 'Mã' }].concat(meta.columns.filter(function (c) { return c.name !== meta.key; }).map(function (c) {
         return { key: c.name, label: c.label, hint: c.hint, num: c.type === 'int' || c.type === 'num',
-          fmt: c.type === 'bool' ? function (v) { return v ? '✓' : ''; } : c.type === 'json' ? function (v) { return v ? (v.length > 60 ? v.slice(0, 60).replace(/\s+/g, ' ') + '…' : v) : ''; } : null };
+          fmt: c.type === 'icon' ? iconCell : c.type === 'bool' ? function (v) { return v ? '✓' : ''; } : c.type === 'json' ? function (v) { return v ? (v.length > 60 ? v.slice(0, 60).replace(/\s+/g, ' ') + '…' : v) : ''; } : null };
       }));
       var nSel = h('span', { class: 'selcount' }), bEdit, bCopy, bDel, bNone, g;
       function picked() { return g ? g.selected() : []; }

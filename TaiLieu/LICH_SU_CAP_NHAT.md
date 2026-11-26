@@ -1112,3 +1112,11 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã bật HTTPS cổng 8443** lúc 2026-11-25 09:51:27 – chứng chỉ server hết hạn 02/02/2029.
 
 > **Đã cài gói 2026-11-25f_menu_gon_shot_theo_gio** lúc 2026-11-25 13:02:45 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-25f_menu_gon_shot_theo_gio_20261125_130233`
+
+> **Đã cài gói 2026-11-26d_danh_muc_tuy_chon** lúc 2026-11-26 12:47:43 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26d_danh_muc_tuy_chon_20261126_124730`
+
+> **Đã cài gói 2026-11-26c_icon_tabler_ly_do_dung** lúc 2026-11-26 12:47:51 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26c_icon_tabler_ly_do_dung_20261126_124744`
+
+> **Đã cài gói 2026-11-26b_bieu_tuong_qr** lúc 2026-11-26 12:47:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26b_bieu_tuong_qr_20261126_124752`
+
+> **Đã cài gói 2026-11-26a_camera_check_sheet** lúc 2026-11-26 12:48:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26a_camera_check_sheet_20261126_124759`
