@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-27 (c) – Menu & tiêu đề sửa / tạo trên web (gói `2026-11-27c_menu_tieu_de`)
+**Lý do**: anh Sơn 27/11: tên tiêu đề, danh mục nằm trong mục nào, sắp xếp… phải sửa và tạo được trên hệ thống. Anh chọn: đổi tên + biểu tượng, sắp xếp + chuyển trang giữa các nhóm, tạo nhóm menu mới (không làm trang liên kết ngoài).
+**Nội dung**: trang **Hệ thống → Menu & tiêu đề** (`pageMenuCfg`, `MenuLayout.cs`, `/api/menu`): lưu `WebSetting 'Menu'` = bố cục nhóm (id, tên, biểu tượng, danh sách trang, cờ custom) + ghi đè tên / tên ngắn / biểu tượng của trang. `applyMenu()` trong app.js ghép lên `PAGES` / `HUBS` lúc đăng nhập (`MENU_DEF` giữ mặc định trong code): trang mới của bản cập nhật sau tự về nhóm mặc định, nhóm mới của code tự thêm. Nhóm tự tạo (mã `c_…`) hiện tên nhóm ngay cả khi chỉ có 1 trang, xoá được (trang chuyển về nhóm đầu); nhóm có sẵn chỉ đổi tên. Máy chủ chỉ kiểm tra ký tự / độ dài. Menu điện thoại + 3 nút dưới cùng theo tên / biểu tượng mới. Không có SQL mới.
+**Đã kiểm tra** (MesWeb thử + MES_THU): đổi tên nhóm / trang / biểu tượng, tạo nhóm "Bảo trì" chuyển trang Truyền thông vào, menu máy tính + menu điện thoại hiện đúng, mã nhóm sai bị 400, Trả về mặc định xoá hết; giao diện trang chỉnh ở máy tính + điện thoại.
+**Quay lại**: Trả về mặc định ngay trong trang, hoặc MesWeb.exe + app.js cũ từ `Backup\`.
+
 ## 2026-11-27 (b) – VPN: tài khoản được dùng VPN (gói `2026-11-27b_vpn_tai_khoan`)
 **Lý do**: anh Sơn 27/11 muốn vào MES bằng 4G; chọn VPN, có tuỳ chọn ai được dùng VPN trong trang tài khoản. Chọn Tailscale + cờ trên tài khoản (không mở cổng router).
 **Nội dung**: `AppUser.VpnAccess` (SQL 43; Quản trị hiện có = 1, còn lại 0); `NetZone.IsLan` (192.168/16, 10/8, 172.16/12, loopback, link-local, IPv6 nội bộ + "Dải mạng nội bộ thêm"); `NetZone.Blocked` kiểm tra khi đăng nhập (sau khi mật khẩu đúng), khi khôi phục từ "ghi nhớ đăng nhập" và ở MỌI yêu cầu API (phiên bị cắt nếu đổi sang mạng ngoài). Cài đặt hệ thống: `vpnRestrict` (mặc định bật), `lanExtra`. Trang Người dùng: ô "Cho dùng VPN" + cột VPN; nhật ký ghi thay đổi và "Đăng nhập bị chặn". Trang **Hệ thống → VPN truy cập từ ngoài** (`Vpn.cs`, `pageVpn`): loại VPN (hiện Tailscale), tài khoản, khoá xác thực `tskey-…` (DPAPI, WebSetting 'Vpn'), Kết nối (`tailscale up --unattended`, khoá qua file tạm xoá ngay; không có khoá thì trả link đăng nhập), Ngắt, Đăng xuất VPN, Thử kết nối (7 mục), bảng thiết bị trong mạng VPN. Hướng dẫn cài Tailscale: `TaiLieu\HUONG_DAN_VPN_TAILSCALE.md`.

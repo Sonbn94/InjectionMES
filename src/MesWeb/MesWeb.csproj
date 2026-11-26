@@ -70,6 +70,7 @@
     <Compile Include="ShotHour.cs" />
     <Compile Include="Backup.cs" />
     <Compile Include="Vpn.cs" />
+    <Compile Include="MenuLayout.cs" />
     <Compile Include="SystemSettings.cs" />
     <Compile Include="SystemSettings.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

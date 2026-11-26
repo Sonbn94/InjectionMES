@@ -1,0 +1,7 @@
+﻿2026-11-27 (c) – Menu & tiêu đề: Quản trị tự sửa / tạo trên giao diện
+Lý do: anh Sơn 27/11: tên tiêu đề, danh mục nằm trong mục nào, sắp xếp... phải sửa và tạo được trên hệ thống, không sửa code.
+- Web: trang mới Hệ thống → Menu & tiêu đề: đổi tên nhóm menu và tên trang (tên đầy đủ + tên ngắn cho Menu điện thoại), đổi biểu tượng,
+  ▲▼ đổi thứ tự nhóm và trang, chuyển trang sang nhóm khác, tạo nhóm mới (xoá được nhóm tự tạo), Trả về mặc định. Lưu = áp dụng cho mọi người.
+- Quyền xem từng trang vẫn ở Phân quyền & tính năng (không đổi). Trang mới của các bản cập nhật sau tự vào nhóm mặc định của nó.
+- Không có thay đổi database (dùng bảng WebSetting có sẵn), không đổi Collector.
+Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.

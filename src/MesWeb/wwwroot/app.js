@@ -799,6 +799,7 @@ var PAGES = [
   { id: 'audit', title: 'Nhật ký thao tác', short: 'Nhật ký', icon: 'history', level: 3, render: pageAudit },
   { id: 'notify', title: 'Thông báo', short: 'Cài thông báo', icon: 'speakerphone', level: 3, render: pageNotify },              // thông báo đẩy (19/11/2026)
   { id: 'backup', title: 'Sao lưu dữ liệu', short: 'Sao lưu', icon: 'database-export', level: 3, render: pageBackup },            // 26/11/2026
+  { id: 'menucfg', title: 'Menu & tiêu đề', short: 'Menu', icon: 'layout-list', level: 3, render: pageMenuCfg },                       // 27/11/2026
   { id: 'vpn', title: 'VPN truy cập từ ngoài', short: 'VPN', icon: 'adjustments', level: 3, render: pageVpn },                  // 27/11/2026
   { id: 'syscfg', title: 'Cài đặt hệ thống', short: 'Cài đặt', icon: 'adjustments', level: 3, render: pageSysCfg },            // 26/11/2026 – mọi tuỳ chọn
   { id: 'checksheetcfg', title: 'Mẫu check sheet', short: 'Mẫu check sheet', icon: 'puzzle', level: 3, render: pageCheckSheetCfg },
@@ -816,9 +817,35 @@ var HUBS = [
   { id: 'checksheet', title: 'Check sheet', icon: 'clipboard-check', pages: ['checksheet'] },
   { id: 'h_perf', title: 'Hiệu suất & báo cáo', icon: 'chart-bar', pages: ['oee', 'shothour', 'analysis', 'shotreport'] },
   { id: 'catalog', title: 'Danh mục', icon: 'list-details', pages: ['catalog'] },
-  { id: 'h_sys', title: 'Hệ thống', icon: 'settings', pages: ['users', 'access', 'syscfg', 'vpn', 'notify', 'checksheetcfg', 'comm', 'backup', 'audit'] },
+  { id: 'h_sys', title: 'Hệ thống', icon: 'settings', pages: ['users', 'access', 'syscfg', 'menucfg', 'vpn', 'notify', 'checksheetcfg', 'comm', 'backup', 'audit'] },
   { id: 'h_help', title: 'Trợ giúp', icon: 'help-circle', pages: ['guide', 'install'] }
 ];
+/* ---- Menu & tiêu đề (27/11/2026): Quản trị đổi tên / biểu tượng / thứ tự / nhóm ở trang "Menu & tiêu đề"; lưu dbo.WebSetting 'Menu'.
+   MENU_DEF giữ bản mặc định trong code (để Trả về mặc định + hiện tên gốc); applyMenu ghép bản đã lưu lên PAGES / HUBS. */
+var MENU_DEF = { hubs: HUBS.map(function (x) { return { id: x.id, title: x.title, icon: x.icon, pages: x.pages.slice() }; }),
+  pages: (function () { var o = {}; PAGES.forEach(function (p) { o[p.id] = { title: p.title, short: p.short || '', icon: p.icon || '' }; }); return o; })() };
+function applyMenu(m) {
+  if (!m || (!m.hubs && !m.pages)) return;
+  var ov = m.pages || {};
+  PAGES.forEach(function (p) { var o = ov[p.id]; if (o) { if (o.title) p.title = o.title; if (o.short) p.short = o.short; if (o.icon) p.icon = o.icon; } });
+  if (m.hubs && m.hubs.length) {
+    var seen = {}, hubs = [], inSaved = {};
+    m.hubs.forEach(function (x) {
+      var def = MENU_DEF.hubs.filter(function (d) { return d.id === x.id; })[0]; inSaved[x.id] = 1;
+      if (!def && !x.custom) return;
+      var pg = (x.pages || []).filter(function (id) { var p = pageById(id); if (!p || p.hidden || seen[id]) return false; seen[id] = 1; return true; });
+      hubs.push({ id: x.id, title: x.title || (def && def.title) || x.id, icon: x.icon || (def && def.icon) || '', pages: pg, custom: !!x.custom });
+    });
+    MENU_DEF.hubs.forEach(function (d) { if (!inSaved[d.id]) hubs.push({ id: d.id, title: d.title, icon: d.icon, pages: [] }); });   // nhóm mới của bản cập nhật
+    PAGES.forEach(function (p) {          // trang mới (bản cập nhật sau khi lưu) hoặc chưa xếp: về nhóm mặc định
+      if (seen[p.id] || p.hidden) return;
+      var dh = MENU_DEF.hubs.filter(function (d) { return d.pages.indexOf(p.id) >= 0; })[0];
+      var t = (dh && hubs.filter(function (x) { return x.id === dh.id; })[0]) || hubs[hubs.length - 1]; t.pages.push(p.id); seen[p.id] = 1;
+    });
+    HUBS.length = 0; hubs.forEach(function (x) { HUBS.push(x); });
+  }
+  MOBILE_TABS.forEach(function (t) { var p = pageById(t[0]); if (p) { t[1] = p.short || p.title; t[2] = p.icon || t[2]; } });
+}
 /* ---- Số đỏ (26/11/2026): 1 nơi giữ số đếm, mọi chỗ trỏ tới mục đó cùng hiện – menu nhóm (tổng các trang con), thẻ trang con, thanh dưới,
    Menu điện thoại, tab trong trang (vd. 'cs:act'). Thêm số mới: setBadge(id, n, chú thích) + badgeEl(id) ở chỗ muốn hiện. */
 var BADGE = {};
@@ -837,7 +864,7 @@ function pageById(id) { return PAGES.filter(function (p) { return p.id === id; }
 function hubOf(id) { return HUBS.filter(function (x) { return x.pages.indexOf(id) >= 0; })[0] || null; }
 /** Trang trong mục mà người dùng được xem (bỏ trang ẩn). */
 function hubPages(hub) { return hub.pages.map(pageById).filter(function (p) { return p && !p.hidden && canView(p); }); }
-var ADMIN_PAGES = { users: 1, audit: 1, access: 1, notify: 1, checksheetcfg: 1, backup: 1, syscfg: 1, vpn: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, checksheet: 1, shotreport: 1, rejects: 1, catalog: 2 };
+var ADMIN_PAGES = { users: 1, audit: 1, access: 1, notify: 1, checksheetcfg: 1, backup: 1, syscfg: 1, vpn: 1, menucfg: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, checksheet: 1, shotreport: 1, rejects: 1, catalog: 2 };
 function canView(p) {
   var u = state.user; if (ADMIN_PAGES[p.id]) return u.level >= 3;
   var a = state.access && state.access[p.id]; if (!a) return u.level >= p.level;
@@ -855,7 +882,8 @@ var MOBILE_TABS = [['overview', 'Tổng quan', 'layout-dashboard'], ['downtime',
 function shell() {
   Promise.all([
     api('GET', '/api/access').then(function (r) { state.access = {}; r.pages.forEach(function (x) { state.access[x.id] = x; }); }, function () { state.access = null; }),
-    api('GET', '/api/system/ui').then(function (r) { state.sys = r; }, function () { state.sys = null; })   // ngưỡng hiển thị (26/11/2026)
+    api('GET', '/api/system/ui').then(function (r) { state.sys = r; }, function () { state.sys = null; }),   // ngưỡng hiển thị (26/11/2026)
+    api('GET', '/api/menu').then(function (r) { applyMenu(r); }, function () { })                          // bố cục menu do Quản trị đặt (27/11/2026)
   ]).then(shellBuild);
 }
 function shellBuild() {
@@ -868,7 +896,7 @@ function shellBuild() {
     var ps = hubPages(hub); if (!ps.length) return;
     var go = ps.filter(function (p) { return p.id === hubLast[hub.id]; })[0] || ps[0];   // mở lại trang con xem gần nhất trong mục
     links[hub.id] = nav.appendChild(h('a', { href: '#' + go.id, title: ps.length > 1 ? ps.map(function (p) { return p.title; }).join(' · ') : null },
-      [tiIcon(hub.icon || ps[0].icon), h('span', { text: ps.length > 1 ? hub.title : ps[0].title }), ps.length > 1 ? h('small', { class: 'hubn', text: String(ps.length) }) : null]));
+      [tiIcon(hub.icon || ps[0].icon), h('span', { text: ps.length > 1 || hub.custom ? hub.title : ps[0].title }), ps.length > 1 ? h('small', { class: 'hubn', text: String(ps.length) }) : null]));
   });
   var hubbar = h('div', { class: 'hubbar', style: 'display:none' });
   var side = h('div', { class: 'side' }, [h('div', { class: 'brand', text: 'InjectionMES' }), nav,
@@ -892,9 +920,9 @@ function shellBuild() {
     var g = sheetBody.appendChild(h('div', { class: 'sgrid' }));
     ps.forEach(function (p) { g.appendChild(sheetLinks[p.id] = h('a', { href: '#' + p.id }, [h('b', null, tiIcon(p.icon) || '•'), h('span', { text: p.short || p.title })])); });
   }
-  HUBS.forEach(function (hub) { var ps = hubPages(hub); if (ps.length === 1 && hub.pages.length === 1) singles.push(ps[0]); });
+  HUBS.forEach(function (hub) { var ps = hubPages(hub); if (ps.length === 1 && hub.pages.length === 1 && !hub.custom) singles.push(ps[0]); });
   sheetGroup('Chung', singles);
-  HUBS.forEach(function (hub) { if (hub.pages.length > 1) sheetGroup(hub.title, hubPages(hub)); });
+  HUBS.forEach(function (hub) { if (hub.pages.length > 1 || hub.custom) sheetGroup(hub.title, hubPages(hub)); });
   sheetBody.appendChild(h('div', { class: 'suser' }, [
     h('div', { class: 'who' }, [h('b', { text: u.fullName || u.userName }), h('small', { text: ROLES[u.role] + ' · ' + u.userName })]),
     h('button', { type: 'button', title: 'Thông báo trên máy này', onclick: function () { toggleSheet(false); noticeDialog(); } }, tiIcon('bell')),
@@ -4078,6 +4106,64 @@ function pageVpn(page) {
     }
   }
   load();
+}
+
+// ------------------------------------------------------------ Menu & tiêu đề (27/11/2026 – Quản trị)
+function pageMenuCfg(page) {
+  var hubs = HUBS.map(function (x) { return { id: x.id, title: x.title, icon: x.icon || '', custom: !!x.custom, pages: x.pages.slice() }; }),
+    pg = {}, out = h('div', { class: 'mcfg' }), dirty = false;
+  PAGES.filter(function (p) { return !p.hidden; }).forEach(function (p) { pg[p.id] = { title: p.title, short: p.short || '', icon: p.icon || '' }; });
+  function mv(a, i, d) { var j = i + d; if (j < 0 || j >= a.length) return; var t = a[i]; a[i] = a[j]; a[j] = t; dirty = true; draw(); }
+  function pickIcon(cur, set) { iconPick(cur).then(function (n) { set(n); dirty = true; draw(); }, function () { }); }
+  function iconBtn(name, set) { return h('button', { type: 'button', class: 'btn micon', title: 'Đổi biểu tượng', onclick: function () { pickIcon(name, set); } }, tiIcon(name) || '•'); }
+  function arrows(a, i) { return [h('button', { type: 'button', class: 'btn mmv', title: 'Lên', disabled: i === 0, onclick: function () { mv(a, i, -1); } }, '▲'), h('button', { type: 'button', class: 'btn mmv', title: 'Xuống', disabled: i === a.length - 1, onclick: function () { mv(a, i, 1); } }, '▼')]; }
+  function draw() {
+    clear(out);
+    hubs.forEach(function (hb, hi) {
+      var def = MENU_DEF.hubs.filter(function (d) { return d.id === hb.id; })[0];
+      var title = h('input', { type: 'text', value: hb.title, maxlength: 60, placeholder: def ? def.title : 'Tên nhóm', oninput: function (e) { hb.title = e.target.value; dirty = true; } });
+      var head = h('div', { class: 'mhead' }, [iconBtn(hb.icon, function (n) { hb.icon = n; }), title].concat(arrows(hubs, hi)));
+      if (hb.custom) head.appendChild(h('button', { type: 'button', class: 'btn danger', text: 'Xóa nhóm', onclick: function () {
+        if (!confirmBox('Xóa nhóm "' + hb.title + '"? Các trang trong nhóm chuyển về nhóm đầu tiên.')) return;
+        var first = hubs.filter(function (x) { return x !== hb; })[0]; hb.pages.forEach(function (id) { first.pages.push(id); }); hubs.splice(hi, 1); dirty = true; draw(); } }));
+      var box = h('div', { class: 'mhub' }, head);
+      if (hb.pages.length === 1 && !hb.custom) box.appendChild(h('div', { class: 'hint', text: 'Nhóm chỉ có 1 trang: menu hiện tên trang, không hiện tên nhóm.' }));
+      if (!hb.pages.length) box.appendChild(h('div', { class: 'hint', text: 'Nhóm trống – không hiện trên menu. Chuyển trang vào bằng ô "Nhóm" của từng trang.' }));
+      hb.pages.forEach(function (id, pi) {
+        var p = pg[id], d = MENU_DEF.pages[id] || {};
+        var t1 = h('input', { type: 'text', value: p.title, maxlength: 80, placeholder: d.title, oninput: function (e) { p.title = e.target.value; dirty = true; } });
+        var t2 = h('input', { type: 'text', value: p.short, maxlength: 40, placeholder: d.short || d.title, title: 'Tên ngắn trong Menu điện thoại', oninput: function (e) { p.short = e.target.value; dirty = true; } });
+        var to = h('select', { title: 'Chuyển sang nhóm', onchange: function (e) {
+          var t = hubs.filter(function (x) { return x.id === e.target.value; })[0]; if (!t || t === hb) return;
+          hb.pages.splice(pi, 1); t.pages.push(id); dirty = true; draw(); } },
+          hubs.map(function (x) { return h('option', { value: x.id, text: x.title || x.id, selected: x === hb }); }));
+        box.appendChild(h('div', { class: 'mpage' }, [iconBtn(p.icon, function (n) { p.icon = n; }), t1, t2, to].concat(arrows(hb.pages, pi))));
+      });
+      out.appendChild(box);
+    });
+  }
+  function save() {
+    var body = { hubs: hubs.map(function (x) { return { id: x.id, title: (x.title || '').trim(), icon: x.icon, custom: x.custom, pages: x.pages }; }), pages: {} };
+    if (body.hubs.some(function (x) { return !x.title; })) return toast('Tên nhóm không được để trống.', true);
+    Object.keys(pg).forEach(function (id) {
+      var p = pg[id], d = MENU_DEF.pages[id], o = {};
+      if ((p.title || '').trim() && p.title.trim() !== d.title) o.title = p.title.trim();
+      if ((p.short || '').trim() && p.short.trim() !== d.short) o.short = p.short.trim();
+      if (p.icon && p.icon !== d.icon) o.icon = p.icon;
+      if (Object.keys(o).length) body.pages[id] = o;
+    });
+    api('POST', '/api/menu', body).then(function () { toast('Đã lưu. Đang tải lại menu…'); setTimeout(function () { location.reload(); }, 700); }, fail);
+  }
+  var nn = h('input', { type: 'text', placeholder: 'Tên nhóm mới, vd. Bảo trì', maxlength: 60, style: 'width:220px' });
+  page.appendChild(h('div', { class: 'bar' }, [btn('Lưu menu', save, 'primary'),
+    btn('Hủy thay đổi', function () { if (!dirty || confirmBox('Bỏ các thay đổi chưa lưu?')) location.reload(); }),
+    btn('Trả về mặc định', function () { if (confirmBox('Trả tên, biểu tượng, thứ tự và nhóm về mặc định? (Nhóm tự tạo bị xóa)')) api('POST', '/api/menu', { reset: true }).then(function () { toast('Đã trả về mặc định.'); setTimeout(function () { location.reload(); }, 600); }, fail); }),
+    nn, btn('Thêm nhóm', function () {
+      var t = nn.value.trim(); if (!t) return toast('Nhập tên nhóm.', true);
+      hubs.push({ id: 'c_' + Date.now().toString(36), title: t, icon: 'folder', custom: true, pages: [] }); nn.value = ''; dirty = true; draw(); })]));
+  page.appendChild(h('div', { class: 'hint', text: 'Sửa tên nhóm / trang, đổi biểu tượng, ▲▼ đổi thứ tự, ô cuối mỗi dòng chuyển trang sang nhóm khác. Quyền xem từng trang vẫn ở Phân quyền & tính năng. Bấm Lưu menu mới có hiệu lực (cho mọi người).' }));
+  page.appendChild(out); draw();
+  return function () { };
 }
 
 // ------------------------------------------------------------ Cài đặt hệ thống (26/11/2026 – Quản trị)

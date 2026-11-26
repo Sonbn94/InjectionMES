@@ -300,6 +300,17 @@ table.grid tr.rowbad td { background: #fee2e2; }
 .photoview img.pvcrop { display: block; margin: 0 auto 8px; width: 420px; max-width: 96vw; max-height: 30vh; object-fit: contain; background: #000; }
 /* ---- camera có khung ngắm + quét QR (18/11/2026) */
 td.good { color: var(--run); font-weight: 700; }
+/* Menu & tiêu đề (27/11/2026) */
+.mcfg { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+.mhub { border: 1px solid var(--line, #d0d7de); border-radius: 8px; padding: 10px; background: var(--card, #fff); }
+.mhead, .mpage { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mhead { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line, #d0d7de); }
+.mhead input { flex: 1; min-width: 140px; font-weight: 600; }
+.mpage { margin: 4px 0; padding-left: 12px; }
+.mpage input[type=text] { flex: 1 1 150px; min-width: 110px; }
+.mpage select { max-width: 190px; }
+.micon { width: 36px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.mmv { padding: 4px 8px; min-width: 30px; }
 /* Icon Tabler (tabler.io/icons, MIT) – svg.ti do tiIcon() / setBtn() trong app.js tạo (26/11/2026) */
 svg.ti { width: 1.2em; height: 1.2em; flex: none; vertical-align: -.22em; stroke-width: 2; }
 .btn.hasti { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
