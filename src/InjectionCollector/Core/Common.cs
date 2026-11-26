@@ -37,8 +37,6 @@ namespace InjectionCollector.Core
         /// <summary>true = máy đang báo lỗi; null = không biết.</summary>
         public bool? Alarm;
         public string AlarmText;
-        /// <summary>Cửa an toàn đang mở (máy cấu hình EmergencyIsDoor: cờ EMERGENCY = mở cửa lấy hàng, không phải lỗi) – 26/11/2026.</summary>
-        public bool DoorOpen;
         /// <summary>true = chế độ tự động/bán tự động; false = chế độ tay; null = không biết.</summary>
         public bool? AutoMode;
         /// <summary>Số shot driver tự đếm thêm (Modbus đếm sườn xung) – cộng dồn vào bộ đếm.</summary>

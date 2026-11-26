@@ -41,6 +41,10 @@ namespace InjectionCollector
         DateTime _lastLive = DateTime.MinValue;
         string _lastError, _alarmText, _paramsJson;
         double? _lastCycle;
+        // 26/11/2026: tự nhận biết máy mở cửa lấy hàng bằng tay (FANUC báo EMERGENCY khi cửa mở): lúc ra các shot có EMERGENCY xen giữa
+        readonly Queue<DateTime> _emgShots = new Queue<DateTime>();
+        bool _emgSinceShot;
+        const int DoorLikeMin = 5;                 // >= 5 lần "EMERGENCY rồi lại ra shot" trong 2 giờ → coi là máy mở cửa lấy hàng
 
         // thống kê truyền thông theo phút (ghi vào dbo.CommStat): số lần đọc / lỗi, độ trễ đọc, kết nối (24/11/2026)
         DateTime _cMin = DateTime.MinValue;
@@ -239,6 +243,9 @@ namespace InjectionCollector
                 _stdLoaded = now;
             }
 
+            // EMERGENCY một mình (cờ emergency của FANUC, không kèm alarm thật)
+            bool emgOnly = r.Alarm == true && r.AlarmText == "EMERGENCY" && (r.Alarms == null || r.Alarms.All(a => a.Message == "EMERGENCY"));
+
             // ---- bộ đếm shot
             long? counter = r.ShotCounter;
             if (r.ExtraShots > 0) counter = (_lastCounter ?? 0) + r.ExtraShots;
@@ -277,17 +284,23 @@ namespace InjectionCollector
                     _paramsJson = perShot.Count > 0 ? JsonOut.Object(perShot) : null;
                     _db.EnqueueShot(Info.MachineId, now, counter, shots, cycle, _paramsJson);
                     _lastShot = now;
+                    if (_emgSinceShot) _emgShots.Enqueue(now);          // shot này ra sau 1 lần EMERGENCY (mở cửa lấy hàng)
+                    _emgSinceShot = false;
                     wroteShot = true;
                 }
             }
 
             double window = _stdCycle.HasValue ? Math.Max(2 * _stdCycle.Value, 30) : 120;
 
-            // 26/11/2026: FANUC báo cờ EMERGENCY (cnc_statinfo.emergency, KHÔNG kèm alarm thật) trong lúc máy vẫn ra shot đều – thường do chạy
-            // bán tự động / mở cửa an toàn mỗi chu kỳ (A-02: 1 874 lần / 24 h, A-11: 996 lần mà vẫn ra shot). Trước đây tính là Lỗi → giờ chạy, OEE
-            // thấp sai và lần dừng sinh sự kiện mới liên tục (lý do dừng vừa gán lại "chưa có lý do"). Còn shot trong cửa sổ chạy → không phải lỗi.
-            bool emgOnly = r.Alarm == true && r.AlarmText == "EMERGENCY" && (r.Alarms == null || r.Alarms.All(a => a.Message == "EMERGENCY"));
-            if (emgOnly && _lastShot.HasValue && (now - _lastShot.Value).TotalSeconds <= window) { r.Alarm = false; r.AlarmText = null; r.Alarms = null; }
+            // 26/11/2026: FANUC báo cờ EMERGENCY (cnc_statinfo.emergency, KHÔNG kèm alarm thật) mỗi lần mở cửa an toàn lấy hàng bằng tay
+            // (A-11; A-02: 1 874 lần / 24 h mà vẫn ra shot). Trước đây tính là Lỗi → giờ chạy, OEE thấp sai, lần dừng sinh sự kiện mới liên tục.
+            //  - Còn ra shot trong cửa sổ chạy → Chạy (mọi máy).
+            //  - Hết shot, EMERGENCY vẫn bật: máy TỰ NHẬN BIẾT là máy mở cửa lấy hàng (>= 5 lần "EMERGENCY rồi lại ra shot" trong 2 giờ) → Dừng, ghi "MỞ CỬA";
+            //    máy khác → Lỗi như cũ. Không cần cấu hình từng máy.
+            if (emgOnly) _emgSinceShot = true;
+            while (_emgShots.Count > 0 && (now - _emgShots.Peek()).TotalHours > 2) _emgShots.Dequeue();
+            bool doorLike = _emgShots.Count >= DoorLikeMin, producing = _lastShot.HasValue && (now - _lastShot.Value).TotalSeconds <= window, doorIdle = false;
+            if (emgOnly && (producing || doorLike)) { doorIdle = !producing; r.Alarm = false; r.AlarmText = null; r.Alarms = null; }   // không ghi Cảnh báo máy
 
             // ---- trạng thái
             MachineStatus st;
@@ -305,8 +318,7 @@ namespace InjectionCollector
                 var t = _lastShot.Value.AddSeconds(_stdCycle ?? _lastCycle ?? 0);
                 at = t < _since ? _since : t > now ? now : t;
             }
-            // máy EmergencyIsDoor: cửa mở mà không ra shot → Dừng (ghi "MỞ CỬA" để biết lý do), không phải Lỗi
-            bool changed = SetStatus(st, r.Alarm == true ? r.AlarmText : (st == MachineStatus.Idle && r.DoorOpen ? "MỞ CỬA" : null), null, at);
+            bool changed = SetStatus(st, r.Alarm == true ? r.AlarmText : (st == MachineStatus.Idle && doorIdle ? "MỞ CỬA" : null), null, at);
 
             if (!changed && (wroteShot || (now - _lastLive).TotalSeconds >= LiveWriteEverySec))
                 WriteLive();

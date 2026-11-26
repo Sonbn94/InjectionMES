@@ -12,8 +12,8 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Lý do**: anh Sơn 26/11: A-11 gán "Không có KHSX" rồi 2 phút sau lại báo chưa có lý do.
 **Nguyên nhân**: A-11 LỖI "EMERGENCY" ~37 s / CHẠY ~10 s lặp liên tục nhưng vẫn ra shot (1 / ~48 s); mỗi LỖI mới là sự kiện dừng mới chưa có lý do. 24 h qua: A-02 1 874 lần EMERGENCY, A-11 996, A-04 108, A-08 73, A-07 57 – giờ chạy / OEE bị tính thấp.
 **Nội dung**: `MachineRunner.Process`: `emgOnly` (cờ emergency, không alarm thật) + còn shot trong cửa sổ chạy → bỏ cờ lỗi (Chạy); hết shot → Lỗi tính lùi từ shot cuối + 1 chu kỳ. `Api.DtInherit(run)`: UPDATE sự kiện dừng chưa có lý do nhận lý do / ghi chú của sự kiện có lý do gần nhất trước nó trong cùng lần dừng (DtGroupSql), `UpdatedBy` "… (tự nối)", `RecalcOee`; gọi trong `DowntimeGroups` / `DowntimePending`, tối đa 1 lần / 20 s, 36 h gần nhất.
-**Bổ sung (anh Sơn: A-11 mở cửa lấy hàng bằng tay, mỗi lần mở cửa báo EMERGENCY)**: tùy chọn ConfigJson `"EmergencyIsDoor": true` (`FocasDriver.ReadCncStatus` → `Reading.DoorOpen`, bỏ cờ lỗi; `MachineRunner`: không shot + cửa mở = Dừng, AlarmText "MỞ CỬA"); `Database_A11_MoCuaLayHang.sql` bật cho A-11 (JSON_MODIFY, chạy lại không đổi).
-**Cách cập nhật**: `CAP_NHAT.bat` (Database + Web\MesWeb.exe + Collector\InjectionCollector.exe).
+**Bổ sung (anh Sơn: A-11 mở cửa lấy hàng bằng tay, mỗi lần mở cửa báo EMERGENCY; không muốn tùy chọn từng máy)**: `MachineRunner` tự nhận biết máy mở cửa – hàng đợi `_emgShots` (shot ra sau 1 lần EMERGENCY), >= 5 lần / 2 giờ → `doorLike`: hết shot mà EMERGENCY = Dừng, AlarmText "MỞ CỬA"; máy khác = Lỗi. Đã gỡ tùy chọn `EmergencyIsDoor` và SQL 37 (commit 4f1a758) trước khi cài.
+**Cách cập nhật**: `CAP_NHAT.bat` (Web\MesWeb.exe + Collector\InjectionCollector.exe).
 **Đã kiểm tra**: MES_THU qua MesWeb 8091: tự nối đúng (sự kiện sau nhận, sự kiện trước không đổi). Collector chỉ build – chưa thử máy thật. Dữ liệu cũ không sửa.
 
 ## 2026-11-26 (i) – Điện thoại: tìm kiếm gọn, QR cạnh ô tìm / ô chọn (gói `2026-11-26i_tim_kiem_gon`)

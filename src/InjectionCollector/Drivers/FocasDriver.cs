@@ -107,7 +107,6 @@ namespace InjectionCollector.Drivers
         readonly ushort _port;
         readonly int _timeout, _slowSec;
         readonly bool _useCncStatus;
-        readonly bool _emgIsDoor;          // "EmergencyIsDoor": true – máy mở cửa lấy hàng bằng tay mỗi chu kỳ, FANUC báo EMERGENCY khi cửa mở (A-11, 26/11/2026)
         readonly string _shotTag, _cycleTag, _autoTag, _alarmTag;
         readonly HashSet<string> _setpoints = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         readonly HashSet<string> _monitors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -138,7 +137,6 @@ namespace InjectionCollector.Drivers
             _slowSec = Math.Max(0, (int)MiniJson.Num(cfg, "SetpointIntervalSec", 5));
             _useCncStatus = MiniJson.Str(cfg, "UseCncStatus", "true").ToLowerInvariant() != "false";
             _readAlarmMsg = MiniJson.Str(cfg, "ReadAlarmMessages", "true").ToLowerInvariant() != "false";
-            _emgIsDoor = MiniJson.Str(cfg, "EmergencyIsDoor", "false").ToLowerInvariant() == "true";
             _shotTag = MiniJson.Str(cfg, "ShotCounterTag", "");
             _cycleTag = MiniJson.Str(cfg, "CycleTimeTag", "");
             _autoTag = MiniJson.Str(cfg, "AutoModeTag", "");
@@ -369,7 +367,6 @@ namespace InjectionCollector.Drivers
             if (IsConnLost(rc)) { Fail(); throw new FocasException("cnc_statinfo", rc); }
             if (rc != Focas2.EW_OK) return;
             short emg = BitConverter.ToInt16(b, 12), alm = BitConverter.ToInt16(b, 14);
-            if (_emgIsDoor && emg != 0 && alm == 0) { r.DoorOpen = true; r.Alarm = false; return; }   // mở cửa – không phải lỗi, không ghi cảnh báo
             r.Alarm = emg != 0 || alm != 0;
             if (r.Alarm == true) r.AlarmText = emg != 0 ? "EMERGENCY" : "ALARM";
             if (r.Alarm == true && _readAlarmMsg) ReadAlarmMessages(r, emg != 0);
