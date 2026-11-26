@@ -1,0 +1,23 @@
+2026-11-26 (h) – Check sheet: điền hằng ngày gọn hơn, trình soạn mẫu đơn giản, hết lỗi nhảy lên đầu
+Lý do: anh Sơn 26/11: tối ưu giao diện check sheet hằng ngày; đơn giản hóa giao diện tạo mẫu, sửa lỗi thao tác bị kéo lên đầu, kiểm soát lỗi.
+1. Lỗi nhảy lên đầu (đã tái hiện: bấm ↓ ở hạng mục 2 → khung soạn từ vị trí 1500 về 440): mỗi thao tác dựng lại cả khung, nút vừa bấm
+   bị xóa nên trình duyệt chuyển tiêu điểm và cuộn. Sửa bằng keepScroll(): giữ vị trí cuộn khi dựng lại (trình soạn mẫu, chọn cột, "Tất cả OK").
+2. Trình soạn mẫu:
+   - 3 phần rõ: Thông tin chung (lưới 2–3 cột) · Cột · Hạng mục kiểm tra.
+   - Mỗi hạng mục: ô nội dung + nút icon Lên / Xuống / Nhân bản / Xóa; kiểu kết quả 3 nút (Ký hiệu / Số đo / Văn bản);
+     bộ ký hiệu chọn nhanh (O/X, O Δ X I, Tùy chỉnh…); nhóm, tiêu chuẩn, phương pháp, ảnh, ghi chú, không bắt buộc gập trong "Chi tiết" (hiện tóm tắt).
+   - Hạng mục mới chép nhóm + bộ ký hiệu của mục trước, mặc định ghi chú bắt buộc khi bất thường; thêm / nhân bản → tự cuộn tới và đặt con trỏ.
+   - Cột: "Mẫu nhanh: 1 lần / ngày", "Mẫu nhanh: theo ca" (lấy từ Danh mục → Ca).
+   - Kiểm tra trước khi lưu (giống máy chủ): tên mẫu, danh sách đối tượng, tên / giờ cột trống hoặc trùng, nội dung trống, ký hiệu trống / trùng, Từ > Đến
+     → tô đỏ, danh sách lỗi bấm để tới, không gửi khi còn lỗi. Xóa hạng mục có nội dung phải xác nhận.
+   - Đóng (Hủy / Esc) khi có thay đổi chưa lưu → hỏi trước.
+3. Điền hằng ngày:
+   - Thanh tiến độ "Đã điền x / y mục" + nút "Mục còn thiếu".
+   - Ký hiệu có chữ giải thích bên dưới (O OK, X Hỏng…); nút chụp ảnh cùng hàng ký hiệu (bớt 1 dòng mỗi mục).
+   - Điện thoại: chân trang Tất cả OK / Lưu cột / Không áp dụng dính đáy màn hình (trước nằm cuối trang).
+   - Lưu: kiểm tra thiếu giá trị / ảnh bắt buộc / ghi chú bất thường → tô đỏ "Chưa điền / Cần chụp ảnh / Cần ghi chú", cuộn tới, không gửi.
+   - Khung "Cần làm" thu gọn được (mặc định gọn khi > 12 việc, nhớ trên máy).
+- Web\wwwroot\app.js, app.css, tabler-icons.json (chỉ web).
+Đã thử: bản thử cổng 8091 (DB MES_THU, bật tạm 3 mẫu rồi tắt lại): trình soạn – ↑↓ bấm thật không nhảy, kiểm tra lỗi (không gửi), tạo mẫu mới "theo ca" lưu được (đã xóa);
+  điền – Tất cả OK giữ vị trí, Lưu khi thiếu tô đỏ + không gửi, điền đủ lưu được; điện thoại 375 px + máy tính 1400 px.
+Cách cài: CAP_NHAT.bat (Run as administrator), tải lại app.

@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (h) – Check sheet: điền gọn, trình soạn mẫu đơn giản, hết nhảy lên đầu (gói `2026-11-26h_check_sheet_gon`)
+**Lý do**: anh Sơn 26/11: tối ưu điền hằng ngày; đơn giản hóa tạo mẫu, sửa lỗi bị kéo lên đầu khi thao tác, kiểm soát lỗi.
+**Nội dung**: `keepScroll(el, fn)` (giữ scrollTop mọi khung cuộn chứa el, bỏ tiêu điểm trước khi dựng lại – nguyên nhân nhảy: nút vừa bấm bị xóa). Trình soạn (`pageCheckSheetCfg.edit`): `redraw()`, 3 phần, `.cshdr`, hạng mục `.csie` (nút icon, `.csseg`, bộ ký hiệu `symKind`, "Chi tiết" gập `OPEN`), `slotPreset('day'|'shift')`, `validate()` + `showErrs()` (BAD đánh dấu), hỏi khi đóng lúc `dirty`, Esc. Điền (`pageCheckSheet`): `S.prog` tiến độ, `gotoMissing()` (kiểm tra thiếu trước khi lưu), ký hiệu có nhãn, `.cscam`, `.csbody{overflow:visible}` trên điện thoại để `.csfoot` dính đáy, khung "Cần làm" gập. Icon mới: copy, chevron-down/right, list-check.
+**Cách cập nhật**: `CAP_NHAT.bat`, tải lại app.
+**Đã kiểm tra**: bản thử 8091 / MES_THU (bật tạm 3 mẫu, đã trả lại; mẫu thử đã xóa): trình soạn ↑↓ bấm thật không nhảy, kiểm tra lỗi, tạo mẫu "theo ca"; điền Tất cả OK giữ vị trí, thiếu → tô đỏ không gửi, đủ → lưu; 375 px + 1400 px.
+
 ## 2026-11-26 (g) – Số đỏ trên menu chỉ đúng mục (gói `2026-11-26g_so_do_dung_muc`)
 **Lý do**: anh Sơn 26/11: số đỏ ở menu nhưng bấm vào không biết ở mục nào.
 **Nội dung**: `app.js`: `BADGE` + `setBadge(id, n, chú thích)` / `badgeEl(id)` (id = trang, `hub:<nhóm>` = tổng trang con, `cs:fill` / `cs:act` = tab Check sheet); gắn ở menu nhóm, thẻ trang con (`route()`), thanh dưới, Menu điện thoại, tab Check sheet; bỏ `state.dtBadge/csBadge`. Check sheet: khung `.cstodo` "Cần làm" gom theo mẫu, nút từng máy mở `#checksheet?template=&target=&date=`. `CheckSheet.cs` `Summary`: thêm `lateList` (mẫu, đối tượng, targetId, ngày, cột, hạn) và `moldList`; `DetectLate` thêm biến `target_id`, `date`.
