@@ -300,7 +300,11 @@ table.grid tr.rowbad td { background: #fee2e2; }
 .photoview img.pvcrop { display: block; margin: 0 auto 8px; width: 420px; max-width: 96vw; max-height: 30vh; object-fit: contain; background: #000; }
 /* ---- camera có khung ngắm + quét QR (18/11/2026) */
 td.good { color: var(--run); font-weight: 700; }
-.btn.qr { white-space: nowrap; }
+.btn.qr { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+/* Biểu tượng QR: Tabler Icons "qrcode" (MIT, tabler.io/icons) – 26/11/2026 */
+.qri { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.25em; background-color: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M4 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M7 17l0 .01'/%3E%3Cpath d='M14 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M7 7l0 .01'/%3E%3Cpath d='M4 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M17 7l0 .01'/%3E%3Cpath d='M14 14l3 0'/%3E%3Cpath d='M20 14l0 .01'/%3E%3Cpath d='M14 14l0 3'/%3E%3Cpath d='M14 20l3 0'/%3E%3Cpath d='M17 17l3 0'/%3E%3Cpath d='M20 17l0 3'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E%3Cpath d='M4 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M7 17l0 .01'/%3E%3Cpath d='M14 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M7 7l0 .01'/%3E%3Cpath d='M4 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M17 7l0 .01'/%3E%3Cpath d='M14 14l3 0'/%3E%3Cpath d='M20 14l0 .01'/%3E%3Cpath d='M14 14l0 3'/%3E%3Cpath d='M14 20l3 0'/%3E%3Cpath d='M17 17l3 0'/%3E%3Cpath d='M20 17l0 3'/%3E%3C/svg%3E") center / contain no-repeat; }
+.btn.qr .qri { color: var(--accent, #2563eb); }
+.btn.qr.primary .qri { color: inherit; }
 .qrver { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .qrmark { font-size: 13px; color: var(--dim); }
 .qrmark.ok { color: var(--run); font-weight: 700; }
@@ -393,7 +397,8 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
   .bottomnav { align-items: flex-end; box-shadow: 0 -2px 8px rgba(0,0,0,.06); }
   .bottomnav a, .bottomnav button { min-height: 52px; -webkit-tap-highlight-color: transparent; }
   .bottomnav button.qrnav { position: relative; }
-  .bottomnav button.qrnav b { width: 54px; height: 54px; margin: -22px auto 2px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 26px; line-height: 54px; box-shadow: 0 3px 10px rgba(37,99,235,.45); border: 3px solid #fff; }
+  .bottomnav button.qrnav b { width: 54px; height: 54px; margin: -22px auto 2px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 26px; line-height: 54px; box-shadow: 0 3px 10px rgba(37,99,235,.45); border: 3px solid #fff; display: flex; align-items: center; justify-content: center; }
+  .bottomnav button.qrnav b .qri { width: 28px; height: 28px; vertical-align: 0; }
   .bottomnav button.qrnav span { color: var(--accent); font-weight: 600; }
   .shell.sheet-open .scrim { display: block; position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0,0,0,.4); z-index: 55; }
   .sheet { display: flex; flex-direction: column; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; max-height: 86vh; max-height: 86dvh;

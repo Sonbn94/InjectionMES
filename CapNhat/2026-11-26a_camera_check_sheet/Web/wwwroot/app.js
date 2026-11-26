@@ -650,7 +650,7 @@ function shellBuild() {
   // Thanh dưới điện thoại: 2 nút trang · Quét QR nổi giữa · 1 nút trang · Menu (trang không được xem thì bỏ nút)
   var tabLinks = {}, tabs = MOBILE_TABS.filter(function (t) { return PAGES.some(function (p) { return p.id === t[0] && canView(p); }); })
     .map(function (t) { return tabLinks[t[0]] = h('a', { href: '#' + t[0] }, [h('b', { text: t[2] }), h('span', { text: t[1] })]); });
-  var qrBtn = h('button', { type: 'button', class: 'qrnav', 'aria-label': 'Quét QR', onclick: quickScan }, [h('b', { text: '▣' }), h('span', { text: 'Quét QR' })]);
+  var qrBtn = h('button', { type: 'button', class: 'qrnav', 'aria-label': 'Quét QR', onclick: quickScan }, [h('b', null, h('i', { class: 'qri', 'aria-hidden': 'true' })), h('span', { text: 'Quét QR' })]);
   var menuTab = h('button', { type: 'button', class: 'menutab', onclick: function () { toggleSheet(); } }, [h('b', { text: '☰' }), h('span', { text: 'Menu' })]);
   var bottom = h('div', { class: 'bottomnav' }, tabs.slice(0, 2).concat([qrBtn], tabs.slice(2), [menuTab]));
 
@@ -1775,7 +1775,7 @@ function pageMolds(page, params) {
     mold.dispatchEvent(new Event('change'));
     toast('Đã chọn khuôn ' + r.name + (r.mounted ? ' (đang lắp ' + r.mounted + ')' : '') + '.');
   }
-  var machineQr = qrIcon('▦ QR máy', function () {
+  var machineQr = qrIcon('QR máy', function () {
     scanQr('machine', 'Quét tem QR trên máy đúc').then(function (r) {
       if (r.kind === 'machine') {
         pickMachine(r.id, r.name);
@@ -1785,7 +1785,7 @@ function pageMolds(page, params) {
       else toast('QR "' + r.text + '" không khớp mã máy nào (Danh mục → Máy). Chọn máy trong danh sách.', true);
     }).catch(function (e) { if (e) fail(e); });
   });
-  var moldQr = qrIcon('▦ QR khuôn', function () {
+  var moldQr = qrIcon('QR khuôn', function () {
     scanQr('mold', 'Quét tem QR trên khuôn').then(function (r) {
       if (r.kind === 'mold') { pickMold(r); return; }
       if (r.kind === 'machine') { pickMachine(r.id, r.name); toast('Đây là QR máy – đã chọn máy ' + r.name + '. Quét tiếp tem trên khuôn.'); return; }
@@ -2095,7 +2095,7 @@ function scanQr(want, title) {
 }
 /** Nút quét tem QR trên máy đúc → chọn máy đó trong ô chọn máy selEl (phát sự kiện change). */
 function machineQrBtn(selEl) {
-  var b = qrIcon('▦ QR máy', function () {
+  var b = qrIcon('QR máy', function () {
     scanQr('machine', 'Quét tem QR trên máy đúc').then(function (r) {
       if (r.kind !== 'machine') { toast(r.kind === 'mold' ? 'Đây là QR khuôn ' + r.name + ' – quét tem QR trên máy đúc.' : 'QR "' + r.text + '" không khớp mã máy nào (Danh mục → Máy).', true); return; }
       selEl.value = String(r.id);
@@ -2110,7 +2110,7 @@ function machineQrBtn(selEl) {
 function mfield(selEl, label) { return field(label || 'Máy', selEl).concat([machineQrBtn(selEl)]); }
 /** Nút quét QR cho ô tìm kiếm khuôn / máy: quét → điền mã (mã tài sản / mã máy) vào ô và lọc ngay, rồi after(r). */
 function qrFindBtn(input, want, after) {
-  var b = qrIcon(want === 'machine' ? '▦ QR máy' : '▦ QR khuôn', function () {
+  var b = qrIcon(want === 'machine' ? 'QR máy' : 'QR khuôn', function () {
     scanQr(want, want === 'machine' ? 'Quét tem QR trên máy đúc' : 'Quét tem QR trên khuôn').then(function (r) {
       if (r.kind !== want) {
         toast(r.kind ? 'Đây là QR ' + (r.kind === 'mold' ? 'khuôn ' : 'máy ') + r.name + ' – quét tem trên ' + (want === 'mold' ? 'khuôn.' : 'máy.') :
@@ -2133,7 +2133,11 @@ function quickScan() {
     else toast('QR "' + r.text + '" không khớp khuôn / máy nào (Danh mục → Khuôn: mã tài sản; Danh mục → Máy: mã máy).', true);
   }).catch(function (e) { if (e) fail(e); });
 }
-function qrIcon(text, onclick, cls) { var b = btn(text || '▦ QR', onclick, 'qr ' + (cls || '')); b.title = 'Quét mã QR bằng camera'; return b; }
+/** Nút QR: biểu tượng Tabler "qrcode" (CSS .qri) + chữ (bỏ ký tự ▦ cũ ở đầu) – 26/11/2026. */
+function qrIcon(text, onclick, cls) {
+  var b = h('button', { class: 'btn qr ' + (cls || ''), type: 'button', onclick: onclick }, [h('i', { class: 'qri', 'aria-hidden': 'true' }), h('span', { text: (text || 'QR').replace(/^▦\s*/, '') })]);
+  b.title = 'Quét mã QR bằng camera'; return b;
+}
 
 /** Hỏi gán mã QR vừa quét (chưa gán cho khuôn nào) cho khuôn moldId. Promise<true | false>. */
 function assignQr(r, moldId, moldName, oldAsset) {
@@ -2367,7 +2371,7 @@ function photoPicker(onChange, assetFn) {
  */
 function qrVerifier() {
   var mold = null, text = null, mark = h('span', { class: 'qrmark' });
-  var b = qrIcon('▦ Quét QR khuôn', function () {
+  var b = qrIcon('Quét QR khuôn', function () {
     if (!mold) return;
     scanQr('mold', 'Quét tem QR trên khuôn ' + mold.name).then(function (r) {
       if (r.kind === 'mold' && String(r.id) === String(mold.id)) { set(r.text); mold.asset = r.code; toast('Đúng khuôn ' + mold.name + '.'); return; }
@@ -2495,7 +2499,7 @@ function pageMoldShot(page, params) {
     });
   }
   // quét tem QR trên khuôn → mở lịch sử khuôn đó
-  var qrFind = qrIcon('▦ QR khuôn', function () {
+  var qrFind = qrIcon('QR khuôn', function () {
     scanQr('mold', 'Quét tem QR trên khuôn').then(function (r) {
       if (r.kind !== 'mold') { toast(r.kind === 'machine' ? 'Đây là QR máy ' + r.name + ' – quét tem trên khuôn.' : 'QR "' + r.text + '" chưa gán cho khuôn nào. Mở khuôn trong bảng → "Gán mã QR".', true); return; }
       var row = all.filter(function (x) { return String(x.MoldId) === String(r.id); })[0];
@@ -2632,7 +2636,7 @@ function pageMoldShot(page, params) {
         { note: (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + ': số đọc ' + (r.CounterValue === null ? '–' : num(r.CounterValue)) + (r.ExpectedValue !== null ? ', dự kiến ' + num(r.ExpectedValue) : '') + (r.Reason ? ' · lý do: ' + r.Reason : ''), okText: 'Xác nhận' });
     }
     var dlg = h('div', { class: 'dialog wide xwide' }, [title, sub, body,
-      h('div', { class: 'foot' }, [edit && canEdit('molds') ? qrIcon(m.AssetCode ? '▦ Đổi mã QR' : '▦ Gán mã QR', setQr) : null,
+      h('div', { class: 'foot' }, [edit && canEdit('molds') ? qrIcon(m.AssetCode ? 'Đổi mã QR' : 'Gán mã QR', setQr) : null,
         edit && !m.NoCounter ? btn('Đọc kiểm tra', function () { addReading('Check'); }) : null, edit ? btn('Ghi bảo dưỡng', function () { addReading('Maint'); }) : null, btn('Đóng', close, 'primary')])]);
     ov = h('div', { class: 'overlay' }, dlg);
     document.body.appendChild(ov);
@@ -3449,7 +3453,7 @@ function pageCatalog(page) {
       if (ce) body.appendChild(h('div', { class: 'bar catbar' }, [btn('Thêm mới', function () { edit(meta, null); }, 'primary'), bEdit, bCopy, bDel, bNone, nSel]));
       body.appendChild(h('div', { class: 'bar' }, [
         ce ? btn('Nhập nhiều dòng (Excel/CSV/dán)', function () { importDlg(meta); }) : null, ce ? btn('Tải file mẫu', function () { template(meta); }) : null, btn('Xuất ra Excel', function () { exportAll(meta); }),
-        QRSPEC[cur] ? qrIcon('▦ In tem QR', function () { var p = g ? g.selected() : []; printQr(p.length ? p : meta.rows); }) : null]));
+        QRSPEC[cur] ? qrIcon('In tem QR', function () { var p = g ? g.selected() : []; printQr(p.length ? p : meta.rows); }) : null]));
       catQ.placeholder = cur === 'mold' ? MOLD_Q : 'Tìm trong mọi cột…';
       body.appendChild(h('div', { class: 'bar' }, [catQ, cur === 'mold' || cur === 'machine' ? qrFindBtn(catQ, cur) : null, catN]));
       var gbox = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });

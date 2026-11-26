@@ -1,0 +1,6 @@
+2026-11-26 (b) – Biểu tượng QR mới
+Lý do: anh Sơn 26/11: sửa biểu tượng QR trên giao diện cho đẹp, lấy icon trên internet.
+- Thay ký tự ▦ / ▣ bằng icon "qrcode" của Tabler Icons (giấy phép MIT, https://tabler.io/icons) – nhúng sẵn trong app.css (CSS mask, không tải từ internet khi chạy).
+- Các nút QR máy / QR khuôn / Quét QR khuôn / Gán – Đổi mã QR / In tem QR: icon xanh trước chữ; nút "Quét QR" giữa thanh dưới điện thoại: icon trắng trong vòng tròn xanh; trang Hướng dẫn cũng đổi theo.
+- Web\wwwroot\app.js, app.css, huongdan.html (chỉ web). Gói 26a cũng được thay app.js bản mới.
+Cách cài: CAP_NHAT.bat (Run as administrator) rồi Ctrl+F5.

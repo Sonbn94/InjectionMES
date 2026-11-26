@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (b) – Biểu tượng QR mới (gói `2026-11-26b_bieu_tuong_qr`)
+**Lý do**: anh Sơn 26/11: biểu tượng QR (▦ / ▣) xấu, lấy icon trên internet.
+**Nội dung**: icon "qrcode" của Tabler Icons (MIT, tabler.io/icons, @tabler/icons 3.19.0) nhúng vào `app.css` thành lớp `.qri` (CSS mask, đổi màu theo chữ, không tải internet khi chạy). `qrIcon()` tự thêm icon và bỏ ký tự ▦ cũ; nút "Quét QR" ở thanh dưới điện thoại dùng icon trắng trong vòng xanh; `huongdan.html` đổi theo.
+**Cách cập nhật**: chỉ web – `Web\wwwroot` đã chép (có hiệu lực ngay, Ctrl+F5).
+**Đã kiểm tra**: trên `http://localhost:8080`: nút trắng (icon xanh), nút xanh (icon trắng), nút Quét QR thanh dưới. **Chưa xem** trên điện thoại thật.
+
 ## 2026-11-26 (a) – Camera check sheet: bỏ khung ngắm, chạm màn hình để chụp (gói `2026-11-26a_camera_check_sheet`)
 **Lý do**: anh Sơn 26/11: (1) chụp ảnh check sheet không cần khung như chụp bộ đếm shot; (2) nút Chụp ở dưới cùng, xa tay.
 **Nội dung**: `app.js`: `cameraLive` thêm `opts.noGuide` (ẩn khung ngắm; dùng cho ảnh hạng mục và ảnh sau xử lý của check sheet); màn chụp ảnh (không phải quét QR) chạm vào khung hình là chụp, nút Chụp vẫn giữ; dòng hướng dẫn thêm "chạm màn hình để chụp".
