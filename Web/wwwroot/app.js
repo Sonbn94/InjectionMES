@@ -2016,8 +2016,11 @@ function cameraLive(opts) {
   return new Promise(function (ok, no) {
     var stream = null, track = null, closed = false, timer = null, torch = false;
     var video = h('video', { autoplay: '', playsinline: '', 'webkit-playsinline': '' }); video.muted = true; video.setAttribute('muted', ''); video.playsInline = true;
+    // opts.noGuide: ảnh thường (check sheet…) không vẽ khung ngắm (26/11/2026)
     var guide = h('div', { class: 'camguide ' + (qr ? 'sq' : 'rect') }, h('i'));
-    var msg = h('div', { class: 'cammsg', text: opts.title || (qr ? 'Đưa tem QR vào giữa khung vuông – tự nhận, không cần bấm' : 'Đưa dãy số bộ đếm vào trong khung, giữ yên rồi bấm Chụp') });
+    if (opts.noGuide && !qr) guide.style.display = 'none';
+    var msg = h('div', { class: 'cammsg', text: (opts.title ? opts.title + (qr ? '' : ' – chạm màn hình để chụp') : '') ||
+      (qr ? 'Đưa tem QR vào giữa khung vuông – tự nhận, không cần bấm' : 'Đưa dãy số bộ đếm vào trong khung, giữ yên rồi chạm màn hình để chụp') });
     var torchBtn = btn('💡 Đèn', function () {
       torch = !torch;
       track.applyConstraints({ advanced: [{ torch: torch }] }).then(function () { torchBtn.classList.toggle('primary', torch); }, function () { torch = false; });
@@ -2025,8 +2028,11 @@ function cameraLive(opts) {
     torchBtn.style.display = 'none';
     var shotBtn = qr ? null : btn('📷 Chụp', capture, 'primary camshot');
     var fileBtn = btn(qr ? 'Chụp bằng app camera' : 'App camera', function () { stop(); cameraFile(opts, false).then(ok, no); });
-    var ov = h('div', { class: 'camera' }, [h('div', { class: 'camview' }, [video, guide]), msg,
+    var view = h('div', { class: 'camview' }, [video, guide]);
+    var ov = h('div', { class: 'camera' }, [view, msg,
       h('div', { class: 'cambar' }, [btn('Hủy', cancel), torchBtn, fileBtn, shotBtn])]);
+    // Chạm vào khung hình là chụp luôn (nút Chụp ở dưới xa tay) – 26/11/2026
+    if (!qr) { view.style.cursor = 'pointer'; view.addEventListener('click', capture); }
     document.body.appendChild(ov);
     function onKey(e) { if (e.key === 'Escape') cancel(); }
     document.addEventListener('keydown', onKey);
@@ -2058,7 +2064,7 @@ function cameraLive(opts) {
       }, function (e) { if (!closed) { msg.textContent = e.message; timer = setTimeout(scan, 1000); } });
     }
     function capture() {
-      if (!video.videoWidth) return;
+      if (closed || !video.videoWidth) return;
       var vw = video.videoWidth, vh = video.videoHeight, k = Math.min(1, 1600 / Math.max(vw, vh)), c = document.createElement('canvas');
       c.width = Math.round(vw * k); c.height = Math.round(vh * k);
       c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
@@ -4125,7 +4131,7 @@ var CS_ACT = { New: ['Mới', '#dc2626'], Doing: ['Đang xử lý', '#d97706'], 
 /** Chụp ảnh bằng camera của app rồi trả data URL (dùng trong hộp thoại xử lý việc). */
 function csPickPhoto(thumb, state) {
   return btn('📷 Chụp ảnh', function () {
-    camera({ mode: 'photo', title: 'Ảnh sau xử lý' }).then(function (d) { state.photo = d; thumb.src = d; thumb.style.display = ''; }, function (e) { if (e) fail(e); });
+    camera({ mode: 'photo', title: 'Ảnh sau xử lý', noGuide: true }).then(function (d) { state.photo = d; thumb.src = d; thumb.style.display = ''; }, function (e) { if (e) fail(e); });
   });
 }
 
@@ -4596,7 +4602,7 @@ page.appendChild(bar); page.appendChild(qbar); page.appendChild(tabs); page.appe
     return card;
   }
   function takePhoto(it, v, redraw) {
-    camera({ mode: 'photo', title: it.text }).then(function (dataUrl) {
+    camera({ mode: 'photo', title: it.text, noGuide: true }).then(function (dataUrl) {
       toast('Đang tải ảnh…');
       return api('POST', '/api/checksheet/photo', slotBody({ item: it.key, photo: dataUrl })).then(function (r) { v.photos.push(r.id); redraw(); toast('Đã tải ảnh.'); draftSave(); }, function (e) {
         if (/Không kết nối/.test(e.message)) { v.local.push(dataUrl); redraw(); toast('Không có mạng – ảnh giữ trên máy, sẽ gửi khi có mạng.', true); draftSave(); } else throw e;

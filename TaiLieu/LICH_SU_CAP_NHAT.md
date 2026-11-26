@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (a) – Camera check sheet: bỏ khung ngắm, chạm màn hình để chụp (gói `2026-11-26a_camera_check_sheet`)
+**Lý do**: anh Sơn 26/11: (1) chụp ảnh check sheet không cần khung như chụp bộ đếm shot; (2) nút Chụp ở dưới cùng, xa tay.
+**Nội dung**: `app.js`: `cameraLive` thêm `opts.noGuide` (ẩn khung ngắm; dùng cho ảnh hạng mục và ảnh sau xử lý của check sheet); màn chụp ảnh (không phải quét QR) chạm vào khung hình là chụp, nút Chụp vẫn giữ; dòng hướng dẫn thêm "chạm màn hình để chụp".
+**Cách cập nhật**: chỉ web – `Web\wwwroot\app.js` đã chép (MesWeb phục vụ file tĩnh nên có hiệu lực ngay, Ctrl+F5); gói để `CAP_NHAT.bat` cài lại cho đồng bộ.
+**Đã kiểm tra**: trên `http://localhost:8080` với luồng camera giả: check sheet không có khung, chạm khung hình → trả ảnh JPEG, đóng camera; chụp bộ đếm vẫn có khung, chạm cũng chụp. **Chưa thử** trên điện thoại thật.
+
 ## 2026-11-25 (f) – Tên cột gọn, cột Khách hàng, menu gom nhóm, Shot theo giờ (gói `2026-11-25f_menu_gon_shot_theo_gio`)
 **Lý do**: anh Sơn 25/11: (1) tên cột trên MES bỏ phần trong ngoặc, ghi chú cách nhập chỉ để ở file mẫu; (2) cột *Sản phẩm* của danh mục khuôn đổi thành *Khách hàng*; (3) gom chức năng cho thanh menu đơn giản; (4) lưu shot theo giờ để quản lý OEE sâu hơn.
 **Nội dung**: `Database_ShotTheoGio_KhachHang.sql`: bảng `ShotHour` (máy × giờ: shot, sản phẩm, giây chạy / dừng / lỗi / mất KN, giờ nghỉ, dừng có kế hoạch, tổng chu kỳ, khuôn chính), thủ tục `usp_CalcShotHour` (tối đa 62 ngày / lần), view `vw_ShotHour` (A, P), quyền mes_app / mes_grafana, tính lại toàn bộ dữ liệu cũ; `Mold.ProductName` bỏ " | Asset …" (chỉ khi đã có AssetCode). `MesWeb.exe`: `ShotHour.cs` (`GET /api/shothour?date=&machine=&days=`, tự tính 3 giờ gần nhất mỗi 5 phút, mỗi giờ tính lại 2 ngày), chức năng `shothour` (Access), danh mục có `hint` / `aliases` (tên cột ngắn, ghi chú riêng, tên cũ vẫn nhập được), tham số `/nojobs` để chạy thử song song không chạy việc nền. `app.js` / `app.css`: `HUBS` (8 mục thanh bên, thẻ trang con `.hubbar`, Menu điện thoại nhóm theo mục), `shortLabel()` trong `grid()`, file mẫu danh mục ghi chú trong ngoặc, trang **Shot theo giờ**.

@@ -1,0 +1,7 @@
+2026-11-26 (a) – Camera check sheet: bỏ khung ngắm, chạm màn hình để chụp
+Lý do: anh Sơn 26/11:
+1. Chụp ảnh check sheet không cần khung chữ nhật như chụp bộ đếm shot → ảnh hạng mục / ảnh sau xử lý không vẽ khung (camera({ noGuide: true })).
+2. Nút Chụp ở dưới cùng, xa tay → trong màn hình camera (chụp ảnh, không phải quét QR) chạm vào khung hình là chụp luôn. Nút Chụp vẫn giữ.
+   Áp dụng cho mọi màn chụp ảnh (bộ đếm shot, lỗi sản phẩm, check sheet). Quét QR không đổi.
+- Web\wwwroot\app.js (chỉ web, không đổi DB / exe)
+Cách cài: CAP_NHAT.bat (Run as administrator) rồi Ctrl+F5 trên điện thoại / web.

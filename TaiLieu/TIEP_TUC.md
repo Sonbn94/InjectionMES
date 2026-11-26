@@ -21,6 +21,7 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
+- **26/11/2026 – gói `2026-11-26a_camera_check_sheet` (camera check sheet bỏ khung, chạm màn hình để chụp; chỉ app.js) – `Web\wwwroot\app.js` đã chép (có hiệu lực ngay), chưa thử trên điện thoại thật.**
 - **25/11/2026 – gói `2026-11-25f_menu_gon_shot_theo_gio` (tên cột gọn + ghi chú ở file mẫu, cột Khách hàng, menu 8 mục `HUBS`, Shot theo giờ `ShotHour`) – ĐÃ CÀI 25/11 13:02 (Claude tự chạy CapNhatTatCa.ps1 nogit, THÀNH CÔNG), `Web\` đã commit.** Kiểm tra: đăng nhập → Hiệu suất & báo cáo → Shot theo giờ; Danh mục → Khuôn (cột Khách hàng, Tải file mẫu).
 - **24/11/2026 – Bộ chuyển máy chủ** (anh sắp đổi PC server): máy cũ `CHUYEN_MAY_1_XUAT_GOI.bat` → gói `E:\MES_ChuyenMay\MES_ChuyenMay_*` (~1,8 GB, có MatKhau + CA .pfx) → máy mới chạy `CAI_DAT_SERVER_MOI.bat` trong gói (`Scripts\CaiServerMoi.ps1`, gọi `CaiDatMayChuMoi.ps1`). Đã xuất thử gói 20261124_2243 + khôi phục .bak đúng; **chưa chạy trên PC mới thật** – khi anh có PC mới: xuất lại gói `Y` (chính thức) rồi cài, đọc `KetQua\CaiServerMoi_ketqua.txt`.
 - **24/11/2026 – gói `2026-11-25e_collector_khong_mat_shot` (Collector: không bỏ shot khi SQL bận, bù shot sau mất kết nối, giờ Dừng đúng, Mất kết nối khi dừng dịch vụ, đổi cấu hình không đếm trùng; chỉ InjectionCollector.exe) đã thử bằng máy giả lập Modbus trên MES_THU, ĐÃ CÀI server 24/11 14:27 (Claude tự chạy CapNhatTatCa.ps1, THÀNH CÔNG; 5 máy kết nối lại ngay).**
