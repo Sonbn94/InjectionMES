@@ -21,6 +21,7 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
+- **26/11/2026 – gói `2026-11-26e_phan_tich_dien_thoai` (Phân tích sản xuất gọn trên điện thoại; chỉ web) – ĐÃ CÀI 26/11 12:59 (THÀNH CÔNG).**
 - **26/11/2026 – gói `2026-11-26d_danh_muc_tuy_chon` (SQL 36 + MesWeb.exe + web: danh mục tự sửa có icon – lý do dừng, lỗi đúc, lý do lệch số đếm, ghi chú nhanh) – ĐÃ CÀI 26/11 12:47 cùng 26a/b/c (Claude chạy CapNhatTatCa.ps1 nogit qua UAC, THÀNH CÔNG; SQL 36 có trên MES, 2 dịch vụ Running). DB thử `MES_THU` đã khôi phục lại (26/11) để thử. MSBuild trên server hiện là `C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe`.**
 - **26/11/2026 – gói `2026-11-26c_icon_tabler_ly_do_dung` (icon Tabler toàn MES – thêm icon bằng `Scripts\TaoIconTabler.py`, gọi `tiIcon(tên)` / `btn(chữ, hàm, lớp, tên icon)`; chọn lý do dừng nhanh) – `Web\wwwroot` đã chép (có hiệu lực ngay). Chưa thử gán thật khi đăng nhập.**
 - **26/11/2026 – gói `2026-11-26b_bieu_tuong_qr` (icon QR Tabler "qrcode", lớp CSS `.qri`; chỉ web) – `Web\wwwroot` đã chép (có hiệu lực ngay).**

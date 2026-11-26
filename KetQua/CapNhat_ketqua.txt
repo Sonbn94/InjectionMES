@@ -1,27 +1,34 @@
-﻿CẬP NHẬT – 2026-11-26 12:47:59
-Gói: 2026-11-26a_camera_check_sheet
+﻿CẬP NHẬT – 2026-11-26 12:59:39
+Gói: 2026-11-26e_phan_tich_dien_thoai
 Lý do / nội dung:
-   2026-11-26 (a) – Camera check sheet: bỏ khung ngắm, chạm màn hình để chụp
-   Lý do: anh Sơn 26/11:
-   1. Chụp ảnh check sheet không cần khung chữ nhật như chụp bộ đếm shot → ảnh hạng mục / ảnh sau xử lý không vẽ khung (camera({ noGuide: true })).
-   2. Nút Chụp ở dưới cùng, xa tay → trong màn hình camera (chụp ảnh, không phải quét QR) chạm vào khung hình là chụp luôn. Nút Chụp vẫn giữ.
-      Áp dụng cho mọi màn chụp ảnh (bộ đếm shot, lỗi sản phẩm, check sheet). Quét QR không đổi.
-   - Web\wwwroot\app.js (chỉ web, không đổi DB / exe)
-   Cách cài: CAP_NHAT.bat (Run as administrator) rồi Ctrl+F5 trên điện thoại / web.
+   2026-11-26 (e) – Phân tích sản xuất: tối ưu giao diện điện thoại
+   Lý do: anh Sơn 26/11: kiểm tra giao diện điện thoại của các mục trong Phân tích sản xuất và tối ưu.
+   Trước (màn 375 px): tab con xuống 2 dòng, bộ lọc chiếm cả màn hình đầu, ô chỉ số to, bảng thành thẻ rất dài (mỗi cột 1 dòng – Thay khuôn 13 dòng/thẻ),
+   Pareto 3 dòng/mục với chữ dài.
+   Sau:
+   - 4 tab (Lỗi đúc · Dừng máy · Theo khuôn · Thay khuôn) thành 4 ô có icon trên 1 dòng, ô đang xem nền xanh.
+   - Bộ lọc gọn: Từ ngày | Đến ngày 1 dòng, Máy + QR máy 1 dòng, Tải | Excel 1 dòng.
+   - Ô chỉ số 3 ô/dòng (4 ô thì 2 × 2), chữ nhỏ gọn.
+   - Pareto: tên + số chính (giờ / số sp) cùng 1 dòng, thanh mảnh, chi tiết chữ nhỏ bên dưới.
+   - Bảng → thẻ lưới 3 cột: tên máy / khuôn làm tiêu đề đậm, mỗi ô nhãn nhỏ trên – số đậm dưới, ô trống ẩn → 3 thẻ / màn hình thay vì 1.
+   - Máy tính: giữ như cũ (thêm icon trên tab, nút Tải / Excel có icon).
+   - Web\wwwroot\app.js, app.css (chỉ web).
+   Đã thử: bản thử cổng 8091 (DB MES_THU, dữ liệu 20–26/11) ở 375 px: 4 tab; máy tính 1024 px.
+   Cách cài: CAP_NHAT.bat (Run as administrator) rồi tải lại app trên điện thoại.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26a_camera_check_sheet_20261126_124759\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26e_phan_tich_dien_thoai_20261126_125939\Web
+   + wwwroot\app.css
    + wwwroot\app.js
-   + wwwroot\tabler-icons.json
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261126.log:
-     2026-11-26 12:47:54 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-11-26 12:47:54 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-26 12:48:00 === MesWeb đã dừng ===
-     2026-11-26 12:48:02 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
      2026-11-26 12:48:02 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-26 12:48:24 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-11-26 12:59:39 === MesWeb đã dừng ===
+     2026-11-26 12:59:46 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-26 12:59:46 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26a_camera_check_sheet_20261126_124759\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26e_phan_tich_dien_thoai_20261126_125939\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
