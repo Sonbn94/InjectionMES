@@ -783,6 +783,7 @@ var PAGES = [
   { id: 'access', title: 'Phân quyền & tính năng', short: 'Phân quyền', icon: 'lock', level: 3, render: pageAccess },
   { id: 'audit', title: 'Nhật ký thao tác', short: 'Nhật ký', icon: 'history', level: 3, render: pageAudit },
   { id: 'notify', title: 'Thông báo', short: 'Cài thông báo', icon: 'speakerphone', level: 3, render: pageNotify },              // thông báo đẩy (19/11/2026)
+  { id: 'backup', title: 'Sao lưu dữ liệu', short: 'Sao lưu', icon: 'database-export', level: 3, render: pageBackup },            // 26/11/2026
   { id: 'checksheetcfg', title: 'Mẫu check sheet', short: 'Mẫu check sheet', icon: 'puzzle', level: 3, render: pageCheckSheetCfg },
   { id: 'install', title: 'Cài app lên điện thoại', short: 'Cài app', icon: 'device-mobile-down', level: 0, render: pageInstall },
   { id: 'guide', title: 'Hướng dẫn sử dụng', short: 'Hướng dẫn', icon: 'book', level: 0, render: pageGuide },          // 20/11/2026 – mọi người xem được
@@ -798,7 +799,7 @@ var HUBS = [
   { id: 'checksheet', title: 'Check sheet', icon: 'clipboard-check', pages: ['checksheet'] },
   { id: 'h_perf', title: 'Hiệu suất & báo cáo', icon: 'chart-bar', pages: ['oee', 'shothour', 'analysis', 'shotreport'] },
   { id: 'catalog', title: 'Danh mục', icon: 'list-details', pages: ['catalog'] },
-  { id: 'h_sys', title: 'Hệ thống', icon: 'settings', pages: ['users', 'access', 'notify', 'checksheetcfg', 'comm', 'audit'] },
+  { id: 'h_sys', title: 'Hệ thống', icon: 'settings', pages: ['users', 'access', 'notify', 'checksheetcfg', 'comm', 'backup', 'audit'] },
   { id: 'h_help', title: 'Trợ giúp', icon: 'help-circle', pages: ['guide', 'install'] }
 ];
 /* ---- Số đỏ (26/11/2026): 1 nơi giữ số đếm, mọi chỗ trỏ tới mục đó cùng hiện – menu nhóm (tổng các trang con), thẻ trang con, thanh dưới,
@@ -819,7 +820,7 @@ function pageById(id) { return PAGES.filter(function (p) { return p.id === id; }
 function hubOf(id) { return HUBS.filter(function (x) { return x.pages.indexOf(id) >= 0; })[0] || null; }
 /** Trang trong mục mà người dùng được xem (bỏ trang ẩn). */
 function hubPages(hub) { return hub.pages.map(pageById).filter(function (p) { return p && !p.hidden && canView(p); }); }
-var ADMIN_PAGES = { users: 1, audit: 1, access: 1, notify: 1, checksheetcfg: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, checksheet: 1, shotreport: 1, rejects: 1, catalog: 2 };
+var ADMIN_PAGES = { users: 1, audit: 1, access: 1, notify: 1, checksheetcfg: 1, backup: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, checksheet: 1, shotreport: 1, rejects: 1, catalog: 2 };
 function canView(p) {
   var u = state.user; if (ADMIN_PAGES[p.id]) return u.level >= 3;
   var a = state.access && state.access[p.id]; if (!a) return u.level >= p.level;
@@ -3978,6 +3979,143 @@ function pageAudit(page) {
   listPage(page, { csvName: 'NhatKyThaoTac', filters: [].concat(field('Từ ngày', from), field('Tìm', q)),
     cols: [{ key: 'Ts', label: 'Thời gian', fmt: fmtDT }, { key: 'UserName', label: 'Người dùng' }, { key: 'Computer', label: 'Máy tính' }, { key: 'Action', label: 'Thao tác' }, { key: 'Detail', label: 'Chi tiết', wrap: true }],
     url: function () { return '/api/audit?' + qs({ from: from.value + 'T00:00', q: q.value.trim() }); } });
+}
+
+// ------------------------------------------------------------ Sao lưu dữ liệu (26/11/2026 – TaiLieu\PHUONG_AN_SAO_LUU_CLOUD.md), chỉ Quản trị
+/* 3 tab: Cài đặt (lịch, thư mục, mật khẩu mã hóa, nơi lưu ngoài, nút Thử kết nối / Sao lưu ngay), Lịch sử (BackupRun), Khôi phục (file trên server
+   + nơi lưu ngoài, Tải về .7z, Khôi phục thử). Mật khẩu không bao giờ gửi về trình duyệt: ô trống = giữ mật khẩu đã lưu. */
+var BK_DAYS = [[1, 'T2'], [2, 'T3'], [3, 'T4'], [4, 'T5'], [5, 'T6'], [6, 'T7'], [0, 'CN']];
+function bkKind(k) { return { Auto: 'Tự động', Manual: 'Bấm tay', Test: 'Thử kết nối', Restore: 'Khôi phục thử' }[k] || k; }
+function pageBackup(page) {
+  var tabs = h('div', { class: 'tabs' }), head = h('div', { class: 'commcards' }), box = h('div', { class: 'bkbox' }), tab = 'cfg', S = null, poll = null;
+  [['cfg', 'Cài đặt'], ['log', 'Lịch sử'], ['files', 'Khôi phục']].forEach(function (t) {
+    tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], class: t[0] === tab ? 'on' : '', onclick: function () { tab = t[0]; [].forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.getAttribute('data-id') === tab); }); draw(); } }));
+  });
+  page.appendChild(tabs); page.appendChild(head); page.appendChild(box);
+  function alive() { return document.body.contains(box); }
+  function load(silent) {
+    return api('GET', '/api/backup/settings').then(function (r) {
+      var was = S && S.running; S = r; drawHead();
+      if (r.running && !poll) poll = setInterval(function () { if (!alive()) { clearInterval(poll); poll = null; return; } load(true); }, 3000);
+      if (!r.running && poll) { clearInterval(poll); poll = null; }
+      if (was && !r.running) { var L = r.last && r.last[0]; toast(L && L.Error ? 'Lỗi: ' + L.Error : 'Đã xong.', !!(L && L.Error)); if (tab !== 'cfg') draw(); }
+      if (!silent) draw();
+    }, function (e) { if (!silent) fail(e); });
+  }
+  function ago(s) { if (!s) return null; var hrs = (Date.now() - new Date(s).getTime()) / 3600e3; return hrs; }
+  function drawHead() {
+    clear(head); if (!S) return;
+    var L = S.last && S.last[0], lb = S.lastBak, hb = lb ? ago(lb.at) : null, hc = ago(S.lastCloud);
+    head.appendChild(commStat('Bản trên server gần nhất', lb ? fmtDT(lb.at).slice(0, 16) : 'chưa có', !lb || hb > 26 ? 'bad' : 'good', lb ? lb.file + ' · ' + num(lb.mb, 1) + ' MB' : ''));
+    head.appendChild(commStat('Nơi lưu ngoài gần nhất', S.lastCloud ? fmtDT(S.lastCloud).slice(0, 16) : (S.cfg.cloudOn ? 'chưa có' : 'chưa bật'), !S.cfg.cloudOn ? '' : !S.lastCloud || hc > 26 ? 'bad' : 'good'));
+    head.appendChild(commStat('Lần chạy gần nhất', L ? fmtDT(L.StartAt).slice(0, 16) + ' · ' + bkKind(L.Kind) : 'chưa có', !L ? '' : L.Error ? 'bad' : 'good', L && L.Error ? L.Error : ''));
+    head.appendChild(commStat('Lịch tự động trên web', S.cfg.auto ? S.cfg.time + (S.cfg.days.length ? ' · ' + BK_DAYS.filter(function (d) { return S.cfg.days.indexOf(d[0]) >= 0; }).map(function (d) { return d[1]; }).join(' ') : ' mỗi ngày') : 'tắt', S.cfg.auto ? 'good' : 'warn', 'Tác vụ Windows 02:00 (backup_database.bat) vẫn chạy làm dự phòng.'));
+    if (S.running) head.appendChild(commStat('Đang chạy: ' + bkKind(S.running), S.step || '…', 'warn'));
+  }
+  function draw() { clear(box); if (!S) return; if (!S.installed) { box.appendChild(h('div', { class: 'empty', text: 'Chưa cài Database\\41_SaoLuuWeb.sql.' })); return; } if (tab === 'cfg') drawCfg(); else if (tab === 'log') drawLog(); else drawFiles(); }
+
+  // ---------------- cài đặt
+  function drawCfg() {
+    var c = JSON.parse(JSON.stringify(S.cfg)), f = h('div', { class: 'bkform' });
+    function row(label, el, hint) { f.appendChild(h('label', { text: label })); f.appendChild(h('div', { class: 'bkrow' }, [el].concat(hint ? [h('small', { class: 'hint', text: hint })] : []))); }
+    function sec(t) { f.appendChild(h('h3', { class: 'bksec', text: t })); }
+    function txt(v, ph, w) { return h('input', { type: 'text', value: v || '', placeholder: ph || '', style: 'width:' + (w || 320) + 'px;max-width:100%' }); }
+    function pw(ph) { return h('input', { type: 'password', value: '', placeholder: ph, autocomplete: 'new-password', style: 'width:220px' }); }
+    function cb(v, label) { var i = h('input', { type: 'checkbox', checked: !!v }); return [h('label', { class: 'chk' }, [i, ' ' + label]), i]; }
+    sec('Lịch');
+    var auto = cb(c.auto, 'Tự sao lưu theo lịch'); row('Tự động', auto[0], 'Tác vụ Windows 02:00 vẫn chạy làm dự phòng; lịch trên web dùng lại bản .bak tác vụ đó vừa tạo.');
+    var time = h('input', { type: 'time', value: c.time }); row('Giờ chạy', time);
+    var dayBox = h('div', { class: 'bkdays' }), dayCb = {};
+    BK_DAYS.forEach(function (d) { var x = cb(c.days.indexOf(d[0]) >= 0, d[1]); dayCb[d[0]] = x[1]; dayBox.appendChild(x[0]); });
+    row('Ngày chạy', dayBox, 'Không chọn ngày nào = mỗi ngày.');
+    sec('Bản trên server');
+    var dir = txt(c.dir, S.defaultDir); row('Thư mục sao lưu', dir, 'Trống = ' + S.defaultDir + '. Thư mục mới phải cho dịch vụ SQL Server quyền ghi.');
+    var keep = numInput('int', { value: c.keepDays, style: 'width:80px' }); row('Giữ (ngày)', keep);
+    var copy = txt(c.copyDir, 'vd. E:\\MES_Backup2 hoặc \\\\NAS\\MES'); row('Chép thêm sang', copy, 'Ổ cứng khác / ổ mạng (máy server phải có quyền ghi). Trống = không chép.');
+    var photos = cb(c.incPhotos, 'Chép cả ảnh mới (MES_Anh) sang thư mục này'); row('', photos[0]);
+    sec('Mã hóa');
+    var zp = pw(c.hasZipPass ? 'đã lưu ●●●● – nhập để đổi' : 'tối thiểu 8 ký tự'), zp2 = pw('nhập lại');
+    row('Mật khẩu mã hóa', h('span', null, [zp, ' ', zp2]), 'Mất mật khẩu này = không mở được bản sao lưu. Ghi ra giấy / cất ngoài server. Đang dùng mật khẩu số ' + (c.zipPassNo || 0) + '.');
+    var clearZ = cb(false, 'Xóa mật khẩu mã hóa (không nén / mã hóa nữa)'); if (c.hasZipPass) row('', clearZ[0]);
+    var hint = txt(c.hint, 'vd. sổ IT trang 3 (không ghi mật khẩu ở đây)'); row('Gợi ý nhớ', hint);
+    var cfgf = cb(c.incConfig, 'Gói kèm file cấu hình (MesWeb.exe.config, InjectionCollector.exe.config)'); row('', cfgf[0]);
+    sec('Nơi lưu ngoài');
+    var on = cb(c.cloudOn, 'Gửi bản đã mã hóa ra nơi lưu ngoài'); row('Bật', on[0]);
+    var type = sel(S.types, c.cloudType); row('Loại', type);
+    var url = txt(c.url, ''), user = txt(c.user, '', 240), pass = pw(c.hasPass ? 'đã lưu ●●●● – nhập để đổi' : ''), folder = txt(c.folder, 'MES_Backup', 200);
+    var clearP = cb(false, 'Xóa mật khẩu đã lưu');
+    var smtpHost = txt(c.smtpHost, 'mail.kbtech.biz', 220), smtpPort = numInput('int', { value: c.smtpPort, style: 'width:70px' }), smtpSsl = cb(c.smtpSsl, 'SSL/TLS');
+    var mailTo = txt(c.mailTo, 'mes-backup@kbtech.biz', 240), maxMB = numInput('int', { value: c.maxMB, style: 'width:70px' });
+    var dyn = h('div', { class: 'bkform bkdyn' }); f.appendChild(dyn);
+    function drow(label, el, hint2) { dyn.appendChild(h('label', { text: label })); dyn.appendChild(h('div', { class: 'bkrow' }, [el].concat(hint2 ? [h('small', { class: 'hint', text: hint2 })] : []))); }
+    function drawType() {
+      clear(dyn); var t = type.value;
+      if (t === 'folder') { url.placeholder = '\\\\NAS\\MES_Backup hoặc E:\\MES_Cloud'; drow('Đường dẫn', url); drow('Tài khoản NAS', user, 'Chỉ khi ổ mạng cần đăng nhập (vd. NAS\\backup).'); drow('Mật khẩu NAS', pass); }
+      else if (t === 'email') { drow('Máy chủ SMTP', h('span', null, [smtpHost, ' cổng ', smtpPort, ' ', smtpSsl[0]])); drow('Tài khoản gửi', user, 'Email đăng nhập SMTP (cũng là người gửi).'); drow('Mật khẩu', pass); drow('Gửi tới', mailTo); drow('Giới hạn file (MB)', maxMB, 'Bản .7z lớn hơn sẽ báo lỗi (hộp thư thường giới hạn 20–25 MB).'); }
+      else { url.placeholder = 'https://mail.kbtech.biz'; drow('Địa chỉ', url); drow('Tài khoản', user, 'Hộp thư riêng cho sao lưu, không bật xác thực 2 lớp.'); drow('Mật khẩu', pass); dyn.appendChild(h('div', { class: 'info', style: 'grid-column:1/-1', text: 'Drive iNET chưa hoàn thiện: cần đăng nhập Drive 1 lần cùng Claude để ghi lại cách đăng nhập / tải file.' })); }
+      if (t !== 'email') drow('Thư mục trên nơi lưu', folder, 'Bản sao lưu nằm ở <thư mục>/<năm>/MES_yyyyMMdd_HHmm.7z');
+      if (c.hasPass) drow('', clearP[0]);
+    }
+    type.addEventListener('change', drawType); drawType();
+    var kd = numInput('int', { value: c.keepDaily, style: 'width:70px' }), km = numInput('int', { value: c.keepMonthly, style: 'width:70px' }), rt = numInput('int', { value: c.retries, style: 'width:60px' });
+    row('Giữ trên nơi lưu', h('span', null, [kd, ' ngày gần nhất + ', km, ' bản đầu tháng']), 'Email không tự xóa được bản cũ.');
+    row('Thử lại khi lỗi', h('span', null, [rt, ' lần, cách 10 phút']));
+    box.appendChild(f);
+    function collect() {
+      return { auto: auto[1].checked, time: time.value, days: BK_DAYS.filter(function (d) { return dayCb[d[0]].checked; }).map(function (d) { return d[0]; }),
+        dir: dir.value.trim(), keepDays: keep.value, copyDir: copy.value.trim(), incPhotos: photos[1].checked, incConfig: cfgf[1].checked,
+        zipPass: zp.value, zipPass2: zp2.value, clearZipPass: clearZ[1].checked, hint: hint.value.trim(),
+        cloudOn: on[1].checked, cloudType: type.value, url: url.value.trim(), user: user.value.trim(), pass: pass.value, clearPass: clearP[1].checked, folder: folder.value.trim(),
+        smtpHost: smtpHost.value.trim(), smtpPort: smtpPort.value, smtpSsl: smtpSsl[1].checked, mailTo: mailTo.value.trim(), maxMB: maxMB.value,
+        keepDaily: kd.value, keepMonthly: km.value, retries: rt.value };
+    }
+    function save() { return api('POST', '/api/backup/settings', collect()).then(function (r) { S = r; drawHead(); toast('Đã lưu cài đặt sao lưu.'); draw(); return r; }); }
+    function startJob(url2, msg) { return api('POST', url2, {}).then(function (r) { S = r; toast(msg); load(true); }); }
+    box.appendChild(h('div', { class: 'bar bkbtns' }, [
+      btn('Lưu cài đặt', function (e) { var b = e.currentTarget; b.disabled = true; save().catch(fail).then(function () { b.disabled = false; }); }, 'primary', 'device-floppy'),
+      btn('Thử kết nối nơi lưu ngoài', function () { save().then(function () { return startJob('/api/backup/test', 'Đang thử kết nối…'); }).catch(fail); }, '', 'plug-connected'),
+      btn('Sao lưu ngay', function () { if (!confirmBox('Lưu cài đặt rồi sao lưu ngay?')) return; save().then(function () { return startJob('/api/backup/run', 'Đang sao lưu…'); }).catch(fail); }, '', 'database-export'),
+      h('span', { class: 'hint', text: 'DB: ' + S.db + (S.sevenZip ? '' : ' · CHƯA CÀI 7-Zip trên server') })]));
+  }
+
+  // ---------------- lịch sử
+  function drawLog() {
+    var from = h('input', { type: 'date', value: dateInput(hoursAgo(24 * 60)) });
+    var res = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }), rows = [];
+    var cols = [{ key: 'StartAt', label: 'Bắt đầu', fmt: fmtDT }, { key: 'Kind', label: 'Loại', fmt: bkKind }, { key: 'UserName', label: 'Người bấm' },
+      { key: 'EndAt', label: 'Thời gian', num: true, fmt: function (v, r) { return v ? Math.max(0, Math.round((new Date(v) - new Date(r.StartAt)) / 1000)) + ' s' : 'đang chạy'; } },
+      { key: 'BakMB', label: '.bak (MB)', num: true, fmt: function (v) { return v === null ? '' : num(v, 1); } }, { key: 'ZipMB', label: '.7z (MB)', num: true, fmt: function (v) { return v === null ? '' : num(v, 1); } },
+      { key: 'PasswordNo', label: 'Mật khẩu số', num: true }, { key: 'CopyOk', label: 'Chép', fmt: function (v) { return v === true ? '✓' : v === false ? '✗' : ''; } },
+      { key: 'CloudOk', label: 'Nơi lưu ngoài', fmt: function (v, r) { return v === true ? '✓ ' + (r.CloudPath || '') : v === false ? '✗' : ''; } },
+      { key: 'Note', label: 'Ghi chú', wrap: true }, { key: 'Error', label: 'Lỗi', wrap: true, cls: function (v) { return v ? 'bad' : ''; } }];
+    function go() {
+      api('GET', '/api/backup/runs?' + qs({ from: from.value })).then(function (r) { rows = r; clear(res); res.appendChild(grid(rows, cols)); }, fail);
+    }
+    box.appendChild(h('div', { class: 'bar' }, [].concat(field('Từ ngày', from), [btn('Tải', go, 'primary'), btn('Xuất CSV', function () { exportCsv('LichSuSaoLuu', rows, cols); })])));
+    box.appendChild(res); go();
+  }
+
+  // ---------------- khôi phục
+  function drawFiles() {
+    var res = h('div', { class: 'bkfiles' }); box.appendChild(res);
+    api('GET', '/api/backup/files').then(function (r) {
+      res.appendChild(h('h3', { class: 'bksec', text: 'Trên server – ' + r.dir }));
+      res.appendChild(grid(r.files, [{ key: 'name', label: 'File' }, { key: 'kind', label: 'Loại' }, { key: 'at', label: 'Lúc', fmt: fmtDT }, { key: 'mb', label: 'MB', num: true, fmt: function (v) { return num(v, 1); } },
+        { key: 'x', label: '', sort: false, fmt: function (v, x) {
+          return h('span', null, [
+            x.name.slice(-3) === '.7z' ? h('a', { class: 'btn', href: '/api/backup/download?' + qs({ name: x.name }), text: 'Tải về' }) : '',
+            btn('Khôi phục thử', function () {
+              if (!confirmBox('Khôi phục thử ' + x.name + ' vào DB tạm MES_KIEMTRA_SAOLUU (không đụng DB đang chạy), đếm dữ liệu rồi xóa DB tạm?')) return;
+              api('POST', '/api/backup/restoretest', { name: x.name }).then(function (s2) { S = s2; toast('Đang khôi phục thử… kết quả ở tab Lịch sử.'); load(true); }, fail);
+            })]);
+        } }], { noSort: true }));
+      res.appendChild(h('h3', { class: 'bksec', text: 'Nơi lưu ngoài' }));
+      if (r.cloud) res.appendChild(grid(r.cloud, [{ key: 'dir', label: 'Thư mục' }, { key: 'name', label: 'File' }, { key: 'at', label: 'Lúc', fmt: fmtDT }, { key: 'mb', label: 'MB', num: true, fmt: function (v) { return num(v, 1); } }]));
+      else res.appendChild(h('div', { class: 'info', text: r.cloudErr || 'Chưa bật nơi lưu ngoài.' }));
+      res.appendChild(h('div', { class: 'info', text: 'Khôi phục đè DB đang chạy: làm trên server theo HUONG_DAN_CAI_DAT.md (không làm từ web). Mở file .7z bằng 7-Zip với mật khẩu mã hóa' + (S.cfg.hint ? ' (gợi ý: ' + S.cfg.hint + ')' : '') + '.' }));
+    }, fail);
+  }
+  load();
 }
 
 // ------------------------------------------------------------ Thông báo (19/11/2026 – PHUONG_AN_THONG_BAO.md)

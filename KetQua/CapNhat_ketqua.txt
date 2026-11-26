@@ -1,33 +1,45 @@
-﻿CẬP NHẬT – 2026-11-26 22:49:53
-Gói: 2026-11-26q_collector_giu_lenh_khi_mat_ket_noi
+﻿CẬP NHẬT – 2026-11-26 23:06:41
+Gói: 2026-11-26r_trang_sao_luu
 Lý do / nội dung:
-   2026-11-26 (q) – Collector: không bỏ dữ liệu khi SQL Server cắt kết nối
-   Lý do: lúc cài gói 26p (22:44), SQL 40 cắt kết nối DB vài giây; Collector nhận lỗi "The connection is broken and recovery is not possible"
-     nhưng coi là lỗi dữ liệu → bỏ 11 497 lệnh ghi đang chờ (mất 2 shot A-01, A-25). Anh Sơn 26/11: sửa Collector rồi push và cài.
-   - Collector\InjectionCollector.exe (Core\Db.cs IsDataError): lỗi "connection is broken" = mất kết nối tạm (giữ lệnh, 5 giây sau ghi lại);
-     lỗi còn nghi thì hỏi thử SQL (SELECT 1) – SQL không trả lời = mất kết nối, chỉ bỏ lệnh khi SQL vẫn trả lời (lệnh hỏng thật).
-   Đã thử: Collector thử ghi MES_THU, cắt kết nối 2 lần (ALTER DATABASE … WITH ROLLBACK IMMEDIATE): 0 lệnh bị bỏ, ghi lại tiếp,
-     shot đủ (bộ đếm tăng 13 = 13 dòng shot).
+   2026-11-26 (r) – Trang "Sao lưu dữ liệu" trên web
+   Lý do: anh Sơn 26/11: tính năng sao lưu DB trên giao diện web – chọn loại cloud, tài khoản / mật khẩu, mật khẩu mã hóa, tùy chọn khác.
+   - Database\41_SaoLuuWeb.sql: bảng BackupRun (lịch sử sao lưu).
+   - Web (MesWeb.exe + app.js + app.css): Hệ thống → Sao lưu dữ liệu (Quản trị):
+       Cài đặt: lịch tự động (mặc định TẮT – tác vụ Windows 02:00 vẫn chạy), thư mục, số ngày giữ, chép sang ổ / NAS (+ ảnh mới),
+         mật khẩu mã hóa (7z AES-256), nơi lưu ngoài: Thư mục mạng / NAS, Email (SMTP), Drive iNET (chưa xong),
+         giữ N ngày + N bản đầu tháng, thử lại khi lỗi; nút Thử kết nối, Sao lưu ngay.
+       Lịch sử: từng lần sao lưu / thử / khôi phục thử.  Khôi phục: tải về .7z, Khôi phục thử vào DB tạm rồi xóa.
+     Mật khẩu lưu mã hóa DPAPI (chỉ máy server này giải mã được), không hiện lại trên web.
+   Sau khi cài: Quản trị mở trang, đặt mật khẩu mã hóa (GHI RA GIẤY), chọn nơi lưu, bấm Thử kết nối → Sao lưu ngay → Khôi phục thử.
    Cách cài: CAP_NHAT.bat (Run as administrator).
-2. Cập nhật Collector (dịch vụ InjectionCollector)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26q_collector_giu_lenh_khi_mat_ket_noi_20261126_224953\Collector
-   + InjectionCollector.exe
-   Dịch vụ InjectionCollector: Running
+1. Chạy 41_SaoLuuWeb.sql ...
+   Changed database context to 'MES'.
+2. Cập nhật Web (dịch vụ MesWeb)
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26r_trang_sao_luu_20261126_230641\Web
+   + MesWeb.exe
+   + wwwroot\app.css
+   + wwwroot\app.js
+   Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261126.log:
-     2026-11-26 22:43:52 Thông báo: chưa cài Database\24_ThongBao.sql – tạm không chạy.
-     2026-11-26 22:43:53 === MesWeb đã dừng ===
-     2026-11-26 22:44:01 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-11-26 22:44:01 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
      2026-11-26 22:44:28 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-11-26 22:50:26 Điều kiện đúc: tự lưu A-25 #165 CHANGE (12 thông số đổi)
+     2026-11-26 23:06:41 === MesWeb đã dừng ===
+     2026-11-26 23:06:49 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-26 23:06:49 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
    Changed database context to 'MES'.
-   MayCapNhat1Phut MoiNhat
-   --------------- -------
-   30 2026-11-26 22:49:57.073
+   Bang
+   ----
+   BackupRun OK
+   
+   (1 rows affected)
+   SoLanSaoLuuWeb
+   --------------
+   0
    
    (1 rows affected)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26q_collector_giu_lenh_khi_mat_ket_noi_20261126_224953\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26r_trang_sao_luu_20261126_230641\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
