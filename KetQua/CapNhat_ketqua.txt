@@ -1,99 +1,60 @@
-﻿CẬP NHẬT – 2026-11-26 14:53:19
-Gói: 2026-11-26l_mau_cau_hinh_may
+﻿CẬP NHẬT – 2026-11-26 15:15:42
+Gói: 2026-11-26m_giao_thuc_sumitomo
 Lý do / nội dung:
-   2026-11-26 (l) – Mẫu cấu hình dùng chung cho máy đúc + cột Đường kính trục vít
-   Lý do: anh Sơn 26/11: 37 máy giữ 37 bản ConfigJson giống hệt nhau (105 tag), chỉ khác ScrewDiameter → làm mẫu dùng chung,
-   đường kính trục vít thành 1 cột dữ liệu để nhập.
-   - Database\37_MauCauHinhMay.sql:
-     bảng MachineTemplate (mẫu theo model máy), Machine thêm TemplateCode + ScrewDiameter, hàm fn_MachineConfig
-     (cấu hình thật = mẫu + cấu hình riêng của máy + đường kính trục vít).
-     Chuyển đổi 1 lần: tạo mẫu ROBOSHOT-S2000I từ cấu hình đang dùng (bỏ ScrewDiameter + 4 khóa rỗng không dùng),
-     máy giống mẫu → gán mẫu, chuyển đường kính sang cột, xóa ConfigJson. ConfigJson cũ sao lưu ở dbo.MachineConfigBackup.
-   - Collector\InjectionCollector.exe: đọc cấu hình qua fn_MachineConfig (DB chưa có hàm → đọc ConfigJson như cũ).
-   - Web: Danh mục có tab "Mẫu cấu hình máy" + nút "Bảng tag" (sửa 105 tag dạng bảng, tô đỏ trùng tên / trùng địa chỉ);
-     tab Máy có cột "Mẫu cấu hình", "Đường kính trục vít", "Cấu hình riêng" (để trống = theo mẫu). Máy chủ kiểm tra đường kính 10–200 mm,
-     máy FANUC bật thu thập phải có mẫu, trùng tag, mẫu không được ghi ScrewDiameter, giao thức mẫu khớp máy.
-   Đã thử trên MES_THU: 37/37 máy chuyển sang mẫu; cấu hình thật sau ghép GIỐNG cấu hình cũ ở cả 37 máy (so từng khóa / từng tag),
-     kể cả sau khi mở Bảng tag rồi Lưu trên web. Đường kính: A-01, A-02 = 32; B-01, B-02 = 28; B-03..B-05 = 26; còn lại 36.
-   Cách cài: CAP_NHAT.bat (Run as administrator). Kiểm tra: KiemTra.sql.
-1. Chạy 37_MauCauHinhMay.sql ...
+   2026-11-26 (m) – Giao thức mới SumitomoIII: đọc máy ép SUMITOMO (SHI iii-System)
+   Lý do: anh Sơn 26/11: tạo giao thức riêng cho máy Sumitomo theo bàn giao 21/11 (BAN_GIAO_Sumitomo_iii.md + Sumitomo_ConfigJson.json).
+   - Collector\InjectionCollector.exe: driver SumitomoIII – collector làm SERVER cổng 8501/8502/8504/8505 (chỉ mở khi có máy
+     Sumitomo đang bật), máy ép tự kết nối tới; phân máy theo IP; mỗi shot 1 dòng dbo.Shot (giá trị đo thực tế theo mã cột C300, T300…),
+     thời điểm = lúc nhận; CHỈ ĐỌC (từ chối tải điều kiện ép xuống máy); IP lạ bị từ chối, không ACK (máy giữ dữ liệu).
+   - Database\38_GiaoThucSumitomo.sql: Machine.Protocol cho phép 'SumitomoIII'; mẫu cấu hình SUMITOMO-III (20 tag).
+   - Web: giao thức SumitomoIII trong danh mục Máy / Mẫu cấu hình; Bảng tag theo Mã cột; nhãn tiếng Việt thông số Sumitomo;
+     kiểm tra: máy Sumitomo bật thu thập phải có IP + mẫu, trùng mã cột.
+   - TuongLua.txt: mở TCP 8501,8502,8504,8505 chiều vào (LocalSubnet) – bộ cài mới có bước 2c.
+   Đã thử: máy giả lập (CongCu\SumitomoGiaLap\FakeSumi.cs) ↔ Collector thử trên MES_THU: handshake 4 cổng, ACK, 12/12 shot ghi đúng
+     giá trị + thời điểm, máy IP lạ bị từ chối; web lưu / kiểm tra đúng. CHƯA thử với máy thật. Chưa thêm máy Sumitomo nào.
+   Sau khi cài: thêm máy ở web (Giao thức SumitomoIII, IP máy ép, Mẫu SUMITOMO-III); trên máy ép cài ServerIP = IP máy chủ MES
+     trên mạng của máy (máy chủ cần card mạng cùng dải với máy Sumitomo). Không chạy cùng phần mềm iii-System / SumitomoProbe trên máy chủ.
+   Cách cài: CAP_NHAT.bat (Run as administrator). Chi tiết: TaiLieu\Sumitomo_iii.md.
+1. Chạy 38_GiaoThucSumitomo.sql ...
    Changed database context to 'MES'.
-   Đã tạo mẫu ROBOSHOT-S2000I, chuyển 37 máy sang dùng mẫu.
-   Máy giữ cấu hình riêng (không dùng mẫu):
-   Code                 Protocol             DoDai               
-   -------------------- -------------------- --------------------
-   37_MauCauHinhMay: xong
+   38_GiaoThucSumitomo: xong
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26l_mau_cau_hinh_may_20261126_145319\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26m_giao_thuc_sumitomo_20261126_151542\Web
    + MesWeb.exe
    + wwwroot\app.css
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 2. Cập nhật Collector (dịch vụ InjectionCollector)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26l_mau_cau_hinh_may_20261126_145319\Collector
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26m_giao_thuc_sumitomo_20261126_151542\Collector
    + InjectionCollector.exe
    Dịch vụ InjectionCollector: Running
+2c. Mở cổng tường lửa
+   + InjectionMES Sumitomo iii (TCP 8501,8502,8504,8505, LocalSubnet)
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261126.log:
-     2026-11-26 14:21:06 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-26 14:21:27 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-11-26 14:53:19 === MesWeb đã dừng ===
-     2026-11-26 14:53:27 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-11-26 14:53:27 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-26 14:53:48 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-11-26 15:08:52 Điều kiện đúc: tự lưu A-07 #130 CHANGE (2 thông số đổi)
+     2026-11-26 15:15:42 === MesWeb đã dừng ===
+     2026-11-26 15:15:50 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-26 15:15:50 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
    Changed database context to 'MES'.
-   Code Name Protocol DoDai
-   ---- ---- -------- -----
-   ROBOSHOT-S2000I FANUC ROBOSHOT S-2000i (CNC 31i-A) Focas 14462
+   GiaoThucChoPhep
+   ---------------
+   ([Protocol]='None' OR [Protocol]='ModbusIO' OR [Protocol]='Euromap63' OR [Protocol]='SumitomoIII' OR [Protocol]='Focas')
    
    (1 rows affected)
-   Code Protocol TemplateCode ScrewDiameter CauHinhRieng CauHinhThat
-   ---- -------- ------------ ------------- ------------ -----------
-   A-01 Focas ROBOSHOT-S2000I 32.0 NULL 14454
-   A-02 Focas ROBOSHOT-S2000I 32.0 NULL 14454
-   A-03 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-04 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-05 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-06 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-07 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-08 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-09 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-10 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-11 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-12 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-13 None ROBOSHOT-S2000I 36.0 NULL 14454
-   A-14 None ROBOSHOT-S2000I 36.0 NULL 14454
-   A-15 None ROBOSHOT-S2000I 36.0 NULL 14454
-   A-16 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-17 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-18 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-21 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-22 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-23 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-24 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   A-25 Focas ROBOSHOT-S2000I 36.0 NULL 14454
-   B-01 Focas ROBOSHOT-S2000I 28.0 NULL 14454
-   B-02 Focas ROBOSHOT-S2000I 28.0 NULL 14454
-   B-03 Focas ROBOSHOT-S2000I 26.0 NULL 14454
-   B-04 Focas ROBOSHOT-S2000I 26.0 NULL 14454
-   B-05 Focas ROBOSHOT-S2000I 26.0 NULL 14454
-   B-06 None ROBOSHOT-S2000I 36.0 NULL 14454
-   B-07 None ROBOSHOT-S2000I 36.0 NULL 14454
-   B-08 None ROBOSHOT-S2000I 36.0 NULL 14454
-   B-09 None ROBOSHOT-S2000I 36.0 NULL 14454
-   B-10 None ROBOSHOT-S2000I 36.0 NULL 14454
-   B-11 None ROBOSHOT-S2000I 36.0 NULL 14454
-   B-12 None ROBOSHOT-S2000I 36.0 NULL 14454
-   B-13 None ROBOSHOT-S2000I 36.0 NULL 14454
-   B-14 None ROBOSHOT-S2000I 36.0 NULL 14454
+   Code Protocol SoTag
+   ---- -------- -----
+   ROBOSHOT-S2000I Focas 105
+   SUMITOMO-III SumitomoIII 20
    
-   (37 rows affected)
-   SoMayDaSaoLuu
-   -------------
-   37
+   (2 rows affected)
+   Code IpAddress Enabled
+   ---- --------- -------
    
-   (1 rows affected)
+   (0 rows affected)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26l_mau_cau_hinh_may_20261126_145319\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26m_giao_thuc_sumitomo_20261126_151542\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

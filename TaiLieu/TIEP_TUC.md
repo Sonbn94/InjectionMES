@@ -21,7 +21,7 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
-- **26/11/2026 – gói `2026-11-26m_giao_thuc_sumitomo` (giao thức SumitomoIII – máy ép SUMITOMO iii-System; Collector + SQL 38 + Web + tường lửa 4 cổng) – CHƯA CÀI.** Chưa thử máy thật. Việc tiếp: thêm máy Sumitomo trên web, cài ServerIP trên máy ép, chốt nghĩa mã cột (xem `TaiLieu\Sumitomo_iii.md` mục 8–9).
+- **26/11/2026 – gói `2026-11-26m_giao_thuc_sumitomo` (giao thức SumitomoIII – máy ép SUMITOMO iii-System; Collector + SQL 38 + Web + tường lửa 4 cổng) – ĐÃ CÀI 26/11 15:15 (THÀNH CÔNG).** Chưa thử máy thật. Việc tiếp: thêm máy Sumitomo trên web, cài ServerIP trên máy ép, chốt nghĩa mã cột (xem `TaiLieu\Sumitomo_iii.md` mục 8–9).
 - **26/11/2026 – gói `2026-11-26l_mau_cau_hinh_may` (mẫu cấu hình máy dùng chung `ROBOSHOT-S2000I` + cột Đường kính trục vít; SQL 37 + Web + Collector) – ĐÃ CÀI 26/11 14:53 (THÀNH CÔNG; 12 máy FANUC chạy lại, đường kính đúng).**
 - **26/11/2026 – gói `2026-11-26k_mo_cua_toi_da_chu_ky` (máy mở cửa lấy hàng: cửa mở <= 1 chu kỳ chuẩn / 60 s = Chạy, quá = cả lần mở cửa Dừng "MỞ CỬA"; chỉ Collector) – ĐÃ CÀI 26/11 14:33 (THÀNH CÔNG).**
 - **26/11/2026 – gói `2026-11-26j_emergency_ly_do_tu_noi` (Collector: EMERGENCY mà còn ra shot = Chạy, tự nhận biết máy mở cửa lấy hàng → cửa mở lâu = Dừng "MỞ CỬA"; MesWeb: lý do dừng tự nối) – ĐÃ CÀI 26/11 14:21 (THÀNH CÔNG). Theo dõi A-11 / A-02 trên Tổng quan.**
