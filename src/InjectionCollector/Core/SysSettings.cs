@@ -108,6 +108,8 @@ namespace InjectionCollector.Core
             I(GSec, "loginLockMin", "Thời gian khoá", 5, 1, 1440, "phút", null, false),
             I(GSec, "pwMinLen", "Mật khẩu tối thiểu", 8, 6, 64, "ký tự", null, true),
             B(GSec, "pwNeedMix", "Mật khẩu phải có cả chữ và số", true, null, true),
+            B(GSec, "vpnRestrict", "Truy cập từ ngoài mạng công ty (VPN / 4G) chỉ cho tài khoản được tick \"Cho dùng VPN\"", true, "Tắt = ai cũng đăng nhập được từ ngoài nếu vào được mạng. Người dùng → tick từng tài khoản.", false),
+            T(GSec, "lanExtra", "Dải mạng nội bộ thêm (ngoài 192.168.x, 10.x, 172.16-31.x)", "", "Dạng 100.64.0.0/10, cách nhau dấu phẩy. Để trống nếu không cần.", false),
 
             // ---- Chung
             T(GGen, "serverIp", "Địa chỉ IP của server trong Wi-Fi công ty", "192.168.70.250", "Dùng ở trang Cài app lên điện thoại.", true),

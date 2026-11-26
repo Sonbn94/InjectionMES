@@ -70,7 +70,7 @@ namespace MesWeb
 
             // ---- quản trị
             w.Map("GET", "/api/users", Role.Admin, c => Sql.Query(
-                "SELECT UserId, UserName, FullName, Role, Active, MustChangePassword, CreatedAt, LastLogin FROM dbo.AppUser ORDER BY UserName"));
+                "SELECT UserId, UserName, FullName, Role, Active, MustChangePassword, VpnAccess, CreatedAt, LastLogin FROM dbo.AppUser ORDER BY UserName"));
             w.Map("POST", "/api/users", Role.Admin, SaveUser);
             MoldShotApi.Register(w);                                       // shot khuôn: ảnh bộ đếm, bảo dưỡng (18/11/2026)
             CheckSheetApi.Register(w);                                     // check sheet điện tử (23/11/2026)
@@ -118,7 +118,7 @@ namespace MesWeb
             int locked = LoginThrottle.Begin(key);
             if (locked > 0) throw new ApiException(429, "Đăng nhập sai quá nhiều lần. Thử lại sau " + locked + " giây.");
 
-            var t = Sql.Query("SELECT UserId, UserName, FullName, Role, PasswordHash, Salt, Iterations, Active, MustChangePassword FROM dbo.AppUser WHERE UserName = @u", "@u", user);
+            var t = Sql.Query("SELECT UserId, UserName, FullName, Role, PasswordHash, Salt, Iterations, Active, MustChangePassword, VpnAccess FROM dbo.AppUser WHERE UserName = @u", "@u", user);
             if (t.Rows.Count != 1) Passwords.Verify(pass, DummySalt, Passwords.DefaultIterations, DummySalt);   // cùng thời gian dù tên không có (không lộ tên đăng nhập)
             bool ok = t.Rows.Count == 1 && Convert.ToBoolean(t.Rows[0]["Active"])
                       && Passwords.Verify(pass, (byte[])t.Rows[0]["Salt"], Convert.ToInt32(t.Rows[0]["Iterations"]), (byte[])t.Rows[0]["PasswordHash"]);
@@ -127,12 +127,18 @@ namespace MesWeb
                 Sql.Audit(user, c.Client, "Đăng nhập thất bại");
                 throw new ApiException(401, "Sai tên đăng nhập hoặc mật khẩu, hoặc tài khoản đã bị khóa.");
             }
+            if (NetZone.Blocked(c.Client, Convert.ToBoolean(t.Rows[0]["VpnAccess"])))
+            {
+                Sql.Audit(user, c.Client, "Đăng nhập bị chặn", "ngoài mạng công ty, tài khoản chưa được cho dùng VPN");
+                throw new ApiException(403, "Tài khoản này chưa được phép truy cập từ ngoài mạng công ty (VPN / 4G). Liên hệ Quản trị.");
+            }
             LoginThrottle.Success(key);
             var r = t.Rows[0];
             Role role;
             Enum.TryParse(Convert.ToString(r["Role"]), true, out role);
             var s = Sessions.Create(Convert.ToInt32(r["UserId"]), Convert.ToString(r["UserName"]), Convert.ToString(r["FullName"]), role, c.Client);
             s.MustChange = Convert.ToBoolean(r["MustChangePassword"]);
+            s.Vpn = Convert.ToBoolean(r["VpnAccess"]);
             Sql.Exec("UPDATE dbo.AppUser SET LastLogin = SYSDATETIME() WHERE UserId = @id", "@id", s.UserId);
             Sql.Audit(s.UserName, c.Client, "Đăng nhập");
             c.SetCookies.Add(WebServer.SessionCookie(c, s.Token));
@@ -1102,6 +1108,7 @@ namespace MesWeb
             if (!Enum.TryParse(c.Need("role"), true, out role)) throw new ApiException(400, "Vai trò không hợp lệ.");
             string pass = c.S("password", ""), full = c.S("fullName", "");
             bool active = c.S("active", "true") == "true";
+            bool vpn = c.S("vpn", "false") == "true" || role == Role.Admin && c.S("vpn", "") == "";
             string idText = c.S("userId");
 
             if (string.IsNullOrEmpty(idText))
@@ -1111,7 +1118,8 @@ namespace MesWeb
                 if (err != null) throw new ApiException(400, err);
                 if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.AppUser WHERE UserName = @u", "@u", user)) > 0) throw new ApiException(409, "Tên đăng nhập đã tồn tại.");
                 Passwords.Create(user, full, role, pass, true);
-                c.Audit("Tạo người dùng", user + " (" + role + ")");
+                Sql.Exec("UPDATE dbo.AppUser SET VpnAccess = @v WHERE UserName = @u", "@v", vpn, "@u", user);
+                c.Audit("Tạo người dùng", user + " (" + role + ")" + (vpn ? ", cho dùng VPN" : ""));
                 return null;
             }
 
@@ -1122,11 +1130,11 @@ namespace MesWeb
                 string err = Passwords.CheckStrength(pass);
                 if (err != null) throw new ApiException(400, err);
             }
-            int n = Sql.Exec("UPDATE dbo.AppUser SET FullName = @f, Role = @r, Active = @a WHERE UserId = @id", "@f", full, "@r", role.ToString(), "@a", active, "@id", id);
+            int n = Sql.Exec("UPDATE dbo.AppUser SET FullName = @f, Role = @r, Active = @a, VpnAccess = @v WHERE UserId = @id", "@f", full, "@r", role.ToString(), "@a", active, "@v", vpn, "@id", id);
             if (n == 0) throw new ApiException(404, "Không tìm thấy người dùng.");
             if (pass != "") Passwords.Set(id, pass, true);
             if (id != c.Session.UserId && (!active || pass != "")) { Sessions.RemoveUser(id); RememberTokens.RemoveUser(id); }   // buộc đăng nhập lại (cả máy đã ghi nhớ)
-            c.Audit("Sửa người dùng", "#" + id + " → " + role + (active ? "" : ", khóa") + (pass != "" ? ", đặt lại mật khẩu" : ""));
+            c.Audit("Sửa người dùng", "#" + id + " → " + role + (active ? "" : ", khóa") + (pass != "" ? ", đặt lại mật khẩu" : "") + (vpn ? ", cho dùng VPN" : ", không dùng VPN"));
             return null;
         }
     }

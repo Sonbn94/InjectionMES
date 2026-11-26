@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-27 (b) – VPN: tài khoản được dùng VPN (gói `2026-11-27b_vpn_tai_khoan`)
+**Lý do**: anh Sơn 27/11 muốn vào MES bằng 4G; chọn VPN, có tuỳ chọn ai được dùng VPN trong trang tài khoản. Chọn Tailscale + cờ trên tài khoản (không mở cổng router).
+**Nội dung**: `AppUser.VpnAccess` (SQL 43; Quản trị hiện có = 1, còn lại 0); `NetZone.IsLan` (192.168/16, 10/8, 172.16/12, loopback, link-local, IPv6 nội bộ + "Dải mạng nội bộ thêm"); `NetZone.Blocked` kiểm tra khi đăng nhập (sau khi mật khẩu đúng), khi khôi phục từ "ghi nhớ đăng nhập" và ở MỌI yêu cầu API (phiên bị cắt nếu đổi sang mạng ngoài). Cài đặt hệ thống: `vpnRestrict` (mặc định bật), `lanExtra`. Trang Người dùng: ô "Cho dùng VPN" + cột VPN; nhật ký ghi thay đổi và "Đăng nhập bị chặn". Hướng dẫn cài Tailscale: `TaiLieu\HUONG_DAN_VPN_TAILSCALE.md`.
+**Đã kiểm tra** (MES_THU + MesWeb thử): phân loại 12 địa chỉ (LAN / 100.x / 8.8.8.8 / IPv6 / sai định dạng) đúng; `/api/users` trả VpnAccess; lưu tick bật / tắt đúng DB + nhật ký; đăng nhập sai vẫn 401. **Chưa thử**: truy cập thật qua Tailscale / 4G (chưa cài Tailscale).
+**Quay lại**: MesWeb.exe cũ từ `Backup\`; cột VpnAccess để lại không hại.
+
 ## 2026-11-27 (a) – Cài đặt hệ thống trên web + rà giao diện (gói `2026-11-27a_cai_dat_he_thong`)
 **Lý do**: anh Sơn 26/11: (1) kiểm tra lại toàn bộ giao diện, xử lý lỗi hiển thị; (2) mọi mục tuỳ chọn để Quản trị cài trên giao diện, không sửa code chỉ để thêm / đổi tuỳ chọn – áp dụng mọi tính năng. Anh chọn đưa lên cả 4 nhóm + 3 danh mục + sửa 2 chỗ lệch / trùng.
 **Rà giao diện** (công cụ `CongCu\KiemTraGiaoDien.js` mở rộng: mọi trang × mọi tab × 3 cỡ 1366×768 / 768×1024 / 375×812, kèm lỗi JS + thông báo lỗi): sửa thanh cuộn ngang bị khuất ở Shot theo giờ, Mẫu check sheet, Sao lưu → Lịch sử, Truyền thông → Máy đúc (bảng tự lấp chỗ còn lại / giới hạn cao chỉ trên máy tính); nút lý do dừng trên điện thoại xuống 2 dòng thay vì cắt chữ. Phát hiện + sửa: Phân tích → Lỗi đúc lỗi SQL (GROUP BY truy vấn con) sau khi đổi loại phế; đổi mã ghi nhớ đăng nhập (gói 26p) làm mất đăng nhập nếu phản hồi mang mã mới bị mất → mã cũ còn 1 ngày, sau 2 phút vẫn gửi mã cũ thì cấp lại.

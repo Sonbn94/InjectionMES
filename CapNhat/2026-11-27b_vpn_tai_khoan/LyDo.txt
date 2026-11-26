@@ -1,0 +1,9 @@
+﻿2026-11-27 (b) – Truy cập MES từ ngoài mạng công ty (VPN / 4G): tick "Cho dùng VPN" trên từng tài khoản
+Lý do: anh Sơn 27/11: muốn vào MES bằng 4G, chọn cách VPN, có tuỳ chọn ai được dùng VPN trong trang tài khoản.
+- Web: trang Người dùng có ô "Cho dùng VPN" + cột VPN. Truy cập từ ngoài mạng công ty (Tailscale 100.x, 4G...) chỉ đăng nhập được với tài khoản được tick;
+  tài khoản không được tick bị từ chối (ghi Nhật ký "Đăng nhập bị chặn"), phiên đang mở cũng bị cắt khi đổi sang mạng ngoài.
+  Trong mạng công ty (192.168.x, 10.x, 172.16-31.x) hoạt động như cũ.
+- Cài đặt hệ thống → Đăng nhập & bảo mật: bật / tắt giới hạn này; thêm dải mạng nội bộ nếu cần.
+- Database#_VpnTaiKhoan.sql: cột AppUser.VpnAccess (Quản trị hiện có được tick sẵn, tài khoản khác không).
+Phần VPN (cài Tailscale trên server + điện thoại): xem TaiLieu\HUONG_DAN_VPN_TAILSCALE.md – làm 1 lần, không phải cài đặt của gói.
+Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.

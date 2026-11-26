@@ -3954,6 +3954,8 @@ function pageUsers(page) {
     dialog(u ? 'Sửa người dùng' : 'Thêm người dùng', [
       { name: 'userName', label: 'Tên đăng nhập', value: u ? u.UserName : '', readonly: !!u }, { name: 'fullName', label: 'Họ tên', value: u ? u.FullName : '' },
       { name: 'role', label: 'Vai trò', type: 'select', options: roleOpts, value: u ? u.Role : 'Viewer' }, { name: 'active', label: 'Đang hoạt động', type: 'bool', value: u ? u.Active : true },
+      { name: 'vpn', label: 'Cho dùng VPN (truy cập từ ngoài mạng công ty, 4G)', type: 'bool', value: u ? !!u.VpnAccess : false,
+        note: 'Cần cài Tailscale trên điện thoại. Không tick = chỉ vào được khi ở trong mạng công ty. Quản trị (Hệ thống → Cài đặt hệ thống → Đăng nhập & bảo mật) có thể tắt giới hạn này.' },
       { name: 'password', label: u ? 'Đặt lại mật khẩu' : 'Mật khẩu tạm', type: 'text',
         note: u ? 'Để trống nếu không đặt lại. Nếu đặt lại, người dùng phải đổi mật khẩu khi đăng nhập.' : 'Người dùng phải đổi mật khẩu ở lần đăng nhập đầu tiên.' }],
       function (v) { v.userId = u ? u.UserId : null; return api('POST', '/api/users', v).then(function () { toast('Đã lưu.'); load(); }); });
@@ -3962,6 +3964,7 @@ function pageUsers(page) {
     api('GET', '/api/users').then(function (rows) {
       clear(out).appendChild(grid(rows, [{ key: 'UserName', label: 'Tên đăng nhập' }, { key: 'FullName', label: 'Họ tên' }, { key: 'Role', label: 'Vai trò', fmt: function (v) { return ROLES[v] || v; } },
         { key: 'Active', label: 'Trạng thái', fmt: function (v, r) { return v ? (r.MustChangePassword ? 'Hoạt động (chờ đổi mật khẩu)' : 'Hoạt động') : 'Đã khóa'; } },
+        { key: 'VpnAccess', label: 'VPN', fmt: function (v) { return v ? 'Được dùng' : '–'; } },
         { key: 'CreatedAt', label: 'Tạo lúc', fmt: fmtDT }, { key: 'LastLogin', label: 'Đăng nhập gần nhất', fmt: fmtDT }], { onRow: edit }));
     }, fail);
   }

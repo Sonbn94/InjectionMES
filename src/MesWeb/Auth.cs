@@ -17,6 +17,55 @@ namespace MesWeb
         public DateTime Expires, Checked;
         /// <summary>Mật khẩu do quản trị đặt: phải đổi trước khi dùng các chức năng khác.</summary>
         public bool MustChange;
+        /// <summary>Tài khoản được tick "Cho dùng VPN" (SQL 43): được đăng nhập từ ngoài mạng công ty.</summary>
+        public bool Vpn;
+    }
+
+    /// <summary>Phân biệt máy trong mạng công ty (LAN) và từ ngoài (VPN Tailscale 100.x / 4G...) – 27/11/2026.</summary>
+    internal static class NetZone
+    {
+        static string _cfgText; static System.Collections.Generic.List<uint[]> _extra = new System.Collections.Generic.List<uint[]>();
+
+        static bool V4(string ip, out uint v)
+        {
+            v = 0; System.Net.IPAddress a;
+            if (!System.Net.IPAddress.TryParse(ip, out a)) return false;
+            if (a.IsIPv4MappedToIPv6) a = a.MapToIPv4();
+            var b = a.GetAddressBytes(); if (b.Length != 4) return false;
+            v = ((uint)b[0] << 24) | ((uint)b[1] << 16) | ((uint)b[2] << 8) | b[3]; return true;
+        }
+        static bool In(uint v, uint net, int bits) { uint m = bits == 0 ? 0 : 0xFFFFFFFFu << (32 - bits); return (v & m) == (net & m); }
+
+        /// <summary>true = từ trong mạng công ty (192.168/16, 10/8, 172.16/12, 127/8, 169.254/16, IPv6 nội bộ + dải thêm trong Cài đặt).</summary>
+        public static bool IsLan(string ip)
+        {
+            System.Net.IPAddress a;
+            if (!System.Net.IPAddress.TryParse(ip ?? "", out a)) return false;
+            if (System.Net.IPAddress.IsLoopback(a)) return true;
+            if (a.IsIPv4MappedToIPv6) a = a.MapToIPv4();
+            if (a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+            {
+                var b6 = a.GetAddressBytes(); return a.IsIPv6LinkLocal || a.IsIPv6SiteLocal || (b6[0] & 0xFE) == 0xFC;   // fe80::, fec0::, fc00::/7
+            }
+            uint v; if (!V4(a.ToString(), out v)) return false;
+            if (In(v, 0xC0A80000, 16) || In(v, 0x0A000000, 8) || In(v, 0xAC100000, 12) || In(v, 0x7F000000, 8) || In(v, 0xA9FE0000, 16)) return true;
+            string cfg = SysSettings.Text("lanExtra") ?? "";
+            if (cfg != _cfgText)
+            {
+                var l = new System.Collections.Generic.List<uint[]>();
+                foreach (var part in cfg.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var q = part.Split('/'); uint n; int bits = 32;
+                    if (V4(q[0], out n) && (q.Length == 1 || (int.TryParse(q[1], out bits) && bits >= 0 && bits <= 32))) l.Add(new[] { n, (uint)bits });
+                }
+                _extra = l; _cfgText = cfg;
+            }
+            foreach (var e in _extra) if (In(v, e[0], (int)e[1])) return true;
+            return false;
+        }
+
+        /// <summary>Từ ngoài mạng công ty mà tài khoản không được dùng VPN → chặn (nếu Quản trị bật giới hạn).</summary>
+        public static bool Blocked(string ip, bool vpnFlag) { return SysSettings.Bool("vpnRestrict") && !vpnFlag && !IsLan(ip); }
     }
 
     /// <summary>Phiên đăng nhập giữ trong bộ nhớ của dịch vụ (khởi động lại dịch vụ = mọi người đăng nhập lại).</summary>
@@ -48,8 +97,9 @@ namespace MesWeb
             if (s.Expires < DateTime.Now) { Remove(token); return null; }
             if ((DateTime.Now - s.Checked).TotalSeconds > 60)
             {
-                var t = Sql.Query("SELECT Role, Active FROM dbo.AppUser WHERE UserId = @id", "@id", s.UserId);
+                var t = Sql.Query("SELECT Role, Active, VpnAccess FROM dbo.AppUser WHERE UserId = @id", "@id", s.UserId);
                 if (t.Rows.Count != 1 || !Convert.ToBoolean(t.Rows[0]["Active"])) { Remove(token); return null; }
+                s.Vpn = Convert.ToBoolean(t.Rows[0]["VpnAccess"]);
                 Role r;
                 if (Enum.TryParse(Convert.ToString(t.Rows[0]["Role"]), true, out r)) s.Role = r;
                 s.Checked = DateTime.Now;
@@ -119,7 +169,7 @@ namespace MesWeb
             try
             {
                 var h = HashOf(token);
-                var t = Sql.Query("SELECT u.UserId, u.UserName, u.FullName, u.Role, u.MustChangePassword FROM dbo.LoginToken k " +
+                var t = Sql.Query("SELECT u.UserId, u.UserName, u.FullName, u.Role, u.MustChangePassword, u.VpnAccess FROM dbo.LoginToken k " +
                                   "JOIN dbo.AppUser u ON u.UserId = k.UserId WHERE k.TokenHash = @h AND k.ExpiresAt > SYSDATETIME() AND u.Active = 1", "@h", h);
                 if (t.Rows.Count != 1) { Remove(token); return null; }
                 var r = t.Rows[0];
@@ -127,6 +177,8 @@ namespace MesWeb
                 if (!Enum.TryParse(Convert.ToString(r["Role"]), true, out role)) return null;
                 var s = Sessions.Create(Convert.ToInt32(r["UserId"]), Convert.ToString(r["UserName"]), Convert.ToString(r["FullName"]), role, client);
                 s.MustChange = Convert.ToBoolean(r["MustChangePassword"]);
+                s.Vpn = Convert.ToBoolean(r["VpnAccess"]);
+                if (NetZone.Blocked(client, s.Vpn)) { Sessions.Remove(s.Token); return null; }      // ngoài mạng công ty mà không được dùng VPN
                 // 27/11/2026: chỉ 1 yêu cầu trong 2 phút được đổi mã (yêu cầu song song thấy 0 dòng → không đổi). Mã cũ còn dùng được tối đa 1 ngày
                 // kể từ lần đổi đầu (phản hồi mang mã mới có thể bị mất – tải lại trang, Wi-Fi yếu): sau 2 phút thiết bị vẫn gửi mã cũ thì cấp lại mã mới.
                 int mine = Sql.Exec("UPDATE dbo.LoginToken SET LastUsed = SYSDATETIME(), " +

@@ -226,6 +226,11 @@ namespace MesWeb
                         else ClearRememberCookie(ctx);
                     }
                 }
+                if (ctx.Session != null && NetZone.Blocked(ctx.Client, ctx.Session.Vpn))      // VPN / 4G: chỉ tài khoản được tick "Cho dùng VPN"
+                {
+                    Sessions.Remove(ctx.Session.Token); ClearSessionCookie(ctx); ctx.Session = null;
+                    throw new ApiException(403, "Tài khoản này chưa được phép truy cập từ ngoài mạng công ty (VPN / 4G).");
+                }
                 if (route.MinRole.HasValue)
                 {
                     if (ctx.Session == null) throw new ApiException(401, "Chưa đăng nhập hoặc phiên đã hết hạn.");
