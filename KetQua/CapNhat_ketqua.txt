@@ -1,33 +1,44 @@
-﻿CẬP NHẬT – 2026-11-26 13:30:33
-Gói: 2026-11-26g_so_do_dung_muc
+﻿CẬP NHẬT – 2026-11-26 13:50:04
+Gói: 2026-11-26h_check_sheet_gon
 Lý do / nội dung:
-   2026-11-26 (g) – Số đỏ trên menu chỉ đúng mục cần xử lý
-   Lý do: anh Sơn 26/11: menu có số đỏ (vd. "Nhập liệu sản xuất 20", "Check sheet 12") nhưng bấm vào không biết ở mục nào.
-   - Một bộ đếm chung (setBadge / badgeEl trong app.js): số đỏ hiện ở MỌI chỗ trỏ tới mục đó –
-     menu nhóm bên trái (= tổng các trang con, rê chuột xem từng trang), thẻ trang con phía trên trang (vd. "Lý do dừng 20"),
-     thanh dưới và Menu điện thoại, tab trong trang Check sheet ("Điền phiếu" = quá hạn + chưa kiểm sau thay khuôn, "Việc cần xử lý").
-   - Check sheet: khung "Cần làm" đầu trang liệt kê cụ thể, gom theo mẫu: mẫu quá hạn chưa điền (ngày) + nút từng máy / đối tượng,
-     mẫu "kiểm sau thay khuôn" còn thiếu + nút từng máy, số việc cần xử lý → bấm nút là mở đúng mẫu + máy + ngày.
-   - MesWeb.exe: /api/checksheet/summary trả thêm lateList, moldList (chi tiết); trang Check sheet nhận tham số &date=.
-   - Web\MesWeb.exe · Web\wwwroot\app.js, app.css
-   Đã thử: bản thử cổng 8091 (MES_THU, bật tạm 2 mẫu): 21 = 12 quá hạn + 9 sau thay khuôn, bấm A-05 mở đúng "Kiểm tra sau thay khuôn" · A-05;
-     "Lý do dừng 13" trên thẻ trang con, máy tính + điện thoại.
+   2026-11-26 (h) – Check sheet: điền hằng ngày gọn hơn, trình soạn mẫu đơn giản, hết lỗi nhảy lên đầu
+   Lý do: anh Sơn 26/11: tối ưu giao diện check sheet hằng ngày; đơn giản hóa giao diện tạo mẫu, sửa lỗi thao tác bị kéo lên đầu, kiểm soát lỗi.
+   1. Lỗi nhảy lên đầu (đã tái hiện: bấm ↓ ở hạng mục 2 → khung soạn từ vị trí 1500 về 440): mỗi thao tác dựng lại cả khung, nút vừa bấm
+      bị xóa nên trình duyệt chuyển tiêu điểm và cuộn. Sửa bằng keepScroll(): giữ vị trí cuộn khi dựng lại (trình soạn mẫu, chọn cột, "Tất cả OK").
+   2. Trình soạn mẫu:
+      - 3 phần rõ: Thông tin chung (lưới 2–3 cột) · Cột · Hạng mục kiểm tra.
+      - Mỗi hạng mục: ô nội dung + nút icon Lên / Xuống / Nhân bản / Xóa; kiểu kết quả 3 nút (Ký hiệu / Số đo / Văn bản);
+        bộ ký hiệu chọn nhanh (O/X, O Δ X I, Tùy chỉnh…); nhóm, tiêu chuẩn, phương pháp, ảnh, ghi chú, không bắt buộc gập trong "Chi tiết" (hiện tóm tắt).
+      - Hạng mục mới chép nhóm + bộ ký hiệu của mục trước, mặc định ghi chú bắt buộc khi bất thường; thêm / nhân bản → tự cuộn tới và đặt con trỏ.
+      - Cột: "Mẫu nhanh: 1 lần / ngày", "Mẫu nhanh: theo ca" (lấy từ Danh mục → Ca).
+      - Kiểm tra trước khi lưu (giống máy chủ): tên mẫu, danh sách đối tượng, tên / giờ cột trống hoặc trùng, nội dung trống, ký hiệu trống / trùng, Từ > Đến
+        → tô đỏ, danh sách lỗi bấm để tới, không gửi khi còn lỗi. Xóa hạng mục có nội dung phải xác nhận.
+      - Đóng (Hủy / Esc) khi có thay đổi chưa lưu → hỏi trước.
+   3. Điền hằng ngày:
+      - Thanh tiến độ "Đã điền x / y mục" + nút "Mục còn thiếu".
+      - Ký hiệu có chữ giải thích bên dưới (O OK, X Hỏng…); nút chụp ảnh cùng hàng ký hiệu (bớt 1 dòng mỗi mục).
+      - Điện thoại: chân trang Tất cả OK / Lưu cột / Không áp dụng dính đáy màn hình (trước nằm cuối trang).
+      - Lưu: kiểm tra thiếu giá trị / ảnh bắt buộc / ghi chú bất thường → tô đỏ "Chưa điền / Cần chụp ảnh / Cần ghi chú", cuộn tới, không gửi.
+      - Khung "Cần làm" thu gọn được (mặc định gọn khi > 12 việc, nhớ trên máy).
+   - Web\wwwroot\app.js, app.css, tabler-icons.json (chỉ web).
+   Đã thử: bản thử cổng 8091 (DB MES_THU, bật tạm 3 mẫu rồi tắt lại): trình soạn – ↑↓ bấm thật không nhảy, kiểm tra lỗi (không gửi), tạo mẫu mới "theo ca" lưu được (đã xóa);
+     điền – Tất cả OK giữ vị trí, Lưu khi thiếu tô đỏ + không gửi, điền đủ lưu được; điện thoại 375 px + máy tính 1400 px.
    Cách cài: CAP_NHAT.bat (Run as administrator), tải lại app.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26g_so_do_dung_muc_20261126_133033\Web
-   + MesWeb.exe
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26h_check_sheet_gon_20261126_135004\Web
    + wwwroot\app.css
    + wwwroot\app.js
+   + wwwroot\tabler-icons.json
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261126.log:
-     2026-11-26 13:06:34 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-11-26 13:29:35 Lỗi xử lý yêu cầu: An operation was attempted on a nonexistent network connection
-     2026-11-26 13:30:33 === MesWeb đã dừng ===
-     2026-11-26 13:30:40 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-11-26 13:30:40 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-26 13:31:01 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-11-26 13:34:06 Điều kiện đúc: tự lưu A-07 #124 CHANGE (5 thông số đổi)
+     2026-11-26 13:50:05 === MesWeb đã dừng ===
+     2026-11-26 13:50:12 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-26 13:50:12 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26g_so_do_dung_muc_20261126_133033\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26h_check_sheet_gon_20261126_135004\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

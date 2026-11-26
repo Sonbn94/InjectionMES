@@ -817,7 +817,11 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
 }
 /* Check sheet: khung "Cần làm" (26/11/2026) */
 .cstodo { background: #fff7ed; border: 1px solid #fdba74; border-radius: 8px; padding: 8px 10px; margin: 0 0 10px; }
-.cstodoh { font-weight: 700; color: #9a3412; margin-bottom: 6px; }
+.cstodoh { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: #9a3412; cursor: pointer; text-align: left; margin-bottom: 4px; }
+.cstodoh svg.ti { width: 18px; height: 18px; flex: none; }
+.cstodoh small { font-weight: 400; color: #b45309; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cstodo.closed .cstodoh { margin-bottom: 0; }
+.cstodo:not(.closed) { max-height: 260px; overflow-y: auto; }
 .cstodog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; align-items: center; padding: 6px 0; border-top: 1px solid #fed7aa; }
 .cstodog svg.ti { width: 22px; height: 22px; color: #ea580c; }
 .cstodog.act svg.ti { color: var(--alarm); }
@@ -828,3 +832,82 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
 .cstodoc a { padding: 4px 10px; border: 1px solid #fdba74; background: #fff; border-radius: 999px; color: #9a3412; font-weight: 600; font-size: 13px; text-decoration: none; }
 .cstodoc a:hover { background: #ffedd5; }
 @media (max-width: 760px) { .cstodoc a { padding: 6px 12px; } }
+/* ---- Trình soạn mẫu check sheet gọn (26/11/2026) */
+.cseditor h4.cssec { margin: 16px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #e5e7eb; font-size: 15px; color: #1f2937; }
+.cseditor h4.cssec:first-child { margin-top: 2px; }
+.cshdr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
+.csfld { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12.5px; color: var(--dim); }
+.csfld > input, .csfld > select, .csfld > textarea { width: 100%; box-sizing: border-box; min-height: 36px; font-size: 14px; color: var(--ink); }
+.csfld.wide { grid-column: 1 / -1; margin-top: 4px; }
+.cschkrow { display: flex; gap: 16px; flex-wrap: wrap; color: var(--ink); font-size: 14px; }
+.cseditor input.bad, .cseditor select.bad { border-color: #dc2626 !important; background: #fef2f2; box-shadow: 0 0 0 2px #fecaca; }
+.csslots { display: flex; flex-direction: column; gap: 6px; }
+.csslotrow { display: grid; grid-template-columns: auto minmax(110px, 1.4fr) minmax(96px, 1fr) minmax(70px, .8fr) minmax(70px, .8fr) auto auto; gap: 6px 8px; align-items: end; }
+.csslotrow.bad { border-color: #dc2626; background: #fef2f2; }
+.csslotrow .csnext { align-self: center; white-space: nowrap; font-size: 13px; }
+.csno { color: var(--dim); min-width: 22px; align-self: center; }
+.csiebtns { display: inline-flex; gap: 3px; align-self: center; }
+.btn.ib { padding: 4px 6px; min-width: 32px; min-height: 32px; }
+.btn.ib svg.ti { width: 17px; height: 17px; color: #4b5563; }
+.btn.ib.danger svg.ti { color: #dc2626; }
+.btn.ib.danger { background: #fff; border-color: var(--line); }
+.csbtnrow { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+.csie { gap: 8px; padding: 8px 10px; background: #fff; }
+.csie.bad { border-color: #dc2626; box-shadow: 0 0 0 2px #fecaca; }
+.csiehead { flex-wrap: nowrap !important; }
+.csiehead .csietext { flex: 1; min-width: 0; min-height: 36px; font-size: 14.5px; font-weight: 600; }
+.csieerr { color: #b91c1c; font-size: 12.5px; }
+.csseg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.csseg button { border: 0; background: #fff; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; border-right: 1px solid var(--line); }
+.csseg button:last-child { border-right: 0; }
+.csseg button.on { background: var(--accent, #2563eb); color: #fff; font-weight: 600; }
+.csieline select { min-height: 34px; max-width: 100%; }
+.csrange { display: inline-flex; align-items: center; gap: 4px; }
+.csrange input { width: 80px; min-height: 34px; }
+.csrange input.csunitin { width: 70px; }
+.cssymed input.cssymcode { width: 44px; text-align: center; font-weight: 700; }
+.cssymed input { min-height: 30px; }
+.csmore { display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 2px 0; cursor: pointer; font: inherit; color: var(--accent, #2563eb); text-align: left; }
+.csmore svg.ti { width: 16px; height: 16px; flex: none; }
+.csmore span { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.csmore small { color: var(--dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.csiedet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; padding: 6px 8px; background: #f9fafb; border-radius: 6px; }
+.csiedet .csopt { align-self: end; padding-bottom: 8px; }
+.csdlg > .err .cserrlink { display: block; color: #b91c1c; text-decoration: none; padding: 1px 0; }
+.csdlg > .err .cserrlink:hover { text-decoration: underline; }
+@media (max-width: 760px) {
+  .cshdr { grid-template-columns: 1fr 1fr; }
+  .cshdr .csfld:first-child { grid-column: 1 / -1; }
+  .csslotrow { grid-template-columns: 1fr 1fr; }
+  .csslotrow .csno { grid-column: 1 / -1; }
+  .csslotrow .csiebtns { justify-content: flex-end; }
+  .csiedet { grid-template-columns: 1fr 1fr; }
+  .csiedet .csfld:nth-child(-n+3) { grid-column: 1 / -1; }
+  .btn.ib { min-width: 36px; min-height: 36px; }
+  .csiehead { flex-wrap: wrap !important; }
+  .csiehead .csietext { flex: 1 1 calc(100% - 34px); }
+  .csiehead .csiebtns { margin-left: auto; }
+  .csbtnrow .btn { flex: 1 1 auto; min-height: 42px; }
+}
+/* ---- Điền check sheet hằng ngày (26/11/2026): tiến độ, mục còn thiếu, ký hiệu có chữ */
+.csprog { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; font-size: 13.5px; }
+.csprogtrack { flex: 1 1 140px; height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; min-width: 100px; }
+.csprogtrack i { display: block; height: 100%; background: #f59e0b; border-radius: 4px; transition: width .2s; }
+.csprog.done .csprogtrack i { background: #16a34a; }
+.csprog.done span { color: #15803d; font-weight: 600; }
+.csprog .btn { min-height: 34px; padding: 4px 10px; font-size: 13px; }
+.csitem.miss { border-color: #dc2626; box-shadow: 0 0 0 2px #fecaca; }
+.csmiss { display: none; color: #dc2626; font-size: 12px; }
+.csitem.miss .csmiss { display: block; }
+.cssym { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.1; padding: 4px 6px; }
+.cssym small { font-size: 10px; font-weight: 400; opacity: .8; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cscam { margin-left: auto; display: inline-flex; }
+.cscam:empty { display: none; }
+.cscam .btn { min-height: 44px; min-width: 48px; }
+@media (max-width: 760px) { .csprog .btn { flex: none; } .csprogtrack { flex-basis: 100%; order: -1; } }
+/* điện thoại: .page cuộn cả trang – .csbody không được là khung cuộn riêng, để chân trang (Tất cả OK / Lưu) dính đáy màn hình */
+@media (max-width: 760px) {
+  .csbody { overflow: visible; }
+  .csfoot { bottom: 0; z-index: 5; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); margin-bottom: 0; box-shadow: 0 -6px 10px -6px rgba(0,0,0,.15); }
+  .csfoot .btn { flex: 1 1 auto; }
+}
