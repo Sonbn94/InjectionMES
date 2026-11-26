@@ -1,45 +1,31 @@
-﻿CẬP NHẬT – 2026-11-26 14:20:58
-Gói: 2026-11-26j_emergency_ly_do_tu_noi
+﻿CẬP NHẬT – 2026-11-26 14:33:20
+Gói: 2026-11-26k_mo_cua_toi_da_chu_ky
 Lý do / nội dung:
-   2026-11-26 (j) – Máy ra shot mà báo EMERGENCY không còn tính Lỗi; lý do dừng tự nối cho sự kiện mới
-   Lý do: anh Sơn 26/11: A-11 đã nhập lý do dừng "Không có KHSX" nhưng cứ 2 phút lại hiện "chưa nhập lý do dừng".
-   Nguyên nhân (đã kiểm tra dữ liệu):
-   - A-11 đổi trạng thái liên tục: LỖI "EMERGENCY" ~37 s rồi CHẠY ~10 s, lặp mỗi ~45 s – nhưng máy VẪN RA SHOT đều (1 shot / ~48 s, 12470 → 12474 trong 4 phút).
-     FANUC bật cờ emergency (thường do chạy bán tự động / mở cửa an toàn mỗi chu kỳ) và bộ thu thập coi là Lỗi.
-     Không riêng A-11: 24 h qua A-02 có 1 874 lần EMERGENCY (1 681 shot), A-11 996 lần, A-04 108, A-08 73, A-07 57 → giờ chạy / OEE các máy này bị tính thấp.
-   - Mỗi lần LỖI mới là 1 sự kiện dừng mới chưa có lý do; lý do gán trước đó chỉ áp cho các sự kiện đã có → lần dừng (gộp) lại "còn chưa có lý do",
-     số đỏ hiện lại ở lần làm mới 2 phút.
-   Sửa:
-   1. Collector\InjectionCollector.exe: cờ EMERGENCY (không kèm alarm thật) mà máy còn ra shot trong cửa sổ chạy (2 × chu kỳ chuẩn, tối thiểu 30 s) → Chạy;
-      hết shot mà vẫn EMERGENCY → Lỗi, tính từ lúc shot đáng lẽ ra (shot cuối + 1 chu kỳ). Alarm thật vẫn là Lỗi ngay.
-   2. Web\MesWeb.exe: sự kiện dừng chưa có lý do tự nhận lý do + ghi chú của sự kiện có lý do gần nhất TRƯỚC nó trong cùng lần dừng (cùng cách gộp
-      trang Lý do dừng); ghi người gán "… (tự nối)"; có thay đổi thì tính lại OEE. Chạy khi xem trang / số đỏ Lý do dừng (tối đa 1 lần / 20 giây, 36 giờ gần nhất).
-   3. (bổ sung theo anh Sơn: A-11 vẫn sản xuất, mở cửa lấy hàng bằng tay → mỗi lần mở cửa FANUC báo EMERGENCY; không muốn bật tùy chọn từng máy)
-      Bộ thu thập TỰ NHẬN BIẾT máy mở cửa lấy hàng: >= 5 lần "EMERGENCY rồi lại ra shot" trong 2 giờ gần nhất.
-      Máy như vậy, hết shot mà cửa vẫn mở (EMERGENCY) → Dừng, ghi "MỞ CỬA" (hỏi lý do như dừng thường), không tính Lỗi, không ghi Cảnh báo máy.
-      Máy khác: hết shot mà EMERGENCY → Lỗi như cũ. Không cần cấu hình gì cho từng máy.
-   Lưu ý: dữ liệu trạng thái cũ (trước khi cài) không sửa lại; A-11 đã gán "Không có KHSX" trong lúc máy thực tế đang chạy – xem lại nếu cần.
-   Đã thử: MesWeb mới cổng 8091 / MES_THU: gán lý do 1 sự kiện giữa lần dừng A-02 → 5 sự kiện sau nhận lý do "(tự nối)", sự kiện trước không đổi.
-     Collector: build x86 thành công; chưa thử với máy thật (sau khi cài: xem A-11 / A-02 trên Tổng quan – Chạy khi ra shot).
-   - Web\MesWeb.exe · Collector\InjectionCollector.exe
+   2026-11-26 (k) – Máy mở cửa lấy hàng: cửa mở tối đa 1 chu kỳ chuẩn vẫn tính Chạy
+   Lý do: anh Sơn 26/11: cho thời gian dừng mở cửa (máy mở cửa lấy hàng bằng tay, như A-11) tối đa bằng thời gian chu kỳ tiêu chuẩn.
+   Anh Sơn chốt: quá 1 chu kỳ chuẩn → CẢ LẦN mở cửa tính Dừng (từ lúc mở cửa); khuôn chưa khai báo chu kỳ chuẩn → 60 giây.
+   - Collector\InjectionCollector.exe (MachineRunner):
+     máy tự nhận biết là máy mở cửa lấy hàng (>= 5 lần "EMERGENCY rồi lại ra shot" trong 2 giờ):
+       cửa mở (EMERGENCY, không alarm thật) <= chu kỳ chuẩn khuôn đang lắp (60 s nếu chưa có) → giữ Chạy;
+       cửa mở lâu hơn → Dừng "MỞ CỬA" tính từ lúc mở cửa; không bao giờ tính Lỗi, không ghi Cảnh báo máy.
+     máy chưa nhận biết: còn ra shot trong cửa sổ chạy → Chạy; hết shot mà EMERGENCY → Lỗi (như gói 26j).
+   Số liệu kiểm tra (6 giờ qua, trước khi cài): A-11 chu kỳ chuẩn 55 s, mở cửa trung bình 15 s, 10 / 312 lần > 45 s (dài nhất 1 046 s);
+     A-02 chu kỳ chuẩn 28 s, mở cửa trung bình 10 s.
+   Đã thử: build x86 thành công; chưa thử với máy thật – sau khi cài xem A-11 trên Tổng quan.
    Cách cài: CAP_NHAT.bat (Run as administrator).
-2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26j_emergency_ly_do_tu_noi_20261126_142058\Web
-   + MesWeb.exe
-   Dịch vụ MesWeb: Running
 2. Cập nhật Collector (dịch vụ InjectionCollector)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26j_emergency_ly_do_tu_noi_20261126_142058\Collector
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26k_mo_cua_toi_da_chu_ky_20261126_143320\Collector
    + InjectionCollector.exe
    Dịch vụ InjectionCollector: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261126.log:
-     2026-11-26 14:15:43 Điều kiện đúc: tự lưu A-07 #128 CHANGE (2 thông số đổi)
      2026-11-26 14:19:43 Điều kiện đúc: tự lưu A-04 #129 CHANGE (1 thông số đổi)
      2026-11-26 14:20:58 === MesWeb đã dừng ===
      2026-11-26 14:21:06 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
      2026-11-26 14:21:06 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-26 14:21:27 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26j_emergency_ly_do_tu_noi_20261126_142058\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26k_mo_cua_toi_da_chu_ky_20261126_143320\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

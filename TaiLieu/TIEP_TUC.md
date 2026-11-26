@@ -21,6 +21,7 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
+- **26/11/2026 – gói `2026-11-26k_mo_cua_toi_da_chu_ky` (máy mở cửa lấy hàng: cửa mở <= 1 chu kỳ chuẩn / 60 s = Chạy, quá = cả lần mở cửa Dừng "MỞ CỬA"; chỉ Collector) – ĐÃ CÀI 26/11 14:33 (THÀNH CÔNG).**
 - **26/11/2026 – gói `2026-11-26j_emergency_ly_do_tu_noi` (Collector: EMERGENCY mà còn ra shot = Chạy, tự nhận biết máy mở cửa lấy hàng → cửa mở lâu = Dừng "MỞ CỬA"; MesWeb: lý do dừng tự nối) – ĐÃ CÀI 26/11 14:21 (THÀNH CÔNG). Theo dõi A-11 / A-02 trên Tổng quan.**
 - **26/11/2026 – gói `2026-11-26i_tim_kiem_gon` (điện thoại: ô tìm/chọn + QR cùng hàng, Lý do dừng gọn, tabs cuộn ngang; chỉ web) – ĐÃ CÀI 26/11 14:05 (THÀNH CÔNG).**
 - **26/11/2026 – gói `2026-11-26h_check_sheet_gon` (check sheet: `keepScroll` hết nhảy lên đầu, trình soạn gọn + `validate()`, điền có tiến độ / kiểm tra thiếu; chỉ web) – ĐÃ CÀI 26/11 13:50 (THÀNH CÔNG).**
