@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (f) – OEE theo ca, Shot theo giờ: gọn trên điện thoại (gói `2026-11-26f_oee_shot_gio_dien_thoai`)
+**Lý do**: anh Sơn 26/11: 2 trang phải kéo xuống nhiều trên điện thoại.
+**Nội dung**: `grid()` thêm `opts.mobile(r)` (≤ 760 px: 1 dòng tóm tắt `mline()`, chạm dòng `tr.open` mở đủ cột; máy tính ẩn ô `.mrow`), `oeeBadge()`; `listPage` thêm `o.barClass`. OEE theo ca: dòng tóm tắt + bộ lọc `.anabar`. Shot theo giờ: bảng ma trận lớp `.keept` (điện thoại vẫn là bảng, cuộn ngang, cột Máy dính), chú giải `.shleg`, chi tiết từng giờ dòng tóm tắt. OEE theo ca từ ~39 500 px còn ~6 500 px (108 ca).
+**Cách cập nhật**: `CAP_NHAT.bat`, tải lại app.
+**Đã kiểm tra**: bản thử 8091 / MES_THU ở 375 px (tóm tắt, chạm mở, ma trận cuộn ngang, chi tiết A-02) và máy tính 1024 px.
+
 ## 2026-11-26 (e) – Phân tích sản xuất: tối ưu điện thoại (gói `2026-11-26e_phan_tich_dien_thoai`)
 **Lý do**: anh Sơn 26/11: kiểm tra và tối ưu giao diện điện thoại các mục trong Phân tích sản xuất.
 **Nội dung**: `app.js` `pageAnalysis`: tab `.anatabs` có icon, bộ lọc `.anabar` (ô `.af` / `.afm` / `.afb`), `parBars` thêm `x.head` (số chính, chỉ hiện trên điện thoại). `app.css` (≤ 760 px, chỉ trong `.anaout` / `.anatabs` / `.anabar`): tab 4 ô, bộ lọc 2 cột, KPI 3 cột (4 ô → 2 × 2), Pareto gọn, bảng → thẻ lưới 3 cột (cột đầu là tiêu đề, ô trống ẩn). Máy tính không đổi bố cục.
