@@ -967,3 +967,17 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
 .tagtbl thead th { position: sticky; top: 0; z-index: 1; }
 .tagtbl tr.bad td { background: #fee2e2; }
 .tagtbl .btn { padding: 2px 6px; min-height: 0; }
+
+/* Sao lưu dữ liệu (26/11/2026) */
+.bkbox { flex: 1; overflow: auto; min-height: 0; }
+.bkform { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 8px 12px; align-items: center; max-width: 900px; }
+.bkform > label { font-weight: 600; text-align: right; }
+.bkform .bkdyn { grid-column: 1 / -1; max-width: none; }
+.bkrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.bkrow .hint { flex-basis: 100%; }
+.bkrow label.chk { white-space: normal; max-width: 100%; } .bkrow input { max-width: 100%; } .bkrow > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; }
+.bksec { grid-column: 1 / -1; margin: 14px 0 2px; font-size: 15px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.bkdays { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.bkbtns { margin-top: 14px; }
+.bkfiles .btn { margin-right: 6px; }
+@media (max-width: 700px) { .bkform { grid-template-columns: 1fr; } .bkform > label { text-align: left; margin-top: 6px; } }

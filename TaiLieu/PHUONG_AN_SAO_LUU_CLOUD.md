@@ -1,4 +1,6 @@
-# PHƯƠNG ÁN SAO LƯU DỮ LIỆU – trang "Sao lưu dữ liệu" trên web (26/11/2026, chưa làm)
+# PHƯƠNG ÁN SAO LƯU DỮ LIỆU – trang "Sao lưu dữ liệu" trên web (26/11/2026)
+
+> **Tiến độ 26/11/2026 – gói `2026-11-26r_trang_sao_luu`**: đã làm trang 3 tab, lịch, BACKUP + VERIFYONLY, 7z AES-256, chép thư mục thứ 2 (+ ảnh), nơi lưu ngoài **Thư mục mạng / NAS** và **Email (SMTP)**, giữ bản theo ngày / đầu tháng, lịch sử, tải về, khôi phục thử, mật khẩu DPAPI, thông báo lỗi. **Còn: Drive iNET** (bước 2 mục 6 – cần anh đăng nhập Drive 1 lần cùng Claude), WebDAV / S3 / Google Drive / OneDrive.
 
 > Anh Sơn chốt 26/11/2026:
 > - Bản đầu: đẩy bản sao lưu DB vào **Drive iNET** của mail công ty `mail.kbtech.biz`.
@@ -50,7 +52,7 @@ Nút trên tab:
 
 ### 2.3 Tab "Khôi phục"
 - Danh sách bản trên server và trên cloud. Nút **Tải về** chỉ tải file `.7z` đã mã hóa.
-- **Khôi phục thử** vào DB `MES_THU` để kiểm tra bản sao lưu mở được: giải nén bằng mật khẩu → `RESTORE VERIFYONLY` → khôi phục → đếm bảng chính.
+- **Khôi phục thử** vào DB tạm `MES_KIEMTRA_SAOLUU` (không đụng `MES_THU`) để kiểm tra bản sao lưu mở được: giải nén bằng mật khẩu → khôi phục → đếm máy / khuôn / shot / người dùng → xóa DB tạm.
 - **Không** khôi phục đè DB `MES` đang chạy từ web. Việc đó làm trên server theo `HUONG_DAN_CAI_DAT.md`, hoặc dùng bộ chuyển máy chủ.
 
 ## 3. Loại cloud

@@ -552,6 +552,7 @@ namespace MesWeb
                             i.Vars["noi_dung"] = "Không có dữ liệu máy mới từ " + ((DateTime)last).ToString("HH:mm dd/MM") + ". Kiểm tra dịch vụ InjectionCollector trên server.";
                             list.Add(i);
                         }
+                        try { list.AddRange(BackupApi.Detect()); } catch { }   // trang Sao lưu dữ liệu: lần sao lưu lỗi / nơi lưu ngoài quá hạn (26/11/2026)
                         try   // sao lưu DB (02:00 mỗi đêm): quá 26 giờ chưa có bản mới → báo (26/11/2026)
                         {
                             int nb; var bk = CommMonitorApi.LastBackup(out nb);

@@ -43,6 +43,7 @@
     <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Configuration" />
     <Reference Include="System.ServiceProcess" />
+    <Reference Include="System.Security" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Program.cs">
@@ -67,6 +68,7 @@
     <Compile Include="ShotReport.cs" />
     <Compile Include="Analysis.cs" />
     <Compile Include="ShotHour.cs" />
+    <Compile Include="Backup.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="..\InjectionCollector\Core\MiniJson.cs">
       <Link>MiniJson.cs</Link>

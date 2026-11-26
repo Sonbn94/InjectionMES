@@ -1,0 +1,11 @@
+﻿2026-11-26 (r) – Trang "Sao lưu dữ liệu" trên web
+Lý do: anh Sơn 26/11: tính năng sao lưu DB trên giao diện web – chọn loại cloud, tài khoản / mật khẩu, mật khẩu mã hóa, tùy chọn khác.
+- Database\41_SaoLuuWeb.sql: bảng BackupRun (lịch sử sao lưu).
+- Web (MesWeb.exe + app.js + app.css): Hệ thống → Sao lưu dữ liệu (Quản trị):
+    Cài đặt: lịch tự động (mặc định TẮT – tác vụ Windows 02:00 vẫn chạy), thư mục, số ngày giữ, chép sang ổ / NAS (+ ảnh mới),
+      mật khẩu mã hóa (7z AES-256), nơi lưu ngoài: Thư mục mạng / NAS, Email (SMTP), Drive iNET (chưa xong),
+      giữ N ngày + N bản đầu tháng, thử lại khi lỗi; nút Thử kết nối, Sao lưu ngay.
+    Lịch sử: từng lần sao lưu / thử / khôi phục thử.  Khôi phục: tải về .7z, Khôi phục thử vào DB tạm rồi xóa.
+  Mật khẩu lưu mã hóa DPAPI (chỉ máy server này giải mã được), không hiện lại trên web.
+Sau khi cài: Quản trị mở trang, đặt mật khẩu mã hóa (GHI RA GIẤY), chọn nơi lưu, bấm Thử kết nối → Sao lưu ngay → Khôi phục thử.
+Cách cài: CAP_NHAT.bat (Run as administrator).

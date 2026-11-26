@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (r) – Trang "Sao lưu dữ liệu" trên web (gói `2026-11-26r_trang_sao_luu`)
+**Lý do**: anh Sơn 26/11: làm tính năng sao lưu DB trên giao diện web – chọn loại cloud, tài khoản / mật khẩu cloud, mật khẩu mã hóa và các tùy chọn khác (`PHUONG_AN_SAO_LUU_CLOUD.md`).
+**Nội dung**:
+- SQL 41: bảng `BackupRun` (lịch sử). Cài đặt ở `WebSetting 'Backup'`.
+- `src\MesWeb\Backup.cs`: lịch (mặc định TẮT; lịch Auto dùng lại .bak của tác vụ 02:00 nếu có trong 2 giờ, chạy `usp_PurgeOldData`), `BACKUP … COMPRESSION, CHECKSUM` + `RESTORE VERIFYONLY` bằng tài khoản Windows của dịch vụ (SYSTEM), 7z AES-256 `-mhe=on` (+ file cấu hình tùy chọn), chép thư mục thứ 2 (+ ảnh mới), `ICloudTarget`: Thư mục / NAS (đăng nhập ổ mạng `WNetAddConnection2`), Email SMTP, Drive iNET (chưa xong – báo lỗi rõ), giữ N ngày + N bản đầu tháng, thử lại N lần cách 10 phút; Thử kết nối (tải lên + xóa file nhỏ); Khôi phục thử vào `MES_KIEMTRA_SAOLUU` rồi xóa; tải về chỉ .7z. Mật khẩu DPAPI LocalMachine, API không trả mật khẩu; nhật ký thao tác ghi thay đổi (không có mật khẩu). Thông báo *Sự cố hệ thống MES*: lần sao lưu lỗi, nơi lưu ngoài quá 26 giờ.
+- Web: Hệ thống → **Sao lưu dữ liệu** (Quản trị), 3 tab Cài đặt / Lịch sử / Khôi phục, gọn trên điện thoại.
+**Đã kiểm tra** (MesWeb thử :8091, MES_THU): thử kết nối thư mục OK; sao lưu ngay: .bak 53,5 MB → .7z 4,9 MB, chép + lên "nơi lưu ngoài" (thư mục tạm) OK; .7z sai mật khẩu không mở được (cả tên file); khôi phục thử từ .7z: 38 máy, 191 khuôn, 59 037 shot, 18 người dùng, DB tạm đã xóa; giữ bản: 87 file → 32 (30 ngày + đầu tháng 9, 10); lỗi NAS không thấy máy, SMTP sai tên, Drive iNET, mật khẩu nhập lại không khớp đều báo rõ; mật khẩu trong DB dạng `dp:…`; điện thoại không tràn ngang. Chưa thử: lịch Auto (bản thử chạy /nojobs), email gửi thật, NAS thật.
+**Quay lại**: Web cũ từ `Backup\` (bảng BackupRun để lại không hại).
+
 ## 2026-11-26 (q) – Collector không bỏ dữ liệu khi SQL Server cắt kết nối (gói `2026-11-26q_collector_giu_lenh_khi_mat_ket_noi`)
 **Lý do**: lúc cài 26p, SQL 40 cắt kết nối (`WITH ROLLBACK IMMEDIATE`) → Collector coi "The connection is broken and recovery is not possible" là lỗi dữ liệu, bỏ 11 497 lệnh ghi (mất 2 shot A-01, A-25). Anh Sơn: sửa rồi push và cài.
 **Nội dung**: `Core\Db.cs IsDataError`: lỗi "connection is broken" → mất kết nối tạm (giữ lệnh, thử lại sau 5 giây); lỗi còn nghi → `Alive()` (SELECT 1, chờ 5 giây): SQL không trả lời = mất kết nối, chỉ bỏ lệnh hỏng khi SQL vẫn trả lời.
@@ -1245,3 +1254,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-26o_kho_anh_chung** lúc 2026-11-26 22:11:31 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26o_kho_anh_chung_20261126_221117`
 
 > **Đã cài gói 2026-11-26p_suc_khoe_rcsi_bao_mat** lúc 2026-11-26 22:44:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26p_suc_khoe_rcsi_bao_mat_20261126_224350`
+
+> **Đã cài gói 2026-11-26q_collector_giu_lenh_khi_mat_ket_noi** lúc 2026-11-26 22:50:00 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26q_collector_giu_lenh_khi_mat_ket_noi_20261126_224953`
