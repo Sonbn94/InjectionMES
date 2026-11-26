@@ -1,0 +1,15 @@
+2026-11-26 (l) – Mẫu cấu hình dùng chung cho máy đúc + cột Đường kính trục vít
+Lý do: anh Sơn 26/11: 37 máy giữ 37 bản ConfigJson giống hệt nhau (105 tag), chỉ khác ScrewDiameter → làm mẫu dùng chung,
+đường kính trục vít thành 1 cột dữ liệu để nhập.
+- Database\37_MauCauHinhMay.sql:
+  bảng MachineTemplate (mẫu theo model máy), Machine thêm TemplateCode + ScrewDiameter, hàm fn_MachineConfig
+  (cấu hình thật = mẫu + cấu hình riêng của máy + đường kính trục vít).
+  Chuyển đổi 1 lần: tạo mẫu ROBOSHOT-S2000I từ cấu hình đang dùng (bỏ ScrewDiameter + 4 khóa rỗng không dùng),
+  máy giống mẫu → gán mẫu, chuyển đường kính sang cột, xóa ConfigJson. ConfigJson cũ sao lưu ở dbo.MachineConfigBackup.
+- Collector\InjectionCollector.exe: đọc cấu hình qua fn_MachineConfig (DB chưa có hàm → đọc ConfigJson như cũ).
+- Web: Danh mục có tab "Mẫu cấu hình máy" + nút "Bảng tag" (sửa 105 tag dạng bảng, tô đỏ trùng tên / trùng địa chỉ);
+  tab Máy có cột "Mẫu cấu hình", "Đường kính trục vít", "Cấu hình riêng" (để trống = theo mẫu). Máy chủ kiểm tra đường kính 10–200 mm,
+  máy FANUC bật thu thập phải có mẫu, trùng tag, mẫu không được ghi ScrewDiameter, giao thức mẫu khớp máy.
+Đã thử trên MES_THU: 37/37 máy chuyển sang mẫu; cấu hình thật sau ghép GIỐNG cấu hình cũ ở cả 37 máy (so từng khóa / từng tag),
+  kể cả sau khi mở Bảng tag rồi Lưu trên web. Đường kính: A-01, A-02 = 32; B-01, B-02 = 28; B-03..B-05 = 26; còn lại 36.
+Cách cài: CAP_NHAT.bat (Run as administrator). Kiểm tra: KiemTra.sql.

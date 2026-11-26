@@ -32,12 +32,20 @@ namespace InjectionCollector.Core
         }
 
         // ------------------------------------------------------------ đọc (đồng bộ)
+        /// <summary>Cấu hình máy = mẫu dùng chung + cấu hình riêng + đường kính trục vít (dbo.fn_MachineConfig, SQL 37 – 26/11/2026).
+        /// DB chưa cài SQL 37 (chưa có hàm) => đọc thẳng cột ConfigJson như trước.</summary>
         public List<MachineInfo> LoadMachines()
+        {
+            try { return LoadMachines("dbo.fn_MachineConfig(MachineId)"); }
+            catch (SqlException ex) when (ex.Number == 4121 || ex.Number == 208 || ex.Number == 207) { return LoadMachines("ConfigJson"); }
+        }
+
+        List<MachineInfo> LoadMachines(string cfgExpr)
         {
             var list = new List<MachineInfo>();
             using (var c = Open())
             using (var cmd = new SqlCommand(
-                "SELECT MachineId, Code, IpAddress, Protocol, ConfigJson, PollIntervalMs FROM dbo.Machine " +
+                "SELECT MachineId, Code, IpAddress, Protocol, " + cfgExpr + ", PollIntervalMs FROM dbo.Machine " +
                 "WHERE Enabled = 1 AND Protocol <> 'None' ORDER BY SortOrder, Code", c))
             using (var r = cmd.ExecuteReader())
             {

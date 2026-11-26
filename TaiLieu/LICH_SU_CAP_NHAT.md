@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (l) – Mẫu cấu hình dùng chung cho máy đúc + cột Đường kính trục vít (gói `2026-11-26l_mau_cau_hinh_may`)
+**Lý do**: anh Sơn 26/11: giải thích / tối ưu JSON cấu hình máy → chốt làm mẫu dùng chung, đường kính trục vít thành 1 cột nhập. 37 máy đang giữ 37 bản ConfigJson ~14,5 KB giống hệt nhau (105 tag), chỉ khác ScrewDiameter.
+**Nội dung**:
+- SQL 37: `dbo.MachineTemplate` (Code, Name, Protocol, ConfigJson, Note, Active); `Machine.TemplateCode` (FK) + `Machine.ScrewDiameter` decimal(5,1) 10–200; `dbo.fn_MachineConfig(MachineId)` = mẫu + cấu hình riêng (khóa cấp 1 ghi đè) + ScrewDiameter (cột); máy không mẫu, không đường kính → trả nguyên ConfigJson. Chuyển đổi 1 lần: mẫu `ROBOSHOT-S2000I` từ cấu hình phổ biến nhất (bỏ ScrewDiameter, CycleTimeTag/AutoModeTag/AlarmTag rỗng, Blocks []); máy giống mẫu → gán mẫu, ConfigJson = NULL; bản cũ ở `dbo.MachineConfigBackup`.
+- Collector `Db.LoadMachines`: đọc `dbo.fn_MachineConfig(MachineId)`; lỗi 4121/208/207 (DB chưa có SQL 37) → đọc ConfigJson như cũ.
+- Web `Api.cs`: danh mục `machinetemplate`; Machine thêm cột Mẫu cấu hình (select lấy từ DB – `Col.From`), Đường kính trục vít, ConfigJson đổi nhãn "Cấu hình riêng"; `CheckTags` (trùng tên / trùng địa chỉ PMC), kiểm tra đường kính, FANUC bật thu thập phải có mẫu, mẫu không ghi ScrewDiameter, giao thức mẫu = máy. `app.js`: tab "Mẫu cấu hình máy", `tagEditor` (nút "Bảng tag": sửa tag dạng bảng, tô đỏ trùng, ghi lại JSON mỗi tag 1 dòng, giữ khóa lạ), select không bắt buộc có "(không chọn)".
+**Cách cập nhật**: `CAP_NHAT.bat` (Database\37 + Web + Collector).
+**Đã kiểm tra**: MES_THU: 37/37 máy chuyển sang mẫu; cấu hình sau ghép giống cấu hình cũ ở cả 37 máy (so từng khóa / tag), cả sau khi mở Bảng tag rồi Lưu; các lỗi nhập đều bị chặn đúng; xóa mẫu đang dùng bị chặn. Collector chỉ build.
+**Quay lại**: `UPDATE m SET ConfigJson = b.ConfigJson FROM dbo.Machine m JOIN dbo.MachineConfigBackup b ON b.MachineId = m.MachineId` rồi cài lại Collector cũ (Backup\).
+
 ## 2026-11-26 (k) – Máy mở cửa lấy hàng: cửa mở tối đa 1 chu kỳ chuẩn vẫn tính Chạy (gói `2026-11-26k_mo_cua_toi_da_chu_ky`)
 **Lý do**: anh Sơn 26/11: thời gian dừng mở cửa tối đa bằng chu kỳ chuẩn; chốt: quá 1 chu kỳ → cả lần mở cửa là Dừng (từ lúc mở), khuôn chưa có chu kỳ chuẩn → 60 s.
 **Nội dung**: `MachineRunner`: `_doorSince` (lúc EMERGENCY bật), máy `doorLike` (tự nhận biết): mở <= `_stdCycle ?? 60` s → `doorRun` (giữ Chạy nếu đang Chạy), quá → `doorIdle` Dừng "MỞ CỬA", `at` = `_doorSince`. Máy chưa nhận biết giữ logic 26j.

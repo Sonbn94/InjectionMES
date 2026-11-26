@@ -21,6 +21,7 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
+- **26/11/2026 – gói `2026-11-26l_mau_cau_hinh_may` (mẫu cấu hình máy dùng chung `ROBOSHOT-S2000I` + cột Đường kính trục vít; SQL 37 + Web + Collector) – CHƯA CÀI.**
 - **26/11/2026 – gói `2026-11-26k_mo_cua_toi_da_chu_ky` (máy mở cửa lấy hàng: cửa mở <= 1 chu kỳ chuẩn / 60 s = Chạy, quá = cả lần mở cửa Dừng "MỞ CỬA"; chỉ Collector) – ĐÃ CÀI 26/11 14:33 (THÀNH CÔNG).**
 - **26/11/2026 – gói `2026-11-26j_emergency_ly_do_tu_noi` (Collector: EMERGENCY mà còn ra shot = Chạy, tự nhận biết máy mở cửa lấy hàng → cửa mở lâu = Dừng "MỞ CỬA"; MesWeb: lý do dừng tự nối) – ĐÃ CÀI 26/11 14:21 (THÀNH CÔNG). Theo dõi A-11 / A-02 trên Tổng quan.**
 - **26/11/2026 – gói `2026-11-26i_tim_kiem_gon` (điện thoại: ô tìm/chọn + QR cùng hàng, Lý do dừng gọn, tabs cuộn ngang; chỉ web) – ĐÃ CÀI 26/11 14:05 (THÀNH CÔNG).**
@@ -88,6 +89,6 @@
 
 ## 5. Thêm 1 tag mới (quy trình)
 1. Dò địa chỉ bằng FanucMatcher (`DiaChi.csv`), xác nhận kiểu/hệ số với màn hình máy.
-2. Thêm tag vào mẫu `Database\03_SeedData.sql`, `06_Update_FanucConfig.sql`, `14_TrucVit_DiaChiMoi.sql` (danh sách `@new`) + script mới `Database\NN_….sql` thêm tag cho máy đang chạy.
+2. Từ gói 26l (SQL 37): web → Danh mục → **Mẫu cấu hình máy** → sửa mẫu → **Bảng tag** → Thêm tag → Lưu (mọi máy dùng mẫu nhận ngay, Collector áp dụng trong 1 phút). Không cần script SQL nữa. Đường kính trục vít: tab Máy, cột "Đường kính trục vít".
 3. Thêm nhãn tiếng Việt vào `PLABELS` (app.js) và ô trên màn hình FANUC nếu cần.
 4. Đóng gói như mục 2.

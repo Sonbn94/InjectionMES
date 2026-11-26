@@ -957,3 +957,13 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
   .tabs:not(.anatabs)::-webkit-scrollbar { display: none; }
   .tabs:not(.anatabs) > button { flex: none; white-space: nowrap; }
 }
+
+/* Bảng tag cấu hình máy (26/11/2026 – SQL 37) */
+.tagdlg { max-width: min(1200px, 96vw); }
+.tagwrap { max-height: 60vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.tagtbl { width: max-content; }
+.tagtbl td { padding: 2px 4px; }
+.tagtbl td input, .tagtbl td select { padding: 3px 5px; font-size: 13px; }
+.tagtbl thead th { position: sticky; top: 0; z-index: 1; }
+.tagtbl tr.bad td { background: #fee2e2; }
+.tagtbl .btn { padding: 2px 6px; min-height: 0; }

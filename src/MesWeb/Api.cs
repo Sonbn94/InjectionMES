@@ -664,6 +664,10 @@ namespace MesWeb
 
         // ================================================================== danh mục
         class Col { public string Name, Type, Label, Hint; public string[] Options, Old; public bool Required;
+            /// <summary>Danh sách chọn lấy từ DB lúc dùng (vd. mẫu cấu hình máy) – thay Options cố định.</summary>
+            public Func<string[]> OptFn;
+            public string[] Opts { get { return OptFn != null ? OptFn() : Options; } }
+            public Col From(Func<string[]> f) { OptFn = f; return this; }
             /// <summary>Ghi chú cách nhập (chỉ hiện ở file mẫu Excel + gợi ý trong ô nhập, KHÔNG ghi vào tên cột trên web – 25/11/2026); Old = tên cột cũ (file Excel cũ vẫn nhập được).</summary>
             public Col H(string hint, params string[] old) { Hint = hint; Old = old; return this; } }
         class Table { public string Name, Title, Key; public bool Identity; public Col[] Cols; public string OrderBy; public string[] Unique; }
@@ -680,7 +684,14 @@ namespace MesWeb
                 C("Code", "text", "Mã máy", true), C("Name", "text", "Tên"), C("Brand", "text", "Hãng", true), C("Model", "text", "Model"), C("Area", "text", "Khu vực"),
                 C("IpAddress", "text", "Địa chỉ IP"), C("Protocol", "select", "Giao thức", true, "Focas", "Euromap63", "ModbusIO", "None"),
                 C("PollIntervalMs", "int", "Chu kỳ đọc", true).H("mili giây, 1000 = 1 giây", "Chu kỳ đọc (ms)"), C("Enabled", "bool", "Bật thu thập"), C("SortOrder", "int", "Thứ tự", true),
-                C("ConfigJson", "json", "ConfigJson").H("cấu hình địa chỉ đọc của máy, dạng JSON") } } },
+                // mẫu cấu hình dùng chung + đường kính trục vít riêng từng máy (SQL 37 – 26/11/2026)
+                C("TemplateCode", "select", "Mẫu cấu hình").H("mã mẫu ở tab Mẫu cấu hình máy, để trống = chỉ dùng cấu hình riêng").From(TemplateCodes),
+                C("ScrewDiameter", "num", "Đường kính trục vít").H("mm, vd. 32 – để trống = theo mẫu (36)"),
+                C("ConfigJson", "json", "Cấu hình riêng").H("JSON, để trống = theo mẫu; khóa ghi ở đây thay khóa cùng tên trong mẫu", "ConfigJson") } } },
+            { "machinetemplate", new Table { Name = "MachineTemplate", Title = "Mẫu cấu hình máy", Key = "Code", Identity = false, OrderBy = "Code", Unique = new[] { "Code" }, Cols = new[] {
+                C("Code", "text", "Mã mẫu", true).H("chữ / số không dấu, vd. ROBOSHOT-S2000I"), C("Name", "text", "Tên", true), C("Protocol", "select", "Giao thức", true, "Focas", "Euromap63", "ModbusIO"),
+                C("ConfigJson", "json", "Cấu hình", true).H("JSON: Port, cờ đọc trạng thái, danh sách Tags… – bấm Bảng tag để sửa dạng bảng"),
+                C("Note", "text", "Ghi chú"), C("Active", "bool", "Đang dùng") } } },
             { "mold", new Table { Name = "Mold", Title = "Khuôn", Key = "MoldId", Identity = true, OrderBy = "Model, Item, MoldNo, Code", Unique = new[] { "Code" }, Cols = new[] {
                 C("Model", "text", "Model", true), C("Item", "text", "Item", true), C("MoldNo", "text", "Số # khuôn", true),
                 C("Code", "text", "Mã khuôn").H("để trống = tự tạo Model-Item#Số", "Mã khuôn (trống = tự tạo Model-Item#Số)"), C("ProductName", "text", "Khách hàng").H("tên khách hàng, vd. SAMKWANG", "Sản phẩm", "Customer"), C("Cavity", "int", "Số cavity", true),
@@ -713,7 +724,7 @@ namespace MesWeb
         static object CatalogGet(Ctx c)
         {
             var t = TableOf(c);
-            var cols = t.Cols.Select(x => (object)Json.Obj("name", x.Name, "type", x.Type, "label", x.Label, "hint", x.Hint, "aliases", x.Old, "required", x.Required, "options", x.Options)).ToList();
+            var cols = t.Cols.Select(x => (object)Json.Obj("name", x.Name, "type", x.Type, "label", x.Label, "hint", x.Hint, "aliases", x.Old, "required", x.Required, "options", x.Opts)).ToList();
             string list = string.Join(", ", new[] { t.Key }.Concat(t.Cols.Where(x => x.Name != t.Key).Select(x => x.Name)));
             return Json.Obj("title", t.Title, "key", t.Key, "identity", t.Identity, "columns", cols, "unique", t.Unique,
                             "rows", Sql.Query("SELECT " + list + " FROM dbo." + t.Name + " ORDER BY " + t.OrderBy));
@@ -736,7 +747,7 @@ namespace MesWeb
                     case "num": return double.Parse(s.Replace(',', '.'), CultureInfo.InvariantCulture);
                     case "time": return TimeSpan.Parse(s, CultureInfo.InvariantCulture);
                     case "select":
-                        if (!col.Options.Contains(s)) throw new FormatException();
+                        if (!col.Opts.Contains(s)) throw new FormatException();
                         return s;
                     case "json":
                         MiniJson.Parse(s);              // kiểm tra cú pháp trước khi lưu
@@ -760,6 +771,40 @@ namespace MesWeb
                 case 2627: case 2601: return "Mã đã tồn tại – không được trùng.";
                 default: return null;
             }
+        }
+
+        /// <summary>Mã các mẫu cấu hình máy (danh sách chọn ở tab Máy). DB chưa cài SQL 37 => rỗng.</summary>
+        static string[] TemplateCodes()
+        {
+            try { return Sql.Query("SELECT Code FROM dbo.MachineTemplate ORDER BY Code").Rows.Cast<DataRow>().Select(r => Convert.ToString(r[0])).ToArray(); }
+            catch (SqlException) { return new string[0]; }
+        }
+
+        /// <summary>Kiểm tra Tags trong cấu hình: tên không trống / không trùng, địa chỉ PMC không trùng (cùng vùng, địa chỉ, bit).</summary>
+        static void CheckTags(string json)
+        {
+            var cfg = MiniJson.Parse(json) as Dictionary<string, object>;
+            if (cfg == null) throw new ApiException(400, "Cấu hình phải là một đối tượng JSON { … }.");
+            object to; if (!cfg.TryGetValue("Tags", out to) || to == null) return;
+            var tags = to as List<object>;
+            if (tags == null) throw new ApiException(400, "Tags phải là danh sách [ … ].");
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var addr = new Dictionary<string, string>();
+            var errs = new List<string>();
+            for (int i = 0; i < tags.Count; i++)
+            {
+                var t = tags[i] as Dictionary<string, object>;
+                if (t == null) { errs.Add("tag thứ " + (i + 1) + " không hợp lệ"); continue; }
+                Func<string, string> s = k => { object o; return t.TryGetValue(k, out o) && o != null ? Convert.ToString(o, CultureInfo.InvariantCulture).Trim() : ""; };
+                string name = s("Name");
+                if (name == "") { errs.Add("tag thứ " + (i + 1) + " chưa có tên"); continue; }
+                if (!names.Add(name)) errs.Add("trùng tên " + name);
+                if (s("Source") == "" || s("Source").Equals("Pmc", StringComparison.OrdinalIgnoreCase))
+                {
+                    string k = (s("Area") == "" ? "D" : s("Area").ToUpperInvariant()) + s("Address") + (s("Bit") == "" || s("Bit") == "-1" ? "" : "." + s("Bit"));
+                    string other; if (addr.TryGetValue(k, out other)) errs.Add(name + " trùng địa chỉ " + k + " với " + other); else addr[k] = name;
+                }
+            }
+            if (errs.Count > 0) throw new ApiException(400, "Tags: " + string.Join("; ", errs.Take(6)) + (errs.Count > 6 ? " … (" + errs.Count + " lỗi)" : "") + ".");
         }
 
         // ================================================================== kiểm tra logic danh mục
@@ -788,6 +833,27 @@ namespace MesWeb
                     }
                     if (id.HasValue && !en)
                     { /* tắt thu thập: cho phép, khuôn vẫn giữ trạng thái lắp */ }
+                    object sd = g("ScrewDiameter");
+                    if (sd != null && (Convert.ToDouble(sd) < 10 || Convert.ToDouble(sd) > 200)) throw new ApiException(400, "Đường kính trục vít phải từ 10 đến 200 mm.");
+                    string tc = Convert.ToString(g("TemplateCode") ?? ""), own = Convert.ToString(g("ConfigJson") ?? "").Trim();
+                    if (en && proto == "Focas" && tc == "" && own == "") throw new ApiException(400, "Máy FANUC phải chọn Mẫu cấu hình (hoặc nhập Cấu hình riêng) trước khi bật thu thập.");
+                    if (tc != "")
+                    {
+                        object tp = Sql.Scalar("SELECT Protocol FROM dbo.MachineTemplate WHERE Code = @c", "@c", tc);
+                        if (tp != null && !(tp is DBNull) && proto != "None" && Convert.ToString(tp) != proto)
+                            throw new ApiException(400, "Mẫu " + tc + " dùng giao thức " + tp + ", máy đang chọn " + proto + ".");
+                    }
+                    if (own != "") CheckTags(own);
+                    break;
+                }
+                case "MachineTemplate":
+                {
+                    string code = Convert.ToString(g("Code") ?? "").Trim();
+                    if (code != "" && !System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-Za-z0-9_.-]{1,30}$")) throw new ApiException(400, "Mã mẫu chỉ gồm chữ / số không dấu, gạch nối, tối đa 30 ký tự.");
+                    var cfg = MiniJson.Parse(Convert.ToString(g("ConfigJson"))) as Dictionary<string, object>;
+                    if (cfg == null) throw new ApiException(400, "Cấu hình phải là một đối tượng JSON { … }.");
+                    if (cfg.ContainsKey("ScrewDiameter")) throw new ApiException(400, "Không ghi ScrewDiameter trong mẫu – nhập ở cột Đường kính trục vít của từng máy.");
+                    CheckTags(Convert.ToString(g("ConfigJson")));
                     break;
                 }
                 case "Mold":
