@@ -1,0 +1,12 @@
+2026-11-26 (i) – Điện thoại: khu vực tìm kiếm gọn, nút QR cạnh ô tìm / ô chọn
+Lý do: anh Sơn 26/11: trên điện thoại khu vực tìm kiếm khuôn thu gọn, nút QR nằm cạnh ô tìm kiếm và chọn khuôn; các khu vực tìm kiếm khác cũng vậy.
+- Mọi thanh lọc (CSS chung, ≤ 760 px): ô tìm / ô chọn + nút QR (chỉ icon) cùng 1 hàng – [Máy ▾][QR], [Tìm khuôn][QR] rồi [Chọn khuôn].
+  Áp dụng: Thay khuôn, Shot khuôn (nhập + danh sách), Điều kiện đúc (3 tab; tab "theo khuôn" đổi thứ tự thành Tìm → Chọn như trang Thay khuôn),
+  Lý do dừng, Danh mục (tìm), Check sheet (máy / khuôn), OEE, Shot theo giờ, Phân tích, Cảnh báo, Tra cứu… Nút "In tem QR" giữ chữ.
+- Lý do dừng: bộ lọc 2 cột (Máy+QR · Từ ngày | Dừng từ · 2 ô tích 1 hàng · 3 nút 1 hàng); mỗi lần dừng 1 dòng
+  "A-08 · 6,7 phút / 25/11 23:39 → 23:46 · lỗi…" + nút Chọn lý do, ô tích vẫn dùng được (chạm dòng = tích).
+- Thẻ (tabs) trên điện thoại 1 hàng cuộn ngang thay vì xuống nhiều dòng (Danh mục, Điều kiện đúc, Check sheet…).
+- Máy tính không đổi.
+- Web\wwwroot\app.js, app.css (chỉ web).
+Đã thử: bản thử cổng 8091 (MES_THU) 375 px: Thay khuôn, Shot khuôn, Lý do dừng (tích chọn), Danh mục, Điều kiện đúc, Check sheet; máy tính 1300 px.
+Cách cài: CAP_NHAT.bat (Run as administrator), tải lại app.

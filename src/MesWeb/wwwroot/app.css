@@ -911,3 +911,49 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
   .csfoot { bottom: 0; z-index: 5; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); margin-bottom: 0; box-shadow: 0 -6px 10px -6px rgba(0,0,0,.15); }
   .csfoot .btn { flex: 1 1 auto; }
 }
+/* ---- Điện thoại: ô tìm / ô chọn + nút QR cùng một hàng (26/11/2026) – áp dụng mọi thanh lọc (.bar) và ô đối tượng check sheet */
+@media (max-width: 760px) {
+  .bar > input:has(+ .btn.qr), .bar > select:has(+ .btn.qr) { flex: 1 1 calc(100% - 66px) !important; width: auto !important; min-width: 0; }   /* ô + QR chiếm trọn 1 hàng */
+  .bar > .btn.qr, .cstgt > .btn.qr { flex: 0 0 auto !important; min-width: 48px; min-height: 42px; padding: 6px 10px; }
+  .bar > .btn.qr:not(.qrprint) span, .cstgt > .btn.qr span { display: none; }                 /* chỉ icon QR, tên ở chú thích */
+  .bar > .btn.qr svg.ti, .cstgt > .btn.qr svg.ti { width: 24px; height: 24px; }
+  .bar > select + .hint, .bar > input + .hint { margin-top: -4px; font-size: 11.5px; }
+  /* check sheet: [tìm khuôn][QR] / [chọn khuôn] – máy: [chọn máy][QR] */
+  .cstgt { display: flex; width: 100%; }
+  .cstgt > input { order: 0; flex: 1 1 0; min-width: 0; width: auto !important; }
+  .cstgt > .btn.qr { order: 1; }
+  .cstgt > select { order: 2; flex: 1 1 100%; min-width: 0; }
+  .cstgt > select:has(+ .btn.qr) { order: 0; flex: 1 1 0; }
+  .csbar .cstgt select, .csbar .cstgt input { width: auto; }
+}
+/* bộ lọc gọn: hàng ô tích; bảng dòng tóm tắt có ô chọn (Lý do dừng) */
+.anabar .afc { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; }
+.anabar .afc label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+@media (max-width: 760px) {
+  .anabar .afc { grid-column: 1 / -1; font-size: 14px; }
+  .anabar .afc input[type=checkbox] { width: 20px; height: 20px; }
+  table.grid.hasm tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+  table.grid.hasm td.selc { display: block; flex: none; width: auto; padding: 0; }
+  table.grid.hasm td.selc input { width: 22px; height: 22px; }
+  table.grid.hasm td.mrow { flex: 1 1 0; min-width: 0; width: auto; }
+  table.grid.hasm tr.open td:not(.mrow):not(.selc):not(:empty) { flex-basis: 100%; }
+  .mright .btn.rbtn { min-height: 38px; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 760px) {
+  .bar .btn.qr:not(.qrprint) span { display: none; }
+  .bar .btn.qr { min-width: 48px; padding: 6px 10px; }
+  .bar .btn.qr svg.ti { width: 24px; height: 24px; }
+  .anabar .afm { grid-template-columns: 1fr auto !important; }
+  /* nút cuối thanh lọc: 2 nút → 2 cột, 3 nút → 3 cột trên 1 hàng */
+  .bar.anabar { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .bar.anabar > .af { grid-column: span 3; }
+  .bar.anabar > .afm, .bar.anabar > .afd, .bar.anabar > .afc, .bar.anabar > .afb { grid-column: 1 / -1; }
+  .bar.anabar > .btn { grid-column: span 3; padding-left: 4px; padding-right: 4px; }
+  .bar.anabar:has(> .btn:nth-of-type(3)) > .btn { grid-column: span 2; }
+}
+/* điện thoại: thẻ (tabs) 1 hàng cuộn ngang thay vì xuống nhiều dòng */
+@media (max-width: 760px) {
+  .tabs:not(.anatabs) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabs:not(.anatabs)::-webkit-scrollbar { display: none; }
+  .tabs:not(.anatabs) > button { flex: none; white-space: nowrap; }
+}

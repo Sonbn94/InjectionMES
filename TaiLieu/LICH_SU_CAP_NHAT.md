@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (i) – Điện thoại: tìm kiếm gọn, QR cạnh ô tìm / ô chọn (gói `2026-11-26i_tim_kiem_gon`)
+**Lý do**: anh Sơn 26/11: thu gọn khu vực tìm kiếm khuôn (và các khu vực tìm kiếm khác) trên điện thoại, nút QR cạnh ô tìm / ô chọn.
+**Nội dung**: `app.css` (≤ 760 px): `.bar > input/select:has(+ .btn.qr)` cùng hàng với nút QR (chỉ icon, trừ `.qrprint`), `.cstgt` (check sheet) sắp [tìm][QR] / [chọn], `.tabs` 1 hàng cuộn ngang, `.bar.anabar` lưới 6 cột (2–3 nút / hàng), `.afc` hàng ô tích, bảng `hasm` có ô chọn (`td.selc`). `app.js`: Lý do dừng dùng `barClass: 'anabar'` + `mobile` (1 dòng / lần dừng, nút Chọn lý do); Điều kiện đúc theo khuôn đổi thứ tự Tìm → QR → Chọn; In tem QR lớp `qrprint`; ô chọn trong `grid()` lớp `selc`.
+**Cách cập nhật**: `CAP_NHAT.bat`, tải lại app.
+**Đã kiểm tra**: bản thử 8091 / MES_THU 375 px các trang Thay khuôn, Shot khuôn, Lý do dừng, Danh mục, Điều kiện đúc, Check sheet; máy tính 1300 px.
+
 ## 2026-11-26 (h) – Check sheet: điền gọn, trình soạn mẫu đơn giản, hết nhảy lên đầu (gói `2026-11-26h_check_sheet_gon`)
 **Lý do**: anh Sơn 26/11: tối ưu điền hằng ngày; đơn giản hóa tạo mẫu, sửa lỗi bị kéo lên đầu khi thao tác, kiểm soát lỗi.
 **Nội dung**: `keepScroll(el, fn)` (giữ scrollTop mọi khung cuộn chứa el, bỏ tiêu điểm trước khi dựng lại – nguyên nhân nhảy: nút vừa bấm bị xóa). Trình soạn (`pageCheckSheetCfg.edit`): `redraw()`, 3 phần, `.cshdr`, hạng mục `.csie` (nút icon, `.csseg`, bộ ký hiệu `symKind`, "Chi tiết" gập `OPEN`), `slotPreset('day'|'shift')`, `validate()` + `showErrs()` (BAD đánh dấu), hỏi khi đóng lúc `dirty`, Esc. Điền (`pageCheckSheet`): `S.prog` tiến độ, `gotoMissing()` (kiểm tra thiếu trước khi lưu), ký hiệu có nhãn, `.cscam`, `.csbody{overflow:visible}` trên điện thoại để `.csfoot` dính đáy, khung "Cần làm" gập. Icon mới: copy, chevron-down/right, list-check.
