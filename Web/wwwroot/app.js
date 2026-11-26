@@ -3998,7 +3998,13 @@ function pageBackup(page) {
       var was = S && S.running; S = r; drawHead();
       if (r.running && !poll) poll = setInterval(function () { if (!alive()) { clearInterval(poll); poll = null; return; } load(true); }, 3000);
       if (!r.running && poll) { clearInterval(poll); poll = null; }
-      if (was && !r.running) { var L = r.last && r.last[0]; toast(L && L.Error ? 'Lỗi: ' + L.Error : 'Đã xong.', !!(L && L.Error)); if (tab !== 'cfg') draw(); }
+      if (was && !r.running) {   // kết quả của đúng lần vừa chạy (thử kết nối / sao lưu / khôi phục thử), không lấy lần sao lưu cũ
+        api('GET', '/api/backup/runs').then(function (rs) {
+          var L = (rs || []).filter(function (x) { return x.Id === r.runId; })[0] || (rs || [])[0];
+          if (L) toast(bkKind(L.Kind) + ': ' + (L.Error ? 'LỖI – ' + L.Error : (L.Note || 'xong') + (L.CloudPath ? ' → ' + L.CloudPath : '')), !!L.Error);
+        }, fail);
+        if (tab !== 'cfg') draw();
+      }
       if (!silent) draw();
     }, function (e) { if (!silent) fail(e); });
   }

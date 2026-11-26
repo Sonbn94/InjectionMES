@@ -1,32 +1,33 @@
-﻿CẬP NHẬT – 2026-11-26 23:25:45
-Gói: 2026-11-26t_sua_dia_chi_drive
+﻿CẬP NHẬT – 2026-11-26 23:28:58
+Gói: 2026-11-26u_thong_bao_sao_luu
 Lý do / nội dung:
-   2026-11-26 (t) – Sao lưu Drive iNET: sửa lỗi địa chỉ có "/drive"
-   Lý do: anh Sơn sao lưu báo "config.json dòng 1: Giá trị không hợp lệ" – Địa chỉ nhập https://mail.kbtech.biz/drive.
-   - Web\MesWeb.exe: tự lấy https://mail.kbtech.biz dù nhập thêm /drive, dấu / hoặc thiếu https://; báo rõ khi địa chỉ sai;
-     lần sao lưu dở dang do khởi động lại dịch vụ được đánh dấu lỗi.
-   Sau khi cài: không cần nhập lại – bấm Thử kết nối rồi Sao lưu ngay.
-   Cách cài: CAP_NHAT.bat (Run as administrator).
+   2026-11-26 (u) – Sao lưu: thông báo hiện đúng kết quả lần vừa chạy
+   Lý do: Thử kết nối Drive iNET trên server thành công nhưng thông báo hiện lỗi của lần sao lưu cũ ("Dừng giữa chừng").
+   - Web\wwwrootpp.js: báo kết quả của đúng lần vừa chạy (thử kết nối / sao lưu / khôi phục thử).
+   Sau khi cài: Ctrl+F5 trên trang.  Cách cài: CAP_NHAT.bat (Run as administrator).
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26t_sua_dia_chi_drive_20261126_232545\Web
-   + MesWeb.exe
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26u_thong_bao_sao_luu_20261126_232858\Web
+   + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261126.log:
-     2026-11-26 23:22:04 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-11-26 23:22:42 Sao lưu (Test): lỗi – FormatException: config.json dòng 1: Giá trị không hợp lệ
-     2026-11-26 23:25:45 === MesWeb đã dừng ===
-     2026-11-26 23:25:48 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
      2026-11-26 23:25:48 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-26 23:26:16 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-11-26 23:28:58 === MesWeb đã dừng ===
+     2026-11-26 23:29:05 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-26 23:29:05 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
    Changed database context to 'MES'.
-   Id Kind StartAt EndAt CloudOk CloudPath Error
-   -- ---- ------- ----- ------- --------- -----
-   2 Manual 2026-11-26 23:22:54 2026-11-26 23:25:49 NULL NULL Dừng giữa chừng (MesWeb khởi động lại).
-   1 Test 2026-11-26 23:22:43 2026-11-26 23:22:43 NULL NULL FormatException: config.json dòng 1: Giá trị không hợp lệ
+   Id Kind StartAt CloudOk CloudPath Error
+   -- ---- ------- ------- --------- -----
+   5 Test 2026-11-26 23:27:23 1 MES_Backup/_thu/MES_ThuKetNoi_20261126_232722.txt NULL
+   4 Test 2026-11-26 23:27:09 1 MES_Backup/_thu/MES_ThuKetNoi_20261126_232709.txt NULL
+   3 Test 2026-11-26 23:26:55 1 MES_Backup/_thu/MES_ThuKetNoi_20261126_232655.txt NULL
+   2 Manual 2026-11-26 23:22:54 NULL NULL Dừng giữa chừng (MesWeb khởi động lại).
+   1 Test 2026-11-26 23:22:43 NULL NULL FormatException: config.json dòng 1: Giá trị không hợp lệ
    
-   (2 rows affected)
+   (5 rows affected)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26t_sua_dia_chi_drive_20261126_232545\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26u_thong_bao_sao_luu_20261126_232858\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
