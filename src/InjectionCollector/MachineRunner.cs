@@ -305,7 +305,8 @@ namespace InjectionCollector
                 var t = _lastShot.Value.AddSeconds(_stdCycle ?? _lastCycle ?? 0);
                 at = t < _since ? _since : t > now ? now : t;
             }
-            bool changed = SetStatus(st, r.Alarm == true ? r.AlarmText : null, null, at);
+            // máy EmergencyIsDoor: cửa mở mà không ra shot → Dừng (ghi "MỞ CỬA" để biết lý do), không phải Lỗi
+            bool changed = SetStatus(st, r.Alarm == true ? r.AlarmText : (st == MachineStatus.Idle && r.DoorOpen ? "MỞ CỬA" : null), null, at);
 
             if (!changed && (wroteShot || (now - _lastLive).TotalSeconds >= LiveWriteEverySec))
                 WriteLive();

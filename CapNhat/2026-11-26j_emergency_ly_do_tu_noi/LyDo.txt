@@ -11,7 +11,12 @@ Sửa:
    hết shot mà vẫn EMERGENCY → Lỗi, tính từ lúc shot đáng lẽ ra (shot cuối + 1 chu kỳ). Alarm thật vẫn là Lỗi ngay.
 2. Web\MesWeb.exe: sự kiện dừng chưa có lý do tự nhận lý do + ghi chú của sự kiện có lý do gần nhất TRƯỚC nó trong cùng lần dừng (cùng cách gộp
    trang Lý do dừng); ghi người gán "… (tự nối)"; có thay đổi thì tính lại OEE. Chạy khi xem trang / số đỏ Lý do dừng (tối đa 1 lần / 20 giây, 36 giờ gần nhất).
+3. (bổ sung theo anh Sơn: A-11 vẫn sản xuất, mở cửa lấy hàng bằng tay → mỗi lần mở cửa FANUC báo EMERGENCY)
+   Tùy chọn cấu hình máy "EmergencyIsDoor": true (Database_A11_MoCuaLayHang.sql bật cho A-11): EMERGENCY không kèm alarm thật = MỞ CỬA –
+   không bao giờ tính Lỗi, không ghi Cảnh báo máy; còn ra shot = Chạy; cửa mở lâu không ra shot = Dừng (ghi "MỞ CỬA") để hỏi lý do như dừng thường.
+   Máy khác mở cửa lấy hàng: Danh mục → Máy → ConfigJson thêm "EmergencyIsDoor": true (bộ thu thập áp dụng trong 1 phút).
 Lưu ý: dữ liệu trạng thái cũ (trước khi cài) không sửa lại; A-11 đã gán "Không có KHSX" trong lúc máy thực tế đang chạy – xem lại nếu cần.
 Đã thử: MesWeb mới cổng 8091 / MES_THU: gán lý do 1 sự kiện giữa lần dừng A-02 → 5 sự kiện sau nhận lý do "(tự nối)", sự kiện trước không đổi.
   Collector: build x86 thành công; chưa thử với máy thật (sau khi cài: xem A-11 / A-02 trên Tổng quan – Chạy khi ra shot).
+- Database_A11_MoCuaLayHang.sql · Web\MesWeb.exe · Collector\InjectionCollector.exe
 Cách cài: CAP_NHAT.bat (Run as administrator).

@@ -40,3 +40,4 @@
 34_ShotTheoGio_KhachHang.sql *
 35_QuyenGrafanaHamGio.sql    *
 36_DanhMucTuyChon.sql       *
+37_A11_MoCuaLayHang.sql     *
