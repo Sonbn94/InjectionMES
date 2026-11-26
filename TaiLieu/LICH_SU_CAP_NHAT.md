@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (n) – Gọn danh mục Máy: bỏ mục trùng Mẫu cấu hình / không dùng (gói `2026-11-26n_gon_danh_muc_may`)
+**Lý do**: anh Sơn 26/11: setup máy vẫn còn chọn Giao thức giống trong mẫu – bỏ đi, kiểm tra và bỏ các mục trùng / không dùng (anh chọn bỏ cả 4 mục).
+**Nội dung**:
+- SQL 39: bỏ `Machine.Protocol` (giao thức = của mẫu; máy không mẫu = không đọc), `Machine.PollIntervalMs` (mọi máy 1000 – nay là khóa `PollIntervalMs` trong mẫu, mặc định 1000), `Machine.ConfigJson` (Cấu hình riêng, 0/37 máy dùng – máy nào còn thì tự tạo mẫu `RIENG-<mã>`), `MachineTemplate.Active` (không dùng). 7 máy 'None' (A-15..A-18, B-12..B-14) bỏ mẫu ROBOSHOT gán nhầm. Giá trị cũ → `MachineConfigBackup` (Note "SQL 39: …"). `fn_MachineConfig` = mẫu + `ScrewDiameter`.
+- Collector `Db.LoadMachines`: JOIN mẫu, giao thức của mẫu, chu kỳ đọc từ cấu hình.
+- Web: form Máy bỏ Giao thức / Chu kỳ đọc / Cấu hình riêng; bật thu thập phải có mẫu, mẫu Focas/SumitomoIII/ModbusIO cần IP. Form Mẫu bỏ Đang dùng. `99_SelfTest.sql`, README mục 4 sửa theo.
+**Đã kiểm tra**: MES_THU: SQL 39 chạy 2 lần, nhánh cấu hình riêng (tạo RIENG-A-03, Port 8194) + chu kỳ 500 ms (ghi vào mẫu); Collector thử nạp 17/17 máy có mẫu, D32 A-01/A-02 đúng; web lưu / báo lỗi đúng.
+**Quay lại**: bản cũ không chạy với DB đã bỏ cột – thêm lại cột từ `MachineConfigBackup` rồi cài bản cũ từ `Backup\`.
+
 ## 2026-11-26 (m) – Giao thức mới SumitomoIII: đọc máy ép SUMITOMO (gói `2026-11-26m_giao_thuc_sumitomo`)
 **Lý do**: anh Sơn 26/11: tạo giao thức riêng cho máy Sumitomo theo bàn giao 21/11 (`TaiLieu\Sumitomo_iii.md`, `TaiLieu\Sumitomo_ConfigJson.json`).
 **Nội dung**:

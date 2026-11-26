@@ -32,33 +32,32 @@ namespace InjectionCollector.Core
         }
 
         // ------------------------------------------------------------ đọc (đồng bộ)
-        /// <summary>Cấu hình máy = mẫu dùng chung + cấu hình riêng + đường kính trục vít (dbo.fn_MachineConfig, SQL 37 – 26/11/2026).
-        /// DB chưa cài SQL 37 (chưa có hàm) => đọc thẳng cột ConfigJson như trước.</summary>
+        /// <summary>Máy bật thu thập và có Mẫu cấu hình. Giao thức = của mẫu; cấu hình = mẫu + đường kính trục vít (dbo.fn_MachineConfig);
+        /// chu kỳ đọc = khóa PollIntervalMs trong cấu hình (không ghi = 1000 ms). SQL 39 – 26/11/2026.</summary>
         public List<MachineInfo> LoadMachines()
-        {
-            try { return LoadMachines("dbo.fn_MachineConfig(MachineId)"); }
-            catch (SqlException ex) when (ex.Number == 4121 || ex.Number == 208 || ex.Number == 207) { return LoadMachines("ConfigJson"); }
-        }
-
-        List<MachineInfo> LoadMachines(string cfgExpr)
         {
             var list = new List<MachineInfo>();
             using (var c = Open())
             using (var cmd = new SqlCommand(
-                "SELECT MachineId, Code, IpAddress, Protocol, " + cfgExpr + ", PollIntervalMs FROM dbo.Machine " +
-                "WHERE Enabled = 1 AND Protocol <> 'None' ORDER BY SortOrder, Code", c))
+                "SELECT m.MachineId, m.Code, m.IpAddress, t.Protocol, dbo.fn_MachineConfig(m.MachineId) FROM dbo.Machine m " +
+                "JOIN dbo.MachineTemplate t ON t.Code = m.TemplateCode WHERE m.Enabled = 1 ORDER BY m.SortOrder, m.Code", c))
             using (var r = cmd.ExecuteReader())
             {
                 while (r.Read())
+                {
+                    string cfg = r.IsDBNull(4) ? "{}" : r.GetString(4);
+                    int poll = 1000;
+                    try { poll = (int)MiniJson.Num(MiniJson.Parse(cfg) as Dictionary<string, object>, "PollIntervalMs", 1000); } catch { }
                     list.Add(new MachineInfo
                     {
                         MachineId = r.GetInt32(0),
                         Code = r.GetString(1),
                         IpAddress = r.IsDBNull(2) ? "" : r.GetString(2),
                         Protocol = r.GetString(3),
-                        ConfigJson = r.IsDBNull(4) ? "{}" : r.GetString(4),
-                        PollIntervalMs = r.GetInt32(5),
+                        ConfigJson = cfg,
+                        PollIntervalMs = poll,
                     });
+                }
             }
             return list;
         }

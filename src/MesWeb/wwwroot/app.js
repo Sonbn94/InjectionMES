@@ -3626,7 +3626,7 @@ function pageCatalog(page) {
     more = more || {};
     var isNew = !row || copy, uniq = meta.unique || [];
     var fields = meta.columns.map(function (c) {
-      var v = row ? row[c.name] : (c.type === 'bool' ? c.name !== 'IsPlanned' && c.name !== 'NoCounter' : c.name === 'PollIntervalMs' ? 1000 : c.name === 'SortOrder' ? 0 : c.name === 'Cavity' ? 1 : c.name === 'Brand' ? 'FANUC' : '');
+      var v = row ? row[c.name] : (c.type === 'bool' ? c.name !== 'IsPlanned' && c.name !== 'NoCounter' : c.name === 'SortOrder' ? 0 : c.name === 'Cavity' ? 1 : c.name === 'Brand' ? 'FANUC' : '');
       if (copy) {
         if (uniq.indexOf(c.name) >= 0 && !(cur === 'shiftbreak')) v = '';                       // mã phải nhập mới
         if (cur === 'mold' && (c.name === 'MoldNo' || c.name === 'Code' || c.name === 'AssetCode')) v = '';   // khuôn: nhập số # mới, mã tự tạo, mã tài sản riêng

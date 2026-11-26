@@ -1,0 +1,14 @@
+﻿2026-11-26 (n) – Gọn danh mục Máy: bỏ mục trùng Mẫu cấu hình / không dùng
+Lý do: anh Sơn 26/11: setup máy vẫn còn chọn Giao thức giống trong mẫu – bỏ đi, bỏ luôn các mục trùng / không dùng.
+- Database\39_GonCauHinhMay.sql: bỏ cột Machine.Protocol (giao thức lấy theo mẫu), Machine.PollIntervalMs (mọi máy 1000 ms –
+  nay là khóa PollIntervalMs trong mẫu, không ghi = 1000), Machine.ConfigJson (Cấu hình riêng, không máy nào dùng – máy nào còn
+  thì tự tạo mẫu RIENG-<mã máy>), MachineTemplate.Active (không dùng). Máy 'None' (A-15..A-18 NIIGATA, B-12..B-14) bỏ mẫu
+  ROBOSHOT bị gán nhầm. Giá trị cũ chép vào dbo.MachineConfigBackup. fn_MachineConfig = mẫu + đường kính trục vít.
+- Collector: đọc máy bật thu thập CÓ mẫu; giao thức = của mẫu; chu kỳ đọc = PollIntervalMs trong cấu hình.
+- Web: form Máy còn Mã, Tên, Hãng, Model, Khu vực, IP, Bật thu thập, Thứ tự, Mẫu cấu hình, Đường kính trục vít;
+  bật thu thập phải có mẫu; mẫu Focas/Sumitomo/ModbusIO phải có IP. Form Mẫu bỏ "Đang dùng".
+Đã thử trên MES_THU: SQL 39 chạy 2 lần OK, nhánh cấu hình riêng + chu kỳ khác 1000; Collector thử nạp 17/17 máy có mẫu,
+  đường kính đúng (A-01/A-02 D32); web lưu / kiểm tra đúng.
+LƯU Ý: SQL 39 bỏ cột – Collector / Web bản cũ không chạy được với DB sau khi cài. Quay lại: thêm lại cột theo
+  dbo.MachineConfigBackup (Note ghi Protocol / PollIntervalMs / TemplateCode cũ) rồi cài lại bản cũ từ Backup\.
+Cách cài: CAP_NHAT.bat (Run as administrator).

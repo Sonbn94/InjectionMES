@@ -106,6 +106,6 @@ Khác FANUC: Sumitomo gửi **giá trị đo thực tế mỗi shot** → mọi 
 - Mất kết nối khi quá `OfflineAfterSec` (20 s) không nhận gì (heartbeat 3 s); Collector kiểm tra lại mỗi 5 s.
 - Trạng thái: Chạy / Dừng theo shot (như FANUC); chưa dùng loại 9 (OPERATE…) vì chưa chốt nghĩa.
 - Cấu hình: mẫu `SUMITOMO-III` (SQL 38) – Tags `{Name, Code, Scale?, Offset?, Unit, Desc}`; `IncludeUnmapped: true` = lưu cả các mã cột chưa khai báo (tên = mã).
-- Thêm máy: web → Danh mục → Máy: Giao thức `SumitomoIII`, Địa chỉ IP = IP máy ép, Mẫu cấu hình `SUMITOMO-III`, Bật thu thập.
+- Thêm máy: web → Danh mục → Máy: Địa chỉ IP = IP máy ép, Mẫu cấu hình `SUMITOMO-III` (giao thức SumitomoIII lấy theo mẫu – SQL 39), Bật thu thập.
   Trên máy ép: ServerIP = IP máy chủ MES trên mạng của máy (máy chủ phải có card mạng cùng dải). Tường lửa 4 cổng mở bởi gói (LocalSubnet).
 - Đã thử: máy giả lập (`FakeSumi`, giống log máy 192.168.6.44) ↔ Collector thử trên MES_THU: handshake 4 cổng, ACK, 12/12 shot ghi đúng giá trị + thời điểm, máy IP lạ bị từ chối. CHƯA thử máy thật.

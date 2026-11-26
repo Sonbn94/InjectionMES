@@ -81,11 +81,12 @@ Mở web → **Danh mục** → **Máy** (vai trò Kỹ thuật trở lên), b�
 | Cột | Ý nghĩa |
 |---|---|
 | Code | Mã máy, VD `IM-01` |
-| IpAddress | IP máy (FOCAS) hoặc IP module I/O (ModbusIO) |
-| Protocol | `Focas` · `Euromap63` · `ModbusIO` · `None` |
-| PollIntervalMs | Chu kỳ đọc (mặc định 1000 ms) |
+| IpAddress | IP máy (FOCAS, Sumitomo) hoặc IP module I/O (ModbusIO) |
 | Enabled | Bật = bắt đầu thu thập (dịch vụ tự nhận trong ≤ 1 phút, không cần khởi động lại) |
-| ConfigJson | Cấu hình driver (kiểm tra cú pháp JSON khi lưu) |
+| TemplateCode | Mẫu cấu hình (tab **Mẫu cấu hình máy**): giao thức `Focas` · `SumitomoIII` · `Euromap63` · `ModbusIO` + cấu hình driver (ConfigJson). Để trống = máy không đọc dữ liệu |
+| ScrewDiameter | Đường kính trục vít (mm, máy FANUC) – để trống = theo mẫu |
+
+Chu kỳ đọc = khóa `PollIntervalMs` trong cấu hình của mẫu (không ghi = 1000 ms). Từ SQL 39 (26/11/2026) máy không còn cột Giao thức / Chu kỳ đọc / Cấu hình riêng: máy nào cần cấu hình khác thì tạo mẫu riêng. Các ví dụ JSON dưới đây là ConfigJson của **mẫu**.
 
 ### 4.1 FANUC ROBOSHOT – `Focas`
 

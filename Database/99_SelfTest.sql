@@ -23,7 +23,7 @@ INSERT dbo.Shift (Name, StartTime, EndTime) VALUES (N'__TEST__', '08:00', '16:00
 SET @shift = SCOPE_IDENTITY();
 INSERT dbo.ShiftBreak (ShiftId, Name, StartTime, EndTime) VALUES (@shift, N'nghỉ', '12:00', '13:00');
 
-INSERT dbo.Machine (Code, Name, Protocol, Enabled) VALUES (N'__TEST__', N'Máy thử', 'None', 1);
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__TEST__', N'Máy thử', 1);          -- không mẫu cấu hình = Collector không đọc (SQL 39)
 SET @machine = SCOPE_IDENTITY();
 INSERT dbo.Mold (Code, ProductName, Cavity, StdCycleSec) VALUES (N'__TEST__', N'thử', 2, 22);
 SET @mold = SCOPE_IDENTITY();

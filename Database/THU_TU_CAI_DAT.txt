@@ -42,3 +42,4 @@
 36_DanhMucTuyChon.sql       *
 37_MauCauHinhMay.sql        *
 38_GiaoThucSumitomo.sql     *
+39_GonCauHinhMay.sql        *

@@ -682,16 +682,14 @@ namespace MesWeb
         {
             { "machine", new Table { Name = "Machine", Title = "Máy", Key = "MachineId", Identity = true, OrderBy = "SortOrder, Code", Unique = new[] { "Code" }, Cols = new[] {
                 C("Code", "text", "Mã máy", true), C("Name", "text", "Tên"), C("Brand", "text", "Hãng", true), C("Model", "text", "Model"), C("Area", "text", "Khu vực"),
-                C("IpAddress", "text", "Địa chỉ IP"), C("Protocol", "select", "Giao thức", true, "Focas", "SumitomoIII", "Euromap63", "ModbusIO", "None"),
-                C("PollIntervalMs", "int", "Chu kỳ đọc", true).H("mili giây, 1000 = 1 giây", "Chu kỳ đọc (ms)"), C("Enabled", "bool", "Bật thu thập"), C("SortOrder", "int", "Thứ tự", true),
-                // mẫu cấu hình dùng chung + đường kính trục vít riêng từng máy (SQL 37 – 26/11/2026)
-                C("TemplateCode", "select", "Mẫu cấu hình").H("mã mẫu ở tab Mẫu cấu hình máy, để trống = chỉ dùng cấu hình riêng").From(TemplateCodes),
-                C("ScrewDiameter", "num", "Đường kính trục vít").H("mm, vd. 32 – để trống = theo mẫu (36)"),
-                C("ConfigJson", "json", "Cấu hình riêng").H("JSON, để trống = theo mẫu; khóa ghi ở đây thay khóa cùng tên trong mẫu", "ConfigJson") } } },
+                C("IpAddress", "text", "Địa chỉ IP"), C("Enabled", "bool", "Bật thu thập"), C("SortOrder", "int", "Thứ tự", true),
+                // giao thức, chu kỳ đọc, tag… lấy theo mẫu; máy chỉ giữ đường kính trục vít riêng (SQL 37, gọn lại ở SQL 39 – 26/11/2026)
+                C("TemplateCode", "select", "Mẫu cấu hình").H("mã mẫu ở tab Mẫu cấu hình máy (giao thức + tag), để trống = máy không đọc dữ liệu").From(TemplateCodes),
+                C("ScrewDiameter", "num", "Đường kính trục vít").H("mm, vd. 32 – máy FANUC, để trống = theo mẫu (36)") } } },
             { "machinetemplate", new Table { Name = "MachineTemplate", Title = "Mẫu cấu hình máy", Key = "Code", Identity = false, OrderBy = "Code", Unique = new[] { "Code" }, Cols = new[] {
                 C("Code", "text", "Mã mẫu", true).H("chữ / số không dấu, vd. ROBOSHOT-S2000I"), C("Name", "text", "Tên", true), C("Protocol", "select", "Giao thức", true, "Focas", "SumitomoIII", "Euromap63", "ModbusIO"),
-                C("ConfigJson", "json", "Cấu hình", true).H("JSON: Port, cờ đọc trạng thái, danh sách Tags… – bấm Bảng tag để sửa dạng bảng"),
-                C("Note", "text", "Ghi chú"), C("Active", "bool", "Đang dùng") } } },
+                C("ConfigJson", "json", "Cấu hình", true).H("JSON: Port, PollIntervalMs (chu kỳ đọc, mặc định 1000 ms), danh sách Tags… – bấm Bảng tag để sửa dạng bảng"),
+                C("Note", "text", "Ghi chú") } } },
             { "mold", new Table { Name = "Mold", Title = "Khuôn", Key = "MoldId", Identity = true, OrderBy = "Model, Item, MoldNo, Code", Unique = new[] { "Code" }, Cols = new[] {
                 C("Model", "text", "Model", true), C("Item", "text", "Item", true), C("MoldNo", "text", "Số # khuôn", true),
                 C("Code", "text", "Mã khuôn").H("để trống = tự tạo Model-Item#Số", "Mã khuôn (trống = tự tạo Model-Item#Số)"), C("ProductName", "text", "Khách hàng").H("tên khách hàng, vd. SAMKWANG", "Sản phẩm", "Customer"), C("Cavity", "int", "Số cavity", true),
@@ -822,15 +820,17 @@ namespace MesWeb
             {
                 case "Machine":
                 {
-                    string ip = Convert.ToString(g("IpAddress") ?? "").Trim(), proto = Convert.ToString(g("Protocol"));
+                    string ip = Convert.ToString(g("IpAddress") ?? "").Trim(), tc = Convert.ToString(g("TemplateCode") ?? "");
                     bool en = g("Enabled") is bool && (bool)g("Enabled");
+                    string proto = tc == "" ? "" : Convert.ToString(Sql.Scalar("SELECT Protocol FROM dbo.MachineTemplate WHERE Code = @c", "@c", tc) ?? "");
+                    if (en && tc == "") throw new ApiException(400, "Chọn Mẫu cấu hình trước khi bật thu thập (máy không có mẫu = không đọc dữ liệu).");
                     if (ip != "")
                     {
                         System.Net.IPAddress a;
                         var p = ip.Split('.');
                         if (p.Length != 4 || !System.Net.IPAddress.TryParse(ip, out a)) throw new ApiException(400, "Địa chỉ IP không hợp lệ: " + ip + " (dạng 192.168.10.11).");
                     }
-                    if (en && (proto == "Focas" || proto == "ModbusIO" || proto == "SumitomoIII") && ip == "") throw new ApiException(400, "Máy dùng giao thức " + proto + " phải có địa chỉ IP trước khi bật thu thập.");
+                    if (en && (proto == "Focas" || proto == "ModbusIO" || proto == "SumitomoIII") && ip == "") throw new ApiException(400, "Mẫu " + tc + " dùng giao thức " + proto + " – máy phải có địa chỉ IP trước khi bật thu thập.");
                     if (en && ip != "")
                     {
                         object o = Sql.Scalar("SELECT TOP (1) Code FROM dbo.Machine WHERE Enabled = 1 AND LTRIM(RTRIM(IpAddress)) = @ip AND (@id IS NULL OR MachineId <> @id)", "@ip", ip, "@id", (object)id);
@@ -840,15 +840,6 @@ namespace MesWeb
                     { /* tắt thu thập: cho phép, khuôn vẫn giữ trạng thái lắp */ }
                     object sd = g("ScrewDiameter");
                     if (sd != null && (Convert.ToDouble(sd) < 10 || Convert.ToDouble(sd) > 200)) throw new ApiException(400, "Đường kính trục vít phải từ 10 đến 200 mm.");
-                    string tc = Convert.ToString(g("TemplateCode") ?? ""), own = Convert.ToString(g("ConfigJson") ?? "").Trim();
-                    if (en && (proto == "Focas" || proto == "SumitomoIII") && tc == "" && own == "") throw new ApiException(400, "Máy " + (proto == "Focas" ? "FANUC" : "Sumitomo") + " phải chọn Mẫu cấu hình (hoặc nhập Cấu hình riêng) trước khi bật thu thập.");
-                    if (tc != "")
-                    {
-                        object tp = Sql.Scalar("SELECT Protocol FROM dbo.MachineTemplate WHERE Code = @c", "@c", tc);
-                        if (tp != null && !(tp is DBNull) && proto != "None" && Convert.ToString(tp) != proto)
-                            throw new ApiException(400, "Mẫu " + tc + " dùng giao thức " + tp + ", máy đang chọn " + proto + ".");
-                    }
-                    if (own != "") CheckTags(own);
                     break;
                 }
                 case "MachineTemplate":
