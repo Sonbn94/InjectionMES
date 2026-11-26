@@ -41,7 +41,7 @@ namespace MesWeb
                     {
                         _cleaned = DateTime.Today;
                         foreach (var f in Directory.GetFiles(dir, "web_*.log"))
-                            if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-30)) try { File.Delete(f); } catch { }
+                            if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-InjectionCollector.Core.SysSettings.Int("logFileDays"))) try { File.Delete(f); } catch { }
                     }
                     File.AppendAllText(Path.Combine(dir, "web_" + DateTime.Now.ToString("yyyyMMdd") + ".log"), line + Environment.NewLine, Encoding.UTF8);
                 }
@@ -58,6 +58,8 @@ namespace MesWeb
             if (int.TryParse(ConfigurationManager.AppSettings["SessionHours"], out hours) && hours > 0) Sessions.Hours = hours;
 
             var server = new WebServer(prefix, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wwwroot"));
+            SystemApi.Register(server);                 // cài đặt hệ thống (26/11/2026) – đăng ký trước: gán nguồn đọc SysSettings
+            SystemApi.Register(server);                 // cài đặt hệ thống (26/11/2026) – đăng ký trước: gán nguồn đọc SysSettings
             Api.Register(server);
             MoldConditionApi.Register(server);          // điều kiện đúc theo khuôn + máy (18/11/2026)
             NotifyApi.Register(server);                 // thông báo đẩy + chuông (19/11/2026)

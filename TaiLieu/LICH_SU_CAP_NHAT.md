@@ -8,6 +8,18 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-27 (a) – Cài đặt hệ thống trên web + rà giao diện (gói `2026-11-27a_cai_dat_he_thong`)
+**Lý do**: anh Sơn 26/11: (1) kiểm tra lại toàn bộ giao diện, xử lý lỗi hiển thị; (2) mọi mục tuỳ chọn để Quản trị cài trên giao diện, không sửa code chỉ để thêm / đổi tuỳ chọn – áp dụng mọi tính năng. Anh chọn đưa lên cả 4 nhóm + 3 danh mục + sửa 2 chỗ lệch / trùng.
+**Rà giao diện** (công cụ `CongCu\KiemTraGiaoDien.js` mở rộng: mọi trang × mọi tab × 3 cỡ 1366×768 / 768×1024 / 375×812, kèm lỗi JS + thông báo lỗi): sửa thanh cuộn ngang bị khuất ở Shot theo giờ, Mẫu check sheet, Sao lưu → Lịch sử, Truyền thông → Máy đúc (bảng tự lấp chỗ còn lại / giới hạn cao chỉ trên máy tính); nút lý do dừng trên điện thoại xuống 2 dòng thay vì cắt chữ. Phát hiện + sửa: Phân tích → Lỗi đúc lỗi SQL (GROUP BY truy vấn con) sau khi đổi loại phế; đổi mã ghi nhớ đăng nhập (gói 26p) làm mất đăng nhập nếu phản hồi mang mã mới bị mất → mã cũ còn 1 ngày, sau 2 phút vẫn gửi mã cũ thì cấp lại.
+**Nội dung**:
+- `SysSettings` (`src\InjectionCollector\Core\SysSettings.cs`, MesWeb liên kết): khai báo ~60 tuỳ chọn (nhóm, nhãn, mặc định, giới hạn, đơn vị), lưu `WebSetting 'System'` (chỉ khoá đã đổi), đọc lại mỗi 60 giây. Trang **Hệ thống → Cài đặt hệ thống** (`pageSysCfg`) tự vẽ từ khai báo; `/api/system/ui` gửi ngưỡng hiển thị cho trình duyệt (`sysv()`).
+- Collector: cửa sổ Chạy (hệ số / tối thiểu / chưa chuẩn), mở cửa lấy hàng (× chu kỳ / chưa chuẩn), tự nhận máy mở cửa (số lần / giờ), MaxShotJump, bù shot (tối đa / hệ số chu kỳ), ghi Mất kết nối khi dịch vụ ngừng, chu kỳ OEE, giữ log – theo cài đặt.
+- MesWeb: giờ phiên, ngày ghi nhớ (0 = tắt), khoá sai mật khẩu (lần / phút / thời gian khoá), độ dài + chữ & số mật khẩu, lệch số đếm khuôn (shot / %), giữ ảnh (năm), giám sát (ngày), log (ngày), thông báo (ngày), báo cáo khách (ngày), sao lưu quá hạn (giờ). Bỏ báo "ổ < 10 %" trùng với loại "Ổ đĩa máy chủ sắp đầy".
+- SQL 42: `usp_PurgeOldData` đọc thời hạn từ cài đặt (backup_database.bat bỏ `@KeepShotDays = 730`); `vw_MoldShotStatus` Sắp hạn / Quá hạn theo đúng ngưỡng thông báo MOLD_DUE / MOLD_OVER + chu kỳ BD mặc định theo cài đặt; danh mục `ParamGroup` / `ParamLabel` (124 tên từ app.js) / `RejectKind` (bỏ CK Kind IN (0,1); Phân tích dùng cờ IsStartup).
+- Web: màu OEE, thay khuôn, chu kỳ chậm, sức khoẻ truyền thông / máy chủ, sao lưu, tự làm mới Tổng quan, IP server trang Cài app theo cài đặt; tên / nhóm thông số và nút loại phế theo danh mục.
+**Đã kiểm tra** (MES_THU + MesWeb thử :8091 + Collector thử): SQL 42 chạy 2 lần; view khuôn đổi cấp BD khi đổi chu kỳ mặc định, thủ tục dọn in đúng thời hạn từ cài đặt (trong giao dịch, hoàn tác); lưu cài đặt: chặn ngoài giới hạn / số lẻ / OEE vàng > xanh, ô trống = mặc định, `/api/system/ui` cập nhật ngay, nhật ký ghi thay đổi; Collector đọc cài đặt, 17 máy chạy, bù shot; rà giao diện lại 3 cỡ: 0 lỗi. Chưa thử: nhập SP lỗi qua web (trang SP lỗi đang tắt ở MES_THU), khoá đăng nhập thực tế.
+**Quay lại**: Web / Collector cũ từ `Backup\`; SQL 42 để lại không hại (bản cũ dùng mặc định cũ).
+
 ## 2026-11-26 (u) – Sao lưu: thông báo hiện đúng kết quả lần vừa chạy (gói `2026-11-26u_thong_bao_sao_luu`)
 **Lý do**: anh Sơn bấm Thử kết nối trên server – thử thành công (BackupRun #3–5 CloudOk = 1) nhưng thông báo lại hiện lỗi của lần sao lưu cũ ("Dừng giữa chừng") nên tưởng chưa được.
 **Nội dung**: app.js `pageBackup`: chạy xong thì lấy đúng dòng BackupRun vừa chạy (`runId`) để báo: "Thử kết nối: … → đường dẫn" hoặc "Sao lưu ngay: LỖI – …".
@@ -1282,3 +1294,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-26s_drive_inet** lúc 2026-11-26 23:21:41 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26s_drive_inet_20261126_232128`
 
 > **Đã cài gói 2026-11-26t_sua_dia_chi_drive** lúc 2026-11-26 23:25:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26t_sua_dia_chi_drive_20261126_232545`
+
+> **Đã cài gói 2026-11-26u_thong_bao_sao_luu** lúc 2026-11-26 23:29:10 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26u_thong_bao_sao_luu_20261126_232858`

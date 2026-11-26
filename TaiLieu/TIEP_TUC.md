@@ -21,6 +21,8 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
+- **QUY TẮC (anh Sơn 26/11/2026): mọi tuỳ chọn để Quản trị cài trên giao diện, không sửa code chỉ để đổi tuỳ chọn.** Tuỳ chọn mới = thêm 1 dòng vào `SysSettings.Defs` (`src\InjectionCollector\Core\SysSettings.cs`, dùng chung MesWeb + Collector) rồi đọc bằng `SysSettings.Num/Int/Bool/Text("khoá")` – trang Hệ thống → Cài đặt hệ thống tự hiện ô nhập. Ngưỡng trình duyệt cần: `Ui = true` + `sysv('khoá')` trong app.js. Danh sách (lý do, loại…) = bảng danh mục (`Tables` trong Api.cs + `TABLES` ở pageCatalog).
+- **27/11/2026 – gói `2026-11-27a_cai_dat_he_thong` (trang Cài đặt hệ thống ~60 tuỳ chọn: Collector, lưu trữ, ngưỡng, đăng nhập; danh mục Tên / Nhóm thông số, Loại phế; ngưỡng BĐ khuôn dùng chung; bỏ báo ổ đầy 10 % trùng; sửa lỗi hiển thị 5 trang; sửa đổi mã ghi nhớ đăng nhập (mã cũ 1 ngày); SQL 42 + MesWeb.exe + Collector + app.js / app.css) – CHƯA CÀI.**
 - **26/11/2026 – gói `2026-11-26u_thong_bao_sao_luu` (trang Sao lưu: thông báo đúng kết quả lần vừa chạy; chỉ app.js) – ĐÃ CÀI 26/11 23:29, THÀNH CÔNG.** Thử kết nối Drive iNET trên server đã đạt (BackupRun #3–5).
 - **26/11/2026 – gói `2026-11-26t_sua_dia_chi_drive` (Drive iNET: địa chỉ có /drive bị lỗi JSON – tự lấy https://máy; chỉ MesWeb.exe) – ĐÃ CÀI 26/11 23:25, THÀNH CÔNG (lần sao lưu dở dang #2 đã đánh dấu "Dừng giữa chừng").**
 - **26/11/2026 – gói `2026-11-26s_drive_inet` (Sao lưu dữ liệu: nơi lưu Drive iNET mail.kbtech.biz chạy được – đã thử bằng tài khoản thật; MesWeb.exe + app.js) – ĐÃ CÀI 26/11 23:21, THÀNH CÔNG (web 200).** Sau khi cài: Quản trị nhập tài khoản Drive (nên là `mes-backup@kbtech.biz`, không bật 2 lớp), mật khẩu mã hóa, bật lịch.
@@ -56,7 +58,7 @@
 - Trên server: sqlcmd phải dùng PowerShell `sqlcmd -S "localhost\SQLEXPRESS01" -E -d MES` (từ Bash bị lỗi kết nối).
 - ConfigJson mẫu: 105 tag, `ScrewDiameter`/`PressRefDiameter` (máy .11 = D32 → áp ×1.265625).
 - Quy đổi đã xác nhận: áp kgf/cm² = (raw − 3355392)/2576.61 × (36/D)², làm tròn số nguyên; lực đẩy % = 100 − raw×100/65536 (`UWord`, Round 0); T66 dừng trước phun ×0.0001 s (raw 1000 = 0,1 s); lực kẹp D1218 ×0.1 Ton; D284 lỗi áp phun = áp suất (có bù).
-- Web: trang Tra cứu hiện tên tiếng Việt (`PLABELS` trong app.js – thêm tag mới thì thêm nhãn ở đây), tìm không dấu; trang Thay khuôn có ô Tìm khuôn.
+- Web: trang Tra cứu hiện tên tiếng Việt – từ 27/11/2026 sửa ở **Danh mục → Tên thông số / Nhóm thông số** (bảng ParamLabel / ParamGroup, SQL 42; `PLABELS` trong app.js chỉ còn là dự phòng khi danh mục trống), tìm không dấu; trang Thay khuôn có ô Tìm khuôn.
 - Phân quyền: `src\MesWeb\Access.cs` (danh sách chức năng `Pages` + `RouteMap` API → chức năng); cấu hình ở `dbo.WebSetting` dòng `Access`; web `canView/canEdit`, trang Quản trị → Phân quyền & tính năng. Thêm trang mới: thêm vào `PAGES` (app.js) + `Access.Pages` + `RouteMap` nếu có API riêng.
 - Bảng: `grid()` trong app.js tự sắp xếp khi bấm tiêu đề cột (`sort: false` để tắt, `sortBy` để sắp theo giá trị khác).
 - Thử giao diện không cần server: máy chủ giả node (đã dùng 18/11, không lưu trong repo) – phục vụ `src\MesWeb\wwwroot` + trả JSON mẫu cho `/api/*`.
@@ -99,5 +101,5 @@
 ## 5. Thêm 1 tag mới (quy trình)
 1. Dò địa chỉ bằng FanucMatcher (`DiaChi.csv`), xác nhận kiểu/hệ số với màn hình máy.
 2. Từ gói 26l (SQL 37): web → Danh mục → **Mẫu cấu hình máy** → sửa mẫu → **Bảng tag** → Thêm tag → Lưu (mọi máy dùng mẫu nhận ngay, Collector áp dụng trong 1 phút). Không cần script SQL nữa. Đường kính trục vít: tab Máy, cột "Đường kính trục vít".
-3. Thêm nhãn tiếng Việt vào `PLABELS` (app.js) và ô trên màn hình FANUC nếu cần.
+3. Đặt tên tiếng Việt + nhóm ở web: Danh mục → Tên thông số (không sửa app.js). Ô trên màn hình FANUC nếu cần.
 4. Đóng gói như mục 2.

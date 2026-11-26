@@ -135,10 +135,9 @@ namespace MesWeb
         {
             try
             {
-                int years;
-                if (!int.TryParse(ConfigurationManager.AppSettings["PhotoKeepYears"], out years) || years < 1) years = 3;
+                double years = InjectionCollector.Core.SysSettings.Num("photoKeepYears");   // Cài đặt hệ thống (26/11/2026; trước: PhotoKeepYears trong config)
                 if (!Directory.Exists(Root)) return;
-                DateTime limit = DateTime.Now.AddYears(-years);
+                DateTime limit = DateTime.Now.AddDays(-Math.Round(years * 365.25));
                 int n = 0;
                 foreach (var f in Directory.EnumerateFiles(Root, "*.jpg", SearchOption.AllDirectories))
                     if (!f.EndsWith("_so.jpg", StringComparison.OrdinalIgnoreCase) && File.GetLastWriteTime(f) < limit) { try { File.Delete(f); n++; } catch { } }

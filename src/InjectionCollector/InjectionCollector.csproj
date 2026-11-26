@@ -50,6 +50,8 @@
     <Compile Include="Core\Db.cs" />
     <Compile Include="Core\MiniJson.cs" />
     <Compile Include="Core\PasswordFile.cs" />
+    <Compile Include="Core\SysSettings.cs" />
+    <Compile Include="Core\SysSettings.cs" />
     <Compile Include="Drivers\Focas2.cs" />
     <Compile Include="Drivers\FocasDriver.cs" />
     <Compile Include="Drivers\Em63Driver.cs" />

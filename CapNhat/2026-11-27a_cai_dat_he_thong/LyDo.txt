@@ -1,0 +1,10 @@
+﻿2026-11-27 (a) – Cài đặt hệ thống trên web + rà giao diện
+Lý do: anh Sơn 26/11: kiểm tra toàn bộ giao diện, sửa lỗi hiển thị; mọi tuỳ chọn để Quản trị cài trên giao diện, không sửa code.
+- Web: trang mới Hệ thống → Cài đặt hệ thống (~60 tuỳ chọn: thu thập máy, lưu trữ, ngưỡng sản xuất, ngưỡng màu truyền thông /
+  máy chủ, đăng nhập & bảo mật, IP server). Danh mục mới: Tên thông số, Nhóm thông số, Loại phế.
+  Sửa lỗi hiển thị (thanh cuộn ngang bị khuất 4 trang, chữ nút lý do dừng bị cắt), lỗi Phân tích → Lỗi đúc,
+  ghi nhớ đăng nhập không bị mất khi mạng chập chờn.
+- Collector\InjectionCollector.exe: quy tắc Chạy / Dừng / mở cửa / bù shot / chu kỳ OEE theo Cài đặt hệ thống.
+- Database\42_CaiDatHeThong.sql: dọn dữ liệu theo cài đặt; màu bảo dưỡng khuôn theo đúng ngưỡng thông báo; 3 danh mục mới.
+Mọi giá trị mặc định giữ như trước – cài xong không có gì thay đổi cho tới khi Quản trị sửa.
+Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.

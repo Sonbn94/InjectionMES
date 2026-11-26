@@ -30,7 +30,8 @@ namespace InjectionCollector
             _db = new Db(PasswordFile.Apply(cs.ConnectionString, "COLLECTOR", out note));
             _pwdNote = note;
             _reloadSec = Setting("ReloadMachinesSeconds", 60);
-            _oeeMin = Setting("OeeIntervalMinutes", 5);
+            _oeeMin = Setting("OeeIntervalMinutes", 5);                  // dự phòng – nay lấy theo Cài đặt hệ thống "oeeIntervalMin"
+            SysSettings.Loader = () => _db.LoadSystemSettingsJson();     // cài đặt hệ thống trên web (26/11/2026), đọc lại mỗi 60 giây
         }
 
         static int Setting(string key, int def)
@@ -90,7 +91,8 @@ namespace InjectionCollector
                         Log.Info("Tính OEE xong (" + (int)(DateTime.Now - t0).TotalMilliseconds + " ms), hàng đợi DB: " + _db.QueueLength);
                     }
                     catch (Exception ex) { Log.Warn("Tính OEE lỗi: " + ex.Message); }
-                    nextOee = DateTime.Now.AddMinutes(_oeeMin);
+                    int oeeMin = _oeeMin; try { oeeMin = SysSettings.Int("oeeIntervalMin"); Log.KeepDays = SysSettings.Int("logFileDays"); } catch { }
+                    nextOee = DateTime.Now.AddMinutes(oeeMin);
                 }
                 for (int i = 0; i < 10 && !_stop; i++) Thread.Sleep(100);
             }

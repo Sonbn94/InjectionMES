@@ -15,5 +15,5 @@ if errorlevel 1 (
 )
 REM Xoa ban sao luu cu hon 30 ngay
 forfiles /p "%BACKUPDIR%" /m MES_*.bak /d -30 /c "cmd /c del @path" 2>nul
-REM Xoa du lieu shot qua 2 nam (giu database duoi gioi han ban Express)
-"%SQLCMD%" %SQLOPT% -S %SQLSERVER% -E -d MES -Q "EXEC dbo.usp_PurgeOldData @KeepShotDays = 730"
+REM Xoa du lieu cu theo Cai dat he thong tren web (He thong -> Cai dat he thong -> Luu tru du lieu; SQL 42)
+"%SQLCMD%" %SQLOPT% -S %SQLSERVER% -E -d MES -Q "EXEC dbo.usp_PurgeOldData"

@@ -68,7 +68,8 @@ namespace MesWeb
                 if (_cleaned != DateTime.Today)
                 {
                     _cleaned = DateTime.Today;
-                    int n = Sql.Exec("DELETE dbo.CommStat WHERE At < DATEADD(day, -45, SYSDATETIME()); DELETE dbo.SysStat WHERE At < DATEADD(day, -45, SYSDATETIME())");
+                    int keep = InjectionCollector.Core.SysSettings.Int("commKeepDays");   // Cài đặt hệ thống (26/11/2026)
+                    int n = Sql.Exec("DELETE dbo.CommStat WHERE At < DATEADD(day, -@k, SYSDATETIME()); DELETE dbo.SysStat WHERE At < DATEADD(day, -@k, SYSDATETIME())", "@k", keep);
                     Program.Log("Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.");
                 }
             }

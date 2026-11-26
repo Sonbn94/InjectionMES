@@ -555,7 +555,7 @@ namespace MesWeb
         {
             var list = new List<NotifyApi.Incident>(); if (!Installed()) return list;
             var t = Sql.Query("SELECT TOP (1) Id, Kind, StartAt, Error FROM dbo.BackupRun WHERE Kind IN (N'Auto', N'Manual') AND EndAt IS NOT NULL ORDER BY Id DESC");
-            if (t.Rows.Count == 1 && !(t.Rows[0]["Error"] is DBNull) && ((DateTime)t.Rows[0]["StartAt"]).AddHours(26) > DateTime.Now)
+            if (t.Rows.Count == 1 && !(t.Rows[0]["Error"] is DBNull) && ((DateTime)t.Rows[0]["StartAt"]).AddHours(SysSettings.Num("backupLateHours")) > DateTime.Now)
             {
                 var i = new NotifyApi.Incident { Key = "BACKUPERR@" + t.Rows[0]["Id"] };
                 i.Vars["van_de"] = "Sao lưu lỗi"; i.Vars["noi_dung"] = Cut("Lần sao lưu " + ((DateTime)t.Rows[0]["StartAt"]).ToString("HH:mm dd/MM") + ": " + t.Rows[0]["Error"], 300) + " – xem Hệ thống → Sao lưu dữ liệu.";
@@ -567,7 +567,7 @@ namespace MesWeb
                 var lc = Sql.Scalar("SELECT MAX(EndAt) FROM dbo.BackupRun WHERE Kind IN (N'Auto', N'Manual') AND CloudOk = 1");
                 var since = Sql.Scalar("SELECT MIN(UpdatedAt) FROM dbo.WebSetting WHERE Name = N'Backup'");
                 DateTime last = lc is DateTime ? (DateTime)lc : (since is DateTime ? (DateTime)since : DateTime.Now);
-                if (last.AddHours(26 + (s.Days.Count > 0 ? 24 * 6 : 0)) < DateTime.Now)
+                if (last.AddHours(SysSettings.Num("backupLateHours") + (s.Days.Count > 0 ? 24 * 6 : 0)) < DateTime.Now)
                 {
                     var i = new NotifyApi.Incident { Key = "BACKUPCLOUD@" + last.ToString("yyyyMMddHHmm") };
                     i.Vars["van_de"] = "Sao lưu ra ngoài quá hạn";

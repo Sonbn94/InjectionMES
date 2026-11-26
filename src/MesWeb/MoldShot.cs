@@ -5,6 +5,7 @@ using System.Data;
 using System.Globalization;
 using System.IO;
 using System.Threading;
+using InjectionCollector.Core;
 
 namespace MesWeb
 {
@@ -15,8 +16,9 @@ namespace MesWeb
     /// </summary>
     internal static class MoldShotApi
     {
-        public const int DevMinShots = 50;          // lệch tối thiểu (shot) mới coi là lệch
-        public const double DevPercent = 0.02;      // và lệch > 2 % shot máy
+        // lệch tối thiểu (shot) mới coi là lệch, và lệch > N % shot máy – Cài đặt hệ thống (26/11/2026)
+        public static int DevMinShots { get { return SysSettings.Int("moldDevShots"); } }
+        public static double DevPercent { get { return SysSettings.Num("moldDevPct") / 100.0; } }
         const int MaxPhotoBytes = 4 * 1024 * 1024;
 
 

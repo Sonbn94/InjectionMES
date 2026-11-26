@@ -18,7 +18,8 @@ namespace InjectionCollector
     /// </summary>
     public class MachineRunner
     {
-        const int MaxShotJump = 500;               // bộ đếm nhảy quá số này => coi là đặt lại, không tính shot
+        // Các ngưỡng dưới đây sửa ở web: Hệ thống → Cài đặt hệ thống → Thu thập dữ liệu máy (26/11/2026), có hiệu lực trong ~1 phút
+        static int MaxShotJump { get { return SysSettings.Int("maxShotJump"); } }   // bộ đếm nhảy quá số này => coi là đặt lại, không tính shot
         const int LiveWriteEverySec = 5;
         const int ParamCurrentEverySec = 30;
 
@@ -45,8 +46,8 @@ namespace InjectionCollector
         readonly Queue<DateTime> _emgShots = new Queue<DateTime>();
         bool _emgSinceShot;
         DateTime? _doorSince;                      // lúc cửa bắt đầu mở (EMERGENCY bật) – máy mở cửa lấy hàng
-        const double DoorNoStdSec = 60;            // khuôn chưa khai báo chu kỳ chuẩn: cửa mở tối đa 60 s vẫn tính Chạy
-        const int DoorLikeMin = 5;                 // >= 5 lần "EMERGENCY rồi lại ra shot" trong 2 giờ → coi là máy mở cửa lấy hàng
+        static double DoorNoStdSec { get { return SysSettings.Num("doorNoStdSec"); } }   // khuôn chưa khai báo chu kỳ chuẩn: cửa mở tối đa (mặc định 60 s) vẫn tính Chạy
+        static int DoorLikeMin { get { return SysSettings.Int("doorLikeCount"); } }       // >= N lần "EMERGENCY rồi lại ra shot" trong doorLikeHours giờ → máy mở cửa lấy hàng
 
         // thống kê truyền thông theo phút (ghi vào dbo.CommStat): số lần đọc / lỗi, độ trễ đọc, kết nối (24/11/2026)
         DateTime _cMin = DateTime.MinValue;
@@ -135,7 +136,7 @@ namespace InjectionCollector
                 // Dịch vụ đã dừng một lúc (tắt server, cập nhật...): khoảng đó không biết máy làm gì,
                 // ghi là "Mất kết nối" từ lần cập nhật cuối để không bị tính nhầm là Chạy khi tính OEE.
                 if (_statusKnown && _status != MachineStatus.Offline && lastUpdate.HasValue
-                    && (DateTime.Now - lastUpdate.Value).TotalSeconds > 120)
+                    && (DateTime.Now - lastUpdate.Value).TotalSeconds > SysSettings.Int("offlineOnStopSec"))
                 {
                     _status = MachineStatus.Offline; _since = lastUpdate.Value;
                     _db.EnqueueStatus(Info.MachineId, _since, MachineStatus.Offline, null);
@@ -296,7 +297,7 @@ namespace InjectionCollector
                 }
             }
 
-            double window = _stdCycle.HasValue ? Math.Max(2 * _stdCycle.Value, 30) : 120;
+            double window = _stdCycle.HasValue ? Math.Max(SysSettings.Num("runWindowFactor") * _stdCycle.Value, SysSettings.Num("runWindowMinSec")) : SysSettings.Num("runWindowNoStdSec");
 
             // 26/11/2026: FANUC báo cờ EMERGENCY (cnc_statinfo.emergency, KHÔNG kèm alarm thật) mỗi lần mở cửa an toàn lấy hàng bằng tay
             // (A-11; A-02: 1 874 lần / 24 h mà vẫn ra shot). Trước đây tính là Lỗi → giờ chạy, OEE thấp sai, lần dừng sinh sự kiện mới liên tục.
@@ -305,13 +306,14 @@ namespace InjectionCollector
             //    cửa mở lâu hơn → CẢ LẦN mở cửa tính Dừng, ghi "MỞ CỬA" (tính từ lúc mở cửa) – anh Sơn chốt 26/11/2026.
             //  - Máy chưa nhận biết: còn ra shot trong cửa sổ chạy → Chạy; hết shot mà EMERGENCY → Lỗi như cũ.
             if (emgOnly) { _emgSinceShot = true; if (!_doorSince.HasValue) _doorSince = now; } else _doorSince = null;
-            while (_emgShots.Count > 0 && (now - _emgShots.Peek()).TotalHours > 2) _emgShots.Dequeue();
+            double doorHours = SysSettings.Num("doorLikeHours");
+            while (_emgShots.Count > 0 && (now - _emgShots.Peek()).TotalHours > doorHours) _emgShots.Dequeue();
             bool doorLike = _emgShots.Count >= DoorLikeMin, producing = _lastShot.HasValue && (now - _lastShot.Value).TotalSeconds <= window;
             bool doorIdle = false, doorRun = false;
             if (emgOnly && doorLike)
             {
                 r.Alarm = false; r.AlarmText = null; r.Alarms = null;                     // mở cửa – không phải lỗi, không ghi Cảnh báo máy
-                double lim = _stdCycle ?? DoorNoStdSec;
+                double lim = _stdCycle.HasValue ? SysSettings.Num("doorMaxCycles") * _stdCycle.Value : DoorNoStdSec;
                 if ((now - _doorSince.Value).TotalSeconds > lim) doorIdle = true;        // mở quá 1 chu kỳ → Dừng cả lần mở cửa
                 else doorRun = _statusKnown && _status == MachineStatus.Running;       // đang lấy hàng giữa 2 shot → giữ Chạy
             }
@@ -372,8 +374,8 @@ namespace InjectionCollector
             if (!_lastCounterAt.HasValue) return 0;
             double sec = (now - _lastCounterAt.Value).TotalSeconds;
             if (sec <= 0) return 0;
-            double minCycle = _stdCycle.HasValue ? Math.Max(5, 0.8 * _stdCycle.Value) : 8;
-            return Math.Min(20000, (long)(sec / minCycle));
+            double minCycle = _stdCycle.HasValue ? Math.Max(5, SysSettings.Num("recoverMinCycleFactor") * _stdCycle.Value) : 8;
+            return Math.Min(SysSettings.Int("recoverMaxShots"), (long)(sec / minCycle));
         }
 
         static bool IsSet(Reading r, string name) { return r.Setpoints != null && r.Setpoints.Contains(name); }

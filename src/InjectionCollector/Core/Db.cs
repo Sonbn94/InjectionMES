@@ -24,6 +24,14 @@ namespace InjectionCollector.Core
         public Db(string connectionString) { _cs = connectionString; }
         public int QueueLength { get { return _queue.Count; } }
 
+        /// <summary>JSON cài đặt hệ thống (dbo.WebSetting 'System') – nguồn đọc của SysSettings (26/11/2026).</summary>
+        public string LoadSystemSettingsJson()
+        {
+            using (var c = Open())
+            using (var cmd = new SqlCommand("IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL SELECT Value FROM dbo.WebSetting WHERE Name = N'System'", c) { CommandTimeout = 15 })
+                return cmd.ExecuteScalar() as string;
+        }
+
         public SqlConnection Open()
         {
             var c = new SqlConnection(_cs);

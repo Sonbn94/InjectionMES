@@ -34,7 +34,7 @@ namespace MesWeb
         };
         const long MaxGap = 100000;           // số đọc mới hơn số trong file tối đa bấy nhiêu shot mới tự nhận phần cộng trước
         const long MaxUpload = 200L * 1024 * 1024;
-        const int KeepDays = 90;               // giữ file đã tạo 90 ngày (luôn giữ bản mới nhất)
+        static int KeepDays { get { return InjectionCollector.Core.SysSettings.Int("shotReportKeepDays"); } }   // giữ file đã tạo (luôn giữ bản mới nhất) – Cài đặt hệ thống
         static readonly object Lock = new object();
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
         static Timer _timer;

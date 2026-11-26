@@ -20,6 +20,27 @@ namespace MesWeb
         const string MoldName = "CASE WHEN md.Model IS NULL AND md.Item IS NULL THEN md.Code ELSE ISNULL(md.Model, N'') + N' / ' + ISNULL(md.Item, N'') + ISNULL(N' #' + md.MoldNo, N'') END";
 
         static bool? _installed; static DateTime _checked;
+        /// <summary>Điều kiện "dòng phế khởi động / chỉnh máy": theo danh mục Loại phế (SQL 42) hoặc Kind = 1 như trước.</summary>
+        /// Mã lấy từ danh mục (nhớ 60 giây) rồi ghép số nguyên vào câu lệnh – không dùng truy vấn con (SQL không cho SUM / GROUP BY trên truy vấn con).
+        static string StartupSql
+        {
+            get
+            {
+                if (!Api.SysCatalogInstalled()) return "r.Kind = 1";
+                if (_stSql == null || (DateTime.Now - _stAt).TotalSeconds > 60)
+                {
+                    try
+                    {
+                        var ids = Sql.Query("SELECT Kind FROM dbo.RejectKind WHERE IsStartup = 1").Rows.Cast<DataRow>().Select(x => Convert.ToInt32(x[0]).ToString(CultureInfo.InvariantCulture)).ToList();
+                        _stSql = ids.Count == 0 ? "1 = 0" : "r.Kind IN (" + string.Join(", ", ids) + ")"; _stAt = DateTime.Now;
+                    }
+                    catch { if (_stSql == null) return "r.Kind = 1"; }
+                }
+                return _stSql;
+            }
+        }
+        static string _stSql; static DateTime _stAt;
+
         /// <summary>Đã cài 33_LoiDucPhanTich.sql (Reject có cột Kind)?</summary>
         internal static bool Installed()
         {
@@ -60,7 +81,8 @@ namespace MesWeb
                     "WHERE r.ShiftDate BETWEEN @f AND @t AND (@m IS NULL OR r.MachineId = @m) ORDER BY r.ShiftDate DESC, r.EnteredAt DESC",
                     "@f", from, "@t", to, "@m", (object)m);
             return Sql.Query(
-                "SELECT TOP (2000) r.Id, r.ShiftDate, s.Name AS Shift, m.Code AS Machine, " + MoldName + " AS Mold, r.Kind, r.Qty, r.DefectType, r.Note, r.EnteredBy, r.EnteredAt, " +
+                "SELECT TOP (2000) r.Id, r.ShiftDate, s.Name AS Shift, m.Code AS Machine, " + MoldName + " AS Mold, CASE WHEN " + StartupSql + " THEN 1 ELSE 0 END AS Kind, " +
+                (Api.SysCatalogInstalled() ? "(SELECT rk.Name FROM dbo.RejectKind rk WHERE rk.Kind = r.Kind)" : "NULL") + " AS KindName, r.Qty, r.DefectType, r.Note, r.EnteredBy, r.EnteredAt, " +
                 "CASE WHEN r.PhotoFile IS NULL THEN 0 ELSE 1 END AS HasPhoto " +
                 "FROM dbo.Reject r JOIN dbo.Machine m ON m.MachineId = r.MachineId JOIN dbo.Shift s ON s.ShiftId = r.ShiftId LEFT JOIN dbo.Mold md ON md.MoldId = r.MoldId " +
                 "WHERE r.ShiftDate BETWEEN @f AND @t AND (@m IS NULL OR r.MachineId = @m) AND (@k IS NULL OR r.MoldId = @k) ORDER BY r.ShiftDate DESC, r.EnteredAt DESC",
@@ -112,7 +134,14 @@ namespace MesWeb
                 return Json.Obj("rows", items.Count);
             }
 
-            int kind = c.S("kind", "0") == "1" ? 1 : 0;
+            int kind; if (!int.TryParse(c.S("kind", "0"), out kind) || kind < 0 || kind > 255) kind = 0;
+            bool startupKind = kind == 1;
+            if (Api.SysCatalogInstalled())   // loại phế theo danh mục (SQL 42)
+            {
+                var kr = Sql.Query("SELECT IsStartup FROM dbo.RejectKind WHERE Kind = @k", "@k", kind);
+                if (kr.Rows.Count == 0) throw new ApiException(400, "Loại phế không có trong danh mục.");
+                startupKind = Convert.ToBoolean(kr.Rows[0][0]);
+            }
             int? mold = null; int mm;
             if (int.TryParse(c.S("moldId", ""), out mm) && mm > 0)
             {
@@ -128,7 +157,7 @@ namespace MesWeb
                 string mcode = Convert.ToString(Sql.Scalar("SELECT Code FROM dbo.Machine WHERE MachineId = @m", "@m", machine));
                 string mname = mold.HasValue ? Convert.ToString(Sql.Scalar("SELECT " + MoldName + " FROM dbo.Mold md WHERE md.MoldId = @k", "@k", mold.Value)) : "";
                 string stamp = now.ToString("dd/MM/yyyy HH:mm:ss") + " · " + (c.Session.FullName ?? c.Session.UserName) + " · Máy " + mcode +
-                               (mname != "" ? " · Khuôn " + mname : "") + " · " + (kind == 1 ? "Phế khởi động" : "Lỗi: " + string.Join(", ", items.Select(x => x.Key)));
+                               (mname != "" ? " · Khuôn " + mname : "") + " · " + (startupKind ? "Phế khởi động" : "Lỗi: " + string.Join(", ", items.Select(x => x.Key)));
                 photo = PhotoStore.Save(PhotoStore.LoiDuc, c.S("photo"), "L" + machine, stamp, now);
             }
 
@@ -211,8 +240,8 @@ namespace MesWeb
             string rf = "r.ShiftDate BETWEEN @f AND @t AND (@m IS NULL OR r.MachineId = @m)" + (inst ? " AND (@k IS NULL OR r.MoldId = @k)" : "");
             var args = new object[] { "@f", from, "@t", to, "@m", (object)m, "@k", (object)k, "@a", from, "@b", to.AddDays(1) };
             var byType = Sql.Query(
-                "SELECT ISNULL(NULLIF(r.DefectType, N''), N'(Không ghi loại)') AS Name, " + (inst ? "r.Kind" : "0") + " AS Kind, SUM(CAST(r.Qty AS bigint)) AS Qty " +
-                "FROM dbo.Reject r WHERE " + rf + " GROUP BY ISNULL(NULLIF(r.DefectType, N''), N'(Không ghi loại)'), " + (inst ? "r.Kind" : "0") + " ORDER BY Qty DESC", args);
+                "SELECT ISNULL(NULLIF(r.DefectType, N''), N'(Không ghi loại)') AS Name, " + (inst ? "CASE WHEN " + StartupSql + " THEN 1 ELSE 0 END" : "0") + " AS Kind, SUM(CAST(r.Qty AS bigint)) AS Qty " +
+                "FROM dbo.Reject r WHERE " + rf + " GROUP BY ISNULL(NULLIF(r.DefectType, N''), N'(Không ghi loại)'), " + (inst ? "CASE WHEN " + StartupSql + " THEN 1 ELSE 0 END" : "0") + " ORDER BY Qty DESC", args);
             // sản phẩm theo khuôn / máy từ shot (khuôn lắp lúc bắn)
             const string partsCte =
                 "WITH p AS (SELECT s.MachineId, i.MoldId, SUM(CAST(s.ShotDelta AS bigint)) AS Shots, SUM(CAST(s.ShotDelta AS bigint) * ISNULL(md.Cavity, 1)) AS Parts " +
@@ -222,7 +251,7 @@ namespace MesWeb
             DataTable byMold = null;
             if (inst)
                 byMold = Sql.Query(partsCte +
-                    ", r AS (SELECT r.MoldId, SUM(CASE WHEN r.Kind = 0 THEN CAST(r.Qty AS bigint) ELSE 0 END) AS Defects, SUM(CASE WHEN r.Kind = 1 THEN CAST(r.Qty AS bigint) ELSE 0 END) AS Startup " +
+                    ", r AS (SELECT r.MoldId, SUM(CASE WHEN " + StartupSql + " THEN 0 ELSE CAST(r.Qty AS bigint) END) AS Defects, SUM(CASE WHEN " + StartupSql + " THEN CAST(r.Qty AS bigint) ELSE 0 END) AS Startup " +
                     "  FROM dbo.Reject r WHERE " + rf + " GROUP BY r.MoldId), " +
                     "pm AS (SELECT MoldId, SUM(Shots) AS Shots, SUM(Parts) AS Parts FROM p WHERE MoldId IS NOT NULL GROUP BY MoldId) " +
                     "SELECT TOP (300) x.MoldId, ISNULL(" + MoldName + ", N'(Chưa ghi khuôn)') AS Mold, ISNULL(pm.Shots, 0) AS Shots, ISNULL(pm.Parts, 0) AS Parts, " +
@@ -230,8 +259,8 @@ namespace MesWeb
                     "FROM (SELECT MoldId FROM pm UNION SELECT MoldId FROM r) x LEFT JOIN pm ON pm.MoldId = x.MoldId LEFT JOIN r ON (r.MoldId = x.MoldId OR (r.MoldId IS NULL AND x.MoldId IS NULL)) " +
                     "LEFT JOIN dbo.Mold md ON md.MoldId = x.MoldId ORDER BY ISNULL(r.Defects, 0) + ISNULL(r.Startup, 0) DESC, ISNULL(pm.Parts, 0) DESC", args);
             var byMachine = Sql.Query(partsCte +
-                ", r AS (SELECT r.MachineId, SUM(" + (inst ? "CASE WHEN r.Kind = 0 THEN CAST(r.Qty AS bigint) ELSE 0 END" : "CAST(r.Qty AS bigint)") + ") AS Defects, " +
-                "  SUM(" + (inst ? "CASE WHEN r.Kind = 1 THEN CAST(r.Qty AS bigint) ELSE 0 END" : "0") + ") AS Startup FROM dbo.Reject r WHERE " + rf + " GROUP BY r.MachineId), " +
+                ", r AS (SELECT r.MachineId, SUM(" + (inst ? "CASE WHEN " + StartupSql + " THEN 0 ELSE CAST(r.Qty AS bigint) END" : "CAST(r.Qty AS bigint)") + ") AS Defects, " +
+                "  SUM(" + (inst ? "CASE WHEN " + StartupSql + " THEN CAST(r.Qty AS bigint) ELSE 0 END" : "0") + ") AS Startup FROM dbo.Reject r WHERE " + rf + " GROUP BY r.MachineId), " +
                 "pm AS (SELECT MachineId, SUM(Shots) AS Shots, SUM(Parts) AS Parts FROM p GROUP BY MachineId) " +
                 "SELECT m.Code AS Machine, ISNULL(pm.Shots, 0) AS Shots, ISNULL(pm.Parts, 0) AS Parts, ISNULL(r.Defects, 0) AS Defects, ISNULL(r.Startup, 0) AS Startup " +
                 "FROM dbo.Machine m LEFT JOIN pm ON pm.MachineId = m.MachineId LEFT JOIN r ON r.MachineId = m.MachineId " +

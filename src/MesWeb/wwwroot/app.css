@@ -495,6 +495,7 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 .csgrid .csgone td { opacity: .55; }
 .csgrid .csconf .cscell { cursor: pointer; }
 .cscfg { min-height: 0; overflow: auto; flex: 1; }
+@media (min-width: 761px) { .cscfg { display: flex; flex-direction: column; } .cscfg > * { flex-shrink: 0; } .cscfg > .tablewrap { flex: 1 1 auto; min-height: 0; } }   /* bảng lấp đúng chỗ còn lại – thanh cuộn ngang luôn thấy (26/11) */
 .csrowbtns { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .csdlg { max-width: 980px; width: 96vw; max-height: 94vh; display: flex; flex-direction: column; }
 .csdlg .body { overflow: auto; min-height: 0; flex: 1; }
@@ -621,6 +622,7 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 
 /* ===== Giám sát truyền thông (24/11/2026) ===== */
 .commbox { flex: 1; min-height: 0; overflow: auto; }
+@media (min-width: 761px) { .commbox > .tablewrap { flex: none; max-height: calc(100vh - 300px); } }   /* bảng máy dài: tự cuộn, thanh cuộn ngang luôn thấy (27/11) */
 .commcards { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .commcard { min-width: 130px; flex: 1 1 130px; background: #fff; border: 1px solid var(--line); border-left: 4px solid #9ca3af; border-radius: 8px; padding: 6px 10px; display: flex; flex-direction: column; }
 .commcard small { color: var(--dim, #6b7280); }
@@ -679,6 +681,7 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 @media (max-width: 760px) { .hubbar { padding: 0 4px; } .hubbar a { padding: 9px 10px; font-size: 13.5px; } }
 /* Shot theo giờ */
 .shmat .tablewrap { flex: none; min-height: 0; margin-bottom: 10px; }
+@media (min-width: 761px) { .shmat .tablewrap { max-height: calc(100vh - 200px); } }   /* bảng cao hơn màn hình: tự cuộn trong khung, thanh cuộn ngang luôn thấy (rà giao diện 26/11) */
 table.shgrid td.shcell { min-width: 34px; text-align: center; font-size: 12.5px; }
 table.shgrid th { text-align: center; }
 .subhead { margin: 4px 0 8px; font-size: 16px; }
@@ -937,7 +940,7 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
   table.grid.hasm td.selc input { width: 22px; height: 22px; }
   table.grid.hasm td.mrow { flex: 1 1 0; min-width: 0; width: auto; }
   table.grid.hasm tr.open td:not(.mrow):not(.selc):not(:empty) { flex-basis: 100%; }
-  .mright .btn.rbtn { min-height: 38px; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+  .mright .btn.rbtn { min-height: 38px; white-space: normal; max-width: 160px; line-height: 1.2; text-align: left; }   /* tên lý do dài xuống 2 dòng, không cắt chữ (26/11) */
 }
 @media (max-width: 760px) {
   .bar .btn.qr:not(.qrprint) span { display: none; }
@@ -980,4 +983,13 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
 .bkdays { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .bkbtns { margin-top: 14px; }
 .bkfiles .btn { margin-right: 6px; }
+@media (min-width: 761px) { .bkbox { display: flex; flex-direction: column; } .bkbox > * { flex-shrink: 0; } .bkbox > div > .tablewrap { min-height: 0; } }
+@media (max-width: 760px) { .bkbox { overflow: visible; } }
 @media (max-width: 700px) { .bkform { grid-template-columns: 1fr; } .bkform > label { text-align: left; margin-top: 6px; } }
+
+/* Cài đặt hệ thống (26/11/2026) */
+.sysform { grid-template-columns: 340px minmax(0, 1fr); }
+.syschg { color: #b45309; font-size: 12px; font-weight: 600; }
+.sysreset { font-size: 12px; color: var(--dim, #6b7280); }
+.sysgrp > .hint { margin: 0 0 6px; }
+@media (max-width: 760px) { .sysform { grid-template-columns: 1fr; } }

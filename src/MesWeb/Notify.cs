@@ -405,7 +405,7 @@ namespace MesWeb
                 if (_cleaned != DateTime.Today)
                 {
                     _cleaned = DateTime.Today;
-                    int n = Sql.Exec("DELETE dbo.Notification WHERE CreatedAt < DATEADD(day, -90, SYSDATETIME())");
+                    int n = Sql.Exec("DELETE dbo.Notification WHERE CreatedAt < DATEADD(day, -@k, SYSDATETIME())", "@k", InjectionCollector.Core.SysSettings.Int("keepNotifyDays"));
                     if (n > 0) Program.Log("Thông báo: đã xóa " + n + " thông báo cũ hơn 90 ngày.");
                 }
             }
@@ -528,7 +528,7 @@ namespace MesWeb
                             string name = r["Model"] is DBNull && r["Item"] is DBNull ? Convert.ToString(r["Code"])
                                         : r["Model"] + " / " + r["Item"] + (r["MoldNo"] is DBNull ? "" : " #" + r["MoldNo"]);
                             i.Vars["khuon"] = name; i.Vars["shot"] = Num(Convert.ToDouble(r["ShotsSinceMaint"]));
-                            i.Vars["chu_ky_bd"] = r["MaintIntervalShots"] is DBNull ? "50.000" : Num(Convert.ToDouble(r["MaintIntervalShots"]));
+                            i.Vars["chu_ky_bd"] = Num(r["MaintIntervalShots"] is DBNull ? InjectionCollector.Core.SysSettings.Int("moldDefaultMaint") : Convert.ToDouble(r["MaintIntervalShots"]));
                             i.Vars["pt"] = Math.Round(Convert.ToDouble(r["MaintPct"]) * 100).ToString("0");
                             i.Vars["may"] = r["Machine"] as string ?? ""; i.Vars["tren_may"] = r["Machine"] is DBNull ? "" : " – đang lắp " + r["Machine"];
                             list.Add(i);
@@ -556,7 +556,7 @@ namespace MesWeb
                         try   // sao lưu DB (02:00 mỗi đêm): quá 26 giờ chưa có bản mới → báo (26/11/2026)
                         {
                             int nb; var bk = CommMonitorApi.LastBackup(out nb);
-                            if (bk == null || bk.LastWriteTime.AddHours(26) < DateTime.Now)
+                            if (bk == null || bk.LastWriteTime.AddHours(InjectionCollector.Core.SysSettings.Num("backupLateHours")) < DateTime.Now)
                             {
                                 var i = new Incident { Key = "BACKUP@" + (bk == null ? "none" : bk.Name) };
                                 i.Vars["van_de"] = "Sao lưu dữ liệu quá hạn";
@@ -566,23 +566,7 @@ namespace MesWeb
                             }
                         }
                         catch { }
-                        foreach (var dr in DriveInfo.GetDrives())
-                        {
-                            try
-                            {
-                                if (dr.DriveType != DriveType.Fixed || !dr.IsReady) continue;
-                                double freePct = 100.0 * dr.AvailableFreeSpace / dr.TotalSize;
-                                if (freePct < 10)
-                                {
-                                    var i = new Incident { Key = "DISK@" + dr.Name };
-                                    i.Vars["van_de"] = "Ổ " + dr.Name.TrimEnd('\\') + " sắp đầy";
-                                    i.Vars["noi_dung"] = "Còn trống " + Math.Round(dr.AvailableFreeSpace / 1073741824.0, 1).ToString(CultureInfo.InvariantCulture) + " GB (" +
-                                                         Math.Round(freePct, 1).ToString(CultureInfo.InvariantCulture) + "%). Dọn ổ hoặc chuyển sao lưu.";
-                                    list.Add(i);
-                                }
-                            }
-                            catch { }
-                        }
+                        // ổ sắp đầy: báo qua loại "Ổ đĩa máy chủ sắp đầy" (SYS_DISK, ngưỡng GB sửa được) – bỏ báo trùng < 10 % ở đây (anh Sơn 26/11/2026)
                         break;
                     }
             }

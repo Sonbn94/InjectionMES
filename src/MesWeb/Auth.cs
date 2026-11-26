@@ -2,6 +2,7 @@
 using System.Collections.Concurrent;
 using System.Linq;
 using System.Security.Cryptography;
+using InjectionCollector.Core;
 
 namespace MesWeb
 {
@@ -22,7 +23,8 @@ namespace MesWeb
     internal static class Sessions
     {
         static readonly ConcurrentDictionary<string, Session> All = new ConcurrentDictionary<string, Session>();
-        public static int Hours = 12;
+        /// <summary>Giờ không thao tác thì phải đăng nhập lại – Cài đặt hệ thống "sessionHours" (26/11/2026). Gán (từ config cũ) bị bỏ qua.</summary>
+        public static int Hours { get { return SysSettings.Int("sessionHours"); } set { } }
 
         public static Session Create(int userId, string userName, string fullName, Role role, string client)
         {
@@ -72,7 +74,8 @@ namespace MesWeb
     /// </summary>
     internal static class RememberTokens
     {
-        public const int Days = 30;
+        /// <summary>Số ngày ghi nhớ – Cài đặt hệ thống "rememberDays" (0 = tắt ghi nhớ).</summary>
+        public static int Days { get { return SysSettings.Int("rememberDays"); } }
         static DateTime _lastErrLog = DateTime.MinValue;
 
         static byte[] HashOf(string token)
@@ -90,6 +93,7 @@ namespace MesWeb
         /// <summary>Tạo mã ghi nhớ cho thiết bị; null nếu không tạo được.</summary>
         public static string Create(int userId, string client, string userAgent)
         {
+            if (Days <= 0) return null;   // Quản trị tắt ghi nhớ đăng nhập
             var b = new byte[32];
             using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(b);
             string token = BitConverter.ToString(b).Replace("-", "");
@@ -105,8 +109,8 @@ namespace MesWeb
 
         /// <summary>
         /// Mã còn hạn + tài khoản còn hoạt động → phiên mới; ngược lại null (mã sai/hết hạn bị xóa).
-        /// 26/11/2026: mỗi lần dùng cấp mã mới (newToken, sống Days ngày), mã cũ chỉ còn 2 phút cho các yêu cầu song song của
-        /// cùng thiết bị (những yêu cầu đó không nhận mã mới – newToken = null – để không ghi đè mã vừa cấp).
+        /// 26/11/2026: mỗi lần dùng cấp mã mới (newToken, sống Days ngày); yêu cầu song song trong 2 phút không nhận mã mới (newToken = null)
+        /// để không ghi đè mã vừa cấp. Mã cũ còn tối đa 1 ngày (27/11/2026 – phòng phản hồi mang mã mới bị mất).
         /// </summary>
         public static Session Restore(string token, string client, string userAgent, out string newToken)
         {
@@ -123,9 +127,11 @@ namespace MesWeb
                 if (!Enum.TryParse(Convert.ToString(r["Role"]), true, out role)) return null;
                 var s = Sessions.Create(Convert.ToInt32(r["UserId"]), Convert.ToString(r["UserName"]), Convert.ToString(r["FullName"]), role, client);
                 s.MustChange = Convert.ToBoolean(r["MustChangePassword"]);
-                // chỉ 1 yêu cầu được đổi mã: đánh dấu mã cũ còn 2 phút bằng 1 lệnh UPDATE có điều kiện (yêu cầu song song thấy 0 dòng → không đổi)
-                int mine = Sql.Exec("UPDATE dbo.LoginToken SET LastUsed = SYSDATETIME(), ExpiresAt = DATEADD(minute, 2, SYSDATETIME()) " +
-                                    "WHERE TokenHash = @h AND ExpiresAt > DATEADD(minute, 5, SYSDATETIME())", "@h", h);
+                // 27/11/2026: chỉ 1 yêu cầu trong 2 phút được đổi mã (yêu cầu song song thấy 0 dòng → không đổi). Mã cũ còn dùng được tối đa 1 ngày
+                // kể từ lần đổi đầu (phản hồi mang mã mới có thể bị mất – tải lại trang, Wi-Fi yếu): sau 2 phút thiết bị vẫn gửi mã cũ thì cấp lại mã mới.
+                int mine = Sql.Exec("UPDATE dbo.LoginToken SET LastUsed = SYSDATETIME(), " +
+                                    "ExpiresAt = CASE WHEN ExpiresAt > DATEADD(day, 1, SYSDATETIME()) THEN DATEADD(day, 1, SYSDATETIME()) ELSE ExpiresAt END " +
+                                    "WHERE TokenHash = @h AND (LastUsed IS NULL OR LastUsed < DATEADD(minute, -2, SYSDATETIME()))", "@h", h);
                 if (mine == 1)
                 {
                     newToken = Create(s.UserId, client, userAgent);
@@ -179,8 +185,9 @@ namespace MesWeb
             lock (e)
             {
                 if (e.Until > now) return (int)(e.Until - now).TotalSeconds + 1;
-                if ((now - e.First).TotalMinutes > 15) { e.Tries = 0; e.First = now; }
-                if (++e.Tries > 5) { e.Until = now.AddMinutes(5); e.Tries = 0; e.First = now; return 300; }
+                int win = SysSettings.Int("loginWindowMin"), max = SysSettings.Int("loginMaxFails"), lockMin = SysSettings.Int("loginLockMin");   // Cài đặt hệ thống
+                if ((now - e.First).TotalMinutes > win) { e.Tries = 0; e.First = now; }
+                if (++e.Tries > max) { e.Until = now.AddMinutes(lockMin); e.Tries = 0; e.First = now; return lockMin * 60; }
                 return 0;
             }
         }
@@ -215,8 +222,9 @@ namespace MesWeb
         /// <summary>null nếu hợp lệ, ngược lại là thông báo lỗi.</summary>
         public static string CheckStrength(string pw)
         {
-            if (pw == null || pw.Length < 8) return "Mật khẩu tối thiểu 8 ký tự.";
-            if (!pw.Any(char.IsDigit) || !pw.Any(char.IsLetter)) return "Mật khẩu phải có cả chữ và số.";
+            int min = SysSettings.Int("pwMinLen");   // Cài đặt hệ thống
+            if (pw == null || pw.Length < min) return "Mật khẩu tối thiểu " + min + " ký tự.";
+            if (SysSettings.Bool("pwNeedMix") && (!pw.Any(char.IsDigit) || !pw.Any(char.IsLetter))) return "Mật khẩu phải có cả chữ và số.";
             return null;
         }
 

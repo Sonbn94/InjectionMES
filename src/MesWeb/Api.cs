@@ -185,7 +185,21 @@ namespace MesWeb
                     " FROM dbo.DefectType WHERE Active = 1 ORDER BY SortOrder, Name") : null,
                 // danh sách tự sửa ở Danh mục (SQL 36); chưa cài thì web dùng danh sách mặc định
                 "shotReasons", OptionsInstalled() ? Sql.Query("SELECT Code AS id, Name AS name, Icon AS icon FROM dbo.ShotDiffReason WHERE Active = 1 ORDER BY SortOrder, Name") : null,
-                "dtNotes", OptionsInstalled() ? Sql.Query("SELECT Id AS id, Text AS name FROM dbo.DowntimeNote WHERE Active = 1 ORDER BY SortOrder, Text") : null);
+                "dtNotes", OptionsInstalled() ? Sql.Query("SELECT Id AS id, Text AS name FROM dbo.DowntimeNote WHERE Active = 1 ORDER BY SortOrder, Text") : null,
+                // danh mục Tên / Nhóm thông số, Loại phế (SQL 42, 26/11/2026); chưa cài thì web dùng danh sách có sẵn trong app.js
+                "paramGroups", SysCatalogInstalled() ? Sql.Query("SELECT Name AS name, SortOrder AS o FROM dbo.ParamGroup ORDER BY SortOrder, Name") : null,
+                "paramLabels", SysCatalogInstalled() ? Sql.Query("SELECT ParamName AS n, GroupName AS g, Label AS l, SortOrder AS o FROM dbo.ParamLabel") : null,
+                "rejectKinds", SysCatalogInstalled() ? Sql.Query("SELECT Kind AS id, Name AS name, IsStartup AS startup FROM dbo.RejectKind WHERE Active = 1 ORDER BY SortOrder, Kind") : null);
+        }
+
+        static bool? _sysCat;
+        /// <summary>Đã cài Database\42_CaiDatHeThong.sql (ParamGroup / ParamLabel / RejectKind) chưa.</summary>
+        internal static bool SysCatalogInstalled()
+        {
+            if (_sysCat == true) return true;
+            try { _sysCat = Convert.ToInt32(Sql.Scalar("SELECT CASE WHEN OBJECT_ID(N'dbo.RejectKind') IS NOT NULL AND OBJECT_ID(N'dbo.ParamLabel') IS NOT NULL THEN 1 ELSE 0 END")) == 1; }
+            catch { _sysCat = false; }
+            return _sysCat.Value;
         }
 
         static bool? _optInst;
@@ -694,7 +708,7 @@ namespace MesWeb
                 C("Model", "text", "Model", true), C("Item", "text", "Item", true), C("MoldNo", "text", "Số # khuôn", true),
                 C("Code", "text", "Mã khuôn").H("để trống = tự tạo Model-Item#Số", "Mã khuôn (trống = tự tạo Model-Item#Số)"), C("ProductName", "text", "Khách hàng").H("tên khách hàng, vd. SAMKWANG", "Sản phẩm", "Customer"), C("Cavity", "int", "Số cavity", true),
                 C("StdCycleSec", "num", "Chu kỳ chuẩn", true).H("giây / shot", "Chu kỳ chuẩn (s)"), C("Active", "bool", "Đang dùng"),
-                C("NoCounter", "bool", "Không có bộ đếm shot").H("1 = khuôn không gắn bộ đếm, 0 = có"), C("MaintIntervalShots", "int", "Chu kỳ bảo dưỡng").H("số shot, để trống = 50 000", "Chu kỳ bảo dưỡng (shot, trống = 50 000)"),
+                C("NoCounter", "bool", "Không có bộ đếm shot").H("1 = khuôn không gắn bộ đếm, 0 = có"), C("MaintIntervalShots", "int", "Chu kỳ bảo dưỡng").H("số shot, để trống = theo Cài đặt hệ thống (mặc định 50 000)", "Chu kỳ bảo dưỡng (shot, trống = mặc định)"),
                 C("AssetCode", "text", "Mã tài sản").H("số trên tem QR của khuôn, để trống = chưa có", "Mã tài sản (tem QR trên khuôn, trống = chưa có)") } } },
             { "shift", new Table { Name = "Shift", Title = "Ca", Key = "ShiftId", Identity = true, OrderBy = "StartTime", Unique = new[] { "Name" }, Cols = new[] {
                 C("Name", "text", "Tên ca", true), C("StartTime", "time", "Bắt đầu", true).H("giờ:phút, vd. 08:00"), C("EndTime", "time", "Kết thúc", true).H("giờ:phút, vd. 20:00"), C("Active", "bool", "Đang dùng") } } },
@@ -710,6 +724,15 @@ namespace MesWeb
                 C("Code", "text", "Mã", true).H("chữ / số không dấu, tối đa 20 ký tự"), C("Name", "text", "Tên lý do", true), C("Icon", "icon", "Icon").H("tên icon Tabler"), C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
             { "dtnote", new Table { Name = "DowntimeNote", Title = "Ghi chú nhanh (dừng máy)", Key = "Id", Identity = true, OrderBy = "SortOrder, Text", Unique = new[] { "Text" }, Cols = new[] {
                 C("Text", "text", "Ghi chú", true).H("hiện thành nút bấm khi gán lý do dừng"), C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
+            // SQL 42 (26/11/2026): trước nằm cứng trong app.js – thêm tag mới ở Mẫu cấu hình máy thì đặt tên tiếng Việt ở đây
+            { "paramgroup", new Table { Name = "ParamGroup", Title = "Nhóm thông số", Key = "Name", Identity = false, OrderBy = "SortOrder, Name", Unique = new[] { "Name" }, Cols = new[] {
+                C("Name", "text", "Tên nhóm", true).H("vd. Phun, Giữ áp, Nhiệt độ"), C("SortOrder", "int", "Thứ tự", true) } } },
+            { "paramlabel", new Table { Name = "ParamLabel", Title = "Tên thông số", Key = "ParamName", Identity = false, OrderBy = "SortOrder, ParamName", Unique = new[] { "ParamName" }, Cols = new[] {
+                C("ParamName", "text", "Tên tag", true).H("đúng tên tag trong Mẫu cấu hình máy, vd. InjSpeed1"), C("Label", "text", "Tên tiếng Việt", true),
+                C("GroupName", "select", "Nhóm", true).H("nhóm ở tab Nhóm thông số").From(ParamGroups), C("SortOrder", "int", "Thứ tự", true) } } },
+            { "rejectkind", new Table { Name = "RejectKind", Title = "Loại phế", Key = "Kind", Identity = false, OrderBy = "SortOrder, Kind", Unique = new[] { "Kind" }, Cols = new[] {
+                C("Kind", "int", "Mã số", true).H("0 – 255, không đổi sau khi đã dùng"), C("Name", "text", "Tên loại", true).H("hiện thành nút khi nhập SP lỗi"),
+                C("IsStartup", "bool", "Phế khởi động / chỉnh máy").H("1 = tách riêng cột Phế khởi động ở Phân tích, 0 = tính là Lỗi"), C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
         };
 
         static Table TableOf(Ctx c)
@@ -769,6 +792,13 @@ namespace MesWeb
                 case 2627: case 2601: return "Mã đã tồn tại – không được trùng.";
                 default: return null;
             }
+        }
+
+        /// <summary>Tên nhóm thông số (danh sách chọn ở tab Tên thông số). DB chưa cài SQL 42 => rỗng.</summary>
+        static string[] ParamGroups()
+        {
+            try { return Sql.Query("SELECT Name FROM dbo.ParamGroup ORDER BY SortOrder, Name").Rows.Cast<DataRow>().Select(r => Convert.ToString(r[0])).ToArray(); }
+            catch (SqlException) { return new string[0]; }
         }
 
         /// <summary>Mã các mẫu cấu hình máy (danh sách chọn ở tab Máy). DB chưa cài SQL 37 => rỗng.</summary>
