@@ -8,6 +8,17 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (m) – Giao thức mới SumitomoIII: đọc máy ép SUMITOMO (gói `2026-11-26m_giao_thuc_sumitomo`)
+**Lý do**: anh Sơn 26/11: tạo giao thức riêng cho máy Sumitomo theo bàn giao 21/11 (`TaiLieu\Sumitomo_iii.md`, `TaiLieu\Sumitomo_ConfigJson.json`).
+**Nội dung**:
+- Collector: `Drivers\SumitomoDriver.cs` – `SumitomoServer` (1 server chung, 4 cổng 8501/8502/8504/8505, mở khi có máy SumitomoIII đầu tiên), phân máy theo IP nguồn; 8501 hỏi shot `SyncPollMs` → hàng đợi trong bộ nhớ → ACK; 8502 ACK, loại 5 = danh sách mã cột, loại 9/11/4/6 ghi log khi đổi; 8504 upload OK / download FFFC (chỉ đọc); IP lạ / máy tắt: đóng kết nối không ACK (15 s sau khi bộ đọc dừng). `SumitomoDriver.Read()` trả 1 shot / lần (cũ nhất trước), map theo `Code`, `Reading.ShotTime` = lúc nhận. `MachineRunner`: `CreateDriver` "sumitomoiii"; shot dùng `r.ShotTime` nếu có (không lùi trước shot cũ, không vượt hiện tại); Sumitomo chờ kết nối lại 5 s (không giãn tới 60 s).
+- SQL 38: `CK_Machine_Protocol` thêm 'SumitomoIII'; mẫu `SUMITOMO-III` (20 tag theo bản đồ 21/11).
+- Web: Protocol SumitomoIII (Máy + Mẫu); `CheckTags` trùng mã cột; máy Sumitomo bật thu thập phải có IP + mẫu; `tagEditor` bộ cột Sumitomo (Mã cột, Đơn vị, Mô tả); `PLABELS` thông số Sumitomo.
+- `Scripts\CapNhat.ps1` bước 2c: `TuongLua.txt` trong gói → mở cổng TCP vào (LocalSubnet). Gói 26m mở 8501,8502,8504,8505.
+- `CongCu\SumitomoGiaLap\FakeSumi.cs`: máy giả lập (build: `csc -out:FakeSumi.exe FakeSumi.cs`; chạy `FakeSumi.exe [IP máy chủ] --giay 60 --shot 6 --dem 2139422`).
+**Đã kiểm tra**: Collector thử trên MES_THU + FakeSumi: handshake 4 cổng, ACK đúng, 12/12 shot ghi đúng giá trị + thời điểm (2 s/shot), máy ngắt kết nối vẫn ghi hết shot đã nhận, IP lạ bị từ chối; web: bảng tag Sumitomo, các kiểm tra lưu. CHƯA thử máy thật, chưa thêm máy Sumitomo nào vào MES.
+**Quay lại**: tắt thu thập các máy SumitomoIII (Collector đóng cổng ở lần khởi động sau) hoặc cài lại Collector cũ từ `Backup\`.
+
 ## 2026-11-26 (l) – Mẫu cấu hình dùng chung cho máy đúc + cột Đường kính trục vít (gói `2026-11-26l_mau_cau_hinh_may`)
 **Lý do**: anh Sơn 26/11: giải thích / tối ưu JSON cấu hình máy → chốt làm mẫu dùng chung, đường kính trục vít thành 1 cột nhập. 37 máy đang giữ 37 bản ConfigJson ~14,5 KB giống hệt nhau (105 tag), chỉ khác ScrewDiameter.
 **Nội dung**:

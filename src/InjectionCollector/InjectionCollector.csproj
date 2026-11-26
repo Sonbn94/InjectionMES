@@ -54,6 +54,7 @@
     <Compile Include="Drivers\FocasDriver.cs" />
     <Compile Include="Drivers\Em63Driver.cs" />
     <Compile Include="Drivers\ModbusIoDriver.cs" />
+    <Compile Include="Drivers\SumitomoDriver.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />

@@ -111,6 +111,7 @@ namespace InjectionCollector
                 case "focas": return new FocasDriver(Info.IpAddress, Info.ConfigJson);
                 case "euromap63": return new Em63Driver(Info.ConfigJson);
                 case "modbusio": return new ModbusIoDriver(Info.IpAddress, Info.ConfigJson);
+                case "sumitomoiii": return new SumitomoDriver(Info.Code, Info.IpAddress, Info.ConfigJson);   // 26/11/2026
                 default: throw new NotSupportedException("Giao thức không hỗ trợ: " + Info.Protocol);
             }
         }
@@ -187,7 +188,8 @@ namespace InjectionCollector
                     {
                         CommAdd(0, 0, 0, 1, 1, (int)swc.ElapsedMilliseconds);
                         Error("Kết nối thất bại: " + ex.Message);
-                        Sleep(Math.Min(60000, 10000 * Math.Min(++failCount, 6)));
+                        // Sumitomo: máy tự kết nối tới máy chủ (mỗi 5 s) – chỉ kiểm tra lại, không cần giãn thời gian chờ
+                        Sleep(_driver is SumitomoDriver ? 5000 : Math.Min(60000, 10000 * Math.Min(++failCount, 6)));
                         continue;
                     }
                 }
@@ -276,16 +278,18 @@ namespace InjectionCollector
                 if (shots > 0)
                 {
                     double? cycle = recovered ? null : r.CycleTimeSec;           // dòng bù nhiều shot: không gán chu kỳ của shot cuối cho cả dòng
+                    // driver báo thời điểm shot thật (Sumitomo: shot nhận trước, ghi sau) – không lùi trước shot cũ, không vượt hiện tại
+                    DateTime ts = r.ShotTime.HasValue && r.ShotTime.Value <= now && (!_lastShot.HasValue || r.ShotTime.Value > _lastShot.Value) ? r.ShotTime.Value : now;
                     if (!cycle.HasValue && !recovered && shots == 1 && _lastShot.HasValue)
                     {
-                        double s = (now - _lastShot.Value).TotalSeconds;
+                        double s = (ts - _lastShot.Value).TotalSeconds;
                         if (s > 0 && s < 3600) cycle = Math.Round(s, 2);
                     }
                     _lastCycle = cycle ?? _lastCycle;
                     var perShot = r.Values.Where(kv => !IsSet(r, kv.Key) && !IsMon(r, kv.Key)).ToList();
                     _paramsJson = perShot.Count > 0 ? JsonOut.Object(perShot) : null;
-                    _db.EnqueueShot(Info.MachineId, now, counter, shots, cycle, _paramsJson);
-                    _lastShot = now;
+                    _db.EnqueueShot(Info.MachineId, ts, counter, shots, cycle, _paramsJson);
+                    _lastShot = ts;
                     if (_emgSinceShot) _emgShots.Enqueue(now);          // shot này ra sau 1 lần EMERGENCY (mở cửa lấy hàng)
                     _emgSinceShot = false;
                     wroteShot = true;

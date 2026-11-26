@@ -117,6 +117,19 @@ if (Test-Path $gSrc) {
     } else { W '   [CẢNH BÁO] Không thấy dịch vụ Grafana.' }
 }
 
+# ---------------------------------------------------------------- 2c. Tường lửa (26/11/2026)
+# TuongLua.txt trong gói: mỗi dòng "Tên rule | cổng,cổng" – mở cổng TCP chiều vào cho máy trong cùng mạng LAN (LocalSubnet).
+if (Test-Path "$Pkg\TuongLua.txt") {
+    W '2c. Mở cổng tường lửa'
+    foreach ($ln in (Get-Content "$Pkg\TuongLua.txt" -Encoding UTF8)) {
+        if ($ln -notmatch '^\s*([^|#]+?)\s*\|\s*([\d,\s]+?)\s*$') { continue }
+        $rn = $Matches[1]; $ports = $Matches[2] -replace '\s', ''
+        & netsh advfirewall firewall delete rule name="$rn" 2>&1 | Out-Null
+        $o = & netsh advfirewall firewall add rule name="$rn" dir=in action=allow protocol=TCP localport=$ports remoteip=LocalSubnet 2>&1
+        if ($LASTEXITCODE -eq 0) { W "   + $rn (TCP $ports, LocalSubnet)" } else { W "   [LỖI] $rn : $o"; $ok = $false }
+    }
+}
+
 # dọn bản sửa tạm của lần trước (đã gộp vào gói này)
 foreach ($x in "$Root\Web\MesWeb_new.exe", "$Root\CAP_NHAT_WEB.bat") { if (Test-Path $x) { Remove-Item $x -Force; W "   Đã xóa file tạm cũ: $x" } }
 

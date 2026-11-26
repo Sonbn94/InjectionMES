@@ -1406,6 +1406,12 @@ var PLABELS = (function () {
   a(5, 'EjectMode', 'Chế độ đẩy (0 tắt,1 1 bước,2–4 2 bước A–C,98 2 bước D)'); a(5, 'EjectStartMode', 'Bắt đầu đẩy (6 mở hết, 4 cài đặt)'); a(5, 'EjectStartPos', 'Vị trí bắt đầu đẩy');
   a(5, 'EjectForceMax', 'Lực đẩy MAX % (D3068)'); a(5, 'EjectForceMax2', 'Lực đẩy MAX % (D3070)');
   a(6, 'ShotCount', 'Bộ đếm shot của máy');
+  // máy SUMITOMO (iii-System, 26/11/2026): giá trị ĐO THỰC TẾ mỗi shot – nghĩa còn suy luận, xem TaiLieu\Sumitomo_iii.md
+  a(6, 'CycleTime_s', 'Chu kỳ (s)'); a(0, 'InjTime_s', 'Thời gian phun (s)'); a(2, 'ChargeTime_s', 'Thời gian định lượng (s)'); a(0, 'VpTime_s', 'Thời gian tới chuyển V-P (s)');
+  a(6, 'T307_s', 'T307 (s, chưa rõ)'); a(0, 'Cushion_mm', 'Đệm nhỏ nhất (mm)'); a(1, 'CushionEnd_mm', 'Đệm cuối giữ áp (mm)'); a(2, 'ChargeEnd_mm', 'Vị trí kết thúc định lượng (mm)');
+  a(4, 'S301_mm', 'S301 (mm, chưa rõ)'); a(0, 'InjPressPeak', 'Áp phun đỉnh');
+  a(3, 'TempH301', 'Nhiệt H301 (sau, gần phễu)'); a(3, 'TempH302', 'Nhiệt H302'); a(3, 'TempH304', 'Nhiệt H304'); a(3, 'TempH305', 'Nhiệt H305 (trước, gần đầu phun)');
+  a(3, 'TempH306', 'Nhiệt H306'); a(3, 'TempH307', 'Nhiệt H307 (họng liệu / dầu?)'); a(6, 'III1', 'Cờ iii 1'); a(6, 'III2', 'Cờ iii 2'); a(6, 'III3', 'Cờ iii 3');
   return m;
 })();
 var PORDER = (function () { var o = {}, k = 0; Object.keys(PLABELS).forEach(function (n) { o[n] = k++; }); return o; })();
@@ -3516,11 +3522,15 @@ function iconCell(v) { return v ? h('span', { class: 'icell' }, [tiIcon(v), h('s
 var TAG_COLS = [['Name', 'Tên', 'text', 150], ['Source', 'Nguồn', ['Pmc', 'Macro', 'Param'], 70], ['Area', 'Vùng', 'text', 44], ['Address', 'Địa chỉ', 'int', 70],
   ['Bit', 'Bit', 'int', 44], ['DataType', 'Kiểu', ['Byte', 'Word', 'UWord', 'Long', 'Float', 'Double', 'MsSec'], 80], ['Scale', 'Hệ số', 'num', 110],
   ['Offset', 'Cộng thêm', 'num', 90], ['Round', 'Làm tròn', 'int', 60], ['Kind', 'Nhóm', ['Process', 'Setpoint', 'Monitor'], 90]];
+var TAG_COLS_SUMI = [['Name', 'Tên', 'text', 150], ['Code', 'Mã cột', 'text', 70], ['Scale', 'Hệ số', 'num', 90], ['Offset', 'Cộng thêm', 'num', 80],
+  ['Unit', 'Đơn vị', 'text', 60], ['Kind', 'Nhóm', ['Process', 'Monitor'], 90], ['Desc', 'Mô tả', 'text', 300]];
 function tagEditor(ta) {
   var cfg;
   try { cfg = ta.value.trim() ? JSON.parse(ta.value) : {}; } catch (e) { toast('JSON đang sai cú pháp, sửa trước khi mở bảng: ' + e.message, true); return; }
   if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) { toast('Cấu hình phải là đối tượng JSON { … }.', true); return; }
   var rows = (Array.isArray(cfg.Tags) ? cfg.Tags : []).map(function (t) { return Object.assign({}, t); });
+  // Sumitomo (iii-System): tag ánh xạ theo MÃ cột của record SHOT (C300, T300…), không có địa chỉ PMC
+  var sumi = rows.some(function (t) { return t.Code !== undefined; }) || 'SyncPollMs' in cfg, COLS = sumi ? TAG_COLS_SUMI : TAG_COLS;
   var q = h('input', { type: 'search', placeholder: 'Tìm tên / địa chỉ…', style: 'width:220px' }), cnt = h('span', { class: 'hint' });
   var wrap = h('div', { class: 'tagwrap' }), err = h('div', { class: 'err' });
   function cell(r, c) {
@@ -3543,13 +3553,13 @@ function tagEditor(ta) {
   function draw() {
     var ws = words(q.value), body = h('tbody'), shown = 0;
     rows.forEach(function (r, i) {
-      if (ws.length && !hasWords([r.Name, (r.Area || 'D') + r.Address, r.Kind].join(' '), ws)) return;
+      if (ws.length && !hasWords([r.Name, sumi ? r.Code : (r.Area || 'D') + r.Address, r.Kind, r.Desc].join(' '), ws)) return;
       shown++;
-      var tr = h('tr', { 'data-i': i }, [h('td', { class: 'num', text: String(i + 1) })].concat(TAG_COLS.map(function (c) { return cell(r, c); })).concat([
+      var tr = h('tr', { 'data-i': i }, [h('td', { class: 'num', text: String(i + 1) })].concat(COLS.map(function (c) { return cell(r, c); })).concat([
         h('td', null, btn('', function () { rows.splice(i, 1); draw(); }, 'danger', 'trash'))]));
       body.appendChild(tr);
     });
-    clear(wrap).appendChild(h('table', { class: 'grid tagtbl' }, [h('thead', null, h('tr', null, [h('th', { text: '#' })].concat(TAG_COLS.map(function (c) { return h('th', { text: c[1] }); })).concat([h('th')]))), body]));
+    clear(wrap).appendChild(h('table', { class: 'grid tagtbl' }, [h('thead', null, h('tr', null, [h('th', { text: '#' })].concat(COLS.map(function (c) { return h('th', { text: c[1] }); })).concat([h('th')]))), body]));
     cnt.textContent = (ws.length ? shown + ' / ' : '') + rows.length + ' tag';
     check();
   }
@@ -3560,9 +3570,9 @@ function tagEditor(ta) {
       var n = String(r.Name || '').trim().toLowerCase();
       if (!n) { bad[i] = 1; msgs.push('dòng ' + (i + 1) + ' chưa có tên'); }
       else if (names[n] !== undefined) { bad[i] = bad[names[n]] = 1; msgs.push('trùng tên ' + r.Name); } else names[n] = i;
-      if (!r.Source || r.Source === 'Pmc') {
-        var a = String(r.Area || 'D').toUpperCase() + r.Address + (r.Bit === undefined || r.Bit === -1 ? '' : '.' + r.Bit);
-        if (addr[a] !== undefined) { bad[i] = bad[addr[a]] = 1; msgs.push(r.Name + ' trùng địa chỉ ' + a); } else addr[a] = i;
+      if (sumi ? r.Code !== undefined && r.Code !== '' : r.Address !== undefined && (!r.Source || r.Source === 'Pmc')) {
+        var a = sumi ? 'mã ' + String(r.Code).toUpperCase() : String(r.Area || 'D').toUpperCase() + r.Address + (r.Bit === undefined || r.Bit === -1 ? '' : '.' + r.Bit);
+        if (addr[a] !== undefined) { bad[i] = bad[addr[a]] = 1; msgs.push(r.Name + ' trùng ' + (sumi ? '' : 'địa chỉ ') + a); } else addr[a] = i;
       }
     });
     wrap.querySelectorAll('tr[data-i]').forEach(function (tr) { tr.classList.toggle('bad', !!bad[tr.getAttribute('data-i')]); });
@@ -3587,10 +3597,11 @@ function tagEditor(ta) {
   var ov = h('div', { class: 'overlay' }, h('div', { class: 'dialog wide tagdlg' }, [h('h3', { text: 'Bảng tag – ' + rows.length + ' tag' }),
     h('div', { class: 'body' }, [h('div', { class: 'bar' }, [q, cnt, btn('Thêm tag', function () {
       var last = rows[rows.length - 1] || {};
-      rows.push({ Name: '', Source: 'Pmc', Area: last.Area || 'D', Address: (Number(last.Address) || 0) + 4, DataType: last.DataType || 'Long', Kind: 'Setpoint' });
+      rows.push(sumi ? { Name: '', Code: '', Kind: 'Process' } : { Name: '', Source: 'Pmc', Area: last.Area || 'D', Address: (Number(last.Address) || 0) + 4, DataType: last.DataType || 'Long', Kind: 'Setpoint' });
       q.value = ''; draw(); var tr = wrap.querySelector('tr[data-i="' + (rows.length - 1) + '"]'); if (tr) { tr.scrollIntoView({ block: 'center' }); tr.querySelector('input').focus(); }
     }, '', 'plus')]),
-      h('div', { class: 'note', text: 'Hệ số: giá trị = số đọc × Hệ số + Cộng thêm. Nhóm Process đọc mỗi chu kỳ; Setpoint / Monitor đọc 5 giây một lần. Để trống = mặc định.' }), wrap]), err,
+      h('div', { class: 'note', text: sumi ? 'Máy Sumitomo gửi mỗi shot 1 chuỗi giá trị đo thực tế; Mã cột = mã trong danh sách cột máy gửi (C300 bộ đếm, T300 chu kỳ…). Giá trị = số máy gửi × Hệ số + Cộng thêm.'
+        : 'Hệ số: giá trị = số đọc × Hệ số + Cộng thêm. Nhóm Process đọc mỗi chu kỳ; Setpoint / Monitor đọc 5 giây một lần. Để trống = mặc định.' }), wrap]), err,
     h('div', { class: 'foot' }, [btn('Hủy', function () { ov.remove(); }), btn('Xong', save, 'primary')])]));
   document.body.appendChild(ov);
   draw();

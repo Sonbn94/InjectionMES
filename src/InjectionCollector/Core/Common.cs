@@ -49,6 +49,8 @@ namespace InjectionCollector.Core
         public List<AlarmItem> Alarms;
         /// <summary>false = các thông số Setpoint/Monitor trong lần đọc này là giá trị nhớ lại (driver đọc thưa), chưa hỏi lại máy.</summary>
         public bool SlowRefreshed = true;
+        /// <summary>Thời điểm shot thật (driver nhận dữ liệu theo sự kiện, vd. Sumitomo); null = lúc đọc.</summary>
+        public DateTime? ShotTime;
     }
 
     public class AlarmItem

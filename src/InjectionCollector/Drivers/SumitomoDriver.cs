@@ -1,0 +1,466 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using InjectionCollector.Core;
+
+namespace InjectionCollector.Drivers
+{
+    /// <summary>
+    /// Máy ép SUMITOMO (SHI) – giao thức iii-System (pIjCom v3.40), 26/11/2026. Đặc tả: TaiLieu\Sumitomo_iii.md.
+    ///
+    /// Khác FANUC: MÁY là TCP CLIENT, collector là SERVER. Máy tự kết nối tới "ServerIP" cài trong máy (mỗi 5 s nếu mất kết nối):
+    ///   8501 Sync  : collector hỏi vòng (poll) → máy trả các record SHOT đang chờ → collector ACK (máy giữ record tới khi được ACK)
+    ///   8502 Async : máy tự đẩy sự kiện (danh sách mã cột, trạng thái vận hành, tên điều kiện, heartbeat 3 s) → collector ACK
+    ///   8504/8505  : điều kiện ép (Dtp) – CHỈ ĐỌC: nhận lên trả OK, máy xin tải xuống thì từ chối (FFFC).
+    /// Một SumitomoServer chung (mở 4 cổng khi có máy Sumitomo đầu tiên) phân máy theo IP nguồn = Machine.IpAddress.
+    /// IP chưa khai báo trong danh mục Máy: đóng kết nối, KHÔNG ACK (máy giữ dữ liệu, gửi lại khi được khai báo).
+    ///
+    /// SHOT = chuỗi CSV ~100 giá trị, thứ tự cột theo record loại 5 (ItemList, vd. "C300,T300,T301,…,NON,III3") – ánh xạ theo MÃ cột.
+    /// ConfigJson:
+    /// { "SyncPollMs":1000, "OfflineAfterSec":20, "ShotCounterTag":"ShotCount", "CycleTimeTag":"CycleTime_s", "IncludeUnmapped":false,
+    ///   "Tags":[ {"Name":"ShotCount","Code":"C300"}, {"Name":"CycleTime_s","Code":"T300"}, {"Name":"InjPressPeak","Code":"P300","Scale":1} ] }
+    /// Mỗi lần Read() trả 1 shot chưa đọc (cũ nhất trước) → mỗi shot 1 dòng dbo.Shot với đúng giá trị của shot đó.
+    /// </summary>
+    public class SumitomoDriver : IMachineDriver
+    {
+        class TagDef { public string Name, Code; public double Scale = 1, Offset; }
+
+        readonly string _ip, _code, _shotTag, _cycleTag;
+        readonly int _offlineSec;
+        readonly bool _includeUnmapped;
+        readonly List<TagDef> _tags = new List<TagDef>();
+        SumitomoServer.Station _st;
+        double? _lastCounter, _lastCycle;
+        Dictionary<string, double> _lastValues = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+        public SumitomoDriver(string code, string ip, string configJson)
+        {
+            _code = code; _ip = (ip ?? "").Trim();
+            if (_ip == "") throw new ArgumentException("Máy Sumitomo phải có Địa chỉ IP (IP của máy ép – dùng để nhận ra máy khi máy kết nối tới).");
+            var cfg = MiniJson.Parse(string.IsNullOrWhiteSpace(configJson) ? "{}" : configJson) as Dictionary<string, object>;
+            _offlineSec = Math.Max(5, (int)MiniJson.Num(cfg, "OfflineAfterSec", 20));
+            _shotTag = MiniJson.Str(cfg, "ShotCounterTag", "ShotCount");
+            _cycleTag = MiniJson.Str(cfg, "CycleTimeTag", "CycleTime_s");
+            _includeUnmapped = MiniJson.Str(cfg, "IncludeUnmapped", "false").ToLowerInvariant() == "true";
+            var tags = MiniJson.Arr(cfg, "Tags");
+            if (tags != null)
+                foreach (var o in tags)
+                {
+                    var t = o as Dictionary<string, object>;
+                    if (t == null) continue;
+                    string c = MiniJson.Str(t, "Code", "").Trim().ToUpperInvariant();
+                    if (c == "") continue;
+                    _tags.Add(new TagDef { Code = c, Name = MiniJson.Str(t, "Name", c), Scale = MiniJson.Num(t, "Scale", 1), Offset = MiniJson.Num(t, "Offset", 0) });
+                }
+            if (!_tags.Any(t => t.Name.Equals(_shotTag, StringComparison.OrdinalIgnoreCase)) && !_includeUnmapped)
+                throw new ArgumentException("Tags chưa có tag bộ đếm shot \"" + _shotTag + "\" (mã cột C300).");
+            SumitomoServer.Configure(cfg);
+        }
+
+        public bool IsConnected
+        {
+            get { return _st != null && (_st.Alive(_offlineSec) || _st.HasPending); }   // còn shot đã ACK chưa ghi: vẫn đọc tiếp
+        }
+
+        public void Connect()
+        {
+            SumitomoServer.EnsureStarted();
+            _st = SumitomoServer.Register(_ip, _code);
+            if (!_st.Alive(_offlineSec) && !_st.HasPending)
+                throw new Exception("chờ máy " + _ip + " kết nối tới cổng 8501/8502 của máy chủ (" + SumitomoServer.ListenInfo() +
+                                    ") – kiểm tra ServerIP cài trên máy ép = IP máy chủ MES" + (_st.LastError != null ? "; " + _st.LastError : ""));
+        }
+
+        public void Disconnect() { }
+
+        public void Dispose()
+        {
+            if (_st != null) SumitomoServer.Unregister(_ip, _st);
+            _st = null;
+        }
+
+        public Reading Read()
+        {
+            if (_st == null || !_st.Alive(_offlineSec) && !_st.HasPending)
+                throw new Exception("máy " + _ip + " không gửi dữ liệu quá " + _offlineSec + " s (mất kết nối 8501/8502)");
+            var r = new Reading();
+            string[] items; SumitomoServer.Shot shot = _st.NextShot(out items);
+            if (shot != null && items != null)
+            {
+                var raw = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < shot.Values.Length && i < items.Length; i++)
+                {
+                    string c = items[i];
+                    if (c == "" || c == "NON") continue;
+                    double v;
+                    if (double.TryParse(shot.Values[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && !raw.ContainsKey(c)) raw[c] = v;
+                }
+                var vals = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                foreach (var t in _tags)
+                {
+                    double v;
+                    if (raw.TryGetValue(t.Code, out v)) vals[t.Name] = (t.Scale == 1 && t.Offset == 0) ? v : Math.Round(v * t.Scale + t.Offset, 6);
+                }
+                if (_includeUnmapped)
+                    foreach (var kv in raw)
+                        if (!_tags.Any(t => t.Code == kv.Key) && !vals.ContainsKey(kv.Key)) vals[kv.Key] = kv.Value;
+                double x;
+                if (vals.TryGetValue(_shotTag, out x)) _lastCounter = x;
+                else if (!_tags.Any(t => t.Name.Equals(_shotTag, StringComparison.OrdinalIgnoreCase)) && raw.TryGetValue("C300", out x)) _lastCounter = x;
+                _lastCycle = vals.TryGetValue(_cycleTag, out x) && x > 0 && x < 3600 ? x : (double?)null;
+                _lastValues = vals;
+                r.ShotTime = shot.At;                                    // lúc máy chủ nhận shot (không phải lúc ghi)
+            }
+            foreach (var kv in _lastValues) r.Values[kv.Key] = kv.Value;
+            if (_lastCounter.HasValue) r.ShotCounter = (long)Math.Round(_lastCounter.Value);
+            r.CycleTimeSec = _lastCycle;
+            return r;
+        }
+    }
+
+    /// <summary>Server iii-System dùng chung cho mọi máy Sumitomo: 4 cổng, mỗi kết nối 1 luồng, phân máy theo IP nguồn.</summary>
+    public static class SumitomoServer
+    {
+        public const byte CH_SYNC = 0x10, CH_ASYNC = 0x11, CH_DTP = 0x12;
+        const int MaxQueue = 5000;
+
+        static readonly object Lk = new object();
+        static readonly Dictionary<string, Station> Stations = new Dictionary<string, Station>();
+        static readonly Dictionary<string, DateTime> WarnedUnknown = new Dictionary<string, DateTime>();
+        static readonly List<TcpListener> Listeners = new List<TcpListener>();
+        static int _syncPort = 8501, _asyncPort = 8502, _dtpOutPort = 8504, _dtpInPort = 8505, _pollMs = 1000;
+        static bool _started;
+
+        public class Shot { public string[] Values; public DateTime At; }
+
+        /// <summary>Trạng thái của 1 máy (theo IP).</summary>
+        public class Station
+        {
+            public string Ip, Code;
+            public DateTime LastRx = DateTime.MinValue;
+            public string LastError;
+            public string[] Items;                       // danh sách mã cột (record loại 5)
+            public readonly Queue<Shot> Shots = new Queue<Shot>();
+            public readonly Dictionary<int, string> Events = new Dictionary<int, string>();   // nội dung gần nhất theo loại record 8502
+            public Socket SyncSock, AsyncSock;
+            bool _warnNoItems;
+
+            /// <summary>Còn shot đã nhận (đã ACK – máy đã xóa) nhưng chưa ghi DB.</summary>
+            public bool HasPending { get { lock (this) return Shots.Count > 0 && Items != null; } }
+
+            public bool Alive(int sec)
+            {
+                lock (this) return SyncSock != null && (DateTime.Now - LastRx).TotalSeconds <= sec;
+            }
+
+            /// <summary>Shot chưa đọc cũ nhất (null = không có). items = danh sách mã cột để giải mã (null = chưa nhận loại 5 – giữ shot lại).</summary>
+            public Shot NextShot(out string[] items)
+            {
+                lock (this)
+                {
+                    items = Items;
+                    if (Shots.Count == 0) return null;
+                    if (Items == null)
+                    {
+                        if (!_warnNoItems && (DateTime.Now - Shots.Peek().At).TotalSeconds > 60)
+                        { _warnNoItems = true; Log.Warn(Code + ": Sumitomo có " + Shots.Count + " shot nhưng chưa nhận danh sách mã cột (record loại 5) – chưa ghi được."); }
+                        return null;
+                    }
+                    return Shots.Dequeue();
+                }
+            }
+        }
+
+        /// <summary>Cổng / chu kỳ hỏi shot lấy từ cấu hình máy Sumitomo đầu tiên (dùng chung).</summary>
+        public static void Configure(Dictionary<string, object> cfg)
+        {
+            lock (Lk)
+            {
+                if (_started) return;
+                _syncPort = (int)MiniJson.Num(cfg, "SyncPort", 8501); _asyncPort = (int)MiniJson.Num(cfg, "AsyncPort", 8502);
+                _dtpOutPort = (int)MiniJson.Num(cfg, "DtpOutPort", 8504); _dtpInPort = (int)MiniJson.Num(cfg, "DtpInPort", 8505);
+                _pollMs = Math.Max(200, Math.Min(10000, (int)MiniJson.Num(cfg, "SyncPollMs", 1000)));
+            }
+        }
+
+        public static string ListenInfo() { return "cổng " + _syncPort + "/" + _asyncPort + "/" + _dtpOutPort + "/" + _dtpInPort; }
+
+        public static void EnsureStarted()
+        {
+            lock (Lk)
+            {
+                if (_started) return;
+                _started = true;
+                foreach (int port in new[] { _syncPort, _asyncPort, _dtpOutPort, _dtpInPort })
+                {
+                    var l = new TcpListener(IPAddress.Any, port);
+                    try { l.Start(); Listeners.Add(l); }
+                    catch (Exception ex)
+                    {
+                        Log.Error("Sumitomo: không mở được cổng " + port + " – " + ex.Message + " (phần mềm iii-System thật / SumitomoProbe đang chạy trên máy chủ này?)");
+                        continue;
+                    }
+                    int p = port;
+                    new Thread(() => AcceptLoop(l, p)) { IsBackground = true, Name = "Sumi-" + p }.Start();
+                }
+                Log.Info("Sumitomo iii: đang lắng nghe " + ListenInfo() + ", hỏi shot mỗi " + _pollMs + " ms");
+            }
+        }
+
+        public static Station Register(string ip, string code)
+        {
+            lock (Lk)
+            {
+                Station st;
+                if (!Stations.TryGetValue(ip, out st)) { st = new Station { Ip = ip }; Stations[ip] = st; }
+                st.Code = code;
+                return st;
+            }
+        }
+
+        /// <summary>Bộ đọc của máy dừng (đổi cấu hình / tắt thu thập). Giữ trạng thái kết nối để bộ đọc mới dùng tiếp;
+        /// máy bị xóa / tắt hẳn thì lần kết nối sau bị từ chối do không còn đăng ký (xem IsRegistered).</summary>
+        public static void Unregister(string ip, Station st)
+        {
+            lock (Lk) { st.Code = null; }
+            // 15 s sau vẫn không có bộ đọc mới (máy bị tắt thu thập / xóa): đóng kết nối để máy GIỮ shot, không ACK vào bộ nhớ không ai đọc
+            System.Threading.Tasks.Task.Delay(15000).ContinueWith(_ =>
+            {
+                Socket a, b;
+                lock (Lk) { if (st.Code != null) return; }
+                lock (st) { a = st.SyncSock; b = st.AsyncSock; st.SyncSock = st.AsyncSock = null; st.Shots.Clear(); }
+                if (a != null) try { a.Close(); } catch { }
+                if (b != null) try { b.Close(); } catch { }
+            });
+        }
+
+        static Station Find(string ip)
+        {
+            lock (Lk)
+            {
+                Station st;
+                return Stations.TryGetValue(ip, out st) && st.Code != null ? st : null;
+            }
+        }
+
+        static void AcceptLoop(TcpListener l, int port)
+        {
+            while (true)
+            {
+                Socket s;
+                try { s = l.AcceptSocket(); }
+                catch { Thread.Sleep(1000); continue; }
+                string ip = ((IPEndPoint)s.RemoteEndPoint).Address.ToString();
+                var st = Find(ip);
+                if (st == null)
+                {
+                    bool warn;
+                    lock (Lk) { DateTime t; warn = !WarnedUnknown.TryGetValue(ip, out t) || (DateTime.Now - t).TotalHours >= 1; if (warn) WarnedUnknown[ip] = DateTime.Now; }
+                    if (warn) Log.Warn("Sumitomo: máy " + ip + " kết nối cổng " + port + " nhưng chưa có trong danh mục Máy (giao thức SumitomoIII, đang bật) – từ chối, máy giữ dữ liệu.");
+                    try { s.Close(); } catch { }
+                    continue;
+                }
+                s.NoDelay = true;
+                new Thread(() => Session(s, ip, port, st)) { IsBackground = true, Name = "Sumi-" + port + "-" + ip }.Start();
+            }
+        }
+
+        static void Session(Socket s, string ip, int port, Station st)
+        {
+            string tag = (st.Code ?? ip) + " Sumitomo " + port;
+            try
+            {
+                if (port == _syncPort) Sync(s, st);
+                else if (port == _asyncPort) Async(s, st);
+                else Dtp(s, st, port);
+            }
+            catch (Exception ex)
+            {
+                lock (st) st.LastError = "cổng " + port + ": " + ex.Message;
+                Log.Info(tag + ": đóng kết nối – " + ex.Message);
+            }
+            finally
+            {
+                lock (st)
+                {
+                    if (st.SyncSock == s) st.SyncSock = null;
+                    if (st.AsyncSock == s) st.AsyncSock = null;
+                }
+                try { s.Close(); } catch { }
+            }
+        }
+
+        static void Replace(Station st, ref Socket slot, Socket s)
+        {
+            Socket old;
+            lock (st) { old = slot; slot = s; st.LastRx = DateTime.Now; st.LastError = null; }
+            if (old != null && old != s) try { old.Close(); } catch { }
+        }
+
+        // ---- 8501: hỏi vòng shot
+        static void Sync(Socket s, Station st)
+        {
+            Replace(st, ref st.SyncSock, s);
+            Send(s, Ack(0, CH_SYNC, 0));                               // handshake: thiếu bước này máy không làm việc
+            Log.Info((st.Code ?? st.Ip) + ": Sumitomo đã kết nối cổng shot (" + st.Ip + ")");
+            byte seq = 0;
+            while (true)
+            {
+                lock (st) if (st.SyncSock != s) return;               // máy đã kết nối lại bằng socket mới
+                seq = (byte)(seq == 255 ? 1 : seq + 1);
+                Send(s, Build(seq, CH_SYNC, 0, 1, new byte[] { 1, 0 }, 0));   // 01 = CS_DATA_SHOT
+                var f = ReadFrame(s, 40000);
+                if (f == null) throw new Exception("máy đóng kết nối");
+                var shots = new List<Shot>();
+                if (f.Len > 0)
+                    foreach (var rec in ParseRecords(f.Data))
+                        if (rec.Type == 1) shots.Add(new Shot { Values = rec.Text.Split(','), At = DateTime.Now });
+                lock (st)
+                {
+                    st.LastRx = DateTime.Now;
+                    foreach (var sh in shots) { st.Shots.Enqueue(sh); while (st.Shots.Count > MaxQueue) st.Shots.Dequeue(); }
+                }
+                Send(s, Ack(f.Seq, CH_SYNC, 0));                       // đã nhận vào bộ nhớ → máy xóa khỏi hàng đợi
+                Thread.Sleep(_pollMs);
+            }
+        }
+
+        // ---- 8502: sự kiện máy tự gửi
+        static void Async(Socket s, Station st)
+        {
+            Replace(st, ref st.AsyncSock, s);
+            Send(s, Ack(0, CH_ASYNC, 0));
+            while (true)
+            {
+                Frame f;
+                try { f = ReadFrame(s, 30000); }
+                catch (SocketException ex) when (ex.SocketErrorCode == SocketError.TimedOut) { continue; }   // heartbeat 3 s – Alive() tự báo mất
+                if (f == null) throw new Exception("máy đóng kết nối");
+                lock (st) { if (st.AsyncSock != s) return; st.LastRx = DateTime.Now; }
+                foreach (var rec in ParseRecords(f.Data))
+                {
+                    if (rec.Type == 0xFF && rec.B == 0xFF) continue;    // heartbeat
+                    if (rec.Type == 5)
+                    {
+                        var items = rec.Text.Split(',').Select(x => x.Trim().ToUpperInvariant()).ToArray();
+                        bool changed;
+                        lock (st) { changed = st.Items == null || !st.Items.SequenceEqual(items); st.Items = items; }
+                        if (changed) Log.Info((st.Code ?? st.Ip) + ": Sumitomo danh sách mã cột (" + items.Length + "): " + string.Join(",", items.Take(40)) + (items.Length > 40 ? ",…" : ""));
+                        continue;
+                    }
+                    string old; bool ch;
+                    lock (st) { ch = !st.Events.TryGetValue(rec.Type, out old) || old != rec.Text; st.Events[rec.Type] = rec.Text; }
+                    if (ch && rec.Type != 10)
+                        Log.Info((st.Code ?? st.Ip) + ": Sumitomo " + EventName(rec.Type) + " = \"" + (rec.Text.Length > 200 ? rec.Text.Substring(0, 200) + "…" : rec.Text) + "\"");
+                }
+                Send(s, Ack(f.Seq, CH_ASYNC, 0));
+            }
+        }
+
+        static string EventName(int type)
+        {
+            switch (type)
+            {
+                case 9: return "trạng thái vận hành (loại 9)";
+                case 11: return "điều kiện ép (loại 11)";
+                case 6: return "trạng thái unit (loại 6)";
+                default: return "loại " + type;
+            }
+        }
+
+        // ---- 8504/8505: điều kiện ép – chỉ đọc
+        static void Dtp(Socket s, Station st, int port)
+        {
+            Send(s, Ack(0, CH_DTP, 0));
+            while (true)
+            {
+                var f = ReadFrame(s, 0, true);
+                if (f == null) throw new Exception("máy đóng kết nối");
+                if (port != _dtpOutPort) continue;                     // 8505: collector không hỏi gì
+                byte[] sub = new byte[0x16];
+                if (f.Data.Length >= 0x16) Buffer.BlockCopy(f.Data, 0, sub, 0, 0x16);
+                sub[2] = 2;
+                ushort result = (ushort)(f.Code == 0x13 ? 0xFFFC : 0);   // máy xin tải điều kiện ép XUỐNG → từ chối
+                sub[8] = (byte)(result & 0xFF); sub[9] = (byte)(result >> 8);
+                for (int i = 0x0A; i < 0x16; i++) sub[i] = 0;
+                Send(s, Build(f.Seq, f.Code, 0, 1, sub, 0));
+                if (f.Data.Length > 0x16)
+                {
+                    string txt = Encoding.Unicode.GetString(f.Data, 0x16, f.Data.Length - 0x16).TrimEnd('\0');
+                    Log.Info((st.Code ?? st.Ip) + ": Sumitomo điều kiện ép 0x" + f.Code.ToString("X2") + " loại 0x" + f.Data[0].ToString("X2") + ": \"" + (txt.Length > 200 ? txt.Substring(0, 200) + "…" : txt) + "\"");
+                }
+            }
+        }
+
+        // ================================================================ khung truyền (little-endian)
+        // Header 16 byte: [0] seq | [1] mã kênh | [2] station | [C] u16 số record / code (≠ 0 khi PC gửi) | [E] u16 độ dài data
+        public class Frame { public byte Seq, Code; public ushort Num, Len; public byte[] Data; }
+        public class Record { public byte Type, B; public string Text = ""; }
+
+        public static byte[] Build(byte seq, byte code, byte b2, ushort num, byte[] data, int extraZero)
+        {
+            int dl = data == null ? 0 : data.Length;
+            var f = new byte[16 + dl + extraZero];
+            f[0] = seq; f[1] = code; f[2] = b2;
+            f[12] = (byte)(num & 0xFF); f[13] = (byte)(num >> 8);
+            f[14] = (byte)(dl & 0xFF); f[15] = (byte)(dl >> 8);
+            if (dl > 0) Buffer.BlockCopy(data, 0, f, 16, dl);
+            return f;
+        }
+
+        public static byte[] Ack(byte seq, byte code, ushort result) { return Build(seq, code, 0, 1, new[] { (byte)(result & 0xFF), (byte)(result >> 8) }, 0); }
+
+        static void Send(Socket s, byte[] f)
+        {
+            int sent = 0;
+            while (sent < f.Length) sent += s.Send(f, sent, f.Length - sent, SocketFlags.None);
+        }
+
+        static bool ReadExact(Socket s, byte[] buf, int n)
+        {
+            int got = 0;
+            while (got < n) { int r = s.Receive(buf, got, n - got, SocketFlags.None); if (r <= 0) return false; got += r; }
+            return true;
+        }
+
+        /// <summary>null = máy đóng kết nối. drainExtra: kênh Dtp gửi thừa ~30 byte sau data → đọc bỏ.</summary>
+        public static Frame ReadFrame(Socket s, int timeoutMs, bool drainExtra = false)
+        {
+            s.ReceiveTimeout = timeoutMs;
+            var h = new byte[16];
+            if (!ReadExact(s, h, 16)) return null;
+            var f = new Frame { Seq = h[0], Code = h[1], Num = BitConverter.ToUInt16(h, 12), Len = BitConverter.ToUInt16(h, 14) };
+            f.Data = new byte[f.Len];
+            if (f.Len > 0 && !ReadExact(s, f.Data, f.Len)) return null;
+            if (drainExtra)
+            {
+                Thread.Sleep(30);
+                var tmp = new byte[4096];
+                while (s.Available > 0) { int r = s.Receive(tmp, 0, Math.Min(tmp.Length, s.Available), SocketFlags.None); if (r <= 0) break; }
+            }
+            return f;
+        }
+
+        /// <summary>Record: 0x00 loại | 0x01 B | 0x02 6×i32 | 0x1A ngày giờ máy | 0x21 A | 0x24 chuỗi UTF-16LE kết thúc 00 00.</summary>
+        public static List<Record> ParseRecords(byte[] d)
+        {
+            var list = new List<Record>();
+            int p = 0;
+            while (p + 0x24 <= d.Length)
+            {
+                var r = new Record { Type = d[p], B = d[p + 1] };
+                int q = p + 0x24;
+                while (q + 1 < d.Length && !(d[q] == 0 && d[q + 1] == 0)) q += 2;
+                r.Text = Encoding.Unicode.GetString(d, p + 0x24, Math.Max(0, Math.Min(q, d.Length) - (p + 0x24)));
+                list.Add(r);
+                p = q + 2;
+            }
+            return list;
+        }
+    }
+}

@@ -1,0 +1,50 @@
+{
+  "Protocol": "SumitomoIII",
+  "_GhiChu": "Ban do du lieu may ep Sumitomo SHI iii-System (pIjCom v3.40). PC lam SERVER: may tu ket noi toi ServerIP. Phan tich tu log 21/11/2026 may 192.168.6.44 (5 shot). Driver SumitomoIII trong InjectionCollector CHUA viet - file nay la dac ta anh xa.",
+  "ServerPorts": { "Sync": 8501, "Async": 8502, "DtpOut": 8504, "DtpIn": 8505 },
+  "PollIntervalMs": 2000,
+  "MachineIp": "192.168.6.44",
+  "ShotCounterTag": "ShotCount",
+  "CycleTimeTag": "CycleTime_s",
+  "MapBy": "Code",
+  "_MapBy": "Gia tri SHOT la chuoi CSV 100 cot, thu tu cot = danh sach ma trong record loai 5 (ItemList). Anh xa theo Code, KHONG theo vi tri (nguoi van hanh doi muc giam sat tren may thi thu tu doi). Ma NON = cot trong.",
+  "Tags": [
+    { "Name": "ShotCount",     "Code": "C300", "DataType": "Long",   "Unit": "shot", "Kind": "Process", "Desc": "Bo dem shot tong cua may",                   "Confidence": "XAC NHAN - tang dung 1 moi shot (2139422 -> 2139426)" },
+    { "Name": "CycleTime_s",   "Code": "T300", "DataType": "Double", "Unit": "s",    "Kind": "Process", "Desc": "Thoi gian chu ky",                           "Confidence": "XAC NHAN - 53.2 s khop khoang cach giua 2 shot (~53 s)" },
+    { "Name": "InjTime_s",     "Code": "T301", "DataType": "Double", "Unit": "s",    "Kind": "Process", "Desc": "Thoi gian phun (dien day)",                  "Confidence": "SUY LUAN - 3.659 s, 3 so le, on dinh" },
+    { "Name": "ChargeTime_s",  "Code": "T302", "DataType": "Double", "Unit": "s",    "Kind": "Process", "Desc": "Thoi gian dinh luong (lay nhua)",            "Confidence": "SUY LUAN - 27.04-27.55 s, dao dong dang thoi gian dinh luong" },
+    { "Name": "T307_s",        "Code": "T307", "DataType": "Double", "Unit": "s",    "Kind": "Process", "Desc": "Thoi gian (chua xac dinh), luon 0.00",       "Confidence": "CHUA BIET - doi chieu man hinh may" },
+    { "Name": "VpTime_s",      "Code": "T306", "DataType": "Double", "Unit": "s",    "Kind": "Process", "Desc": "Thoi gian toi diem chuyen V-P / ap dinh",     "Confidence": "SUY LUAN - 3.66 s ~ bang thoi gian phun" },
+    { "Name": "Cushion_mm",    "Code": "S303", "DataType": "Double", "Unit": "mm",   "Kind": "Process", "Desc": "Dem nho nhat (min cushion)",                 "Confidence": "SUY LUAN - 3.22-3.35, dao dong moi shot" },
+    { "Name": "CushionEnd_mm", "Code": "S304", "DataType": "Double", "Unit": "mm",   "Kind": "Process", "Desc": "Dem cuoi giu ap (hoac vi tri V-P thuc)",     "Confidence": "SUY LUAN - luon bang S303 o 5 shot" },
+    { "Name": "ChargeEnd_mm",  "Code": "S302", "DataType": "Double", "Unit": "mm",   "Kind": "Process", "Desc": "Vi tri ket thuc dinh luong",                 "Confidence": "SUY LUAN - co dinh 22.00 (dat dung diem cai)" },
+    { "Name": "S301_mm",       "Code": "S301", "DataType": "Double", "Unit": "mm",   "Kind": "Process", "Desc": "Vi tri/hanh trinh (co the hanh trinh mo khuon)", "Confidence": "CHUA CHAC - co dinh 160.00" },
+    { "Name": "InjPressPeak",  "Code": "P300", "DataType": "Double", "Unit": "MPa?", "Kind": "Process", "Desc": "Ap suat phun dinh",                          "Confidence": "SUY LUAN - 235.5-236.4, kiem tra don vi tren may" },
+    { "Name": "TempH306",      "Code": "H306", "DataType": "Double", "Unit": "C",    "Kind": "Process", "Desc": "Nhiet do vung H306 (dang tat, 0.0)",         "Confidence": "SUY LUAN" },
+    { "Name": "TempH305",      "Code": "H305", "DataType": "Double", "Unit": "C",    "Kind": "Process", "Desc": "Nhiet do thuc vung truoc, gan dau phun (~290)",      "Confidence": "SUY LUAN - xem thu tu vung tren man hinh nhiet do" },
+    { "Name": "TempH304",      "Code": "H304", "DataType": "Double", "Unit": "C",    "Kind": "Process", "Desc": "Nhiet do thuc vung (~290)",                  "Confidence": "SUY LUAN" },
+    { "Name": "TempH302",      "Code": "H302", "DataType": "Double", "Unit": "C",    "Kind": "Process", "Desc": "Nhiet do thuc vung (~275)",                  "Confidence": "SUY LUAN" },
+    { "Name": "TempH301",      "Code": "H301", "DataType": "Double", "Unit": "C",    "Kind": "Process", "Desc": "Nhiet do thuc vung sau, gan pheu (~270)",    "Confidence": "SUY LUAN" },
+    { "Name": "TempH307",      "Code": "H307", "DataType": "Double", "Unit": "C",    "Kind": "Process", "Desc": "Nhiet do cong nap lieu hoac nhiet dau (~53.6)", "Confidence": "CHUA CHAC" },
+    { "Name": "III3",          "Code": "III3", "DataType": "Long",   "Unit": "",     "Kind": "Process", "Desc": "Co trang thai iii #3 (=0)",                  "Confidence": "CHUA BIET - co the ket qua danh gia tot/xau" },
+    { "Name": "III2",          "Code": "III2", "DataType": "Long",   "Unit": "",     "Kind": "Process", "Desc": "Co trang thai iii #2 (=1)",                  "Confidence": "CHUA BIET" },
+    { "Name": "III1",          "Code": "III1", "DataType": "Long",   "Unit": "",     "Kind": "Process", "Desc": "Co trang thai iii #1 (=1)",                  "Confidence": "CHUA BIET" }
+  ],
+  "Records": [
+    { "Type": 1,  "Port": 8501, "Name": "SHOT",         "Desc": "1 record moi shot, CSV 100 gia tri theo ItemList", "Example": "2139422,  53.2, 3.659, 27.51, ..., 0, 1, 1" },
+    { "Type": 5,  "Port": 8502, "Name": "ItemList",     "Desc": "Danh sach ma cot cua record SHOT (gui khi ket noi)", "Example": "C300,T300,T301,...,NON,III3,III2,III1" },
+    { "Type": 6,  "Port": 8502, "Name": "UnitStatus",   "Desc": "Trang thai unit: X975..X979 (bit 0/1)", "Example": "UNIT,1,X975,1,X976,1,X977,0,X978,0,X979,0", "Confidence": "CHUA BIET nghia tung X" },
+    { "Type": 9,  "Port": 8502, "Name": "OperateState", "Desc": "Trang thai van hanh: so, ma, ten", "Example": "1,A73,OPERATE", "Confidence": "SUY LUAN - dung lam trang thai Chay/Dung" },
+    { "Type": 3,  "Port": 8502, "Name": "Mode",         "Desc": "Ma che do (=1)", "Example": "1", "Confidence": "CHUA BIET - co the che do tu dong" },
+    { "Type": 11, "Port": 8502, "Name": "MoldCondName", "Desc": "Ten dieu kien ep / khuon dang chay", "Example": "CLOCK3 9/3", "Confidence": "SUY LUAN" },
+    { "Type": 4,  "Port": 8502, "Name": "Code115",      "Desc": "Chuoi 10 ky tu (=115) - so may hoac ma san pham", "Example": "115", "Confidence": "CHUA BIET" },
+    { "Type": 2,  "Port": 8502, "Name": "LotInfo",      "Desc": "3 truong ma (gia tri mac dinh co san trong pIjCom)", "Example": "0001,01001,A0001", "Confidence": "CHUA BIET - co the ma lo/nguoi van hanh chua cai" },
+    { "Type": 10, "Port": 8502, "Name": "Reset",        "Desc": "Thong bao reset khi ket noi, khong co du lieu" },
+    { "Type": 255,"Port": 8502, "Name": "Heartbeat",    "Desc": "Moi 3 s khi khong co su kien (B=255)" }
+  ],
+  "Notes": [
+    "Msi1 = so thu tu record cua may (tang dan, chung cho 8501/8502). Msi2..Msi6 la rac (khong dung).",
+    "Gio may nhanh hon gio PC ~4 phut (15:56:39 so voi 15:52:44) - dung gio PC khi ghi DB.",
+    "Khac FANUC: Sumitomo gui GIA TRI DO THUC TE moi shot (dem, ap dinh, thoi gian, nhiet do) - tat ca la Kind Process."
+  ]
+}
