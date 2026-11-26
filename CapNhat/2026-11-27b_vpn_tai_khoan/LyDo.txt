@@ -5,6 +5,6 @@ Lý do: anh Sơn 27/11: muốn vào MES bằng 4G, chọn cách VPN, có tuỳ c
   Trong mạng công ty (192.168.x, 10.x, 172.16-31.x) hoạt động như cũ.
 - Trang mới Hệ thống → VPN truy cập từ ngoài: chọn loại VPN (Tailscale), tài khoản, khoá xác thực (mã hoá trên server), nút Kết nối / Ngắt / Đăng xuất VPN và Thử kết nối (kiểm tra cài đặt, dịch vụ, đăng nhập, địa chỉ VPN, MES trả lời qua VPN, thiết bị khác).
 - Cài đặt hệ thống → Đăng nhập & bảo mật: bật / tắt giới hạn này; thêm dải mạng nội bộ nếu cần.
-- Database#_VpnTaiKhoan.sql: cột AppUser.VpnAccess (Quản trị hiện có được tick sẵn, tài khoản khác không).
+- Database\43_VpnTaiKhoan.sql: cột AppUser.VpnAccess (Quản trị hiện có được tick sẵn, tài khoản khác không).
 Phần VPN (cài Tailscale trên server + điện thoại): xem TaiLieu\HUONG_DAN_VPN_TAILSCALE.md – làm 1 lần, không phải cài đặt của gói.
 Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.
