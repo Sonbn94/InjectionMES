@@ -815,3 +815,16 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
   .bar.anabar > .btn { min-height: 40px; font-size: 15px; }
   .shleg .shtip { flex-basis: 100%; }
 }
+/* Check sheet: khung "Cần làm" (26/11/2026) */
+.cstodo { background: #fff7ed; border: 1px solid #fdba74; border-radius: 8px; padding: 8px 10px; margin: 0 0 10px; }
+.cstodoh { font-weight: 700; color: #9a3412; margin-bottom: 6px; }
+.cstodog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; align-items: center; padding: 6px 0; border-top: 1px solid #fed7aa; }
+.cstodog svg.ti { width: 22px; height: 22px; color: #ea580c; }
+.cstodog.act svg.ti { color: var(--alarm); }
+.cstodot { display: flex; flex-direction: column; min-width: 0; }
+.cstodot b { font-size: 13.5px; }
+.cstodot small { font-size: 12px; color: var(--dim); }
+.cstodoc { grid-column: 2; display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+.cstodoc a { padding: 4px 10px; border: 1px solid #fdba74; background: #fff; border-radius: 999px; color: #9a3412; font-weight: 600; font-size: 13px; text-decoration: none; }
+.cstodoc a:hover { background: #ffedd5; }
+@media (max-width: 760px) { .cstodoc a { padding: 6px 12px; } }

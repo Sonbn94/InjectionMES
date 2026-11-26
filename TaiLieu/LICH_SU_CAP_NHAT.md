@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-26 (g) – Số đỏ trên menu chỉ đúng mục (gói `2026-11-26g_so_do_dung_muc`)
+**Lý do**: anh Sơn 26/11: số đỏ ở menu nhưng bấm vào không biết ở mục nào.
+**Nội dung**: `app.js`: `BADGE` + `setBadge(id, n, chú thích)` / `badgeEl(id)` (id = trang, `hub:<nhóm>` = tổng trang con, `cs:fill` / `cs:act` = tab Check sheet); gắn ở menu nhóm, thẻ trang con (`route()`), thanh dưới, Menu điện thoại, tab Check sheet; bỏ `state.dtBadge/csBadge`. Check sheet: khung `.cstodo` "Cần làm" gom theo mẫu, nút từng máy mở `#checksheet?template=&target=&date=`. `CheckSheet.cs` `Summary`: thêm `lateList` (mẫu, đối tượng, targetId, ngày, cột, hạn) và `moldList`; `DetectLate` thêm biến `target_id`, `date`.
+**Cách cập nhật**: `CAP_NHAT.bat`, tải lại app.
+**Đã kiểm tra**: bản thử 8091 / MES_THU (bật tạm 2 mẫu rồi tắt lại): 21 = 12 + 9, bấm nút mở đúng mẫu + máy; "Lý do dừng 13" trên thẻ trang con; máy tính + 375 px.
+
 ## 2026-11-26 (f) – OEE theo ca, Shot theo giờ: gọn trên điện thoại (gói `2026-11-26f_oee_shot_gio_dien_thoai`)
 **Lý do**: anh Sơn 26/11: 2 trang phải kéo xuống nhiều trên điện thoại.
 **Nội dung**: `grid()` thêm `opts.mobile(r)` (≤ 760 px: 1 dòng tóm tắt `mline()`, chạm dòng `tr.open` mở đủ cột; máy tính ẩn ô `.mrow`), `oeeBadge()`; `listPage` thêm `o.barClass`. OEE theo ca: dòng tóm tắt + bộ lọc `.anabar`. Shot theo giờ: bảng ma trận lớp `.keept` (điện thoại vẫn là bảng, cuộn ngang, cột Máy dính), chú giải `.shleg`, chi tiết từng giờ dòng tóm tắt. OEE theo ca từ ~39 500 px còn ~6 500 px (108 ca).

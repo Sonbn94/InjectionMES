@@ -1,0 +1,12 @@
+2026-11-26 (g) – Số đỏ trên menu chỉ đúng mục cần xử lý
+Lý do: anh Sơn 26/11: menu có số đỏ (vd. "Nhập liệu sản xuất 20", "Check sheet 12") nhưng bấm vào không biết ở mục nào.
+- Một bộ đếm chung (setBadge / badgeEl trong app.js): số đỏ hiện ở MỌI chỗ trỏ tới mục đó –
+  menu nhóm bên trái (= tổng các trang con, rê chuột xem từng trang), thẻ trang con phía trên trang (vd. "Lý do dừng 20"),
+  thanh dưới và Menu điện thoại, tab trong trang Check sheet ("Điền phiếu" = quá hạn + chưa kiểm sau thay khuôn, "Việc cần xử lý").
+- Check sheet: khung "Cần làm" đầu trang liệt kê cụ thể, gom theo mẫu: mẫu quá hạn chưa điền (ngày) + nút từng máy / đối tượng,
+  mẫu "kiểm sau thay khuôn" còn thiếu + nút từng máy, số việc cần xử lý → bấm nút là mở đúng mẫu + máy + ngày.
+- MesWeb.exe: /api/checksheet/summary trả thêm lateList, moldList (chi tiết); trang Check sheet nhận tham số &date=.
+- Web\MesWeb.exe · Web\wwwroot\app.js, app.css
+Đã thử: bản thử cổng 8091 (MES_THU, bật tạm 2 mẫu): 21 = 12 quá hạn + 9 sau thay khuôn, bấm A-05 mở đúng "Kiểm tra sau thay khuôn" · A-05;
+  "Lý do dừng 13" trên thẻ trang con, máy tính + điện thoại.
+Cách cài: CAP_NHAT.bat (Run as administrator), tải lại app.

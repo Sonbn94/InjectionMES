@@ -721,13 +721,23 @@ namespace MesWeb
         static object Summary(Ctx c)
         {
             if (!Installed()) return Json.Obj("late", 0, "ng", 0);
-            int late = 0, ng = 0;
-            try { late = DetectLate(new NotifyApi.Rule { Thr = 0 }).Count; } catch (Exception ex) { Program.Log("Check sheet: tóm tắt quá hạn: " + ex.Message); }
+            int late = 0, ng = 0; var lateList = new List<object>(); var moldList = new List<object>();
+            try
+            {
+                foreach (var i in DetectLate(new NotifyApi.Rule { Thr = 0 }))
+                {
+                    late++;
+                    lateList.Add(Json.Obj("templateId", i.Id, "template", i.Vars["mau"], "target", i.Vars["doi_tuong"], "targetId", i.Vars["target_id"], "date", i.Vars["date"],
+                                          "cols", i.Vars["cot"], "count", i.Vars["so_cot"], "due", i.Vars["han"]));
+                }
+            }
+            catch (Exception ex) { Program.Log("Check sheet: tóm tắt quá hạn: " + ex.Message); }
             try { ng = DetectNg(new NotifyApi.Rule { Thr = 24 }).Count; } catch (Exception ex) { Program.Log("Check sheet: tóm tắt NG: " + ex.Message); }
             int actions = 0, mold = 0;
             try { if (ActionsInstalled()) actions = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsAction WHERE Status IN ('New','Doing')")); } catch { }
-            try { mold = PendingAfterMold().Count; } catch { }
-            return Json.Obj("late", late, "ng", ng, "actions", actions, "mold", mold);
+            try { foreach (var p in PendingAfterMold()) { mold++; moldList.Add(Json.Obj("templateId", p["templateId"], "template", p["template"], "machineId", p["machineId"], "machine", p["machine"], "mold", p["mold"], "since", p["since"])); } } catch { }
+            // lateList / moldList: chi tiết để trang Check sheet chỉ rõ mẫu / máy nào đang quá hạn (26/11/2026)
+            return Json.Obj("late", late, "ng", ng, "actions", actions, "mold", mold, "lateList", lateList, "moldList", moldList);
         }
 
         // ================================================================== việc cần xử lý từ NG, cờ máy, thư viện ảnh (24/11/2026 – specs\004-checksheet-actions)
@@ -1149,6 +1159,8 @@ namespace MesWeb
                             inc.Vars["so_cot"] = late.Count.ToString();
                             inc.Vars["cot"] = string.Join(", ", late.Take(4).Select(x => x.Label)) + (late.Count > 4 ? "…" : "");
                             inc.Vars["han"] = DueAt(date, late[0]).ToString("HH:mm");
+                            inc.Vars["target_id"] = tg.Id.HasValue ? tg.Id.Value.ToString() : tg.Label;     // mở đúng phiếu từ danh sách "Cần làm" (26/11/2026)
+                            inc.Vars["date"] = date.ToString("yyyy-MM-dd");
                             list.Add(inc);
                         }
                     }

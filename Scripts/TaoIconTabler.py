@@ -13,7 +13,7 @@ layout-dashboard search arrows-diff adjustments-horizontal alert-triangle chart-
 numbers clipboard-check file-export circle-x list-details access-point users lock history speakerphone puzzle device-mobile-down
 book gauge pencil chart-bar settings help-circle menu-2 bell key logout camera bulb x arrow-up arrow-down arrow-left check
 hourglass tool star qrcode file-spreadsheet printer shield-check user-off calendar-off dots calendar-event tools alert-octagon
-package circle-dot device-floppy refresh plus trash edit crop note hand-click icons plug-off alert-circle
+package circle-dot device-floppy refresh plus trash edit crop note hand-click icons plug-off alert-circle alarm
 '''.split()
 # nhóm icon đưa vào bảng chọn
 CATS = {'System', 'Devices', 'Document', 'Charts', 'Health', 'Database', 'Electrical', 'Symbols', 'Buildings', 'Vehicles', 'Gestures', 'Mood',
