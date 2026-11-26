@@ -1,134 +1,40 @@
-﻿CẬP NHẬT – 2026-11-26 19:39:31
-Gói: 2026-11-26n_gon_danh_muc_may
+﻿CẬP NHẬT – 2026-11-26 22:11:17
+Gói: 2026-11-26o_kho_anh_chung
 Lý do / nội dung:
-   2026-11-26 (n) – Gọn danh mục Máy: bỏ mục trùng Mẫu cấu hình / không dùng
-   Lý do: anh Sơn 26/11: setup máy vẫn còn chọn Giao thức giống trong mẫu – bỏ đi, bỏ luôn các mục trùng / không dùng.
-   - Database\39_GonCauHinhMay.sql: bỏ cột Machine.Protocol (giao thức lấy theo mẫu), Machine.PollIntervalMs (mọi máy 1000 ms –
-     nay là khóa PollIntervalMs trong mẫu, không ghi = 1000), Machine.ConfigJson (Cấu hình riêng, không máy nào dùng – máy nào còn
-     thì tự tạo mẫu RIENG-<mã máy>), MachineTemplate.Active (không dùng). Máy 'None' (A-15..A-18 NIIGATA, B-12..B-14) bỏ mẫu
-     ROBOSHOT bị gán nhầm. Giá trị cũ chép vào dbo.MachineConfigBackup. fn_MachineConfig = mẫu + đường kính trục vít.
-   - Collector: đọc máy bật thu thập CÓ mẫu; giao thức = của mẫu; chu kỳ đọc = PollIntervalMs trong cấu hình.
-   - Web: form Máy còn Mã, Tên, Hãng, Model, Khu vực, IP, Bật thu thập, Thứ tự, Mẫu cấu hình, Đường kính trục vít;
-     bật thu thập phải có mẫu; mẫu Focas/Sumitomo/ModbusIO phải có IP. Form Mẫu bỏ "Đang dùng".
-   Đã thử trên MES_THU: SQL 39 chạy 2 lần OK, nhánh cấu hình riêng + chu kỳ khác 1000; Collector thử nạp 17/17 máy có mẫu,
-     đường kính đúng (A-01/A-02 D32); web lưu / kiểm tra đúng.
-   LƯU Ý: SQL 39 bỏ cột – Collector / Web bản cũ không chạy được với DB sau khi cài. Quay lại: thêm lại cột theo
-     dbo.MachineConfigBackup (Note ghi Protocol / PollIntervalMs / TemplateCode cũ) rồi cài lại bản cũ từ Backup\.
-   Cách cài: CAP_NHAT.bat (Run as administrator).
-1. Chạy 39_GonCauHinhMay.sql ...
-   Changed database context to 'MES'.
-   Code                 TemplateCode                   Protocol             Enabled ScrewDiameter
-   -------------------- ------------------------------ -------------------- ------- -------------
-   A-01                 ROBOSHOT-S2000I                Focas                      1          32.0
-   A-02                 ROBOSHOT-S2000I                Focas                      1          32.0
-   A-03                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-04                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-05                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-06                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-07                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-08                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-09                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-10                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-11                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-12                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-13                 SUMITOMO-III                   SumitomoIII                1          28.0
-   A-14                 SUMITOMO-III                   SumitomoIII                1          28.0
-   A-15                 NULL                           NULL                       0          40.0
-   A-16                 NULL                           NULL                       0          40.0
-   A-17                 NULL                           NULL                       0          40.0
-   A-18                 NULL                           NULL                       0          40.0
-   A-21                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-22                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-23                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-24                 ROBOSHOT-S2000I                Focas                      1          36.0
-   A-25                 ROBOSHOT-S2000I                Focas                      1          36.0
-   B-01                 ROBOSHOT-S2000I                Focas                      1          28.0
-   B-02                 ROBOSHOT-S2000I                Focas                      1          28.0
-   B-03                 ROBOSHOT-S2000I                Focas                      1          26.0
-   B-04                 ROBOSHOT-S2000I                Focas                      1          26.0
-   B-05                 ROBOSHOT-S2000I                Focas                      1          26.0
-   B-06                 SUMITOMO-III                   SumitomoIII                1          40.0
-   B-07                 SUMITOMO-III                   SumitomoIII                1          40.0
-   B-08                 SUMITOMO-III                   SumitomoIII                1          40.0
-   B-09                 SUMITOMO-III                   SumitomoIII                1          40.0
-   B-10                 SUMITOMO-III                   SumitomoIII                1          40.0
-   B-11                 SUMITOMO-III                   SumitomoIII                1          40.0
-   B-12                 NULL                           NULL                       0          36.0
-   B-13                 NULL                           NULL                       0          36.0
-   B-14                 NULL                           NULL                       0          36.0
-   39_GonCauHinhMay: xong
+   2026-11-26 (o) – Kho ảnh dùng chung: một quy tắc thư mục / tên file cho mọi loại ảnh
+   Lý do: anh Sơn 26/11: thư mục ảnh bộ đếm shot và ảnh check sheet không đồng bộ tên / đường dẫn; sửa để sau này có mục ảnh mới
+     cũng không cần sửa code.
+   - Web\MesWeb.exe: mọi ảnh lưu ở D:\MES_Anh\<Mục>\<năm>\<tháng>\<tiền tố>_yyyyMMdd_HHmmss_xxxxxx.jpg
+       BoDemShot      ảnh bộ đếm shot khuôn (+ ảnh vùng số _so.jpg)
+       CheckSheet     ảnh hạng mục check sheet
+       XuLyBatThuong  ảnh sau khi xử lý việc bất thường
+       LoiDuc         ảnh lỗi đúc / phế
+     Gốc = AnhDir trong Web\MesWeb.exe.config; chưa ghi = MES_Anh cùng chỗ với PhotoDir cũ (D:\MES_AnhBoDem → D:\MES_Anh).
+     Lần khởi động đầu: tự chuyển ảnh cũ sang chỗ mới + sửa đường dẫn trong DB; thư mục cũ rỗng thì xóa
+     (còn file lạ không có trong DB thì giữ lại, ghi nhật ký Web\Logs).
+   Đã thử trên MES_THU với bản sao ảnh: chuyển 36 file / 37 đường dẫn đúng mục, xem ảnh cũ + ảnh mới qua web OK.
+   Không đổi CSDL (chỉ sửa đường dẫn trong các cột ảnh). Cách cài: CAP_NHAT.bat (Run as administrator).
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26n_gon_danh_muc_may_20261126_193931\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26o_kho_anh_chung_20261126_221117\Web
    + MesWeb.exe
-   + wwwroot\app.js
    Dịch vụ MesWeb: Running
-2. Cập nhật Collector (dịch vụ InjectionCollector)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26n_gon_danh_muc_may_20261126_193931\Collector
-   + InjectionCollector.exe
-   Dịch vụ InjectionCollector: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261126.log:
-     2026-11-26 18:46:18 Điều kiện đúc: tự lưu A-22 #148 CHANGE (1 thông số đổi)
-     2026-11-26 18:51:18 Điều kiện đúc: tự lưu A-25 #149 CHANGE (2 thông số đổi)
-     2026-11-26 19:39:31 === MesWeb đã dừng ===
-     2026-11-26 19:39:39 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-11-26 19:39:39 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-26 22:11:17 === MesWeb đã dừng ===
+     2026-11-26 22:11:20 Ảnh: đã chuyển 43 file sang D:\MES_Anh (mục\năm\tháng), sửa 43 đường dẫn trong DB.
+     2026-11-26 22:11:20 Ảnh: thư mục cũ D:\MES_AnhBoDem còn file không có trong DB – giữ lại để kiểm tra tay.
+     2026-11-26 22:11:26 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-26 22:11:26 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
    Changed database context to 'MES'.
-   CotCuConLai
-   -----------
-   0
-   
-   (1 rows affected)
-   Protocol TemplateCode SoMay BatThuThap
-   -------- ------------ ----- ----------
-   NULL NULL 7 0
-   Focas ROBOSHOT-S2000I 22 22
-   SumitomoIII SUMITOMO-III 8 8
+   Cot Muc SoAnh
+   --- --- -----
+   MoldCounter.PhotoFile BoDemShot 24
+   MoldCounter.CropFile BoDemShot 18
+   CsPhoto.FileName CheckSheet 1
    
    (3 rows affected)
-   Code Note SavedAt
-   ---- ---- -------
-   B-14 SQL 39: Protocol=None, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   B-13 SQL 39: Protocol=None, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   B-12 SQL 39: Protocol=None, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   B-11 SQL 39: Protocol=SumitomoIII, PollIntervalMs=1000, TemplateCode=SUMITOMO-III 2026-11-26 19:39:32
-   B-10 SQL 39: Protocol=SumitomoIII, PollIntervalMs=1000, TemplateCode=SUMITOMO-III 2026-11-26 19:39:32
-   B-09 SQL 39: Protocol=SumitomoIII, PollIntervalMs=1000, TemplateCode=SUMITOMO-III 2026-11-26 19:39:32
-   B-08 SQL 39: Protocol=SumitomoIII, PollIntervalMs=1000, TemplateCode=SUMITOMO-III 2026-11-26 19:39:32
-   B-07 SQL 39: Protocol=SumitomoIII, PollIntervalMs=1000, TemplateCode=SUMITOMO-III 2026-11-26 19:39:32
-   B-06 SQL 39: Protocol=SumitomoIII, PollIntervalMs=1000, TemplateCode=SUMITOMO-III 2026-11-26 19:39:32
-   B-05 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   B-04 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   B-03 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   B-02 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   B-01 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-25 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-24 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-23 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-22 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-21 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-18 SQL 39: Protocol=None, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-17 SQL 39: Protocol=None, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-16 SQL 39: Protocol=None, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-15 SQL 39: Protocol=None, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-14 SQL 39: Protocol=SumitomoIII, PollIntervalMs=1000, TemplateCode=SUMITOMO-III 2026-11-26 19:39:32
-   A-13 SQL 39: Protocol=SumitomoIII, PollIntervalMs=1000, TemplateCode=SUMITOMO-III 2026-11-26 19:39:32
-   A-12 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-11 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-10 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-09 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-08 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-07 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-06 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-05 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-04 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-03 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-02 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   A-01 SQL 39: Protocol=Focas, PollIntervalMs=1000, TemplateCode=ROBOSHOT-S2000I 2026-11-26 19:39:32
-   
-   (37 rows affected)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26n_gon_danh_muc_may_20261126_193931\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26o_kho_anh_chung_20261126_221117\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

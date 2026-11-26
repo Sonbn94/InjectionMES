@@ -15,6 +15,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 - `PhotoStore.MigrateOld()` lúc MesWeb khởi động: chuyển ảnh cũ (`D:\MES_AnhBoDem\yyyy\MM`, `CS\…`, `Loi\…`) sang mục mới (giữ tên file), sửa đường dẫn trong `MoldCounter.PhotoFile/CropFile`, `CsPhoto.FileName` (SlotKey 'ACT' → XuLyBatThuong), `Reject.PhotoFile`; thư mục cũ rỗng thì xóa. Chạy lại không đổi gì.
 - Bỏ `MoldShotApi.PhotoDir`; MoldShot / CheckSheet / Analysis / ShotReport / CommMonitor dùng PhotoStore. Script `CaiServerMoi`, `ChuyenDuLieuSangODCung`, `XuatChuyenMay`, `CongCu\XuatDuLieuOCR` dùng `AnhDir` / `MES_Anh` (nhận cả thư mục cũ).
 **Đã kiểm tra**: MesWeb thử (MES_THU) + bản sao ảnh: chuyển 36 file / sửa 37 đường dẫn đúng mục, ảnh không còn vẫn sửa đường dẫn, file lạ giữ lại ở thư mục cũ; đọc ảnh cũ / ảnh vùng số qua API 200; lưu số đếm mới → `BoDemShot\2026\11\K29_K_…jpg` + `_so.jpg`.
+**Đã cài** 26/11 22:11 (THÀNH CÔNG): chuyển 43 ảnh sang `D:\MES_Anh` (BoDemShot 42, CheckSheet 1), sửa 43 đường dẫn; `D:\MES_AnhBoDem` còn 2 file thử không có trong DB (giữ lại).
 **Quay lại**: cài lại `Web\MesWeb.exe` cũ từ `Backup\` VÀ chuyển ảnh về cách cũ (đường dẫn trong DB đã đổi) – nên sửa tiếp thay vì quay lại.
 
 ## 2026-11-26 (n) – Gọn danh mục Máy: bỏ mục trùng Mẫu cấu hình / không dùng (gói `2026-11-26n_gon_danh_muc_may`)
@@ -1224,3 +1225,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-26m_giao_thuc_sumitomo** lúc 2026-11-26 15:16:02 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26m_giao_thuc_sumitomo_20261126_151542`
 
 > **Đã cài gói 2026-11-26n_gon_danh_muc_may** lúc 2026-11-26 19:39:51 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26n_gon_danh_muc_may_20261126_193931`
+
+> **Đã cài gói 2026-11-26o_kho_anh_chung** lúc 2026-11-26 22:11:31 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26o_kho_anh_chung_20261126_221117`
