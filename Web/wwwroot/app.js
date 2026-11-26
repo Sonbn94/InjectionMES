@@ -197,7 +197,8 @@ var TI = {"layout-dashboard":"<path d=\"M5 4h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4
   "hand-click":"<path d=\"M8 13v-8.5a1.5 1.5 0 0 1 3 0v7.5\"/><path d=\"M11 11.5v-2a1.5 1.5 0 0 1 3 0v2.5\"/><path d=\"M14 10.5a1.5 1.5 0 0 1 3 0v1.5\"/><path d=\"M17 11.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7l-.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47\"/><path d=\"M5 3l-1 -1\"/><path d=\"M4 7h-1\"/><path d=\"M14 3l1 -1\"/><path d=\"M15 6h1\"/>",
   "icons":"<path d=\"M6.5 6.5m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0\"/><path d=\"M2.5 21h8l-4 -7z\"/><path d=\"M14 3l7 7\"/><path d=\"M14 10l7 -7\"/><path d=\"M14 14h7v7h-7z\"/>",
   "plug-off":"<path d=\"M16.123 16.092l-.177 .177a5.81 5.81 0 1 1 -8.215 -8.215l.159 -.159\"/><path d=\"M4 20l3.5 -3.5\"/><path d=\"M15 4l-3.5 3.5\"/><path d=\"M20 9l-3.5 3.5\"/><path d=\"M3 3l18 18\"/>",
-  "alert-circle":"<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0\"/><path d=\"M12 8v4\"/><path d=\"M12 16h.01\"/>"};
+  "alert-circle":"<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0\"/><path d=\"M12 8v4\"/><path d=\"M12 16h.01\"/>",
+  "alarm":"<path d=\"M12 13m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0\"/><path d=\"M12 10l0 3l2 0\"/><path d=\"M7 4l-2.75 2\"/><path d=\"M17 4l2.75 2\"/>"};
 // </TABLER-ICONS>
 /** Icon Tabler theo tên (vd. 'camera') → <svg class="ti">. Tên chưa có trong TI (icon chọn ở Danh mục) → khung trống,
     tải tabler-icons.json (~1100 icon) một lần rồi tự vẽ. Tên rỗng → null. */
@@ -771,6 +772,20 @@ var HUBS = [
   { id: 'h_sys', title: 'Hệ thống', icon: 'settings', pages: ['users', 'access', 'notify', 'checksheetcfg', 'comm', 'audit'] },
   { id: 'h_help', title: 'Trợ giúp', icon: 'help-circle', pages: ['guide', 'install'] }
 ];
+/* ---- Số đỏ (26/11/2026): 1 nơi giữ số đếm, mọi chỗ trỏ tới mục đó cùng hiện – menu nhóm (tổng các trang con), thẻ trang con, thanh dưới,
+   Menu điện thoại, tab trong trang (vd. 'cs:act'). Thêm số mới: setBadge(id, n, chú thích) + badgeEl(id) ở chỗ muốn hiện. */
+var BADGE = {};
+function badgeVal(id) {
+  if (id.indexOf('hub:') === 0) {
+    var hub = HUBS.filter(function (x) { return x.id === id.slice(4); })[0], n = 0, t = [];
+    (hub ? hub.pages : []).forEach(function (pid) { var x = BADGE[pid]; if (x && x.n) { n += x.n; t.push((pageById(pid) || {}).title + ': ' + x.n); } });
+    return { n: n, title: t.join(' · ') };
+  }
+  return BADGE[id] || { n: 0 };
+}
+function paintBadge(b) { var x = badgeVal(b.getAttribute('data-b')); b.textContent = x.n > 99 ? '99+' : x.n || ''; b.style.display = x.n ? '' : 'none'; b.title = x.n ? x.title || '' : ''; }
+function badgeEl(id) { var b = h('span', { class: 'navcount', 'data-b': id }); paintBadge(b); return b; }
+function setBadge(id, n, title) { BADGE[id] = { n: n || 0, title: title || '' }; document.querySelectorAll('.navcount[data-b]').forEach(paintBadge); }
 function pageById(id) { return PAGES.filter(function (p) { return p.id === id; })[0]; }
 function hubOf(id) { return HUBS.filter(function (x) { return x.pages.indexOf(id) >= 0; })[0] || null; }
 /** Trang trong mục mà người dùng được xem (bỏ trang ẩn). */
@@ -853,15 +868,17 @@ function shellBuild() {
   state.closeSheet = function () { toggleSheet(false); };
   if (!state.sheetKey) state.sheetKey = document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.closeSheet) state.closeSheet(); }) || 1;
   clear(app).appendChild(shellEl);
-  clearInterval(state.dtTimer); state.dtBadge = [];                 // số lần dừng chưa có lý do cạnh "Lý do dừng" (19/11/2026)
+  // số đỏ: menu nhóm = tổng các trang con; thanh dưới / Menu điện thoại = từng trang (thẻ trang con gắn ở route())
+  Object.keys(links).forEach(function (k) { links[k].insertBefore(badgeEl('hub:' + k), links[k].querySelector('.hubn')); });
+  Object.keys(tabLinks).forEach(function (k) { tabLinks[k].appendChild(badgeEl(k)); });
+  Object.keys(sheetLinks).forEach(function (k) { sheetLinks[k].appendChild(badgeEl(k)); });
+  clearInterval(state.dtTimer); state.dtOn = false;                 // số lần dừng chưa có lý do (19/11/2026)
   if (canView(pageById('downtime')) && canEdit('downtime')) {
-    [links.h_entry, tabLinks.downtime, sheetLinks.downtime].forEach(function (a) { if (!a) return; var b = h('span', { class: 'navcount', style: 'display:none' }); a.appendChild(b); state.dtBadge.push(b); });
-    refreshDtBadge(); state.dtTimer = setInterval(function () { if (!state.user) { clearInterval(state.dtTimer); return; } refreshDtBadge(); }, 120000);
+    state.dtOn = true; refreshDtBadge(); state.dtTimer = setInterval(function () { if (!state.user) { clearInterval(state.dtTimer); return; } refreshDtBadge(); }, 120000);
   }
-  clearInterval(state.csTimer); state.csBadge = [];                 // việc check sheet cần chú ý cạnh "Check sheet" (24/11/2026)
+  clearInterval(state.csTimer); state.csOn = false;                 // việc check sheet cần chú ý (24/11/2026)
   if (links.checksheet) {
-    [links.checksheet, tabLinks.checksheet, sheetLinks.checksheet].forEach(function (a) { if (!a) return; var b = h('span', { class: 'navcount', style: 'display:none' }); a.appendChild(b); state.csBadge.push(b); });
-    refreshCsBadge(); state.csTimer = setInterval(function () { if (!state.user) { clearInterval(state.csTimer); return; } refreshCsBadge(); }, 120000);
+    state.csOn = true; refreshCsBadge(); state.csTimer = setInterval(function () { if (!state.user) { clearInterval(state.csTimer); return; } refreshCsBadge(); }, 120000);
   }
   clearInterval(state.bellTimer); state.bell = bell;                // chuông 🔔 thông báo (19/11/2026): 60 giây/lần
   refreshBell().then(syncPushSub);
@@ -876,7 +893,7 @@ function shellBuild() {
     Object.keys(links).forEach(function (k) { links[k].classList.toggle('on', !!hub && k === hub.id); });
     if (hub) { hubLast[hub.id] = p.id; if (links[hub.id]) links[hub.id].setAttribute('href', '#' + p.id); }
     clear(hubbar); hubbar.style.display = ps.length > 1 ? '' : 'none';
-    if (ps.length > 1) ps.forEach(function (x) { hubbar.appendChild(h('a', { href: '#' + x.id, class: x.id === p.id ? 'on' : '' }, [tiIcon(x.icon), h('span', { text: x.short && x.title.length > 22 ? x.short : x.title })])); });
+    if (ps.length > 1) ps.forEach(function (x) { hubbar.appendChild(h('a', { href: '#' + x.id, class: x.id === p.id ? 'on' : '' }, [tiIcon(x.icon), h('span', { text: x.short && x.title.length > 22 ? x.short : x.title }), badgeEl(x.id)])); });
     Object.keys(tabLinks).forEach(function (k) { tabLinks[k].classList.toggle('on', k === p.id); });
     Object.keys(sheetLinks).forEach(function (k) { sheetLinks[k].classList.toggle('on', k === p.id); });
     shellEl.classList.remove('open'); toggleSheet(false);
@@ -1993,10 +2010,9 @@ function dtQuick(rows, grouped, after) {
 }
 /** Số lần dừng chưa có lý do (24 giờ qua) cạnh mục "Lý do dừng" trên menu và thanh dưới điện thoại; tự cập nhật 2 phút/lần. */
 function refreshDtBadge() {
-  var els = state.dtBadge; if (!els || !els.length) return;
+  if (!state.dtOn) return;
   api('GET', '/api/downtime/pending').then(function (s) {
-    els.forEach(function (b) { b.textContent = s.pending > 99 ? '99+' : s.pending || ''; b.style.display = s.pending ? '' : 'none';
-      b.title = s.pending ? s.pending + ' lần dừng từ ' + s.minMinutes + ' phút trong 24 giờ qua chưa có lý do' : ''; });
+    setBadge('downtime', s.pending, s.pending + ' lần dừng từ ' + s.minMinutes + ' phút trong 24 giờ qua chưa có lý do');
   }, function () { });
 }
 
@@ -2011,10 +2027,15 @@ function csMachineBanner(out, id) {
   }, function () { });
 }
 function refreshCsBadge() {
-  var els = state.csBadge; if (!els || !els.length) return;
+  if (!state.csOn) return;
   api('GET', '/api/checksheet/summary').then(function (s) {
-    var n = (s.late || 0) + (s.actions !== undefined ? (s.actions || 0) + (s.mold || 0) : (s.ng || 0));
-    els.forEach(function (b) { b.textContent = n > 99 ? '99+' : n || ''; b.style.display = n ? '' : 'none'; b.title = n ? (s.late || 0) + ' mẫu quá hạn chưa điền, ' + (s.actions || 0) + ' việc cần xử lý, ' + (s.mold || 0) + ' máy chưa kiểm sau thay khuôn' : ''; });
+    var fill = (s.late || 0) + (s.actions !== undefined ? s.mold || 0 : 0), act = s.actions !== undefined ? s.actions || 0 : s.ng || 0;
+    // tab trong trang Check sheet: Điền phiếu = quá hạn + chưa kiểm sau thay khuôn; Việc cần xử lý = việc đang mở
+    setBadge('cs:fill', fill, (s.late || 0) + ' mẫu quá hạn chưa điền, ' + (s.mold || 0) + ' máy chưa kiểm sau thay khuôn');
+    setBadge('cs:act', act, act + ' việc cần xử lý');
+    state.csSum = s; if (state.csTodo) state.csTodo(s);              // khung "Cần làm" trong trang Check sheet (nếu đang mở)
+    setBadge('checksheet', fill + act, (s.late || 0) + ' mẫu quá hạn chưa điền, ' + (s.mold || 0) + ' máy chưa kiểm sau thay khuôn, ' + act + ' việc cần xử lý' +
+      ' – xem ở tab "Điền phiếu" / "Việc cần xử lý"');
   }, function () { });
 }
 
@@ -4678,11 +4699,44 @@ function pageCheckSheet(page, params) {
   var tplSel = h('select', { class: 'cstpl' }), tgtBox = h('span', { class: 'cstgt' }), dateIn = h('input', { type: 'date', class: 'csdate' });
   var bar = h('div', { class: 'bar csbar' }, [tplSel, tgtBox, dateIn]), tabs = h('div', { class: 'tabs' }), body = h('div', { class: 'csbody' });
   [['fill', 'Điền phiếu'], ['act', 'Việc cần xử lý'], ['month', 'Bảng tháng'], ['report', 'Báo cáo'], ['photos', 'Ảnh']].forEach(function (t) {
-    tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], class: t[0] === 'fill' ? 'on' : '', onclick: function () { S.tab = t[0]; markTabs(); draw(); } }));
+    tabs.appendChild(h('button', { 'data-id': t[0], class: t[0] === 'fill' ? 'on' : '', onclick: function () { S.tab = t[0]; markTabs(); draw(); } },
+      [h('span', { text: t[1] }), t[0] === 'fill' || t[0] === 'act' ? badgeEl('cs:' + t[0]) : null]));   // số đỏ đúng tab (26/11/2026)
   });
   function markTabs() { [].forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.getAttribute('data-id') === S.tab); }); }
   var qbar = h('div', { class: 'csqbar', style: 'display:none' });
-page.appendChild(bar); page.appendChild(qbar); page.appendChild(tabs); page.appendChild(body);
+  // "Cần làm" (26/11/2026): số đỏ trên menu là gì – liệt kê mẫu quá hạn / máy chưa kiểm sau thay khuôn / việc đang mở, bấm là mở đúng phiếu
+  var todo = h('div', { class: 'cstodo', style: 'display:none' });
+  function drawTodo(sm) {
+    if (!todo.isConnected && todo.parentNode) return;
+    clear(todo); var groups = {}, order = [], n = 0;
+    function grp(key, icon, cls, title, sub) { if (!groups[key]) { groups[key] = { icon: icon, cls: cls, title: title, sub: sub, chips: [] }; order.push(key); } return groups[key]; }
+    // gom theo mẫu: 1 dòng tên mẫu + nút từng máy / đối tượng (bấm là mở đúng phiếu)
+    (sm.lateList || []).forEach(function (x) {
+      n++;
+      grp('L' + x.templateId + x.date, 'alarm', 'late', x.template, 'Quá hạn chưa điền · ngày ' + x.date.slice(8, 10) + '/' + x.date.slice(5, 7)).chips.push(h('a', {
+        href: '#checksheet?template=' + x.templateId + '&target=' + encodeURIComponent(x.targetId) + '&date=' + x.date + '&_=' + Date.now(),
+        title: x.count + ' cột quá hạn: ' + x.cols + ' (hạn ' + x.due + ')', text: x.target + (x.count > 1 ? ' (' + x.count + ')' : '') }));
+    });
+    (sm.moldList || []).forEach(function (x) {
+      n++;
+      grp('M' + x.templateId, 'replace', 'mold', x.template, 'Chưa kiểm sau thay khuôn').chips.push(h('a', {
+        href: '#checksheet?template=' + x.templateId + '&target=' + x.machineId + '&_=' + Date.now(),
+        title: 'Khuôn ' + x.mold + ' – lắp ' + fmtDT(x.since).slice(0, 16), text: x.machine }));
+    });
+    if (sm.actions) { n += sm.actions; grp('A', 'tool', 'act', sm.actions + ' việc cần xử lý', 'Mục NG chưa xử lý xong').chips.push(h('a', { href: '#checksheet?tab=act&_=' + Date.now(), text: 'Mở' })); }
+    todo.style.display = n ? '' : 'none';
+    if (!n) return;
+    todo.appendChild(h('div', { class: 'cstodoh', text: 'Cần làm (' + n + ') – bấm máy để mở đúng phiếu' }));
+    order.forEach(function (k) {
+      var g = groups[k];
+      todo.appendChild(h('div', { class: 'cstodog ' + g.cls }, [tiIcon(g.icon), h('div', { class: 'cstodot' }, [h('b', { text: g.title }), h('small', { text: g.sub })]),
+        h('div', { class: 'cstodoc' }, g.chips)]));
+    });
+  }
+  state.csTodo = drawTodo;
+  if (state.csSum) drawTodo(state.csSum);
+  refreshCsBadge();
+page.appendChild(bar); page.appendChild(qbar); page.appendChild(todo); page.appendChild(tabs); page.appendChild(body);
 
   function tplOf(id) { return S.tpls.filter(function (t) { return String(t.id) === String(id); })[0]; }
   function load() {
@@ -4694,6 +4748,7 @@ page.appendChild(bar); page.appendChild(qbar); page.appendChild(tabs); page.appe
       if (params.sheet) return api('GET', '/api/checksheet/sheet?sheet=' + encodeURIComponent(params.sheet)).then(function (d) {
         tplSel.value = d.template.id; S.date = d.sheet.workDate; pickTemplate(d.template.id, d.sheet.target);
       }, function (e) { fail(e); pickTemplate(S.tpls[0].id); });
+      if (params.date) S.date = params.date;                                    // mở từ "Cần làm" (ngày quá hạn)
       var want = params.template || lsGet('mes.cs.tpl'); if (!tplOf(want)) want = S.tpls[0].id;
       tplSel.value = want; pickTemplate(want, params.target);
     }, fail);

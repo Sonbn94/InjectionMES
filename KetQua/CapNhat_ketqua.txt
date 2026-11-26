@@ -1,33 +1,33 @@
-﻿CẬP NHẬT – 2026-11-26 13:06:06
-Gói: 2026-11-26f_oee_shot_gio_dien_thoai
+﻿CẬP NHẬT – 2026-11-26 13:30:33
+Gói: 2026-11-26g_so_do_dung_muc
 Lý do / nội dung:
-   2026-11-26 (f) – OEE theo ca, Shot theo giờ: gọn trên điện thoại
-   Lý do: anh Sơn 26/11: OEE theo ca và Shot theo giờ trên điện thoại phải kéo xuống nhiều.
-   Trước (màn 375 px, dữ liệu 19–26/11): OEE theo ca cao ~39 500 px (108 ca × mỗi ca 15 dòng); Shot theo giờ: bảng máy × 24 giờ bị tách thành thẻ (mỗi máy ~28 dòng),
-   chi tiết từng giờ cũng vậy.
-   Sau:
-   - OEE theo ca: mỗi ca 1 dòng "A-01 · Ca đêm / 25/11 · 966 sp · A 100 P 99 Q 100" + huy hiệu OEE màu; chạm dòng để mở đủ cột → ~6 500 px (gọn hơn 6 lần).
-   - Shot theo giờ: bảng máy × giờ giữ dạng bảng (cuộn ngang, cột Máy cố định, chữ nhỏ); chú giải màu thay dòng chữ dài;
-     chi tiết từng giờ 1 dòng / giờ "09:00 · 83 shot / chu kỳ 43,5/28 s · chạy 44 · dừng 1 · lỗi 15 ph" + huy hiệu A×P.
-   - Bộ lọc 2 trang gọn: Máy + QR 1 dòng, Từ | Đến 1 dòng, Tải | CSV 1 dòng.
-   - Chung: grid() thêm tùy chọn mobile (dòng tóm tắt trên điện thoại, chạm để mở) – dùng được cho các trang khác. Máy tính không đổi.
-   - Web\wwwroot\app.js, app.css (chỉ web).
-   Đã thử: bản thử cổng 8091 (DB MES_THU) ở 375 px và máy tính 1024 px.
-   Cách cài: CAP_NHAT.bat (Run as administrator) rồi tải lại app trên điện thoại.
+   2026-11-26 (g) – Số đỏ trên menu chỉ đúng mục cần xử lý
+   Lý do: anh Sơn 26/11: menu có số đỏ (vd. "Nhập liệu sản xuất 20", "Check sheet 12") nhưng bấm vào không biết ở mục nào.
+   - Một bộ đếm chung (setBadge / badgeEl trong app.js): số đỏ hiện ở MỌI chỗ trỏ tới mục đó –
+     menu nhóm bên trái (= tổng các trang con, rê chuột xem từng trang), thẻ trang con phía trên trang (vd. "Lý do dừng 20"),
+     thanh dưới và Menu điện thoại, tab trong trang Check sheet ("Điền phiếu" = quá hạn + chưa kiểm sau thay khuôn, "Việc cần xử lý").
+   - Check sheet: khung "Cần làm" đầu trang liệt kê cụ thể, gom theo mẫu: mẫu quá hạn chưa điền (ngày) + nút từng máy / đối tượng,
+     mẫu "kiểm sau thay khuôn" còn thiếu + nút từng máy, số việc cần xử lý → bấm nút là mở đúng mẫu + máy + ngày.
+   - MesWeb.exe: /api/checksheet/summary trả thêm lateList, moldList (chi tiết); trang Check sheet nhận tham số &date=.
+   - Web\MesWeb.exe · Web\wwwroot\app.js, app.css
+   Đã thử: bản thử cổng 8091 (MES_THU, bật tạm 2 mẫu): 21 = 12 quá hạn + 9 sau thay khuôn, bấm A-05 mở đúng "Kiểm tra sau thay khuôn" · A-05;
+     "Lý do dừng 13" trên thẻ trang con, máy tính + điện thoại.
+   Cách cài: CAP_NHAT.bat (Run as administrator), tải lại app.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26f_oee_shot_gio_dien_thoai_20261126_130606\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-26g_so_do_dung_muc_20261126_133033\Web
+   + MesWeb.exe
    + wwwroot\app.css
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261126.log:
-     2026-11-26 12:59:46 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-26 13:00:07 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-11-26 13:06:06 === MesWeb đã dừng ===
-     2026-11-26 13:06:13 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-11-26 13:06:13 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-26 13:06:34 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-11-26 13:29:35 Lỗi xử lý yêu cầu: An operation was attempted on a nonexistent network connection
+     2026-11-26 13:30:33 === MesWeb đã dừng ===
+     2026-11-26 13:30:40 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-26 13:30:40 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26f_oee_shot_gio_dien_thoai_20261126_130606\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-26g_so_do_dung_muc_20261126_133033\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

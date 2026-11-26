@@ -21,6 +21,7 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
+- **26/11/2026 – gói `2026-11-26g_so_do_dung_muc` (số đỏ đúng mục: `setBadge`/`badgeEl`; Check sheet khung "Cần làm"; MesWeb.exe + web) – ĐÃ CÀI 26/11 13:30 (THÀNH CÔNG).**
 - **26/11/2026 – gói `2026-11-26f_oee_shot_gio_dien_thoai` (OEE theo ca / Shot theo giờ gọn trên điện thoại; `grid()` có `opts.mobile`; chỉ web) – ĐÃ CÀI 26/11 13:06 (THÀNH CÔNG).**
 - **26/11/2026 – gói `2026-11-26e_phan_tich_dien_thoai` (Phân tích sản xuất gọn trên điện thoại; chỉ web) – ĐÃ CÀI 26/11 12:59 (THÀNH CÔNG).**
 - **26/11/2026 – gói `2026-11-26d_danh_muc_tuy_chon` (SQL 36 + MesWeb.exe + web: danh mục tự sửa có icon – lý do dừng, lỗi đúc, lý do lệch số đếm, ghi chú nhanh) – ĐÃ CÀI 26/11 12:47 cùng 26a/b/c (Claude chạy CapNhatTatCa.ps1 nogit qua UAC, THÀNH CÔNG; SQL 36 có trên MES, 2 dịch vụ Running). DB thử `MES_THU` đã khôi phục lại (26/11) để thử. MSBuild trên server hiện là `C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe`.**
