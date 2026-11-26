@@ -15,6 +15,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 - SQL 40: bật `READ_COMMITTED_SNAPSHOT` (cắt kết nối vài giây, Collector / web tự nối lại); `usp_PurgeOldData` xóa theo lô 4 000 dòng + thời hạn giữ (anh chốt): StatusEvent / AlarmLog / AuditLog 2 năm (StatusEvent giữ lần cuối trước mốc của mỗi máy), Notification đã hết sự cố 90 ngày, LoginToken hết hạn; ParamChange giữ mãi. Chạy 02:00 cùng sao lưu.
 - Bảo mật: vào bằng HTTPS → cookie `__Secure-mes_sid` / `__Secure-mes_rem` có cờ Secure (HTTP giữ tên cũ – dùng xen kẽ http / https không đè nhau; đăng xuất xóa cả 2); KHÔNG ép HTTP → HTTPS (anh chốt). Mã ghi nhớ đăng nhập đổi mới mỗi lần tự đăng nhập (mã cũ còn 2 phút cho yêu cầu song song; chỉ 1 yêu cầu được đổi). `api()` chờ tối đa 60 s (180 s khi gửi ảnh lớn) rồi báo "Không kết nối…" (nháp ngoại tuyến xử lý như mất mạng). Xuất CSV: ô bắt đầu bằng `= + - @` (không phải số) thêm `'` – chặn công thức Excel.
 **Đã kiểm tra**: MesWeb thử (MES_THU, :8091): tab Máy chủ hiện "Ổ D:" + sao lưu 26/11 02:00 (46,5 MB); khởi động lại → 4 yêu cầu song song chỉ tạo 1 mã ghi nhớ mới, mã cũ còn 2 phút; lọc CSV giữ `-0.03`, chặn `=1+2`, `@SUM`, `+84…`. SQL 40 trên MES_THU (anh cho phép 26/11): chạy 2 lần OK (lần 2 "đã bật sẵn"), RCSI bật; thử dọn với thời hạn 3 ngày / 1 ngày trong giao dịch rồi hoàn tác: StatusEvent 13 260 → 6 248, AlarmLog 5 840 → 2 957 (cảnh báo đang mở giữ), AuditLog 451 → 131, Notification 2 927 → 92 (NotificationUser 41 171 → 1 310 theo), không máy nào mất trạng thái đầu kỳ; lô 4 000 dòng: 0,7 s; thời hạn thật (2 năm) 27 ms. HTTPS chưa thử (bản thử chỉ có HTTP).
+**Đã cài** 26/11 22:44 (THÀNH CÔNG): RCSI bật trên MES, web 200, Collector ghi lại ngay. Phát hiện: lúc ngắt kết nối Collector bỏ 11 497 lệnh ghi (lỗi "connection is broken…" bị coi là lỗi dữ liệu) – mất 2 shot (A-01, A-25), dữ liệu mẫu đủ.
 **Quay lại**: Web cũ từ `Backup\`; RCSI để bật không hại (tắt: `ALTER DATABASE MES SET READ_COMMITTED_SNAPSHOT OFF WITH ROLLBACK IMMEDIATE`); thủ tục dọn bản cũ ở `05_Upgrade_v2.sql`.
 
 ## 2026-11-26 (o) – Kho ảnh dùng chung: một quy tắc thư mục / tên cho mọi loại ảnh (gói `2026-11-26o_kho_anh_chung`)
@@ -1236,3 +1237,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-26n_gon_danh_muc_may** lúc 2026-11-26 19:39:51 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26n_gon_danh_muc_may_20261126_193931`
 
 > **Đã cài gói 2026-11-26o_kho_anh_chung** lúc 2026-11-26 22:11:31 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26o_kho_anh_chung_20261126_221117`
+
+> **Đã cài gói 2026-11-26p_suc_khoe_rcsi_bao_mat** lúc 2026-11-26 22:44:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-26p_suc_khoe_rcsi_bao_mat_20261126_224350`
