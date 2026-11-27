@@ -1960,7 +1960,7 @@ function pageDowntime(page, params) {
   var L = state.lookups, machine = sel(L.machines, params && params.machine || null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(24)) }),
     minM = numInput('int', { value: DT_CFG.minMinutes, style: 'width:70px' }), only = h('input', { type: 'checkbox', checked: true }), raw = h('input', { type: 'checkbox' }),
     reason = reasonPad(null), note = dtNoteBox(), g = null, touched = false, edit = canEdit('downtime'),
-    sum = h('div', { class: 'hint dtsum' }), lastRows = [];
+    sum = h('div', { class: 'hint dtsum' }), lastRows = [], first = true;
   var badge = function (v) { return h('span', { class: 'badge', style: 'background:' + STATUS[v].color, text: STATUS[v].name }); };
   var rawCols = [{ key: 'Machine', label: 'Máy' }, { key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT }, { key: 'EndTime', label: 'Kết thúc', fmt: fmtDT }, { key: 'Minutes', label: 'Số phút', num: true },
     { key: 'Status', label: 'Trạng thái', fmt: badge, csv: function (v) { return STATUS[v].name; } },
@@ -1984,8 +1984,10 @@ function pageDowntime(page, params) {
   }
   function done() { reload(); refreshDtBadge(); }
   function loadSum() {
+    var f0 = first; first = false;
     api('GET', '/api/downtime/pending?' + qs({ machine: machine.value, from: from.value + 'T00:00' })).then(function (s) {
       DT_CFG.minMinutes = s.minMinutes; DT_CFG.runSec = s.runSec;
+      if (f0 && !raw.checked && !minM.dataset.touched) minM.value = s.minMinutes;
       sum.textContent = 'Hỏi lý do khi dừng từ ' + s.minMinutes + ' phút (gộp các lần dừng cách nhau dưới ' + Math.round(s.runSec / 60 * 10) / 10 + ' phút chạy). Từ ' +
         from.value.split('-').reverse().join('/') + ': ' + s.longCount + ' lần dừng dài, ' + num(s.longMinutes, 0) + ' phút – chưa có lý do ' + s.pending + ' lần (' + num(s.pendingMinutes, 0) +
         ' phút) · dừng ngắn ' + num(s.shortCount) + ' lần, ' + num(s.shortMinutes, 0) + ' phút (không cần lý do).';
@@ -1998,7 +2000,10 @@ function pageDowntime(page, params) {
       h('div', { class: 'afc' }, [h('label', null, [only, ' Chỉ lần chưa có lý do']), h('label', { title: 'Bảng cũ: mỗi lần chuyển trạng thái 1 dòng, không gộp' }, [raw, ' Từng sự kiện'])])],
       [btn('Xuất CSV', function () { exportCsv(grouped() ? 'LanDung' : 'LyDoDung', lastRows, grouped() ? grpCols : rawCols); })],
       state.user.level >= 3 ? [btn('⚙ Ngưỡng', settings)] : []),
-    url: function () { loadSum(); return (grouped() ? '/api/downtime/groups?' : '/api/downtime?') + qs({ machine: machine.value, from: from.value + 'T00:00', minMinutes: minM.value, onlyNoReason: only.checked ? 1 : 0 }); },
+    url: function () {                                                          // 27/11/2026 (gói 27f): lần đầu không đợi /pending – tải bảng + tóm tắt song song,
+      var f0 = first; loadSum();                                                //   lần đầu không gửi minMinutes → server dùng ngưỡng Quản trị đặt
+      return (grouped() ? '/api/downtime/groups?' : '/api/downtime?') + qs({ machine: machine.value, from: from.value + 'T00:00',
+        minMinutes: f0 && grouped() && !minM.dataset.touched ? '' : minM.value, onlyNoReason: only.checked ? 1 : 0 }); },
     render: function (rows) {
       touched = false; lastRows = rows; if (edit) bulkShow(0);
       return g = grid(rows, grouped() ? grpCols : rawCols, { select: canEdit('downtime'),
@@ -2039,7 +2044,8 @@ function pageDowntime(page, params) {
         toast('Đã lưu ngưỡng.'); DT_CFG.minMinutes = v.minMinutes; minM.value = v.minMinutes; reload(); refreshDtBadge(); }); },
       {});
   }
-  api('GET', '/api/downtime/pending').then(function (s) { DT_CFG.minMinutes = s.minMinutes; DT_CFG.runSec = s.runSec; if (!raw.checked) minM.value = s.minMinutes; }, function () { }).then(reload);
+  minM.addEventListener('input', function () { minM.dataset.touched = '1'; });
+  reload();
 }
 /* ---- Chọn lý do dừng nhanh (26/11/2026): nút lớn có icon, lý do hay dùng (trên máy này) xếp trước, ghi chú gần đây bấm 1 lần. */
 var DT_ICON = { MAYHONG: 'alert-octagon', BAOTRI: 'tools', KHUON: 'tool', KHUONKH: 'calendar-event', VATLIEU: 'package', NHANSU: 'user-off',
