@@ -1050,3 +1050,25 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
 .zonetabs button { font-size: 15px; padding: 9px 16px; }
 .zonetabs .zbad { color: var(--alarm); font-size: 12px; }
 @media (max-width: 700px) { .zonetabs { flex-wrap: nowrap; } .zonetabs button { flex: 1 1 0; padding: 12px 6px; font-size: 16px; white-space: nowrap; } }
+
+/* ---- Màn hình chính trên điện thoại: thu gọn để thấy nhiều máy cùng lúc (27/11/2026) */
+@media (max-width: 700px) {
+  .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
+  .summary .sbox { min-width: 0; flex: none; padding: 2px 6px 3px; border-left-width: 4px; }
+  .summary .sbox .t { font-size: 10.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .summary .sbox .v { font-size: 18px; line-height: 1.15; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .tile { min-width: 0; }
+  .tile .top { padding: 3px 6px; align-items: center; }
+  .tile .code { font-size: 16px; }
+  .tile .st { font-size: 10.5px; line-height: 1.15; }
+  .tile .st small { font-size: 9.5px; }
+  .tile .cells { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5px; padding: 3px 6px 1px; }
+  .tile .cells small { font-size: 9.5px; display: inline; margin-right: 3px; white-space: nowrap; }
+  .tile .cells div { display: flex; justify-content: space-between; align-items: baseline; }
+  .tile .cells b { font-size: 12.5px; }
+  .tile .line { padding: 1px 6px; font-size: 10.5px; }
+  .tile .line.dim { padding-bottom: 4px; min-height: 1.2em; }
+  .zonetabs button { padding: 8px 4px; font-size: 14px; }
+  .zonetabs { margin-bottom: 6px; }
+}
