@@ -1005,7 +1005,19 @@ function pageOverview(page) {
   var zoneBar = h('div', { class: 'tabs zonetabs' }), zone = '', rowsData = [];
   try { zone = localStorage.getItem('overviewZone') || ''; } catch (e) { }
   function zoneOf(r) { var m = /^\s*([A-Za-z]+)/.exec(r.MachineCode || ''); return m ? m[1].toUpperCase() : '?'; }
-  function setZone(z) { zone = z; try { localStorage.setItem('overviewZone', z); } catch (e) { } draw(); }
+  var zoneKeys = [];
+  // Vuốt ngang để đổi tab khu (vuốt trái = khu kế, vuốt phải = khu trước)
+  var sx = 0, sy = 0, st0 = 0;
+  page.addEventListener('touchstart', function (e) { if (e.touches.length !== 1) { st0 = 0; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; st0 = Date.now(); }, { passive: true });
+  page.addEventListener('touchend', function (e) {
+    if (!st0 || !e.changedTouches.length) return;
+    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy, i = zoneKeys.indexOf(zone);
+    var quick = Date.now() - st0 < 700; st0 = 0;
+    if (!quick || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || i < 0) return;
+    var n = zoneKeys[i + (dx < 0 ? 1 : -1)];
+    if (n) setZone(n);
+  }, { passive: true });
+  function setZone(z) { zone = z; try { localStorage.setItem('overviewZone', z); } catch (e) { } draw(false); }
   page.appendChild(zoneBar); page.appendChild(summary); page.appendChild(tiles); page.appendChild(info);
   function dur(m) {
     if (m === null || m === undefined) return '';
@@ -1020,6 +1032,7 @@ function pageOverview(page) {
     rowsData.forEach(function (r) { var z = zoneOf(r); if (!zs[z]) { zs[z] = { n: 0, bad: 0 }; order.push(z); } zs[z].n++; if (r.Status === 3 || r.Status === 0) zs[z].bad++; });
     order.sort();
     if (zone !== 'ALL' && !zs[zone]) zone = order[0] || 'ALL';   // lần đầu: mở Khu đầu tiên (A)
+    zoneKeys = ['ALL'].concat(order);
     clear(zoneBar);
     zoneBar.style.display = order.length > 1 ? '' : 'none';           // chỉ có một khu → không cần tab
     [['ALL', 'Tất cả', rowsData.length, 0]].concat(order.map(function (z) { return [z, 'Khu ' + z, zs[z].n, zs[z].bad]; })).forEach(function (x) {
@@ -1028,9 +1041,23 @@ function pageOverview(page) {
     });
   }
   function load() {
-    api('GET', '/api/overview').then(function (all) { rowsData = all; draw(); }, function (e) { info.textContent = 'Không tải được dữ liệu: ' + e.message; });
+    api('GET', '/api/overview').then(function (all) { rowsData = all; draw(true); }, function (e) { info.textContent = 'Không tải được dữ liệu: ' + e.message; });
   }
-  function draw() {
+  // Ô cảnh báo thêm (check sheet, shot khuôn): giữ kết quả lần trước trong xc → vẽ lại ngay cùng ô tổng quan, không biến mất rồi hiện lại khi làm mới
+  var xc = { cs: null, ms: null };
+  function drawExtras() {
+    Array.prototype.slice.call(summary.querySelectorAll('.xbox')).forEach(function (e) { e.parentNode.removeChild(e); });
+    function add(b) { b.classList.add('xbox'); b.style.cursor = 'pointer'; summary.appendChild(b); }
+    var c2 = xc.cs, s = xc.ms;
+    if (c2) { var k = (c2.actions || 0) + (c2.late || 0) + (c2.mold || 0); if (k > 0) { var b = sbox('Check sheet cần xử lý', k, 'var(--alarm)'); b.title = (c2.actions || 0) + ' việc mở, ' + (c2.late || 0) + ' mẫu quá hạn, ' + (c2.mold || 0) + ' máy chưa kiểm sau thay khuôn'; b.onclick = function () { location.hash = '#checksheet?tab=act'; }; add(b); } }
+    if (s) {
+      // 21/11/2026: bấm → mở Shot khuôn lọc sẵn đúng các khuôn đó
+      [['Khuôn quá hạn bảo dưỡng', s.Overdue, 'var(--alarm)', 'warn'], ['Khuôn sắp đến hạn BD', s.Due, 'var(--idle)', 'warn'],
+        ['Khuôn chờ nhập số shot', s.Missing, 'var(--idle)', 'miss'], ['Số đếm khuôn chờ xác nhận', s.Pending, 'var(--idle)', 'pend']]
+        .forEach(function (x) { if (x[1] > 0) { var b = sbox(x[0], x[1], x[2]); b.title = 'Bấm để xem danh sách khuôn'; b.onclick = function () { location.hash = '#moldshot?only=' + x[3] + '&_=' + Date.now(); }; add(b); } });
+    }
+  }
+  function draw(fetchExtras) {
     drawZoneBar();
     var rows = rowsData.filter(function (r) { return zone === 'ALL' || zoneOf(r) === zone; });
     {
@@ -1061,17 +1088,12 @@ function pageOverview(page) {
       summary.appendChild(sbox('Lỗi', cnt[3], 'var(--alarm)')); summary.appendChild(sbox('Mất kết nối', cnt[0], 'var(--off)'));
       summary.appendChild(sbox('OEE ca hiện tại', oeeN ? num(oeeSum / oeeN * 100, 1) + '%' : '–', 'var(--accent)'));
       summary.appendChild(sbox('Shot ca hiện tại', num(shots), '#374151'));
-      csTileFlags(tiles);
-      if (PAGES.some(function (p) { return p.id === 'checksheet' && canView(p); })) api('GET', '/api/checksheet/summary').then(function (c2) {
-        var k = (c2.actions || 0) + (c2.late || 0) + (c2.mold || 0); if (k > 0) { var b = sbox('Check sheet cần xử lý', k, 'var(--alarm)'); b.style.cursor = 'pointer'; b.title = (c2.actions || 0) + ' việc mở, ' + (c2.late || 0) + ' mẫu quá hạn, ' + (c2.mold || 0) + ' máy chưa kiểm sau thay khuôn'; b.onclick = function () { location.hash = '#checksheet?tab=act'; }; summary.appendChild(b); }
-      }, function () { });
-      if (canView({ id: 'moldshot', level: 0 })) api('GET', '/api/moldcounter/summary').then(function (s) {   // cảnh báo shot khuôn
-        s = s && s[0] || {};
-        // 21/11/2026: bấm → mở Shot khuôn lọc sẵn đúng các khuôn đó (trước đây chỉ mở #moldshot = tab Nhập liệu, không thấy danh sách)
-        [['Khuôn quá hạn bảo dưỡng', s.Overdue, 'var(--alarm)', 'warn'], ['Khuôn sắp đến hạn BD', s.Due, 'var(--idle)', 'warn'],
-          ['Khuôn chờ nhập số shot', s.Missing, 'var(--idle)', 'miss'], ['Số đếm khuôn chờ xác nhận', s.Pending, 'var(--idle)', 'pend']]
-          .forEach(function (x) { if (x[1] > 0) { var b = sbox(x[0], x[1], x[2]); b.style.cursor = 'pointer'; b.title = 'Bấm để xem danh sách khuôn'; b.onclick = function () { location.hash = '#moldshot?only=' + x[3] + '&_=' + Date.now(); }; summary.appendChild(b); } });
-      }, function () { });
+      csTileFlags(tiles, fetchExtras);                              // cờ trên thẻ máy: vẽ ngay từ bộ nhớ đệm, rồi cập nhật (không nhấp nháy mỗi 10 giây)
+      drawExtras();
+      if (fetchExtras) {
+        if (PAGES.some(function (p) { return p.id === 'checksheet' && canView(p); })) api('GET', '/api/checksheet/summary').then(function (c2) { xc.cs = c2; drawExtras(); }, function () { });
+        if (canView({ id: 'moldshot', level: 0 })) api('GET', '/api/moldcounter/summary').then(function (s) { xc.ms = s && s[0] || {}; drawExtras(); }, function () { });
+      }
       if (!rows.length) tiles.appendChild(h('div', { class: 'empty', text: 'Chưa có máy nào được bật thu thập (Danh mục → Máy → Bật thu thập).' }));
       var now = new Date();
       info.textContent = 'Cập nhật lúc ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + ' · tự làm mới mỗi 10 giây · bấm vào một máy để mở Hoạt động máy (thay khuôn, shot khuôn, lý do dừng, tra cứu thông số)';
@@ -5264,9 +5286,11 @@ function csSyncQueue() {
 }
 
 /** Cờ theo máy (Tổng quan): việc check sheet đang mở + phiếu sau thay khuôn còn thiếu. */
-function csTileFlags(tiles) {
+var _csFlagsCache = null;
+function csTileFlags(tiles, fetchNew) {
   if (!PAGES.some(function (p) { return p.id === 'checksheet' && canView(p); })) return;
-  api('GET', '/api/checksheet/machine-flags').then(function (r) {
+  function apply(r) {
+    Array.prototype.slice.call(tiles.querySelectorAll('.csflags')).forEach(function (e) { e.parentNode.removeChild(e); });
     r.machines.forEach(function (m) {
       var t = tiles.querySelector('.tile[data-mid="' + m.machineId + '"]'); if (!t) return;
       var line = h('div', { class: 'csflags' });
@@ -5274,7 +5298,9 @@ function csTileFlags(tiles) {
       (m.afterMold || []).forEach(function (a) { line.appendChild(h('a', { class: 'csflag warn', href: '#checksheet?template=' + a.templateId + '&target=' + m.machineId, title: a.template + ' – khuôn ' + a.mold, text: '⏳ chưa kiểm sau thay khuôn', onclick: function (e) { e.stopPropagation(); } })); });
       if (line.childNodes.length) t.appendChild(line);
     });
-  }, function () { });
+  }
+  if (_csFlagsCache) apply(_csFlagsCache);
+  if (fetchNew !== false) api('GET', '/api/checksheet/machine-flags').then(function (r) { _csFlagsCache = r; apply(r); }, function () { });
 }
 
 // ============================================================ Giám sát truyền thông máy đúc + máy chủ (24/11/2026 – specs\005-giam-sat-truyen-thong)
