@@ -1,66 +1,27 @@
-﻿CẬP NHẬT – 2026-11-27 15:45:16
-Gói: 2026-11-27k_sumitomo_ten_fanuc_man_hinh
+﻿CẬP NHẬT – 2026-11-27 15:53:06
+Gói: 2026-11-27l_man_hinh_sumitomo_tra_cuu
 Lý do / nội dung:
-   2026-11-27 (k) – Sumitomo: tên thông số chung với FANUC, bỏ chữ Nhật, gửi danh sách mã cho mọi máy, màn hình máy trên web
-   Lý do: anh Sơn 27/11 (ảnh màn hình Z-INJ / SET UP / CLAMP / TEMP máy 40-4132): cập nhật toàn bộ data cho mọi máy Sumitomo III, bỏ chữ tiếng Nhật, đặt tên khớp FANUC cùng ý nghĩa; màn hình web hiện giá trị hiện tại giống màn hình dưới máy.
-   - SQL 48: 50 giá trị cài đặt đổi sang tên FANUC (cùng đơn vị kgf/cm², mm/s, mm, s, °C): InjSpeed1–5, InjPos1–4, VPPos, InjPressMax, HoldPress1–4, HoldTime1–4, HoldSpeedMax, CoolTime, InjDelay, InjTimeMax, RecPos1–3, RecStroke, BackPress1–4, ScrewRpm1–4, Decompress, TempNozzle, TempN1–N3, TempHopper; tên riêng Sumitomo: VPPress, IntervalTime, RecDelay, Decompress2, DecompAfterRec, TempN4, TempN5, TempMoldSet1/2. Đổi tên luôn dữ liệu đã ghi (ParamCurrent / ParamChange), xoá nhãn Set…. Mô tả tag chỉ tiếng Việt.
-   - PushItemList = true: Collector gửi danh sách 88 mã cho MỌI máy Sumitomo khi máy kết nối (B-09 đã chạy đúng).
-   - Web: trang Hoạt động máy (Tổng quan → bấm máy) có 'Màn hình máy' 3 tab Z-INJ. / TEMP. / CLAMP như dưới máy, tự làm mới 10 s; điện thoại: tab ở trên.
-   - Đã thử: SQL 48 trên MES_THU 2 lần (lần 2 không đổi, 0 ký tự Nhật); web thử với dữ liệu B-09 thật: 3 tab đúng giá trị, máy tính + điện thoại.
+   2026-11-27 (l) – Màn hình máy Sumitomo ở Tra cứu thông số → Giá trị hiện tại (cùng chỗ màn hình FANUC)
+   Lý do: anh Sơn 27/11: màn hình Sumitomo không nằm đúng chỗ như FANUC; muốn ở Thông số máy → Tra cứu thông số → Giá trị hiện tại (mọi thông số), giao diện Sumitomo.
+   - Sau gói 27k máy Sumitomo có tên HoldPress1 / InjSpeed1 / TempN1 nên tab này bị vẽ nhầm bằng giao diện FANUC – sửa: máy có TempH301 = Sumitomo.
+   - Tab Giá trị hiện tại của máy Sumitomo: Z-INJ. / TEMP. / CLAMP / TẤT CẢ THÔNG SỐ, ô cài đặt đổi trong 24 giờ tô cam (rê chuột xem giá trị cũ), bảng shot gần nhất, tự làm mới 15 s như FANUC.
+   - Bỏ khung Màn hình máy ở trang Hoạt động máy (đã chuyển sang đây).
+   - Chỉ app.js / app.css. Đã thử web thử (MES_THU, dữ liệu B-09 thật): B-09 giao diện Sumitomo, A-01 vẫn giao diện FANUC, không lỗi JS.
    Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.
-1. Chạy 48_SumitomoTenFanuc.sql ...
-   Changed database context to 'MES'.
-   
-   (50 rows affected)
-   
-   (8 rows affected)
-   
-   (0 rows affected)
-   
-   (50 rows affected)
-   ParamCurrent: đổi tên 50 dòng.
-   
-   (0 rows affected)
-   ParamChange: đổi tên 0 dòng.
-   
-   (50 rows affected)
-   ParamLabel: xoá 50 nhãn Set….
-   
-   (51 rows affected)
-   
-   (25 rows affected)
-   ParamLabel: sửa 25 nhãn.
-   
-   (9 rows affected)
-   ParamLabel: thêm 9 nhãn.
-   
-   (1 rows affected)
-   Mẫu SUMITOMO-III: cập nhật 1 dòng.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-27k_sumitomo_ten_fanuc_man_hinh_20261127_154516\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-27l_man_hinh_sumitomo_tra_cuu_20261127_155306\Web
    + wwwroot\app.css
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261127.log:
-     2026-11-27 15:13:00 Lỗi xử lý yêu cầu: The semaphore timeout period has expired
-     2026-11-27 15:27:47 Điều kiện đúc: tự lưu B-02 #204 CHANGE (1 thông số đổi)
-     2026-11-27 15:45:16 === MesWeb đã dừng ===
-     2026-11-27 15:45:24 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
      2026-11-27 15:45:24 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-   Changed database context to 'MES'.
-   GuiMoiMay SoTag
-   --------- -----
-   true 92
-   
-   (1 rows affected)
-   Code SoCaiDat
-   ---- --------
-   B-09 100
-   
-   (1 rows affected)
+     2026-11-27 15:45:49 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-11-27 15:53:06 === MesWeb đã dừng ===
+     2026-11-27 15:53:09 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-27 15:53:09 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-27k_sumitomo_ten_fanuc_man_hinh_20261127_154516\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-27l_man_hinh_sumitomo_tra_cuu_20261127_155306\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

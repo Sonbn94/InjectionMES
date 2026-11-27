@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-27 (l) – Màn hình Sumitomo ở Tra cứu thông số → Giá trị hiện tại (gói `2026-11-27l_man_hinh_sumitomo_tra_cuu`)
+**Lý do**: anh Sơn 27/11: màn hình Sumitomo phải nằm đúng chỗ màn hình FANUC (Thông số máy → Tra cứu thông số → Giá trị hiện tại), giao diện Sumitomo.
+**Nội dung**: app.js – `isSumiSet` / `sumiScreen(d, onTab)` dựng kiểu `fanucScreen` (đầu: hãng / khuôn / máy; Z-INJ. / TEMP. / CLAMP / TẤT CẢ THÔNG SỐ; ô đổi 24 giờ tô cam + giá trị cũ khi rê chuột; bảng shot gần nhất). `isFanucSet` thêm `!TempH301` (sau 27k máy Sumitomo bị vẽ nhầm giao diện FANUC). Bỏ khung ở trang Hoạt động máy. app.css thêm `.slogo` `.slegend` `.sbottom` `.chg`.
+**Đã kiểm tra**: MesWeb thử (localhost:18080, MES_THU, dữ liệu B-09 thật; tài khoản thử đã xoá): B-09 giao diện Sumitomo, TẤT CẢ THÔNG SỐ ↔ quay lại, A-01 vẫn FANUC, không lỗi JS. ĐÃ CÀI 27/11 (web 200).
+**Quay lại**: app.js / app.css cũ từ `Backup\`.
+
 ## 2026-11-27 (k) – Sumitomo: tên chung FANUC, bỏ chữ Nhật, gửi danh sách mã mọi máy, màn hình máy trên web (gói `2026-11-27k_sumitomo_ten_fanuc_man_hinh`)
 **Lý do**: anh Sơn 27/11 (ảnh Z-INJ / SET UP / CLAMP / TEMP máy 40-4132): cập nhật data cho mọi máy Sumitomo III, bỏ chữ Nhật, tên khớp FANUC cùng nghĩa; web hiện giá trị hiện tại giống màn hình dưới máy.
 **Nội dung**: SQL 48 (sinh bởi `Scripts\TaoSql48_SumitomoTenFanuc.py`): 92 tag dựng lại, 50 cài đặt đổi sang tên FANUC (HoldPress1, InjSpeed1, CoolTime, TempN1…) + 9 tên riêng, đổi tên ParamCurrent / ParamChange, xoá nhãn Set…, `PushItemList: true`. app.js `sumiScreen()` + app.css `.sumi`: trang Hoạt động máy có "Màn hình máy" 3 tab Z-INJ. / TEMP. / CLAMP, làm mới 10 s, điện thoại tab ở trên. Chi tiết `TaiLieu\Sumitomo_iii.md` mục 13.
@@ -1382,3 +1388,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-27j_sumitomo_chinh_nhan** lúc 2026-11-27 13:54:12 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27j_sumitomo_chinh_nhan_20261127_135403`
 
 > **Đã cài gói 2026-11-27k_sumitomo_ten_fanuc_man_hinh** lúc 2026-11-27 15:45:28 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27k_sumitomo_ten_fanuc_man_hinh_20261127_154516`
+
+> **Đã cài gói 2026-11-27l_man_hinh_sumitomo_tra_cuu** lúc 2026-11-27 15:53:13 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27l_man_hinh_sumitomo_tra_cuu_20261127_155306`

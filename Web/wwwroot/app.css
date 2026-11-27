@@ -1035,3 +1035,13 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
 .sumi .stabs button.on { background: #1d5cff; color: #fff; border-color: #1d5cff; }
 .sumi { display: flex; flex-direction: column; }
 @media (max-width: 600px) { .sumi .sa { font-size: 15px; } .sumi .ss span { min-width: 46px; font-size: 13px; } .sumi .stabs { order: 1; margin: 0 0 8px; } .sumi .shead { order: 0; } .sumi .sbody { order: 2; } }
+/* 27/11/2026: màn hình Sumitomo ở Tra cứu thông số → Giá trị hiện tại (cùng chỗ màn hình FANUC) */
+.sumi .shead { align-items: center; background: #0d3b16; border: 2px solid #9be36b; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; }
+.sumi .slogo { background: #1d5cff; color: #fff; font-weight: 800; padding: 2px 8px; letter-spacing: .5px; }
+.sumi .smold { color: #e5f6ff; margin-top: 3px; }
+.sumi .smach { color: #fff; font-size: 16px; }
+.sumi .ss span.chg, .sumi .slegend .chg { border-color: #ff9a3c; background: #3a1d00; }
+.sumi .slegend { color: #8aa3c8; font-size: 12px; margin: 6px 2px; }
+.sumi .slegend .chg { display: inline-block; border: 2px solid #ff9a3c; color: #fff; padding: 0 4px; }
+.sumi .sbottom { background: #fff; color: var(--ink); border-radius: 4px; overflow: auto; max-height: 260px; font-family: inherit; }
+@media (max-width: 600px) { .sumi .slegend { order: 3; } .sumi .sbottom { order: 4; } }

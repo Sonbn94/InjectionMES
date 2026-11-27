@@ -1,0 +1,7 @@
+﻿2026-11-27 (l) – Màn hình máy Sumitomo ở Tra cứu thông số → Giá trị hiện tại (cùng chỗ màn hình FANUC)
+Lý do: anh Sơn 27/11: màn hình Sumitomo không nằm đúng chỗ như FANUC; muốn ở Thông số máy → Tra cứu thông số → Giá trị hiện tại (mọi thông số), giao diện Sumitomo.
+- Sau gói 27k máy Sumitomo có tên HoldPress1 / InjSpeed1 / TempN1 nên tab này bị vẽ nhầm bằng giao diện FANUC – sửa: máy có TempH301 = Sumitomo.
+- Tab Giá trị hiện tại của máy Sumitomo: Z-INJ. / TEMP. / CLAMP / TẤT CẢ THÔNG SỐ, ô cài đặt đổi trong 24 giờ tô cam (rê chuột xem giá trị cũ), bảng shot gần nhất, tự làm mới 15 s như FANUC.
+- Bỏ khung Màn hình máy ở trang Hoạt động máy (đã chuyển sang đây).
+- Chỉ app.js / app.css. Đã thử web thử (MES_THU, dữ liệu B-09 thật): B-09 giao diện Sumitomo, A-01 vẫn giao diện FANUC, không lỗi JS.
+Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.
