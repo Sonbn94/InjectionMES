@@ -46,6 +46,7 @@ function numInput(kind, attrs) {
     try { e.setSelectionRange(i, i); } catch (x) { }
   });
   e.addEventListener('focus', function () { if (e.value) setTimeout(function () { try { e.select(); } catch (x) { } }, 0); });   // chạm vào = chọn hết, gõ đè luôn
+  e.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.keyCode === 13) e.blur(); });   // nút "Xong/Done" trên bàn phím điện thoại → ẩn bàn phím
   return e;
 }
 function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); return e; }
@@ -2360,12 +2361,13 @@ function pageMolds(page, params) {
   t.addEventListener('input', function () { tTouched = true; });
   function nowT() { if (!tTouched) t.value = localInput(new Date()); }
   var et = entryTabs(page, canEdit('molds'), 'Lịch sử thay khuôn');
-  et.entry.appendChild(h('div', { class: 'bar' }, [].concat(field('Máy', machine), [machineQr], field('Thao tác', act), moldLab, field('Từ lúc', t), [note, saveBtn, cur])));
+  et.entry.appendChild(h('div', { class: 'bar' }, [].concat(field('Máy', machine), [machineQr], field('Thao tác', act), moldLab, field('Từ lúc', t), [note, cur])));
 
   // ---- số đếm shot trên khuôn + ảnh bộ đếm (18/11/2026): khuôn tháo ra (bắt buộc) và khuôn lắp vào (khuyến khích)
   var oldBox = counterBox('Khuôn tháo ra', true), newBox = counterBox('Khuôn lắp vào', false), exp = null, expSeq = 0;
   var counters = h('div', { class: 'counters' }, [oldBox.el, newBox.el]);
   et.entry.appendChild(counters);
+  et.entry.appendChild(h('div', { class: 'bar', style: 'margin-top:10px' }, [saveBtn]));   // nút Ghi tháo/lắp khuôn nằm dưới cùng: nhập số shot + chụp ảnh xong mới bấm
   function loadExpect() {
     var un = act.value === 'unmount', seq = ++expSeq;
     if (!machine.value) { exp = null; oldBox.show(false); newBox.show(false); return; }
