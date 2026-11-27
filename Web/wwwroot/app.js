@@ -643,13 +643,17 @@ function pageInstall(page) {
   function step1() {
     clear(s1);
     if (noCa) return;
-    var kids = [h('div', { class: 'bar' }, [h('a', { class: 'btn primary', href: '/ca.cer', download: 'InjectionMES-CA.cer', text: 'Tải chứng chỉ InjectionMES-CA' })]),
+    /* máy tính Windows (27/11/2026 – anh Sơn): Chrome / Edge báo NET::ERR_CERT_AUTHORITY_INVALID → tải CaiChungChi_MES.bat (chứa sẵn chứng chỉ, Scripts\TaoBatChungChi.ps1) */
+    var pc = [h('p', null, h('b', { text: 'Máy tính Windows (Chrome / Edge):' })),
+      h('div', { class: 'bar' }, [h('a', { class: 'btn' + (ios || android ? '' : ' primary'), href: '/CaiChungChi_MES.bat', download: 'CaiChungChi_MES.bat', text: 'Tải file cài chứng chỉ cho máy tính' })]),
+      ol(['Bấm nút trên. Chrome có thể hỏi "file có thể gây hại" → bấm Giữ lại (Keep).', 'Mở file CaiChungChi_MES.bat vừa tải → Windows hỏi quyền quản trị → Yes (không có quyền quản trị: file tự cài cho riêng tài khoản Windows đó, bấm Yes khi được hỏi).', 'Thấy dòng [OK] → tắt hẳn Chrome / Edge (đóng mọi cửa sổ) rồi mở lại https://' + sysv('serverIp') + ' – hết báo "Kết nối không riêng tư".'])];
+    var kids = (ios || android ? [] : pc).concat([h('p', null, h('b', { text: 'Điện thoại:' })), h('div', { class: 'bar' }, [h('a', { class: 'btn' + (ios || android ? ' primary' : ''), href: '/ca.cer', download: 'InjectionMES-CA.cer', text: 'Tải chứng chỉ InjectionMES-CA' })]),
       h('p', null, h('b', { text: 'Android:' })),
       ol(['Bấm "Tải chứng chỉ" ở trên.', 'Cài đặt → Bảo mật → Mã hóa & thông tin xác thực → Cài đặt chứng chỉ → Chứng chỉ CA → chọn file InjectionMES-CA.cer (tên menu khác nhau tùy hãng; có thể tìm "chứng chỉ" trong Cài đặt).']),
       h('p', null, h('b', { text: 'iPhone:' })),
-      ol(['Mở trang này bằng Safari, bấm "Tải chứng chỉ" → Cho phép.', 'Cài đặt → Đã tải về hồ sơ → Cài đặt.', 'Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận → bật InjectionMES Local CA.'])];
-    if (https && !certBad) { s1.appendChild(sec('Bước 1 – Cài chứng chỉ HTTPS ✓', [h('p', { class: 'hint', text: 'Điện thoại này đã tin chứng chỉ – không cần làm lại.' })], false)); return; }
-    s1.appendChild(sec('Bước 1 – Cài chứng chỉ HTTPS (1 lần cho mỗi điện thoại)', kids, true));
+      ol(['Mở trang này bằng Safari, bấm "Tải chứng chỉ" → Cho phép.', 'Cài đặt → Đã tải về hồ sơ → Cài đặt.', 'Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận → bật InjectionMES Local CA.'])]).concat(ios || android ? pc : []);
+    if (https && !certBad) { s1.appendChild(sec('Bước 1 – Cài chứng chỉ HTTPS ✓', [h('p', { class: 'hint', text: 'Thiết bị này đã tin chứng chỉ – không cần làm lại. Máy tính khác chưa cài: ' }), h('div', { class: 'bar' }, [h('a', { class: 'btn', href: '/CaiChungChi_MES.bat', download: 'CaiChungChi_MES.bat', text: 'Tải file cài chứng chỉ cho máy tính' })])], false)); return; }
+    s1.appendChild(sec('Bước 1 – Cài chứng chỉ HTTPS (1 lần cho mỗi điện thoại / máy tính)', kids, true));
   }
   function step2() {
     clear(s2);
@@ -1956,7 +1960,7 @@ function pageDowntime(page, params) {
   var L = state.lookups, machine = sel(L.machines, params && params.machine || null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(24)) }),
     minM = numInput('int', { value: DT_CFG.minMinutes, style: 'width:70px' }), only = h('input', { type: 'checkbox', checked: true }), raw = h('input', { type: 'checkbox' }),
     reason = reasonPad(null), note = dtNoteBox(), g = null, touched = false, edit = canEdit('downtime'),
-    sum = h('div', { class: 'hint dtsum' }), lastRows = [];
+    sum = h('div', { class: 'hint dtsum' }), lastRows = [], first = true;
   var badge = function (v) { return h('span', { class: 'badge', style: 'background:' + STATUS[v].color, text: STATUS[v].name }); };
   var rawCols = [{ key: 'Machine', label: 'Máy' }, { key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT }, { key: 'EndTime', label: 'Kết thúc', fmt: fmtDT }, { key: 'Minutes', label: 'Số phút', num: true },
     { key: 'Status', label: 'Trạng thái', fmt: badge, csv: function (v) { return STATUS[v].name; } },
@@ -1980,8 +1984,10 @@ function pageDowntime(page, params) {
   }
   function done() { reload(); refreshDtBadge(); }
   function loadSum() {
+    var f0 = first; first = false;
     api('GET', '/api/downtime/pending?' + qs({ machine: machine.value, from: from.value + 'T00:00' })).then(function (s) {
       DT_CFG.minMinutes = s.minMinutes; DT_CFG.runSec = s.runSec;
+      if (f0 && !raw.checked && !minM.dataset.touched) minM.value = s.minMinutes;
       sum.textContent = 'Hỏi lý do khi dừng từ ' + s.minMinutes + ' phút (gộp các lần dừng cách nhau dưới ' + Math.round(s.runSec / 60 * 10) / 10 + ' phút chạy). Từ ' +
         from.value.split('-').reverse().join('/') + ': ' + s.longCount + ' lần dừng dài, ' + num(s.longMinutes, 0) + ' phút – chưa có lý do ' + s.pending + ' lần (' + num(s.pendingMinutes, 0) +
         ' phút) · dừng ngắn ' + num(s.shortCount) + ' lần, ' + num(s.shortMinutes, 0) + ' phút (không cần lý do).';
@@ -1994,7 +2000,10 @@ function pageDowntime(page, params) {
       h('div', { class: 'afc' }, [h('label', null, [only, ' Chỉ lần chưa có lý do']), h('label', { title: 'Bảng cũ: mỗi lần chuyển trạng thái 1 dòng, không gộp' }, [raw, ' Từng sự kiện'])])],
       [btn('Xuất CSV', function () { exportCsv(grouped() ? 'LanDung' : 'LyDoDung', lastRows, grouped() ? grpCols : rawCols); })],
       state.user.level >= 3 ? [btn('⚙ Ngưỡng', settings)] : []),
-    url: function () { loadSum(); return (grouped() ? '/api/downtime/groups?' : '/api/downtime?') + qs({ machine: machine.value, from: from.value + 'T00:00', minMinutes: minM.value, onlyNoReason: only.checked ? 1 : 0 }); },
+    url: function () {                                                          // 27/11/2026 (gói 27f): lần đầu không đợi /pending – tải bảng + tóm tắt song song,
+      var f0 = first; loadSum();                                                //   lần đầu không gửi minMinutes → server dùng ngưỡng Quản trị đặt
+      return (grouped() ? '/api/downtime/groups?' : '/api/downtime?') + qs({ machine: machine.value, from: from.value + 'T00:00',
+        minMinutes: f0 && grouped() && !minM.dataset.touched ? '' : minM.value, onlyNoReason: only.checked ? 1 : 0 }); },
     render: function (rows) {
       touched = false; lastRows = rows; if (edit) bulkShow(0);
       return g = grid(rows, grouped() ? grpCols : rawCols, { select: canEdit('downtime'),
@@ -2035,7 +2044,8 @@ function pageDowntime(page, params) {
         toast('Đã lưu ngưỡng.'); DT_CFG.minMinutes = v.minMinutes; minM.value = v.minMinutes; reload(); refreshDtBadge(); }); },
       {});
   }
-  api('GET', '/api/downtime/pending').then(function (s) { DT_CFG.minMinutes = s.minMinutes; DT_CFG.runSec = s.runSec; if (!raw.checked) minM.value = s.minMinutes; }, function () { }).then(reload);
+  minM.addEventListener('input', function () { minM.dataset.touched = '1'; });
+  reload();
 }
 /* ---- Chọn lý do dừng nhanh (26/11/2026): nút lớn có icon, lý do hay dùng (trên máy này) xếp trước, ghi chú gần đây bấm 1 lần. */
 var DT_ICON = { MAYHONG: 'alert-octagon', BAOTRI: 'tools', KHUON: 'tool', KHUONKH: 'calendar-event', VATLIEU: 'package', NHANSU: 'user-off',

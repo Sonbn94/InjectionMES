@@ -1,32 +1,45 @@
-﻿CẬP NHẬT – 2026-11-27 08:27:56
-Gói: 2026-11-27d_dia_chi_vpn_cai_app
+﻿CẬP NHẬT – 2026-11-27 08:59:08
+Gói: 2026-11-27f_ly_do_dung_tai_nhanh
 Lý do / nội dung:
-   2026-11-27 (d) – Trang Cài app: thêm địa chỉ VPN (Tailscale)
-   Lý do: anh Sơn 27/11: trang / app đang ghi địa chỉ 192.168.70.250 (chỉ dùng được trong Wi-Fi công ty); cần địa chỉ để vào bằng 4G qua VPN.
-   - Cài đặt hệ thống → Chung: thêm "Địa chỉ VPN của server" (mặc định 100.111.198.54 – địa chỉ Tailscale của server), sửa được trên giao diện.
-   - Trang Cài app lên điện thoại: hiện cả địa chỉ Wi-Fi công ty và địa chỉ VPN, giải thích app cài từ địa chỉ nào thì dùng được ở đâu.
-   - Trang Menu & tiêu đề: bấm ▲▼ không còn nhảy lên đầu trang – giữ nguyên vị trí cuộn, con trỏ ở lại đúng nút vừa bấm để bấm tiếp.
-   - Không đổi SQL, Collector.
+   2026-11-27 (f) – Trang Lý do dừng mở nhanh (sửa truy vấn chậm)
+   Lý do: Nhập liệu → Lý do dừng mỗi lần mở phải đợi tải rất lâu.
+   Nguyên nhân (đo trên DB MES thật):
+   - Truy vấn lần dừng đã gộp (/api/downtime/groups) có 2 truy vấn con "TOP 1 ... FROM k" cho MỖI lần dừng → SQL Server tính lại cả chuỗi
+     LEAD / SUM OVER trên StatusEvent cho từng dòng: 1,9 s (1 ngày, chỉ lần chưa có lý do), 15,7 s (2 ngày, mọi lần), 78 s (9 ngày).
+   - Tự nối lý do (DtInherit, chạy khi mở trang / số đỏ menu) dùng CROSS APPLY TOP 1 cùng kiểu: trung bình 1 s, 48 s khi nhiều lần dừng chưa có lý do.
+   - Trình duyệt gọi /pending xong mới tải bảng (3 lần gọi nối tiếp).
+   Sửa:
+   - MesWeb: lỗi máy / ghi chú của lần dừng tính sẵn bằng ROW_NUMBER; tự nối lý do bằng đếm dồn + MAX OVER (1 lượt quét).
+     Sau sửa: 74 ms (2 ngày), 180 ms (9 ngày); tự nối 40 ms. Kết quả so từng dòng với bản cũ: giống hệt.
+   - Thông báo "Máy dừng lâu" (chạy nền mỗi phút) dùng chung cách mới.
+   - "Từng sự kiện": lọc theo ngày trước khi tính giờ kết thúc (50 → 26 ms, không chậm dần theo lịch sử).
+   - app.js: mở trang tải bảng + tóm tắt song song (bỏ 1 lần gọi nối tiếp).
+   - Không đổi SQL (không có script Database), không đổi Collector.
    Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-27d_dia_chi_vpn_cai_app_20261127_082756\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-27f_ly_do_dung_tai_nhanh_20261127_085908\Web
    + MesWeb.exe
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261127.log:
-     2026-11-27 07:10:08 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-27 07:10:36 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-11-27 08:27:56 === MesWeb đã dừng ===
-     2026-11-27 08:28:03 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-11-27 08:28:03 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-27 08:38:59 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-27 08:39:27 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-11-27 08:59:08 === MesWeb đã dừng ===
+     2026-11-27 08:59:16 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-27 08:59:16 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
    Changed database context to 'MES'.
-   Name UpdatedAt
-   ---- ---------
+   ThoiGian
+   --------
+   2026-11-27 08:59:20.790
+   
+   (1 rows affected)
+   SoLan TB_ms Max_ms TruyVan
+   ----- ----- ------ -------
    
    (0 rows affected)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-27d_dia_chi_vpn_cai_app_20261127_082756\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-27f_ly_do_dung_tai_nhanh_20261127_085908\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
