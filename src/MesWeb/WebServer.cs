@@ -108,7 +108,8 @@ namespace MesWeb
             { ".css", "text/css; charset=utf-8" }, { ".svg", "image/svg+xml" }, { ".png", "image/png" },
             { ".ico", "image/x-icon" }, { ".json", "application/json; charset=utf-8" },
             { ".webmanifest", "application/manifest+json; charset=utf-8" },   // cài web-app lên điện thoại
-            { ".cer", "application/x-x509-ca-cert" }                         // chứng chỉ gốc HTTPS để điện thoại tin cậy
+            { ".cer", "application/x-x509-ca-cert" },                        // chứng chỉ gốc HTTPS để điện thoại tin cậy
+            { ".bat", "application/octet-stream" }                           // CaiChungChi_MES.bat: cài chứng chỉ gốc cho máy tính Windows
         };
 
         public WebServer(string urlPrefix, string wwwroot)

@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-27 (e) – File cài chứng chỉ cho máy tính Windows (gói `2026-11-27e_chung_chi_may_tinh`)
+**Lý do**: anh Sơn 27/11: máy tính nội bộ mở https MES bằng Chrome báo `NET::ERR_CERT_AUTHORITY_INVALID` – máy chưa tin chứng chỉ gốc InjectionMES Local CA (trước đây chỉ có hướng dẫn cho điện thoại).
+**Nội dung**: `Scripts\TaoBatChungChi.ps1` sinh `Web\wwwroot\CaiChungChi_MES.bat` (UTF-8 không BOM, CRLF) chứa sẵn chứng chỉ gốc base64 → tự xin quyền quản trị (UAC) rồi `certutil -addstore Root`; từ chối UAC thì `certutil -user -addstore Root` (tài khoản hiện tại). `CaiHttps.ps1` gọi script này sau khi xuất ca.cer (đổi CA thì file .bat tự theo) và chép thêm `KetQua\CaiChungChi_MES.bat`. MesWeb: thêm đuôi `.bat` (application/octet-stream) vào danh sách file tĩnh. Trang Cài app Bước 1: nút "Tải file cài chứng chỉ cho máy tính" (máy tính: hiện đầu; điện thoại: hiện cuối); huongdan.html thêm dòng xử lý lỗi.
+**Đã kiểm tra**: chứng chỉ nhúng trong .bat giải mã ra đúng từng byte `ca.cer` (thumbprint 525A7D7F…BF06, hết hạn 18/11/2036); app.js `node --check` OK; build MesWeb OK. **Chưa thử**: chạy file .bat trên máy tính thật (Claude không được phép thêm chứng chỉ vào kho trên server).
+**Quay lại**: MesWeb.exe + app.js + huongdan.html cũ từ `Backup\`; file .bat để lại không hại.
+
 ## 2026-11-27 (d) – Địa chỉ VPN trên trang Cài app (gói `2026-11-27d_dia_chi_vpn_cai_app`)
 **Lý do**: anh Sơn: app đang ghi địa chỉ 192.168.70.250, ngoài công ty không vào được; VPN Tailscale của server là 100.111.198.54. **Nội dung**: tuỳ chọn mới `vpnIp` (Cài đặt hệ thống → Chung), trang Cài app hiện cả địa chỉ Wi-Fi công ty và địa chỉ VPN. Không SQL. **Sửa thêm**: trang Menu & tiêu đề – ▲▼ không còn nhảy lên đầu trang (vẽ lại giữ vị trí cuộn, giữ con trỏ ở nút vừa bấm; thử: cuộn 700, bấm ▼ 2 lần, cuộn giữ ~650–700). **Đã cài** 27/11 08:28 (THÀNH CÔNG). **Đã làm sau đó**: chạy lại `Scripts\CaiHttps.ps1` – chứng chỉ server thêm 100.111.198.54, MesWeb khởi động lại, https://100.111.198.54:8443 / https://192.168.70.250:8443 / http://100.111.198.54:8080 đều 200. (Trước đó: chứng chỉ hiện chỉ ghi IP 192.168.70.250 / 192.168.10.10 nên `https://100.111.198.54:8443` bị cảnh báo – cần chạy lại `Scripts\CaiHttps.ps1` (cấp lại chứng chỉ server cùng CA, tự thêm 100.x; khởi động lại MesWeb ~10 giây).
 

@@ -643,13 +643,17 @@ function pageInstall(page) {
   function step1() {
     clear(s1);
     if (noCa) return;
-    var kids = [h('div', { class: 'bar' }, [h('a', { class: 'btn primary', href: '/ca.cer', download: 'InjectionMES-CA.cer', text: 'Tải chứng chỉ InjectionMES-CA' })]),
+    /* máy tính Windows (27/11/2026 – anh Sơn): Chrome / Edge báo NET::ERR_CERT_AUTHORITY_INVALID → tải CaiChungChi_MES.bat (chứa sẵn chứng chỉ, Scripts\TaoBatChungChi.ps1) */
+    var pc = [h('p', null, h('b', { text: 'Máy tính Windows (Chrome / Edge):' })),
+      h('div', { class: 'bar' }, [h('a', { class: 'btn' + (ios || android ? '' : ' primary'), href: '/CaiChungChi_MES.bat', download: 'CaiChungChi_MES.bat', text: 'Tải file cài chứng chỉ cho máy tính' })]),
+      ol(['Bấm nút trên. Chrome có thể hỏi "file có thể gây hại" → bấm Giữ lại (Keep).', 'Mở file CaiChungChi_MES.bat vừa tải → Windows hỏi quyền quản trị → Yes (không có quyền quản trị: file tự cài cho riêng tài khoản Windows đó, bấm Yes khi được hỏi).', 'Thấy dòng [OK] → tắt hẳn Chrome / Edge (đóng mọi cửa sổ) rồi mở lại https://' + sysv('serverIp') + ' – hết báo "Kết nối không riêng tư".'])];
+    var kids = (ios || android ? [] : pc).concat([h('p', null, h('b', { text: 'Điện thoại:' })), h('div', { class: 'bar' }, [h('a', { class: 'btn' + (ios || android ? ' primary' : ''), href: '/ca.cer', download: 'InjectionMES-CA.cer', text: 'Tải chứng chỉ InjectionMES-CA' })]),
       h('p', null, h('b', { text: 'Android:' })),
       ol(['Bấm "Tải chứng chỉ" ở trên.', 'Cài đặt → Bảo mật → Mã hóa & thông tin xác thực → Cài đặt chứng chỉ → Chứng chỉ CA → chọn file InjectionMES-CA.cer (tên menu khác nhau tùy hãng; có thể tìm "chứng chỉ" trong Cài đặt).']),
       h('p', null, h('b', { text: 'iPhone:' })),
-      ol(['Mở trang này bằng Safari, bấm "Tải chứng chỉ" → Cho phép.', 'Cài đặt → Đã tải về hồ sơ → Cài đặt.', 'Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận → bật InjectionMES Local CA.'])];
-    if (https && !certBad) { s1.appendChild(sec('Bước 1 – Cài chứng chỉ HTTPS ✓', [h('p', { class: 'hint', text: 'Điện thoại này đã tin chứng chỉ – không cần làm lại.' })], false)); return; }
-    s1.appendChild(sec('Bước 1 – Cài chứng chỉ HTTPS (1 lần cho mỗi điện thoại)', kids, true));
+      ol(['Mở trang này bằng Safari, bấm "Tải chứng chỉ" → Cho phép.', 'Cài đặt → Đã tải về hồ sơ → Cài đặt.', 'Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận → bật InjectionMES Local CA.'])]).concat(ios || android ? pc : []);
+    if (https && !certBad) { s1.appendChild(sec('Bước 1 – Cài chứng chỉ HTTPS ✓', [h('p', { class: 'hint', text: 'Thiết bị này đã tin chứng chỉ – không cần làm lại. Máy tính khác chưa cài: ' }), h('div', { class: 'bar' }, [h('a', { class: 'btn', href: '/CaiChungChi_MES.bat', download: 'CaiChungChi_MES.bat', text: 'Tải file cài chứng chỉ cho máy tính' })])], false)); return; }
+    s1.appendChild(sec('Bước 1 – Cài chứng chỉ HTTPS (1 lần cho mỗi điện thoại / máy tính)', kids, true));
   }
   function step2() {
     clear(s2);

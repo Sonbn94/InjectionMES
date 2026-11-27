@@ -36,8 +36,10 @@ Export-Certificate -Cert $ca -FilePath $caFile -Type CERT | Out-Null
 New-Item "$R\bin\Release\Web\wwwroot" -ItemType Directory -Force | Out-Null
 Copy-Item $caFile "$R\bin\Release\Web\wwwroot\ca.cer" -Force
 Copy-Item $caFile "$R\KetQua\InjectionMES-CA.cer" -Force
+& "$PSScriptRoot\TaoBatChungChi.ps1" -CaFile $caFile | Out-Null            # file .bat cài chứng chỉ cho máy tính Windows (trang Cài app)
+Copy-Item "$R\Web\wwwroot\CaiChungChi_MES.bat" "$R\KetQua\CaiChungChi_MES.bat" -Force
 if (-not (Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Thumbprint -eq $ca.Thumbprint })) { Import-Certificate -FilePath $caFile -CertStoreLocation Cert:\LocalMachine\Root | Out-Null }
-W "   Xuất ra $caFile (điện thoại tải tại http://<IP>:8080/ca.cer) và KetQua\InjectionMES-CA.cer"
+W "   Xuất ra $caFile (điện thoại tải tại http://<IP>:8080/ca.cer) và KetQua\InjectionMES-CA.cer; máy tính Windows: /CaiChungChi_MES.bat"
 
 # ---- 2. chứng chỉ server (iOS: ≤ 825 ngày, có SAN, EKU serverAuth)
 $san = @("DNS=$hn", 'DNS=localhost') + ($ips | ForEach-Object { "IPAddress=$_" })

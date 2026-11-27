@@ -1,0 +1,8 @@
+﻿2026-11-27 (e) – Trang Cài app: file cài chứng chỉ cho MÁY TÍNH Windows
+Lý do: anh Sơn 27/11: máy tính nội bộ mở https MES bằng Chrome báo NET::ERR_CERT_AUTHORITY_INVALID (máy chưa tin chứng chỉ gốc InjectionMES Local CA).
+- Thêm file CaiChungChi_MES.bat (chứa sẵn chứng chỉ gốc): mở → Yes → cài vào Trusted Root của Windows (không có quyền quản trị: cài cho riêng tài khoản đó).
+- Trang Cài app, Bước 1: nút "Tải file cài chứng chỉ cho máy tính" (trên máy tính hiện trước, trên điện thoại hiện sau phần điện thoại).
+- Hướng dẫn sử dụng: thêm dòng xử lý lỗi NET::ERR_CERT_AUTHORITY_INVALID.
+- MesWeb.exe: cho tải file .bat. Scripts\CaiHttps.ps1 tự tạo lại file .bat (Scripts\TaoBatChungChi.ps1) khi chạy lại.
+- Không đổi SQL, Collector.
+Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.
