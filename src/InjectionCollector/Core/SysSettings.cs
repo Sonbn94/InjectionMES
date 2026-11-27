@@ -113,6 +113,7 @@ namespace InjectionCollector.Core
 
             // ---- Chung
             T(GGen, "serverIp", "Địa chỉ IP của server trong Wi-Fi công ty", "192.168.70.250", "Dùng ở trang Cài app lên điện thoại.", true),
+            T(GGen, "vpnIp", "Địa chỉ VPN của server (Tailscale – dùng khi ở ngoài, 4G)", "100.111.198.54", "Xem ở Hệ thống → VPN. Hiện ở trang Cài app lên điện thoại.", true),
         };
 
         static readonly Dictionary<string, SettingDef> ByKey = Defs.ToDictionary(d => d.Key, StringComparer.OrdinalIgnoreCase);

@@ -87,7 +87,7 @@ function fail(e) { toast(e.message || String(e), true); }
 var SYS_DEF = { oeeGoodPct: 85, oeeWarnPct: 60, moldChangeWarnMin: 60, moldChangeBadMin: 120, cycleSlowPct: 5, backupLateHours: 26, overviewRefreshSec: 10,
   commUpWarn: 99, commUpBad: 95, commLossWarn: 2, commLossBad: 10, commReadWarnMs: 300, commReadBadMs: 1000, commFailWarnPct: 1, commFailBadPct: 5, commOutWarn: 3, commDataOldSec: 120,
   srvCpuWarn: 70, srvCpuBad: 90, srvRamWarn: 80, srvRamBad: 90, srvDiskCWarnGB: 50, srvDiskCBadGB: 20, srvDiskDataWarnGB: 100, srvDiskDataBadGB: 20, srvSqlWarnMs: 50, srvSqlBadMs: 200,
-  srvWebWarnMs: 300, srvWebBadMs: 1000, srvCollectorWarnSec: 120, srvCollectorBadSec: 300, rememberDays: 30, pwMinLen: 8, pwNeedMix: true, serverIp: '192.168.70.250' };
+  srvWebWarnMs: 300, srvWebBadMs: 1000, srvCollectorWarnSec: 120, srvCollectorBadSec: 300, rememberDays: 30, pwMinLen: 8, pwNeedMix: true, serverIp: '192.168.70.250', vpnIp: '100.111.198.54' };
 function sysv(k) { var x = state.sys; return x && x[k] !== undefined && x[k] !== null ? x[k] : SYS_DEF[k]; }
 /** Màu OEE theo ngưỡng cài đặt: 0 đỏ, 1 vàng, 2 xanh (v là tỉ lệ 0–1). */
 function oeeLvl(v) { return v >= sysv('oeeGoodPct') / 100 ? 2 : v >= sysv('oeeWarnPct') / 100 ? 1 : 0; }
@@ -637,7 +637,8 @@ function pageInstall(page) {
     clear(state).appendChild(h('b', { text: t, style: !isStandalone() && !noCa && !ok ? 'color:var(--alarm)' : '' }));
     state.appendChild(h('div', { text: 'Địa chỉ đang mở: ' + location.origin + (https ? ' (HTTPS – bảo mật)' : ' (HTTP)') }));
     state.appendChild(h('div', { text: 'Địa chỉ chuẩn (Wi-Fi công ty): HTTPS https://' + sysv('serverIp') + ':8443  ·  http://' + sysv('serverIp') + ':8080' }));
-    if (host !== sysv('serverIp') && host !== 'localhost') state.appendChild(h('div', { class: 'hint', style: 'color:var(--idle)', text: 'Nên cài app từ địa chỉ chuẩn ở trên – app ghi nhớ địa chỉ lúc cài.' }));
+    if (sysv('vpnIp')) state.appendChild(h('div', { text: 'Địa chỉ VPN (ở ngoài, 4G – bật Tailscale trước): HTTPS https://' + sysv('vpnIp') + ':8443  ·  http://' + sysv('vpnIp') + ':8080' }));
+    if (host !== sysv('serverIp') && host !== sysv('vpnIp') && host !== 'localhost') state.appendChild(h('div', { class: 'hint', style: 'color:var(--idle)', text: 'Nên cài app từ một trong các địa chỉ chuẩn ở trên – app ghi nhớ địa chỉ lúc cài. App cài từ địa chỉ Wi-Fi công ty không mở được khi ở ngoài; muốn dùng cả hai nơi thì cài từ địa chỉ VPN (luôn bật Tailscale).' }));
   }
   function step1() {
     clear(s1);
