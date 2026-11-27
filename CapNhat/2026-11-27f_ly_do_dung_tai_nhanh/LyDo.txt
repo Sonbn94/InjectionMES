@@ -1,0 +1,15 @@
+﻿2026-11-27 (f) – Trang Lý do dừng mở nhanh (sửa truy vấn chậm)
+Lý do: Nhập liệu → Lý do dừng mỗi lần mở phải đợi tải rất lâu.
+Nguyên nhân (đo trên DB MES thật):
+- Truy vấn lần dừng đã gộp (/api/downtime/groups) có 2 truy vấn con "TOP 1 ... FROM k" cho MỖI lần dừng → SQL Server tính lại cả chuỗi
+  LEAD / SUM OVER trên StatusEvent cho từng dòng: 1,9 s (1 ngày, chỉ lần chưa có lý do), 15,7 s (2 ngày, mọi lần), 78 s (9 ngày).
+- Tự nối lý do (DtInherit, chạy khi mở trang / số đỏ menu) dùng CROSS APPLY TOP 1 cùng kiểu: trung bình 1 s, 48 s khi nhiều lần dừng chưa có lý do.
+- Trình duyệt gọi /pending xong mới tải bảng (3 lần gọi nối tiếp).
+Sửa:
+- MesWeb: lỗi máy / ghi chú của lần dừng tính sẵn bằng ROW_NUMBER; tự nối lý do bằng đếm dồn + MAX OVER (1 lượt quét).
+  Sau sửa: 74 ms (2 ngày), 180 ms (9 ngày); tự nối 40 ms. Kết quả so từng dòng với bản cũ: giống hệt.
+- Thông báo "Máy dừng lâu" (chạy nền mỗi phút) dùng chung cách mới.
+- "Từng sự kiện": lọc theo ngày trước khi tính giờ kết thúc (50 → 26 ms, không chậm dần theo lịch sử).
+- app.js: mở trang tải bảng + tóm tắt song song (bỏ 1 lần gọi nối tiếp).
+- Không đổi SQL (không có script Database), không đổi Collector.
+Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.

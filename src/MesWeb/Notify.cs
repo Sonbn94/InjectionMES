@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
@@ -479,7 +479,7 @@ namespace MesWeb
                         int minM, run; Api.DtCfg(out minM, out run);
                         var t = Sql.Query(Api.DtGroupSql +
                             "SELECT a.MachineId, m.Code, a.StartTime, a.StopSec, a.Events, " +
-                            "(SELECT TOP 1 k.AlarmText FROM k WHERE k.MachineId = a.MachineId AND k.Grp = a.Grp AND k.AlarmText IS NOT NULL ORDER BY k.Sec DESC) AS AlarmText " +
+                            "a.AlarmText " +
                             "FROM a JOIN dbo.Machine m ON m.MachineId = a.MachineId " +
                             "WHERE a.EndTime >= DATEADD(second, -5, SYSDATETIME()) AND a.NoReason > 0 AND a.StopSec >= @sec " +
                             "AND EXISTS (SELECT 1 FROM dbo.MachineLive l WHERE l.MachineId = a.MachineId AND l.Status IN (2, 3))",

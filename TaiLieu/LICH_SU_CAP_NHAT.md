@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-27 (f) – Trang Lý do dừng mở nhanh (gói `2026-11-27f_ly_do_dung_tai_nhanh`)
+**Lý do**: Nhập liệu → Lý do dừng mỗi lần mở phải đợi tải rất lâu.
+**Nguyên nhân** (đo trên DB MES thật 27/11): (1) truy vấn lần dừng đã gộp `/api/downtime/groups` (`Api.DtGroupSql` + 2 truy vấn con `SELECT TOP 1 … FROM k` lấy lỗi máy / ghi chú cho MỖI lần dừng) – SQL Server tính lại cả chuỗi CTE LEAD / SUM OVER trên StatusEvent cho từng dòng: thực tế trên web trung bình 1 933 ms, tối đa 3 753 ms (DMV, 26 lần); đo tay 15,7 s (2 ngày, mọi lần dừng, 253 dòng), 78 s (9 ngày, 664 dòng). (2) Tự nối lý do `DtInherit` (chạy khi mở trang / số đỏ menu, CROSS APPLY TOP 1 trên CTE): trung bình 961 ms, tối đa 1 660 ms (78 lần); khi nhiều sự kiện chưa có lý do (thử 1 342 dòng) 48 s. (3) app.js gọi `/pending` xong mới tải bảng → 3 lần gọi nối tiếp.
+**Nội dung**: `DtGroupSql` tính sẵn `a.AlarmText` (ROW_NUMBER theo Sec giảm dần) và `a.Note` (mới nhất) trong 1 lượt, `Ids` có thứ tự (`WITHIN GROUP`); `DowntimeGroups` + thông báo STOP_LONG (Notify.cs) dùng cột mới. `DtInherit`: "lý do của sự kiện có lý do gần nhất trước nó" = đếm dồn `COUNT(ReasonCode) OVER` + `MAX OVER (PARTITION BY máy, lần dừng, C)`. `/api/downtime` (Từng sự kiện): lọc StatusEvent theo ngày trước khi tính LEAD (không qua view `vw_StatusInterval` – view tính LEAD trên cả bảng). app.js: lần đầu tải bảng + tóm tắt song song, không gửi `minMinutes` (server dùng ngưỡng Quản trị đặt). Không SQL, không Collector.
+**Sau sửa**: groups 74 ms (2 ngày) / 180 ms (9 ngày) / 10 ms (1 máy); DtInherit 40 ms; Từng sự kiện 50 → 26 ms. So từng dòng bản cũ ↔ mới (bảng tạm, EXCEPT 2 chiều): 0 khác (trừ thứ tự chuỗi Ids và giờ kết thúc lần đang dừng). Rà các trang khác qua DMV: mọi truy vấn còn lại < 220 ms (OEE ca 212 ms, Phân tích 179 ms, Tổng quan 18 ms) – không cùng lỗi. Build OK, `node --check` OK. **Chưa đo**: thời gian API đầu-cuối qua trình duyệt (cần đăng nhập) – sau khi cài xem `KiemTra.sql` (DMV).
+**Quay lại**: MesWeb.exe + app.js cũ từ `Backup\`.
+
 ## 2026-11-27 (e) – File cài chứng chỉ cho máy tính Windows (gói `2026-11-27e_chung_chi_may_tinh`)
 **Lý do**: anh Sơn 27/11: máy tính nội bộ mở https MES bằng Chrome báo `NET::ERR_CERT_AUTHORITY_INVALID` – máy chưa tin chứng chỉ gốc InjectionMES Local CA (trước đây chỉ có hướng dẫn cho điện thoại).
 **Nội dung**: `Scripts\TaoBatChungChi.ps1` sinh `Web\wwwroot\CaiChungChi_MES.bat` (UTF-8 không BOM, CRLF) chứa sẵn chứng chỉ gốc base64 → tự xin quyền quản trị (UAC) rồi `certutil -addstore Root`; từ chối UAC thì `certutil -user -addstore Root` (tài khoản hiện tại). `CaiHttps.ps1` gọi script này sau khi xuất ca.cer (đổi CA thì file .bat tự theo) và chép thêm `KetQua\CaiChungChi_MES.bat`. MesWeb: thêm đuôi `.bat` (application/octet-stream) vào danh sách file tĩnh. Trang Cài app Bước 1: nút "Tải file cài chứng chỉ cho máy tính" (máy tính: hiện đầu; điện thoại: hiện cuối); huongdan.html thêm dòng xử lý lỗi.
@@ -1330,3 +1337,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-27d_dia_chi_vpn_cai_app** lúc 2026-11-27 08:28:08 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27d_dia_chi_vpn_cai_app_20261127_082756`
 
 > **Đã bật HTTPS cổng 8443** lúc 2026-11-27 08:28:28 – chứng chỉ server hết hạn 04/02/2029.
+
+> **Đã cài gói 2026-11-27e_chung_chi_may_tinh** lúc 2026-11-27 08:39:03 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27e_chung_chi_may_tinh_20261127_083851`

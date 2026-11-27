@@ -377,10 +377,15 @@ namespace MesWeb
 
         static object Downtime(Ctx c)
         {
+            // 27/11/2026 (gói 27f): lọc StatusEvent theo ngày TRƯỚC khi tính LEAD (view vw_StatusInterval tính LEAD trên cả bảng rồi mới lọc → chậm dần theo lịch sử).
+            // Sự kiện kế tiếp luôn bắt đầu sau @f nên EndTime y như view.
             return Sql.Query(
-                "SELECT TOP (5000) Id, MachineCode AS Machine, StartTime, EndTime, CAST(DATEDIFF(second, StartTime, EndTime) / 60.0 AS decimal(9,1)) AS Minutes, " +
-                "Status, AlarmText, ReasonName, Note FROM dbo.vw_StatusInterval WHERE Status IN (2, 3) AND StartTime >= @f " +
-                "AND (@m IS NULL OR MachineId = @m) AND DATEDIFF(second, StartTime, EndTime) >= @sec AND (@only = 0 OR ReasonCode IS NULL) ORDER BY StartTime DESC",
+                "WITH e AS (SELECT e.Id, e.MachineId, e.StartTime, e.Status, e.AlarmText, e.ReasonCode, e.Note, " +
+                "  ISNULL(LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id), SYSDATETIME()) AS EndTime " +
+                "  FROM dbo.StatusEvent e WHERE e.StartTime >= @f AND (@m IS NULL OR e.MachineId = @m)) " +
+                "SELECT TOP (5000) e.Id, m.Code AS Machine, e.StartTime, e.EndTime, CAST(DATEDIFF(second, e.StartTime, e.EndTime) / 60.0 AS decimal(9,1)) AS Minutes, " +
+                "e.Status, e.AlarmText, r.Name AS ReasonName, e.Note FROM e JOIN dbo.Machine m ON m.MachineId = e.MachineId LEFT JOIN dbo.StopReason r ON r.Code = e.ReasonCode " +
+                "WHERE e.Status IN (2, 3) AND DATEDIFF(second, e.StartTime, e.EndTime) >= @sec AND (@only = 0 OR e.ReasonCode IS NULL) ORDER BY e.StartTime DESC",
                 "@f", DtFrom(c, DateTime.Today.AddDays(-1)), "@m", (object)c.QInt("machine"),
                 "@sec", (c.QInt("minMinutes") ?? 3) * 60, "@only", c.Q("onlyNoReason", "1") == "1" ? 1 : 0);
         }
@@ -410,10 +415,15 @@ namespace MesWeb
             "  FROM dbo.StatusEvent e WHERE e.StartTime >= DATEADD(hour, -12, @f) AND (@m IS NULL OR e.MachineId = @m)), " +
             "s AS (SELECT *, DATEDIFF(second, StartTime, EndTime) AS Sec FROM e), " +
             "g AS (SELECT *, SUM(CASE WHEN Status = 1 AND Sec >= @run THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS Grp FROM s), " +
-            "k AS (SELECT * FROM g WHERE Status IN (2, 3)), " +
+            // 27/11/2026 (gói 27f): lỗi máy (dài nhất) và ghi chú (mới nhất) của lần dừng tính sẵn bằng ROW_NUMBER trong k → cột a.AlarmText, a.Note.
+            // Trước đây là 2 truy vấn con "SELECT TOP 1 ... FROM k" cho MỖI lần dừng: SQL Server tính lại cả chuỗi CTE (LEAD/SUM OVER trên StatusEvent)
+            // cho từng dòng → 1,9 s (2 ngày) tới 78 s (9 ngày). Nay 70–180 ms, kết quả y hệt.
+            "k AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY MachineId, Grp ORDER BY CASE WHEN AlarmText IS NULL THEN 1 ELSE 0 END, Sec DESC, StartTime DESC) AS RA, " +
+            "  ROW_NUMBER() OVER (PARTITION BY MachineId, Grp ORDER BY CASE WHEN Note IS NULL THEN 1 ELSE 0 END, StartTime DESC, Id DESC) AS RN FROM g WHERE Status IN (2, 3)), " +
             "a AS (SELECT MachineId, Grp, MIN(StartTime) AS StartTime, MAX(EndTime) AS EndTime, SUM(Sec) AS StopSec, COUNT(*) AS Events, " +
             "  SUM(CASE WHEN Status = 3 THEN Sec ELSE 0 END) AS ErrSec, SUM(CASE WHEN ReasonCode IS NULL THEN 1 ELSE 0 END) AS NoReason, " +
-            "  COUNT(DISTINCT ReasonCode) AS Reasons, MIN(ReasonCode) AS ReasonCode, STRING_AGG(CAST(Id AS varchar(max)), ',') AS Ids FROM k GROUP BY MachineId, Grp) ";
+            "  COUNT(DISTINCT ReasonCode) AS Reasons, MIN(ReasonCode) AS ReasonCode, STRING_AGG(CAST(Id AS varchar(max)), ',') WITHIN GROUP (ORDER BY StartTime, Id) AS Ids, " +
+            "  MAX(CASE WHEN RA = 1 THEN AlarmText END) AS AlarmText, MAX(CASE WHEN RN = 1 THEN Note END) AS Note FROM k GROUP BY MachineId, Grp) ";
 
         // 26/11/2026: lần dừng đang diễn ra mà máy cứ chuyển Dừng ↔ Lỗi / chạy lại ngắn → sinh sự kiện mới chưa có lý do sau khi đã gán
         // (A-11: "Không có KHSX" gán xong 2 phút sau lại báo chưa có lý do). Sự kiện dừng chưa có lý do nhận lý do + ghi chú của sự kiện có lý do
@@ -431,12 +441,15 @@ namespace MesWeb
                     "  FROM dbo.StatusEvent e WHERE e.StartTime >= DATEADD(hour, -36, SYSDATETIME())), " +
                     "s AS (SELECT *, DATEDIFF(second, StartTime, EndTime) AS Sec FROM e), " +
                     "g AS (SELECT *, SUM(CASE WHEN Status = 1 AND Sec >= @run THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS Grp FROM s), " +
-                    "k AS (SELECT Id, MachineId, Grp, StartTime, ReasonCode, Note, UpdatedBy FROM g WHERE Status IN (2, 3)), " +
-                    "p AS (SELECT k.Id, pr.ReasonCode, pr.Note, pr.UpdatedBy FROM k CROSS APPLY (SELECT TOP (1) k2.ReasonCode, k2.Note, k2.UpdatedBy FROM k k2 " +
-                    "  WHERE k2.MachineId = k.MachineId AND k2.Grp = k.Grp AND k2.ReasonCode IS NOT NULL AND (k2.StartTime < k.StartTime OR (k2.StartTime = k.StartTime AND k2.Id < k.Id)) " +
-                    "  ORDER BY k2.StartTime DESC, k2.Id DESC) pr WHERE k.ReasonCode IS NULL) " +
+                    // 27/11/2026 (gói 27f): "sự kiện có lý do gần nhất trước nó" = đếm dồn số sự kiện có lý do (C); các sự kiện cùng C trong 1 lần dừng
+                    // đi sau đúng 1 sự kiện có lý do → lấy lý do đó bằng MAX OVER. Thay CROSS APPLY TOP 1 (tính lại CTE cho từng dòng: 1–48 s) → ~40 ms.
+                    "k AS (SELECT Id, MachineId, Grp, StartTime, ReasonCode, Note, UpdatedBy, " +
+                    "  COUNT(ReasonCode) OVER (PARTITION BY MachineId, Grp ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS C FROM g WHERE Status IN (2, 3)), " +
+                    "p AS (SELECT Id, ReasonCode AS Own, C, MAX(ReasonCode) OVER (PARTITION BY MachineId, Grp, C) AS ReasonCode, " +
+                    "  MAX(CASE WHEN ReasonCode IS NOT NULL THEN Note END) OVER (PARTITION BY MachineId, Grp, C) AS Note, " +
+                    "  MAX(CASE WHEN ReasonCode IS NOT NULL THEN UpdatedBy END) OVER (PARTITION BY MachineId, Grp, C) AS UpdatedBy FROM k) " +
                     "UPDATE se SET ReasonCode = p.ReasonCode, Note = ISNULL(se.Note, p.Note), UpdatedBy = LEFT(ISNULL(p.UpdatedBy, N'') + N' (tự nối)', 50) " +
-                    "OUTPUT inserted.StartTime FROM dbo.StatusEvent se JOIN p ON p.Id = se.Id WHERE se.ReasonCode IS NULL", "@run", run);
+                    "OUTPUT inserted.StartTime FROM dbo.StatusEvent se JOIN p ON p.Id = se.Id WHERE se.ReasonCode IS NULL AND p.Own IS NULL AND p.C > 0", "@run", run);
                 if (t.Rows.Count > 0)
                 {
                     var times = t.Rows.Cast<DataRow>().Select(r => (DateTime)r[0]).ToList();
@@ -458,8 +471,7 @@ namespace MesWeb
                 "CAST(DATEDIFF(second, a.StartTime, a.EndTime) / 60.0 AS decimal(9,1)) AS SpanMinutes, a.Events, CAST(a.ErrSec / 60.0 AS decimal(9,1)) AS ErrMinutes, " +
                 "a.NoReason, a.Reasons, CASE WHEN a.Reasons = 1 THEN r.Name WHEN a.Reasons > 1 THEN N'Nhiều lý do' END AS ReasonName, a.Ids, " +
                 "CASE WHEN a.EndTime >= DATEADD(second, -5, SYSDATETIME()) THEN 1 ELSE 0 END AS Ongoing, " +
-                "(SELECT TOP 1 k.AlarmText FROM k WHERE k.MachineId = a.MachineId AND k.Grp = a.Grp AND k.AlarmText IS NOT NULL ORDER BY k.Sec DESC) AS AlarmText, " +
-                "(SELECT TOP 1 k.Note FROM k WHERE k.MachineId = a.MachineId AND k.Grp = a.Grp AND k.Note IS NOT NULL ORDER BY k.StartTime DESC) AS Note, " +
+                "a.AlarmText, a.Note, " +
                 "x.MoldChanges, sg.Code AS Suggest, sg.Name AS SuggestName " +
                 "FROM a JOIN dbo.Machine m ON m.MachineId = a.MachineId LEFT JOIN dbo.StopReason r ON r.Code = a.ReasonCode " +
                 "CROSS APPLY (SELECT COUNT(*) AS MoldChanges FROM dbo.MoldChange mc WHERE mc.MachineId = a.MachineId " +
