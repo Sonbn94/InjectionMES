@@ -13,6 +13,37 @@ document.addEventListener('focusin', function (ev) {
   if (t && t.tagName === 'INPUT' && !t.getAttribute('enterkeyhint') && !/^(checkbox|radio|button|submit|file|range|color|image|reset)$/i.test(t.type)) t.setAttribute('enterkeyhint', t.type === 'search' ? 'search' : 'done');   // phím Enter trên bàn phím hiện chữ "Xong"
 });
 
+// Vuốt ngang để đổi tab (điện thoại): mọi trang có thanh tab (.tabs) – vuốt trái = tab kế, vuốt phải = tab trước. (Tab khu ở Tổng quan có xử lý vuốt riêng.)
+(function () {
+  var sx = 0, sy = 0, t0 = 0, tgt = null;
+  function blocked(el) {                                           // không vuốt khi đang thao tác ô nhập, hộp thoại, bảng/khung cuộn ngang, ảnh/camera
+    for (var n = el; n && n.nodeType === 1 && n.id !== 'app'; n = n.parentNode) {
+      if (/^(INPUT|TEXTAREA|SELECT|CANVAS|VIDEO)$/.test(n.tagName) || n.classList.contains('dialog') || n.classList.contains('tabs')) return true;
+      if (n.scrollWidth > n.clientWidth + 4) { var ox = getComputedStyle(n).overflowX; if (ox === 'auto' || ox === 'scroll') return true; }
+    }
+    return false;
+  }
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1) { t0 = 0; return; }
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; t0 = Date.now(); tgt = e.target;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!t0 || !e.changedTouches.length) return;
+    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy, quick = Date.now() - t0 < 700; t0 = 0;
+    if (!quick || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (document.querySelector('.dialog') || !tgt || blocked(tgt)) return;
+    var bars = document.querySelectorAll('#app .tabs:not(.zonetabs)'), bar = null, i;
+    for (i = 0; i < bars.length; i++) if (bars[i].offsetParent !== null) { bar = bars[i]; break; }
+    if (!bar) return;
+    var bs = Array.prototype.filter.call(bar.children, function (b) { return b.tagName === 'BUTTON' && b.offsetParent !== null && !b.disabled; });
+    var cur = -1; bs.forEach(function (b, k) { if (b.classList.contains('on')) cur = k; });
+    var nx = bs[cur + (dx < 0 ? 1 : -1)];
+    if (cur < 0 || !nx) return;
+    nx.click();
+    try { nx.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (x) { }
+  }, { passive: true });
+})();
+
 // ============================================================ tiện ích
 function h(tag, attrs, kids) {
   var e = document.createElement(tag);
