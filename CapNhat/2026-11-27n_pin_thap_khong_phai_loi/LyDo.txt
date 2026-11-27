@@ -1,0 +1,9 @@
+﻿2026-11-27 (n) – FANUC báo "pin thấp" (BATTERY LOW) không còn bị tính là Lỗi; alarm mà máy vẫn ra shot thì vẫn Chạy
+Lý do: anh Sơn 27/11 – máy B-05 báo alarm nhưng vẫn chạy và có sản lượng, OEE chỉ ~5 %.
+Kiểm tra thật trên máy B-05 (192.168.10.115, chỉ đọc): cnc_statinfo.alarm = 2 (BATTERY LOW – pin nhớ yếu), cnc_alarm2 = 0, danh sách alarm trống. Trong 9,5 giờ: 135/136 lượt "alarm" và 1 249/1 250 shot ra ngay trong lúc báo alarm. Máy B-04 (cùng loại) alarm = 0.
+Tên alarm: máy FANUC TRẢ được tên + số khi có alarm thật (đã ghi: 501 "(X1)- OVERTRAVEL ( SOFT 1 )" ở A-02, A-03, A-10; 307 "(X1)APC ALARM: BATTERY LOW 1" ở B-05 lúc khởi động). B-05 hiện chỉ còn cờ pin thấp nên không có tên chi tiết nào để đọc.
+- Collector (FanucDriver): cờ alarm = 2 (BATTERY LOW) → cảnh báo "Pin thấp (BATTERY LOW) – cảnh báo, máy vẫn chạy", ghi vào Cảnh báo máy MỘT dòng liên tục, KHÔNG đổi trạng thái / OEE. alarm = 1 và EMERGENCY giữ như cũ.
+- Collector (MachineRunner): máy báo alarm thật nhưng vẫn ra shot trong cửa sổ chạy → vẫn Chạy (alarm vẫn ghi ở Cảnh báo máy). Hết shot mới đổi sang Lỗi, tính từ lúc shot đáng lẽ ra (shot cuối + 1 chu kỳ). Mọi máy (FANUC, Sumitomo…) dùng chung quy tắc này.
+- SQL 50: sửa lịch sử B-05 từ 27/11 14:00: 121 khoảng Lỗi sai → Chạy / Dừng (theo có shot trong khoảng hoặc ngắn ≤ 120 s); 129 dòng cảnh báo đổi tên "Pin thấp…"; tính lại OEE ca 26–27/11. Thử trước bằng giao dịch rồi hoàn tác: OEE ca 2 từ 5 % → ~75 % (A 88 %), ca 1 từ 0,3 % → 41 %.
+- Việc cần làm ngoài phần mềm: thay pin nhớ APC (pin lithium trên bộ điều khiển B-05) khi máy tắt điện có kế hoạch – cảnh báo vẫn hiện ở Cảnh báo máy cho tới khi thay.
+Cách cài: CAP_NHAT.bat (Run as administrator; tự khởi động lại dịch vụ Collector). Sau khi cài: Ctrl+F5.

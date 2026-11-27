@@ -367,7 +367,11 @@ namespace InjectionCollector.Drivers
             if (IsConnLost(rc)) { Fail(); throw new FocasException("cnc_statinfo", rc); }
             if (rc != Focas2.EW_OK) return;
             short emg = BitConverter.ToInt16(b, 12), alm = BitConverter.ToInt16(b, 14);
-            r.Alarm = emg != 0 || alm != 0;
+            // 27/11/2026: ODBST.alarm = 1 ALARM, 2 BATTERY LOW (pin nhớ yếu – chỉ là cảnh báo, máy vẫn chạy đủ shot). Trước đây mọi giá trị ≠ 0 tính là Lỗi:
+            // B-05 (alarm = 2, cnc_alarm2 = 0, danh sách alarm trống) bị ghi Lỗi cả ca dù ra sản lượng đều → A / OEE ≈ 5 %.
+            bool batteryLow = alm == 2;
+            if (batteryLow) r.WarningText = "Pin thấp (BATTERY LOW) – cảnh báo, máy vẫn chạy";
+            r.Alarm = emg != 0 || (alm != 0 && !batteryLow);
             if (r.Alarm == true) r.AlarmText = emg != 0 ? "EMERGENCY" : "ALARM";
             if (r.Alarm == true && _readAlarmMsg) ReadAlarmMessages(r, emg != 0);
         }

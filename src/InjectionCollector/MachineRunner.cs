@@ -319,9 +319,13 @@ namespace InjectionCollector
             }
             else if (emgOnly && producing) { r.Alarm = false; r.AlarmText = null; r.Alarms = null; }
 
+            // 27/11/2026: máy báo alarm nhưng VẪN ra shot trong cửa sổ chạy (cảnh báo không làm dừng máy) → vẫn Chạy, OEE tính theo thời gian chạy thật.
+            // Alarm vẫn ghi vào Cảnh báo máy. Chỉ khi hết shot (máy dừng thật) mới đổi sang Lỗi – tính từ lúc shot đáng lẽ ra (shot cuối + 1 chu kỳ).
+            bool alarmStops = r.Alarm == true && !producing;
+
             // ---- trạng thái
             MachineStatus st;
-            if (r.Alarm == true) st = MachineStatus.Alarm;
+            if (alarmStops) st = MachineStatus.Alarm;
             else if (doorIdle) st = MachineStatus.Idle;
             else if (doorRun) st = MachineStatus.Running;
             else if (r.AutoMode == false) st = MachineStatus.Idle;
@@ -334,12 +338,12 @@ namespace InjectionCollector
             DateTime? at = null;
             if (doorIdle && _statusKnown && _status == MachineStatus.Running)
                 at = _doorSince.Value < _since ? _since : _doorSince.Value;               // Dừng "MỞ CỬA" tính từ lúc mở cửa
-            else if ((st == MachineStatus.Idle && r.AutoMode != false || st == MachineStatus.Alarm && emgOnly) && _statusKnown && _status == MachineStatus.Running && _lastShot.HasValue)
+            else if ((st == MachineStatus.Idle && r.AutoMode != false || st == MachineStatus.Alarm) && _statusKnown && _status == MachineStatus.Running && _lastShot.HasValue)
             {
                 var t = _lastShot.Value.AddSeconds(_stdCycle ?? _lastCycle ?? 0);
                 at = t < _since ? _since : t > now ? now : t;
             }
-            bool changed = SetStatus(st, r.Alarm == true ? r.AlarmText : (st == MachineStatus.Idle && doorIdle ? "MỞ CỬA" : null), null, at);
+            bool changed = SetStatus(st, alarmStops ? r.AlarmText : (st == MachineStatus.Idle && doorIdle ? "MỞ CỬA" : null), null, at);
 
             if (!changed && (wroteShot || (now - _lastLive).TotalSeconds >= LiveWriteEverySec))
                 WriteLive();
@@ -421,6 +425,7 @@ namespace InjectionCollector
                 cur = new List<AlarmItem>();
                 if (r.Alarm == true) cur.Add(new AlarmItem { Message = string.IsNullOrEmpty(r.AlarmText) ? "ALARM" : r.AlarmText });
             }
+            if (!string.IsNullOrEmpty(r.WarningText)) { cur = new List<AlarmItem>(cur); cur.Add(new AlarmItem { Message = r.WarningText }); }   // cảnh báo không dừng máy: 1 dòng liên tục, không đổi trạng thái
             var keys = new HashSet<string>(cur.Select(a => a.Key));
             foreach (var k in _activeAlarms.Keys.Where(k => !keys.Contains(k)).ToList())
             {

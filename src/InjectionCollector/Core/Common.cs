@@ -37,6 +37,8 @@ namespace InjectionCollector.Core
         /// <summary>true = máy đang báo lỗi; null = không biết.</summary>
         public bool? Alarm;
         public string AlarmText;
+        /// <summary>Cảnh báo KHÔNG làm dừng máy (vd. FANUC BATTERY LOW – pin nhớ yếu): ghi vào Cảnh báo máy nhưng KHÔNG đổi trạng thái / OEE (27/11/2026).</summary>
+        public string WarningText;
         /// <summary>true = chế độ tự động/bán tự động; false = chế độ tay; null = không biết.</summary>
         public bool? AutoMode;
         /// <summary>Số shot driver tự đếm thêm (Modbus đếm sườn xung) – cộng dồn vào bộ đếm.</summary>
