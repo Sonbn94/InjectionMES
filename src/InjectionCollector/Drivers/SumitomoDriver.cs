@@ -25,6 +25,8 @@ namespace InjectionCollector.Drivers
     /// { "SyncPollMs":1000, "OfflineAfterSec":20, "ShotCounterTag":"ShotCount", "CycleTimeTag":"CycleTime_s", "IncludeUnmapped":false,
     ///   "Tags":[ {"Name":"ShotCount","Code":"C300"}, {"Name":"CycleTime_s","Code":"T300"}, {"Name":"InjPressPeak","Code":"P300","Scale":1} ] }
     /// Mỗi lần Read() trả 1 shot chưa đọc (cũ nhất trước) → mỗi shot 1 dòng dbo.Shot với đúng giá trị của shot đó.
+    /// 27/11/2026: tag có "Kind":"Setpoint" (giá trị CÀI ĐẶT máy gửi kèm mỗi shot: V0, P1, T39, H1…) không ghi vào Shot.Params
+    /// mà vào giá trị hiện tại + lịch sử thay đổi thông số (ParamCurrent / ParamChange) như thông số cài đặt FANUC.
     /// </summary>
     public class SumitomoDriver : IMachineDriver
     {
@@ -34,6 +36,7 @@ namespace InjectionCollector.Drivers
         readonly int _offlineSec;
         readonly bool _includeUnmapped;
         readonly List<TagDef> _tags = new List<TagDef>();
+        readonly HashSet<string> _setpoints = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         SumitomoServer.Station _st;
         double? _lastCounter, _lastCycle;
         Dictionary<string, double> _lastValues = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -55,7 +58,9 @@ namespace InjectionCollector.Drivers
                     if (t == null) continue;
                     string c = MiniJson.Str(t, "Code", "").Trim().ToUpperInvariant();
                     if (c == "") continue;
-                    _tags.Add(new TagDef { Code = c, Name = MiniJson.Str(t, "Name", c), Scale = MiniJson.Num(t, "Scale", 1), Offset = MiniJson.Num(t, "Offset", 0) });
+                    var td = new TagDef { Code = c, Name = MiniJson.Str(t, "Name", c), Scale = MiniJson.Num(t, "Scale", 1), Offset = MiniJson.Num(t, "Offset", 0) };
+                    _tags.Add(td);
+                    if (MiniJson.Str(t, "Kind", "Process").Equals("Setpoint", StringComparison.OrdinalIgnoreCase)) _setpoints.Add(td.Name);
                 }
             if (!_tags.Any(t => t.Name.Equals(_shotTag, StringComparison.OrdinalIgnoreCase)) && !_includeUnmapped)
                 throw new ArgumentException("Tags chưa có tag bộ đếm shot \"" + _shotTag + "\" (mã cột C300).");
@@ -88,7 +93,7 @@ namespace InjectionCollector.Drivers
         {
             if (_st == null || !_st.Alive(_offlineSec) && !_st.HasPending)
                 throw new Exception("máy " + _ip + " không gửi dữ liệu quá " + _offlineSec + " s (mất kết nối 8501/8502)");
-            var r = new Reading();
+            var r = new Reading { Setpoints = _setpoints.Count > 0 ? _setpoints : null };
             string[] items; SumitomoServer.Shot shot = _st.NextShot(out items);
             if (shot != null && items != null)
             {

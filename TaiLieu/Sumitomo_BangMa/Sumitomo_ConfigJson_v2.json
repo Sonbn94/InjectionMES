@@ -1,0 +1,655 @@
+{
+ "Protocol": "SumitomoIII",
+ "_GhiChu": "v2 27/11/2026 - ten ma chot theo SSDPM.h cua may (8481 ma). Driver SumitomoIII chua viet.",
+ "ServerPorts": {
+  "Sync": 8501,
+  "Async": 8502,
+  "DtpOut": 8504,
+  "DtpIn": 8505
+ },
+ "PollIntervalMs": 2000,
+ "MachineIp": "192.168.6.44",
+ "ShotCounterTag": "ShotCount",
+ "CycleTimeTag": "CycleTime_s",
+ "MapBy": "Code",
+ "Tags": [
+  {
+   "Name": "ShotCount",
+   "Code": "C300",
+   "DataType": "Long",
+   "Unit": "",
+   "Kind": "Process",
+   "Desc": "Tổng số shot",
+   "NameEN": "Total_number_of_shots",
+   "NameJP": "総ｼｮｯﾄ数",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "CycleTime_s",
+   "Code": "T300",
+   "DataType": "Double",
+   "Unit": "s",
+   "Kind": "Process",
+   "Desc": "Thời gian chu kỳ",
+   "NameEN": "Actual_v.:Cycle_time",
+   "NameJP": "実績表示:ｻｲｸﾙ時間",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "FillTime_s",
+   "Code": "T301",
+   "DataType": "Double",
+   "Unit": "s",
+   "Kind": "Process",
+   "Desc": "Thời gian điền đầy (phun)",
+   "NameEN": "Actual_v.:Filling_time",
+   "NameJP": "実績表示:充填時間",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "PlastTime_s",
+   "Code": "T302",
+   "DataType": "Double",
+   "Unit": "s",
+   "Kind": "Process",
+   "Desc": "Thời gian định lượng",
+   "NameEN": "Actual_v.:Plasticizing_time",
+   "NameJP": "実績表示:計量時間",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "ScrewMoveHold_s",
+   "Code": "T307",
+   "DataType": "Double",
+   "Unit": "s",
+   "Kind": "Process",
+   "Desc": "Thời gian trục vít dịch chuyển trong giữ áp",
+   "NameEN": "Actual:Scw_move_time_dur.hold.",
+   "NameJP": "実績表示:保圧中ｽｸﾘｭ移動時間",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "FillTime1_s",
+   "Code": "T306",
+   "DataType": "Double",
+   "Unit": "s",
+   "Kind": "Process",
+   "Desc": "Thời gian điền đầy 1",
+   "NameEN": "Actual_v.:Filling_time1",
+   "NameJP": "実績表示:充填時間1",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "MinCushion_mm",
+   "Code": "S303",
+   "DataType": "Double",
+   "Unit": "mm",
+   "Kind": "Process",
+   "Desc": "Vị trí đệm nhỏ nhất",
+   "NameEN": "Actual_v.:Min.cushion_position",
+   "NameJP": "実績表示:最小ｸｯｼｮﾝ位置",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "HoldEndPos_mm",
+   "Code": "S304",
+   "DataType": "Double",
+   "Unit": "mm",
+   "Kind": "Process",
+   "Desc": "Vị trí kết thúc giữ áp",
+   "NameEN": "Actual_v.:Hold_pres._end_pos.",
+   "NameJP": "実績表示:保圧完了位置",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "VPPos_mm",
+   "Code": "S302",
+   "DataType": "Double",
+   "Unit": "mm",
+   "Kind": "Process",
+   "Desc": "Vị trí chuyển V-P",
+   "NameEN": "Actual_v.:Ｖ-Pswitch_position",
+   "NameJP": "実績表示:ＶP切換位置",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "InjStartPos_mm",
+   "Code": "S301",
+   "DataType": "Double",
+   "Unit": "mm",
+   "Kind": "Process",
+   "Desc": "Vị trí trước khi phun (bắt đầu phun)",
+   "NameEN": "Actual_v.:Injection_start_pos.",
+   "NameJP": "実績表示:充填前位置",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "FillPeak",
+   "Code": "P300",
+   "DataType": "Double",
+   "Unit": "MPa",
+   "Kind": "Process",
+   "Desc": "Áp đỉnh khi điền đầy",
+   "NameEN": "Actual_v.:Filling_peak",
+   "NameJP": "実績表示:充填ﾋﾟｰｸ",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "TempZ15",
+   "Code": "H306",
+   "DataType": "Double",
+   "Unit": "°C",
+   "Kind": "Process",
+   "Desc": "Nhiệt độ thực Z15 (Z15b)",
+   "NameEN": "actual_expression:Z15",
+   "NameJP": "温度実績表示:Z15(Z15b)",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "TempZ5",
+   "Code": "H305",
+   "DataType": "Double",
+   "Unit": "°C",
+   "Kind": "Process",
+   "Desc": "Nhiệt độ thực Z5 (Z15a)",
+   "NameEN": "actual_expression:Z5",
+   "NameJP": "温度実績表示:Z5(Z15a)",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "TempZ4",
+   "Code": "H304",
+   "DataType": "Double",
+   "Unit": "°C",
+   "Kind": "Process",
+   "Desc": "Nhiệt độ thực Z4",
+   "NameEN": "actual_expression:Z4",
+   "NameJP": "温度実績表示:Z4",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "TempZ2",
+   "Code": "H302",
+   "DataType": "Double",
+   "Unit": "°C",
+   "Kind": "Process",
+   "Desc": "Nhiệt độ thực Z2",
+   "NameEN": "Temp.actual_expression:Z2",
+   "NameJP": "温度実績表示:Z2",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "TempZ1",
+   "Code": "H301",
+   "DataType": "Double",
+   "Unit": "°C",
+   "Kind": "Process",
+   "Desc": "Nhiệt độ thực Z1",
+   "NameEN": "Temp.actual_expression:Z1",
+   "NameJP": "温度実績表示:Z1",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "TempCooling",
+   "Code": "H307",
+   "DataType": "Double",
+   "Unit": "°C",
+   "Kind": "Process",
+   "Desc": "Nhiệt độ thực vùng làm mát (cổ nạp liệu)",
+   "NameEN": "actual_expression:Cooling",
+   "NameJP": "温度実績表示:水冷",
+   "Confidence": "XAC NHAN (SSDPM.h)"
+  },
+  {
+   "Name": "III3",
+   "Code": "III3",
+   "DataType": "Long",
+   "Unit": "",
+   "Kind": "Process",
+   "Desc": "Cờ do pIjCom tự thêm (không có trong SSDPM.h)",
+   "Confidence": "CHUA BIET"
+  },
+  {
+   "Name": "III2",
+   "Code": "III2",
+   "DataType": "Long",
+   "Unit": "",
+   "Kind": "Process",
+   "Desc": "Cờ do pIjCom tự thêm (không có trong SSDPM.h)",
+   "Confidence": "CHUA BIET"
+  },
+  {
+   "Name": "III1",
+   "Code": "III1",
+   "DataType": "Long",
+   "Unit": "",
+   "Kind": "Process",
+   "Desc": "Cờ do pIjCom tự thêm (không có trong SSDPM.h)",
+   "Confidence": "CHUA BIET"
+  }
+ ],
+ "StatusRecords": [
+  {
+   "Type": 9,
+   "Name": "MachineCondition",
+   "Code": "A73",
+   "Desc": "Trạng thái máy (成形機状態), VD 1,A73,OPERATE"
+  },
+  {
+   "Type": 11,
+   "Name": "MoldCondName",
+   "Desc": "Tên điều kiện ép đang chạy, VD CLOCK3 9/3 (suy luận, K800 = 成形条件名)"
+  },
+  {
+   "Type": 6,
+   "Name": "UnitStatus",
+   "Desc": "UNIT,1,X975..X979 - chưa rõ (SSDPM có F975..F979 = cờ hiển thị màn hình)"
+  },
+  {
+   "Type": 2,
+   "Name": "Type2",
+   "Desc": "0001,01001,A0001 - chưa rõ"
+  },
+  {
+   "Type": 3,
+   "Name": "Type3",
+   "Desc": "1 - chưa rõ"
+  },
+  {
+   "Type": 4,
+   "Name": "Type4",
+   "Desc": "115 - chưa rõ"
+  }
+ ],
+ "DeXuatDanhSachMoi": {
+  "_GhiChu": "Gui xuong may qua 8505 DOWNLOAD (0x13) sub-header loai 5. Giu nguyen 16 o dau (thu tu cu), them tu o 17; o 97-99 de may tu dien III3..III1. Toi da 96 ma. CHUA THU voi may that.",
+  "GiuNguyen": [
+   "T300",
+   "T301",
+   "T302",
+   "T307",
+   "T306",
+   "S303",
+   "S304",
+   "S302",
+   "S301",
+   "P300",
+   "H306",
+   "H305",
+   "H304",
+   "H302",
+   "H301",
+   "H307"
+  ],
+  "ThemGiaTriThuc": [
+   {
+    "Code": "H303",
+    "NameJP": "温度実績表示:Z3",
+    "NameEN": "actual_expression:Z3"
+   },
+   {
+    "Code": "H308",
+    "NameJP": "温度実績表示:金型1",
+    "NameEN": "actual_expression:Mold_1"
+   },
+   {
+    "Code": "H309",
+    "NameJP": "温度実績表示:金型2",
+    "NameEN": "actual_expression:Mold_2"
+   },
+   {
+    "Code": "H310",
+    "NameJP": "温度実績表示:樹脂",
+    "NameEN": "actual_expression:Resin"
+   },
+   {
+    "Code": "H311",
+    "NameJP": "温度実績表示:作動油",
+    "NameEN": "actual_expression:Oil"
+   },
+   {
+    "Code": "P303",
+    "NameJP": "実績表示:保圧ﾋﾟｰｸ",
+    "NameEN": "Actual_v.:Hold_pressure_peak"
+   },
+   {
+    "Code": "P305",
+    "NameJP": "実績表示:計量前圧力",
+    "NameEN": "Actual_v.:Plast_start_pres."
+   },
+   {
+    "Code": "P306",
+    "NameJP": "実績表示:型締力",
+    "NameEN": "Actual_v.:Clamping_force"
+   },
+   {
+    "Code": "P220",
+    "NameJP": "実績表示:ｻｲｸﾙ_ﾋﾟｰｸ圧",
+    "NameEN": "Actual_v.:Cycle_peak_press"
+   },
+   {
+    "Code": "S305",
+    "NameJP": "実績表示:計量前位置",
+    "NameEN": "Actual_v.:Plast_start_pos."
+   },
+   {
+    "Code": "S306",
+    "NameJP": "実績表示:全域最大圧時ｽｸﾘｭ位置",
+    "NameEN": "Actual_v.:Max.pres._posision"
+   },
+   {
+    "Code": "S365",
+    "NameJP": "実績表示:型厚位置",
+    "NameEN": "Actual_v.:Mold_space_position"
+   },
+   {
+    "Code": "N306",
+    "NameJP": "実績表示:ｽｸﾘｭ回転数",
+    "NameEN": "Actual_v.:Revolution_of_screw"
+   },
+   {
+    "Code": "N307",
+    "NameJP": "実績表示:ｽｸﾘｭﾄﾙｸ",
+    "NameEN": "実績表示:ｽｸﾘｭﾄﾙｸ"
+   },
+   {
+    "Code": "T303",
+    "NameJP": "実績表示:型閉時間",
+    "NameEN": "Actual_v.:Mold_close_time"
+   },
+   {
+    "Code": "T304",
+    "NameJP": "実績表示:型開時間",
+    "NameEN": "Actual_v.:Mold_open_time"
+   },
+   {
+    "Code": "T274",
+    "NameJP": "実績表示:ｴｼﾞｪｸﾀﾄｰﾀﾙ時間",
+    "NameEN": "Actual_v.:Ejector_total_time"
+   },
+   {
+    "Code": "T340",
+    "NameJP": "ﾉｽﾞﾙﾀｯﾁ（実績）",
+    "NameEN": "Nozzle_touch（Actual）"
+   },
+   {
+    "Code": "T350",
+    "NameJP": "充填・保圧（実績）",
+    "NameEN": "Filling・hold_press.（Actual）"
+   },
+   {
+    "Code": "T360",
+    "NameJP": "休止実時間（実績）",
+    "NameEN": "休止実時間（Actual）"
+   },
+   {
+    "Code": "T333",
+    "NameJP": "脱圧時間（実績）",
+    "NameEN": "脱圧時間（Actual）"
+   },
+   {
+    "Code": "T320",
+    "NameJP": "ｻｲｸﾙ時間（実績）",
+    "NameEN": "Cycle_time（Actual）"
+   }
+  ],
+  "ThemGiaTriCaiDat": [
+   {
+    "Code": "V0",
+    "NameJP": "充填速度(7速3段)",
+    "NameEN": "Filling_velocity(7v-3rd)"
+   },
+   {
+    "Code": "V1",
+    "NameJP": "充填速度(7速4段)",
+    "NameEN": "Filling_velocity(7v-4th)"
+   },
+   {
+    "Code": "V2",
+    "NameJP": "充填速度(7速5段)",
+    "NameEN": "Filling_velocity(7v-5th)"
+   },
+   {
+    "Code": "V3",
+    "NameJP": "充填速度(7速6段)",
+    "NameEN": "Filling_velocity(7v-6th)"
+   },
+   {
+    "Code": "V4",
+    "NameJP": "充填速度(7速7段)",
+    "NameEN": "Filling_velocity(7v-7th)"
+   },
+   {
+    "Code": "S0",
+    "NameJP": "充填位置(7速3段)",
+    "NameEN": "Filling_position(7v-3rd)"
+   },
+   {
+    "Code": "S1",
+    "NameJP": "充填位置(7速4段)",
+    "NameEN": "Filling_position(7v-4th)"
+   },
+   {
+    "Code": "S2",
+    "NameJP": "充填位置(7速5段)",
+    "NameEN": "Filling_position(7v-5th)"
+   },
+   {
+    "Code": "S3",
+    "NameJP": "充填位置(7速6段)",
+    "NameEN": "Filling_position(7v-6th)"
+   },
+   {
+    "Code": "S4",
+    "NameJP": "充填位置(7速7段)",
+    "NameEN": "Filling_position(7v-7th)"
+   },
+   {
+    "Code": "P10",
+    "NameJP": "充填最高圧力",
+    "NameEN": "Filling_Max.pressure"
+   },
+   {
+    "Code": "P0",
+    "NameJP": "V-P圧力",
+    "NameEN": "V-P_pressure"
+   },
+   {
+    "Code": "P1",
+    "NameJP": "保圧圧力(1段)",
+    "NameEN": "Hold_pressure(1st)"
+   },
+   {
+    "Code": "P2",
+    "NameJP": "保圧圧力(2段)",
+    "NameEN": "Hold_pressure(2nd)"
+   },
+   {
+    "Code": "P3",
+    "NameJP": "保圧圧力(3段)",
+    "NameEN": "Hold_pressure(3rd)"
+   },
+   {
+    "Code": "P4",
+    "NameJP": "保圧圧力(4段)",
+    "NameEN": "Hold_pressure(4th)"
+   },
+   {
+    "Code": "T1",
+    "NameJP": "保圧時間(1段)",
+    "NameEN": "Hold_time(1st)"
+   },
+   {
+    "Code": "T2",
+    "NameJP": "保圧時間(2段)",
+    "NameEN": "Hold_time(2nd)"
+   },
+   {
+    "Code": "T3",
+    "NameJP": "保圧時間(3段)",
+    "NameEN": "Hold_time(3rd)"
+   },
+   {
+    "Code": "T4",
+    "NameJP": "保圧時間(4段)",
+    "NameEN": "Hold_time(4th)"
+   },
+   {
+    "Code": "V5",
+    "NameJP": "保圧中速度",
+    "NameEN": "Speed_dur._hold."
+   },
+   {
+    "Code": "T39",
+    "NameJP": "冷却時間",
+    "NameEN": "Cooling_time"
+   },
+   {
+    "Code": "T40",
+    "NameJP": "休止時間",
+    "NameEN": "Interval_time"
+   },
+   {
+    "Code": "T0",
+    "NameJP": "充填遅延時間",
+    "NameEN": "Filling_delay_time"
+   },
+   {
+    "Code": "T32",
+    "NameJP": "計量遅延時間",
+    "NameEN": "Plasticizing_delay_time"
+   },
+   {
+    "Code": "T31",
+    "NameJP": "射出時間",
+    "NameEN": "Injection_time"
+   },
+   {
+    "Code": "S6",
+    "NameJP": "計量位置(1段)",
+    "NameEN": "Plasticizing_position(1st)"
+   },
+   {
+    "Code": "S7",
+    "NameJP": "計量位置(2段)",
+    "NameEN": "Plasticizing_position(2nd)"
+   },
+   {
+    "Code": "S8",
+    "NameJP": "計量位置(3段)",
+    "NameEN": "Plasticizing_position(3rd)"
+   },
+   {
+    "Code": "S9",
+    "NameJP": "計量完了位置",
+    "NameEN": "Screw_rotate_end_position"
+   },
+   {
+    "Code": "P6",
+    "NameJP": "背圧(計量1段)",
+    "NameEN": "Back_pressure(fill_1st)"
+   },
+   {
+    "Code": "P7",
+    "NameJP": "背圧(計量2段)",
+    "NameEN": "Back_pressure(fill_2nd)"
+   },
+   {
+    "Code": "P8",
+    "NameJP": "背圧(計量3段)",
+    "NameEN": "Back_pressure(fill_3rd)"
+   },
+   {
+    "Code": "P9",
+    "NameJP": "背圧(計量完了位置)",
+    "NameEN": "Back_pressure(fill_last)"
+   },
+   {
+    "Code": "N6",
+    "NameJP": "計量回転数(計量1段)",
+    "NameEN": "Plast._screw_rev.(fill_1st)"
+   },
+   {
+    "Code": "N7",
+    "NameJP": "計量回転数(計量2段)",
+    "NameEN": "Plast._screw_rev.(fill_2nd)"
+   },
+   {
+    "Code": "N8",
+    "NameJP": "計量回転数(計量3段)",
+    "NameEN": "Plast._screw_rev.(fill_3rd)"
+   },
+   {
+    "Code": "N9",
+    "NameJP": "計量回転数(計量完了位置)",
+    "NameEN": "Plast._screw_rev.(fill_lastth)"
+   },
+   {
+    "Code": "S5",
+    "NameJP": "s5ｻｯｸﾊﾞｯｸ",
+    "NameEN": "s5_Pull_back"
+   },
+   {
+    "Code": "S10",
+    "NameJP": "s10ｻｯｸﾊﾞｯｸ",
+    "NameEN": "s10_Pull_back"
+   },
+   {
+    "Code": "S110",
+    "NameJP": "計量後ｻｯｸﾊﾞｯｸ",
+    "NameEN": "Pull_back_after_plasticizing"
+   },
+   {
+    "Code": "H1",
+    "NameJP": "成形温度主設定:Z1",
+    "NameEN": "Process_temp.setting:Z1"
+   },
+   {
+    "Code": "H2",
+    "NameJP": "成形温度主設定:Z2",
+    "NameEN": "Process_temp.setting:Z2"
+   },
+   {
+    "Code": "H3",
+    "NameJP": "成形温度主設定:Z3",
+    "NameEN": "Process_temp.setting:Z3"
+   },
+   {
+    "Code": "H4",
+    "NameJP": "成形温度主設定:Z4",
+    "NameEN": "Process_temp.setting:Z4"
+   },
+   {
+    "Code": "H5",
+    "NameJP": "成形温度主設定:Z5(Z15a)",
+    "NameEN": "Process_temp.setting:Z5"
+   },
+   {
+    "Code": "H6",
+    "NameJP": "成形温度主設定:Z15(Z15b)",
+    "NameEN": "Process_temp.setting:Z15"
+   },
+   {
+    "Code": "H7",
+    "NameJP": "成形温度主設定:水冷",
+    "NameEN": "Process_temp.setting:Cooling"
+   },
+   {
+    "Code": "H8",
+    "NameJP": "成形温度主設定:金型1",
+    "NameEN": "Process_temp.setting:Mold"
+   },
+   {
+    "Code": "H9",
+    "NameJP": "成形温度主設定:金型2",
+    "NameEN": "Process_temp.setting:Mold"
+   }
+  ],
+  "Payload": "X,T300,T301,T302,T307,T306,S303,S304,S302,S301,P300,H306,H305,H304,H302,H301,H307,H303,H308,H309,H310,H311,P303,P305,P306,P220,S305,S306,S365,N306,N307,T303,T304,T274,T340,T350,T360,T333,T320,V0,V1,V2,V3,V4,S0,S1,S2,S3,S4,P10,P0,P1,P2,P3,P4,T1,T2,T3,T4,V5,T39,T40,T0,T32,T31,S6,S7,S8,S9,P6,P7,P8,P9,N6,N7,N8,N9,S5,S10,S110,H1,H2,H3,H4,H5,H6,H7,H8,H9,"
+ },
+ "Notes": [
+  "K100-K599 = tham so servo, pIjCom cam dua vao du lieu shot.",
+  "Ma cai dat (V,S,P,T,H...) KHONG bi cam -> dua vao danh sach thi moi shot co luon gia tri cai dat (thay cho Setpoint cua FANUC).",
+  "Gio may nhanh hon PC ~4 phut - dung gio PC."
+ ]
+}

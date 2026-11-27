@@ -129,3 +129,10 @@ Giờ máy B-09 nhanh hơn PC ~4 phút.
 - Thêm máy: web → Danh mục → Máy: Địa chỉ IP = IP máy ép, Mẫu cấu hình `SUMITOMO-III` (giao thức SumitomoIII lấy theo mẫu – SQL 39), Bật thu thập.
   Trên máy ép: ServerIP = IP máy chủ MES trên mạng của máy (máy chủ phải có card mạng cùng dải). Tường lửa 4 cổng mở bởi gói (LocalSubnet).
 - Đã thử: máy giả lập (`FakeSumi`, giống log máy 192.168.6.44) ↔ Collector thử trên MES_THU: handshake 4 cổng, ACK, 12/12 shot ghi đúng giá trị + thời điểm, máy IP lạ bị từ chối. CHƯA thử máy thật.
+
+## 10. Bảng mã SSDPM.h + thêm 72 mã (27/11/2026 – gói 2026-11-27h)
+- Bảng mã đầy đủ của máy (8481 mã, tên Nhật / Anh, cột giá trị thực / bị cấm / đề xuất): `TaiLieu\Sumitomo_BangMa\Sumitomo_BangMa_SSDPM.csv`; đề xuất cấu hình: `Sumitomo_ConfigJson_v2.json` (anh Sơn gửi). Xác nhận nghĩa mục 5b: T307 = thời gian trục vít dịch chuyển trong giữ áp, T306 = Filling time 1, H306 = Z15, H305 = Z5.
+- SQL 45: mẫu SUMITOMO-III thêm 22 mã đo thực tế (H303 H308–H311, P303 P305 P306 P220, S305 S306 S365, N306 N307, T303 T304 T274 T340 T350 T360 T333 T320) + 50 mã cài đặt (V0–V5, S0–S10, S110, P0–P4, P6–P10, T0–T4, T31 T32 T39 T40, N6–N9, H1–H9). Tên giữ cũ cho 20 tag đã có; tag mới: đo thực tế tên tiếng Anh, cài đặt tiền tố `Set…`. Áp suất Scale 10.19716 (kgf/cm²), P306 (lực kẹp) để nguyên, đơn vị "tf?" – kiểm tra với màn hình (384 tf).
+- Collector: `"Kind":"Setpoint"` → `Reading.Setpoints` → ParamCurrent (Kind Setpoint) + ParamChange (lịch sử thay đổi, cần 2 lần đọc giống nhau), không ghi vào Shot.Params / Sample.
+- **Máy chỉ gửi mã có trong danh sách xuất (record loại 5, hiện 17 mã + NON).** Muốn có mã mới: đổi danh sách trên máy. Đề xuất v2: gửi danh sách mới xuống máy qua 8505 DOWNLOAD (0x13, sub-header loại 5, payload `X,T300,…,H9,` – giữ 16 ô đầu, tối đa 96 mã) – CHƯA viết, CHƯA thử máy thật; driver hiện CHỈ ĐỌC (từ chối mọi lệnh ghi). Cần anh Sơn quyết trước khi làm (ghi vào máy).
+- Chưa thử Collector mới bằng FakeSumi: Collector thật đang giữ cổng 8501–8505.

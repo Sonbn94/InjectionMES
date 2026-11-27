@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-27 (h) – Máy Sumitomo: khai báo thêm 72 mã dữ liệu (gói `2026-11-27h_sumitomo_them_ma`)
+**Lý do**: anh Sơn 27/11 gửi bảng mã SSDPM.h (8481 mã) + danh sách cần lấy thêm (`Sumitomo_ConfigJson_v2.json`) – lưu ở `TaiLieu\Sumitomo_BangMa\`.
+**Nội dung**: SQL 45 nối thêm 72 tag vào mẫu SUMITOMO-III (22 đo thực tế Kind Process, 50 cài đặt Kind Setpoint; mã đã có thì bỏ qua) + 72 tên ParamLabel; áp suất Scale 10.19716 → kgf/cm². Collector (`SumitomoDriver`): tag Setpoint → `Reading.Setpoints` → giá trị hiện tại + lịch sử thay đổi thông số, không vào Shot.Params. Chi tiết `TaiLieu\Sumitomo_iii.md` mục 10.
+**Quan trọng**: máy chỉ gửi mã có trong danh sách xuất của máy (hiện 17). Mã mới chưa có giá trị cho tới khi đổi danh sách trên máy (gửi danh sách qua 8505 – chưa làm, chờ anh Sơn quyết vì phải ghi vào máy).
+**Đã kiểm tra**: SQL 45 chạy 2 lần trên MES_THU (thêm 72 rồi 0; 92 tag, JSON hợp lệ, Scale dạng số thường, chữ Việt / Nhật đúng); Collector build OK. **Chưa thử** Collector mới với FakeSumi (cổng đang bị Collector thật giữ).
+**Quay lại**: Collector cũ từ `Backup\`; tag thừa không hại (máy không gửi thì không có giá trị).
+
 ## 2026-11-27 (g) – Chốt nghĩa mã cột máy Sumitomo theo màn hình B-09 (gói `2026-11-27g_sumitomo_chot_ma_cot`)
 **Lý do**: anh Sơn 27/11 gửi ảnh màn hình Z-INJ + TEMP máy B-09 (12:47 giờ máy), yêu cầu khớp dữ liệu.
 **Kết quả**: khớp với shot 2145454 / 2145455 – S302 (`ChargeEnd_mm`) là **vị trí chuyển V-P**, S301 là **vị trí bắt đầu phun**, P300 máy gửi MPa (212.03 = 2162 kgf/cm²) → **lưu kgf/cm²** (Scale 10.19716 trong mẫu + đổi dữ liệu cũ Shot / Sample / ParamCurrent của máy Sumitomo, chỉ giá trị ≤ 400), H307 là **nước họng liệu (Water)**, H301/302/304/305 = vùng 1/2/4/5; vùng 3, áp giữ, lực kẹp máy không gửi. Chi tiết: `TaiLieu\Sumitomo_iii.md` mục 5b.
@@ -1348,3 +1355,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-27e_chung_chi_may_tinh** lúc 2026-11-27 08:39:03 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27e_chung_chi_may_tinh_20261127_083851`
 
 > **Đã cài gói 2026-11-27f_ly_do_dung_tai_nhanh** lúc 2026-11-27 08:59:20 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27f_ly_do_dung_tai_nhanh_20261127_085908`
+
+> **Đã cài gói 2026-11-27g_sumitomo_chot_ma_cot** lúc 2026-11-27 12:55:04 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27g_sumitomo_chot_ma_cot_20261127_125503`

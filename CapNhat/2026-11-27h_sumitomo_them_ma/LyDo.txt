@@ -1,0 +1,8 @@
+﻿2026-11-27 (h) – Máy Sumitomo: khai báo thêm 72 mã dữ liệu (bảng mã SSDPM.h)
+Lý do: anh Sơn 27/11 gửi bảng mã Sumitomo + danh sách dữ liệu cần lấy thêm (Sumitomo_ConfigJson_v2.json).
+- SQL 45: thêm vào mẫu SUMITOMO-III 22 giá trị đo thực tế (nhiệt vùng 3, khuôn 1/2, nhựa, dầu; áp giữ đỉnh, áp đỉnh chu kỳ, lực kẹp; vị trí trước định lượng; tốc độ / mô-men trục vít; thời gian đóng / mở khuôn, đẩy, chạm vòi…) và 50 giá trị cài đặt (tốc độ / vị trí phun, áp / thời gian giữ áp, làm nguội, áp lưng, tốc độ trục vít, hút lui, nhiệt cài đặt…), kèm tên hiển thị tiếng Việt.
+- Áp suất lưu kgf/cm² (máy gửi MPa × 10.19716) như áp phun đỉnh.
+- Collector: tag Kind Setpoint (giá trị cài đặt) ghi vào giá trị hiện tại + lịch sử thay đổi thông số, không ghi vào từng shot.
+- Tag cũ giữ nguyên.
+LƯU Ý: máy chỉ gửi các mã có trong DANH SÁCH XUẤT của máy (hiện 17 mã). Mã mới chỉ có giá trị khi danh sách trên máy được đổi.
+Cách cài: CAP_NHAT.bat (Run as administrator). Collector khởi động lại vài giây.
