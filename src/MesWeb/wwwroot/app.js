@@ -2,6 +2,17 @@
    Mọi nội dung đưa lên trang đều qua textContent / h() nên không chèn được mã HTML từ dữ liệu. */
 'use strict';
 
+// Mọi ô nhập một dòng: bấm Enter / nút "Xong" trên bàn phím điện thoại → ẩn bàn phím (bỏ focus). Chạy sau xử lý Enter riêng của từng ô (tìm kiếm, nhảy ô…).
+document.addEventListener('keydown', function (ev) {
+  if (ev.key !== 'Enter' && ev.keyCode !== 13) return;
+  var t = ev.target;
+  if (t && t.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file|range|color|image|reset)$/i.test(t.type)) setTimeout(function () { if (document.activeElement === t) t.blur(); }, 0);
+});
+document.addEventListener('focusin', function (ev) {
+  var t = ev.target;
+  if (t && t.tagName === 'INPUT' && !t.getAttribute('enterkeyhint') && !/^(checkbox|radio|button|submit|file|range|color|image|reset)$/i.test(t.type)) t.setAttribute('enterkeyhint', t.type === 'search' ? 'search' : 'done');   // phím Enter trên bàn phím hiện chữ "Xong"
+});
+
 // ============================================================ tiện ích
 function h(tag, attrs, kids) {
   var e = document.createElement(tag);
@@ -46,7 +57,6 @@ function numInput(kind, attrs) {
     try { e.setSelectionRange(i, i); } catch (x) { }
   });
   e.addEventListener('focus', function () { if (e.value) setTimeout(function () { try { e.select(); } catch (x) { } }, 0); });   // chạm vào = chọn hết, gõ đè luôn
-  e.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.keyCode === 13) e.blur(); });   // nút "Xong/Done" trên bàn phím điện thoại → ẩn bàn phím
   return e;
 }
 function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); return e; }
