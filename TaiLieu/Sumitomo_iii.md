@@ -91,7 +91,7 @@ Khác FANUC: Sumitomo gửi **giá trị đo thực tế mỗi shot** → mọi 
 | S304 | CushionEnd_mm | Hold end pos 2.57 | ✅ |
 | S302 | ChargeEnd_mm | **V-P switch pos 23.50** | ✅ – không phải vị trí kết thúc định lượng |
 | S301 | S301_mm | **Fill start pos 160.00** | ✅ (= vị trí kết thúc định lượng, cài 160) |
-| P300 | InjPressPeak | Fill peak pres 2162 kgf/cm² | ✅ đơn vị **MPa**: 212.03 × 10.197 = 2162 |
+| P300 | InjPressPeak | Fill peak pres 2162 kgf/cm² | ✅ máy gửi **MPa** (212.03); từ gói 27g Scale 10.19716 → MES lưu **kgf/cm²** như màn hình (dữ liệu cũ đã đổi) |
 | H301/H302 | TempH301/302 | Vùng 1 (270) / vùng 2 (275) | ✅ |
 | H304/H305 | TempH304/305 | Vùng 4 / 5 (290) | theo số thứ tự (vùng 3/4/5 cùng 290) – **vùng 3 (H303) máy không gửi** |
 | H306 | TempH306 | – | 0.0, vùng không dùng |

@@ -10,10 +10,10 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ## 2026-11-27 (g) – Chốt nghĩa mã cột máy Sumitomo theo màn hình B-09 (gói `2026-11-27g_sumitomo_chot_ma_cot`)
 **Lý do**: anh Sơn 27/11 gửi ảnh màn hình Z-INJ + TEMP máy B-09 (12:47 giờ máy), yêu cầu khớp dữ liệu.
-**Kết quả**: khớp với shot 2145454 / 2145455 – S302 (`ChargeEnd_mm`) là **vị trí chuyển V-P**, S301 là **vị trí bắt đầu phun**, P300 là **MPa** (212.03 = 2162 kgf/cm²), H307 là **nước họng liệu (Water)**, H301/302/304/305 = vùng 1/2/4/5; vùng 3, áp giữ, lực kẹp máy không gửi. Chi tiết: `TaiLieu\Sumitomo_iii.md` mục 5b.
+**Kết quả**: khớp với shot 2145454 / 2145455 – S302 (`ChargeEnd_mm`) là **vị trí chuyển V-P**, S301 là **vị trí bắt đầu phun**, P300 máy gửi MPa (212.03 = 2162 kgf/cm²) → **lưu kgf/cm²** (Scale 10.19716 trong mẫu + đổi dữ liệu cũ Shot / Sample / ParamCurrent của máy Sumitomo, chỉ giá trị ≤ 400), H307 là **nước họng liệu (Water)**, H301/302/304/305 = vùng 1/2/4/5; vùng 3, áp giữ, lực kẹp máy không gửi. Chi tiết: `TaiLieu\Sumitomo_iii.md` mục 5b.
 **Nội dung**: `Database\44_SumitomoChotMaCot.sql` – đổi nhãn + nhóm (ParamLabel, chỉ mẫu SUMITOMO-III dùng các tên này) và mô tả / đơn vị Tags trong mẫu SUMITOMO-III (`JSON_MODIFY '$.Tags'`, giữ SyncPollMs…). Không đổi tên thông số → dữ liệu cũ giữ nguyên.
-**Đã kiểm tra**: chạy 2 lần trên MES_THU (lần 2 không đổi gì), JSON hợp lệ, Unicode đúng. **Chưa cài** trên MES.
-**Quay lại**: nhãn chỉ là hiển thị – sửa lại ở Danh mục → Tên thông số.
+**Đã kiểm tra** (MES_THU): chạy 2 lần (lần 2 không đổi gì), JSON hợp lệ, Unicode đúng, 212.03 → 2162.1 (ghi số dạng thường, không e+003). **Chưa cài** trên MES.
+**Quay lại**: nhãn sửa ở Danh mục → Tên thông số; áp phun: bỏ "Scale" trong mẫu SUMITOMO-III và chia dữ liệu cho 10.19716.
 
 ## 2026-11-27 (f) – Trang Lý do dừng mở nhanh (gói `2026-11-27f_ly_do_dung_tai_nhanh`)
 **Lý do**: Nhập liệu → Lý do dừng mỗi lần mở phải đợi tải rất lâu.

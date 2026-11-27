@@ -3,8 +3,8 @@ Lý do: anh Sơn 27/11 gửi ảnh màn hình Z-INJ + TEMP của B-09 (12:47 gi�
 Kết quả đối chiếu (shot 2145454 / 2145455):
 - T301 = Fill time 3.576 s · T302 = Plast time · T300 = Cycle 51.1 s · S303 = Cushion pos · S304 = Hold end pos (2.57).
 - S302 (tên ChargeEnd_mm) = V-P switch pos 23.50 mm (KHÔNG phải vị trí kết thúc định lượng) · S301 = Fill start pos 160.00 mm.
-- P300 = Fill peak pres tính bằng MPa: 212.03 MPa = 2162 kgf/cm² trên màn hình.
+- P300 máy gửi MPa (212.03 = 2162 kgf/cm² trên màn hình). anh Sơn chọn lưu kgf/cm² như màn hình: Collector nhân 10.19716 (Scale trong mẫu, tự nạp lại), dữ liệu cũ của máy Sumitomo đổi luôn (Shot, Sample, ParamCurrent).
 - H301/H302 = vùng 1/2, H304/H305 = vùng 4/5, H307 = nước họng liệu (Water 51.8). Vùng 3 máy không gửi.
-Sửa: SQL 44 đổi nhãn hiển thị + mô tả / đơn vị trong mẫu SUMITOMO-III. Giữ nguyên tên thông số → dữ liệu cũ không đổi.
+Sửa: SQL 44 đổi nhãn hiển thị + mô tả / đơn vị trong mẫu SUMITOMO-III (giữ nguyên tên thông số) + đổi áp phun đỉnh sang kgf/cm².
 Không đổi MesWeb, Collector.
 Cách cài: CAP_NHAT.bat (Run as administrator).
