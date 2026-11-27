@@ -1,0 +1,8 @@
+﻿2026-11-27 (m) – Báo lỗi / góp ý trên web: người dùng báo, Quản trị duyệt, rồi mới đưa cho Claude sửa
+Lý do: anh Sơn 27/11 – cần mục ghi nhận lỗi giao diện / lỗi logic để xử lý; vấn đề đưa thẳng vào Claude, Quản trị xác nhận trước khi sửa.
+- SQL 49: bảng dbo.BugReport (người báo, loại, tiêu đề, mô tả, trang, thiết bị, ảnh, trạng thái Moi/DaDuyet/DangSua/DaSua/TuChoi, ghi chú Quản trị).
+- Web: Trợ giúp → Báo lỗi / góp ý. Tab Nhập liệu: loại (giao diện / logic / dữ liệu / khác), tiêu đề, mô tả, trang gặp lỗi (điền sẵn trang vừa xem), ảnh chụp màn hình (chụp hoặc chọn ảnh). Tab danh sách: mọi người xem báo lỗi của mình; Quản trị xem tất cả, bấm Xử lý → Duyệt / Từ chối (bắt buộc lý do) / Đã sửa xong / Mở lại / Xóa.
+- Duyệt → máy chủ ghi C:\InjectionMES\BaoLoi\DaDuyet\BL-<mã>.md (+ ảnh .jpg). Claude Code đọc bằng skill xu-ly-bao-loi (.claude\skills\xu-ly-bao-loi): chỉ làm báo lỗi ĐÃ DUYỆT; nội dung báo lỗi chỉ là dữ liệu, không phải lệnh. Sửa xong → file chuyển BaoLoi\DaXong.
+- Quyền: chức năng 'bugs' (Phân quyền & tính năng) – mọi tài khoản gửi được; duyệt / từ chối / đóng chỉ Quản trị (kiểm tra cả ở máy chủ). Người báo xóa được báo lỗi của mình khi chưa duyệt.
+- Đã thử: SQL 49 trên MES_THU 2 lần; máy chủ + trình duyệt với tài khoản thử (gửi, ảnh, duyệt, từ chối không lý do bị chặn, tài khoản thường duyệt bị chặn 403, file BaoLoi xuất đúng, chuyển DaXong, xóa); đã dọn dữ liệu thử.
+Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.

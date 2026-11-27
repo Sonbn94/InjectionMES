@@ -68,6 +68,7 @@ namespace MesWeb
             ShotHourApi.Register(server);               // shot theo giờ / OEE theo giờ (25/11/2026)
             BackupApi.Register(server);                 // trang Sao lưu dữ liệu (26/11/2026)
             MenuLayoutApi.Register(server);             // Menu & tiêu đề: đổi tên, sắp xếp, nhóm mới (27/11/2026)
+            BugApi.Register(server);                    // báo lỗi / góp ý → Quản trị duyệt → Claude sửa (27/11/2026)
             VpnApi.Register(server);                    // trang VPN: loại, tài khoản, kết nối, thử (27/11/2026)
             server.Start();
             if (Environment.GetCommandLineArgs().Any(a => a.Equals("/nojobs", StringComparison.OrdinalIgnoreCase)))

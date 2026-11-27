@@ -42,6 +42,7 @@ namespace MesWeb
             P("rejects", "Sản phẩm lỗi", Role.Supervisor, Role.Supervisor, "nhập / xóa sản phẩm lỗi"),
             P("catalog", "Danh mục", Role.Engineer, Role.Engineer, "thêm / sửa / xóa / nhập Excel"),
             P("comm", "Giám sát truyền thông", Role.Supervisor, null),
+            P("bugs", "Báo lỗi / góp ý", Role.Viewer, Role.Viewer, "gửi báo lỗi"),
             P("install", "Cài app lên điện thoại", Role.Viewer, null),
         };
 
@@ -64,6 +65,7 @@ namespace MesWeb
             new[] { "*", "/api/rejects", "rejects" },
             new[] { "*", "/api/catalog/", "catalog" },
             new[] { "*", "/api/comm/", "comm" },
+            new[] { "*", "/api/bugs", "bugs" },
         };
 
         internal class Cfg

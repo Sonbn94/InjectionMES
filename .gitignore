@@ -369,3 +369,6 @@ MatKhau.txt
 
 # 27/11/2026: danh sách mã cột máy Sumitomo – Collector tự ghi khi chạy
 Collector/SumitomoItems.txt
+
+# Báo lỗi từ web (xuất bởi MesWeb khi Quản trị duyệt) – chứa tên người dùng, không đưa lên git
+BaoLoi/

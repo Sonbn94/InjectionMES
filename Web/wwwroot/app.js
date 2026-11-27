@@ -850,6 +850,7 @@ var PAGES = [
   { id: 'vpn', title: 'VPN truy cập từ ngoài', short: 'VPN', icon: 'adjustments', level: 3, render: pageVpn },                  // 27/11/2026
   { id: 'syscfg', title: 'Cài đặt hệ thống', short: 'Cài đặt', icon: 'adjustments', level: 3, render: pageSysCfg },            // 26/11/2026 – mọi tuỳ chọn
   { id: 'checksheetcfg', title: 'Mẫu check sheet', short: 'Mẫu check sheet', icon: 'puzzle', level: 3, render: pageCheckSheetCfg },
+  { id: 'bugs', title: 'Báo lỗi / góp ý', short: 'Báo lỗi', icon: 'bug', level: 0, render: pageBugs },                     // 27/11/2026 – báo lỗi → Quản trị duyệt → Claude sửa
   { id: 'install', title: 'Cài app lên điện thoại', short: 'Cài app', icon: 'device-mobile-down', level: 0, render: pageInstall },
   { id: 'guide', title: 'Hướng dẫn sử dụng', short: 'Hướng dẫn', icon: 'book', level: 0, render: pageGuide },          // 20/11/2026 – mọi người xem được
   { id: 'machine', title: 'Hoạt động máy', level: 0, render: pageMachine, hidden: true }     // mở từ Quét QR / bấm ô máy, không có trên menu
@@ -865,7 +866,7 @@ var HUBS = [
   { id: 'h_perf', title: 'Hiệu suất & báo cáo', icon: 'chart-bar', pages: ['oee', 'shothour', 'analysis', 'shotreport'] },
   { id: 'catalog', title: 'Danh mục', icon: 'list-details', pages: ['catalog'] },
   { id: 'h_sys', title: 'Hệ thống', icon: 'settings', pages: ['users', 'access', 'syscfg', 'menucfg', 'vpn', 'notify', 'checksheetcfg', 'comm', 'backup', 'audit'] },
-  { id: 'h_help', title: 'Trợ giúp', icon: 'help-circle', pages: ['guide', 'install'] }
+  { id: 'h_help', title: 'Trợ giúp', icon: 'help-circle', pages: ['guide', 'bugs', 'install'] }
 ];
 /* ---- Menu & tiêu đề (27/11/2026): Quản trị đổi tên / biểu tượng / thứ tự / nhóm ở trang "Menu & tiêu đề"; lưu dbo.WebSetting 'Menu'.
    MENU_DEF giữ bản mặc định trong code (để Trả về mặc định + hiện tên gốc); applyMenu ghép bản đã lưu lên PAGES / HUBS. */
@@ -1133,6 +1134,117 @@ function pageOverview(page) {
   load();
   var timer = setInterval(load, sysv('overviewRefreshSec') * 1000);
   return function () { clearInterval(timer); };
+}
+
+// ============================================================ Báo lỗi / góp ý (27/11/2026)
+/* Mọi người dùng gửi báo lỗi (giao diện, logic, dữ liệu…) kèm ảnh chụp màn hình; Quản trị xác nhận (Duyệt / Từ chối) rồi mới đưa cho Claude sửa:
+   Duyệt → máy chủ xuất file BaoLoi\DaDuyet\BL-<Id>.md (+ ảnh) → Claude Code đọc (skill xu-ly-bao-loi). Bảng dbo.BugReport (SQL 49). */
+var BUG_KIND = [{ id: 'ui', name: 'Giao diện (hiển thị, bố cục, nút…)' }, { id: 'logic', name: 'Logic / tính toán sai' }, { id: 'data', name: 'Dữ liệu sai / thiếu' }, { id: 'other', name: 'Khác / góp ý' }];
+var BUG_ST = { Moi: ['Chờ Quản trị', 'var(--idle)'], DaDuyet: ['Đã duyệt – chờ Claude sửa', 'var(--accent)'], DangSua: ['Đang sửa', 'var(--accent)'], DaSua: ['Đã sửa', 'var(--run)'], TuChoi: ['Từ chối', 'var(--alarm)'] };
+var _lastPage = '';                                                 // trang người dùng đứng trước khi mở Báo lỗi → điền sẵn "Trang gặp lỗi"
+window.addEventListener('hashchange', function (e) {
+  var id = String(e.oldURL || '').split('#')[1] || ''; id = id.split('?')[0];
+  if (id && id !== 'bugs') _lastPage = id;
+});
+/** Chọn ảnh có sẵn (ảnh chụp màn hình) → JPEG thu nhỏ (data URL). */
+function pickImage() {
+  return new Promise(function (ok) {
+    var f = h('input', { type: 'file', accept: 'image/*' });
+    f.onchange = function () {
+      var file = f.files && f.files[0]; if (!file) return;
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+        cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u); ok(cv.toDataURL('image/jpeg', 0.82));
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); fail(new Error('Không đọc được ảnh này.')); };
+      im.src = u;
+    };
+    f.click();
+  });
+}
+function pageBugs(page) {
+  var admin = state.user.level >= 3;
+  var et = entryTabs(page, true, admin ? 'Danh sách báo lỗi (tất cả)' : 'Báo lỗi của tôi');
+  var kind = sel(BUG_KIND, 'ui'), title = h('input', { type: 'text', maxlength: 200, placeholder: 'Tóm tắt vấn đề (VD: nút Ghi lắp khuôn bị che trên điện thoại)', style: 'width:100%' }),
+    detail = h('textarea', { rows: 5, maxlength: 2000, placeholder: 'Mô tả: đang làm gì → thấy gì → mong muốn thế nào. Ghi rõ máy / khuôn / giờ nếu liên quan.', style: 'width:100%;font:inherit' }),
+    where = sel([{ id: '', name: '– không rõ –' }].concat(PAGES.filter(function (p) { return !p.hidden && p.id !== 'bugs'; }).map(function (p) { return { id: p.id, name: p.title }; })), _lastPage);
+  var photo = null, img = h('img', { alt: '', style: 'display:none;max-width:100%;max-height:220px;border:1px solid var(--line);margin-top:8px' });
+  function setPhoto(d) { photo = d; img.src = d; img.style.display = ''; }
+  var send = btn('Gửi báo lỗi', function () {
+    if (title.value.trim().length < 3) { toast('Nhập tiêu đề (mô tả ngắn vấn đề).', true); title.focus(); return; }
+    send.disabled = true;
+    api('POST', '/api/bugs', { kind: kind.value, title: title.value.trim(), detail: detail.value.trim(), page: where.value, photo: photo,
+      device: (navigator.userAgent + ' · màn hình ' + window.innerWidth + 'x' + window.innerHeight).slice(0, 300) }).then(function (r) {
+      toast('Đã gửi báo lỗi BL-' + r.id + '. Quản trị sẽ xác nhận trước khi sửa.');
+      title.value = ''; detail.value = ''; photo = null; img.style.display = 'none'; img.removeAttribute('src');
+      var was = et.histLoaded(); et.show('hist'); if (was) reload();
+    }, fail).then(function () { send.disabled = false; });
+  }, 'primary');
+  et.entry.appendChild(h('div', { class: 'bugform', style: 'max-width:720px;display:flex;flex-direction:column;gap:8px' }, [
+    h('div', { class: 'hint', text: 'Báo lỗi giao diện, lỗi logic, số liệu sai hoặc góp ý. Quản trị xác nhận (duyệt / từ chối) trước; chỉ báo lỗi đã duyệt mới được đưa cho Claude sửa.' }),
+    h('div', { class: 'bar', style: 'margin:0' }, [].concat(field('Loại', kind), field('Trang gặp lỗi', where))),
+    title, detail,
+    h('div', { class: 'bar', style: 'margin:0' }, [
+      btn('Chụp ảnh', function () { camera({ mode: 'photo' }).then(setPhoto, function (e) { if (e) fail(e); }); }, '', 'camera'),
+      btn('Chọn ảnh có sẵn', function () { pickImage().then(setPhoto); }, '', 'photo'),
+      btn('Bỏ ảnh', function () { photo = null; img.style.display = 'none'; img.removeAttribute('src'); })]),
+    img, h('div', null, send)]));
+
+  function viewPhoto(id) {
+    var ov = h('div', { class: 'overlay', onclick: function () { ov.remove(); } }, h('div', { class: 'photoview' }, [
+      h('img', { src: '/api/bugs/photo/' + id, alt: 'Ảnh báo lỗi' }), h('div', { class: 'hint', text: 'Bấm để đóng' })]));
+    document.body.appendChild(ov);
+  }
+  function pageName(id) { var p = id && pageById(id); return p ? p.title : (id || ''); }
+  function review(r) {
+    var st = BUG_ST[r.Status] || [r.Status, 'var(--dim)'], ov, note = h('input', { type: 'text', placeholder: 'Ghi chú / lý do (bắt buộc khi từ chối)', maxlength: 1000, style: 'width:100%' });
+    function close() { ov.remove(); }
+    function act(a, okMsg) {
+      api('POST', '/api/bugs/' + r.Id + '/review', { action: a, note: note.value.trim() }).then(function (x) {
+        toast(a === 'approve' ? (x.export ? 'Đã duyệt BL-' + r.Id + ' – file cho Claude: ' + x.export : 'Đã duyệt BL-' + r.Id + ' nhưng chưa ghi được file BaoLoi (xem nhật ký máy chủ) – bấm Duyệt lại để xuất.') : okMsg);
+        close(); reload();
+      }, fail);
+    }
+    var foot = [];
+    if (admin) {
+      if (r.Status === 'Moi') { foot.push(btn('Duyệt – cho Claude sửa', function () { act('approve'); }, 'primary')); foot.push(btn('Từ chối', function () { act('reject', 'Đã từ chối BL-' + r.Id + '.'); }, 'danger')); }
+      if (r.Status === 'DaDuyet' || r.Status === 'DangSua') foot.push(btn('Đã sửa xong', function () { act('done', 'Đã đánh dấu BL-' + r.Id + ' sửa xong.'); }, 'primary'));
+      if (r.Status !== 'Moi') foot.push(btn('Mở lại (chờ duyệt)', function () { act('reopen', 'Đã mở lại BL-' + r.Id + '.'); }));
+    }
+    if (admin || (r.Status === 'Moi' && r.CreatedBy === state.user.userName)) foot.push(btn('Xóa', function () {
+      if (confirmBox('Xóa báo lỗi BL-' + r.Id + '?')) api('DELETE', '/api/bugs/' + r.Id).then(function () { close(); reload(); }, fail); }, 'danger'));
+    foot.push(btn('Đóng', close));
+    ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) close(); } }, h('div', { class: 'dialog' }, [
+      h('h3', { text: 'BL-' + r.Id + ' – ' + r.Title }),
+      h('div', { class: 'body' }, [
+        h('div', { class: 'hint', text: (r.FullName || r.CreatedBy) + ' · ' + fmtDT(r.CreatedAt) + ' · ' + (BUG_KIND.filter(function (k) { return k.id === r.Kind; })[0] || { name: r.Kind }).name + (r.PageId ? ' · trang: ' + pageName(r.PageId) : '') }),
+        h('div', { style: 'margin:6px 0;font-weight:700;color:' + st[1], text: st[0] }),
+        r.Detail ? h('div', { style: 'white-space:pre-wrap;margin:6px 0', text: r.Detail }) : null,
+        r.HasPhoto ? h('img', { src: '/api/bugs/photo/' + r.Id, alt: 'ảnh', style: 'max-width:100%;max-height:45vh;border:1px solid var(--line);cursor:pointer', onclick: function () { viewPhoto(r.Id); } }) : null,
+        r.Device ? h('div', { class: 'hint', style: 'margin-top:6px', text: r.Device }) : null,
+        r.AdminNote ? h('div', { class: 'hint', text: 'Quản trị (' + (r.ReviewedBy || '') + '): ' + r.AdminNote }) : null,
+        r.DoneNote ? h('div', { class: 'hint', text: 'Cách đã sửa: ' + r.DoneNote }) : null,
+        admin ? h('div', { style: 'margin-top:8px' }, note) : null]),
+      h('div', { class: 'foot' }, foot)]));
+    document.body.appendChild(ov);
+  }
+  var stSel = sel([{ id: '', name: 'Mọi trạng thái' }].concat(Object.keys(BUG_ST).map(function (k) { return { id: k, name: BUG_ST[k][0] }; })), '');
+  var cols = [{ key: 'Id', label: 'Mã', fmt: function (v) { return 'BL-' + v; } },
+    { key: 'CreatedAt', label: 'Ngày báo', fmt: fmtDT },
+    { key: 'FullName', label: 'Người báo', fmt: function (v, r) { return v || r.CreatedBy; } },
+    { key: 'Kind', label: 'Loại', fmt: function (v) { return (BUG_KIND.filter(function (k) { return k.id === v; })[0] || { name: v }).name.split(' (')[0]; } },
+    { key: 'Title', label: 'Vấn đề', wrap: true },
+    { key: 'PageId', label: 'Trang', fmt: pageName },
+    { key: 'Status', label: 'Trạng thái', fmt: function (v) { var s = BUG_ST[v] || [v, '#6b7280']; return h('span', { class: 'badge', style: 'background:' + s[1], text: s[0] }); }, csv: function (v) { return (BUG_ST[v] || [v])[0]; } },
+    { key: 'AdminNote', label: 'Ghi chú Quản trị', wrap: true },
+    { key: 'HasPhoto', label: 'Ảnh', sort: false, fmt: function (v, r) { return v ? btn('Xem', function (e) { e.stopPropagation(); viewPhoto(r.Id); }) : ''; }, csv: function (v) { return v ? 'có' : ''; } },
+    { key: 'Id', label: '', fmt: function (v, r) { return btn(admin ? 'Xử lý' : 'Chi tiết', function () { review(r); }, admin && r.Status === 'Moi' ? 'primary' : ''); }, csv: function () { return ''; } }];
+  var reload = listPage(et.hist, { lazy: true, csvName: 'BaoLoi', cols: cols, filters: [].concat(field('Trạng thái', stSel)),
+    url: function () { return '/api/bugs?' + qs({ status: stSel.value }); } });
+  stSel.addEventListener('change', function () { reload(); });
+  et.onHist(reload);
 }
 
 // ============================================================ Màn hình kiểu FANUC ROBOSHOT (giá trị hiện tại)

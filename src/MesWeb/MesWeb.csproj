@@ -69,6 +69,7 @@
     <Compile Include="Analysis.cs" />
     <Compile Include="ShotHour.cs" />
     <Compile Include="Backup.cs" />
+    <Compile Include="BugReport.cs" />
     <Compile Include="Vpn.cs" />
     <Compile Include="MenuLayout.cs" />
     <Compile Include="SystemSettings.cs" />
