@@ -11,8 +11,8 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 ## 2026-11-27 (h) – Máy Sumitomo: khai báo thêm 72 mã dữ liệu (gói `2026-11-27h_sumitomo_them_ma`)
 **Lý do**: anh Sơn 27/11 gửi bảng mã SSDPM.h (8481 mã) + danh sách cần lấy thêm (`Sumitomo_ConfigJson_v2.json`) – lưu ở `TaiLieu\Sumitomo_BangMa\`.
 **Nội dung**: SQL 45 nối thêm 72 tag vào mẫu SUMITOMO-III (22 đo thực tế Kind Process, 50 cài đặt Kind Setpoint; mã đã có thì bỏ qua) + 72 tên ParamLabel; áp suất Scale 10.19716 → kgf/cm². Collector (`SumitomoDriver`): tag Setpoint → `Reading.Setpoints` → giá trị hiện tại + lịch sử thay đổi thông số, không vào Shot.Params. Chi tiết `TaiLieu\Sumitomo_iii.md` mục 10.
-**Quan trọng**: máy chỉ gửi mã có trong danh sách xuất của máy (hiện 17). Mã mới chưa có giá trị cho tới khi đổi danh sách trên máy (gửi danh sách qua 8505 – chưa làm, chờ anh Sơn quyết vì phải ghi vào máy).
-**Đã kiểm tra**: SQL 45 chạy 2 lần trên MES_THU (thêm 72 rồi 0; 92 tag, JSON hợp lệ, Scale dạng số thường, chữ Việt / Nhật đúng); Collector build OK. **Chưa thử** Collector mới với FakeSumi (cổng đang bị Collector thật giữ).
+**Gửi danh sách mã xuống máy** (anh Sơn đồng ý 27/11, thử B-09): dịch ngược pIjCom.exe / CsDtpModCli.dll (máy gửi) → khung 0x13 trên 8505, loại 5, `X,mã1,…,` – `TaiLieu\Sumitomo_iii.md` mục 11. SQL 46: mẫu thêm `ItemList` (88 mã) + `PushItemList: ["B-09"]`. Collector `DtpIn` / `SendItemList`: gửi 1 lần khi danh sách máy khác, lỗi 60 phút thử lại, không gửi điều kiện ép. `FakeSumi.cs`: `--cong-goc`, giả lập loại 5.
+**Đã kiểm tra**: SQL 45/46 chạy 2 lần trên MES_THU (lần 2 không đổi); Collector thử (MES_THU, cổng 18501–18505) ↔ FakeSumi: gửi danh sách 1 lần, máy giả trả OK, báo lại danh sách 100 ô mới, shot giải mã đúng ô (TempH303 117, HoldPressPeak 122×10.197, SetCoolTime 160…), 50 Setpoint vào ParamCurrent, shot không lẫn Setpoint; MES_THU đã trả lại như cũ. **Chưa thử máy thật**.
 **Quay lại**: Collector cũ từ `Backup\`; tag thừa không hại (máy không gửi thì không có giá trị).
 
 ## 2026-11-27 (g) – Chốt nghĩa mã cột máy Sumitomo theo màn hình B-09 (gói `2026-11-27g_sumitomo_chot_ma_cot`)

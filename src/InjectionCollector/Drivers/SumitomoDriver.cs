@@ -37,6 +37,9 @@ namespace InjectionCollector.Drivers
         readonly bool _includeUnmapped;
         readonly List<TagDef> _tags = new List<TagDef>();
         readonly HashSet<string> _setpoints = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>"PushItemList": true (mọi máy) hoặc ["B-09",…] (mã máy) → gửi "ItemList" (mẫu) xuống máy khi danh sách trên máy khác.
+        /// null = không gửi. Phần tử 0 = "C300" (ô 0 máy giữ cố định).</summary>
+        readonly string[] _pushList;
         SumitomoServer.Station _st;
         double? _lastCounter, _lastCycle;
         Dictionary<string, double> _lastValues = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -64,6 +67,31 @@ namespace InjectionCollector.Drivers
                 }
             if (!_tags.Any(t => t.Name.Equals(_shotTag, StringComparison.OrdinalIgnoreCase)) && !_includeUnmapped)
                 throw new ArgumentException("Tags chưa có tag bộ đếm shot \"" + _shotTag + "\" (mã cột C300).");
+            // "PushItemList": true = mọi máy dùng mẫu; ["B-09","B-10"] = chỉ các máy có mã trong danh sách (thử từng máy trước)
+            var pushFor = MiniJson.Arr(cfg, "PushItemList");
+            bool push = pushFor != null
+                ? pushFor.Any(o => string.Equals((Convert.ToString(o, CultureInfo.InvariantCulture) ?? "").Trim(), code, StringComparison.OrdinalIgnoreCase))
+                : MiniJson.Str(cfg, "PushItemList", "false").ToLowerInvariant() == "true";
+            if (push)
+            {
+                var arr = MiniJson.Arr(cfg, "ItemList");
+                var codes = new List<string> { "C300" };
+                var errs = new List<string>();
+                if (arr != null)
+                    foreach (var o in arr)
+                    {
+                        string c = (Convert.ToString(o, CultureInfo.InvariantCulture) ?? "").Trim().ToUpperInvariant();
+                        int k;
+                        if (!System.Text.RegularExpressions.Regex.IsMatch(c, "^[A-Z]{1,3}[0-9]{1,4}$")) errs.Add("\"" + c + "\" sai dạng");
+                        else if (c.StartsWith("K") && int.TryParse(c.Substring(1), out k) && k >= 100 && k <= 599) errs.Add(c + " (K100–K599 tham số servo – máy cấm)");
+                        else if (c == "C300" || codes.Contains(c)) { }                 // C300 ở ô 0 sẵn; trùng thì bỏ
+                        else codes.Add(c);
+                    }
+                if (codes.Count < 2) errs.Add("ItemList trống");
+                if (codes.Count > 97) errs.Add("ItemList " + (codes.Count - 1) + " mã – tối đa 96 (máy có 100 ô, ô cuối dành cho III1–III3)");
+                if (errs.Count > 0) Log.Warn(code + ": Sumitomo PushItemList bật nhưng KHÔNG gửi – " + string.Join("; ", errs.Take(10)));
+                else _pushList = codes.ToArray();
+            }
             SumitomoServer.Configure(cfg);
         }
 
@@ -93,6 +121,7 @@ namespace InjectionCollector.Drivers
         {
             if (_st == null || !_st.Alive(_offlineSec) && !_st.HasPending)
                 throw new Exception("máy " + _ip + " không gửi dữ liệu quá " + _offlineSec + " s (mất kết nối 8501/8502)");
+            if (_pushList != null) _st.WantPush(_pushList);
             var r = new Reading { Setpoints = _setpoints.Count > 0 ? _setpoints : null };
             string[] items; SumitomoServer.Shot shot = _st.NextShot(out items);
             if (shot != null && items != null)
@@ -154,6 +183,40 @@ namespace InjectionCollector.Drivers
             public readonly Dictionary<int, string> Events = new Dictionary<int, string>();   // nội dung gần nhất theo loại record 8502
             public Socket SyncSock, AsyncSock;
             bool _warnNoItems;
+
+            // ---- gửi danh sách mã cột xuống máy (27/11/2026, xem SendItemList)
+            public string[] PushPending;                 // danh sách chờ luồng 8505 gửi
+            public string PushSentKey;                   // danh sách đã gửi thành công (lần chạy Collector này)
+            public DateTime PushNext = DateTime.MinValue;   // lỗi → chờ tới lúc này mới gửi lại
+            bool _pushMismatchLogged;
+
+            /// <summary>Gọi mỗi lần đọc khi máy bật "PushItemList". desired[0] = "C300" (ô 0 máy giữ cố định), desired[1..] = mã muốn máy gửi.
+            /// Danh sách trên máy (record loại 5) đã giống → thôi; khác → xếp hàng gửi 1 lần (lỗi: 60 phút sau thử lại).</summary>
+            public void WantPush(string[] desired)
+            {
+                lock (this)
+                {
+                    if (Items == null) return;                                 // chưa biết danh sách hiện tại của máy
+                    string key = string.Join(",", desired);
+                    var bad = new List<string>();
+                    for (int i = 1; i < desired.Length; i++)
+                        if (i >= Items.Length || !Items[i].Equals(desired[i], StringComparison.OrdinalIgnoreCase)) bad.Add(desired[i]);
+                    if (bad.Count == 0) { PushPending = null; return; }
+                    if (PushSentKey == key)
+                    {
+                        if (!_pushMismatchLogged)
+                        {
+                            _pushMismatchLogged = true;
+                            Log.Warn(Code + ": Sumitomo đã gửi danh sách mã cột (máy trả OK) nhưng danh sách máy báo lên vẫn khác ở " + bad.Count + " mã: " +
+                                     string.Join(",", bad.Take(30)) + " – máy không nhận các mã này hoặc chưa gửi lại record loại 5. Không gửi lại tới khi khởi động lại Collector / đổi ItemList.");
+                        }
+                        return;
+                    }
+                    if (PushPending != null || DateTime.Now < PushNext) return;
+                    _pushMismatchLogged = false;
+                    PushPending = desired;
+                }
+            }
 
             /// <summary>Còn shot đã nhận (đã ACK – máy đã xóa) nhưng chưa ghi DB.</summary>
             public bool HasPending { get { lock (this) return Shots.Count > 0 && Items != null; } }
@@ -378,15 +441,71 @@ namespace InjectionCollector.Drivers
             }
         }
 
-        // ---- 8504/8505: điều kiện ép – chỉ đọc
+        // ---- 8505 (Dtp InSock): PC gửi yêu cầu xuống máy. Chỉ dùng để gửi DANH SÁCH MÃ CỘT (không bao giờ gửi điều kiện ép).
+        static void DtpIn(Socket s, Station st)
+        {
+            Send(s, Ack(0, CH_DTP, 0));
+            Log.Info((st.Code ?? st.Ip) + ": Sumitomo đã kết nối cổng yêu cầu 8505");
+            byte seq = 0;
+            while (true)
+            {
+                string[] req;
+                lock (st) { req = st.PushPending; if (req != null) { st.PushPending = null; st.PushNext = DateTime.Now.AddMinutes(60); } }
+                if (req != null)
+                {
+                    seq = (byte)(seq == 255 ? 1 : seq + 1);
+                    ushort result = SendItemList(s, st, seq, req);
+                    if (result == 0) lock (st) { st.PushSentKey = string.Join(",", req); st.PushNext = DateTime.MinValue; }
+                    continue;
+                }
+                if (s.Poll(1000000, SelectMode.SelectRead))
+                {
+                    if (s.Available == 0) throw new Exception("máy đóng kết nối");
+                    var f = ReadFrame(s, 5000, true);                     // máy không tự gửi gì trên 8505 – đọc bỏ
+                    if (f == null) throw new Exception("máy đóng kết nối");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Gửi danh sách mã cột xuống máy (27/11/2026, dịch ngược pIjCom.exe / CsDtpModCli.dll – TaiLieu\Sumitomo_iii.md mục 11):
+        /// khung mã 0x13 trên 8505, data = sub-header 22 byte [0]=5 (loại: danh sách mã cột) [1]=0 [2]=1 (yêu cầu) [4] u32 id
+        /// + chuỗi UTF-16LE "X,mã1,mã2,…,mãN," + 00 00. Máy bỏ phần tử đầu ("X" – ô 0 giữ C300), mỗi mã sau dấu phẩy vào ô 1..N
+        /// (mã không có trong bảng SSDPM → NON), ô sau N giữ nguyên; lưu \DOM2\LogID.bin (giữ sau khi tắt máy).
+        /// Trả lời: sub-header, u16 kết quả ở +8 (0 OK, FFFC lỗi, FFFB không có xử lý). Trả về kết quả (0xFFFF = không trả lời đúng).
+        /// </summary>
+        static ushort SendItemList(Socket s, Station st, byte seq, string[] desired)
+        {
+            string who = st.Code ?? st.Ip;
+            string csv = "X," + string.Join(",", desired.Skip(1)) + ",";
+            byte[] txt = Encoding.Unicode.GetBytes(csv + "\0");
+            var data = new byte[0x16 + txt.Length];
+            data[0] = 5; data[1] = 0; data[2] = 1;
+            uint id = (uint)Environment.TickCount;
+            BitConverter.GetBytes(id).CopyTo(data, 4);
+            Buffer.BlockCopy(txt, 0, data, 0x16, txt.Length);
+            Log.Info(who + ": Sumitomo GỬI danh sách mã cột xuống máy (" + (desired.Length - 1) + " mã): " + csv);
+            Send(s, Build(seq, 0x13, 0, 1, data, 0));
+            var f = ReadFrame(s, 15000, true);
+            if (f == null) throw new Exception("máy đóng kết nối khi gửi danh sách mã cột");
+            ushort result = f.Data.Length >= 10 ? BitConverter.ToUInt16(f.Data, 8) : (ushort)0xFFFF;
+            if (f.Code != 0x13 || f.Data.Length < 10) result = 0xFFFF;
+            string desc = result == 0 ? "OK" : result == 0xFFFC ? "máy báo lỗi (FFFC)" : result == 0xFFFB ? "máy không có xử lý (FFFB)" : "trả lời lạ 0x" + result.ToString("X4");
+            if (result == 0) Log.Info(who + ": Sumitomo máy nhận danh sách mã cột – OK (chờ máy gửi lại danh sách – record loại 5)");
+            else Log.Warn(who + ": Sumitomo gửi danh sách mã cột KHÔNG thành công – " + desc + " (mã khung 0x" + f.Code.ToString("X2") + ", " + f.Data.Length + " byte). Thử lại sau 60 phút.");
+            return result;
+        }
+
+        // ---- 8504 (Dtp OutSock): máy gửi yêu cầu điều kiện ép – chỉ đọc
         static void Dtp(Socket s, Station st, int port)
         {
+            if (port == _dtpInPort) { DtpIn(s, st); return; }
             Send(s, Ack(0, CH_DTP, 0));
             while (true)
             {
                 var f = ReadFrame(s, 0, true);
                 if (f == null) throw new Exception("máy đóng kết nối");
-                if (port != _dtpOutPort) continue;                     // 8505: collector không hỏi gì
+                if (port != _dtpOutPort) continue;
                 byte[] sub = new byte[0x16];
                 if (f.Data.Length >= 0x16) Buffer.BlockCopy(f.Data, 0, sub, 0, 0x16);
                 sub[2] = 2;

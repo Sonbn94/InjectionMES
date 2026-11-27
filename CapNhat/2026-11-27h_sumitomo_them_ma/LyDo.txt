@@ -4,5 +4,7 @@ Lý do: anh Sơn 27/11 gửi bảng mã Sumitomo + danh sách dữ liệu cần 
 - Áp suất lưu kgf/cm² (máy gửi MPa × 10.19716) như áp phun đỉnh.
 - Collector: tag Kind Setpoint (giá trị cài đặt) ghi vào giá trị hiện tại + lịch sử thay đổi thông số, không ghi vào từng shot.
 - Tag cũ giữ nguyên.
-LƯU Ý: máy chỉ gửi các mã có trong DANH SÁCH XUẤT của máy (hiện 17 mã). Mã mới chỉ có giá trị khi danh sách trên máy được đổi.
+- SQL 46 + Collector: GỬI DANH SÁCH MÃ CỘT XUỐNG MÁY qua cổng 8505 (dịch ngược pIjCom.exe / CsDtpModCli.dll: khung 0x13, loại 5, "X,mã1,…,"). Mẫu SUMITOMO-III có "ItemList" (88 mã) và "PushItemList": ["B-09"] → CHỈ B-09 được gửi để thử. Collector gửi 1 lần khi danh sách trên máy khác ItemList (lỗi: 60 phút sau thử lại); máy lưu danh sách vào \DOM2\LogID.bin. Không bao giờ gửi điều kiện ép.
+- Đã thử với máy giả lập (MES_THU, cổng riêng): gửi 1 lần, máy trả OK, máy báo lại danh sách mới, 42 giá trị đo + 50 giá trị cài đặt giải mã đúng ô. CHƯA thử máy thật.
+- B-09 chạy đúng → sửa "PushItemList" thành ["B-09","B-10",…] hoặc true (mọi máy) ở web → Danh mục → Mẫu cấu hình máy.
 Cách cài: CAP_NHAT.bat (Run as administrator). Collector khởi động lại vài giây.
