@@ -87,7 +87,7 @@ function fail(e) { toast(e.message || String(e), true); }
 var SYS_DEF = { oeeGoodPct: 85, oeeWarnPct: 60, moldChangeWarnMin: 60, moldChangeBadMin: 120, cycleSlowPct: 5, backupLateHours: 26, overviewRefreshSec: 10,
   commUpWarn: 99, commUpBad: 95, commLossWarn: 2, commLossBad: 10, commReadWarnMs: 300, commReadBadMs: 1000, commFailWarnPct: 1, commFailBadPct: 5, commOutWarn: 3, commDataOldSec: 120,
   srvCpuWarn: 70, srvCpuBad: 90, srvRamWarn: 80, srvRamBad: 90, srvDiskCWarnGB: 50, srvDiskCBadGB: 20, srvDiskDataWarnGB: 100, srvDiskDataBadGB: 20, srvSqlWarnMs: 50, srvSqlBadMs: 200,
-  srvWebWarnMs: 300, srvWebBadMs: 1000, srvCollectorWarnSec: 120, srvCollectorBadSec: 300, rememberDays: 30, pwMinLen: 8, pwNeedMix: true, serverIp: '192.168.70.250' };
+  srvWebWarnMs: 300, srvWebBadMs: 1000, srvCollectorWarnSec: 120, srvCollectorBadSec: 300, rememberDays: 30, pwMinLen: 8, pwNeedMix: true, serverIp: '192.168.70.250', vpnIp: '100.111.198.54' };
 function sysv(k) { var x = state.sys; return x && x[k] !== undefined && x[k] !== null ? x[k] : SYS_DEF[k]; }
 /** Màu OEE theo ngưỡng cài đặt: 0 đỏ, 1 vàng, 2 xanh (v là tỉ lệ 0–1). */
 function oeeLvl(v) { return v >= sysv('oeeGoodPct') / 100 ? 2 : v >= sysv('oeeWarnPct') / 100 ? 1 : 0; }
@@ -637,7 +637,8 @@ function pageInstall(page) {
     clear(state).appendChild(h('b', { text: t, style: !isStandalone() && !noCa && !ok ? 'color:var(--alarm)' : '' }));
     state.appendChild(h('div', { text: 'Địa chỉ đang mở: ' + location.origin + (https ? ' (HTTPS – bảo mật)' : ' (HTTP)') }));
     state.appendChild(h('div', { text: 'Địa chỉ chuẩn (Wi-Fi công ty): HTTPS https://' + sysv('serverIp') + ':8443  ·  http://' + sysv('serverIp') + ':8080' }));
-    if (host !== sysv('serverIp') && host !== 'localhost') state.appendChild(h('div', { class: 'hint', style: 'color:var(--idle)', text: 'Nên cài app từ địa chỉ chuẩn ở trên – app ghi nhớ địa chỉ lúc cài.' }));
+    if (sysv('vpnIp')) state.appendChild(h('div', { text: 'Địa chỉ VPN (ở ngoài, 4G – bật Tailscale trước): HTTPS https://' + sysv('vpnIp') + ':8443  ·  http://' + sysv('vpnIp') + ':8080' }));
+    if (host !== sysv('serverIp') && host !== sysv('vpnIp') && host !== 'localhost') state.appendChild(h('div', { class: 'hint', style: 'color:var(--idle)', text: 'Nên cài app từ một trong các địa chỉ chuẩn ở trên – app ghi nhớ địa chỉ lúc cài. App cài từ địa chỉ Wi-Fi công ty không mở được khi ở ngoài; muốn dùng cả hai nơi thì cài từ địa chỉ VPN (luôn bật Tailscale).' }));
   }
   function step1() {
     clear(s1);
@@ -4113,16 +4114,29 @@ function pageMenuCfg(page) {
   var hubs = HUBS.map(function (x) { return { id: x.id, title: x.title, icon: x.icon || '', custom: !!x.custom, pages: x.pages.slice() }; }),
     pg = {}, out = h('div', { class: 'mcfg' }), dirty = false;
   PAGES.filter(function (p) { return !p.hidden; }).forEach(function (p) { pg[p.id] = { title: p.title, short: p.short || '', icon: p.icon || '' }; });
-  function mv(a, i, d) { var j = i + d; if (j < 0 || j >= a.length) return; var t = a[i]; a[i] = a[j]; a[j] = t; dirty = true; draw(); }
+  var keep = null;   // nút ▲▼ vừa bấm – vẽ lại xong giữ nguyên vị trí cuộn và đặt lại con trỏ ở đúng nút đó (không nhảy lên đầu trang)
+  function scroller() { for (var e = out.parentElement; e; e = e.parentElement) { var cs = getComputedStyle(e); if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && e.scrollHeight > e.clientHeight) return e; } return document.scrollingElement || document.documentElement; }
+  function mv(a, i, d, key) { var j = i + d; if (j < 0 || j >= a.length) return; var t = a[i]; a[i] = a[j]; a[j] = t; dirty = true; keep = { k: key, d: d }; draw(); }
   function pickIcon(cur, set) { iconPick(cur).then(function (n) { set(n); dirty = true; draw(); }, function () { }); }
   function iconBtn(name, set) { return h('button', { type: 'button', class: 'btn micon', title: 'Đổi biểu tượng', onclick: function () { pickIcon(name, set); } }, tiIcon(name) || '•'); }
-  function arrows(a, i) { return [h('button', { type: 'button', class: 'btn mmv', title: 'Lên', disabled: i === 0, onclick: function () { mv(a, i, -1); } }, '▲'), h('button', { type: 'button', class: 'btn mmv', title: 'Xuống', disabled: i === a.length - 1, onclick: function () { mv(a, i, 1); } }, '▼')]; }
+  function arrows(a, i, key) { return [h('button', { type: 'button', class: 'btn mmv', title: 'Lên', 'data-k': key, 'data-d': '-1', disabled: i === 0, onclick: function () { mv(a, i, -1, key); } }, '▲'), h('button', { type: 'button', class: 'btn mmv', title: 'Xuống', 'data-k': key, 'data-d': '1', disabled: i === a.length - 1, onclick: function () { mv(a, i, 1, key); } }, '▼')]; }
   function draw() {
+    var sc = scroller(), top = sc.scrollTop;
+    drawBody();
+    sc.scrollTop = top;
+    if (keep) {
+      var b = out.querySelector('[data-k="' + keep.k + '"][data-d="' + keep.d + '"]');
+      if (!b || b.disabled) b = out.querySelector('[data-k="' + keep.k + '"][data-d="' + (-keep.d) + '"]');
+      keep = null;
+      if (b && !b.disabled) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } b.scrollIntoView({ block: 'nearest' }); }
+    }
+  }
+  function drawBody() {
     clear(out);
     hubs.forEach(function (hb, hi) {
       var def = MENU_DEF.hubs.filter(function (d) { return d.id === hb.id; })[0];
       var title = h('input', { type: 'text', value: hb.title, maxlength: 60, placeholder: def ? def.title : 'Tên nhóm', oninput: function (e) { hb.title = e.target.value; dirty = true; } });
-      var head = h('div', { class: 'mhead' }, [iconBtn(hb.icon, function (n) { hb.icon = n; }), title].concat(arrows(hubs, hi)));
+      var head = h('div', { class: 'mhead' }, [iconBtn(hb.icon, function (n) { hb.icon = n; }), title].concat(arrows(hubs, hi, 'h:' + hb.id)));
       if (hb.custom) head.appendChild(h('button', { type: 'button', class: 'btn danger', text: 'Xóa nhóm', onclick: function () {
         if (!confirmBox('Xóa nhóm "' + hb.title + '"? Các trang trong nhóm chuyển về nhóm đầu tiên.')) return;
         var first = hubs.filter(function (x) { return x !== hb; })[0]; hb.pages.forEach(function (id) { first.pages.push(id); }); hubs.splice(hi, 1); dirty = true; draw(); } }));
@@ -4137,7 +4151,7 @@ function pageMenuCfg(page) {
           var t = hubs.filter(function (x) { return x.id === e.target.value; })[0]; if (!t || t === hb) return;
           hb.pages.splice(pi, 1); t.pages.push(id); dirty = true; draw(); } },
           hubs.map(function (x) { return h('option', { value: x.id, text: x.title || x.id, selected: x === hb }); }));
-        box.appendChild(h('div', { class: 'mpage' }, [iconBtn(p.icon, function (n) { p.icon = n; }), t1, t2, to].concat(arrows(hb.pages, pi))));
+        box.appendChild(h('div', { class: 'mpage' }, [iconBtn(p.icon, function (n) { p.icon = n; }), t1, t2, to].concat(arrows(hb.pages, pi, 'p:' + id))));
       });
       out.appendChild(box);
     });

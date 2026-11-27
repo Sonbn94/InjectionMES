@@ -1,33 +1,32 @@
-﻿CẬP NHẬT – 2026-11-27 07:10:00
-Gói: 2026-11-27c_menu_tieu_de
+﻿CẬP NHẬT – 2026-11-27 08:27:56
+Gói: 2026-11-27d_dia_chi_vpn_cai_app
 Lý do / nội dung:
-   2026-11-27 (c) – Menu & tiêu đề: Quản trị tự sửa / tạo trên giao diện
-   Lý do: anh Sơn 27/11: tên tiêu đề, danh mục nằm trong mục nào, sắp xếp... phải sửa và tạo được trên hệ thống, không sửa code.
-   - Web: trang mới Hệ thống → Menu & tiêu đề: đổi tên nhóm menu và tên trang (tên đầy đủ + tên ngắn cho Menu điện thoại), đổi biểu tượng,
-     ▲▼ đổi thứ tự nhóm và trang, chuyển trang sang nhóm khác, tạo nhóm mới (xoá được nhóm tự tạo), Trả về mặc định. Lưu = áp dụng cho mọi người.
-   - Quyền xem từng trang vẫn ở Phân quyền & tính năng (không đổi). Trang mới của các bản cập nhật sau tự vào nhóm mặc định của nó.
-   - Không có thay đổi database (dùng bảng WebSetting có sẵn), không đổi Collector.
+   2026-11-27 (d) – Trang Cài app: thêm địa chỉ VPN (Tailscale)
+   Lý do: anh Sơn 27/11: trang / app đang ghi địa chỉ 192.168.70.250 (chỉ dùng được trong Wi-Fi công ty); cần địa chỉ để vào bằng 4G qua VPN.
+   - Cài đặt hệ thống → Chung: thêm "Địa chỉ VPN của server" (mặc định 100.111.198.54 – địa chỉ Tailscale của server), sửa được trên giao diện.
+   - Trang Cài app lên điện thoại: hiện cả địa chỉ Wi-Fi công ty và địa chỉ VPN, giải thích app cài từ địa chỉ nào thì dùng được ở đâu.
+   - Trang Menu & tiêu đề: bấm ▲▼ không còn nhảy lên đầu trang – giữ nguyên vị trí cuộn, con trỏ ở lại đúng nút vừa bấm để bấm tiếp.
+   - Không đổi SQL, Collector.
    Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-27c_menu_tieu_de_20261127_071000\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-27d_dia_chi_vpn_cai_app_20261127_082756\Web
    + MesWeb.exe
-   + wwwroot\app.css
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261127.log:
-     2026-11-27 06:51:36 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-27 06:52:03 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-11-27 07:10:01 === MesWeb đã dừng ===
-     2026-11-27 07:10:08 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
      2026-11-27 07:10:08 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-11-27 07:10:36 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-11-27 08:27:56 === MesWeb đã dừng ===
+     2026-11-27 08:28:03 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-11-27 08:28:03 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
    Changed database context to 'MES'.
-   Name UpdatedAt UpdatedBy
-   ---- --------- ---------
+   Name UpdatedAt
+   ---- ---------
    
    (0 rows affected)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-27c_menu_tieu_de_20261127_071000\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-27d_dia_chi_vpn_cai_app_20261127_082756\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

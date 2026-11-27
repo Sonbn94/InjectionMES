@@ -9,7 +9,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 ---
 
 ## 2026-11-27 (d) – Địa chỉ VPN trên trang Cài app (gói `2026-11-27d_dia_chi_vpn_cai_app`)
-**Lý do**: anh Sơn: app đang ghi địa chỉ 192.168.70.250, ngoài công ty không vào được; VPN Tailscale của server là 100.111.198.54. **Nội dung**: tuỳ chọn mới `vpnIp` (Cài đặt hệ thống → Chung), trang Cài app hiện cả địa chỉ Wi-Fi công ty và địa chỉ VPN. Không SQL. **Sửa thêm**: trang Menu & tiêu đề – ▲▼ không còn nhảy lên đầu trang (vẽ lại giữ vị trí cuộn, giữ con trỏ ở nút vừa bấm; thử: cuộn 700, bấm ▼ 2 lần, cuộn giữ ~650–700). **Chưa làm**: chứng chỉ HTTPS hiện chỉ ghi IP 192.168.70.250 / 192.168.10.10 nên `https://100.111.198.54:8443` bị cảnh báo – cần chạy lại `Scripts\CaiHttps.ps1` (cấp lại chứng chỉ server cùng CA, tự thêm 100.x; khởi động lại MesWeb ~10 giây).
+**Lý do**: anh Sơn: app đang ghi địa chỉ 192.168.70.250, ngoài công ty không vào được; VPN Tailscale của server là 100.111.198.54. **Nội dung**: tuỳ chọn mới `vpnIp` (Cài đặt hệ thống → Chung), trang Cài app hiện cả địa chỉ Wi-Fi công ty và địa chỉ VPN. Không SQL. **Sửa thêm**: trang Menu & tiêu đề – ▲▼ không còn nhảy lên đầu trang (vẽ lại giữ vị trí cuộn, giữ con trỏ ở nút vừa bấm; thử: cuộn 700, bấm ▼ 2 lần, cuộn giữ ~650–700). **Đã cài** 27/11 08:28 (THÀNH CÔNG). **Đã làm sau đó**: chạy lại `Scripts\CaiHttps.ps1` – chứng chỉ server thêm 100.111.198.54, MesWeb khởi động lại, https://100.111.198.54:8443 / https://192.168.70.250:8443 / http://100.111.198.54:8080 đều 200. (Trước đó: chứng chỉ hiện chỉ ghi IP 192.168.70.250 / 192.168.10.10 nên `https://100.111.198.54:8443` bị cảnh báo – cần chạy lại `Scripts\CaiHttps.ps1` (cấp lại chứng chỉ server cùng CA, tự thêm 100.x; khởi động lại MesWeb ~10 giây).
 
 ## 2026-11-27 (c) – Menu & tiêu đề sửa / tạo trên web (gói `2026-11-27c_menu_tieu_de`)
 **Lý do**: anh Sơn 27/11: tên tiêu đề, danh mục nằm trong mục nào, sắp xếp… phải sửa và tạo được trên hệ thống. Anh chọn: đổi tên + biểu tượng, sắp xếp + chuyển trang giữa các nhóm, tạo nhóm menu mới (không làm trang liên kết ngoài).
@@ -1320,3 +1320,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-27b_vpn_tai_khoan** lúc 2026-11-27 06:51:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27b_vpn_tai_khoan_20261127_065127`
 
 > **Đã cài gói 2026-11-27c_menu_tieu_de** lúc 2026-11-27 07:10:13 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27c_menu_tieu_de_20261127_071000`
+
+> **Đã cài gói 2026-11-27d_dia_chi_vpn_cai_app** lúc 2026-11-27 08:28:08 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27d_dia_chi_vpn_cai_app_20261127_082756`
+
+> **Đã bật HTTPS cổng 8443** lúc 2026-11-27 08:28:28 – chứng chỉ server hết hạn 04/02/2029.

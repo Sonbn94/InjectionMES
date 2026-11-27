@@ -1,0 +1,24 @@
+﻿BẬT HTTPS – 2026-11-27 08:28:19
+Máy chủ: MES-SERVER  ·  IP: 192.168.70.250, 192.168.10.10, 100.111.198.54
+1. Dùng lại chứng chỉ gốc có sẵn (hết hạn 18/11/2036)
+   Xuất ra C:\InjectionMES\Web\wwwroot\ca.cer (điện thoại tải tại http://<IP>:8080/ca.cer) và KetQua\InjectionMES-CA.cer
+2. Chứng chỉ server: DNS=MES-SERVER, DNS=localhost, IPAddress=192.168.70.250, IPAddress=192.168.10.10, IPAddress=100.111.198.54 · hết hạn 04/02/2029 (chạy lại script này trước ngày đó)
+3. Gắn chứng chỉ vào cổng 8443: SSL Certificate successfully added
+   Tường lửa: mở cổng 8443 cho mạng nội bộ
+   Gắn chứng chỉ vào cổng 443: SSL Certificate successfully added
+   Tường lửa: mở cổng 80, 443 cho mạng nội bộ
+4. MesWeb.exe.config: UrlPrefix = http://+:80/;http://+:8080/;https://+:443/;https://+:8443/
+   Dịch vụ MesWeb: Running
+5. http://localhost:8080/ → 200
+5. https://localhost:8443/ → 200
+5. http://localhost/ → 200
+5. https://localhost/ → 200
+   log: 2026-11-27 08:28:22 === MesWeb đã dừng ===
+   log: 2026-11-27 08:28:23 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+   log: 2026-11-27 08:28:23 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+
+ĐỊA CHỈ CHO ĐIỆN THOẠI:
+   https://192.168.70.250:8443/   (cài chứng chỉ trước: http://192.168.70.250:8080/ca.cer)
+   https://192.168.10.10:8443/   (cài chứng chỉ trước: http://192.168.10.10:8080/ca.cer)
+Hướng dẫn từng bước: mở web → menu "Cài app lên điện thoại".
+Đã lưu: C:\InjectionMES\KetQua\Https_ketqua.txt
