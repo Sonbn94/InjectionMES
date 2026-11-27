@@ -1004,3 +1004,34 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
 .sysreset { font-size: 12px; color: var(--dim, #6b7280); }
 .sysgrp > .hint { margin: 0 0 6px; }
 @media (max-width: 760px) { .sysform { grid-template-columns: 1fr; } }
+
+/* Màn hình máy Sumitomo (27/11/2026) – giống màn hình Z-INJ / TEMP / CLAMP dưới máy: nền tối, nhãn xanh lơ, giá trị đo vàng, cài đặt ô trắng */
+.sumi { background: #050b24; color: #e5f6ff; border-radius: 8px; padding: 8px; margin: 6px 0 10px; font-family: Consolas, 'Courier New', monospace; }
+.sumi .shead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 2px 4px 6px; }
+.sumi .shead b { color: #9cff8f; font-size: 15px; letter-spacing: .5px; }
+.sumi .shead .hint { color: #8aa3c8; }
+.sumi .sbody { display: flex; flex-direction: column; gap: 8px; }
+.sumi .sgrid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+.sumi .sgrid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; }
+.sumi .sblk { background: #0b2a8f; border: 2px solid #2f7dff; border-radius: 6px; padding: 6px 8px; min-width: 0; }
+.sumi .sact { background: #000; border-color: #9be36b; }
+.sumi .sbt { color: #9cff8f; font-weight: 700; margin-bottom: 4px; }
+.sumi .sblk:not(.sact) .sbt { color: #7fe7ff; }
+.sumi .sscroll { overflow-x: auto; }
+.sumi table { border-collapse: separate; border-spacing: 3px; width: 100%; }
+.sumi td { padding: 1px 3px; white-space: nowrap; }
+.sumi .sl { color: #7fe7ff; }
+.sumi .sh { color: #7fe7ff; text-align: center; font-size: 12px; }
+.sumi .sa { color: #ffe14d; font-weight: 700; text-align: right; font-size: 17px; }
+.sumi .su { color: #8aa3c8; font-size: 11px; }
+.sumi .ss { text-align: center; }
+.sumi .ss span { display: inline-block; min-width: 58px; border: 2px solid #e8eefc; background: #000; color: #fff; padding: 1px 5px; text-align: right; font-size: 15px; }
+.sumi .ss span.sok { border-color: #2f7dff; color: #9cff8f; }
+.sumi .ss span.sbad { border-color: #ff5b5b; color: #ff8a8a; }
+.sumi .stemp .sa { text-align: center; }
+.sumi .snarrow { max-width: 320px; }
+.sumi .stabs { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+.sumi .stabs button { background: #e8eefc; color: #1b2a55; border: 1px solid #8aa3c8; border-radius: 3px; padding: 5px 14px; font: inherit; cursor: pointer; }
+.sumi .stabs button.on { background: #1d5cff; color: #fff; border-color: #1d5cff; }
+.sumi { display: flex; flex-direction: column; }
+@media (max-width: 600px) { .sumi .sa { font-size: 15px; } .sumi .ss span { min-width: 46px; font-size: 13px; } .sumi .stabs { order: 1; margin: 0 0 8px; } .sumi .shead { order: 0; } .sumi .sbody { order: 2; } }

@@ -1,0 +1,6 @@
+﻿2026-11-27 (i) – Sumitomo: lưu danh sách mã cột, Collector khởi động lại vẫn giải mã được shot
+Lý do: sau khi cài gói 27h (13:47) cả 4 máy Sumitomo không ghi shot: máy chỉ gửi danh sách mã cột (record loại 5) lúc kết nối lần đầu sau khi bật máy, Collector khởi động lại thì máy không gửi lại → shot bị giữ, chưa ghi.
+- Collector lưu danh sách mỗi máy vào Collector\SumitomoItems.txt mỗi khi máy báo, khởi động lại thì nạp lại.
+- File đã có sẵn danh sách hiện tại của B-06, B-08, B-09, B-10 (lấy từ nhật ký 27/11).
+- Shot nhận từ 13:47 đến lúc cài gói này (đã ACK, nằm trong bộ nhớ) bị mất khi Collector khởi động lại.
+Cách cài: CAP_NHAT.bat (Run as administrator).

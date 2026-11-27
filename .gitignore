@@ -366,3 +366,6 @@ KetQua/CapNhat_TatCa_ketqua.txt
 
 # Mat khau that chi de tren server (mau: MatKhau.mau.txt)
 MatKhau.txt
+
+# 27/11/2026: danh sách mã cột máy Sumitomo – Collector tự ghi khi chạy
+Collector/SumitomoItems.txt

@@ -1,0 +1,5 @@
+﻿2026-11-27 (j) – Sumitomo: chỉnh theo dữ liệu thật B-09
+Lý do: 13:51 B-09 đã nhận danh sách 88 mã (máy trả OK, gửi lại danh sách mới); giá trị cài đặt khớp màn hình Z-INJ (áp giữ 1450/1300, tốc độ phun 28/45/45/35/30, nhiệt 270/275/290…).
+- SQL 47: lực kẹp P306 máy gửi kN → lưu tf (×0.101972) như màn hình; tên tốc độ / vị trí phun theo cột 1st–4th, V-P của màn hình; ghi chú T320.
+- Collector: bỏ cảnh báo nhầm 'danh sách máy vẫn khác' ngay sau khi gửi (máy gửi lại danh sách sau ~0.4 s) – chỉ cảnh báo nếu sau 2 phút vẫn khác.
+Cách cài: CAP_NHAT.bat (Run as administrator).

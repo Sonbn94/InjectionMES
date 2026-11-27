@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
@@ -188,6 +189,7 @@ namespace InjectionCollector.Drivers
             public string[] PushPending;                 // danh sách chờ luồng 8505 gửi
             public string PushSentKey;                   // danh sách đã gửi thành công (lần chạy Collector này)
             public DateTime PushNext = DateTime.MinValue;   // lỗi → chờ tới lúc này mới gửi lại
+            public DateTime PushSentAt;                  // lúc máy trả OK (máy gửi lại record loại 5 sau đó vài trăm ms)
             bool _pushMismatchLogged;
 
             /// <summary>Gọi mỗi lần đọc khi máy bật "PushItemList". desired[0] = "C300" (ô 0 máy giữ cố định), desired[1..] = mã muốn máy gửi.
@@ -204,7 +206,7 @@ namespace InjectionCollector.Drivers
                     if (bad.Count == 0) { PushPending = null; return; }
                     if (PushSentKey == key)
                     {
-                        if (!_pushMismatchLogged)
+                        if (!_pushMismatchLogged && (DateTime.Now - PushSentAt).TotalSeconds > 120)
                         {
                             _pushMismatchLogged = true;
                             Log.Warn(Code + ": Sumitomo đã gửi danh sách mã cột (máy trả OK) nhưng danh sách máy báo lên vẫn khác ở " + bad.Count + " mã: " +
@@ -285,10 +287,57 @@ namespace InjectionCollector.Drivers
             lock (Lk)
             {
                 Station st;
-                if (!Stations.TryGetValue(ip, out st)) { st = new Station { Ip = ip }; Stations[ip] = st; }
+                if (!Stations.TryGetValue(ip, out st))
+                {
+                    st = new Station { Ip = ip };
+                    string[] cached = LoadItems(ip);
+                    if (cached != null) { st.Items = cached; Log.Info(code + ": Sumitomo dùng danh sách mã cột đã lưu (" + cached.Length + " ô) – máy chỉ gửi lại khi bật máy / đổi danh sách"); }
+                    Stations[ip] = st;
+                }
                 st.Code = code;
                 return st;
             }
+        }
+
+        // 27/11/2026: máy chỉ gửi record loại 5 (danh sách mã cột) lúc kết nối LẦN ĐẦU sau khi bật máy – Collector khởi động lại thì
+        // máy không gửi lại → shot không giải mã được. Lưu danh sách mỗi máy ra file, khởi động lại thì nạp lại.
+        static readonly string ItemsFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SumitomoItems.txt");
+        static readonly object FileLk = new object();
+
+        static string[] LoadItems(string ip)
+        {
+            try
+            {
+                lock (FileLk)
+                {
+                    if (!File.Exists(ItemsFile)) return null;
+                    foreach (var line in File.ReadAllLines(ItemsFile, Encoding.UTF8))
+                    {
+                        int k = line.IndexOf('=');
+                        if (k > 0 && line.Substring(0, k).Trim() == ip)
+                        {
+                            var a = line.Substring(k + 1).Split(',').Select(x => x.Trim().ToUpperInvariant()).ToArray();
+                            return a.Length > 1 ? a : null;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Warn("Sumitomo: không đọc được " + ItemsFile + " – " + ex.Message); }
+            return null;
+        }
+
+        static void SaveItems(string ip, string[] items)
+        {
+            try
+            {
+                lock (FileLk)
+                {
+                    var lines = File.Exists(ItemsFile) ? File.ReadAllLines(ItemsFile, Encoding.UTF8).Where(l => { int k = l.IndexOf('='); return k > 0 && l.Substring(0, k).Trim() != ip; }).ToList() : new List<string>();
+                    lines.Add(ip + "=" + string.Join(",", items));
+                    File.WriteAllLines(ItemsFile, lines, new UTF8Encoding(false));
+                }
+            }
+            catch (Exception ex) { Log.Warn("Sumitomo: không ghi được " + ItemsFile + " – " + ex.Message); }
         }
 
         /// <summary>Bộ đọc của máy dừng (đổi cấu hình / tắt thu thập). Giữ trạng thái kết nối để bộ đọc mới dùng tiếp;
@@ -418,7 +467,11 @@ namespace InjectionCollector.Drivers
                         var items = rec.Text.Split(',').Select(x => x.Trim().ToUpperInvariant()).ToArray();
                         bool changed;
                         lock (st) { changed = st.Items == null || !st.Items.SequenceEqual(items); st.Items = items; }
-                        if (changed) Log.Info((st.Code ?? st.Ip) + ": Sumitomo danh sách mã cột (" + items.Length + "): " + string.Join(",", items.Take(40)) + (items.Length > 40 ? ",…" : ""));
+                        if (changed)
+                        {
+                            Log.Info((st.Code ?? st.Ip) + ": Sumitomo danh sách mã cột (" + items.Length + "): " + string.Join(",", items.Take(40)) + (items.Length > 40 ? ",…" : ""));
+                            SaveItems(st.Ip, items);
+                        }
                         continue;
                     }
                     string old; bool ch;
@@ -455,7 +508,7 @@ namespace InjectionCollector.Drivers
                 {
                     seq = (byte)(seq == 255 ? 1 : seq + 1);
                     ushort result = SendItemList(s, st, seq, req);
-                    if (result == 0) lock (st) { st.PushSentKey = string.Join(",", req); st.PushNext = DateTime.MinValue; }
+                    if (result == 0) lock (st) { st.PushSentKey = string.Join(",", req); st.PushSentAt = DateTime.Now; st.PushNext = DateTime.MinValue; }
                     continue;
                 }
                 if (s.Poll(1000000, SelectMode.SelectRead))

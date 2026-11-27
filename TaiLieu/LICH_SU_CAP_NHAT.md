@@ -8,11 +8,28 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-27 (k) – Sumitomo: tên chung FANUC, bỏ chữ Nhật, gửi danh sách mã mọi máy, màn hình máy trên web (gói `2026-11-27k_sumitomo_ten_fanuc_man_hinh`)
+**Lý do**: anh Sơn 27/11 (ảnh Z-INJ / SET UP / CLAMP / TEMP máy 40-4132): cập nhật data cho mọi máy Sumitomo III, bỏ chữ Nhật, tên khớp FANUC cùng nghĩa; web hiện giá trị hiện tại giống màn hình dưới máy.
+**Nội dung**: SQL 48 (sinh bởi `Scripts\TaoSql48_SumitomoTenFanuc.py`): 92 tag dựng lại, 50 cài đặt đổi sang tên FANUC (HoldPress1, InjSpeed1, CoolTime, TempN1…) + 9 tên riêng, đổi tên ParamCurrent / ParamChange, xoá nhãn Set…, `PushItemList: true`. app.js `sumiScreen()` + app.css `.sumi`: trang Hoạt động máy có "Màn hình máy" 3 tab Z-INJ. / TEMP. / CLAMP, làm mới 10 s, điện thoại tab ở trên. Chi tiết `TaiLieu\Sumitomo_iii.md` mục 13.
+**Đã kiểm tra**: MES_THU 2 lần (lần 2 không đổi, 0 ký tự Nhật); MesWeb thử (localhost:18080, MES_THU, dữ liệu B-09 thật, tài khoản thử đã xoá): 3 tab đúng giá trị, máy tính + điện thoại, không lỗi JS mới. ĐÃ CÀI 15:45; 15:46 B-06/B-07/B-08/B-10 nhận danh sách 88 mã; xoá 50 dòng Set… Collector cũ ghi lại trong lúc chưa nạp mẫu.
+**Quay lại**: app.js / app.css cũ từ `Backup\`; tên thông số: chạy SQL ngược (đổi tên lại) – không khuyến khích.
+
+## 2026-11-27 (j) – Sumitomo: chỉnh theo dữ liệu thật B-09 (gói `2026-11-27j_sumitomo_chinh_nhan`)
+**Lý do**: B-09 nhận danh sách 88 mã lúc 13:51; đối chiếu màn hình Z-INJ: cài đặt khớp, lực kẹp máy gửi kN.
+**Nội dung**: SQL 47 – P306 Scale 0.101972 (tf) + đổi giá trị kN đã ghi (> 1000); tên tốc độ / vị trí phun theo cột 1st–4th, V-P; ghi chú T320. Collector: cảnh báo "danh sách vẫn khác" chỉ sau 2 phút (trước báo nhầm vì máy gửi lại danh sách sau 0.4 s).
+**Đã kiểm tra**: MES_THU chạy 2 lần; ĐÃ CÀI 13:54 – lực kẹp B-09 388.1 / 386.2 tf. Chi tiết `TaiLieu\Sumitomo_iii.md` mục 12.
+
+## 2026-11-27 (i) – Sumitomo: lưu danh sách mã cột (gói `2026-11-27i_sumitomo_luu_danh_sach_ma`)
+**Lý do**: cài 27h (13:47) khởi động lại Collector → 4 máy Sumitomo không gửi lại danh sách mã cột (máy chỉ gửi lúc kết nối lần đầu sau khi bật máy) → shot bị giữ, không ghi 13:47–13:51 (mất ~4 phút shot của B-06/B-08/B-09/B-10). Lỗi có từ driver 26m, lần đầu lộ ra vì trước đó Collector chưa khởi động lại khi máy Sumitomo đang chạy.
+**Nội dung**: `SumitomoServer` lưu danh sách mỗi máy vào `Collector\SumitomoItems.txt` khi máy báo loại 5, `Register` nạp lại khi khởi động. File được nạp sẵn danh sách 4 máy từ nhật ký.
+**Đã kiểm tra**: ĐÃ CÀI 13:51 – 4 máy dùng danh sách đã lưu, ghi shot ngay; B-09 nhận danh sách mới 88 mã (máy trả OK, gửi lại loại 5), shot có đủ giá trị mới.
+**Quay lại**: Collector cũ từ `Backup\`.
+
 ## 2026-11-27 (h) – Máy Sumitomo: khai báo thêm 72 mã dữ liệu (gói `2026-11-27h_sumitomo_them_ma`)
 **Lý do**: anh Sơn 27/11 gửi bảng mã SSDPM.h (8481 mã) + danh sách cần lấy thêm (`Sumitomo_ConfigJson_v2.json`) – lưu ở `TaiLieu\Sumitomo_BangMa\`.
 **Nội dung**: SQL 45 nối thêm 72 tag vào mẫu SUMITOMO-III (22 đo thực tế Kind Process, 50 cài đặt Kind Setpoint; mã đã có thì bỏ qua) + 72 tên ParamLabel; áp suất Scale 10.19716 → kgf/cm². Collector (`SumitomoDriver`): tag Setpoint → `Reading.Setpoints` → giá trị hiện tại + lịch sử thay đổi thông số, không vào Shot.Params. Chi tiết `TaiLieu\Sumitomo_iii.md` mục 10.
 **Gửi danh sách mã xuống máy** (anh Sơn đồng ý 27/11, thử B-09): dịch ngược pIjCom.exe / CsDtpModCli.dll (máy gửi) → khung 0x13 trên 8505, loại 5, `X,mã1,…,` – `TaiLieu\Sumitomo_iii.md` mục 11. SQL 46: mẫu thêm `ItemList` (88 mã) + `PushItemList: ["B-09"]`. Collector `DtpIn` / `SendItemList`: gửi 1 lần khi danh sách máy khác, lỗi 60 phút thử lại, không gửi điều kiện ép. `FakeSumi.cs`: `--cong-goc`, giả lập loại 5.
-**Đã kiểm tra**: SQL 45/46 chạy 2 lần trên MES_THU (lần 2 không đổi); Collector thử (MES_THU, cổng 18501–18505) ↔ FakeSumi: gửi danh sách 1 lần, máy giả trả OK, báo lại danh sách 100 ô mới, shot giải mã đúng ô (TempH303 117, HoldPressPeak 122×10.197, SetCoolTime 160…), 50 Setpoint vào ParamCurrent, shot không lẫn Setpoint; MES_THU đã trả lại như cũ. **Chưa thử máy thật**.
+**Đã kiểm tra**: SQL 45/46 chạy 2 lần trên MES_THU (lần 2 không đổi); Collector thử (MES_THU, cổng 18501–18505) ↔ FakeSumi: gửi danh sách 1 lần, máy giả trả OK, báo lại danh sách 100 ô mới, shot giải mã đúng ô (TempH303 117, HoldPressPeak 122×10.197, SetCoolTime 160…), 50 Setpoint vào ParamCurrent, shot không lẫn Setpoint; MES_THU đã trả lại như cũ. ĐÃ CÀI 13:47; thử thật B-09: xem gói (i), (j).
 **Quay lại**: Collector cũ từ `Backup\`; tag thừa không hại (máy không gửi thì không có giá trị).
 
 ## 2026-11-27 (g) – Chốt nghĩa mã cột máy Sumitomo theo màn hình B-09 (gói `2026-11-27g_sumitomo_chot_ma_cot`)
@@ -1357,3 +1374,11 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-27f_ly_do_dung_tai_nhanh** lúc 2026-11-27 08:59:20 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27f_ly_do_dung_tai_nhanh_20261127_085908`
 
 > **Đã cài gói 2026-11-27g_sumitomo_chot_ma_cot** lúc 2026-11-27 12:55:04 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27g_sumitomo_chot_ma_cot_20261127_125503`
+
+> **Đã cài gói 2026-11-27h_sumitomo_them_ma** lúc 2026-11-27 13:47:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27h_sumitomo_them_ma_20261127_134731`
+
+> **Đã cài gói 2026-11-27i_sumitomo_luu_danh_sach_ma** lúc 2026-11-27 13:51:09 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27i_sumitomo_luu_danh_sach_ma_20261127_135101`
+
+> **Đã cài gói 2026-11-27j_sumitomo_chinh_nhan** lúc 2026-11-27 13:54:12 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27j_sumitomo_chinh_nhan_20261127_135403`
+
+> **Đã cài gói 2026-11-27k_sumitomo_ten_fanuc_man_hinh** lúc 2026-11-27 15:45:28 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27k_sumitomo_ten_fanuc_man_hinh_20261127_154516`
