@@ -2,5 +2,6 @@
 Lý do: anh Sơn 27/11: trang / app đang ghi địa chỉ 192.168.70.250 (chỉ dùng được trong Wi-Fi công ty); cần địa chỉ để vào bằng 4G qua VPN.
 - Cài đặt hệ thống → Chung: thêm "Địa chỉ VPN của server" (mặc định 100.111.198.54 – địa chỉ Tailscale của server), sửa được trên giao diện.
 - Trang Cài app lên điện thoại: hiện cả địa chỉ Wi-Fi công ty và địa chỉ VPN, giải thích app cài từ địa chỉ nào thì dùng được ở đâu.
+- Trang Menu & tiêu đề: bấm ▲▼ không còn nhảy lên đầu trang – giữ nguyên vị trí cuộn, con trỏ ở lại đúng nút vừa bấm để bấm tiếp.
 - Không đổi SQL, Collector.
 Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.
