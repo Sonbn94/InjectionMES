@@ -12,6 +12,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Lý do**: anh Sơn 27/11: tên tiêu đề, danh mục nằm trong mục nào, sắp xếp… phải sửa và tạo được trên hệ thống. Anh chọn: đổi tên + biểu tượng, sắp xếp + chuyển trang giữa các nhóm, tạo nhóm menu mới (không làm trang liên kết ngoài).
 **Nội dung**: trang **Hệ thống → Menu & tiêu đề** (`pageMenuCfg`, `MenuLayout.cs`, `/api/menu`): lưu `WebSetting 'Menu'` = bố cục nhóm (id, tên, biểu tượng, danh sách trang, cờ custom) + ghi đè tên / tên ngắn / biểu tượng của trang. `applyMenu()` trong app.js ghép lên `PAGES` / `HUBS` lúc đăng nhập (`MENU_DEF` giữ mặc định trong code): trang mới của bản cập nhật sau tự về nhóm mặc định, nhóm mới của code tự thêm. Nhóm tự tạo (mã `c_…`) hiện tên nhóm ngay cả khi chỉ có 1 trang, xoá được (trang chuyển về nhóm đầu); nhóm có sẵn chỉ đổi tên. Máy chủ chỉ kiểm tra ký tự / độ dài. Menu điện thoại + 3 nút dưới cùng theo tên / biểu tượng mới. Không có SQL mới.
 **Đã kiểm tra** (MesWeb thử + MES_THU): đổi tên nhóm / trang / biểu tượng, tạo nhóm "Bảo trì" chuyển trang Truyền thông vào, menu máy tính + menu điện thoại hiện đúng, mã nhóm sai bị 400, Trả về mặc định xoá hết; giao diện trang chỉnh ở máy tính + điện thoại.
+**Đã cài** 27/11 07:10 (THÀNH CÔNG): web 200, 3 dịch vụ chạy, file khớp bản build.
 **Quay lại**: Trả về mặc định ngay trong trang, hoặc MesWeb.exe + app.js cũ từ `Backup\`.
 
 ## 2026-11-27 (b) – VPN: tài khoản được dùng VPN (gói `2026-11-27b_vpn_tai_khoan`)
@@ -1314,3 +1315,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-27a_cai_dat_he_thong** lúc 2026-11-27 06:31:01 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27a_cai_dat_he_thong_20261127_063041`
 
 > **Đã cài gói 2026-11-27b_vpn_tai_khoan** lúc 2026-11-27 06:51:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27b_vpn_tai_khoan_20261127_065127`
+
+> **Đã cài gói 2026-11-27c_menu_tieu_de** lúc 2026-11-27 07:10:13 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27c_menu_tieu_de_20261127_071000`
