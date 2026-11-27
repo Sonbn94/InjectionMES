@@ -79,6 +79,26 @@ Loại record đã thấy (máy 192.168.6.44):
 
 Khác FANUC: Sumitomo gửi **giá trị đo thực tế mỗi shot** → mọi tag là `Kind: Process`. Chi tiết: `Sumitomo_ConfigJson.json`.
 
+### 5b. Đã chốt bằng màn hình máy B-09 (SE450HDZ, 27/11/2026 12:47 giờ máy ≈ 12:43 giờ PC)
+Đối chiếu ảnh Z-INJ + TEMP với shot 2145454 / 2145455 (gói 2026-11-27g, SQL 44 – chỉ đổi nhãn, giữ tên thông số):
+| Mã | Tên MES (giữ) | Màn hình máy | Ghi chú |
+|---|---|---|---|
+| T300 | CycleTime_s | Cycle time 51.1 | ✅ |
+| T301 | InjTime_s | Fill time 3.576 | ✅ |
+| T302 | ChargeTime_s | Plast time 22.39 | ✅ – là lần định lượng CHUẨN BỊ cho shot đó (làm sau shot trước), nên nằm ở record shot kế tiếp so với áp / đệm đang hiện |
+| T306 | VpTime_s | – | 3.58 ≈ Fill time (2 số lẻ), suy luận |
+| S303 | Cushion_mm | Cushion pos 2.57 | ✅ |
+| S304 | CushionEnd_mm | Hold end pos 2.57 | ✅ |
+| S302 | ChargeEnd_mm | **V-P switch pos 23.50** | ✅ – không phải vị trí kết thúc định lượng |
+| S301 | S301_mm | **Fill start pos 160.00** | ✅ (= vị trí kết thúc định lượng, cài 160) |
+| P300 | InjPressPeak | Fill peak pres 2162 kgf/cm² | ✅ đơn vị **MPa**: 212.03 × 10.197 = 2162 |
+| H301/H302 | TempH301/302 | Vùng 1 (270) / vùng 2 (275) | ✅ |
+| H304/H305 | TempH304/305 | Vùng 4 / 5 (290) | theo số thứ tự (vùng 3/4/5 cùng 290) – **vùng 3 (H303) máy không gửi** |
+| H306 | TempH306 | – | 0.0, vùng không dùng |
+| H307 | TempH307 | **Water 51.8** (nước họng liệu, cài 60) | ✅ |
+Máy chỉ gửi 17 mã thật (83 ô còn lại là NON). Màn hình có mà MES chưa nhận: áp giữ (Pack pres 1200), lực kẹp (Clamp force 384 / peak 397 / hold end 385 tf), Plast start pos 16.64, nhiệt vùng 3 – muốn có phải chọn thêm mục xuất dữ liệu iii trên máy.
+Giờ máy B-09 nhanh hơn PC ~4 phút.
+
 ## 6. Công cụ SumitomoProbe (v1.1) – `E:\DATA DQS\Inno\Fanuc Robotshot\SumitomoProbe\`
 - `src/Program.cs` (C# 5, .NET 4.0+, 1 file): Server 4 cổng (handshake, poll 8501, ACK 8502, 8504 trả lời upload OK / từ chối download FFFC – CHỈ ĐỌC, 8505 chỉ handshake), tách record, log hex `KetQua\Sumitomo_PC_<giờ>.txt` + `_records.csv`. `--gia-lap-may <ip>`, `--tu-kiem-tra`, `--poll ms`, `--khong-dtp`, `--heartbeat`.
 - `build.bat` (csc.exe Windows), `CHAY_DOC_MAY.bat` (tự xin admin, mở tường lửa 8501,8502,8504,8505 LocalSubnet), `TU_KIEM_TRA.bat`, `HUONG_DAN.txt`, `LICH_SU_CAP_NHAT.md`.

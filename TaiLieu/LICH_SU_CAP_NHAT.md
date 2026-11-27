@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-27 (g) – Chốt nghĩa mã cột máy Sumitomo theo màn hình B-09 (gói `2026-11-27g_sumitomo_chot_ma_cot`)
+**Lý do**: anh Sơn 27/11 gửi ảnh màn hình Z-INJ + TEMP máy B-09 (12:47 giờ máy), yêu cầu khớp dữ liệu.
+**Kết quả**: khớp với shot 2145454 / 2145455 – S302 (`ChargeEnd_mm`) là **vị trí chuyển V-P**, S301 là **vị trí bắt đầu phun**, P300 là **MPa** (212.03 = 2162 kgf/cm²), H307 là **nước họng liệu (Water)**, H301/302/304/305 = vùng 1/2/4/5; vùng 3, áp giữ, lực kẹp máy không gửi. Chi tiết: `TaiLieu\Sumitomo_iii.md` mục 5b.
+**Nội dung**: `Database\44_SumitomoChotMaCot.sql` – đổi nhãn + nhóm (ParamLabel, chỉ mẫu SUMITOMO-III dùng các tên này) và mô tả / đơn vị Tags trong mẫu SUMITOMO-III (`JSON_MODIFY '$.Tags'`, giữ SyncPollMs…). Không đổi tên thông số → dữ liệu cũ giữ nguyên.
+**Đã kiểm tra**: chạy 2 lần trên MES_THU (lần 2 không đổi gì), JSON hợp lệ, Unicode đúng. **Chưa cài** trên MES.
+**Quay lại**: nhãn chỉ là hiển thị – sửa lại ở Danh mục → Tên thông số.
+
 ## 2026-11-27 (f) – Trang Lý do dừng mở nhanh (gói `2026-11-27f_ly_do_dung_tai_nhanh`)
 **Lý do**: Nhập liệu → Lý do dừng mỗi lần mở phải đợi tải rất lâu.
 **Nguyên nhân** (đo trên DB MES thật 27/11): (1) truy vấn lần dừng đã gộp `/api/downtime/groups` (`Api.DtGroupSql` + 2 truy vấn con `SELECT TOP 1 … FROM k` lấy lỗi máy / ghi chú cho MỖI lần dừng) – SQL Server tính lại cả chuỗi CTE LEAD / SUM OVER trên StatusEvent cho từng dòng: thực tế trên web trung bình 1 933 ms, tối đa 3 753 ms (DMV, 26 lần); đo tay 15,7 s (2 ngày, mọi lần dừng, 253 dòng), 78 s (9 ngày, 664 dòng). (2) Tự nối lý do `DtInherit` (chạy khi mở trang / số đỏ menu, CROSS APPLY TOP 1 trên CTE): trung bình 961 ms, tối đa 1 660 ms (78 lần); khi nhiều sự kiện chưa có lý do (thử 1 342 dòng) 48 s. (3) app.js gọi `/pending` xong mới tải bảng → 3 lần gọi nối tiếp.
