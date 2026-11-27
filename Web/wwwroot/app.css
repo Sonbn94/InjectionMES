@@ -1045,3 +1045,8 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
 .sumi .slegend .chg { display: inline-block; border: 2px solid #ff9a3c; color: #fff; padding: 0 4px; }
 .sumi .sbottom { background: #fff; color: var(--ink); border-radius: 4px; overflow: auto; max-height: 260px; font-family: inherit; }
 @media (max-width: 600px) { .sumi .slegend { order: 3; } .sumi .sbottom { order: 4; } }
+
+/* Tab khu ở màn hình chính (27/11/2026): nút to, dễ bấm trên điện thoại */
+.zonetabs button { font-size: 15px; padding: 9px 16px; }
+.zonetabs .zbad { color: var(--alarm); font-size: 12px; }
+@media (max-width: 700px) { .zonetabs { flex-wrap: nowrap; } .zonetabs button { flex: 1 1 0; padding: 12px 6px; font-size: 16px; white-space: nowrap; } }

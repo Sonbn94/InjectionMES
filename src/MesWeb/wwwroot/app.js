@@ -1001,7 +1001,12 @@ function shellBuild() {
 // ------------------------------------------------------------ Tổng quan
 function pageOverview(page) {
   var summary = h('div', { class: 'summary' }), tiles = h('div', { class: 'tiles' }), info = h('div', { class: 'info' });
-  page.appendChild(summary); page.appendChild(tiles); page.appendChild(info);
+  // Tab khu (27/11/2026): khu = chữ cái đầu mã máy (A-01 → Khu A, B-03 → Khu B) – chọn máy trên điện thoại đỡ phải cuộn dài. Nhớ khu đã chọn.
+  var zoneBar = h('div', { class: 'tabs zonetabs' }), zone = '', rowsData = [];
+  try { zone = localStorage.getItem('overviewZone') || ''; } catch (e) { }
+  function zoneOf(r) { var m = /^\s*([A-Za-z]+)/.exec(r.MachineCode || ''); return m ? m[1].toUpperCase() : '?'; }
+  function setZone(z) { zone = z; try { localStorage.setItem('overviewZone', z); } catch (e) { } draw(); }
+  page.appendChild(zoneBar); page.appendChild(summary); page.appendChild(tiles); page.appendChild(info);
   function dur(m) {
     if (m === null || m === undefined) return '';
     m = Math.max(0, m);
@@ -1010,8 +1015,25 @@ function pageOverview(page) {
   function sbox(title, value, color) {
     return h('div', { class: 'sbox', style: 'border-left-color:' + color }, [h('div', { class: 't', text: title }), h('div', { class: 'v', style: 'color:' + color, text: value })]);
   }
+  function drawZoneBar() {
+    var zs = {}, order = [];
+    rowsData.forEach(function (r) { var z = zoneOf(r); if (!zs[z]) { zs[z] = { n: 0, bad: 0 }; order.push(z); } zs[z].n++; if (r.Status === 3 || r.Status === 0) zs[z].bad++; });
+    order.sort();
+    if (zone !== 'ALL' && !zs[zone]) zone = order[0] || 'ALL';   // lần đầu: mở Khu đầu tiên (A)
+    clear(zoneBar);
+    zoneBar.style.display = order.length > 1 ? '' : 'none';           // chỉ có một khu → không cần tab
+    [['ALL', 'Tất cả', rowsData.length, 0]].concat(order.map(function (z) { return [z, 'Khu ' + z, zs[z].n, zs[z].bad]; })).forEach(function (x) {
+      zoneBar.appendChild(h('button', { class: x[0] === zone ? 'on' : '', title: x[3] ? x[3] + ' máy đang lỗi / mất kết nối' : '', onclick: function () { setZone(x[0]); } },
+        [x[1] + ' (' + x[2] + ')', x[3] ? h('span', { class: 'zbad', text: ' ● ' + x[3] }) : null]));
+    });
+  }
   function load() {
-    api('GET', '/api/overview').then(function (rows) {
+    api('GET', '/api/overview').then(function (all) { rowsData = all; draw(); }, function (e) { info.textContent = 'Không tải được dữ liệu: ' + e.message; });
+  }
+  function draw() {
+    drawZoneBar();
+    var rows = rowsData.filter(function (r) { return zone === 'ALL' || zoneOf(r) === zone; });
+    {
       var cnt = [0, 0, 0, 0], shots = 0, oeeSum = 0, oeeN = 0;
       clear(tiles);
       rows.forEach(function (r) {
@@ -1053,7 +1075,7 @@ function pageOverview(page) {
       if (!rows.length) tiles.appendChild(h('div', { class: 'empty', text: 'Chưa có máy nào được bật thu thập (Danh mục → Máy → Bật thu thập).' }));
       var now = new Date();
       info.textContent = 'Cập nhật lúc ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + ' · tự làm mới mỗi 10 giây · bấm vào một máy để mở Hoạt động máy (thay khuôn, shot khuôn, lý do dừng, tra cứu thông số)';
-    }, function (e) { info.textContent = 'Không tải được dữ liệu: ' + e.message; });
+    }
   }
   load();
   var timer = setInterval(load, sysv('overviewRefreshSec') * 1000);
