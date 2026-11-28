@@ -1,0 +1,6 @@
+﻿2026-11-28 (a) – Điều kiện đúc theo khuôn + máy: đổi thông số phải giữ nguyên chạy ≥ 20 shot mới lưu phiên bản mới
+Lý do: anh Sơn 28/11 – giảm số phiên bản điều kiện đúc, tránh lưu các điều kiện chạy thử (test).
+- SQL 12 (usp_MoldConditionSnapshot, chạy lại được): điều kiện tự chụp nay cần >= N shot kể từ lần đổi thông số cuối (trước: 3 shot). Đổi liên tiếp khi chưa đủ N shot thì mỗi lần đổi làm đồng hồ đếm lại từ đầu → bộ thử không được lưu; chỉ bộ được giữ chạy đủ N shot mới thành phiên bản. Đổi qua lại rồi về đúng bộ cũ → không sinh bản mới (như trước). Lưu tay (Lưu bộ hiện tại) không bị giới hạn.
+- N chỉnh được: Hệ thống → Cài đặt hệ thống → Ngưỡng & chỉ tiêu sản xuất → "Điều kiện đúc: số shot chạy ổn định mới lưu phiên bản" (mặc định 20, 1–1000, có hiệu lực ngay, không cần khởi động lại).
+- Các phiên bản đã lưu trước đây giữ nguyên (không xóa).
+Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.

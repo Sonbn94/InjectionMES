@@ -71,6 +71,7 @@ namespace InjectionCollector.Core
             I(GThr, "moldDevShots", "Số đọc bộ đếm khuôn lệch shot máy: từ", 50, 0, 100000, "shot", "Lệch vượt CẢ 2 ngưỡng → Chờ xác nhận.", false),
             N(GThr, "moldDevPct", "… và từ", 2, 0, 100, "%", null, false),
             I(GThr, "moldDefaultMaint", "Chu kỳ bảo dưỡng khi khuôn chưa khai", 50000, 100, 10000000, "shot", "Ngưỡng Sắp hạn / Quá hạn: Hệ thống → Thông báo (Khuôn sắp đến hạn / quá hạn).", false, "SQL"),
+            I(GThr, "condStableShots", "Điều kiện đúc: số shot chạy ổn định mới lưu phiên bản", 20, 1, 1000, "shot", "Đổi thông số rồi giữ nguyên chạy đủ số shot này mới lưu điều kiện mới; đổi liên tiếp khi chưa đủ shot (chạy thử) thì không lưu.", false, "SQL"),
             N(GThr, "backupLateHours", "Báo sao lưu quá hạn sau", 26, 2, 240, "giờ", null, true),
             I(GThr, "overviewRefreshSec", "Tổng quan tự làm mới mỗi", 10, 3, 300, "giây", null, true),
 

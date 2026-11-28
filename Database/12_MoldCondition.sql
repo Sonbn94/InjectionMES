@@ -7,7 +7,8 @@
    - MoldConditionValue  : giá trị từng thông số của phiên bản.
    - usp_MoldConditionSnapshot : MesWeb gọi mỗi 60 giây (tự động) hoặc khi bấm lưu tay (@Force = 1).
        Tự chụp khi: máy đang lắp khuôn, thông số cập nhật trong 5 phút gần nhất, không đổi thông số trong 2 phút,
-       đã ra ≥ 3 shot kể từ lúc lắp khuôn / lần đổi cuối, và bộ thông số KHÁC phiên bản gần nhất của khuôn + máy đó.
+       đã ra ≥ N shot kể từ lúc lắp khuôn / lần đổi cuối (N = Cài đặt hệ thống → condStableShots, mặc định 20 – 28/11/2026:
+       trước đây 3 shot nên chạy thử đổi thông số liên tục sinh ra rất nhiều phiên bản), và bộ thông số KHÁC phiên bản gần nhất của khuôn + máy đó.
    - Lịch sử thay đổi theo khuôn: lấy từ ParamChange + vw_MoldInterval (không lưu trùng).
    Chạy lại được nhiều lần. */
 USE MES;
@@ -56,6 +57,10 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     DECLARE @now datetime2(0) = SYSDATETIME();
+    DECLARE @minShots int = 20;                                          -- số shot chạy ổn định tối thiểu sau lần đổi thông số cuối (28/11/2026)
+    IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL
+        SET @minShots = ISNULL(TRY_CAST(JSON_VALUE((SELECT CASE WHEN ISJSON(Value) = 1 THEN Value END FROM dbo.WebSetting WHERE Name = N'System'), '$.condStableShots') AS int), 20);
+    IF @minShots < 1 SET @minShots = 1;
     DECLARE @out TABLE (ConditionId int, MachineId int, MoldId int, Source varchar(10), ChangedCount int NULL);
 
     DECLARE @c TABLE (RowNo int IDENTITY(1,1), MachineId int, MoldId int, MountStart datetime2(0));
@@ -98,7 +103,7 @@ BEGIN
             IF @fresh < DATEADD(minute, -5, @now) CONTINUE;                    -- thông số cũ (máy mất kết nối)
             IF @base > DATEADD(minute, -2, @now) CONTINUE;                     -- vừa lắp khuôn / vừa đổi thông số
             SELECT @shots = ISNULL(SUM(CAST(ShotDelta AS bigint)), 0) FROM dbo.Shot WHERE MachineId = @mach AND Ts > @base;
-            IF @shots < 3 CONTINUE;                                            -- chưa chạy ổn định
+            IF @shots < @minShots CONTINUE;                                    -- chưa chạy ổn định (đổi thông số chạy thử chưa đủ số shot → không lưu phiên bản)
         END
 
         SET @prev = (SELECT TOP (1) Id FROM dbo.MoldCondition WHERE MoldId = @mold AND MachineId = @mach ORDER BY Ts DESC, Id DESC);
