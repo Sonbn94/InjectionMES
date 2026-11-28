@@ -1,0 +1,4 @@
+﻿2026-11-28 (g) – Cài lại bản đầy đủ (28e + 28f)
+Lý do: lần chạy CAP_NHAT.bat 14:00 cài gói 28f trước rồi gói 28e sau, nên 28e (bản cũ hơn, chưa có "Khuôn tháo shot / Shot hỏng") đè mất MesWeb.exe và app.js của 28f. Gói này chứa đúng bản mới nhất = 28e + 28f: chốt cập nhật shot khuôn ca đêm 8h, xuất Excel danh mục có ngày giờ + người xuất, Khuôn tháo shot / Shot hỏng (Nhập liệu shot khuôn + Thay khuôn).
+- Không có SQL mới.
+Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.
