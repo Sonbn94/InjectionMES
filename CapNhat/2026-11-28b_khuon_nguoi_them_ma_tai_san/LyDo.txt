@@ -1,0 +1,8 @@
+﻿2026-11-28 (b) – Danh mục khuôn: người thêm / ngày thêm / sửa gần nhất; mã tài sản để trống = mã khuôn; nút in QR từng khuôn
+Lý do: anh Sơn 28/11.
+- SQL 51: Mold thêm CreatedBy, CreatedAt, UpdatedBy, UpdatedAt. Khuôn có từ trước: người / ngày thêm để trống (không biết); khuôn thêm từ nay có đủ. Cột AssetCode nới 30 → 100 ký tự (mã khuôn dài tới 100). Mọi khuôn đang trống mã tài sản được đặt = mã khuôn (HOA), không đè mã đã có, không tạo mã trùng.
+- Web Danh mục → Khuôn: 4 cột mới (Người thêm, Ngày thêm, Người sửa gần nhất, Sửa gần nhất – chỉ đọc, tự ghi khi thêm / sửa / nhập Excel / gán QR). Mã tài sản để trống khi lưu → tự = mã khuôn (HOA); nhập tay vẫn kiểm tra 2–30 ký tự, không trùng.
+- In QR: cột "Tem QR" ở mỗi khuôn có nút In QR (QR = mã tài sản, kèm mã chữ, Model/Item/Số #, khách hàng; chọn cỡ tem 3–8 cm, số tem). Nút In tem QR trên thanh công cụ vẫn in nhiều khuôn đã tích.
+- Quét QR: khuôn dùng mã khuôn làm mã tài sản vẫn quét được (tìm theo mã tài sản hoặc mã khuôn).
+- Đã thử: SQL 51 trên MES_THU 3 lần; máy chủ thử: thêm khuôn trống mã tài sản → mã = mã khuôn HOA + người/ngày thêm; sửa → người / lần sửa; mã tài sản sai dạng bị chặn; đã dọn dữ liệu thử.
+Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.

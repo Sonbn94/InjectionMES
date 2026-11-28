@@ -155,7 +155,7 @@ namespace MesWeb
             if (other != null && !(other is DBNull)) throw new ApiException(409, "Mã " + code + " đang gán cho khuôn " + other + ". Sửa ở Danh mục → Khuôn nếu gán nhầm.");
             if (!string.IsNullOrEmpty(old) && c.S("replace") != "true")
                 throw new ApiException(409, "Khuôn " + name + " đã có mã tài sản " + old + ".");
-            Sql.Exec("UPDATE dbo.Mold SET AssetCode = @c WHERE MoldId = @k", "@c", code, "@k", mold);
+            Sql.Exec("UPDATE dbo.Mold SET AssetCode = @c" + (Api.HasMoldAudit() ? ", UpdatedBy = @u, UpdatedAt = SYSDATETIME()" : "") + " WHERE MoldId = @k", "@c", code, "@k", mold, "@u", c.Session.UserName);
             c.Audit("Gán mã tài sản khuôn", name + ": " + (old ?? "–") + " → " + code);
             return Json.Obj("ok", true);
         }

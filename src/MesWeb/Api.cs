@@ -702,7 +702,7 @@ namespace MesWeb
             public Col From(Func<string[]> f) { OptFn = f; return this; }
             /// <summary>Ghi chú cách nhập (chỉ hiện ở file mẫu Excel + gợi ý trong ô nhập, KHÔNG ghi vào tên cột trên web – 25/11/2026); Old = tên cột cũ (file Excel cũ vẫn nhập được).</summary>
             public Col H(string hint, params string[] old) { Hint = hint; Old = old; return this; } }
-        class Table { public string Name, Title, Key; public bool Identity; public Col[] Cols; public string OrderBy; public string[] Unique; }
+        class Table { public string Name, Title, Key; public bool Identity; public Col[] Cols; public string OrderBy; public string[] Unique; public bool Audit; }
 
         static Col C(string name, string type, string label, bool required = false, params string[] options)
         {
@@ -722,12 +722,12 @@ namespace MesWeb
                 C("Code", "text", "Mã mẫu", true).H("chữ / số không dấu, vd. ROBOSHOT-S2000I"), C("Name", "text", "Tên", true), C("Protocol", "select", "Giao thức", true, "Focas", "SumitomoIII", "Euromap63", "ModbusIO"),
                 C("ConfigJson", "json", "Cấu hình", true).H("JSON: Port, PollIntervalMs (chu kỳ đọc, mặc định 1000 ms), danh sách Tags… – bấm Bảng tag để sửa dạng bảng"),
                 C("Note", "text", "Ghi chú") } } },
-            { "mold", new Table { Name = "Mold", Title = "Khuôn", Key = "MoldId", Identity = true, OrderBy = "Model, Item, MoldNo, Code", Unique = new[] { "Code" }, Cols = new[] {
+            { "mold", new Table { Name = "Mold", Title = "Khuôn", Audit = true, Key = "MoldId", Identity = true, OrderBy = "Model, Item, MoldNo, Code", Unique = new[] { "Code" }, Cols = new[] {
                 C("Model", "text", "Model", true), C("Item", "text", "Item", true), C("MoldNo", "text", "Số # khuôn", true),
                 C("Code", "text", "Mã khuôn").H("để trống = tự tạo Model-Item#Số", "Mã khuôn (trống = tự tạo Model-Item#Số)"), C("ProductName", "text", "Khách hàng").H("tên khách hàng, vd. SAMKWANG", "Sản phẩm", "Customer"), C("Cavity", "int", "Số cavity", true),
                 C("StdCycleSec", "num", "Chu kỳ chuẩn", true).H("giây / shot", "Chu kỳ chuẩn (s)"), C("Active", "bool", "Đang dùng"),
                 C("NoCounter", "bool", "Không có bộ đếm shot").H("1 = khuôn không gắn bộ đếm, 0 = có"), C("MaintIntervalShots", "int", "Chu kỳ bảo dưỡng").H("số shot, để trống = theo Cài đặt hệ thống (mặc định 50 000)", "Chu kỳ bảo dưỡng (shot, trống = mặc định)"),
-                C("AssetCode", "text", "Mã tài sản").H("số trên tem QR của khuôn, để trống = chưa có", "Mã tài sản (tem QR trên khuôn, trống = chưa có)") } } },
+                C("AssetCode", "text", "Mã tài sản").H("số trên tem QR của khuôn, để trống = dùng mã khuôn", "Mã tài sản (tem QR trên khuôn, trống = chưa có)") } } },
             { "shift", new Table { Name = "Shift", Title = "Ca", Key = "ShiftId", Identity = true, OrderBy = "StartTime", Unique = new[] { "Name" }, Cols = new[] {
                 C("Name", "text", "Tên ca", true), C("StartTime", "time", "Bắt đầu", true).H("giờ:phút, vd. 08:00"), C("EndTime", "time", "Kết thúc", true).H("giờ:phút, vd. 20:00"), C("Active", "bool", "Đang dùng") } } },
             { "shiftbreak", new Table { Name = "ShiftBreak", Title = "Giờ nghỉ", Key = "Id", Identity = true, OrderBy = "ShiftId, StartTime", Unique = new[] { "ShiftId", "StartTime" }, Cols = new[] {
@@ -765,9 +765,27 @@ namespace MesWeb
             var t = TableOf(c);
             var cols = t.Cols.Select(x => (object)Json.Obj("name", x.Name, "type", x.Type, "label", x.Label, "hint", x.Hint, "aliases", x.Old, "required", x.Required, "options", x.Opts)).ToList();
             string list = string.Join(", ", new[] { t.Key }.Concat(t.Cols.Where(x => x.Name != t.Key).Select(x => x.Name)));
+            if (HasAudit(t))                                               // cột chỉ đọc: người thêm, ngày thêm, người sửa + lần sửa gần nhất (28/11/2026)
+            {
+                list += ", CreatedBy, CreatedAt, UpdatedBy, UpdatedAt";
+                cols.Add(Json.Obj("name", "CreatedBy", "type", "text", "label", "Người thêm", "readonly", true));
+                cols.Add(Json.Obj("name", "CreatedAt", "type", "datetime", "label", "Ngày thêm", "readonly", true));
+                cols.Add(Json.Obj("name", "UpdatedBy", "type", "text", "label", "Người sửa gần nhất", "readonly", true));
+                cols.Add(Json.Obj("name", "UpdatedAt", "type", "datetime", "label", "Sửa gần nhất", "readonly", true));
+            }
             return Json.Obj("title", t.Title, "key", t.Key, "identity", t.Identity, "columns", cols, "unique", t.Unique,
                             "rows", Sql.Query("SELECT " + list + " FROM dbo." + t.Name + " ORDER BY " + t.OrderBy));
         }
+
+        static bool? _moldAudit;
+        /// <summary>Đã cài 51_KhuonNguoiThemMaTaiSan.sql (Mold có CreatedBy / CreatedAt / UpdatedBy / UpdatedAt)? Nhớ kết quả "có"; chưa có thì hỏi lại.</summary>
+        internal static bool HasMoldAudit()
+        {
+            if (_moldAudit == true) return true;
+            try { _moldAudit = Sql.Scalar("SELECT COL_LENGTH(N'dbo.Mold', N'UpdatedAt')") is short; } catch { _moldAudit = false; }
+            return _moldAudit == true;
+        }
+        static bool HasAudit(Table t) { return t.Audit && HasMoldAudit(); }
 
         static object Convert1(Col col, object v)
         {
@@ -968,9 +986,8 @@ namespace MesWeb
             if (model == "" || item == "" || no == "") return;                 // Convert1 báo thiếu
             if (get("Code") == "") vals["Code"] = model + "-" + item + "#" + no;
             if (get("Code").Length > 100) throw new ApiException(400, "Mã khuôn tối đa 100 ký tự.");
-            if (vals.ContainsKey("AssetCode"))                                 // mã tài sản (tem QR): viết HOA, không trùng khuôn khác
-            {
-                string asset = QrApi.NormalizeAsset(get("AssetCode"));
+            {                                                                  // mã tài sản (tem QR): viết HOA, không trùng khuôn khác; để trống = dùng mã khuôn (28/11/2026)
+                string asset = get("AssetCode") == "" ? get("Code").ToUpperInvariant() : QrApi.NormalizeAsset(get("AssetCode"));
                 vals["AssetCode"] = asset;
                 if (asset != "")
                 {
@@ -1035,7 +1052,9 @@ namespace MesWeb
                     if (!dupFound) Validate(t, conv, null);
                     try
                     {
-                        Sql.Exec("INSERT dbo." + t.Name + " (" + string.Join(", ", cols.Select(x => x.Name)) + ") VALUES (" + string.Join(", ", cols.Select(x => "@" + x.Name)) + ")", args.ToArray());
+                        bool aud = HasAudit(t);
+                        if (aud) { args.Add("@__who"); args.Add(c.Session.UserName); }
+                        Sql.Exec("INSERT dbo." + t.Name + " (" + string.Join(", ", cols.Select(x => x.Name)) + (aud ? ", CreatedBy, CreatedAt" : "") + ") VALUES (" + string.Join(", ", cols.Select(x => "@" + x.Name)) + (aud ? ", @__who, SYSDATETIME()" : "") + ")", args.ToArray());
                     }
                     catch (SqlException ex)
                     {
@@ -1074,12 +1093,14 @@ namespace MesWeb
             Validate(t, conv, isNew ? null : key);
             try
             {
+                bool aud = HasAudit(t);
+                if (aud) { args.Add("@__who"); args.Add(c.Session.UserName); }
                 if (isNew)
-                    Sql.Exec("INSERT dbo." + t.Name + " (" + string.Join(", ", cols.Select(x => x.Name)) + ") VALUES (" + string.Join(", ", cols.Select(x => "@" + x.Name)) + ")", args.ToArray());
+                    Sql.Exec("INSERT dbo." + t.Name + " (" + string.Join(", ", cols.Select(x => x.Name)) + (aud ? ", CreatedBy, CreatedAt" : "") + ") VALUES (" + string.Join(", ", cols.Select(x => "@" + x.Name)) + (aud ? ", @__who, SYSDATETIME()" : "") + ")", args.ToArray());
                 else
                 {
                     args.Add("@__key"); args.Add(t.Identity ? (object)int.Parse(key) : key);
-                    int n = Sql.Exec("UPDATE dbo." + t.Name + " SET " + string.Join(", ", cols.Select(x => x.Name + " = @" + x.Name)) + " WHERE " + t.Key + " = @__key", args.ToArray());
+                    int n = Sql.Exec("UPDATE dbo." + t.Name + " SET " + string.Join(", ", cols.Select(x => x.Name + " = @" + x.Name)) + (aud ? ", UpdatedBy = @__who, UpdatedAt = SYSDATETIME()" : "") + " WHERE " + t.Key + " = @__key", args.ToArray());
                     if (n == 0) throw new ApiException(404, "Không tìm thấy dòng cần sửa.");
                 }
             }

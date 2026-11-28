@@ -4000,13 +4000,13 @@ function pageCatalog(page) {
   /** Lựa chọn của cột select; cột không bắt buộc có thêm dòng trống (vd. Mẫu cấu hình = không dùng mẫu). */
   function selOpts(c) { return (c.required ? [] : [{ id: '', name: '(không chọn)' }]).concat((c.options || []).map(function (o) { return { id: o, name: o }; })); }
   /** Cột nhập được (bỏ ID tự tăng). */
-  function editCols(meta) { return meta.columns.filter(function (c) { return !(meta.identity && c.name === meta.key); }); }
+  function editCols(meta) { return meta.columns.filter(function (c) { return !c.readonly && !(meta.identity && c.name === meta.key); }); }
 
   /** row = null: thêm mới · row + copy: thêm mới từ bản sao của dòng đã có · row: sửa dòng đó. */
   function edit(meta, row, copy, more) {
     more = more || {};
     var isNew = !row || copy, uniq = meta.unique || [];
-    var fields = meta.columns.map(function (c) {
+    var fields = editCols(meta).map(function (c) {
       var v = row ? row[c.name] : (c.type === 'bool' ? c.name !== 'IsPlanned' && c.name !== 'NoCounter' : c.name === 'SortOrder' ? 0 : c.name === 'Cavity' ? 1 : c.name === 'Brand' ? 'FANUC' : '');
       if (copy) {
         if (uniq.indexOf(c.name) >= 0 && !(cur === 'shiftbreak')) v = '';                       // mã phải nhập mới
@@ -4230,8 +4230,10 @@ function pageCatalog(page) {
       var ce = canEdit('catalog');
       var cols = [{ key: meta.key, label: meta.identity ? 'ID' : 'Mã' }].concat(meta.columns.filter(function (c) { return c.name !== meta.key; }).map(function (c) {
         return { key: c.name, label: c.label, hint: c.hint, num: c.type === 'int' || c.type === 'num',
-          fmt: c.type === 'icon' ? iconCell : c.type === 'bool' ? function (v) { return v ? '✓' : ''; } : c.type === 'json' ? function (v) { return v ? (v.length > 60 ? v.slice(0, 60).replace(/\s+/g, ' ') + '…' : v) : ''; } : null };
+          fmt: c.type === 'datetime' ? function (v) { return v ? fmtDT(v) : ''; } : c.type === 'icon' ? iconCell : c.type === 'bool' ? function (v) { return v ? '✓' : ''; } : c.type === 'json' ? function (v) { return v ? (v.length > 60 ? v.slice(0, 60).replace(/\s+/g, ' ') + '…' : v) : ''; } : null };
       }));
+      if (cur === 'mold') cols.push({ key: '_qr', label: 'Tem QR', sort: false, fmt: function (v, r) {        // in nhanh tem QR (mã tài sản; để trống = mã khuôn) của từng khuôn – 28/11/2026
+        var b = btn('In QR', function (e) { if (e && e.stopPropagation) e.stopPropagation(); printQr([r]); }, '', 'printer'); b.title = 'In tem QR mã tài sản của khuôn này'; return b; }, csv: function () { return ''; } });
       var nSel = h('span', { class: 'selcount' }), bEdit, bCopy, bDel, bNone, g;
       function picked() { return g ? g.selected() : []; }
       function upd(list) {
