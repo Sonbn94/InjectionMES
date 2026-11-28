@@ -3146,9 +3146,10 @@ function pageMoldShot(page, params) {
   var cols = [
     { key: 'Model', label: 'Khuôn', fmt: function (v, r) { return moldLabel(r); }, sortBy: function (v, r) { return moldLabel(r); } },
     { key: 'AssetCode', label: 'Mã QR' },
-    { key: 'ProductName', label: 'Khách hàng', wrap: true },
+    { key: 'ProductName', label: 'Khách hàng' },
     { key: 'Machine', label: 'Đang lắp', fmt: function (v, r) { return v ? v + ' (từ ' + fmtD(r.MountedSince) + ')' : ''; } },
-    { key: 'LastValue', label: 'Số đọc gần nhất', num: true, fmt: function (v, r) { return r.NoCounter ? 'không có bộ đếm' : v === null ? '–' : num(v) + ' (' + fmtD(r.LastReadAt) + ')'; } },
+    { key: 'LastValue', label: 'Số shot đọc gần nhất', num: true, fmt: function (v, r) { return r.NoCounter ? 'không có bộ đếm' : v === null ? '–' : num(v); } },
+    { key: 'LastReadAt', label: 'Ngày lấy dữ liệu', fmt: function (v, r) { return r.NoCounter || v === null || v === undefined ? '' : fmtD(v); } },
     { key: 'EstValue', label: 'Ước tính hiện tại', num: true },
     { key: 'ShotsSinceMaint', label: 'Shot từ lần BD', num: true, fmt: function (v, r) { return num(v) + (r.NoMaintBase ? ' *' : ''); } },
     { key: 'MaintIntervalShots', label: 'Chu kỳ BD', num: true },

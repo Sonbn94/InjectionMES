@@ -1,0 +1,5 @@
+﻿2026-11-28 (c) – Shot khuôn → Danh sách & lịch sử: cột Khách hàng hiện trên 1 dòng; "Số đọc gần nhất" tách 2 cột
+Lý do: anh Sơn 28/11.
+- Cột Khách hàng không còn xuống dòng (SAMKWANG không bị cắt thành SAMKWAN / G).
+- "Số đọc gần nhất" thành 2 cột: "Số shot đọc gần nhất" và "Ngày lấy dữ liệu". Khuôn không có bộ đếm: ghi "không có bộ đếm", ô ngày để trống.
+- Chỉ đổi giao diện (app.js); đã chép thẳng vào C:\InjectionMES\Web\wwwroot, không cần cài lại. Ctrl+F5.
