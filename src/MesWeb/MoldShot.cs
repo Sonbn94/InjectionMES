@@ -368,6 +368,54 @@ namespace MesWeb
             return PhotoStore.Save(PhotoStore.BoDemShot, dataUrl, "K" + mold + "_" + tag, stamp, t);
         }
 
+        // ================================================================== ca đêm: chốt cập nhật shot khuôn trước giờ chốt (28/11/2026)
+        /// <summary>
+        /// Mỗi khuôn đang lắp trên máy (có bộ đếm) cần có ít nhất 1 số đọc (Lắp / Tháo / Kiểm tra / Bảo dưỡng) trong ca đêm:
+        /// từ "Ca đêm bắt đầu" hôm trước đến "giờ chốt" (mặc định 20:00 → 08:00). Quá giờ chốt (+ phút thêm của quy tắc) mà chưa có →
+        /// sự cố "MOLD_NIGHT" (chuông + đẩy) đến hết 20:00 cùng ngày, tự hết khi có số đọc; đồng thời tạo 1 dòng "Thiếu số" / khuôn / ngày.
+        /// </summary>
+        internal static List<NotifyApi.Incident> DetectNightLate(NotifyApi.Rule rule)
+        {
+            var list = new List<NotifyApi.Incident>();
+            if (!Installed()) return list;
+            DateTime now = DateTime.Now;
+            DateTime dl = now.Date.AddHours(SysSettings.Int("moldNightDeadlineHour"));
+            DateTime ws = now.Date.AddHours(SysSettings.Int("moldNightFromHour"));
+            if (ws >= dl) ws = ws.AddDays(-1);                             // ca đêm bắt đầu hôm trước
+            if (now < dl.AddMinutes(rule.Thr) || now >= ws.AddDays(1)) return list;   // chưa quá giờ chốt / đã sang ca đêm mới
+            var t = Sql.Query(
+                "SELECT s.MoldId, s.Code, s.Model, s.Item, s.MoldNo, s.MountedMachineId, m.Code AS Machine " +
+                "FROM dbo.vw_MoldShotStatus s JOIN dbo.Machine m ON m.MachineId = s.MountedMachineId " +
+                "WHERE s.NoCounter = 0 AND (s.MountedSince IS NULL OR s.MountedSince < @dl) " +
+                "AND NOT EXISTS (SELECT 1 FROM dbo.MoldCounter c WHERE c.MoldId = s.MoldId AND c.CounterValue IS NOT NULL AND c.ReadAt >= @ws) " +
+                "ORDER BY m.Code", "@dl", dl, "@ws", ws);
+            bool mark = SysSettings.Bool("moldNightMissing");
+            string day = dl.ToString("yyyyMMdd");
+            foreach (DataRow r in t.Rows)
+            {
+                int id = Convert.ToInt32(r["MoldId"]), machine = Convert.ToInt32(r["MountedMachineId"]);
+                string name = r["Model"] is DBNull && r["Item"] is DBNull ? Convert.ToString(r["Code"])
+                            : r["Model"] + " / " + r["Item"] + (r["MoldNo"] is DBNull ? "" : " #" + r["MoldNo"]);
+                var i = new NotifyApi.Incident { Id = id, MachineId = machine, Key = "N" + id + "@" + day };
+                i.Vars["khuon"] = name; i.Vars["may"] = Convert.ToString(r["Machine"]);
+                i.Vars["tu_gio"] = ws.ToString("HH:mm"); i.Vars["han"] = dl.ToString("HH:mm");
+                list.Add(i);
+                if (!mark) continue;
+                try
+                {
+                    string tag = "[NIGHT@" + day + "]";
+                    if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.MoldCounter WHERE MoldId = @k AND Kind = 'Check' AND Status IN ('Missing', 'Confirmed') AND Note LIKE @n",
+                                                   "@k", id, "@n", "%" + tag + "%")) == 0)
+                        Sql.Exec("INSERT dbo.MoldCounter (MoldId, Kind, MachineId, ReadAt, CounterValue, Status, Reason, Note, CreatedBy) " +
+                                 "VALUES (@k, 'Check', @m, @t, NULL, 'Missing', N'Ca đêm không cập nhật', @n, N'Hệ thống')",
+                                 "@k", id, "@m", machine, "@t", ws,
+                                 "@n", "Ca đêm " + ws.ToString("dd/MM") + "–" + dl.ToString("dd/MM") + ": chưa cập nhật shot trước " + dl.ToString("HH:mm") + " " + tag);
+                }
+                catch (Exception ex) { Program.Log("Shot khuôn: không tạo được dòng Thiếu số ca đêm cho khuôn " + id + " – " + ex.Message); }
+            }
+            return list;
+        }
+
         // ================================================================== đọc kiểm tra / bảo dưỡng / xác nhận
         /// <summary>POST /api/moldshot/reading { moldId, kind: Check|Maint, value, photo, reset, reason, note, readAt }</summary>
         static object AddReading(Ctx c)

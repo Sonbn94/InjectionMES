@@ -3722,7 +3722,7 @@ function xlsxRowsXml(rows, opts) {
   var rh = (opts && opts.rowHeights) || {};
   return rows.map(function (r, ri) {
     return '<row r="' + (ri + 1) + '"' + (rh[ri] ? ' ht="' + rh[ri] + '" customHeight="1"' : '') + '>' + r.map(function (v, ci) {
-      var ref = colName(ci) + (ri + 1), st = ri === 0 && !(opts && opts.plain) ? ' s="1"' : '';
+      var ref = colName(ci) + (ri + 1), st = ri === ((opts && opts.hdr) || 0) && !(opts && opts.plain) ? ' s="1"' : '';
       if (v !== null && typeof v === 'object') { st = ' s="' + v.s + '"'; v = v.v; }
       if (v === null || v === undefined || v === '') return st ? '<c r="' + ref + '"' + st + '/>' : '';
       if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>';
@@ -3762,7 +3762,7 @@ function makeXlsx(sheetName, rows, widths, opts) {
     ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + xmlEsc(sheetName.slice(0, 31)) + '" sheetId="1" r:id="rId1"/>' + extra.map(function (x, i) { return '<sheet name="' + xmlEsc(x.name.slice(0, 31)) + '" sheetId="' + (i + 2) + '" r:id="rId' + (i + 3) + '"/>'; }).join('') + '</sheets></workbook>'],
     ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' + extra.map(function (x, i) { return '<Relationship Id="rId' + (i + 3) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 2) + '.xml"/>'; }).join('') + '</Relationships>'],
     ['xl/styles.xml', (opts && opts.stylesXml) || '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>'],
-    ['xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="' + NS_R + '">' + (opts && opts.landscape ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') + (opts && opts.freeze ? '<sheetViews><sheetView workbookViewId="0"><pane xSplit="' + opts.freeze.x + '" ySplit="' + opts.freeze.y + '" topLeftCell="' + colName(opts.freeze.x) + (opts.freeze.y + 1) + '" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>' : '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>') + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + sd + '</sheetData>' + (opts && opts.merges && opts.merges.length ? '<mergeCells count="' + opts.merges.length + '">' + opts.merges.map(function (r) { return '<mergeCell ref="' + r + '"/>'; }).join('') + '</mergeCells>' : '') + xlsxValidXml(opts && opts.validations) + (opts && opts.landscape ? '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : '') + (imgs.length ? '<drawing r:id="rId1"/>' : '') + '</worksheet>']
+    ['xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="' + NS_R + '">' + (opts && opts.landscape ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') + (opts && opts.freeze ? '<sheetViews><sheetView workbookViewId="0"><pane xSplit="' + opts.freeze.x + '" ySplit="' + opts.freeze.y + '" topLeftCell="' + colName(opts.freeze.x) + (opts.freeze.y + 1) + '" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>' : '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + (((opts && opts.hdr) || 0) + 1) + '" topLeftCell="A' + (((opts && opts.hdr) || 0) + 2) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>') + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + sd + '</sheetData>' + (opts && opts.merges && opts.merges.length ? '<mergeCells count="' + opts.merges.length + '">' + opts.merges.map(function (r) { return '<mergeCell ref="' + r + '"/>'; }).join('') + '</mergeCells>' : '') + xlsxValidXml(opts && opts.validations) + (opts && opts.landscape ? '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : '') + (imgs.length ? '<drawing r:id="rId1"/>' : '') + '</worksheet>']
   ];
   extra.forEach(function (x, i) { files.push(['xl/worksheets/sheet' + (i + 2) + '.xml', xlsxExtraSheetXml(x)]); });
   if (imgs.length) {
@@ -4039,7 +4039,15 @@ function pageCatalog(page) {
     var data = [cols.map(function (c) { return c.label + (hints && c.hint ? ' (' + c.hint + ')' : '') + (c.required ? ' *' : ''); })].concat((rows || []).map(function (r) {
       return cols.map(function (c) { var v = r[c.name]; return c.type === 'bool' ? (v ? 1 : 0) : v; });
     }));
-    return makeXlsx(meta.title, data, cols.map(function (c, i) { return c.type === 'json' ? 60 : Math.max(12, Math.min(hints ? 48 : 40, String(data[0][i]).length + 2)); }));
+    var widths = cols.map(function (c, i) { return c.type === 'json' ? 60 : Math.max(12, Math.min(hints ? 48 : 40, String(data[0][i]).length + 2)); });
+    return makeXlsx(meta.title, hints ? data : [exportInfoRow()].concat(data), widths, hints ? undefined : { hdr: 1 });
+  }
+  /** Dòng đầu file xuất: thời gian xuất + người xuất (28/11/2026). */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function stamp(d) { return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '_' + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds()); }
+  function exportInfoRow() {
+    var d = new Date(), u = state.user || {};
+    return ['Xuất lúc ' + pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()) + ' – người xuất: ' + (u.fullName || u.FullName || u.userName || u.UserName || '?')];
   }
   function template(meta) { download(sheetOf(meta, [], true), 'Mau_' + FILENAME[cur] + '.xlsx'); toast('Đã tải file mẫu. Ghi chú cách nhập nằm trong ngoặc ở dòng tiêu đề; cột có dấu * là bắt buộc; ô Đúng/Sai ghi 1 hoặc 0.'); }
   /** Tem QR theo danh mục (19/11/2026): Máy – nội dung QR = mã máy; Khuôn – nội dung QR = mã tài sản (web quét để chọn khuôn). */
@@ -4051,19 +4059,25 @@ function pageCatalog(page) {
   function qrLabel(sp, r, px) { return machineLabel(sp.val(r), sp.l1(r), px, sp.l2(r)); }
   function exportAll(meta) {
     var sp = QRSPEC[cur];
-    if (!sp) { download(sheetOf(meta, meta.rows), 'DanhMuc_' + FILENAME[cur] + '.xlsx'); return; }
+    var fname = 'DanhMuc_' + FILENAME[cur] + '_' + stamp(new Date()) + '.xlsx';
+    try { exportAll2(meta, sp, fname); } catch (e) { toast('Xuất Excel lỗi: ' + (e && e.message || e), true); }
+  }
+  function exportAll2(meta, sp, fname) {
+    if (!sp) { download(sheetOf(meta, meta.rows), fname); return; }
     // thêm cột "Nội dung QR" và "Tem QR" (ảnh tem in dán, ~3,2 cm)
     var cols = editCols(meta), qc = cols.length, imgs = [], hts = {}, n = 0;
-    var data = [cols.map(function (c) { return c.label + (c.required ? ' *' : ''); }).concat(['Nội dung QR', 'Tem QR (in dán lên ' + sp.where + ')'])].concat(meta.rows.map(function (r, i) {
+    var data = [exportInfoRow(), cols.map(function (c) { return c.label + (c.required ? ' *' : ''); }).concat(['Nội dung QR', 'Tem QR (in dán lên ' + sp.where + ')'])].concat(meta.rows.map(function (r, i) {
       var v = sp.val(r);
       if (v) {
-        var lab = qrLabel(sp, r, 4), w = 120, hh = Math.round(w * lab.height / lab.width); n++;
-        imgs.push({ row: i + 1, col: qc + 1, png: canvasPng(lab), w: w, h: hh }); hts[i + 1] = Math.ceil((hh + 8) * 0.75);
+        try {                                                          // 1 khuôn lỗi QR (mã quá dài…) không làm hỏng cả file
+          var lab = qrLabel(sp, r, 4), w = 120, hh = Math.round(w * lab.height / lab.width);
+          imgs.push({ row: i + 2, col: qc + 1, png: canvasPng(lab), w: w, h: hh }); hts[i + 2] = Math.ceil((hh + 8) * 0.75); n++;
+        } catch (e) { }
       }
-      return cols.map(function (c) { var x = r[c.name]; return c.type === 'bool' ? (x ? 1 : 0) : x; }).concat([v || '', '']);
+      return cols.map(function (c) { var x = r[c.name]; return c.type === 'bool' ? (x ? 1 : 0) : (x !== null && typeof x === 'object' ? String(x) : x); }).concat([v || '', '']);
     }));
     var widths = cols.map(function (c) { return c.type === 'json' ? 60 : Math.max(12, Math.min(40, c.label.length + 4)); }).concat([14, 20]);
-    download(makeXlsx(meta.title, data, widths, { images: imgs, rowHeights: hts }), 'DanhMuc_' + FILENAME[cur] + '.xlsx');
+    download(makeXlsx(meta.title, data, widths, { images: imgs, rowHeights: hts, hdr: 1 }), fname);
     toast('Đã xuất Excel kèm tem QR (' + n + ' / ' + meta.rows.length + ' ' + sp.what + ') – in trang tính rồi cắt dán (hoặc dùng nút "In tem QR").');
   }
   /** In tem QR: rows = dòng đã tích (không tích = tất cả). */

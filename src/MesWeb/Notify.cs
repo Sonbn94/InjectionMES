@@ -49,6 +49,10 @@ namespace MesWeb
                 Title = "Khuôn {khuon} QUÁ HẠN bảo dưỡng", Body = "{shot} / {chu_ky_bd} shot ({pt}%){tren_may}.", Url = "#moldshot?mold={id}",
                 Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "shot", "shot từ lần bảo dưỡng" }, new[] { "chu_ky_bd", "chu kỳ bảo dưỡng" },
                                new[] { "pt", "% chu kỳ" }, new[] { "may", "máy đang lắp" }, new[] { "tren_may", "\" – đang lắp A-05\" (trống nếu không lắp)" } } },
+            new Def { Code = "MOLD_NIGHT", Name = "Khuôn chưa cập nhật shot ca đêm", Group = "Khuôn", ThrLabel = "Quá giờ chốt thêm", Unit = "phút", Thr = 0,
+                Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 60, RepeatMax = 2,
+                Title = "Khuôn {khuon} chưa cập nhật shot ca đêm", Body = "{may}: chưa có số đọc bộ đếm từ {tu_gio} hôm trước đến {han}. Bấm để nhập.", Url = "#moldshot?mold={id}",
+                Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "may", "máy đang lắp" }, new[] { "tu_gio", "giờ bắt đầu ca đêm (HH:mm)" }, new[] { "han", "giờ chốt (HH:mm)" } } },
             new Def { Code = "SYSTEM", Name = "Sự cố hệ thống MES", Group = "Hệ thống", ThrLabel = "Collector ngừng ghi từ", Unit = "phút", Thr = 5, Urgent = true,
                 Roles = new[] { "Admin" }, RepeatMin = 0, RepeatMax = 0,
                 Title = "MES: {van_de}", Body = "{noi_dung}", Url = "#overview",
@@ -535,6 +539,7 @@ namespace MesWeb
                         }
                         break;
                     }
+                case "MOLD_NIGHT": list = MoldShotApi.DetectNightLate(rule); break;
                 case "CHECK_NG": list = CheckSheetApi.DetectNg(rule); break;
                 case "CHECK_LATE": list = CheckSheetApi.DetectLate(rule); break;
                 case "CHECK_DUE": list = CheckSheetApi.DetectDue(rule); break;

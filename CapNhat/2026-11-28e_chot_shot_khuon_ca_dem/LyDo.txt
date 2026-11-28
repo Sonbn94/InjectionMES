@@ -1,0 +1,7 @@
+﻿2026-11-28 (e) – Chốt cập nhật shot khuôn ca đêm trước 8h; xuất Excel danh mục có ngày giờ + người xuất
+Lý do: anh Sơn 28/11.
+- Ca đêm phải cập nhật shot (số đọc bộ đếm) của MỌI khuôn đang lắp trên máy trước 08:00. Khuôn có bộ đếm, đang lắp trên máy, chưa có số đọc nào (Lắp / Tháo / Kiểm tra / Bảo dưỡng) từ 20:00 hôm trước đến 08:00 → quá 08:00: chuông thông báo "Khuôn ... chưa cập nhật shot ca đêm" (Tổ trưởng + Kỹ thuật, nhắc lại tối đa 2 lần cách 60 phút) và tự tạo 1 dòng "Thiếu số" / khuôn / ngày (người tạo: Hệ thống). Có số đọc sau đó → cảnh báo tự hết, dòng Thiếu số tự đóng. Hết hiệu lực lúc 20:00 (sang ca đêm mới). Khuôn lắp sau 08:00 không tính.
+- Cài đặt hệ thống (Ngưỡng & chỉ tiêu): giờ bắt đầu ca đêm (20), giờ chốt (8), bật/tắt tự tạo dòng Thiếu số. Hệ thống → Thông báo: quy tắc "Khuôn chưa cập nhật shot ca đêm" (người nhận, nhắc lại, phút thêm sau giờ chốt).
+- Web Danh mục → Xuất ra Excel: tên file kèm ngày giờ (DanhMuc_Khuon_20261128_153045.xlsx); dòng đầu file "Xuất lúc ... – người xuất: ...", tiêu đề cột ở dòng 2; 1 khuôn lỗi tạo tem QR không làm hỏng cả file; lỗi xuất hiện thông báo rõ.
+- Không có SQL mới. Đã biên dịch; chưa thử trên máy chủ thật.
+Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.
