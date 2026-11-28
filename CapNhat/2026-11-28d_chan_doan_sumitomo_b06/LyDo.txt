@@ -1,0 +1,6 @@
+﻿2026-11-28 (d) – Chẩn đoán Sumitomo B-06: máy đang chạy nhưng không ghi nhận shot
+Lý do: anh Sơn 28/11.
+Kiểm tra đã làm (không cần cài gì): B-06 (192.168.10.116, SE450HDZ, mẫu SUMITOMO-III) kết nối đủ 4 cổng 8501/8502/8504/8505 như B-07/08/09; có nhận sự kiện 8502 (trạng thái OPERATE/INTERVAL, loại 7/8/13) nhưng CHƯA TỪNG có shot nào trong CSDL, bộ đếm shot rỗng, không có thông số hiện tại. Cấu hình phần mềm + danh sách mã cột (100 ô, có C300) giống hệt B-07/08/09 (các máy này ra ~68 shot/giờ) → khác biệt nằm ở máy B-06: không trả bản ghi shot qua cổng 8501.
+- Collector: ghi nhật ký chẩn đoán cổng 8501 (mỗi 5 phút khi máy chưa trả shot nào: số lần hỏi, số khung có dữ liệu, loại bản ghi nhận được; ghi ngay khi gặp loại bản ghi lạ không phải shot). Không đổi cách ghi dữ liệu.
+- Sau khi cài: xem C:\InjectionMES\Collector\Logs\collector_<ngày>.log, dòng "B-06: Sumitomo 8501 – …" (sau ~5 phút).
+Cách cài: CAP_NHAT.bat (Run as administrator; khởi động lại dịch vụ Collector, mất dữ liệu vài giây – shot tích trong máy vẫn được hỏi lại).

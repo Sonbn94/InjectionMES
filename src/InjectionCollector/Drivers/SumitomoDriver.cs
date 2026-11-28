@@ -426,6 +426,10 @@ namespace InjectionCollector.Drivers
             Send(s, Ack(0, CH_SYNC, 0));                               // handshake: thiếu bước này máy không làm việc
             Log.Info((st.Code ?? st.Ip) + ": Sumitomo đã kết nối cổng shot (" + st.Ip + ")");
             byte seq = 0;
+            // 28/11/2026 – chẩn đoán B-06 (kết nối đủ 4 cổng, có sự kiện 8502 nhưng KHÔNG có shot): đếm số lần hỏi / khung có dữ liệu / loại bản ghi,
+            // ghi nhật ký mỗi 5 phút khi máy chưa trả shot nào, và ghi ngay khi gặp loại bản ghi lạ trên 8501.
+            int polls = 0, nonEmpty = 0, shotRecs = 0; DateTime sessionAt = DateTime.Now, nextSummary = DateTime.Now.AddMinutes(5);
+            var seenTypes = new Dictionary<int, int>(); var warnedTypes = new HashSet<int>();
             while (true)
             {
                 lock (st) if (st.SyncSock != s) return;               // máy đã kết nối lại bằng socket mới
@@ -434,9 +438,25 @@ namespace InjectionCollector.Drivers
                 var f = ReadFrame(s, 40000);
                 if (f == null) throw new Exception("máy đóng kết nối");
                 var shots = new List<Shot>();
+                polls++;
                 if (f.Len > 0)
+                {
+                    nonEmpty++;
                     foreach (var rec in ParseRecords(f.Data))
-                        if (rec.Type == 1) shots.Add(new Shot { Values = rec.Text.Split(','), At = DateTime.Now });
+                    {
+                        int tc; seenTypes.TryGetValue(rec.Type, out tc); seenTypes[rec.Type] = tc + 1;
+                        if (rec.Type == 1) { shots.Add(new Shot { Values = rec.Text.Split(','), At = DateTime.Now }); shotRecs++; }
+                        else if (warnedTypes.Add(rec.Type))
+                            Log.Warn((st.Code ?? st.Ip) + ": Sumitomo 8501 nhận bản ghi loại " + rec.Type + " (không phải shot) – nội dung \"" + (rec.Text.Length > 200 ? rec.Text.Substring(0, 200) + "…" : rec.Text) + "\" (khung mã 0x" + f.Code.ToString("X2") + ", " + f.Len + " byte)");
+                    }
+                }
+                if (shotRecs == 0 && DateTime.Now >= nextSummary)
+                {
+                    nextSummary = DateTime.Now.AddMinutes(5);
+                    Log.Warn((st.Code ?? st.Ip) + ": Sumitomo 8501 – " + (int)(DateTime.Now - sessionAt).TotalMinutes + " phút, hỏi " + polls + " lần, " + nonEmpty + " khung có dữ liệu, 0 bản ghi shot" +
+                             (seenTypes.Count > 0 ? "; loại bản ghi nhận được: " + string.Join(", ", seenTypes.Select(kv => kv.Key + "×" + kv.Value)) : "; máy luôn trả khung rỗng (hàng đợi shot của máy trống)") +
+                             " – nếu máy đang chạy: kiểm tra trên máy ép mục gửi dữ liệu shot (iii-System) đã bật chưa");
+                }
                 lock (st)
                 {
                     st.LastRx = DateTime.Now;
