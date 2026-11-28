@@ -1,0 +1,7 @@
+﻿2026-11-28 (f) – Shot khuôn: "Khuôn tháo shot" / "Shot hỏng" không cần số và ảnh
+Lý do: anh Sơn 28/11.
+- Web Shot khuôn → tab Nhập liệu: ô mới "Tình trạng bộ đếm" (Bình thường / Khuôn tháo shot / Shot hỏng). Chọn 1 trong 2 loại sau → ẩn ô số + ảnh, bấm Ghi là xong.
+- Ghi 1 dòng loại "Kiểm tra", trạng thái Đã xác nhận, lý do "Khuôn tháo shot" / "Shot hỏng" (hiện trong lịch sử khuôn). Tự đóng các dòng "Thiếu số" của khuôn đó.
+- Tính là ĐÃ CẬP NHẬT cho chốt ca đêm 8h (gói 28e): khuôn không còn bị cảnh báo.
+- Phạm vi: màn Nhập liệu shot khuôn (chưa áp dụng ở hộp thoại Thay khuôn). Không có SQL mới. Đã biên dịch; chưa thử trên máy chủ thật.
+Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.

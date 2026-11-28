@@ -3225,7 +3225,7 @@ function pageMoldShot(page, params) {
   function pickE() {
     var id = emold.value, m = id ? all.filter(function (x) { return String(x.MoldId) === id; })[0] : null;
     if (!m) box.clear();
-    em = m || null; box.show(!!m); minfo.style.display = histBtn.style.display = m ? '' : 'none';
+    em = m || null; box.show(!!m && !(estate && estate.value)); minfo.style.display = histBtn.style.display = m ? '' : 'none';
     if (!m) return;
     kind.options[0].disabled = !!m.NoCounter; if (m.NoCounter) kind.value = 'Maint';
     minfo.textContent = (m.ProductName || '') + (m.Machine ? ' · đang lắp ' + m.Machine : ' · không lắp trên máy nào') +
@@ -3236,8 +3236,19 @@ function pageMoldShot(page, params) {
   }
   eq.addEventListener('input', function () { emold.value = ''; fillE(); if (!emold.value && emold.options.length && words(eq.value).length) { emold.selectedIndex = 0; pickE(); } });
   emold.addEventListener('change', function () { pickE(); fillWait(); }); kind.addEventListener('change', pickE);
+  // 28/11/2026: khuôn tháo shot / shot hỏng → không cần số + ảnh
+  var estate = h('select', null, [h('option', { value: '', text: 'Bình thường' }), h('option', { value: 'tháo', text: 'Khuôn tháo shot' }), h('option', { value: 'hỏng', text: 'Shot hỏng' })]);
+  estate.addEventListener('change', function () { box.show(!!em && !estate.value); });
   var esave = btn('Ghi', function () {
     var m = em; if (!m) { toast('Chọn khuôn (gõ tìm hoặc quét QR khuôn).', true); return; }
+    if (estate.value) {
+      esave.disabled = true;
+      api('POST', '/api/moldshot/reading', { moldId: m.MoldId, kind: 'Check', skip: estate.value, readAt: localInput(new Date()), note: enote.value }).then(function (r) {
+        toast('Đã ghi "' + (estate.value === 'tháo' ? 'Khuôn tháo shot' : 'Shot hỏng') + '" cho khuôn ' + moldLabel(m) + '.' + (r.closedMissing ? ' Khuôn không còn trong danh sách chờ nhập số shot.' : ''));
+        estate.value = ''; box.clear(); enote.value = ''; return load().then(function () { fillE(); fillWait(); });
+      }, fail).then(function () { esave.disabled = false; });
+      return;
+    }
     if (!m.NoCounter && (box.value() === '' || !box.photo())) { toast('Nhập số đếm shot và chụp ảnh bộ đếm.', true); box.focus(); return; }
     esave.disabled = true;
     api('POST', '/api/moldshot/reading', ocrBody({ moldId: m.MoldId, kind: kind.value, value: box.value(), readAt: localInput(new Date()), reset: box.reset(), note: enote.value,
@@ -3249,7 +3260,7 @@ function pageMoldShot(page, params) {
   }, 'primary');
   et.entry.appendChild(wait);
   et.entry.appendChild(h('div', { class: 'bar' }, [].concat(field('Khuôn', eq), [qrFindBtn(eq, 'mold', function (r) { emold.value = String(r.id); pickE(); box.presetQr(r.id, r.text); }), emold, en],
-    field('Loại', kind), [minfo, histBtn])));
+    field('Loại', kind), field('Tình trạng bộ đếm', estate), [minfo, histBtn])));
   et.entry.appendChild(h('div', { class: 'counters' }, box.el));
   et.entry.appendChild(h('div', { class: 'bar' }, [enote, esave]));
   et.hist.appendChild(h('div', { class: 'bar' }, [q, qrFind, only, btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ShotKhuon', show.rows, cols); })]));

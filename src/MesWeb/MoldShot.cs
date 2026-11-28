@@ -387,7 +387,7 @@ namespace MesWeb
                 "SELECT s.MoldId, s.Code, s.Model, s.Item, s.MoldNo, s.MountedMachineId, m.Code AS Machine " +
                 "FROM dbo.vw_MoldShotStatus s JOIN dbo.Machine m ON m.MachineId = s.MountedMachineId " +
                 "WHERE s.NoCounter = 0 AND (s.MountedSince IS NULL OR s.MountedSince < @dl) " +
-                "AND NOT EXISTS (SELECT 1 FROM dbo.MoldCounter c WHERE c.MoldId = s.MoldId AND c.CounterValue IS NOT NULL AND c.ReadAt >= @ws) " +
+                "AND NOT EXISTS (SELECT 1 FROM dbo.MoldCounter c WHERE c.MoldId = s.MoldId AND (c.CounterValue IS NOT NULL OR c.Reason IN (N'Khuôn tháo shot', N'Shot hỏng')) AND c.ReadAt >= @ws) " +
                 "ORDER BY m.Code", "@dl", dl, "@ws", ws);
             bool mark = SysSettings.Bool("moldNightMissing");
             string day = dl.ToString("yyyyMMdd");
@@ -428,6 +428,17 @@ namespace MesWeb
             t = new DateTime(t.Year, t.Month, t.Day, t.Hour, t.Minute, 0);
             if (t > DateTime.Now.AddMinutes(10)) throw new ApiException(400, "Thời điểm không được ở tương lai.");
             var k = MoldInfo(mold);
+            // 28/11/2026: "Khuôn tháo shot" / "Shot hỏng" – không cần số, không cần ảnh; ghi 1 dòng đã xác nhận (tính là đã cập nhật ca đêm, đóng các dòng Thiếu số)
+            string skip = c.S("skip", "") == "tháo" ? "Khuôn tháo shot" : c.S("skip", "") == "hỏng" ? "Shot hỏng" : null;
+            if (skip != null)
+            {
+                var sp = new Pending { MoldId = mold, Kind = "Check", ReadAt = t, Value = null, Status = "Confirmed", Reason = skip, Note = Trim(c.S("note"), 300) };
+                Insert(sp, null, c.Session.UserName);
+                int closedSkip = Sql.Exec("UPDATE dbo.MoldCounter SET Status = 'Confirmed', ConfirmedBy = @u, ConfirmedAt = SYSDATETIME(), ConfirmNote = @n WHERE MoldId = @k AND Status = 'Missing' AND ReadAt <= @t",
+                                          "@u", c.Session.UserName, "@n", "Tự đóng: " + skip + " lúc " + t.ToString("dd/MM/yyyy HH:mm"), "@k", mold, "@t", t);
+                c.Audit("Đọc bộ đếm khuôn", k.Name + ": " + skip);
+                return Json.Obj("ok", true, "status", "Confirmed", "deviation", null, "expected", null, "closedMissing", closedSkip);
+            }
             var p = new Pending { MoldId = mold, Kind = kind, ReadAt = t, Value = ParseCount(c.S("value"), ""), Reset = Flag(c, "reset"),
                                   Reason = Trim(c.S("reason"), 100), Note = Trim(c.S("note"), 300) };
             if (!p.Value.HasValue && !(kind == "Maint" && k.NoCounter)) throw new ApiException(400, "Nhập số đếm shot.");
