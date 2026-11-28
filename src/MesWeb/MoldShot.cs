@@ -220,6 +220,14 @@ namespace MesWeb
             {
                 long? v = ParseCount(c.S("oldValue"), "khuôn tháo ra");
                 string photo = c.S("oldPhoto");
+                string skipOld = SkipText(c.S("oldSkip", ""));
+                if (skipOld != null)                                // khuôn tháo shot / shot hỏng: không cần số + ảnh
+                {
+                    var ps = PlanUnmount(prev, t, null, false);
+                    ps.Status = "Confirmed"; ps.Reason = skipOld; ps.Note = Trim(c.S("note"), 300);
+                    plan.Items.Add(ps);
+                }
+                else {
                 if (!prev.NoCounter)
                 {
                     if (!v.HasValue) throw new ApiException(400, "Nhập số đếm shot của khuôn tháo ra (" + prev.MoldName + ").");
@@ -233,12 +241,15 @@ namespace MesWeb
                 p.Photo = SavePhoto(photo, prev.MoldId, t, "T", c, machine);
                 ReadOcr(c, "old", p);
                 plan.Items.Add(p);
+                }
             }
             if (newMold.HasValue)
             {
                 var k = MoldInfo(newMold.Value);
                 var p = new Pending { MoldId = newMold.Value, Kind = "Mount", MachineId = machine, ReadAt = t, Value = ParseCount(c.S("newValue"), "khuôn lắp vào"),
                                       Reset = Flag(c, "newReset"), Reason = Trim(c.S("newReason"), 100), Note = Trim(c.S("note"), 300) };
+                string skipNew = SkipText(c.S("newSkip", ""));
+                if (skipNew != null) { p.Value = null; p.Status = "Confirmed"; p.Reason = skipNew; plan.Items.Add(p); return plan; }
                 var last = LastReading(newMold.Value, t);
                 if (last != null) { p.LastValue = Convert.ToInt64(last[0]); p.LastReadAt = last[1]; p.Expected = p.LastValue; }
                 p.QrOk = QrApi.Verify(c.S("newQr"), newMold.Value, k.Name + " (khuôn lắp vào)");
@@ -339,6 +350,8 @@ namespace MesWeb
             return _installed.Value;
         }
 
+        /// <summary>"tháo" → "Khuôn tháo shot", "hỏng" → "Shot hỏng", khác → null (nhập số như thường).</summary>
+        internal static string SkipText(string s) { return s == "tháo" ? "Khuôn tháo shot" : s == "hỏng" ? "Shot hỏng" : null; }
         static bool Flag(Ctx c, string name) { string s = c.S(name, ""); return s == "true" || s == "1"; }
         static string Trim(string s, int max) { if (string.IsNullOrWhiteSpace(s)) return null; s = s.Trim(); return s.Length > max ? s.Substring(0, max) : s; }
 
@@ -429,7 +442,7 @@ namespace MesWeb
             if (t > DateTime.Now.AddMinutes(10)) throw new ApiException(400, "Thời điểm không được ở tương lai.");
             var k = MoldInfo(mold);
             // 28/11/2026: "Khuôn tháo shot" / "Shot hỏng" – không cần số, không cần ảnh; ghi 1 dòng đã xác nhận (tính là đã cập nhật ca đêm, đóng các dòng Thiếu số)
-            string skip = c.S("skip", "") == "tháo" ? "Khuôn tháo shot" : c.S("skip", "") == "hỏng" ? "Shot hỏng" : null;
+            string skip = SkipText(c.S("skip", ""));
             if (skip != null)
             {
                 var sp = new Pending { MoldId = mold, Kind = "Check", ReadAt = t, Value = null, Status = "Confirmed", Reason = skip, Note = Trim(c.S("note"), 300) };

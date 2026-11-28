@@ -2516,15 +2516,16 @@ function pageMolds(page, params) {
     var mc = machine.options[machine.selectedIndex].text;
     var o = exp && exp.old, n = exp && exp['new'], same = o && n && o.moldId === n.moldId;
     var useOld = o && !same && oldBox.visible(), useNew = n && !same && newBox.visible();
-    if (useOld && !o.noCounter && (oldBox.value() === '' || !oldBox.photo())) { toast('Khuôn tháo ra (' + o.name + '): nhập số đếm shot và chụp ảnh bộ đếm.', true); oldBox.focus(); return; }
+    var skOld = useOld ? oldBox.skip() : '', skNew = useNew ? newBox.skip() : '';
+    if (useOld && !skOld && !o.noCounter && (oldBox.value() === '' || !oldBox.photo())) { toast('Khuôn tháo ra (' + o.name + '): nhập số đếm shot và chụp ảnh bộ đếm.', true); oldBox.focus(); return; }
     var checks = [];
-    if (useOld && oldBox.value() !== '' && !oldBox.reset()) {
+    if (useOld && !skOld && oldBox.value() !== '' && !oldBox.reset()) {
       var v = cnum(oldBox.value());
       if (o.lastValue !== null && v < o.lastValue) { toast('Số đếm khuôn tháo ra nhỏ hơn lần đọc trước (' + num(o.lastValue) + '). Bộ đếm đã thay / về 0 thì đánh dấu ô đó.', true); return; }
       if (o.expected !== null && o.machineShots > 0 && Math.abs(v - o.expected) > Math.max(50, 0.02 * o.machineShots))
         checks.push({ box: oldBox, text: 'Khuôn tháo ra ' + o.name + ': đọc ' + num(v) + ', dự kiến ≈ ' + num(o.expected) + ' (lệch ' + num(v - o.expected) + ').' });
     }
-    if (useNew && newBox.value() !== '' && !newBox.reset() && n.lastValue !== null) {
+    if (useNew && !skNew && newBox.value() !== '' && !newBox.reset() && n.lastValue !== null) {
       var w = cnum(newBox.value());
       if (w < n.lastValue) { toast('Số đếm khuôn lắp vào nhỏ hơn lần đọc trước (' + num(n.lastValue) + '). Bộ đếm đã thay / về 0 thì đánh dấu ô đó.', true); return; }
       if (Math.abs(w - n.lastValue) > 50) checks.push({ box: newBox, text: 'Khuôn lắp vào ' + n.name + ': đọc ' + num(w) + ', lần trước ' + num(n.lastValue) + ' (lệch ' + num(w - n.lastValue) + ').' });
@@ -2532,8 +2533,8 @@ function pageMolds(page, params) {
     if (un && !confirmBox('Ghi THÁO KHUÔN trên máy ' + mc + ' lúc ' + t.value.replace('T', ' ') + '?')) return;
     askReasons(checks).then(function () {
       var body = { machineId: machine.value, action: act.value, moldId: un ? null : mold.value, startTime: t.value, note: note.value };
-      if (useOld) { body.oldValue = oldBox.value(); body.oldPhoto = oldBox.photo(); body.oldReset = oldBox.reset(); body.oldReason = oldBox.reason; body.oldQr = oldBox.qr(); if (body.oldPhoto) ocrBody(body, oldBox.ocr(), 'old'); }
-      if (useNew) { body.newValue = newBox.value(); body.newPhoto = newBox.photo(); body.newReset = newBox.reset(); body.newReason = newBox.reason; body.newQr = newBox.qr(); if (body.newPhoto) ocrBody(body, newBox.ocr(), 'new'); }
+      if (useOld) { body.oldValue = oldBox.value(); body.oldPhoto = oldBox.photo(); body.oldReset = oldBox.reset(); body.oldReason = oldBox.reason; body.oldQr = oldBox.qr(); body.oldSkip = skOld; if (body.oldPhoto && !skOld) ocrBody(body, oldBox.ocr(), 'old'); }
+      if (useNew) { body.newValue = newBox.value(); body.newPhoto = newBox.photo(); body.newReset = newBox.reset(); body.newReason = newBox.reason; body.newQr = newBox.qr(); body.newSkip = skNew; if (body.newPhoto && !skNew) ocrBody(body, newBox.ocr(), 'new'); }
       saveBtn.disabled = true;
       return api('POST', '/api/moldchanges', body).then(function (r) {
         toast((un ? 'Đã ghi tháo khuôn.' : 'Đã ghi nhận lắp khuôn.') + (r && r.pending ? ' Số đếm lệch – chờ trưởng ca xác nhận (trang Shot khuôn).' : ''));
@@ -3097,26 +3098,30 @@ function counterBox(title, required) {
   var head = h('b'), info = h('div', { class: 'hint' }), val = numInput('count', { placeholder: 'Số đếm shot trên khuôn', style: 'width:170px' });
   var asset = null, rs = h('input', { type: 'checkbox' }), pick = photoPicker(function () { if (val.style.display !== 'none' && !val.value) setTimeout(function () { val.focus(); }, 300); }, function () { return asset; }), req = h('span', { class: 'req' }), qv = qrVerifier();
   var rsLab = h('label', { class: 'hint' }, [rs, ' Bộ đếm đã thay / về 0']);
-  var el = h('div', { class: 'cbox', style: 'display:none' }, [h('div', null, [title + ': ', head, req]), info,
-    h('div', { class: 'crow' }, [val, pick.el, rsLab]), pick.anaEl, h('div', { class: 'crow' }, qv.el)]);
+  // 28/11/2026: Khuôn tháo shot / Shot hỏng → không cần số + ảnh
+  var sk = h('select', null, [h('option', { value: '', text: 'Bình thường' }), h('option', { value: 'tháo', text: 'Khuôn tháo shot' }), h('option', { value: 'hỏng', text: 'Shot hỏng' })]);
+  var skRow = h('div', { class: 'crow' }, [h('span', { class: 'hint', text: 'Tình trạng bộ đếm: ' }), sk]);
+  var body = h('div', null, [h('div', { class: 'crow' }, [val, pick.el, rsLab]), pick.anaEl, h('div', { class: 'crow' }, qv.el)]);
+  sk.addEventListener('change', function () { body.style.display = sk.value ? 'none' : ''; });
+  var el = h('div', { class: 'cbox', style: 'display:none' }, [h('div', null, [title + ': ', head, req]), info, skRow, body]);
   var o = {
     el: el, reason: null,
     show: function (on) { el.style.display = on ? '' : 'none'; },
     visible: function () { return el.style.display !== 'none'; },
     /** m = {moldId, name, asset, noCounter}: khuôn không có bộ đếm → ẩn ô số / reset, ảnh tùy chọn. */
     info: function (m, text, isReq) {
-      if (o.moldId !== undefined && String(o.moldId) !== String(m.moldId)) { val.value = ''; rs.checked = false; pick.clear(); o.reason = null; }   // đổi khuôn: bỏ số / ảnh của khuôn trước
+      if (o.moldId !== undefined && String(o.moldId) !== String(m.moldId)) { sk.value = ''; body.style.display = ''; val.value = ''; rs.checked = false; pick.clear(); o.reason = null; }   // đổi khuôn: bỏ số / ảnh của khuôn trước
       o.moldId = m.moldId; asset = m.asset || null;
       head.textContent = m.name; info.textContent = text;
       req.textContent = isReq ? ' (bắt buộc số + ảnh)' : m.noCounter ? '' : required ? '' : ' (nên chụp)';
-      val.style.display = rsLab.style.display = m.noCounter ? 'none' : '';
+      val.style.display = rsLab.style.display = skRow.style.display = m.noCounter ? 'none' : '';
       if (m.noCounter) { val.value = ''; rs.checked = false; }
       qv.setMold({ id: m.moldId, name: m.name, asset: m.asset });
     },
     value: function () { return val.value.replace(/[^\d]/g, ''); }, photo: pick.get, ocr: pick.ocr, reset: function () { return rs.checked; },
-    qr: qv.get, presetQr: qv.preset,
+    qr: qv.get, presetQr: qv.preset, skip: function () { return skRow.style.display === 'none' ? '' : sk.value; },
     focus: function () { val.focus(); },
-    clear: function () { val.value = ''; rs.checked = false; pick.clear(); qv.clear(); o.reason = null; }
+    clear: function () { sk.value = ''; body.style.display = ''; val.value = ''; rs.checked = false; pick.clear(); qv.clear(); o.reason = null; }
   };
   return o;
 }
@@ -3225,7 +3230,7 @@ function pageMoldShot(page, params) {
   function pickE() {
     var id = emold.value, m = id ? all.filter(function (x) { return String(x.MoldId) === id; })[0] : null;
     if (!m) box.clear();
-    em = m || null; box.show(!!m && !(estate && estate.value)); minfo.style.display = histBtn.style.display = m ? '' : 'none';
+    em = m || null; box.show(!!m); minfo.style.display = histBtn.style.display = m ? '' : 'none';
     if (!m) return;
     kind.options[0].disabled = !!m.NoCounter; if (m.NoCounter) kind.value = 'Maint';
     minfo.textContent = (m.ProductName || '') + (m.Machine ? ' · đang lắp ' + m.Machine : ' · không lắp trên máy nào') +
@@ -3236,16 +3241,14 @@ function pageMoldShot(page, params) {
   }
   eq.addEventListener('input', function () { emold.value = ''; fillE(); if (!emold.value && emold.options.length && words(eq.value).length) { emold.selectedIndex = 0; pickE(); } });
   emold.addEventListener('change', function () { pickE(); fillWait(); }); kind.addEventListener('change', pickE);
-  // 28/11/2026: khuôn tháo shot / shot hỏng → không cần số + ảnh
-  var estate = h('select', null, [h('option', { value: '', text: 'Bình thường' }), h('option', { value: 'tháo', text: 'Khuôn tháo shot' }), h('option', { value: 'hỏng', text: 'Shot hỏng' })]);
-  estate.addEventListener('change', function () { box.show(!!em && !estate.value); });
   var esave = btn('Ghi', function () {
     var m = em; if (!m) { toast('Chọn khuôn (gõ tìm hoặc quét QR khuôn).', true); return; }
-    if (estate.value) {
+    if (box.skip()) {
+      var sv = box.skip();
       esave.disabled = true;
-      api('POST', '/api/moldshot/reading', { moldId: m.MoldId, kind: 'Check', skip: estate.value, readAt: localInput(new Date()), note: enote.value }).then(function (r) {
-        toast('Đã ghi "' + (estate.value === 'tháo' ? 'Khuôn tháo shot' : 'Shot hỏng') + '" cho khuôn ' + moldLabel(m) + '.' + (r.closedMissing ? ' Khuôn không còn trong danh sách chờ nhập số shot.' : ''));
-        estate.value = ''; box.clear(); enote.value = ''; return load().then(function () { fillE(); fillWait(); });
+      api('POST', '/api/moldshot/reading', { moldId: m.MoldId, kind: 'Check', skip: sv, readAt: localInput(new Date()), note: enote.value }).then(function (r) {
+        toast('Đã ghi "' + (sv === 'tháo' ? 'Khuôn tháo shot' : 'Shot hỏng') + '" cho khuôn ' + moldLabel(m) + '.' + (r.closedMissing ? ' Khuôn không còn trong danh sách chờ nhập số shot.' : ''));
+        box.clear(); enote.value = ''; return load().then(function () { fillE(); fillWait(); });
       }, fail).then(function () { esave.disabled = false; });
       return;
     }
@@ -3260,7 +3263,7 @@ function pageMoldShot(page, params) {
   }, 'primary');
   et.entry.appendChild(wait);
   et.entry.appendChild(h('div', { class: 'bar' }, [].concat(field('Khuôn', eq), [qrFindBtn(eq, 'mold', function (r) { emold.value = String(r.id); pickE(); box.presetQr(r.id, r.text); }), emold, en],
-    field('Loại', kind), field('Tình trạng bộ đếm', estate), [minfo, histBtn])));
+    field('Loại', kind), [minfo, histBtn])));
   et.entry.appendChild(h('div', { class: 'counters' }, box.el));
   et.entry.appendChild(h('div', { class: 'bar' }, [enote, esave]));
   et.hist.appendChild(h('div', { class: 'bar' }, [q, qrFind, only, btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ShotKhuon', show.rows, cols); })]));
