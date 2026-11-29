@@ -10,12 +10,13 @@ chạy thật (**production**) tại xưởng KB Tech (chủ dự án: anh Sơn)
 > cảnh mới nhất tại `TaiLieu/TIEP_TUC.md`.
 
 ## 1. Giao tiếp & Phạm vi
-- **Luôn giao tiếp bằng tiếng Việt** (giữ nguyên thuật ngữ kỹ thuật tiếng Anh, tên
-  bảng/cột/class/API và lệnh/đường dẫn chính xác).
-- **Câu hỏi xác nhận & mô tả duyệt lệnh phải bằng tiếng Việt có diễn giải rõ ràng**:
-  mọi câu hỏi xác nhận (kể cả hộp thoại chọn phương án, xác nhận trước khi sửa/chạy lệnh
-  và tóm tắt hành động khi xin duyệt quyền) phải viết bằng tiếng Việt dễ hiểu, nêu rõ
-  mục đích, phạm vi ảnh hưởng/rủi ro của từng lựa chọn và phương án khuyến nghị.
+- **CHỈ giao tiếp với người dùng bằng tiếng Việt** trong mọi tình huống (trả lời, giải
+  thích, báo lỗi, câu hỏi làm rõ và câu hỏi xác nhận); chỉ giữ nguyên thuật ngữ kỹ thuật
+  tiếng Anh, tên bảng/cột/class/API và lệnh/đường dẫn chính xác.
+- **Mọi câu hỏi xác nhận & mô tả duyệt lệnh (`toolSummary`) phải bằng tiếng Việt có diễn
+  giải rõ ràng**: áp dụng cho mọi câu hỏi văn bản, hộp thoại chọn phương án (cả câu hỏi
+  lẫn từng lựa chọn) và tóm tắt hành động khi xin duyệt lệnh — luôn nêu rõ mục đích,
+  phạm vi ảnh hưởng/rủi ro của từng lựa chọn và phương án khuyến nghị.
 - Chỉ sửa nhỏ nhất theo đúng yêu cầu; không viết lại phần đang chạy ổn định, không tự ý
   chỉnh các cảnh báo có sẵn ngoài phạm vi (như dòng trùng trong `.csproj`).
 
