@@ -375,7 +375,8 @@ namespace MesWeb
                 res.StatusCode = 404;
                 var nf = Encoding.UTF8.GetBytes("Không tìm thấy.");
                 res.ContentType = "text/plain; charset=utf-8";
-                res.OutputStream.Write(nf, 0, nf.Length);
+                res.ContentLength64 = nf.Length;
+                if (http.Request.HttpMethod == "GET") res.OutputStream.Write(nf, 0, nf.Length);
                 return;
             }
             var data = File.ReadAllBytes(full);

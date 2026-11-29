@@ -30,7 +30,7 @@ button, input, select, textarea { font: inherit; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); padding: 8px 10px; margin-bottom: 10px; border-radius: 4px; }
 .bar label { color: var(--dim); font-size: 13px; }
 .bar .hint { color: var(--dim); font-size: 13px; }
-input[type=text], input[type=password], input[type=number], input[type=date], input[type=datetime-local], input[type=time], select, textarea {
+input[type=text], input[type=search], input[type=password], input[type=number], input[type=email], input[type=tel], input[type=url], input[type=date], input[type=datetime-local], input[type=time], select, textarea {
   border: 1px solid var(--line); border-radius: 3px; padding: 5px 7px; background: #fff; color: var(--ink); }
 input:focus, select:focus, textarea:focus { outline: 2px solid #93c5fd; outline-offset: -1px; }
 .btn { border: 1px solid var(--line); background: #fff; padding: 5px 12px; border-radius: 3px; cursor: pointer; white-space: nowrap; }
@@ -221,14 +221,10 @@ a.btn.primary { color: #fff; }
 @media (max-width: 760px) {
   body { font-size: 15px; }
   .shell { position: relative; }
-  .side { position: fixed; z-index: 60; top: 0; bottom: 0; left: 0; width: 260px; transform: translateX(-105%); transition: transform .2s; padding-top: env(safe-area-inset-top); }
-  .shell.open .side { transform: none; box-shadow: 4px 0 20px rgba(0,0,0,.35); }
-  .shell.open .scrim { display: block; position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0,0,0,.35); z-index: 55; }
-  .nav a { padding: 12px 18px; font-size: 16px; }
   .side { display: none; }             /* 21/11/2026: điện thoại dùng Menu bảng ô trượt từ dưới (.sheet), không dùng ngăn bên trái */
   .header { position: sticky; top: 0; z-index: 20; padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top)); font-size: 18px; background: var(--side); color: #fff; border: 0; }
   .header .menubtn { color: #fff; }
-  .page { padding: 10px 8px; display: block; }
+  .page { padding: 10px 8px 28px; display: block; }
   .page > * { min-height: 0; }
   .page > .lookup { display: flex; }
   .bottomnav { display: flex; flex: none; background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
@@ -243,7 +239,9 @@ a.btn.primary { color: #fff; }
   .bar > input[type=checkbox] { flex: none; width: auto !important; min-height: 0; }
   .bar > .btn, .bar > a.btn { flex: 1 1 auto; min-height: 44px; font-size: 16px; text-align: center; }
   .bar .hint { flex: 1 1 100%; }
-  input[type=text], input[type=password], input[type=number], input[type=date], input[type=datetime-local], select, textarea { font-size: 16px; }
+  .bar > .lquick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; flex: 1 1 100%; }
+  .bar > .lquick .btn { min-height: 38px; padding: 4px 2px; font-size: 13px; text-align: center; }
+  input[type=text], input[type=search], input[type=password], input[type=number], input[type=email], input[type=tel], input[type=url], input[type=date], input[type=datetime-local], input[type=time], select, textarea { font-size: 16px; }
   /* bảng → thẻ */
   .tablewrap { overflow: visible; border: 0; background: transparent; min-height: 0; flex: none; }
   table.grid, table.grid tbody, table.grid tr, table.grid td { display: block; width: 100%; }
@@ -265,8 +263,12 @@ a.btn.primary { color: #fff; }
   .plist .items { max-height: 160px; }
   .dialog .row { flex-wrap: wrap; }
   .dialog .row > label { width: 100%; }
+  .dialog .row:has(> input[type=checkbox]) { flex-wrap: nowrap; align-items: center; }
+  .dialog .row:has(> input[type=checkbox]) > label { width: auto; flex: 1; }
+  .dialog .row:has(> input[type=checkbox]) > input[type=checkbox] { width: 22px; height: 22px; flex: none; }
   .dialog .row > input:not([type=checkbox]), .dialog .row > select { width: 100%; min-height: 42px; font-size: 16px; }
   .dialog .foot > button { flex: 1 1 40%; min-height: 42px; }
+  .bugform > div > .btn.primary { width: 100%; min-height: 44px; font-size: 16px; }
   #toast { left: 8px; right: 8px; bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
 
@@ -520,7 +522,7 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
   .csbar select, .csbar input, .cstgt select { width: 100%; max-width: none; }
   .cssym { min-width: 56px; min-height: 48px; }
   .csiehead input { width: 100% !important; }
-  .csdlg { width: 100vw; max-height: 100vh; border-radius: 0; }
+  .csdlg { width: 100vw; max-height: 100vh; max-height: 100dvh; border-radius: 0; }
 }
 .csed { border-collapse: collapse; width: 100%; }
 .csed th, .csed td { border: 1px solid var(--line); padding: 3px 5px; text-align: left; }
@@ -568,7 +570,7 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
   .csedwrap.mode-ed > .csprev, .csedwrap.mode-pv > .cseditor { display: none; }
   .csprev { border-left: 0; padding-left: 0; }
 }
-@media (max-width: 760px) { .dialog.csdlg { width: 100vw; height: 100vh; } .csxbar { padding: 8px 10px 0; } .csxbar .btn { flex: 1 1 auto; } .csxphone { border: 0; border-radius: 0; padding: 0; } .csxpv { padding: 6px; } .csxmodes { margin-left: 0; width: 100%; } .csxmodes .btn { flex: 1; } }
+@media (max-width: 760px) { .dialog.csdlg { width: 100vw; height: 100vh; height: 100dvh; } .csxbar { padding: 8px 10px 0; } .csxbar .btn { flex: 1 1 auto; } .csxphone { border: 0; border-radius: 0; padding: 0; } .csxpv { padding: 6px; } .csxmodes { margin-left: 0; width: 100%; } .csxmodes .btn { flex: 1; } }
 
 /* ===== Check sheet: báo cáo, in A4 (23/11/2026) ===== */
 .csrep h4 { margin: 14px 0 6px; }
@@ -758,7 +760,7 @@ table.shgrid th { text-align: center; }
   .bar.anabar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; padding: 8px; }
   .anabar .af { flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
   .anabar .af > label { margin: 0; font-size: 12px; color: var(--dim); }
-  .anabar .af > input, .anabar .af > select { width: 100% !important; min-height: 38px; font-size: 15px; min-width: 0; box-sizing: border-box; }
+  .anabar .af > input, .anabar .af > select { width: 100% !important; min-height: 38px; font-size: 16px; min-width: 0; box-sizing: border-box; }
   .anabar .afm { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; }
   .anabar .afm > label { grid-column: 1 / -1; }
   .anabar .afm > .btn { min-height: 38px; padding: 4px 10px; }
@@ -892,6 +894,7 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
 @media (max-width: 760px) {
   .cshdr { grid-template-columns: 1fr 1fr; }
   .cshdr .csfld:first-child { grid-column: 1 / -1; }
+  .csfld > input, .csfld > select, .csfld > textarea, .csslotrow input, .csslotrow select { font-size: 16px; min-height: 40px; }
   .csslotrow { grid-template-columns: 1fr 1fr; }
   .csslotrow .csno { grid-column: 1 / -1; }
   .csslotrow .csiebtns { justify-content: flex-end; }
@@ -1049,7 +1052,7 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
 /* Tab khu ở màn hình chính (27/11/2026): nút to, dễ bấm trên điện thoại */
 .zonetabs button { font-size: 15px; padding: 9px 16px; }
 .zonetabs .zbad { color: var(--alarm); font-size: 12px; }
-@media (max-width: 700px) { .zonetabs { flex-wrap: nowrap; } .zonetabs button { flex: 1 1 0; padding: 12px 6px; font-size: 16px; white-space: nowrap; } }
+.lquick { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 
 /* ---- Màn hình chính trên điện thoại: thu gọn để thấy nhiều máy cùng lúc (27/11/2026) */
 @media (max-width: 700px) {
@@ -1069,6 +1072,6 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
   .tile .cells b { font-size: 12.5px; }
   .tile .line { padding: 1px 6px; font-size: 10.5px; }
   .tile .line.dim { padding-bottom: 4px; min-height: 1.2em; }
-  .zonetabs button { padding: 8px 4px; font-size: 14px; }
-  .zonetabs { margin-bottom: 6px; }
+  .zonetabs { flex-wrap: nowrap; margin-bottom: 6px; }
+  .zonetabs button { flex: 1 1 0; padding: 8px 4px; font-size: 14px; white-space: nowrap; }
 }

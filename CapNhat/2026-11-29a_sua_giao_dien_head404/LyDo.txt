@@ -1,0 +1,23 @@
+Gói 2026-11-29a – Sửa các vấn đề giao diện (6 cỡ màn hình) và lỗi HEAD 404 trên MesWeb
+
+Lý do:
+- Kiểm thử giao diện toàn hệ thống trên 6 kích thước màn hình (1920x1080, 1366x768, 1366x650, 1024x768, 768x1024, 375x812) phát hiện các điểm cần khắc phục về bố cục, ô nhập trên điện thoại, icon, cache offline và lỗi server khi nhận HEAD 404.
+
+Nội dung thay đổi:
+1. WebServer.cs (MesWeb.exe):
+   - Nhánh 404 tĩnh đặt ContentLength64 và chỉ ghi OutputStream khi HttpMethod == "GET" (tránh ngoại lệ ProtocolViolationException khi trang Cài app gọi HEAD /ca.cer trên máy chưa có ca.cer).
+2. app.js:
+   - Thanh tab nhóm (.hubbar) tự cuộn tới tab đang chọn (scrollIntoView) khi chuyển trang.
+   - Tra cứu thông số: ẩn cột danh sách thông số (.plist) khi mở màn hình máy FANUC / Sumitomo để hiển thị đủ 100% chiều ngang trên laptop 1366px; gom 5 nút chọn nhanh thời gian vào .lquick; sửa chữ "ở bên trái" không phụ thuộc hướng màn hình.
+   - Nhúng sẵn 6 icon (database-export, layout-list, adjustments, bug, folder, photo) vào TI: sửa nút "Chọn ảnh có sẵn" (hết rơi về chấm tròn circle-dot) và menu chính hiện ngay kể cả khi mất mạng.
+   - Cài đặt hệ thống: bỏ thẻ <span> bọc ô tìm kiếm để ăn đúng style mobile.
+   - Báo lỗi / góp ý: bỏ font:inherit inline trên textarea, ẩn nút "Bỏ ảnh" khi chưa có ảnh, bỏ câu hướng dẫn nhắc tên nội bộ "Claude", gọn nhãn nút "Duyệt".
+   - Lý do dừng / Menu & tiêu đề / Check sheet: bỏ chữ hướng dẫn dư thừa trên UI, thêm placeholder phân biệt tên máy tính / tên ngắn điện thoại, ẩn thanh lọc rỗng khi chưa có mẫu check sheet nào bật.
+3. app.css:
+   - Bổ sung style chuẩn cho input[type=search/email/tel/url] và font-size: 16px trên mobile cho mọi ô nhập (bao gồm .anabar và trình soạn mẫu Check sheet .csdlg) chống iPhone Safari tự phóng to.
+   - Bổ sung 100dvh cho .csdlg trên mobile, giữ checkbox hộp thoại Danh mục cùng hàng, thêm padding-bottom cho .page mobile tránh nút QR nổi che dòng cuối, phóng rộng nút "Gửi báo lỗi" mobile, dọn CSS thừa .side và quy tắc trùng .zonetabs.
+4. sw.js:
+   - Nâng CACHE lên mes-shell-v3, thêm tabler-icons.json và jsQR.js vào SHELL cache offline.
+5. Đồng bộ 4 file icon PWA (apple-touch-icon.png, icon-192.png, icon-512.png, icon-maskable-512.png) từ src\MesWeb\wwwroot\ sang Web\wwwroot\.
+
+Không đổi Database, không đổi InjectionCollector.

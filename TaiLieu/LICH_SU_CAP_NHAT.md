@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-29 (a) – Sửa các vấn đề giao diện (6 cỡ màn hình) & lỗi HEAD 404 (gói `2026-11-29a_sua_giao_dien_head404`)
+**Lý do**: Kiểm thử giao diện toàn hệ thống trên 6 kích thước màn hình (`1920×1080`, `1366×768`, `1366×650`, `1024×768`, `768×1024`, `375×812`) phát hiện thanh `.hubbar` khuất tab đang chọn, 13 ô `input[type=search]` mất style chuẩn, nhiều ô nhập mobile `<16px` gây iOS auto-zoom, màn hình FANUC bị cắt cột phải ở `1366px`, icon `'photo'` rơi về `circle-dot`, và `HEAD /ca.cer` 404 làm `WebServer.cs` ném ngoại lệ ghi thân phản hồi.
+**Nội dung**: `WebServer.cs` (chỉ ghi thân 404 khi `GET`, đặt `ContentLength64`); `app.js` (`.hubbar` `scrollIntoView`, ẩn `.plist` khi mở màn hình FANUC/Sumitomo, gom `.lquick`, nhúng 6 icon menu & `photo` vào `TI`, bỏ `<span>` bọc ô tìm `syscfg`, ẩn nút `Bỏ ảnh` khi chưa chọn ảnh, lược chữ hướng dẫn thừa & tên nội bộ ở Báo lỗi / Lý do dừng / Menu & tiêu đề, ẩn thanh lọc trống Check sheet); `app.css` (style `input[type=search/email/tel/url]`, `font-size: 16px` mobile cho toàn bộ ô nhập gồm `.anabar` và `.csdlg`, `100dvh` cho `.csdlg`, checkbox dialog cùng hàng mobile, `padding-bottom: 28px`, dọn CSS trùng/thừa); `sw.js` (`mes-shell-v3` thêm `tabler-icons.json`, `jsQR.js`); đồng bộ 4 icon PWA. Không SQL, không Collector.
+**Đã kiểm tra**: `node --check` `app.js`/`sw.js` OK; MSBuild Release x86 OK (0 error); `99_SelfTest.sql` OK (ROLLBACK); bản thử `MES_THU` cổng `8099` trên 6 cỡ màn hình: 0 lỗi server (`HEAD /ca.cer` sạch), 0 lỗi JS/toast, 0 cảnh báo bố cục, FANUC `1366×650` `fscrollOverflow=0`.
+**Quay lại**: `MesWeb.exe`, `app.js`, `app.css`, `sw.js` cũ từ `Backup\`.
+
 ## 2026-11-27 (l) – Màn hình Sumitomo ở Tra cứu thông số → Giá trị hiện tại (gói `2026-11-27l_man_hinh_sumitomo_tra_cuu`)
 **Lý do**: anh Sơn 27/11: màn hình Sumitomo phải nằm đúng chỗ màn hình FANUC (Thông số máy → Tra cứu thông số → Giá trị hiện tại), giao diện Sumitomo.
 **Nội dung**: app.js – `isSumiSet` / `sumiScreen(d, onTab)` dựng kiểu `fanucScreen` (đầu: hãng / khuôn / máy; Z-INJ. / TEMP. / CLAMP / TẤT CẢ THÔNG SỐ; ô đổi 24 giờ tô cam + giá trị cũ khi rê chuột; bảng shot gần nhất). `isFanucSet` thêm `!TempH301` (sau 27k máy Sumitomo bị vẽ nhầm giao diện FANUC). Bỏ khung ở trang Hoạt động máy. app.css thêm `.slogo` `.slegend` `.sbottom` `.chg`.
@@ -1390,3 +1396,23 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-27k_sumitomo_ten_fanuc_man_hinh** lúc 2026-11-27 15:45:28 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27k_sumitomo_ten_fanuc_man_hinh_20261127_154516`
 
 > **Đã cài gói 2026-11-27l_man_hinh_sumitomo_tra_cuu** lúc 2026-11-27 15:53:13 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27l_man_hinh_sumitomo_tra_cuu_20261127_155306`
+
+> **Đã cài gói 2026-11-27m_bao_loi** lúc 2026-11-27 23:32:48 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27m_bao_loi_20261127_233240`
+
+> **Đã cài gói 2026-11-27n_pin_thap_khong_phai_loi** lúc 2026-11-27 23:48:00 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-27n_pin_thap_khong_phai_loi_20261127_234751`
+
+> **Đã cài gói 2026-11-28a_dieu_kien_duc_on_dinh** lúc 2026-11-28 07:35:27 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-28a_dieu_kien_duc_on_dinh_20261128_073507`
+
+> **Đã cài gói 2026-11-28b_khuon_nguoi_them_ma_tai_san** lúc 2026-11-28 10:00:16 – CÓ LỖI – xem CapNhat_ketqua.txt. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-28b_khuon_nguoi_them_ma_tai_san_20261128_100003`
+
+> **Đã cài gói 2026-11-28b_khuon_nguoi_them_ma_tai_san** lúc 2026-11-28 10:03:48 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-28b_khuon_nguoi_them_ma_tai_san_20261128_100335`
+
+> **Đã cài gói 2026-11-28f_khuon_thao_shot_shot_hong** lúc 2026-11-28 14:00:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-28f_khuon_thao_shot_shot_hong_20261128_140010`
+
+> **Đã cài gói 2026-11-28e_chot_shot_khuon_ca_dem** lúc 2026-11-28 14:00:31 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-28e_chot_shot_khuon_ca_dem_20261128_140023`
+
+> **Đã cài gói 2026-11-28d_chan_doan_sumitomo_b06** lúc 2026-11-28 14:00:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-28d_chan_doan_sumitomo_b06_20261128_140031`
+
+> **Đã cài gói 2026-11-28g_cai_lai_28f** lúc 2026-11-28 14:02:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-28g_cai_lai_28f_20261128_140228`
+
+> **Đã cài gói 2026-11-29a_sua_giao_dien_head404** lúc 2026-11-29 20:53:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-29a_sua_giao_dien_head404_20261129_205335`
