@@ -72,6 +72,7 @@
     <Compile Include="BugReport.cs" />
     <Compile Include="Vpn.cs" />
     <Compile Include="MenuLayout.cs" />
+    <Compile Include="WorkCalendar.cs" />
     <Compile Include="SystemSettings.cs" />
     <Compile Include="SystemSettings.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

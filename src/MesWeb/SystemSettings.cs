@@ -44,6 +44,7 @@ namespace MesWeb
             object vo; var vals = c.Body.TryGetValue("values", out vo) ? vo as Dictionary<string, object> : null;
             if (vals == null) throw new ApiException(400, "Thiếu dữ liệu cài đặt.");
             var saved = Saved(); var changes = new List<string>();
+            var changedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var kv in vals)
             {
                 var d = SysSettings.Defs.FirstOrDefault(x => x.Key.Equals(kv.Key, StringComparison.OrdinalIgnoreCase));
@@ -71,6 +72,7 @@ namespace MesWeb
                 if (oldS == newS) continue;
                 if (nv == null) saved.Remove(d.Key); else saved[d.Key] = nv;
                 changes.Add(d.Key + ": " + oldS + " → " + newS);
+                changedKeys.Add(d.Key);
             }
             // ràng buộc giữa các cặp ngưỡng
             Func<string, double> V = k => { object o; return saved.TryGetValue(k, out o) && o != null ? Convert.ToDouble(o, CultureInfo.InvariantCulture) : SysSettings.Def(k).Def; };
@@ -82,7 +84,15 @@ namespace MesWeb
                 Sql.Exec("UPDATE dbo.WebSetting SET Value = @v, UpdatedAt = SYSDATETIME(), UpdatedBy = @u WHERE Name = N'System'; " +
                          "IF @@ROWCOUNT = 0 INSERT dbo.WebSetting (Name, Value, UpdatedAt, UpdatedBy) VALUES (N'System', @v, SYSDATETIME(), @u);", "@v", json, "@u", c.Session.UserName);
                 SysSettings.Invalidate();
+                WorkCalendar.Invalidate();
                 c.Audit("Cài đặt hệ thống", string.Join("; ", changes).Length > 1000 ? string.Join("; ", changes).Substring(0, 1000) : string.Join("; ", changes));
+                // Đổi tuỳ chọn OEE / ngày nghỉ → tính lại OEE ca & Shot theo giờ ngay
+                string[] oeeKeys = { "sundayDayOff", "sundayNightOff", "holidayAutoOvertime", "holidayOtMinMin", "holidayOtMinShots", "holidayOtHourMinMin", "dtIncludeOffline", "dtInheritMaxDays" };
+                if (oeeKeys.Any(k => changedKeys.Contains(k)))
+                {
+                    int days = Math.Max(1, SysSettings.Int("holidayRecalcDays"));
+                    AnalysisApi.RecalcOee(DateTime.Today.AddDays(-(days - 1)), DateTime.Today);
+                }
             }
             return Get(c);
         }

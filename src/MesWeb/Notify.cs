@@ -480,6 +480,8 @@ namespace MesWeb
             {
                 case "STOP_LONG":      // lần dừng đã gộp (giống trang Lý do dừng) đang diễn ra, chưa có lý do, đủ số phút
                     {
+                        bool skipHol = InjectionCollector.Core.SysSettings.Bool("holidaySkipNotify");
+                        if (skipHol && !WorkCalendar.IsWorkingAt(DateTime.Now)) break;
                         int minM, run; Api.DtCfg(out minM, out run); Api.DtInherit(run);
                         var t = Sql.Query(Api.DtGroupSql +
                             "SELECT a.MachineId, m.Code, a.StartTime, a.StopSec, a.Events, " +
@@ -489,12 +491,21 @@ namespace MesWeb
                             "AND EXISTS (SELECT 1 FROM dbo.MachineLive l WHERE l.MachineId = a.MachineId AND l.Status IN (2, 3))",
                             "@f", DateTime.Now.AddHours(-24), "@m", DBNull.Value, "@run", run, "@sec", (int)(rule.Thr * 60),
                             "@incOff", Api.DtIncludeOffline() ? 1 : 0);
+                        DateTime now = DateTime.Now;
                         foreach (DataRow r in t.Rows)
                         {
+                            DateTime st = (DateTime)r["StartTime"];
+                            double stopSec = Convert.ToDouble(r["StopSec"]);
+                            if (skipHol)
+                            {
+                                double ws = WorkCalendar.WorkingSeconds(st, now);
+                                if (ws < rule.Thr * 60) continue;
+                                stopSec = Math.Min(stopSec, ws);
+                            }
                             var i = new Incident { MachineId = Convert.ToInt32(r["MachineId"]), Id = Convert.ToInt32(r["MachineId"]),
-                                                   Key = "M" + r["MachineId"] + "@" + ((DateTime)r["StartTime"]).ToString("yyyyMMddHHmmss") };
-                            i.Vars["may"] = (string)r["Code"]; i.Vars["phut"] = Min(Convert.ToDouble(r["StopSec"]));
-                            i.Vars["gio"] = ((DateTime)r["StartTime"]).ToString("HH:mm"); i.Vars["so_lan"] = Convert.ToString(r["Events"]);
+                                                   Key = "M" + r["MachineId"] + "@" + st.ToString("yyyyMMddHHmmss") };
+                            i.Vars["may"] = (string)r["Code"]; i.Vars["phut"] = Min(stopSec);
+                            i.Vars["gio"] = st.ToString("HH:mm"); i.Vars["so_lan"] = Convert.ToString(r["Events"]);
                             i.Vars["loi"] = r["AlarmText"] as string ?? "";
                             list.Add(i);
                         }
@@ -503,6 +514,8 @@ namespace MesWeb
                 case "ALARM":
                 case "OFFLINE":        // trạng thái hiện tại của máy (MachineLive) đã kéo dài đủ số phút
                     {
+                        bool skipHolOff = d.Code == "OFFLINE" && InjectionCollector.Core.SysSettings.Bool("holidaySkipNotify");
+                        if (skipHolOff && !WorkCalendar.IsWorkingAt(DateTime.Now)) break;
                         bool skipPlannedOff = d.Code == "OFFLINE" && Api.DtIncludeOffline();
                         if (skipPlannedOff) { int minM, run; Api.DtCfg(out minM, out run); Api.DtInherit(run); }
                         var t = Sql.Query("SELECT l.MachineId, m.Code, l.StatusSince, l.AlarmText, DATEDIFF(second, l.StatusSince, SYSDATETIME()) AS Sec " +
@@ -513,12 +526,21 @@ namespace MesWeb
                                                 "JOIN dbo.StopReason r ON r.Code = le.ReasonCode WHERE le.Status = 0 AND r.IsPlanned = 1)"
                                               : ""),
                                           "@s", d.Code == "ALARM" ? 3 : 0, "@sec", (int)(rule.Thr * 60));
+                        DateTime now = DateTime.Now;
                         foreach (DataRow r in t.Rows)
                         {
+                            DateTime since = (DateTime)r["StatusSince"];
+                            double sec = Convert.ToDouble(r["Sec"]);
+                            if (skipHolOff)
+                            {
+                                double ws = WorkCalendar.WorkingSeconds(since, now);
+                                if (ws < rule.Thr * 60) continue;
+                                sec = Math.Min(sec, ws);
+                            }
                             var i = new Incident { MachineId = Convert.ToInt32(r["MachineId"]), Id = Convert.ToInt32(r["MachineId"]),
-                                                   Key = "M" + r["MachineId"] + "@" + ((DateTime)r["StatusSince"]).ToString("yyyyMMddHHmmss") };
-                            i.Vars["may"] = (string)r["Code"]; i.Vars["phut"] = Min(Convert.ToDouble(r["Sec"]));
-                            i.Vars["gio"] = ((DateTime)r["StatusSince"]).ToString("HH:mm"); i.Vars["loi"] = r["AlarmText"] as string ?? "Lỗi máy";
+                                                   Key = "M" + r["MachineId"] + "@" + since.ToString("yyyyMMddHHmmss") };
+                            i.Vars["may"] = (string)r["Code"]; i.Vars["phut"] = Min(sec);
+                            i.Vars["gio"] = since.ToString("HH:mm"); i.Vars["loi"] = r["AlarmText"] as string ?? "Lỗi máy";
                             list.Add(i);
                         }
                         break;

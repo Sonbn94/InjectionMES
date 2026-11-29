@@ -396,6 +396,7 @@ namespace MesWeb
             DateTime ws = now.Date.AddHours(SysSettings.Int("moldNightFromHour"));
             if (ws >= dl) ws = ws.AddDays(-1);                             // ca đêm bắt đầu hôm trước
             if (now < dl.AddMinutes(rule.Thr) || now >= ws.AddDays(1)) return list;   // chưa quá giờ chốt / đã sang ca đêm mới
+            if (SysSettings.Bool("holidaySkipNotify") && !WorkCalendar.IsWorkingAt(ws.AddMinutes(1))) return list;   // ca đêm nghỉ xưởng (vd. đêm Chủ nhật / Lễ)
             var t = Sql.Query(
                 "SELECT s.MoldId, s.Code, s.Model, s.Item, s.MoldNo, s.MountedMachineId, m.Code AS Machine " +
                 "FROM dbo.vw_MoldShotStatus s JOIN dbo.Machine m ON m.MachineId = s.MountedMachineId " +

@@ -922,6 +922,7 @@ namespace MesWeb
                         foreach (var s in def.Slots)
                         {
                             var due = DueAt(date, s); if (now >= due || now < due.AddMinutes(-lead)) continue;
+                            if (InjectionCollector.Core.SysSettings.Bool("holidaySkipNotify") && !WorkCalendar.IsWorkingAt(due.AddMinutes(-1))) continue;
                             if (sh != null && done.Contains(sh["Id"] + "|" + s.Key)) continue;
                             if (first == null || due < DueAt(date, first)) first = s;
                         }
@@ -1148,6 +1149,7 @@ namespace MesWeb
                             var due = GraceEnd(date, s).AddMinutes(rule.Thr);
                             if (now < due || now > due.AddHours(24)) continue;
                             if (DueAt(date, s) < verCreated) continue;                   // mẫu chưa tồn tại lúc đó
+                            if (InjectionCollector.Core.SysSettings.Bool("holidaySkipNotify") && !WorkCalendar.IsWorkingAt(DueAt(date, s).AddMinutes(-1))) continue;
                             if (sh != null && done.Contains(sh["Id"] + "|" + s.Key)) continue;
                             late.Add(s);
                         }

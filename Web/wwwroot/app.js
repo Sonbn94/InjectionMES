@@ -3943,6 +3943,14 @@ function mapCatalogRows(meta, cols, table) {
       var c = idx[i], v = r[i];
       if (v === undefined || v === null) v = '';
       if (c.type === 'time' && typeof v === 'number') { var mins = Math.round((v % 1) * 1440); v = pad(Math.floor(mins / 60) % 24) + ':' + pad(mins % 60); }
+      else if (c.type === 'date' && typeof v === 'number') {
+        var xd = new Date(Math.round((v - 25569) * 86400 * 1000));
+        v = xd.getUTCFullYear() + '-' + pad(xd.getUTCMonth() + 1) + '-' + pad(xd.getUTCDate());
+      }
+      else if (c.type === 'date') {
+        var ds = String(v).trim(), dm = ds.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        v = dm ? (dm[3] + '-' + pad(+dm[2]) + '-' + pad(+dm[1])) : ds.slice(0, 10);
+      }
       else if (c.type === 'bool') { var s = norm(v); v = ['1', 'true', 'x', 'có', 'co', 'yes', 'y', '✓', 'bật', 'on'].indexOf(s) >= 0; }
       else v = typeof v === 'number' ? String(v) : String(v).trim();
       o[c.name] = v;
@@ -4044,8 +4052,8 @@ function tagEditor(ta) {
 }
 
 function pageCatalog(page) {
-  var TABLES = [['machine', 'Máy'], ['machinetemplate', 'Mẫu cấu hình máy'], ['mold', 'Khuôn'], ['shift', 'Ca'], ['shiftbreak', 'Giờ nghỉ'], ['stopreason', 'Lý do dừng'], ['defecttype', 'Loại lỗi đúc'],
-    ['shotreason', 'Lý do lệch số đếm'], ['dtnote', 'Ghi chú nhanh (dừng máy)'], ['paramlabel', 'Tên thông số'], ['paramgroup', 'Nhóm thông số'], ['rejectkind', 'Loại phế']], cur = 'machine';   // 2 danh mục cuối: SQL 36 (26/11/2026)
+  var TABLES = [['machine', 'Máy'], ['machinetemplate', 'Mẫu cấu hình máy'], ['mold', 'Khuôn'], ['shift', 'Ca'], ['shiftbreak', 'Giờ nghỉ'], ['workcalendar', 'Lịch sản xuất'], ['stopreason', 'Lý do dừng'], ['defecttype', 'Loại lỗi đúc'],
+    ['shotreason', 'Lý do lệch số đếm'], ['dtnote', 'Ghi chú nhanh (dừng máy)'], ['paramlabel', 'Tên thông số'], ['paramgroup', 'Nhóm thông số'], ['rejectkind', 'Loại phế']], cur = 'machine';   // workcalendar: SQL 53 (29/11/2026)
   var tabs = h('div', { class: 'tabs' }), body = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });
   TABLES.forEach(function (t) { tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], onclick: function () { if (cur !== t[0]) catQ.value = ''; cur = t[0]; load(); } })); });
   // ô tìm (19/11/2026): lọc theo mọi cột, nhiều từ, không dấu – vd. "seowon pogo" ra khuôn của khách SEOWON có chữ POGO
@@ -4054,6 +4062,24 @@ function pageCatalog(page) {
 
   /** Lựa chọn của cột select; cột không bắt buộc có thêm dòng trống (vd. Mẫu cấu hình = không dùng mẫu). */
   function selOpts(c) { return (c.required ? [] : [{ id: '', name: '(không chọn)' }]).concat((c.options || []).map(function (o) { return { id: o, name: o }; })); }
+  /** Danh sách chọn ca cho tab Lịch sản xuất (trống = cả ngày). */
+  function wcShiftOpts() {
+    return [{ id: '', name: 'Cả ngày (mọi ca)' }].concat((state.lookups && state.lookups.shifts || []).map(function (x) {
+      return { id: String(x.id), name: x.name + ' (' + x.s + '–' + x.e + ')' };
+    }));
+  }
+  function wcShiftText(v) {
+    if (v === null || v === undefined || v === '') return 'Cả ngày';
+    var sh = (state.lookups && state.lookups.shifts || []).filter(function (x) { return String(x.id) === String(v); })[0];
+    return sh ? sh.name + ' (' + sh.s + '–' + sh.e + ')' : 'Ca ' + v;
+  }
+  function fmtDateWd(v) {
+    if (!v) return '';
+    var s = String(v).slice(0, 10), p = s.split('-');
+    if (p.length !== 3) return fmtD(v);
+    var wd = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][new Date(+p[0], +p[1] - 1, +p[2]).getDay()];
+    return p[2] + '/' + p[1] + '/' + p[0] + ' (' + wd + ')';
+  }
   /** Cột nhập được (bỏ ID tự tăng). */
   function editCols(meta) { return meta.columns.filter(function (c) { return !c.readonly && !(meta.identity && c.name === meta.key); }); }
 
@@ -4062,22 +4088,25 @@ function pageCatalog(page) {
     more = more || {};
     var isNew = !row || copy, uniq = meta.unique || [];
     var fields = editCols(meta).map(function (c) {
-      var v = row ? row[c.name] : (c.type === 'bool' ? c.name !== 'IsPlanned' && c.name !== 'NoCounter' : c.name === 'SortOrder' ? 0 : c.name === 'Cavity' ? 1 : c.name === 'Brand' ? 'FANUC' : '');
+      var v = row ? row[c.name] : (c.type === 'bool' ? c.name !== 'IsPlanned' && c.name !== 'NoCounter' : c.type === 'date' ? dateInput(new Date()) : c.name === 'SortOrder' ? 0 : c.name === 'Cavity' ? 1 : c.name === 'Brand' ? 'FANUC' : '');
+      if (c.type === 'date' && v) v = String(v).slice(0, 10);
       if (copy) {
-        if (uniq.indexOf(c.name) >= 0 && !(cur === 'shiftbreak')) v = '';                       // mã phải nhập mới
+        if (uniq.indexOf(c.name) >= 0 && !(cur === 'shiftbreak') && !(cur === 'workcalendar' && c.name === 'ShiftId')) v = '';   // mã / ngày phải nhập mới
         if (cur === 'mold' && (c.name === 'MoldNo' || c.name === 'Code' || c.name === 'AssetCode')) v = '';   // khuôn: nhập số # mới, mã tự tạo, mã tài sản riêng
         if (cur === 'machine' && (c.name === 'IpAddress')) v = '';
         if (cur === 'machine' && c.name === 'Enabled') v = false;                              // máy mới: bật thu thập sau khi kiểm tra
       }
-      return { name: c.name, label: c.label + (c.required ? ' *' : ''), type: c.type === 'text' ? 'text' : c.type, value: v, placeholder: c.hint || null, hint: c.hint || null,
-        options: c.type === 'select' ? selOpts(c) : null, tags: cur === 'machinetemplate' && c.name === 'ConfigJson',
+      var isWcShift = cur === 'workcalendar' && c.name === 'ShiftId';
+      return { name: c.name, label: c.label + (c.required ? ' *' : ''), type: isWcShift ? 'select' : (c.type === 'text' ? 'text' : c.type),
+        value: isWcShift ? (v === null || v === undefined ? '' : String(v)) : v, placeholder: c.hint || null, hint: c.hint || null,
+        options: isWcShift ? wcShiftOpts() : (c.type === 'select' ? selOpts(c) : null), tags: cur === 'machinetemplate' && c.name === 'ConfigJson',
         readonly: !isNew && !meta.identity && c.name === meta.key };
     });
-    var lab = row ? (row.Code || row.Name || row[meta.columns[0].name]) : '';
+    var lab = row ? (cur === 'workcalendar' ? fmtDateWd(row.WorkDate) : (row.Code || row.Name || row[meta.columns[0].name])) : '';
     dialog((more.step ? '(' + more.step + ') ' : '') + (copy ? 'Thêm từ bản sao "' + lab + '" – ' : isNew ? 'Thêm – ' : 'Sửa – ') + meta.title, fields, function (v) {
       return api('POST', '/api/catalog/' + cur, { key: isNew ? null : String(row[meta.key]), values: v }).then(function () {
         if (!isNew) flashKeys.add(String(row[meta.key]));
-        toast((isNew ? 'Đã thêm.' : 'Đã lưu.') + (cur === 'machine' || cur === 'machinetemplate' ? ' Dịch vụ thu thập tự áp dụng trong vòng 1 phút.' : '')); load(); refreshLookups();
+        toast((isNew ? 'Đã thêm.' : 'Đã lưu.') + (cur === 'machine' || cur === 'machinetemplate' ? ' Dịch vụ thu thập tự áp dụng trong vòng 1 phút.' : cur === 'workcalendar' ? ' Đã tính lại OEE.' : '')); load(); refreshLookups();
         if (more.onDone) setTimeout(more.onDone, 0);
       });
     }, { wide: cur === 'machine' || cur === 'machinetemplate', okText: more.step ? 'Lưu & tiếp' : null,
@@ -4086,12 +4115,12 @@ function pageCatalog(page) {
   function refreshLookups() { api('GET', '/api/lookups').then(function (l) { state.lookups = l; applyParamCatalog(l); }, function () { }); }
 
   // ---- file mẫu / xuất ra Excel
-  var FILENAME = { machine: 'May', machinetemplate: 'MauCauHinhMay', mold: 'Khuon', shift: 'Ca', shiftbreak: 'GioNghi', stopreason: 'LyDoDung', defecttype: 'LoaiLoiDuc', shotreason: 'LyDoLechSoDem', dtnote: 'GhiChuNhanhDungMay' };
+  var FILENAME = { machine: 'May', machinetemplate: 'MauCauHinhMay', mold: 'Khuon', shift: 'Ca', shiftbreak: 'GioNghi', workcalendar: 'LichSanXuat', stopreason: 'LyDoDung', defecttype: 'LoaiLoiDuc', shotreason: 'LyDoLechSoDem', dtnote: 'GhiChuNhanhDungMay', paramlabel: 'TenThongSo', paramgroup: 'NhomThongSo', rejectkind: 'LoaiPhe' };
   /** hints = true: file mẫu – tiêu đề kèm ghi chú cách nhập trong ngoặc, vd. "Mã khuôn (để trống = tự tạo Model-Item#Số)". */
   function sheetOf(meta, rows, hints) {
     var cols = editCols(meta);
     var data = [cols.map(function (c) { return c.label + (hints && c.hint ? ' (' + c.hint + ')' : '') + (c.required ? ' *' : ''); })].concat((rows || []).map(function (r) {
-      return cols.map(function (c) { var v = r[c.name]; return c.type === 'bool' ? (v ? 1 : 0) : v; });
+      return cols.map(function (c) { var v = r[c.name]; return c.type === 'bool' ? (v ? 1 : 0) : c.type === 'date' ? (v ? String(v).slice(0, 10) : '') : v; });
     }));
     var widths = cols.map(function (c, i) { return c.type === 'json' ? 60 : Math.max(12, Math.min(hints ? 48 : 40, String(data[0][i]).length + 2)); });
     return makeXlsx(meta.title, hints ? data : [exportInfoRow()].concat(data), widths, hints ? undefined : { hdr: 1 });
@@ -4210,7 +4239,7 @@ function pageCatalog(page) {
   // ---- thao tác nhiều dòng kiểu Ecount: tích ô đầu dòng → Sửa / Sao chép / Xóa cho tất cả dòng đã chọn (19/11/2026)
   var selKeys = new Set(), flashKeys = new Set(), lastTab = null;
   function keyOf(meta, r) { return String(r[meta.key]); }
-  function labelOf(meta, r) { return r.Code || r.Name || r[meta.columns[0].name]; }
+  function labelOf(meta, r) { return cur === 'workcalendar' ? fmtDateWd(r.WorkDate) : (r.Code || r.Name || r[meta.columns[0].name]); }
   /** Sửa nhiều dòng cùng lúc: chọn cột muốn đổi (tích "Đổi"), nhập giá trị mới → áp cho mọi dòng đã chọn; cột không tích giữ nguyên từng dòng. */
   function bulkEdit(meta, rows) {
     var skip = (meta.unique || []).concat([meta.key], cur === 'mold' ? ['MoldNo', 'Code', 'AssetCode'] : cur === 'machine' ? ['IpAddress'] : []);
@@ -4220,12 +4249,13 @@ function pageCatalog(page) {
       '. Tích "Đổi" ở cột muốn sửa rồi nhập giá trị mới; cột không tích giữ nguyên từng dòng. Mã / số riêng của từng dòng sửa từng dòng một.' }));
     cols.forEach(function (c) {
       var first = rows[0][c.name], same = rows.every(function (r) { return String(r[c.name]) === String(first); });
+      var firstVal = c.type === 'date' && first ? String(first).slice(0, 10) : first;
       var i = c.type === 'select' ? sel(selOpts(c), same ? first : (c.required ? null : ''))
         : c.type === 'icon' ? iconInput(same ? first : '')
         : c.type === 'bool' ? h('input', { type: 'checkbox', checked: same && !!first })
         : c.type === 'json' ? h('textarea', { spellcheck: 'false', value: same && first ? first : '' })
         : NUMK[c.type] ? numInput(c.type, { value: same && first !== null && first !== undefined ? first : '', placeholder: same ? '' : '(các dòng khác nhau)' })
-        : h('input', { type: c.type === 'time' ? 'time' : 'text', value: same && first !== null && first !== undefined ? first : '', placeholder: same ? '' : '(các dòng khác nhau)' });
+        : h('input', { type: c.type === 'time' ? 'time' : c.type === 'date' ? 'date' : 'text', value: same && firstVal !== null && firstVal !== undefined ? firstVal : '', placeholder: same ? '' : '(các dòng khác nhau)' });
       var u = h('input', { type: 'checkbox', title: 'Đổi cột này cho mọi dòng đã chọn' });
       i.addEventListener('input', function () { u.checked = true; }); i.addEventListener('change', function () { u.checked = true; });
       use[c.name] = u; inp[c.name] = i;
@@ -4298,8 +4328,14 @@ function pageCatalog(page) {
       clear(body);
       var ce = canEdit('catalog');
       var cols = [{ key: meta.key, label: meta.identity ? 'ID' : 'Mã' }].concat(meta.columns.filter(function (c) { return c.name !== meta.key; }).map(function (c) {
-        return { key: c.name, label: c.label, hint: c.hint, num: c.type === 'int' || c.type === 'num',
-          fmt: c.type === 'datetime' ? function (v) { return v ? fmtDT(v) : ''; } : c.type === 'icon' ? iconCell : c.type === 'bool' ? function (v) { return v ? '✓' : ''; } : c.type === 'json' ? function (v) { return v ? (v.length > 60 ? v.slice(0, 60).replace(/\s+/g, ' ') + '…' : v) : ''; } : null };
+        var fmt = c.type === 'datetime' ? function (v) { return v ? fmtDT(v) : ''; }
+          : c.type === 'date' ? fmtDateWd
+          : c.type === 'icon' ? iconCell
+          : (cur === 'workcalendar' && c.name === 'ShiftId') ? wcShiftText
+          : (cur === 'workcalendar' && c.name === 'IsWorking') ? function (v) { return h('span', { class: 'badge', style: 'background:' + (v ? 'var(--run)' : 'var(--muted)'), text: v ? 'Có KHSX' : 'Nghỉ xưởng' }); }
+          : c.type === 'bool' ? function (v) { return v ? '✓' : ''; }
+          : c.type === 'json' ? function (v) { return v ? (v.length > 60 ? v.slice(0, 60).replace(/\s+/g, ' ') + '…' : v) : ''; } : null;
+        return { key: c.name, label: c.label, hint: c.hint, num: (c.type === 'int' || c.type === 'num') && !(cur === 'workcalendar' && c.name === 'ShiftId'), fmt: fmt };
       }));
       if (cur === 'mold') cols.push({ key: '_qr', label: 'Tem QR', sort: false, fmt: function (v, r) {        // in nhanh tem QR (mã tài sản; để trống = mã khuôn) của từng khuôn – 28/11/2026
         var b = btn('In QR', function (e) { if (e && e.stopPropagation) e.stopPropagation(); printQr([r]); }, '', 'printer'); b.title = 'In tem QR mã tài sản của khuôn này'; return b; }, csv: function () { return ''; } });
@@ -4331,7 +4367,13 @@ function pageCatalog(page) {
       body.appendChild(gbox);
       function draw() {
         var ws = words(catQ.value), rows = !ws.length ? meta.rows : meta.rows.filter(function (r) {
-          return hasWords(cols.map(function (c) { var v = r[c.key]; return v === null || v === undefined || typeof v === 'boolean' ? '' : v; }).join(' ') + (r.MoldNo ? ' #' + r.MoldNo : ''), ws);
+          return hasWords(cols.map(function (c) {
+            var v = r[c.key];
+            if (cur === 'workcalendar' && c.key === 'WorkDate') return fmtDateWd(v);
+            if (cur === 'workcalendar' && c.key === 'ShiftId') return wcShiftText(v);
+            if (cur === 'workcalendar' && c.key === 'IsWorking') return v ? 'Có KHSX đi làm' : 'Nghỉ xưởng không KHSX';
+            return v === null || v === undefined || typeof v === 'boolean' ? '' : v;
+          }).join(' ') + (r.MoldNo ? ' #' + r.MoldNo : ''), ws);
         });
         catN.textContent = ws.length ? rows.length + ' / ' + meta.rows.length + ' dòng khớp' : meta.rows.length + ' dòng';
         g = grid(rows, cols, ce ? {

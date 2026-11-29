@@ -1,0 +1,16 @@
+Gói 2026-11-29c – Lịch sản xuất & xử lý OEE ngày Chủ nhật / ngày Lễ + cài đặt biên
+
+Lý do:
+- Hết Ca đêm Thứ 7 (20:00 T7 → 08:00 CN) xưởng dừng máy nghỉ Chủ nhật, thỉnh thoảng mới đi làm Chủ nhật (cả ngày, 1 ca hoặc tăng ca lẻ một vài máy).
+- Trước đây hệ thống chưa có lịch ngày nghỉ nên Chủ nhật bị tính đủ 24h kế hoạch ảo (OEE = 0%), kéo tụt OEE tuần/tháng trên Web & Grafana, tô đỏ Shot theo giờ và phát sinh cảnh báo dừng lâu / mất kết nối / thiếu shot khuôn ca đêm sáng Thứ 2.
+
+Nội dung thay đổi:
+1. Database (Database\53_LichSanXuat_OeeChuNhat.sql):
+   - Thêm bảng dbo.WorkCalendar (ngoại lệ theo ngày / ca: IsWorking = 1 Có KHSX hoặc 0 Nghỉ xưởng) + UX_WorkCalendar_Date_Shift + cấp quyền cho mes_app.
+   - Cập nhật dbo.usp_CalcOee & dbo.usp_CalcShotHour đọc cài đặt biên từ WebSetting 'System', ưu tiên WorkCalendar theo ca → cả ngày → mặc định nghỉ Chủ nhật (không ảnh hưởng Ca đêm Thứ 7 kết thúc 08:00 CN); tự nhận diện máy tăng ca lẻ khi đạt ngưỡng biên; tính lại OEE & ShotHour 14 ngày gần nhất.
+2. InjectionCollector & MesWeb (SysSettings.cs, WorkCalendar.cs, Api.cs, SystemSettings.cs, Notify.cs, MoldShot.cs, CheckSheet.cs):
+   - Thêm 8 tùy chọn biên ở Hệ thống → Cài đặt hệ thống: sundayDayOff, sundayNightOff, holidayAutoOvertime, holidayOtMinMin (15 phút), holidayOtMinShots (20 shot), holidayOtHourMinMin (10 phút), holidaySkipNotify, holidayRecalcDays (14 ngày).
+   - Thêm danh mục workcalendar (Lịch sản xuất), chặn trùng ngày/ca (409), tự tính lại OEE ca & Shot theo giờ ngay khi thêm/sửa/xóa lịch hoặc đổi cài đặt ngày nghỉ.
+   - Bỏ qua thời gian nghỉ trong cảnh báo STOP_LONG / OFFLINE (vẫn giữ ALARM), chốt shot ca đêm MOLD_NIGHT sáng Thứ 2, CHECK_DUE / CHECK_LATE và số đỏ menu Lý do dừng.
+3. Frontend Web (Web\wwwroot\app.js):
+   - Thêm tab "Lịch sản xuất" trong trang Danh mục (chọn ngày kèm thứ, dropdown chọn cả ngày hoặc từng ca, huy hiệu Có KHSX / Nghỉ xưởng, nhập/xuất Excel hỗ trợ ngày).

@@ -496,6 +496,7 @@ namespace MesWeb
         {
             int minM, run; DtCfg(out minM, out run); DtInherit(run);
             int min = c.QInt("minMinutes") ?? minM;
+            bool onlyNoReason = c.Q("onlyNoReason", "1") == "1";
             var t = Sql.Query(DtGroupSql +
                 "SELECT TOP (3000) a.MachineId, m.Code AS Machine, a.StartTime, a.EndTime, CAST(a.StopSec / 60.0 AS decimal(9,1)) AS Minutes, " +
                 "CAST(DATEDIFF(second, a.StartTime, a.EndTime) / 60.0 AS decimal(9,1)) AS SpanMinutes, a.Events, CAST(a.ErrSec / 60.0 AS decimal(9,1)) AS ErrMinutes, " +
@@ -511,7 +512,17 @@ namespace MesWeb
                 "LEFT JOIN dbo.StopReason sg ON sg.Code = CASE WHEN a.StopSec >= 4 * 3600 AND a.ErrSec * 10 < a.StopSec THEN 'KHONGKH' WHEN x.MoldChanges > 0 THEN 'KHUON' END " +
                 "WHERE a.EndTime >= @f AND a.StopSec >= @sec AND (@only = 0 OR a.NoReason > 0) ORDER BY a.StartTime DESC",
                 "@f", DtFrom(c, DateTime.Today.AddDays(-1)), "@m", (object)c.QInt("machine"), "@run", run,
-                "@sec", Math.Max(0, min) * 60, "@only", c.Q("onlyNoReason", "1") == "1" ? 1 : 0, "@incOff", DtIncludeOffline() ? 1 : 0);
+                "@sec", Math.Max(0, min) * 60, "@only", onlyNoReason ? 1 : 0, "@incOff", DtIncludeOffline() ? 1 : 0);
+            if (onlyNoReason && SysSettings.Bool("holidaySkipNotify"))
+            {
+                double minSec = Math.Max(0, min) * 60.0;
+                for (int i = t.Rows.Count - 1; i >= 0; i--)
+                {
+                    var r = t.Rows[i];
+                    if (WorkCalendar.WorkingSeconds((DateTime)r["StartTime"], (DateTime)r["EndTime"]) < minSec)
+                        t.Rows.RemoveAt(i);
+                }
+            }
             return t;
         }
 
@@ -519,27 +530,29 @@ namespace MesWeb
         static object DowntimePending(Ctx c)
         {
             int minM, run; DtCfg(out minM, out run); DtInherit(run);
+            bool skipHol = SysSettings.Bool("holidaySkipNotify");
             var t = Sql.Query(DtGroupSql +
-                "SELECT SUM(CASE WHEN StopSec >= @sec AND NoReason > 0 THEN 1 ELSE 0 END) AS Pending, " +
-                "CAST(ISNULL(SUM(CASE WHEN StopSec >= @sec AND NoReason > 0 THEN StopSec END), 0) / 60.0 AS decimal(9,1)) AS PendingMinutes, " +
-                "SUM(CASE WHEN StopSec >= @sec THEN 1 ELSE 0 END) AS LongCount, " +
-                "CAST(ISNULL(SUM(CASE WHEN StopSec >= @sec THEN StopSec END), 0) / 60.0 AS decimal(9,1)) AS LongMinutes, " +
-                "SUM(CASE WHEN StopSec < @sec THEN 1 ELSE 0 END) AS ShortCount, " +
-                "CAST(ISNULL(SUM(CASE WHEN StopSec < @sec THEN StopSec END), 0) / 60.0 AS decimal(9,1)) AS ShortMinutes " +
-                "FROM a WHERE a.EndTime >= @f",
-                "@f", DtFrom(c, DateTime.Now.AddHours(-24)), "@m", (object)c.QInt("machine"), "@run", run, "@sec", minM * 60, "@incOff", DtIncludeOffline() ? 1 : 0);
-            var o = Json.Obj("minMinutes", minM, "runSec", run, "pending", 0, "pendingMinutes", 0m, "longCount", 0, "longMinutes", 0m, "shortCount", 0, "shortMinutes", 0m);
-            if (t.Rows.Count == 1)
+                "SELECT StartTime, EndTime, StopSec, NoReason FROM a WHERE a.EndTime >= @f",
+                "@f", DtFrom(c, DateTime.Now.AddHours(-24)), "@m", (object)c.QInt("machine"), "@run", run, "@incOff", DtIncludeOffline() ? 1 : 0);
+            int pend = 0, lng = 0, sht = 0;
+            long pendSec = 0, lngSec = 0, shtSec = 0, minSec = (long)minM * 60;
+            foreach (DataRow r in t.Rows)
             {
-                var r = t.Rows[0];
-                o["pending"] = r["Pending"] is DBNull ? 0 : Convert.ToInt32(r["Pending"]);
-                o["pendingMinutes"] = r["PendingMinutes"];
-                o["longCount"] = r["LongCount"] is DBNull ? 0 : Convert.ToInt32(r["LongCount"]);
-                o["longMinutes"] = r["LongMinutes"];
-                o["shortCount"] = r["ShortCount"] is DBNull ? 0 : Convert.ToInt32(r["ShortCount"]);
-                o["shortMinutes"] = r["ShortMinutes"];
+                long rawSec = Convert.ToInt64(r["StopSec"]);
+                long effSec = skipHol ? Math.Min(rawSec, (long)Math.Round(WorkCalendar.WorkingSeconds((DateTime)r["StartTime"], (DateTime)r["EndTime"]))) : rawSec;
+                if (skipHol && effSec <= 0) continue;
+                bool noR = Convert.ToInt32(r["NoReason"]) > 0;
+                if (effSec >= minSec)
+                {
+                    lng++; lngSec += effSec;
+                    if (noR) { pend++; pendSec += effSec; }
+                }
+                else { sht++; shtSec += effSec; }
             }
-            return o;
+            return Json.Obj("minMinutes", minM, "runSec", run,
+                            "pending", pend, "pendingMinutes", Math.Round(pendSec / 60m, 1),
+                            "longCount", lng, "longMinutes", Math.Round(lngSec / 60m, 1),
+                            "shortCount", sht, "shortMinutes", Math.Round(shtSec / 60m, 1));
         }
 
         static object DowntimeSettingsSave(Ctx c)
@@ -774,6 +787,12 @@ namespace MesWeb
                 C("Name", "text", "Tên ca", true), C("StartTime", "time", "Bắt đầu", true).H("giờ:phút, vd. 08:00"), C("EndTime", "time", "Kết thúc", true).H("giờ:phút, vd. 20:00"), C("Active", "bool", "Đang dùng") } } },
             { "shiftbreak", new Table { Name = "ShiftBreak", Title = "Giờ nghỉ", Key = "Id", Identity = true, OrderBy = "ShiftId, StartTime", Unique = new[] { "ShiftId", "StartTime" }, Cols = new[] {
                 C("ShiftId", "int", "Mã ca", true).H("số ID của ca – xem cột ID ở tab Ca", "Mã ca (ShiftId)"), C("Name", "text", "Tên"), C("StartTime", "time", "Bắt đầu", true), C("EndTime", "time", "Kết thúc", true) } } },
+            // SQL 53 (29/11/2026): lịch ngoại lệ ngày nghỉ / đi làm Chủ nhật, nghỉ Lễ
+            { "workcalendar", new Table { Name = "WorkCalendar", Title = "Lịch sản xuất", Key = "Id", Identity = true, OrderBy = "WorkDate DESC, ShiftId", Unique = new[] { "WorkDate", "ShiftId" }, Cols = new[] {
+                C("WorkDate", "date", "Ngày", true).H("dd/MM/yyyy hoặc yyyy-MM-dd, vd. 2026-12-06"),
+                C("ShiftId", "int", "Mã ca").H("để trống = cả ngày; hoặc ID ca ở tab Ca (vd. 1 = Ca ngày, 2 = Ca đêm)"),
+                C("IsWorking", "bool", "Có KHSX").H("1 = có KHSX (đi làm, vd. Chủ nhật tăng ca), 0 = nghỉ xưởng (vd. ngày Lễ)"),
+                C("Note", "text", "Ghi chú").H("vd. Tăng ca Chủ nhật / Nghỉ Lễ 30/4") } } },
             // Icon = tên icon Tabler (tabler.io/icons), chọn trong bảng icon trên web; Đang dùng bỏ tích = ẩn khỏi bảng chọn, lịch sử vẫn giữ (26/11/2026 – SQL 36)
             { "stopreason", new Table { Name = "StopReason", Title = "Lý do dừng", Key = "Code", Identity = false, OrderBy = "SortOrder, Category, Code", Unique = new[] { "Code" }, Cols = new[] {
                 C("Code", "text", "Mã", true).H("chữ / số không dấu, tối đa 10 ký tự, vd. MAYHONG"), C("Name", "text", "Tên lý do", true), C("Category", "text", "Nhóm"), C("Icon", "icon", "Icon").H("tên icon Tabler, vd. tool"),
@@ -805,6 +824,8 @@ namespace MesWeb
         static object CatalogGet(Ctx c)
         {
             var t = TableOf(c);
+            if (t.Name == "WorkCalendar" && !WorkCalendar.Installed())
+                throw new ApiException(400, "Chưa cài Database\\53_LichSanXuat_OeeChuNhat.sql.");
             var cols = t.Cols.Select(x => (object)Json.Obj("name", x.Name, "type", x.Type, "label", x.Label, "hint", x.Hint, "aliases", x.Old, "required", x.Required, "options", x.Opts)).ToList();
             string list = string.Join(", ", new[] { t.Key }.Concat(t.Cols.Where(x => x.Name != t.Key).Select(x => x.Name)));
             if (HasAudit(t))                                               // cột chỉ đọc: người thêm, ngày thêm, người sửa + lần sửa gần nhất (28/11/2026)
@@ -814,6 +835,12 @@ namespace MesWeb
                 cols.Add(Json.Obj("name", "CreatedAt", "type", "datetime", "label", "Ngày thêm", "readonly", true));
                 cols.Add(Json.Obj("name", "UpdatedBy", "type", "text", "label", "Người sửa gần nhất", "readonly", true));
                 cols.Add(Json.Obj("name", "UpdatedAt", "type", "datetime", "label", "Sửa gần nhất", "readonly", true));
+            }
+            else if (t.Name == "WorkCalendar")
+            {
+                list += ", UpdatedBy, UpdatedAt";
+                cols.Add(Json.Obj("name", "UpdatedBy", "type", "text", "label", "Người sửa", "readonly", true));
+                cols.Add(Json.Obj("name", "UpdatedAt", "type", "datetime", "label", "Cập nhật lúc", "readonly", true));
             }
             return Json.Obj("title", t.Title, "key", t.Key, "identity", t.Identity, "columns", cols, "unique", t.Unique,
                             "rows", Sql.Query("SELECT " + list + " FROM dbo." + t.Name + " ORDER BY " + t.OrderBy));
@@ -845,6 +872,13 @@ namespace MesWeb
                     case "int": return (int)double.Parse(s, CultureInfo.InvariantCulture);
                     case "num": return double.Parse(s.Replace(',', '.'), CultureInfo.InvariantCulture);
                     case "time": return TimeSpan.Parse(s, CultureInfo.InvariantCulture);
+                    case "date":
+                        DateTime dt;
+                        if (DateTime.TryParseExact(s, new[] { "yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy", "yyyy/MM/dd" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
+                            return dt.Date;
+                        if (DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
+                            return dt.Date;
+                        throw new FormatException();
                     case "select":
                         if (!col.Opts.Contains(s)) throw new FormatException();
                         return s;
@@ -1002,6 +1036,21 @@ namespace MesWeb
                             throw new ApiException(409, "Trùng với " + r[0] + " (" + Hm((TimeSpan)r[1]) + "–" + Hm((TimeSpan)r[2]) + ") của cùng ca.");
                     break;
                 }
+                case "WorkCalendar":
+                {
+                    DateTime wd = ((DateTime)g("WorkDate")).Date;
+                    if (wd.Year < 2020 || wd.Year > 2100) throw new ApiException(400, "Ngày phải trong khoảng 2020 – 2100.");
+                    object so = g("ShiftId");
+                    int? sid = so == null ? (int?)null : Convert.ToInt32(so);
+                    if (sid.HasValue && Sql.Scalar("SELECT 1 FROM dbo.Shift WHERE ShiftId = @s", "@s", sid.Value) == null)
+                        throw new ApiException(400, "Không có ca với mã " + sid.Value + " (xem cột ID ở tab Ca, hoặc để trống = cả ngày).");
+                    object dup = Sql.Scalar(
+                        "SELECT TOP (1) Id FROM dbo.WorkCalendar WHERE WorkDate = @d AND ((@s IS NULL AND ShiftId IS NULL) OR ShiftId = @s) AND (@id IS NULL OR Id <> @id)",
+                        "@d", wd, "@s", (object)sid, "@id", (object)id);
+                    if (dup != null && !(dup is DBNull))
+                        throw new DupException("Đã có lịch cho ngày " + wd.ToString("dd/MM/yyyy") + (sid.HasValue ? " ca " + sid.Value : " (cả ngày)") + ".");
+                    break;
+                }
             }
         }
         static string Hm(TimeSpan t) { return t.Hours.ToString("00") + ":" + t.Minutes.ToString("00"); }
@@ -1095,8 +1144,9 @@ namespace MesWeb
                     try
                     {
                         bool aud = HasAudit(t);
-                        if (aud) { args.Add("@__who"); args.Add(c.Session.UserName); }
-                        Sql.Exec("INSERT dbo." + t.Name + " (" + string.Join(", ", cols.Select(x => x.Name)) + (aud ? ", CreatedBy, CreatedAt" : "") + ") VALUES (" + string.Join(", ", cols.Select(x => "@" + x.Name)) + (aud ? ", @__who, SYSDATETIME()" : "") + ")", args.ToArray());
+                        bool updOnly = !aud && t.Name == "WorkCalendar";
+                        if (aud || updOnly) { args.Add("@__who"); args.Add(c.Session.UserName); }
+                        Sql.Exec("INSERT dbo." + t.Name + " (" + string.Join(", ", cols.Select(x => x.Name)) + (aud ? ", CreatedBy, CreatedAt" : updOnly ? ", UpdatedBy, UpdatedAt" : "") + ") VALUES (" + string.Join(", ", cols.Select(x => "@" + x.Name)) + (aud || updOnly ? ", @__who, SYSDATETIME()" : "") + ")", args.ToArray());
                     }
                     catch (SqlException ex)
                     {
@@ -1110,6 +1160,12 @@ namespace MesWeb
                 catch (ApiException ex) { errors.Add(Json.Obj("line", line, "label", label, "message", ex.Message)); }
                 catch (Exception ex) { errors.Add(Json.Obj("line", line, "label", label, "message", ex.Message)); }
             }
+            if (added.Count > 0 && (t.Name == "WorkCalendar" || t.Name == "Shift" || t.Name == "ShiftBreak"))
+            {
+                WorkCalendar.Invalidate();
+                if (t.Name == "WorkCalendar")
+                    AnalysisApi.RecalcOee(DateTime.Today.AddDays(-(SysSettings.Int("holidayRecalcDays") - 1)), DateTime.Today);
+            }
             c.Audit("Nhập danh mục từ file", t.Title + ": thêm " + added.Count + ", bỏ qua trùng " + skipped.Count + ", lỗi " + errors.Count);
             return Json.Obj("added", added, "skipped", skipped, "errors", errors);
         }
@@ -1117,6 +1173,8 @@ namespace MesWeb
         static object CatalogSave(Ctx c)
         {
             var t = TableOf(c);
+            if (t.Name == "WorkCalendar" && !WorkCalendar.Installed())
+                throw new ApiException(400, "Chưa cài Database\\53_LichSanXuat_OeeChuNhat.sql.");
             object valsObj;
             var vals = c.Body.TryGetValue("values", out valsObj) ? valsObj as Dictionary<string, object> : null;
             if (vals == null) throw new ApiException(400, "Thiếu dữ liệu.");
@@ -1134,21 +1192,28 @@ namespace MesWeb
             }
             Validate(t, conv, isNew ? null : key);
             bool? oldStopPlanned = null;
+            DateTime? oldWorkDate = null;
             if (!isNew && t.Name == "StopReason")
             {
                 object op = Sql.Scalar("SELECT IsPlanned FROM dbo.StopReason WHERE Code = @k", "@k", key);
                 if (op != null && !(op is DBNull)) oldStopPlanned = Convert.ToBoolean(op);
             }
+            if (!isNew && t.Name == "WorkCalendar")
+            {
+                object ow = Sql.Scalar("SELECT WorkDate FROM dbo.WorkCalendar WHERE Id = @k", "@k", int.Parse(key));
+                if (ow is DateTime) oldWorkDate = ((DateTime)ow).Date;
+            }
             try
             {
                 bool aud = HasAudit(t);
-                if (aud) { args.Add("@__who"); args.Add(c.Session.UserName); }
+                bool updOnly = !aud && t.Name == "WorkCalendar";
+                if (aud || updOnly) { args.Add("@__who"); args.Add(c.Session.UserName); }
                 if (isNew)
-                    Sql.Exec("INSERT dbo." + t.Name + " (" + string.Join(", ", cols.Select(x => x.Name)) + (aud ? ", CreatedBy, CreatedAt" : "") + ") VALUES (" + string.Join(", ", cols.Select(x => "@" + x.Name)) + (aud ? ", @__who, SYSDATETIME()" : "") + ")", args.ToArray());
+                    Sql.Exec("INSERT dbo." + t.Name + " (" + string.Join(", ", cols.Select(x => x.Name)) + (aud ? ", CreatedBy, CreatedAt" : updOnly ? ", UpdatedBy, UpdatedAt" : "") + ") VALUES (" + string.Join(", ", cols.Select(x => "@" + x.Name)) + (aud || updOnly ? ", @__who, SYSDATETIME()" : "") + ")", args.ToArray());
                 else
                 {
                     args.Add("@__key"); args.Add(t.Identity ? (object)int.Parse(key) : key);
-                    int n = Sql.Exec("UPDATE dbo." + t.Name + " SET " + string.Join(", ", cols.Select(x => x.Name + " = @" + x.Name)) + (aud ? ", UpdatedBy = @__who, UpdatedAt = SYSDATETIME()" : "") + " WHERE " + t.Key + " = @__key", args.ToArray());
+                    int n = Sql.Exec("UPDATE dbo." + t.Name + " SET " + string.Join(", ", cols.Select(x => x.Name + " = @" + x.Name)) + (aud || updOnly ? ", UpdatedBy = @__who, UpdatedAt = SYSDATETIME()" : "") + " WHERE " + t.Key + " = @__key", args.ToArray());
                     if (n == 0) throw new ApiException(404, "Không tìm thấy dòng cần sửa.");
                 }
             }
@@ -1170,6 +1235,15 @@ namespace MesWeb
                 if (sp.Rows.Count == 1 && sp.Rows[0]["MinStart"] is DateTime)
                     AnalysisApi.RecalcOee(((DateTime)sp.Rows[0]["MinStart"]).AddDays(-1), sp.Rows[0]["MaxEnd"] is DateTime ? (DateTime)sp.Rows[0]["MaxEnd"] : DateTime.Now);
             }
+            if (t.Name == "Shift" || t.Name == "ShiftBreak") WorkCalendar.Invalidate();
+            if (t.Name == "WorkCalendar")
+            {
+                WorkCalendar.Invalidate();
+                DateTime nd = ((DateTime)conv["WorkDate"]).Date;
+                DateTime f = oldWorkDate.HasValue && oldWorkDate.Value < nd ? oldWorkDate.Value : nd;
+                DateTime e = oldWorkDate.HasValue && oldWorkDate.Value > nd ? oldWorkDate.Value : nd;
+                if (f <= DateTime.Today) AnalysisApi.RecalcOee(f.AddDays(-1), e.AddDays(1));
+            }
             object label; vals.TryGetValue(t.Cols[0].Name, out label);
             c.Audit("Sửa danh mục", t.Title + (isNew ? " + " : " ~ ") + Convert.ToString(label));
             return null;
@@ -1179,6 +1253,12 @@ namespace MesWeb
         {
             var t = TableOf(c);
             string key = c.Route["key"];
+            DateTime? delWorkDate = null;
+            if (t.Name == "WorkCalendar")
+            {
+                object ow = Sql.Scalar("SELECT WorkDate FROM dbo.WorkCalendar WHERE Id = @k", "@k", int.Parse(key));
+                if (ow is DateTime) delWorkDate = ((DateTime)ow).Date;
+            }
             try
             {
                 int n = Sql.Exec("DELETE FROM dbo." + t.Name + " WHERE " + t.Key + " = @k", "@k", t.Identity ? (object)int.Parse(key) : key);
@@ -1189,6 +1269,13 @@ namespace MesWeb
                 string f = Friendly(ex);
                 if (f != null) throw new ApiException(409, f + (t.Name == "Machine" ? " Muốn ngừng một máy, hãy bỏ dấu 'Bật thu thập'." : ""));
                 throw;
+            }
+            if (t.Name == "Shift" || t.Name == "ShiftBreak") WorkCalendar.Invalidate();
+            if (t.Name == "WorkCalendar")
+            {
+                WorkCalendar.Invalidate();
+                if (delWorkDate.HasValue && delWorkDate.Value <= DateTime.Today)
+                    AnalysisApi.RecalcOee(delWorkDate.Value.AddDays(-1), delWorkDate.Value.AddDays(1));
             }
             c.Audit("Sửa danh mục", t.Title + " − " + key);
             return null;

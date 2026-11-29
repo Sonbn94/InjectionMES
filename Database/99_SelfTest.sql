@@ -15,8 +15,10 @@ SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 
 DECLARE @d date = DATEADD(day, -1, CAST(SYSDATETIME() AS date));
+IF DATEDIFF(day, '19000107', @d) % 7 = 0 SET @d = DATEADD(day, -1, @d);   -- chọn ngày thường (tránh Chủ nhật mặc định nghỉ)
 DECLARE @d0 datetime2(0) = CAST(@d AS datetime2(0));
 DECLARE @machine int, @mold int, @shift int, @fail int = 0;
+IF OBJECT_ID(N'dbo.WorkCalendar') IS NOT NULL EXEC sp_executesql N'DELETE FROM dbo.WorkCalendar WHERE WorkDate = @d', N'@d date', @d = @d;
 
 UPDATE dbo.Shift SET Active = 0;                                   -- tạm tắt các ca thật (sẽ được hoàn lại)
 INSERT dbo.Shift (Name, StartTime, EndTime) VALUES (N'__TEST__', '08:00', '16:00');
@@ -123,6 +125,108 @@ BEGIN
     PRINT N'Ngắt tự nối bán tự động (>=120s tích lũy) – dòng cuối ReasonCode=' + ISNULL(@m4Final, 'NULL') + N' (NULL)';
     IF @inhCnt <> 4 OR @dupTag > 0 OR ISNULL(@p3, -1) <> 0 OR ISNULL(@ps3, -1) <> 25200 OR @a3 IS NOT NULL OR @o3 IS NOT NULL OR @m4Final IS NOT NULL
     BEGIN SET @fail += 1; PRINT N'>>> SAI: tự nối >36h, KHONGKH cả ca kèm Offline hoặc ngắt tự nối bán tự động'; END
+END
+
+/* Kịch bản 5–8 (29/11/2026 – SQL 53): Lịch sản xuất & OEE ngày Chủ nhật / ngày Lễ / tăng ca lẻ */
+IF OBJECT_ID(N'dbo.WorkCalendar') IS NOT NULL
+BEGIN
+    DECLARE @sun date = DATEADD(day, -2, CAST(SYSDATETIME() AS date));
+    WHILE DATEDIFF(day, '19000107', @sun) % 7 <> 0 SET @sun = DATEADD(day, -1, @sun);   -- Chủ nhật đã kết thúc gần nhất (>= 2 ngày trước)
+    DECLARE @sat date = DATEADD(day, -1, @sun),
+            @sat0 datetime2(0) = CAST(DATEADD(day, -1, @sun) AS datetime2(0)),
+            @sun0 datetime2(0) = CAST(@sun AS datetime2(0));
+    DECLARE @shDay int, @shNight int, @mSunIdle int, @mSunSpill int, @mSunOt int;
+
+    UPDATE dbo.Shift SET Active = 0;
+    INSERT dbo.Shift (Name, StartTime, EndTime) VALUES (N'__DAY__', '08:00', '20:00');
+    SET @shDay = SCOPE_IDENTITY();
+    INSERT dbo.Shift (Name, StartTime, EndTime) VALUES (N'__NIGHT__', '20:00', '08:00');
+    SET @shNight = SCOPE_IDENTITY();
+
+    /* Đặt cài đặt biên chuẩn trong transaction (sẽ ROLLBACK): CN nghỉ cả 2 ca, tăng ca lẻ >= 15 phút & >= 20 shot */
+    IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL
+    BEGIN
+        DELETE FROM dbo.WebSetting WHERE Name = N'System';
+        INSERT dbo.WebSetting (Name, Value) VALUES (N'System', N'{"sundayDayOff":true,"sundayNightOff":true,"holidayAutoOvertime":true,"holidayOtMinMin":15,"holidayOtMinShots":20,"holidayOtHourMinMin":10}');
+    END
+
+    EXEC sp_executesql N'DELETE FROM dbo.WorkCalendar WHERE WorkDate IN (@sat, @sun)', N'@sat date, @sun date', @sat = @sat, @sun = @sun;
+
+    INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__SUN_IDLE__',  N'Máy nghỉ CN', 1);       SET @mSunIdle  = SCOPE_IDENTITY();
+    INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__SUN_SPILL__', N'Máy chạy lố CN', 1);    SET @mSunSpill = SCOPE_IDENTITY();
+    INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__SUN_OT__',    N'Máy tăng ca lẻ CN', 1); SET @mSunOt    = SCOPE_IDENTITY();
+    INSERT dbo.MoldChange (MachineId, MoldId, StartTime) VALUES
+        (@mSunIdle,  @mold, DATEADD(hour, 18, @sat0)),
+        (@mSunSpill, @mold, DATEADD(hour, 18, @sat0)),
+        (@mSunOt,    @mold, DATEADD(hour, 18, @sat0));
+
+    /* Ca đêm Thứ 7 (20:00 T7 -> 08:00 CN): @mSunIdle chạy 10h rồi dừng lúc 06:00 sáng CN và nghỉ suốt CN */
+    INSERT dbo.StatusEvent (MachineId, StartTime, Status) VALUES
+        (@mSunIdle, DATEADD(hour, 20, @sat0), 1),
+        (@mSunIdle, DATEADD(hour,  6, @sun0), 2);
+    INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec)
+    VALUES (@mSunIdle, DATEADD(hour, 22, @sat0), 1500, 1500, 22);
+
+    /* @mSunSpill: sáng CN chạy lố 5 phút (08:00->08:05, 10 shot < biên 15p/20 shot) rồi dừng cả CN */
+    INSERT dbo.StatusEvent (MachineId, StartTime, Status) VALUES
+        (@mSunSpill, DATEADD(hour, 8, @sun0), 1),
+        (@mSunSpill, DATEADD(minute, 485, @sun0), 2);
+    INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec)
+    VALUES (@mSunSpill, DATEADD(minute, 482, @sun0), 10, 10, 22);
+
+    /* @mSunOt: sáng CN tăng ca lẻ 2 giờ (08:00->10:00, 300 shot >= biên 15p/20 shot) rồi dừng */
+    INSERT dbo.StatusEvent (MachineId, StartTime, Status) VALUES
+        (@mSunOt, DATEADD(hour,  8, @sun0), 1),
+        (@mSunOt, DATEADD(hour, 10, @sun0), 2);
+    INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec)
+    VALUES (@mSunOt, DATEADD(hour, 9, @sun0), 300, 300, 22);
+
+    EXEC dbo.usp_CalcOee @FromDate = @sat, @ToDate = @sun;
+
+    DECLARE @satPlan int, @satOee decimal(6,4),
+            @sunIdlePlan int, @sunIdleOee decimal(6,4),
+            @sunSpillPlan int, @sunSpillOee decimal(6,4), @sunSpillShots int,
+            @sunOtPlan int, @sunOtOee decimal(6,4);
+
+    SELECT @satPlan = PlannedSec, @satOee = OEE FROM dbo.OeeShift WHERE MachineId = @mSunIdle AND ShiftDate = @sat AND ShiftId = @shNight;
+    SELECT @sunIdlePlan = PlannedSec, @sunIdleOee = OEE FROM dbo.OeeShift WHERE MachineId = @mSunIdle AND ShiftDate = @sun AND ShiftId = @shDay;
+    SELECT @sunSpillPlan = PlannedSec, @sunSpillOee = OEE, @sunSpillShots = Shots FROM dbo.OeeShift WHERE MachineId = @mSunSpill AND ShiftDate = @sun AND ShiftId = @shDay;
+    SELECT @sunOtPlan = PlannedSec, @sunOtOee = OEE FROM dbo.OeeShift WHERE MachineId = @mSunOt AND ShiftDate = @sun AND ShiftId = @shDay;
+
+    PRINT N'Ca đêm T7 (20h T7->08h CN): Planned=' + ISNULL(CAST(@satPlan AS varchar(20)), 'NULL') + N' (43200), OEE=' + ISNULL(CAST(@satOee AS varchar(20)), 'NULL');
+    PRINT N'CN nghỉ mặc định (@mSunIdle): Planned=' + ISNULL(CAST(@sunIdlePlan AS varchar(20)), 'NULL') + N' (0), OEE=' + ISNULL(CAST(@sunIdleOee AS varchar(20)), 'NULL') + N' (NULL)';
+    PRINT N'CN chạy lố < biên (@mSunSpill): Planned=' + ISNULL(CAST(@sunSpillPlan AS varchar(20)), 'NULL') + N' (0), OEE=' + ISNULL(CAST(@sunSpillOee AS varchar(20)), 'NULL') + N' (NULL), Shots=' + ISNULL(CAST(@sunSpillShots AS varchar(20)), 'NULL') + N' (10)';
+    PRINT N'CN tăng ca lẻ >= biên (@mSunOt): Planned=' + ISNULL(CAST(@sunOtPlan AS varchar(20)), 'NULL') + N' (43200), OEE=' + ISNULL(CAST(@sunOtOee AS varchar(20)), 'NULL');
+
+    IF ISNULL(@satPlan, -1) <> 43200 OR @satOee IS NULL OR @satOee <= 0
+       OR ISNULL(@sunIdlePlan, -1) <> 0 OR @sunIdleOee IS NOT NULL
+       OR ISNULL(@sunSpillPlan, -1) <> 0 OR @sunSpillOee IS NOT NULL OR ISNULL(@sunSpillShots, -1) <> 10
+       OR ISNULL(@sunOtPlan, -1) <> 43200 OR @sunOtOee IS NULL OR @sunOtOee <= 0
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: logic OEE Chủ nhật mặc định / chạy lố / tăng ca lẻ'; END
+
+    /* Kịch bản 7: Khai báo WorkCalendar Chủ nhật có KHSX riêng Ca ngày (@shDay), Ca đêm vẫn nghỉ */
+    EXEC sp_executesql N'INSERT dbo.WorkCalendar (WorkDate, ShiftId, IsWorking, Note) VALUES (@sun, @sh, 1, N''Tăng ca Ca ngày CN'')',
+        N'@sun date, @sh int', @sun = @sun, @sh = @shDay;
+    EXEC dbo.usp_CalcOee @FromDate = @sun, @ToDate = @sun;
+
+    DECLARE @sunWorkDayPlan int, @sunWorkDayOee decimal(6,4), @sunOffNightPlan int, @sunOffNightOee decimal(6,4);
+    SELECT @sunWorkDayPlan = PlannedSec, @sunWorkDayOee = OEE FROM dbo.OeeShift WHERE MachineId = @mSunIdle AND ShiftDate = @sun AND ShiftId = @shDay;
+    SELECT @sunOffNightPlan = PlannedSec, @sunOffNightOee = OEE FROM dbo.OeeShift WHERE MachineId = @mSunIdle AND ShiftDate = @sun AND ShiftId = @shNight;
+    PRINT N'CN có KHSX Ca ngày (WorkCalendar): Ca ngày Planned=' + ISNULL(CAST(@sunWorkDayPlan AS varchar(20)), 'NULL') + N' (43200), OEE=' + ISNULL(CAST(@sunWorkDayOee AS varchar(20)), 'NULL') + N' (0) | Ca đêm Planned=' + ISNULL(CAST(@sunOffNightPlan AS varchar(20)), 'NULL') + N' (0)';
+    IF ISNULL(@sunWorkDayPlan, -1) <> 43200 OR ISNULL(@sunWorkDayOee, -1) <> 0 OR ISNULL(@sunOffNightPlan, -1) <> 0 OR @sunOffNightOee IS NOT NULL
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: WorkCalendar Chủ nhật đi làm riêng Ca ngày'; END
+
+    /* Kịch bản 8: Ngày thường (Thứ 7) khai báo nghỉ Lễ cả ngày (ShiftId NULL, IsWorking = 0) */
+    EXEC sp_executesql N'INSERT dbo.WorkCalendar (WorkDate, ShiftId, IsWorking, Note) VALUES (@sat, NULL, 0, N''Nghỉ Lễ'')',
+        N'@sat date', @sat = @sat;
+    /* Đặt máy @mSunSpill đứng im Ca đêm T7 để kiểm chứng nghỉ Lễ */
+    INSERT dbo.StatusEvent (MachineId, StartTime, Status) VALUES (@mSunSpill, DATEADD(hour, 19, @sat0), 2);
+    EXEC dbo.usp_CalcOee @FromDate = @sat, @ToDate = @sat;
+    DECLARE @holPlan int, @holOee decimal(6,4);
+    SELECT @holPlan = PlannedSec, @holOee = OEE FROM dbo.OeeShift WHERE MachineId = @mSunSpill AND ShiftDate = @sat AND ShiftId = @shNight;
+    PRINT N'Ngày thường nghỉ Lễ (WorkCalendar IsWorking=0): Planned=' + ISNULL(CAST(@holPlan AS varchar(20)), 'NULL') + N' (0), OEE=' + ISNULL(CAST(@holOee AS varchar(20)), 'NULL') + N' (NULL)';
+    IF ISNULL(@holPlan, -1) <> 0 OR @holOee IS NOT NULL
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: WorkCalendar ngày thường nghỉ Lễ'; END
 END
 
 /* View khoảng trạng thái: lần Chạy phải kết thúc đúng lúc bắt đầu Dừng */
