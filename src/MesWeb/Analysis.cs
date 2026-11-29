@@ -179,11 +179,21 @@ namespace MesWeb
         /// <summary>Tính lại OEE các ngày ca bị ảnh hưởng (Collector chỉ tự tính hôm qua + hôm nay) – lỗi nhập / xóa, lý do dừng gán cho ca cũ. Lỗi thì chỉ ghi nhật ký.</summary>
         internal static void RecalcOee(DateTime from, DateTime to)
         {
-            if (to.Date >= DateTime.Today.AddDays(-1) && from.Date >= DateTime.Today.AddDays(-1)) return;   // Collector tự tính trong 5 phút
+            from = from.Date; to = to.Date; if (to > DateTime.Today) to = DateTime.Today;
             if (from < DateTime.Today.AddDays(-93)) from = DateTime.Today.AddDays(-93);
             if (to < from) return;
             try { Sql.Exec("EXEC dbo.usp_CalcOee @FromDate = @f, @ToDate = @t", "@f", from.Date, "@t", to.Date); }
             catch (Exception ex) { Program.Log("Tính lại OEE " + from.ToString("dd/MM") + "–" + to.ToString("dd/MM") + " lỗi: " + ex.Message); }
+            try
+            {
+                if (ShotHourApi.Installed())
+                {
+                    DateTime minH = DateTime.Today.AddDays(-60), hf = from < minH ? minH : from, ht = to.AddDays(2), maxH = DateTime.Now.AddHours(1);
+                    if (ht > maxH) ht = maxH;
+                    if (ht > hf) Sql.Exec("EXEC dbo.usp_CalcShotHour @From = @f, @To = @t", "@f", hf, "@t", ht);
+                }
+            }
+            catch (Exception ex) { Program.Log("Tính lại ShotHour " + from.ToString("dd/MM") + "–" + to.ToString("dd/MM") + " lỗi: " + ex.Message); }
         }
         /// <summary>Khuôn lắp trên máy trong ca: lúc kết thúc ca (hoặc bây giờ nếu ca chưa hết).</summary>
         static int? MountedMold(int machine, int shift, DateTime date)
@@ -284,7 +294,7 @@ namespace MesWeb
                 "SELECT z.Code, z.Reason, z.Planned, m.Code AS Machine, COUNT(*) AS Stops, CAST(SUM(z.StopSec) / 60.0 AS decimal(12,1)) AS Minutes, " +
                 "CAST(SUM(z.ErrSec) / 60.0 AS decimal(12,1)) AS ErrMinutes FROM z JOIN dbo.Machine m ON m.MachineId = z.MachineId " +
                 "GROUP BY z.Code, z.Reason, z.Planned, m.Code ORDER BY Minutes DESC",
-                "@f", from, "@t", to.AddDays(1), "@m", (object)c.QInt("machine"), "@run", run, "@sec", minM * 60, "@min", minM);
+                "@f", from, "@t", to.AddDays(1), "@m", (object)c.QInt("machine"), "@run", run, "@sec", minM * 60, "@min", minM, "@incOff", Api.DtIncludeOffline() ? 1 : 0);
             return Json.Obj("from", from.ToString("yyyy-MM-dd"), "to", to.ToString("yyyy-MM-dd"), "minMinutes", minM, "rows", t);
         }
 

@@ -59,6 +59,72 @@ IF ISNULL(@plan, -1) <> 25200 OR ISNULL(@brk, -1) <> 3600 OR ISNULL(@run, -1) <>
    OR ABS(ISNULL(@Q, 0) - 0.9800) > 0.0006 OR ABS(ISNULL(@O, 0) - 0.7700) > 0.0011
 BEGIN SET @fail += 1; PRINT N'>>> SAI: tính OEE'; END
 
+/* Kịch bản 2–4 (29/11/2026): dừng KHONGKH vắt qua giờ nghỉ, KHONGKH cả ca kèm Offline, tự nối > 36 giờ */
+IF NOT EXISTS (SELECT 1 FROM dbo.StopReason WHERE Code = 'KHONGKH')
+    INSERT dbo.StopReason (Code, Name, Category, IsPlanned) VALUES ('KHONGKH', N'Không có kế hoạch sản xuất', N'Kế hoạch', 1);
+ELSE
+    UPDATE dbo.StopReason SET IsPlanned = 1 WHERE Code = 'KHONGKH';
+
+DECLARE @m2 int, @m3 int, @m4 int;
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__TEST2__', N'Máy thử KHONGKH 1 phần', 1);
+SET @m2 = SCOPE_IDENTITY();
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__TEST3__', N'Máy thử KHONGKH cả ca', 1);
+SET @m3 = SCOPE_IDENTITY();
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__TEST4__', N'Máy thử ngắt tự nối bán tự động', 1);
+SET @m4 = SCOPE_IDENTITY();
+INSERT dbo.MoldChange (MachineId, MoldId, StartTime) VALUES (@m2, @mold, DATEADD(hour, 7, @d0));
+
+/* @m2: chạy 08:00–10:30 (2,5h = 9000s), hỏng 10:30–11:00 (0,5h = 1800s), KHONGKH 11:00–16:00 (5h vắt qua nghỉ 12:00–13:00)
+   Đúng: BreakSec=3600, PlannedStopSec=14400 (4h ngoài giờ nghỉ), PlannedSec=10800 (3h), A=9000/10800=0.8333 */
+INSERT dbo.StatusEvent (MachineId, StartTime, Status, ReasonCode) VALUES
+    (@m2, DATEADD(hour, 8, @d0), 1, NULL),
+    (@m2, DATEADD(minute, 630, @d0), 3, NULL),
+    (@m2, DATEADD(hour, 11, @d0), 2, 'KHONGKH');
+
+/* @m3: dừng KHONGKH từ 4 ngày trước (> 36h), sang Offline (NULL) 2 ngày trước, sang Idle (NULL) lúc 07:00, sang Offline (NULL) lúc 10:00
+   Đúng: usp_InheritStopReason tự nối KHONGKH cho cả Offline/Idle mà không lặp "(tự nối)", cả ca PlannedSec=0, A=NULL, OEE=NULL */
+INSERT dbo.StatusEvent (MachineId, StartTime, Status, ReasonCode, Note, UpdatedBy) VALUES
+    (@m3, DATEADD(day, -4, @d0), 2, 'KHONGKH', N'Hết đơn', N'admin'),
+    (@m3, DATEADD(day, -2, @d0), 0, NULL, NULL, NULL),
+    (@m3, DATEADD(hour, 7, @d0), 2, NULL, NULL, NULL),
+    (@m3, DATEADD(hour, 10, @d0), 0, NULL, NULL, NULL);
+
+/* @m4: KHONGKH rồi chạy bán tự động 3 đoạn x 50s (=150s >= 120s, mỗi đoạn < 120s) xen dừng ngắn, rồi dừng tiếp lúc 09:00
+   Đúng: sự kiện dừng lúc 09:00 KHÔNG bị tự nối KHONGKH vì tổng thời gian chạy tích lũy đã >= 120s */
+INSERT dbo.StatusEvent (MachineId, StartTime, Status, ReasonCode, UpdatedBy) VALUES
+    (@m4, DATEADD(hour, 7, @d0), 2, 'KHONGKH', N'admin'),
+    (@m4, DATEADD(second, 28800, @d0), 1, NULL, NULL),
+    (@m4, DATEADD(second, 28850, @d0), 2, NULL, NULL),
+    (@m4, DATEADD(second, 28860, @d0), 1, NULL, NULL),
+    (@m4, DATEADD(second, 28910, @d0), 2, NULL, NULL),
+    (@m4, DATEADD(second, 28920, @d0), 1, NULL, NULL),
+    (@m4, DATEADD(second, 28970, @d0), 2, NULL, NULL);
+
+IF OBJECT_ID(N'dbo.usp_InheritStopReason', N'P') IS NOT NULL
+    EXEC dbo.usp_InheritStopReason @RunSec = 120, @IncludeOffline = 1, @MaxSpanDays = 30;
+EXEC dbo.usp_CalcOee @FromDate = @d, @ToDate = @d;
+
+DECLARE @p2 int, @ps2 int, @a2 decimal(6,4), @p3 int, @ps3 int, @a3 decimal(6,4), @o3 decimal(6,4);
+SELECT @p2 = PlannedSec, @ps2 = PlannedStopSec, @a2 = Availability
+FROM dbo.OeeShift WHERE MachineId = @m2 AND ShiftDate = @d AND ShiftId = @shift;
+SELECT @p3 = PlannedSec, @ps3 = PlannedStopSec, @a3 = Availability, @o3 = OEE
+FROM dbo.OeeShift WHERE MachineId = @m3 AND ShiftDate = @d AND ShiftId = @shift;
+
+PRINT N'KHONGKH vắt qua nghỉ – PlannedStop=' + ISNULL(CAST(@ps2 AS varchar(20)), 'NULL') + N' (14400), Planned=' + ISNULL(CAST(@p2 AS varchar(20)), 'NULL') + N' (10800), A=' + ISNULL(CAST(@a2 AS varchar(20)), 'NULL') + N' (0.8333)';
+IF ISNULL(@ps2, -1) <> 14400 OR ISNULL(@p2, -1) <> 10800 OR ABS(ISNULL(@a2, 0) - 0.8333) > 0.0006
+BEGIN SET @fail += 1; PRINT N'>>> SAI: trừ kép giờ nghỉ khi dừng KHONGKH'; END
+
+IF OBJECT_ID(N'dbo.usp_InheritStopReason', N'P') IS NOT NULL
+BEGIN
+    DECLARE @inhCnt int = (SELECT COUNT(*) FROM dbo.StatusEvent WHERE MachineId = @m3 AND ReasonCode = 'KHONGKH');
+    DECLARE @dupTag int = (SELECT COUNT(*) FROM dbo.StatusEvent WHERE MachineId = @m3 AND UpdatedBy LIKE N'%(tự nối)%(tự nối)%');
+    DECLARE @m4Final varchar(10) = (SELECT TOP (1) ReasonCode FROM dbo.StatusEvent WHERE MachineId = @m4 ORDER BY StartTime DESC, Id DESC);
+    PRINT N'Tự nối >36h + Offline – số dòng KHONGKH=' + CAST(@inhCnt AS varchar(10)) + N' (4), Planned=' + ISNULL(CAST(@p3 AS varchar(20)), 'NULL') + N' (0), OEE=' + ISNULL(CAST(@o3 AS varchar(20)), 'NULL') + N' (NULL)';
+    PRINT N'Ngắt tự nối bán tự động (>=120s tích lũy) – dòng cuối ReasonCode=' + ISNULL(@m4Final, 'NULL') + N' (NULL)';
+    IF @inhCnt <> 4 OR @dupTag > 0 OR ISNULL(@p3, -1) <> 0 OR ISNULL(@ps3, -1) <> 25200 OR @a3 IS NOT NULL OR @o3 IS NOT NULL OR @m4Final IS NOT NULL
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: tự nối >36h, KHONGKH cả ca kèm Offline hoặc ngắt tự nối bán tự động'; END
+END
+
 /* View khoảng trạng thái: lần Chạy phải kết thúc đúng lúc bắt đầu Dừng */
 IF NOT EXISTS (SELECT 1 FROM dbo.vw_StatusInterval
                WHERE MachineId = @machine AND Status = 1 AND EndTime = DATEADD(hour, 14, @d0))

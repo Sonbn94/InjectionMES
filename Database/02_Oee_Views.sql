@@ -25,6 +25,11 @@ BEGIN
     IF @FromDate IS NULL SET @FromDate = DATEADD(day, -1, @ToDate);
     DECLARE @t0 time(0) = '00:00:00';
 
+    /* Tự nối lý do cho các lần dừng gần đây trước khi tính OEE (kể cả ca đêm không ai mở web) */
+    IF OBJECT_ID(N'dbo.usp_InheritStopReason', N'P') IS NOT NULL
+       AND @ToDate >= DATEADD(day, -2, CAST(@now AS date))
+        EXEC dbo.usp_InheritStopReason;
+
     /* 1. Khung thời gian từng ca */
     IF OBJECT_ID('tempdb..#win') IS NOT NULL DROP TABLE #win;
     WITH d AS (
@@ -44,28 +49,30 @@ BEGIN
     OPTION (MAXRECURSION 1000);
 
     DELETE FROM #win WHERE ShiftStart >= @now;          -- ca chưa bắt đầu
+    IF NOT EXISTS (SELECT 1 FROM #win) RETURN;
 
-    /* Giờ nghỉ: nghỉ có giờ < giờ vào ca thì thuộc ngày hôm sau (ca đêm) */
+    /* Giờ nghỉ đã cắt vào [ShiftStart, EffEnd) từng ca – tránh trừ kép với dừng có kế hoạch */
+    IF OBJECT_ID('tempdb..#brk') IS NOT NULL DROP TABLE #brk;
+    SELECT w.ShiftId, w.ShiftDate,
+           CASE WHEN x.BStart > w.ShiftStart THEN x.BStart ELSE w.ShiftStart END AS BStart,
+           CASE WHEN x.BEnd   < w.EffEnd     THEN x.BEnd   ELSE w.EffEnd     END AS BEnd
+    INTO #brk
+    FROM #win w
+    JOIN dbo.Shift s ON s.ShiftId = w.ShiftId
+    JOIN dbo.ShiftBreak sb ON sb.ShiftId = w.ShiftId
+    CROSS APPLY (SELECT CASE WHEN sb.StartTime < s.StartTime THEN DATEADD(day, 1, w.ShiftDate) ELSE w.ShiftDate END AS BDate) bd
+    CROSS APPLY (SELECT DATEADD(second, DATEDIFF(second, @t0, sb.StartTime), CAST(bd.BDate AS datetime2(0))) AS BStart,
+                        DATEADD(second, DATEDIFF(second, @t0, sb.EndTime),
+                                CAST(CASE WHEN sb.EndTime <= sb.StartTime THEN DATEADD(day, 1, bd.BDate) ELSE bd.BDate END AS datetime2(0))) AS BEnd) x
+    WHERE x.BEnd > w.ShiftStart AND x.BStart < w.EffEnd;
+
     UPDATE w SET BreakSec = ISNULL(b.Sec, 0)
     FROM #win w
     OUTER APPLY (
-        SELECT SUM(ov.Sec) AS Sec
-        FROM dbo.ShiftBreak sb
-        JOIN dbo.Shift s ON s.ShiftId = sb.ShiftId
-        CROSS APPLY (SELECT CASE WHEN sb.StartTime < s.StartTime THEN DATEADD(day, 1, w.ShiftDate) ELSE w.ShiftDate END AS BDate) bd
-        CROSS APPLY (SELECT DATEADD(second, DATEDIFF(second, @t0, sb.StartTime), CAST(bd.BDate AS datetime2(0))) AS BStart,
-                            DATEADD(second, DATEDIFF(second, @t0, sb.EndTime),
-                                    CAST(CASE WHEN sb.EndTime <= sb.StartTime THEN DATEADD(day, 1, bd.BDate) ELSE bd.BDate END AS datetime2(0))) AS BEnd) x
-        /* phần giao giữa giờ nghỉ và ca – tính riêng ở đây để hàm SUM không chứa cột của bảng ngoài (lỗi 8124) */
-        CROSS APPLY (SELECT CASE WHEN x.BEnd > w.ShiftStart AND x.BStart < w.EffEnd
-                                 THEN DATEDIFF(second,
-                                               CASE WHEN x.BStart > w.ShiftStart THEN x.BStart ELSE w.ShiftStart END,
-                                               CASE WHEN x.BEnd   < w.EffEnd     THEN x.BEnd   ELSE w.EffEnd     END)
-                                 ELSE 0 END AS Sec) ov
-        WHERE sb.ShiftId = w.ShiftId
+        SELECT SUM(DATEDIFF(second, b.BStart, b.BEnd)) AS Sec
+        FROM #brk b
+        WHERE b.ShiftId = w.ShiftId AND b.ShiftDate = w.ShiftDate
     ) b;
-
-    IF NOT EXISTS (SELECT 1 FROM #win) RETURN;
 
     DECLARE @minStart datetime2(0) = (SELECT MIN(ShiftStart) FROM #win),
             @maxEnd   datetime2(0) = (SELECT MAX(EffEnd) FROM #win);
@@ -84,14 +91,16 @@ BEGIN
     ) x
     WHERE x.EndTime > @minStart;
 
-    /* 3. Thời gian theo trạng thái trong từng ca */
+    /* 3. Thời gian theo trạng thái trong từng ca (PlannedStopSec chỉ tính phần ngoài giờ nghỉ #brk) */
     IF OBJECT_ID('tempdb..#tm') IS NOT NULL DROP TABLE #tm;
     SELECT m.MachineId, w.ShiftId, w.ShiftDate,
            SUM(CASE WHEN iv.Status = 1 THEN o.Sec ELSE 0 END) AS RunSec,
            SUM(CASE WHEN iv.Status = 2 THEN o.Sec ELSE 0 END) AS IdleSec,
            SUM(CASE WHEN iv.Status = 3 THEN o.Sec ELSE 0 END) AS AlarmSec,
            SUM(CASE WHEN iv.Status = 0 THEN o.Sec ELSE 0 END) AS OfflineSec,
-           SUM(CASE WHEN iv.Status <> 1 AND r.IsPlanned = 1 THEN o.Sec ELSE 0 END) AS PlannedStopSec
+           SUM(CASE WHEN iv.Status <> 1 AND r.IsPlanned = 1
+                    THEN CASE WHEN o.Sec > bo.Sec THEN o.Sec - bo.Sec ELSE 0 END
+                    ELSE 0 END) AS PlannedStopSec
     INTO #tm
     FROM #win w
     CROSS JOIN dbo.Machine m
@@ -100,9 +109,20 @@ BEGIN
     CROSS APPLY (SELECT CASE WHEN iv.MachineId IS NULL THEN 0 ELSE
                      DATEDIFF(second,
                               CASE WHEN iv.StartTime > w.ShiftStart THEN iv.StartTime ELSE w.ShiftStart END,
-                              CASE WHEN iv.EndTime   < w.EffEnd     THEN iv.EndTime   ELSE w.EffEnd     END) END AS Sec) o
+                              CASE WHEN iv.EndTime   < w.EffEnd     THEN iv.EndTime   ELSE w.EffEnd     END) END AS Sec,
+                     CASE WHEN iv.StartTime > w.ShiftStart THEN iv.StartTime ELSE w.ShiftStart END AS S0,
+                     CASE WHEN iv.EndTime   < w.EffEnd     THEN iv.EndTime   ELSE w.EffEnd     END AS S1) o
+    OUTER APPLY (SELECT ISNULL(SUM(ov.Sec), 0) AS Sec
+                 FROM #brk b
+                 CROSS APPLY (SELECT DATEDIFF(second,
+                                     CASE WHEN b.BStart > o.S0 THEN b.BStart ELSE o.S0 END,
+                                     CASE WHEN b.BEnd   < o.S1 THEN b.BEnd   ELSE o.S1 END) AS Sec) ov
+                 WHERE iv.MachineId IS NOT NULL AND iv.Status <> 1 AND r.IsPlanned = 1
+                   AND b.ShiftId = w.ShiftId AND b.ShiftDate = w.ShiftDate
+                   AND b.BEnd > o.S0 AND b.BStart < o.S1) bo
     WHERE m.Enabled = 1
-    GROUP BY m.MachineId, w.ShiftId, w.ShiftDate;
+    GROUP BY m.MachineId, w.ShiftId, w.ShiftDate
+    HAVING COUNT(iv.MachineId) > 0;
 
     /* 4. Shot, sản phẩm, thời gian chuẩn (khuôn theo lần thay khuôn gần nhất trước shot) */
     IF OBJECT_ID('tempdb..#sh') IS NOT NULL DROP TABLE #sh;
@@ -251,7 +271,7 @@ SELECT i.MachineId, i.MachineCode, i.StartTime, i.EndTime,
        i.Status, i.StatusName,
        ISNULL(i.ReasonName, N'Chưa nhập lý do') AS ReasonName, i.IsPlanned, i.AlarmText
 FROM dbo.vw_StatusInterval i
-WHERE i.Status IN (2, 3);
+WHERE i.Status IN (2, 3) OR (i.Status = 0 AND i.ReasonCode IS NOT NULL);
 GO
 PRINT N'02_Oee_Views: xong';
 GO

@@ -16,9 +16,12 @@ namespace MesWeb
             w.Map("GET", "/api/shothour", Role.Viewer, List);
         }
 
-        static bool Installed()
+        static bool? _inst;
+        internal static bool Installed()
         {
-            try { return Sql.Scalar("SELECT OBJECT_ID(N'dbo.vw_ShotHour')") is int; } catch { return false; }
+            if (_inst == true) return true;
+            try { _inst = Sql.Scalar("SELECT OBJECT_ID(N'dbo.vw_ShotHour')") is int; } catch { _inst = false; }
+            return _inst == true;
         }
 
         /// <summary>

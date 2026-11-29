@@ -150,7 +150,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT CAST(100.0 * SUM(RunSec) / NULLIF(SUM(PlannedSec), 0)\n     * ISNULL(SUM(StdRunSec) / NULLIF(SUM(CASE WHEN StdRunSec IS NOT NULL THEN RunSec END), 0), 1)\n     * ISNULL(1.0 * (SUM(TotalParts) - SUM(RejectParts)) / NULLIF(SUM(TotalParts), 0), 1) AS decimal(5,1)) AS [OEE %]\nFROM dbo.OeeShift o\nWHERE o.ShiftStart = (SELECT MAX(ShiftStart) FROM dbo.OeeShift WHERE ShiftStart <= SYSDATETIME())"
+          "rawSql": "WITH s AS (\n  SELECT SUM(CAST(RunSec AS float)) AS R, SUM(CAST(PlannedSec AS float)) AS Pl,\n         SUM(StdRunSec) AS SR, SUM(CASE WHEN StdRunSec IS NOT NULL THEN CAST(RunSec AS float) END) AS RP,\n         SUM(CAST(TotalParts AS float)) AS Pt, SUM(CAST(RejectParts AS float)) AS Rj\n  FROM dbo.OeeShift o\n  WHERE o.ShiftStart = (SELECT MAX(ShiftStart) FROM dbo.OeeShift WHERE ShiftStart <= SYSDATETIME())\n), k AS (\n  SELECT CASE WHEN Pl > 0 THEN CASE WHEN R / Pl > 1 THEN 1.0 ELSE R / Pl END END AS A,\n         CASE WHEN RP > 0 THEN CASE WHEN SR / RP > 1 THEN 1.0 ELSE SR / RP END END AS P,\n         CASE WHEN Pt > 0 THEN CASE WHEN Rj >= Pt THEN 0.0 ELSE (Pt - Rj) / Pt END END AS Q,\n         R, Pl FROM s\n)\nSELECT CAST(CASE WHEN Pl IS NULL OR Pl <= 0 THEN NULL WHEN R <= 0 THEN 0.0 ELSE 100.0 * A * ISNULL(P, 1.0) * ISNULL(Q, 1.0) END AS decimal(5,1)) AS [OEE %]\nFROM k"
         }
       ],
       "fieldConfig": {

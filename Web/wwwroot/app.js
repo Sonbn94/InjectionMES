@@ -1106,12 +1106,20 @@ function pageOverview(page) {
     drawZoneBar();
     var rows = rowsData.filter(function (r) { return zone === 'ALL' || zoneOf(r) === zone; });
     {
-      var cnt = [0, 0, 0, 0], shots = 0, oeeSum = 0, oeeN = 0;
+      var cnt = [0, 0, 0, 0], shots = 0, oeeSum = 0, oeeN = 0, hasW = false, sumPl = 0, sumRun = 0, sumStd = 0, sumRunStd = 0, sumParts = 0, sumRej = 0;
       clear(tiles);
       rows.forEach(function (r) {
         var st = r.Status || 0, S = STATUS[st] || STATUS[0];
         cnt[st]++; shots += r.ShiftShots || 0;
         if (r.OEE !== null && r.OEE !== undefined) { oeeSum += r.OEE; oeeN++; }
+        if (r.PlannedSec !== undefined) {
+          hasW = true;
+          sumPl += r.PlannedSec || 0;
+          sumRun += r.RunSec || 0;
+          if (r.StdRunSec !== null && r.StdRunSec !== undefined) { sumStd += r.StdRunSec; sumRunStd += r.RunSec || 0; }
+          sumParts += r.ShiftParts || 0;
+          sumRej += r.RejectParts || 0;
+        }
         var noteText = st === 3 ? r.AlarmText : st === 0 ? r.LastError : r.ProductName;
         tiles.appendChild(h('div', { class: 'tile', 'data-mid': r.MachineId, title: 'Bấm để mở Hoạt động máy ' + r.MachineCode + ' (thay khuôn, shot khuôn, lý do dừng…)',
           onclick: function () { location.hash = '#machine?id=' + r.MachineId; } }, [
@@ -1131,7 +1139,15 @@ function pageOverview(page) {
       clear(summary);
       summary.appendChild(sbox('Đang chạy', cnt[1], 'var(--run)')); summary.appendChild(sbox('Dừng', cnt[2], 'var(--idle)'));
       summary.appendChild(sbox('Lỗi', cnt[3], 'var(--alarm)')); summary.appendChild(sbox('Mất kết nối', cnt[0], 'var(--off)'));
-      summary.appendChild(sbox('OEE ca hiện tại', oeeN ? num(oeeSum / oeeN * 100, 1) + '%' : '–', 'var(--accent)'));
+      var oeeAll = null;
+      if (hasW) {
+        if (sumPl > 0) {
+          var wA = Math.min(1, sumRun / sumPl), wP = sumRunStd > 0 ? Math.min(1, sumStd / sumRunStd) : 1;
+          var wQ = sumParts > 0 ? Math.min(1, (sumParts - Math.min(sumRej, sumParts)) / sumParts) : 1;
+          oeeAll = sumRun === 0 ? 0 : wA * wP * wQ;
+        }
+      } else if (oeeN) oeeAll = oeeSum / oeeN;
+      summary.appendChild(sbox('OEE ca hiện tại', oeeAll !== null ? num(oeeAll * 100, 1) + '%' : '–', 'var(--accent)'));
       summary.appendChild(sbox('Shot ca hiện tại', num(shots), '#374151'));
       csTileFlags(tiles, fetchExtras);                              // cờ trên thẻ máy: vẽ ngay từ bộ nhớ đệm, rồi cập nhật (không nhấp nháy mỗi 10 giây)
       drawExtras();
@@ -2166,6 +2182,7 @@ function pageOee(page) {
   var hrs = function (v) { return num(v / 3600, 2); };
   var cols = [{ key: 'ShiftDate', label: 'Ngày', fmt: fmtD }, { key: 'ShiftName', label: 'Ca' }, { key: 'MachineCode', label: 'Máy' }, { key: 'Shots', label: 'Shot', num: true },
     { key: 'TotalParts', label: 'Sản phẩm', num: true }, { key: 'RejectParts', label: 'Lỗi', num: true }, { key: 'PlannedSec', label: 'Kế hoạch (h)', num: true, fmt: hrs, csv: hrs },
+    { key: 'PlannedStopSec', label: 'Dừng có KH (h)', num: true, fmt: hrs, csv: hrs },
     { key: 'RunSec', label: 'Chạy (h)', num: true, fmt: hrs, csv: hrs }, { key: 'IdleSec', label: 'Dừng (h)', num: true, fmt: hrs, csv: hrs }, { key: 'AlarmSec', label: 'Lỗi (h)', num: true, fmt: hrs, csv: hrs },
     { key: 'OfflineSec', label: 'Mất KN (h)', num: true, fmt: hrs, csv: hrs }, { key: 'Availability', label: 'A', num: true, fmt: pct }, { key: 'Performance', label: 'P', num: true, fmt: pct },
     { key: 'Quality', label: 'Q', num: true, fmt: pct },
@@ -2176,6 +2193,7 @@ function pageOee(page) {
     url: function () { return '/api/oee?' + qs({ machine: machine.value, from: from.value + 'T00:00', to: to.value + 'T23:59:59' }); },
     gridOpts: { mobile: function (r) {                              // điện thoại: 1 dòng / ca – chạm để xem đủ
       return mline(r.MachineCode + ' · ' + r.ShiftName, fmtD(r.ShiftDate).slice(0, 5) + ' · ' + num(r.TotalParts) + ' sp' + (r.RejectParts ? ' (' + num(r.RejectParts) + ' lỗi)' : '') +
+        (r.PlannedStopSec > 0 ? ' · KH dừng ' + num(r.PlannedStopSec / 3600, 1) + 'h' : '') +
         ' · A ' + p0(r.Availability) + ' P ' + p0(r.Performance) + ' Q ' + p0(r.Quality), oeeBadge(r.OEE));
     } } });
 }
@@ -2288,7 +2306,12 @@ function pageDowntime(page, params) {
     { key: 'ReasonName', label: 'Lý do', fmt: function (v, r) { return reasonCell((v || '') + (v && r.NoReason ? ' (còn ' + r.NoReason + ' lần chưa có)' : ''), r); },
       cls: function (v, r) { return r.NoReason ? 'warn' : ''; } },
     { key: 'Events', label: 'Số lần', num: true, fmt: function (v) { return v > 1 ? v + ' lần gộp' : '1'; }, csv: function (v) { return v; } },
-    { key: 'AlarmText', label: 'Lỗi máy', wrap: true, fmt: function (v, r) { return r.ErrMinutes > 0 ? (v || 'Lỗi') + ' · ' + num(r.ErrMinutes, 1) + ' phút' : ''; } },
+    { key: 'AlarmText', label: 'Lỗi / Mất KN', wrap: true, fmt: function (v, r) {
+      var p = [];
+      if (r.ErrMinutes > 0) p.push((v || 'Lỗi') + ' · ' + num(r.ErrMinutes, 1) + ' phút');
+      if (r.OffMinutes > 0) p.push('Tắt máy / Mất KN · ' + num(r.OffMinutes, 1) + ' phút');
+      return p.join(' · ');
+    } },
     { key: 'SuggestName', label: 'Gợi ý', fmt: function (v, r) { return v && r.NoReason ? v + (r.MoldChanges ? ' (có lắp/tháo khuôn)' : '') : ''; } },
     { key: 'Note', label: 'Ghi chú', wrap: true }];
   function grouped() { return !raw.checked; }
@@ -2326,7 +2349,7 @@ function pageDowntime(page, params) {
         mobile: function (r) {                                                 // điện thoại: 1 dòng / lần dừng (26/11/2026)
           var t0 = fmtDT(r.StartTime), t1 = r.Ongoing ? 'đang dừng' : fmtDT(r.EndTime).slice(11, 16);
           return mline(r.Machine + ' · ' + num(r.Minutes, 1) + ' phút', t0.slice(0, 5) + ' ' + t0.slice(11, 16) + ' → ' + t1 +
-            (r.AlarmText ? ' · ' + r.AlarmText : '') + (r.SuggestName && r.NoReason ? ' · gợi ý: ' + r.SuggestName : '') + (r.Note ? ' · ' + r.Note : ''),
+            (r.AlarmText ? ' · ' + r.AlarmText : '') + (r.OffMinutes > 0 ? ' · Mất KN ' + num(r.OffMinutes, 1) + 'p' : '') + (r.SuggestName && r.NoReason ? ' · gợi ý: ' + r.SuggestName : '') + (r.Note ? ' · ' + r.Note : ''),
             grouped() ? reasonCell((r.ReasonName || '') + (r.ReasonName && r.NoReason ? ' (còn ' + r.NoReason + ')' : ''), r) : reasonCell(r.ReasonName, r));
         }, sortId: grouped() ? 'dt-grp' : 'dt-raw', empty: 'Không có lần dừng nào cần gán lý do.',
         onSelect: function (s) {                                                 // đánh dấu các lần cùng gợi ý → tự điền ô Lý do (nếu chưa tự chọn tay)
@@ -2420,7 +2443,7 @@ function dtQuick(rows, grouped, after) {
   var r = rows[0], err = h('div', { class: 'err' }), note = dtNoteBox(), busy = false;
   if (r.Note) note.value = r.Note;
   var info = r.Machine + ' · ' + fmtDT(r.StartTime) + ' → ' + (r.Ongoing ? 'đang dừng' : fmtDT(r.EndTime)) + ' · ' + num(r.Minutes, 1) + ' phút' +
-    (r.AlarmText ? ' · lỗi: ' + r.AlarmText : '') + (r.MoldChanges ? ' · có lắp/tháo khuôn' : '');
+    (r.AlarmText ? ' · lỗi: ' + r.AlarmText : '') + (r.OffMinutes > 0 ? ' · tắt máy / mất KN: ' + num(r.OffMinutes, 1) + ' phút' : '') + (r.MoldChanges ? ' · có lắp/tháo khuôn' : '');
   var pad = reasonPad(function (code) {
     if (busy) return; busy = true; err.textContent = '';
     dtAssign(rows, grouped, code, note.value).then(function () { close(); if (after) after(); }, function (e) { busy = false; pad.value = ''; err.textContent = e.message; });

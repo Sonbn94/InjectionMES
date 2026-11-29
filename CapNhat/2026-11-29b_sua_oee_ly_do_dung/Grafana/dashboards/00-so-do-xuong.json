@@ -1,0 +1,1445 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "links": [
+    {
+      "asDropdown": true,
+      "icon": "",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [
+        "InjectionMES"
+      ],
+      "targetBlank": false,
+      "title": "Dashboard InjectionMES",
+      "tooltip": "",
+      "type": "dashboards"
+    }
+  ],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#2C3235",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Chạy"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#1F9D3A",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dừng"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#F2A91B",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Alarm"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#E02F44",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Mất kết nối"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#7A7A7A",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tổng máy"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#1F60C4",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 15,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 18,
+          "valueSize": 34
+        },
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT SUM(CASE WHEN Kind = 1 THEN 1 ELSE 0 END) AS [Chạy],\n       SUM(CASE WHEN Kind = 2 THEN 1 ELSE 0 END) AS [Dừng],\n       SUM(CASE WHEN Kind = 3 THEN 1 ELSE 0 END) AS [Alarm],\n       SUM(CASE WHEN Kind = 0 THEN 1 ELSE 0 END) AS [Mất kết nối],\n       SUM(CASE WHEN Kind <> 9 THEN 1 ELSE 0 END) AS [Tổng máy]\nFROM dbo.vw_FloorStatus",
+          "refId": "A"
+        }
+      ],
+      "title": "",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1,
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 60
+              },
+              {
+                "color": "green",
+                "value": 85
+              }
+            ]
+          },
+          "unit": "percent"
+        }
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 15,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 18,
+          "valueSize": 34
+        },
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH s AS (\n  SELECT SUM(CAST(RunSec AS float)) AS R, SUM(CAST(PlannedSec AS float)) AS Pl,\n         SUM(StdRunSec) AS SR, SUM(CASE WHEN StdRunSec IS NOT NULL THEN CAST(RunSec AS float) END) AS RP,\n         SUM(CAST(TotalParts AS float)) AS Pt, SUM(CAST(RejectParts AS float)) AS Rj\n  FROM dbo.OeeShift o\n  WHERE o.ShiftStart = (SELECT MAX(ShiftStart) FROM dbo.OeeShift WHERE ShiftStart <= SYSDATETIME())\n), k AS (\n  SELECT CASE WHEN Pl > 0 THEN CASE WHEN R / Pl > 1 THEN 1.0 ELSE R / Pl END END AS A,\n         CASE WHEN RP > 0 THEN CASE WHEN SR / RP > 1 THEN 1.0 ELSE SR / RP END END AS P,\n         CASE WHEN Pt > 0 THEN CASE WHEN Rj >= Pt THEN 0.0 ELSE (Pt - Rj) / Pt END END AS Q,\n         R, Pl FROM s\n)\nSELECT CAST(CASE WHEN Pl IS NULL OR Pl <= 0 THEN NULL WHEN R <= 0 THEN 0.0 ELSE 100.0 * A * ISNULL(P, 1.0) * ISNULL(Q, 1.0) END AS decimal(5,1)) AS [OEE ca %]\nFROM k",
+          "refId": "A"
+        }
+      ],
+      "title": "",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#1F60C4",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        }
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 5,
+        "x": 19,
+        "y": 0
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 18,
+          "valueSize": 34
+        },
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT SUM(ShiftShots) AS [Shot ca],\n       (SELECT ISNULL(SUM(ShotDelta), 0) FROM dbo.Shot WHERE Ts >= DATEADD(hour, -1, SYSDATETIME())) AS [Shot 60']\nFROM dbo.vw_MachineOverview",
+          "refId": "A"
+        }
+      ],
+      "title": "",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "pattern": "^CHẠY.*",
+                "result": {
+                  "color": "#1F9D3A",
+                  "index": 0
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^DỪNG.*",
+                "result": {
+                  "color": "#F2A91B",
+                  "index": 1
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^ALARM.*",
+                "result": {
+                  "color": "#E02F44",
+                  "index": 2
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^MẤT KẾT NỐI.*",
+                "result": {
+                  "color": "#7A7A7A",
+                  "index": 3
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^TẮT$",
+                "result": {
+                  "color": "#3A3A3A",
+                  "index": 4
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^(TRỐNG|CHƯA CÀI)$",
+                "result": {
+                  "color": "#1C1C1C",
+                  "index": 5
+                }
+              },
+              "type": "regex"
+            }
+          ],
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#1C1C1C",
+                "value": 0
+              }
+            ]
+          }
+        }
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 11,
+        "x": 0,
+        "y": 3
+      },
+      "id": 7,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "minVizHeight": 60,
+        "minVizWidth": 60,
+        "orientation": "vertical",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 24,
+          "valueSize": 15
+        },
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ISNULL(MAX(CASE WHEN Pos = 'A01' THEN Txt END), N'CHƯA CÀI') AS [A01],\n       ISNULL(MAX(CASE WHEN Pos = 'A02' THEN Txt END), N'CHƯA CÀI') AS [A02],\n       ISNULL(MAX(CASE WHEN Pos = 'A03' THEN Txt END), N'CHƯA CÀI') AS [A03],\n       ISNULL(MAX(CASE WHEN Pos = 'A04' THEN Txt END), N'CHƯA CÀI') AS [A04],\n       ISNULL(MAX(CASE WHEN Pos = 'A05' THEN Txt END), N'CHƯA CÀI') AS [A05],\n       ISNULL(MAX(CASE WHEN Pos = 'A06' THEN Txt END), N'CHƯA CÀI') AS [A06],\n       ISNULL(MAX(CASE WHEN Pos = 'A07' THEN Txt END), N'CHƯA CÀI') AS [A07]\nFROM (SELECT f.Pos,\n             CASE WHEN f.Kind = 9 THEN f.Txt\n                  ELSE f.Txt + N' · ' + CAST(ISNULL(s.Shots, 0) AS nvarchar(10)) + N'/h' END AS Txt\n      FROM dbo.vw_FloorStatus f\n      OUTER APPLY (SELECT SUM(ShotDelta) AS Shots FROM dbo.Shot\n                   WHERE MachineId = f.MachineId AND Ts >= DATEADD(hour, -1, SYSDATETIME())) s) v\n-- Shot/h = số shot 60 phút gần nhất của máy (dbo.Shot)",
+          "refId": "A"
+        }
+      ],
+      "title": "KHU A",
+      "type": "stat"
+    },
+    {
+      "gridPos": {
+        "h": 5,
+        "w": 2,
+        "x": 12,
+        "y": 3
+      },
+      "id": 16,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "<div style=\"font-size:40px;font-weight:700;color:#cfcfcf;text-align:center;padding-top:20px\">A ZONE</div>",
+        "mode": "html"
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [],
+      "title": "",
+      "transparent": true,
+      "type": "text"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "pattern": "^CHẠY.*",
+                "result": {
+                  "color": "#1F9D3A",
+                  "index": 0
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^DỪNG.*",
+                "result": {
+                  "color": "#F2A91B",
+                  "index": 1
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^ALARM.*",
+                "result": {
+                  "color": "#E02F44",
+                  "index": 2
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^MẤT KẾT NỐI.*",
+                "result": {
+                  "color": "#7A7A7A",
+                  "index": 3
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^TẮT$",
+                "result": {
+                  "color": "#3A3A3A",
+                  "index": 4
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^(TRỐNG|CHƯA CÀI)$",
+                "result": {
+                  "color": "#1C1C1C",
+                  "index": 5
+                }
+              },
+              "type": "regex"
+            }
+          ],
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#1C1C1C",
+                "value": 0
+              }
+            ]
+          }
+        }
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 15,
+        "y": 3
+      },
+      "id": 15,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "minVizHeight": 60,
+        "minVizWidth": 60,
+        "orientation": "vertical",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 24,
+          "valueSize": 15
+        },
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT \n       ISNULL(MAX(CASE WHEN Pos = 'A08' THEN Txt END), N'CHƯA CÀI') AS [A08],\n       ISNULL(MAX(CASE WHEN Pos = 'A09' THEN Txt END), N'CHƯA CÀI') AS [A09],\n       ISNULL(MAX(CASE WHEN Pos = 'A10' THEN Txt END), N'CHƯA CÀI') AS [A10],\n       ISNULL(MAX(CASE WHEN Pos = 'A11' THEN Txt END), N'CHƯA CÀI') AS [A11],       \n       ISNULL(MAX(CASE WHEN Pos = 'A12' THEN Txt END), N'CHƯA CÀI') AS [A12]\nFROM (SELECT f.Pos,\n             CASE WHEN f.Kind = 9 THEN f.Txt\n                  ELSE f.Txt + N' · ' + CAST(ISNULL(s.Shots, 0) AS nvarchar(10)) + N'/h' END AS Txt\n      FROM dbo.vw_FloorStatus f\n      OUTER APPLY (SELECT SUM(ShotDelta) AS Shots FROM dbo.Shot\n                   WHERE MachineId = f.MachineId AND Ts >= DATEADD(hour, -1, SYSDATETIME())) s) v\n-- Shot/h = số shot 60 phút gần nhất của máy (dbo.Shot)",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "KHU A",
+      "type": "stat"
+    },
+    {
+      "gridPos": {
+        "h": 2,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "id": 11,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "<div style=\"font-size:15px;letter-spacing:4px;color:#8e8e8e;border-top:1px dashed #555;border-bottom:1px dashed #555;line-height:22px;display:flex;justify-content:space-between\"><span>◀ TRONG XƯỞNG</span><span>LỐI ĐI KHU A</span><span style=\"color:#fff;background:#1F60C4;padding:0 10px;letter-spacing:2px\">CỬA XƯỞNG ▶</span></div>",
+        "mode": "html"
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [],
+      "title": "",
+      "transparent": true,
+      "type": "text"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "pattern": "^CHẠY.*",
+                "result": {
+                  "color": "#1F9D3A",
+                  "index": 0
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^DỪNG.*",
+                "result": {
+                  "color": "#F2A91B",
+                  "index": 1
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^ALARM.*",
+                "result": {
+                  "color": "#E02F44",
+                  "index": 2
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^MẤT KẾT NỐI.*",
+                "result": {
+                  "color": "#7A7A7A",
+                  "index": 3
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^TẮT$",
+                "result": {
+                  "color": "#3A3A3A",
+                  "index": 4
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^(TRỐNG|CHƯA CÀI)$",
+                "result": {
+                  "color": "#1C1C1C",
+                  "index": 5
+                }
+              },
+              "type": "regex"
+            }
+          ],
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#1C1C1C",
+                "value": 0
+              }
+            ]
+          }
+        }
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 9,
+        "x": 0,
+        "y": 10
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "minVizHeight": 60,
+        "minVizWidth": 60,
+        "orientation": "vertical",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 24,
+          "valueSize": 15
+        },
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT \n       ISNULL(MAX(CASE WHEN Pos = 'A13' THEN Txt END), N'CHƯA CÀI') AS [A13],\n       ISNULL(MAX(CASE WHEN Pos = 'A14' THEN Txt END), N'CHƯA CÀI') AS [A14],\n       ISNULL(MAX(CASE WHEN Pos = 'A15' THEN Txt END), N'CHƯA CÀI') AS [A15],\n       ISNULL(MAX(CASE WHEN Pos = 'A16' THEN Txt END), N'CHƯA CÀI') AS [A16],\n       ISNULL(MAX(CASE WHEN Pos = 'A17' THEN Txt END), N'CHƯA CÀI') AS [A17],\n       ISNULL(MAX(CASE WHEN Pos = 'A18' THEN Txt END), N'CHƯA CÀI') AS [A18]\nFROM (SELECT f.Pos,\n             CASE WHEN f.Kind = 9 THEN f.Txt\n                  ELSE f.Txt + N' · ' + CAST(ISNULL(s.Shots, 0) AS nvarchar(10)) + N'/h' END AS Txt\n      FROM dbo.vw_FloorStatus f\n      OUTER APPLY (SELECT SUM(ShotDelta) AS Shots FROM dbo.Shot\n                   WHERE MachineId = f.MachineId AND Ts >= DATEADD(hour, -1, SYSDATETIME())) s) v\n-- Shot/h = số shot 60 phút gần nhất của máy (dbo.Shot)",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "KHU A ",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "pattern": "^CHẠY.*",
+                "result": {
+                  "color": "#1F9D3A",
+                  "index": 0
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^DỪNG.*",
+                "result": {
+                  "color": "#F2A91B",
+                  "index": 1
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^ALARM.*",
+                "result": {
+                  "color": "#E02F44",
+                  "index": 2
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^MẤT KẾT NỐI.*",
+                "result": {
+                  "color": "#7A7A7A",
+                  "index": 3
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^TẮT$",
+                "result": {
+                  "color": "#3A3A3A",
+                  "index": 4
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^(TRỐNG|CHƯA CÀI)$",
+                "result": {
+                  "color": "#1C1C1C",
+                  "index": 5
+                }
+              },
+              "type": "regex"
+            }
+          ],
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#1C1C1C",
+                "value": 0
+              }
+            ]
+          }
+        }
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 7,
+        "x": 11,
+        "y": 10
+      },
+      "id": 14,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "minVizHeight": 60,
+        "minVizWidth": 60,
+        "orientation": "vertical",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 24,
+          "valueSize": 15
+        },
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT \n       ISNULL(MAX(CASE WHEN Pos = 'A21' THEN Txt END), N'CHƯA CÀI') AS [A21],\n       ISNULL(MAX(CASE WHEN Pos = 'A22' THEN Txt END), N'CHƯA CÀI') AS [A22],\n       ISNULL(MAX(CASE WHEN Pos = 'A23' THEN Txt END), N'CHƯA CÀI') AS [A23],\n       ISNULL(MAX(CASE WHEN Pos = 'A24' THEN Txt END), N'CHƯA CÀI') AS [A24],\n       ISNULL(MAX(CASE WHEN Pos = 'A25' THEN Txt END), N'CHƯA CÀI') AS [A25]\nFROM (SELECT f.Pos,\n             CASE WHEN f.Kind = 9 THEN f.Txt\n                  ELSE f.Txt + N' · ' + CAST(ISNULL(s.Shots, 0) AS nvarchar(10)) + N'/h' END AS Txt\n      FROM dbo.vw_FloorStatus f\n      OUTER APPLY (SELECT SUM(ShotDelta) AS Shots FROM dbo.Shot\n                   WHERE MachineId = f.MachineId AND Ts >= DATEADD(hour, -1, SYSDATETIME())) s) v\n-- Shot/h = số shot 60 phút gần nhất của máy (dbo.Shot)",
+          "refId": "A"
+        }
+      ],
+      "title": "KHU A ",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [
+            {
+              "options": {
+                "pattern": "^CHẠY.*",
+                "result": {
+                  "color": "#1F9D3A",
+                  "index": 0
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^DỪNG.*",
+                "result": {
+                  "color": "#F2A91B",
+                  "index": 1
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^ALARM.*",
+                "result": {
+                  "color": "#E02F44",
+                  "index": 2
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^MẤT KẾT NỐI$",
+                "result": {
+                  "color": "#7A7A7A",
+                  "index": 3
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^TẮT$",
+                "result": {
+                  "color": "#3A3A3A",
+                  "index": 4
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^(TRỐNG|CHƯA CÀI)$",
+                "result": {
+                  "color": "#1C1C1C",
+                  "index": 5
+                }
+              },
+              "type": "regex"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trạng thái"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 113
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Máy"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Từ lúc"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 6,
+        "x": 18,
+        "y": 10
+      },
+      "id": 10,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT MachineCode AS [Máy], Txt AS [Trạng thái], CONVERT(varchar(5), StatusSince, 108) AS [Từ lúc],\n       ISNULL(AlarmText, N'') AS [Alarm]\nFROM dbo.vw_FloorStatus\nWHERE Kind IN (0, 2, 3)\nORDER BY CASE Kind WHEN 3 THEN 0 WHEN 0 THEN 1 ELSE 2 END, Mins DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Máy cần chú ý (alarm → mất kết nối → dừng lâu nhất)",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "pattern": "^CHẠY.*",
+                "result": {
+                  "color": "#1F9D3A",
+                  "index": 0
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^DỪNG.*",
+                "result": {
+                  "color": "#F2A91B",
+                  "index": 1
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^ALARM.*",
+                "result": {
+                  "color": "#E02F44",
+                  "index": 2
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^MẤT KẾT NỐI.*",
+                "result": {
+                  "color": "#7A7A7A",
+                  "index": 3
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^TẮT$",
+                "result": {
+                  "color": "#3A3A3A",
+                  "index": 4
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^(TRỐNG|CHƯA CÀI)$",
+                "result": {
+                  "color": "#1C1C1C",
+                  "index": 5
+                }
+              },
+              "type": "regex"
+            }
+          ],
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#1C1C1C",
+                "value": 0
+              }
+            ]
+          }
+        }
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 16,
+        "x": 0,
+        "y": 15
+      },
+      "id": 13,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "minVizHeight": 60,
+        "minVizWidth": 60,
+        "orientation": "vertical",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 24,
+          "valueSize": 15
+        },
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ISNULL(MAX(CASE WHEN Pos = 'B01' THEN Txt END), N'CHƯA CÀI') AS [B01],\n       ISNULL(MAX(CASE WHEN Pos = 'B02' THEN Txt END), N'CHƯA CÀI') AS [B02],\n       ISNULL(MAX(CASE WHEN Pos = 'B03' THEN Txt END), N'CHƯA CÀI') AS [B03],\n       ISNULL(MAX(CASE WHEN Pos = 'B04' THEN Txt END), N'CHƯA CÀI') AS [B04],\n       ISNULL(MAX(CASE WHEN Pos = 'B05' THEN Txt END), N'CHƯA CÀI') AS [B05],\n       ISNULL(MAX(CASE WHEN Pos = 'B06' THEN Txt END), N'CHƯA CÀI') AS [B06],\n       ISNULL(MAX(CASE WHEN Pos = 'B07' THEN Txt END), N'CHƯA CÀI') AS [B07],\n       ISNULL(MAX(CASE WHEN Pos = 'B08' THEN Txt END), N'CHƯA CÀI') AS [B08],\n       ISNULL(MAX(CASE WHEN Pos = 'B09' THEN Txt END), N'CHƯA CÀI') AS [B09],\n       ISNULL(MAX(CASE WHEN Pos = 'B10' THEN Txt END), N'CHƯA CÀI') AS [B10],\n       ISNULL(MAX(CASE WHEN Pos = 'B11' THEN Txt END), N'CHƯA CÀI') AS [B11]\nFROM (SELECT f.Pos,\n             CASE WHEN f.Kind = 9 THEN f.Txt\n                  ELSE f.Txt + N' · ' + CAST(ISNULL(s.Shots, 0) AS nvarchar(10)) + N'/h' END AS Txt\n      FROM dbo.vw_FloorStatus f\n      OUTER APPLY (SELECT SUM(ShotDelta) AS Shots FROM dbo.Shot\n                   WHERE MachineId = f.MachineId AND Ts >= DATEADD(hour, -1, SYSDATETIME())) s) v\n-- Shot/h = số shot 60 phút gần nhất của máy (dbo.Shot)",
+          "refId": "A"
+        }
+      ],
+      "title": "KHU B ",
+      "type": "stat"
+    },
+    {
+      "gridPos": {
+        "h": 5,
+        "w": 2,
+        "x": 16,
+        "y": 15
+      },
+      "id": 8,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "<div style=\"font-size:40px;font-weight:700;color:#cfcfcf;text-align:center;padding-top:20px\">B Zone</div>",
+        "mode": "html"
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [],
+      "title": "",
+      "transparent": true,
+      "type": "text"
+    },
+    {
+      "gridPos": {
+        "h": 2,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      },
+      "id": 5,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "<div style=\"text-align:center;font-size:15px;letter-spacing:4px;color:#8e8e8e;border-top:1px dashed #555;border-bottom:1px dashed #555;line-height:22px\">◀ TRONG XƯỞNG &nbsp;·&nbsp; LỐI ĐI KHU B &nbsp;·&nbsp; ▶</div>",
+        "mode": "html"
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [],
+      "title": "",
+      "type": "text"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "pattern": "^CHẠY.*",
+                "result": {
+                  "color": "#1F9D3A",
+                  "index": 0
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^DỪNG.*",
+                "result": {
+                  "color": "#F2A91B",
+                  "index": 1
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^ALARM.*",
+                "result": {
+                  "color": "#E02F44",
+                  "index": 2
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^MẤT KẾT NỐI.*",
+                "result": {
+                  "color": "#7A7A7A",
+                  "index": 3
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^TẮT$",
+                "result": {
+                  "color": "#3A3A3A",
+                  "index": 4
+                }
+              },
+              "type": "regex"
+            },
+            {
+              "options": {
+                "pattern": "^(TRỐNG|CHƯA CÀI)$",
+                "result": {
+                  "color": "#1C1C1C",
+                  "index": 5
+                }
+              },
+              "type": "regex"
+            }
+          ],
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#1C1C1C",
+                "value": 0
+              }
+            ]
+          }
+        }
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 0,
+        "y": 22
+      },
+      "id": 9,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "minVizHeight": 60,
+        "minVizWidth": 60,
+        "orientation": "vertical",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 24,
+          "valueSize": 15
+        },
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ISNULL(MAX(CASE WHEN Pos = 'B12' THEN Txt END), N'CHƯA CÀI') AS [B12],\n       ISNULL(MAX(CASE WHEN Pos = 'B13' THEN Txt END), N'CHƯA CÀI') AS [B13],\n       ISNULL(MAX(CASE WHEN Pos = 'B14' THEN Txt END), N'CHƯA CÀI') AS [B14]\nFROM (SELECT f.Pos,\n             CASE WHEN f.Kind = 9 THEN f.Txt\n                  ELSE f.Txt + N' · ' + CAST(ISNULL(s.Shots, 0) AS nvarchar(10)) + N'/h' END AS Txt\n      FROM dbo.vw_FloorStatus f\n      OUTER APPLY (SELECT SUM(ShotDelta) AS Shots FROM dbo.Shot\n                   WHERE MachineId = f.MachineId AND Ts >= DATEADD(hour, -1, SYSDATETIME())) s) v\n-- Shot/h = số shot 60 phút gần nhất của máy (dbo.Shot)",
+          "refId": "A"
+        }
+      ],
+      "title": "KHU B",
+      "type": "stat"
+    }
+  ],
+  "preload": false,
+  "refresh": "10s",
+  "schemaVersion": 42,
+  "tags": [
+    "InjectionMES"
+  ],
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timepicker": {
+    "hidden": true,
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m",
+      "15m",
+      "30m",
+      "1h",
+      "2h",
+      "1d"
+    ]
+  },
+  "timezone": "browser",
+  "title": "0. Sơ đồ xưởng",
+  "uid": "mes-floor",
+  "version": 6
+}

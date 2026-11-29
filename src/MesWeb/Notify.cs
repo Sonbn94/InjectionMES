@@ -480,14 +480,15 @@ namespace MesWeb
             {
                 case "STOP_LONG":      // lần dừng đã gộp (giống trang Lý do dừng) đang diễn ra, chưa có lý do, đủ số phút
                     {
-                        int minM, run; Api.DtCfg(out minM, out run);
+                        int minM, run; Api.DtCfg(out minM, out run); Api.DtInherit(run);
                         var t = Sql.Query(Api.DtGroupSql +
                             "SELECT a.MachineId, m.Code, a.StartTime, a.StopSec, a.Events, " +
                             "a.AlarmText " +
                             "FROM a JOIN dbo.Machine m ON m.MachineId = a.MachineId " +
                             "WHERE a.EndTime >= DATEADD(second, -5, SYSDATETIME()) AND a.NoReason > 0 AND a.StopSec >= @sec " +
                             "AND EXISTS (SELECT 1 FROM dbo.MachineLive l WHERE l.MachineId = a.MachineId AND l.Status IN (2, 3))",
-                            "@f", DateTime.Now.AddHours(-24), "@m", DBNull.Value, "@run", run, "@sec", (int)(rule.Thr * 60));
+                            "@f", DateTime.Now.AddHours(-24), "@m", DBNull.Value, "@run", run, "@sec", (int)(rule.Thr * 60),
+                            "@incOff", Api.DtIncludeOffline() ? 1 : 0);
                         foreach (DataRow r in t.Rows)
                         {
                             var i = new Incident { MachineId = Convert.ToInt32(r["MachineId"]), Id = Convert.ToInt32(r["MachineId"]),
@@ -502,9 +503,15 @@ namespace MesWeb
                 case "ALARM":
                 case "OFFLINE":        // trạng thái hiện tại của máy (MachineLive) đã kéo dài đủ số phút
                     {
+                        bool skipPlannedOff = d.Code == "OFFLINE" && Api.DtIncludeOffline();
+                        if (skipPlannedOff) { int minM, run; Api.DtCfg(out minM, out run); Api.DtInherit(run); }
                         var t = Sql.Query("SELECT l.MachineId, m.Code, l.StatusSince, l.AlarmText, DATEDIFF(second, l.StatusSince, SYSDATETIME()) AS Sec " +
                                           "FROM dbo.MachineLive l JOIN dbo.Machine m ON m.MachineId = l.MachineId " +
-                                          "WHERE l.Status = @s AND l.StatusSince <= DATEADD(second, -@sec, SYSDATETIME())",
+                                          "WHERE l.Status = @s AND l.StatusSince <= DATEADD(second, -@sec, SYSDATETIME())" +
+                                          (skipPlannedOff
+                                              ? " AND NOT EXISTS (SELECT 1 FROM (SELECT TOP (1) e.Status, e.ReasonCode FROM dbo.StatusEvent e WHERE e.MachineId = l.MachineId ORDER BY e.StartTime DESC, e.Id DESC) le " +
+                                                "JOIN dbo.StopReason r ON r.Code = le.ReasonCode WHERE le.Status = 0 AND r.IsPlanned = 1)"
+                                              : ""),
                                           "@s", d.Code == "ALARM" ? 3 : 0, "@sec", (int)(rule.Thr * 60));
                         foreach (DataRow r in t.Rows)
                         {

@@ -65,6 +65,8 @@ namespace InjectionCollector.Core
             // ---- Ngưỡng sản xuất (màu trên web, số đếm khuôn)
             I(GThr, "oeeGoodPct", "OEE đạt (xanh) từ", 85, 0, 100, "%", null, true),
             I(GThr, "oeeWarnPct", "OEE cảnh báo (vàng) từ – thấp hơn là đỏ", 60, 0, 100, "%", null, true),
+            B(GThr, "dtIncludeOffline", "Lý do dừng: tính cả thời gian Tắt máy / Mất kết nối", true, "Bật = cho phép gán lý do (VD: Không có KHSX) khi máy tắt nguồn để không tính OEE 0%; máy tắt nguồn đã có lý do kế hoạch sẽ không báo cảnh báo Mất kết nối.", false, "SQL"),
+            I(GThr, "dtInheritMaxDays", "Tự nối lý do dừng kéo dài tối đa", 30, 2, 93, "ngày", "Lần dừng (VD: Không có KHSX) kéo dài nhiều ngày vẫn tự nối lý do cho sự kiện mới phát sinh.", false, "SQL"),
             I(GThr, "moldChangeWarnMin", "Thời gian thay khuôn vàng từ", 60, 1, 1440, "phút", null, true),
             I(GThr, "moldChangeBadMin", "Thời gian thay khuôn đỏ từ", 120, 1, 1440, "phút", null, true),
             N(GThr, "cycleSlowPct", "Chu kỳ thực chậm hơn chuẩn (tô vàng) từ", 5, 0, 100, "%", null, true),

@@ -45,7 +45,8 @@ SELECT m.MachineId, m.Code AS MachineCode, m.Name, m.Brand, m.Model, m.Area, m.S
        o.Availability, o.Performance, o.Quality, o.OEE,
        md.Model AS MoldModel, md.Item AS MoldItem, md.MoldNo, cm.StartTime AS MoldStart,
        its.ItemStart,
-       CASE WHEN its.ItemStart IS NULL THEN NULL ELSE ISNULL(ish.Shots, 0) END AS ItemShots
+       CASE WHEN its.ItemStart IS NULL THEN NULL ELSE ISNULL(ish.Shots, 0) END AS ItemShots,
+       o.PlannedSec, o.PlannedStopSec, o.RunSec, o.StdRunSec, o.RejectParts
 FROM dbo.Machine m
 LEFT JOIN dbo.MachineLive l ON l.MachineId = m.MachineId
 LEFT JOIN dbo.StatusName sn ON sn.Status = l.Status

@@ -49,3 +49,4 @@
 43_VpnTaiKhoan.sql         *
 49_BaoLoi.sql             *
 51_KhuonNguoiThemMaTaiSan.sql *
+52_SuaOeeVaLyDoDung.sql     *

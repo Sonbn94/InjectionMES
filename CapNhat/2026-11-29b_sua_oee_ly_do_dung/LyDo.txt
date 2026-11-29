@@ -1,0 +1,21 @@
+Gói 2026-11-29b – Sửa toàn diện logic Lý do dừng máy & tính OEE ca / theo giờ
+
+Lý do:
+- Sửa các lỗ hổng trong logic ghi nhận lý do dừng máy (đặc biệt kịch bản dừng "Không có KHSX" – KHONGKH) và tính OEE ca / theo giờ, phát hiện khi rà soát mã nguồn và kiểm chứng trên bản sao DB thật MES_THU.
+
+Nội dung thay đổi:
+1. Database (Database\52_SuaOeeVaLyDoDung.sql):
+   - Thêm thủ tục dbo.usp_InheritStopReason: tự nối lý do dừng trong cùng lần dừng (cửa sổ tối đa dtInheritMaxDays = 30 ngày, không đứt sau 36 giờ; hỗ trợ nối sang Status = 0 Tắt máy/Mất kết nối; chỉ dùng sự kiện gán tay làm mốc gốc và ngắt tự nối khi thời gian chạy tích lũy >= runSec; tránh lặp đuôi "(tự nối)"); cấp quyền EXECUTE cho mes_app.
+   - Cập nhật dbo.usp_CalcOee & dbo.usp_CalcShotHour: tự gọi dbo.usp_InheritStopReason đầu thủ tục cho ca gần đây (ca đêm không ai mở web vẫn đúng); sửa lỗi trừ kép giờ nghỉ ca (BreakSec) khi dừng có kế hoạch vắt qua ShiftBreak; thêm HAVING COUNT(iv.MachineId) > 0 chặn sinh dòng OEE = 0% giả cho máy chưa lắp ở ngày quá khứ; tính lại OEE + ShotHour 7 ngày gần nhất.
+   - Cập nhật dbo.vw_MachineOverview (thêm PlannedSec, PlannedStopSec, RunSec, StdRunSec, RejectParts) và dbo.vw_Downtime (bao gồm Status = 0 đã gán lý do).
+2. InjectionCollector & MesWeb (SysSettings.cs, Api.cs, Analysis.cs, Notify.cs, ShotHour.cs):
+   - Thêm 2 tùy chọn trong Cài đặt hệ thống: dtIncludeOffline (mặc định bật) và dtInheritMaxDays (mặc định 30 ngày).
+   - Lý do dừng hỗ trợ gộp & gán lý do cho Status IN (0, 2, 3), trả thêm cột OffMinutes.
+   - Gán lý do dừng, nhập/xóa lỗi và đổi cờ IsPlanned của StopReason tính lại OEE ca & Shot theo giờ tức thì theo đúng khoảng [MIN(StartTime), MAX(EndTime)].
+   - Cảnh báo STOP_LONG tự nối lý do trước khi dò; cảnh báo OFFLINE bỏ qua máy tắt nguồn đã gán lý do có kế hoạch (IsPlanned = 1, VD KHONGKH / BAOTRI).
+3. Frontend Web (Web\wwwroot\app.js):
+   - Tổng quan xưởng: tính OEE ca hiện tại theo trọng số giống Grafana (kẹp A, P, Q <= 100%).
+   - OEE theo ca: thêm cột "Dừng có KH (h)".
+   - Lý do dừng: hiển thị số phút Tắt máy / Mất KN trên bảng, điện thoại và hộp thoại chọn nhanh.
+4. Grafana (00-so-do-xuong.json, 01-tong-quan-xuong.json, 02-oee.json, 05-andon-tv.json):
+   - Kẹp A, P, Q <= 100% trên mọi truy vấn tổng hợp OEE; đổi 05-andon-tv.json sang OEE trọng số giống Web; thêm cột "Dừng KH (h)" vào bảng OEE từng ca của 02-oee.json.

@@ -51,6 +51,10 @@ BEGIN
     IF DATEDIFF(day, @From, @To) > 62 SET @From = DATEADD(day, -62, @To);     -- 1 lần tối đa ~2 tháng
     DECLARE @t0 time(0) = '00:00:00';
 
+    IF OBJECT_ID(N'dbo.usp_InheritStopReason', N'P') IS NOT NULL
+       AND @To >= DATEADD(day, -2, @now)
+        EXEC dbo.usp_InheritStopReason;
+
     /* 1. Các giờ */
     IF OBJECT_ID('tempdb..#hr') IS NOT NULL DROP TABLE #hr;
     WITH n AS (SELECT TOP (DATEDIFF(hour, @From, @To)) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) - 1 AS k
@@ -97,7 +101,9 @@ BEGIN
            ISNULL(SUM(CASE WHEN iv.Status = 2 THEN o.Sec END), 0) AS IdleSec,
            ISNULL(SUM(CASE WHEN iv.Status = 3 THEN o.Sec END), 0) AS AlarmSec,
            ISNULL(SUM(CASE WHEN iv.Status = 0 THEN o.Sec END), 0) AS OfflineSec,
-           ISNULL(SUM(CASE WHEN iv.Status <> 1 AND r.IsPlanned = 1 THEN o.Sec END), 0) AS PlannedStopSec
+           ISNULL(SUM(CASE WHEN iv.Status <> 1 AND r.IsPlanned = 1
+                           THEN CASE WHEN o.Sec > bo.Sec THEN o.Sec - bo.Sec ELSE 0 END
+                           END), 0) AS PlannedStopSec
     INTO #tm
     FROM #hr w
     CROSS JOIN dbo.Machine m
@@ -105,9 +111,19 @@ BEGIN
     LEFT JOIN dbo.StopReason r ON r.Code = iv.ReasonCode
     CROSS APPLY (SELECT CASE WHEN iv.MachineId IS NULL THEN 0 ELSE
                      DATEDIFF(second, CASE WHEN iv.StartTime > w.H0 THEN iv.StartTime ELSE w.H0 END,
-                                      CASE WHEN iv.EndTime   < w.H1 THEN iv.EndTime   ELSE w.H1 END) END AS Sec) o
+                                      CASE WHEN iv.EndTime   < w.H1 THEN iv.EndTime   ELSE w.H1 END) END AS Sec,
+                     CASE WHEN iv.StartTime > w.H0 THEN iv.StartTime ELSE w.H0 END AS S0,
+                     CASE WHEN iv.EndTime   < w.H1 THEN iv.EndTime   ELSE w.H1 END AS S1) o
+    OUTER APPLY (SELECT ISNULL(SUM(ov.Sec), 0) AS Sec
+                 FROM #brk b
+                 CROSS APPLY (SELECT DATEDIFF(second,
+                                     CASE WHEN b.BStart > o.S0 THEN b.BStart ELSE o.S0 END,
+                                     CASE WHEN b.BEnd   < o.S1 THEN b.BEnd   ELSE o.S1 END) AS Sec) ov
+                 WHERE iv.MachineId IS NOT NULL AND iv.Status <> 1 AND r.IsPlanned = 1
+                   AND b.BEnd > o.S0 AND b.BStart < o.S1) bo
     WHERE m.Enabled = 1 OR EXISTS (SELECT 1 FROM #iv z WHERE z.MachineId = m.MachineId)
-    GROUP BY m.MachineId, w.H0;
+    GROUP BY m.MachineId, w.H0
+    HAVING COUNT(iv.MachineId) > 0;
 
     /* 5. Shot theo giờ + khuôn */
     IF OBJECT_ID('tempdb..#sh') IS NOT NULL DROP TABLE #sh;
