@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (q) – Tự gán lý do dừng (giảm số lần nhập) + trang Tiến độ sản xuất (KHSX từ Excel mỗi 10 giây) (gói `2026-11-30q_ly_do_dung_tu_dong_tien_do_sx`)
+**Lý do**: Máy không có KHSX / không chạy shot vẫn bị bắt nhập lý do dừng; cần xem số hàng đã chạy so với KHSX.
+**Nội dung**: SQL `56_LyDoDungTuDong` (lý do DUNGNGAN, ngưỡng hỏi 15 phút), `57_KeHoachSanXuat` (bảng `ProductionPlan`, view `vw_PlanProgress`); `src\MesWeb\DowntimeAuto.cs` (mỗi 60s: kéo dài KHONGKH/BAOTRI/KHUONKH tới khi có shot; trọn trong lịch nghỉ → KHONGKH; không shot ±12h → KHONGKH; dừng < 15 phút → DUNGNGAN; không ghi đè lý do người nhập); `src\MesWeb\Plan.cs` (`/api/plan/*`, đọc file Excel `khsxFile` mỗi 10s); trang *Tiến độ sản xuất*; 7 cài đặt mới trong `SysSettings`.
+**Đã kiểm tra** (máy chủ thử `MES_THU` 8099): dữ liệu 7 ngày số lần nhập tay 152 → 85; đọc file Excel mẫu (tiêu đề dòng 3, máy sai, SL sai, mã lặp, dòng xóa → Removed) đúng; 8 nghiệp vụ save/delete đúng; `99_SelfTest.sql` đạt; `ChayKiemTra.bat` 30 trang × 3 cỡ 0 lỗi (sau khi sửa thêm cuộn Shot theo giờ 768px). **ĐÃ CÀI 30/11 20:27, THÀNH CÔNG** – lần chạy đầu tự gán 2849 sự kiện tồn đọng.
+**Quay lại**: khôi phục `Web\` từ `Backup\2026-11-30q_ly_do_dung_tu_dong_tien_do_sx_20261130_202732` (bảng/view mới để nguyên không ảnh hưởng).
+
 ## 2026-11-30 (p) – Shot theo giờ trên điện thoại: bảng tự cuộn trong khung, thanh cuộn ngang luôn thấy (gói `2026-11-30p_shot_theo_gio_cuon_dien_thoai`)
 **Lý do**: Bộ kiểm tra giao diện mới (`CongCu\MayChuThu\ChayKiemTra.bat`) chạy toàn bộ 29 trang × 3 cỡ phát hiện lỗi **có từ trước**: *Shot theo giờ* ở 375×812 – bảng 37 máy × 24 giờ cao hơn màn hình, thanh cuộn ngang nằm tận đáy bảng (quy tắc giới hạn chiều cao 26/11 chỉ áp cho màn ≥ 761px).
 **Nội dung**: `src\MesWeb\wwwroot\app.css` – thêm `@media (max-width: 760px) { .shmat .tablewrap { max-height: calc(100vh - 230px); } }`.
@@ -1635,3 +1641,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30o_sua_cuon_ngang_truyen_thong** lúc 2026-11-30 17:52:38 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30o_sua_cuon_ngang_truyen_thong_20261130_175227`
 
 > **Đã cài gói 2026-11-30p_shot_theo_gio_cuon_dien_thoai** lúc 2026-11-30 18:34:44 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30p_shot_theo_gio_cuon_dien_thoai_20261130_183436`
+
+> **Đã cài gói 2026-11-30q_ly_do_dung_tu_dong_tien_do_sx** lúc 2026-11-30 20:27:44 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30q_ly_do_dung_tu_dong_tien_do_sx_20261130_202732`
