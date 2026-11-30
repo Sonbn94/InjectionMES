@@ -1061,6 +1061,35 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
   .sysgrp { padding: 10px; }
   .sysinp input[type=text] { min-height: 38px; }
 }
+/* Tổng quan phân hệ Hệ thống + chip gợi ý (30/11/2026) */
+.syshome { padding-bottom: 16px; }
+.syshsec { margin: 12px 0 8px; font-size: 15px; color: #374151; }
+.syshsec:first-child { margin-top: 2px; }
+.syshgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.syshcard { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; }
+.syshcard:hover { border-color: var(--accent); box-shadow: 0 2px 8px rgba(37,99,235,.12); }
+.syshcardh { display: flex; align-items: center; gap: 10px; }
+.syshico { width: 34px; height: 34px; border-radius: 8px; background: #eff6ff; color: var(--accent); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.syshico svg.ti { width: 20px; height: 20px; }
+.syshcardt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.syshcardt b { font-size: 15px; color: var(--ink); }
+.syshcardh > svg.ti { width: 18px; height: 18px; color: var(--dim); flex: none; }
+.syshdesc { font-size: 12.5px; color: #4b5563; line-height: 1.45; }
+.syshlinks, .sysqchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sysqchips { margin: -4px 0 10px; }
+.syshchip { border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8; border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.syshchip:hover { background: #dbeafe; }
+.syshchip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.syshres { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 6px; border-bottom: 1px solid #eef0f2; cursor: pointer; }
+.syshres:last-child { border-bottom: 0; }
+.syshres:hover { background: #f9fafb; }
+.syshval { display: inline-flex; align-items: center; gap: 8px; flex: none; font-size: 13px; color: var(--ink); }
+.syshval svg.ti { width: 16px; height: 16px; color: var(--dim); }
+@media (max-width: 760px) {
+  .syshgrid { grid-template-columns: 1fr; }
+  .syshres { flex-direction: column; align-items: flex-start; gap: 4px; }
+}
 
 /* Màn hình máy Sumitomo (27/11/2026) – giống màn hình Z-INJ / TEMP / CLAMP dưới máy: nền tối, nhãn xanh lơ, giá trị đo vàng, cài đặt ô trắng */
 .sumi { background: #050b24; color: #e5f6ff; border-radius: 8px; padding: 8px; margin: 6px 0 10px; font-family: Consolas, 'Courier New', monospace; }

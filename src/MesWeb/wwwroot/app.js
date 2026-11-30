@@ -847,6 +847,7 @@ var PAGES = [
   { id: 'rejects', title: 'Sản phẩm lỗi', short: 'SP lỗi', icon: 'circle-x', level: 1, render: pageRejects },
   { id: 'catalog', title: 'Danh mục', short: 'Danh mục', icon: 'list-details', level: 2, render: pageCatalog },
   { id: 'comm', title: 'Giám sát truyền thông', short: 'Truyền thông', icon: 'access-point', level: 1, render: pageComm },   // 24/11/2026
+  { id: 'syshome', title: 'Tổng quan hệ thống', short: 'Hệ thống', icon: 'settings', level: 3, render: pageSysHome },        // 30/11/2026 – điều hướng & tìm kiếm toàn phần Hệ thống
   { id: 'users', title: 'Người dùng', short: 'Người dùng', icon: 'users', level: 3, render: pageUsers },
   { id: 'access', title: 'Phân quyền & tính năng', short: 'Phân quyền', icon: 'lock', level: 3, render: pageAccess },
   { id: 'audit', title: 'Nhật ký thao tác', short: 'Nhật ký', icon: 'history', level: 3, render: pageAudit },
@@ -871,7 +872,7 @@ var HUBS = [
   { id: 'checksheet', title: 'Check sheet', icon: 'clipboard-check', pages: ['checksheet'] },
   { id: 'h_perf', title: 'Hiệu suất & báo cáo', icon: 'chart-bar', pages: ['oee', 'shothour', 'analysis', 'shotreport'] },
   { id: 'catalog', title: 'Danh mục', icon: 'list-details', pages: ['catalog'] },
-  { id: 'h_sys', title: 'Hệ thống', icon: 'settings', pages: ['users', 'access', 'syscfg', 'menucfg', 'vpn', 'notify', 'checksheetcfg', 'comm', 'backup', 'audit'] },
+  { id: 'h_sys', title: 'Hệ thống', icon: 'settings', pages: ['syshome', 'users', 'access', 'syscfg', 'menucfg', 'vpn', 'notify', 'checksheetcfg', 'comm', 'backup', 'audit'] },
   { id: 'h_help', title: 'Trợ giúp', icon: 'help-circle', pages: ['guide', 'bugs', 'install'] }
 ];
 /* ---- Menu & tiêu đề (27/11/2026): Quản trị đổi tên / biểu tượng / thứ tự / nhóm ở trang "Menu & tiêu đề"; lưu dbo.WebSetting 'Menu'.
@@ -918,7 +919,7 @@ function pageById(id) { return PAGES.filter(function (p) { return p.id === id; }
 function hubOf(id) { return HUBS.filter(function (x) { return x.pages.indexOf(id) >= 0; })[0] || null; }
 /** Trang trong mục mà người dùng được xem (bỏ trang ẩn). */
 function hubPages(hub) { return hub.pages.map(pageById).filter(function (p) { return p && !p.hidden && canView(p); }); }
-var ADMIN_PAGES = { users: 1, audit: 1, access: 1, notify: 1, checksheetcfg: 1, backup: 1, syscfg: 1, vpn: 1, menucfg: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, checksheet: 1, shotreport: 1, rejects: 1, catalog: 2 };
+var ADMIN_PAGES = { syshome: 1, users: 1, audit: 1, access: 1, notify: 1, checksheetcfg: 1, backup: 1, syscfg: 1, vpn: 1, menucfg: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, checksheet: 1, shotreport: 1, rejects: 1, catalog: 2 };
 function canView(p) {
   var u = state.user; if (ADMIN_PAGES[p.id]) return u.level >= 3;
   var a = state.access && state.access[p.id]; if (!a) return u.level >= p.level;
@@ -4399,9 +4400,187 @@ function pageCatalog(page) {
   load();
 }
 
+// ------------------------------------------------------------ Tổng quan hệ thống (30/11/2026 – Quản trị)
+var SYS_HUB_CARDS = {
+  users: { sec: 'Quản lý truy cập & bảo mật', desc: 'Tạo tài khoản, phân vai trò (Quản trị, Kỹ sư, Tổ trưởng, Chỉ xem), khóa tài khoản, cấp quyền dùng VPN và đặt lại mật khẩu.', kw: 'tài khoản nhân viên mật khẩu password role vpn active' },
+  access: { sec: 'Quản lý truy cập & bảo mật', desc: 'Bật hoặc tắt từng chức năng trên toàn hệ thống, quy định vai trò nào được xem và được nhập/sửa.', kw: 'quyền xem sửa bật tắt chức năng role' },
+  vpn: { sec: 'Quản lý truy cập & bảo mật', desc: 'Cấu hình kết nối VPN (Tailscale) để truy cập MES an toàn từ ngoài công ty qua 4G/Internet và kiểm tra trạng thái kết nối.', kw: 'tailscale 4g từ xa ngoài mạng ip' },
+  syscfg: { sec: 'Cấu hình vận hành & giao diện', desc: 'Chỉnh 80 thông số vận hành theo 10 chuyên mục: OEE, lịch nghỉ Chủ nhật, lý do dừng, khuôn, thu thập máy, lưu trữ, ngưỡng màu và bảo mật.', kw: 'cấu hình ngưỡng oee chủ nhật ngày nghỉ collector lưu trữ mật khẩu ip',
+    links: [['OEE & hiệu suất', 'OEE & hiệu suất'], ['Lịch nghỉ Chủ nhật', 'Lịch sản xuất & ngày nghỉ'], ['Thu thập máy', 'Thu thập dữ liệu máy'], ['Lưu trữ', 'Lưu trữ dữ liệu'], ['Bảo mật', 'Đăng nhập & bảo mật']] },
+  menucfg: { sec: 'Cấu hình vận hành & giao diện', desc: 'Đổi tên, biểu tượng, thứ tự các trang và sắp xếp lại các nhóm menu theo thói quen sử dụng của xưởng.', kw: 'menu tiêu đề icon nhóm giao diện sắp xếp' },
+  checksheetcfg: { sec: 'Cấu hình vận hành & giao diện', desc: 'Tạo và chỉnh sửa mẫu check sheet điện tử (theo máy, khuôn, line), nhập/xuất form Excel và xem trước bản in A4/điện thoại.', kw: 'check sheet mẫu phiên bản form excel a4' },
+  notify: { sec: 'Giám sát, cảnh báo & dữ liệu', desc: 'Bật/tắt thông báo đẩy, cài đặt ngưỡng cảnh báo dừng lâu, mất kết nối, lỗi máy, khuôn đến hạn bảo dưỡng và giờ yên lặng.', kw: 'push thông báo chuông cảnh báo dừng lâu offline bảo dưỡng khuôn giờ yên lặng' },
+  comm: { sec: 'Giám sát, cảnh báo & dữ liệu', desc: 'Theo dõi tình trạng kết nối PLC/ping từng máy đúc 24h/7 ngày và sức khỏe máy chủ (CPU, RAM, ổ đĩa, SQL, Web, Collector).', kw: 'truyền thông ping cpu ram ổ đĩa sql collector máy chủ sức khỏe' },
+  backup: { sec: 'Giám sát, cảnh báo & dữ liệu', desc: 'Đặt lịch sao lưu DB và ảnh tự động, mã hóa 7z AES-256, đẩy lên NAS / Drive iNET / Email, xem lịch sử và khôi phục thử.', kw: 'sao lưu backup restore khôi phục 7z drive nas email' },
+  audit: { sec: 'Giám sát, cảnh báo & dữ liệu', desc: 'Tra cứu toàn bộ lịch sử thao tác người dùng: ai đăng nhập, sửa danh mục, gán lý do dừng, đổi cài đặt lúc nào, từ máy nào.', kw: 'nhật ký log lịch sử thao tác ai làm gì máy tính' }
+};
+
+function pageSysHome(page) {
+  var q = h('input', { type: 'search', placeholder: 'Tìm mọi thông tin Hệ thống: chức năng, cài đặt, giá trị, tài khoản, từ khóa… (vd: chủ nhật, vpn, 85%, sao lưu)', style: 'flex:1;min-width:240px' });
+  var cnt = h('span', { class: 'hint' });
+  var clearBtn = btn('Xóa lọc', function () { q.value = ''; draw(); q.focus(); });
+  clearBtn.style.display = 'none';
+  var top = h('div', { class: 'bar sysbar' }, [q, cnt, clearBtn]);
+  var body = h('div', { class: 'bkbox syshome' });
+  page.appendChild(top); page.appendChild(body);
+
+  var sysData = null, userRows = null;
+  var alive = true;
+  api('GET', '/api/system/settings').then(function (r) { if (alive) { sysData = r; if (q.value.trim()) draw(); } }, function () { });
+  api('GET', '/api/users').then(function (r) { if (alive) { userRows = r; if (q.value.trim()) draw(); } }, function () { });
+
+  var sysHub = hubOf('syshome') || HUBS.filter(function (x) { return x.id === 'h_sys'; })[0];
+  var sysPages = (sysHub ? hubPages(sysHub) : []).filter(function (p) { return p.id !== 'syshome'; });
+
+  function draw() {
+    clear(body);
+    var ws = words(q.value);
+    clearBtn.style.display = ws.length ? '' : 'none';
+
+    if (!ws.length) {
+      cnt.textContent = sysPages.length + ' chức năng quản trị · gõ từ khóa để tìm nhanh trên toàn bộ phân hệ thống';
+      var secOrder = ['Quản lý truy cập & bảo mật', 'Cấu hình vận hành & giao diện', 'Giám sát, cảnh báo & dữ liệu', 'Khác'];
+      secOrder.forEach(function (secName) {
+        var list = sysPages.filter(function (p) {
+          var m = SYS_HUB_CARDS[p.id];
+          return (m ? m.sec : 'Khác') === secName;
+        });
+        if (!list.length) return;
+        body.appendChild(h('h3', { class: 'syshsec', text: secName }));
+        var gridEl = h('div', { class: 'syshgrid' });
+        list.forEach(function (p) {
+          var m = SYS_HUB_CARDS[p.id] || {};
+          var b = badgeEl(p.id);
+          var card = h('div', { class: 'syshcard', onclick: function () { location.hash = '#' + p.id; } }, [
+            h('div', { class: 'syshcardh' }, [
+              h('span', { class: 'syshico' }, tiIcon(p.icon || 'settings')),
+              h('div', { class: 'syshcardt' }, [h('b', { text: p.title }), b]),
+              tiIcon('chevron-right')
+            ]),
+            m.desc ? h('div', { class: 'syshdesc', text: m.desc }) : null,
+            m.links ? h('div', { class: 'syshlinks' }, m.links.map(function (lk) {
+              return h('button', { type: 'button', class: 'syshchip', text: lk[0], onclick: function (e) {
+                e.stopPropagation();
+                location.hash = '#syscfg?grp=' + encodeURIComponent(lk[1]);
+              } });
+            })) : null
+          ]);
+          gridEl.appendChild(card);
+        });
+        body.appendChild(gridEl);
+      });
+      return;
+    }
+
+    // Chế độ tìm kiếm hợp nhất: Chức năng + Cài đặt hệ thống + Tài khoản người dùng
+    var hitPages = sysPages.filter(function (p) {
+      var m = SYS_HUB_CARDS[p.id] || {};
+      var txt = [p.title, p.short || '', p.id, m.sec || '', m.desc || '', m.kw || ''].join(' ');
+      return hasWords(txt, ws);
+    });
+
+    var hitSettings = [];
+    if (sysData && sysData.defs) {
+      sysData.defs.forEach(function (d) {
+        var gm = SYS_GRP_META[d.group] || {};
+        var cur = sysData.values ? sysData.values[d.key] : d.def;
+        var curTxt = d.type === 'bool' ? (cur ? 'đang bật' : 'đang tắt') : (cur === null || cur === undefined ? '' : String(cur));
+        var defTxt = d.type === 'bool' ? (d.def ? 'mặc định bật' : 'mặc định tắt') : (d.def === null || d.def === undefined ? '' : String(d.def));
+        var u = d.unit || '';
+        var txt = [d.label, d.hint || '', d.group, gm.desc || '', d.key, u, d.applies || '', curTxt, curTxt && u ? curTxt + u : '', defTxt, defTxt && u ? defTxt + u : '', SYS_KEY_ALIAS[d.key] || ''].join(' ');
+        if (hasWords(txt, ws)) hitSettings.push({ d: d, cur: cur });
+      });
+    }
+
+    var hitUsers = [];
+    if (userRows) {
+      userRows.forEach(function (u) {
+        var txt = [u.UserName, u.FullName, u.Role, ROLES[u.Role] || '', u.Active ? 'hoạt động' : 'đã khóa', u.VpnAccess ? 'vpn được dùng' : 'không vpn', u.MustChangePassword ? 'chờ đổi mật khẩu' : ''].join(' ');
+        if (hasWords(txt, ws)) hitUsers.push(u);
+      });
+    }
+
+    var total = hitPages.length + hitSettings.length + hitUsers.length;
+    cnt.textContent = 'Tìm thấy ' + total + ' kết quả (' + hitPages.length + ' chức năng · ' + hitSettings.length + ' cài đặt · ' + hitUsers.length + ' người dùng)';
+
+    if (!total) {
+      body.appendChild(h('div', { class: 'empty' }, [
+        h('div', { text: 'Không thấy chức năng, cài đặt hay tài khoản nào khớp "' + q.value.trim() + '".' }),
+        btn('Xóa từ khóa tìm kiếm', function () { q.value = ''; draw(); }, 'primary')
+      ]));
+      return;
+    }
+
+    if (hitPages.length) {
+      body.appendChild(h('h3', { class: 'syshsec', text: 'Chức năng hệ thống (' + hitPages.length + ')' }));
+      var g1 = h('div', { class: 'syshgrid' });
+      hitPages.forEach(function (p) {
+        var m = SYS_HUB_CARDS[p.id] || {};
+        g1.appendChild(h('div', { class: 'syshcard', onclick: function () { location.hash = '#' + p.id; } }, [
+          h('div', { class: 'syshcardh' }, [h('span', { class: 'syshico' }, tiIcon(p.icon || 'settings')), h('div', { class: 'syshcardt' }, [h('b', { text: p.title })]), tiIcon('chevron-right')]),
+          m.desc ? h('div', { class: 'syshdesc', text: m.desc }) : null
+        ]));
+      });
+      body.appendChild(g1);
+    }
+
+    if (hitSettings.length) {
+      body.appendChild(h('h3', { class: 'syshsec', text: 'Cài đặt hệ thống (' + hitSettings.length + ')' }));
+      var listEl = h('div', { class: 'sysgrp' });
+      hitSettings.slice(0, 30).forEach(function (x) {
+        var d = x.d;
+        var valStr = d.type === 'bool' ? (x.cur ? 'Đang bật' : 'Đang tắt') : (x.cur === null || x.cur === undefined ? '(trống)' : String(x.cur) + (d.unit ? ' ' + d.unit : ''));
+        listEl.appendChild(h('div', { class: 'syshres', onclick: function () { location.hash = '#syscfg?q=' + encodeURIComponent(q.value.trim()); } }, [
+          h('div', { class: 'sysinfo' }, [
+            h('div', { class: 'systitle' }, [
+              h('span', { class: 'sysname', text: d.label }),
+              h('span', { class: 'sysscope', text: d.group }),
+              h('code', { class: 'syskey', text: d.key })
+            ]),
+            d.hint ? h('div', { class: 'syshint', text: d.hint }) : null
+          ]),
+          h('div', { class: 'syshval' }, [
+            h('b', { text: valStr }),
+            d.changed ? h('span', { class: 'syschg', text: '● đã đổi' }) : null,
+            tiIcon('chevron-right')
+          ])
+        ]));
+      });
+      if (hitSettings.length > 30)
+        listEl.appendChild(h('div', { class: 'info' }, [btn('Xem đủ ' + hitSettings.length + ' cài đặt ở trang Cài đặt hệ thống', function () { location.hash = '#syscfg?q=' + encodeURIComponent(q.value.trim()); }, 'primary')]));
+      body.appendChild(listEl);
+    }
+
+    if (hitUsers.length) {
+      body.appendChild(h('h3', { class: 'syshsec', text: 'Tài khoản người dùng (' + hitUsers.length + ')' }));
+      var ubox = h('div', { class: 'sysgrp' });
+      hitUsers.slice(0, 20).forEach(function (u) {
+        ubox.appendChild(h('div', { class: 'syshres', onclick: function () { location.hash = '#users?q=' + encodeURIComponent(u.UserName); } }, [
+          h('div', { class: 'sysinfo' }, [
+            h('div', { class: 'systitle' }, [
+              h('span', { class: 'sysname', text: (u.FullName || u.UserName) + ' (' + u.UserName + ')' }),
+              h('span', { class: 'sysscope', text: ROLES[u.Role] || u.Role }),
+              u.VpnAccess ? h('span', { class: 'sysscope s-web', text: 'VPN' }) : null,
+              !u.Active ? h('span', { class: 'sysscope s-sql', text: 'Đã khóa' }) : null
+            ])
+          ]),
+          tiIcon('chevron-right')
+        ]));
+      });
+      body.appendChild(ubox);
+    }
+  }
+
+  q.addEventListener('input', draw);
+  draw();
+  return function () { alive = false; };
+}
+
 // ------------------------------------------------------------ Người dùng, Nhật ký
-function pageUsers(page) {
+function pageUsers(page, params) {
   var roleOpts = Object.keys(ROLES).map(function (k) { return { id: k, name: ROLES[k] + ' (' + k + ')' }; }), out = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });
+  var q = h('input', { type: 'search', value: (params && params.q) || '', placeholder: 'Tìm tên đăng nhập, họ tên, vai trò, VPN, trạng thái…', style: 'width:300px;max-width:100%' });
+  var cnt = h('span', { class: 'hint' }), allRows = [];
   function edit(u) {
     dialog(u ? 'Sửa người dùng' : 'Thêm người dùng', [
       { name: 'userName', label: 'Tên đăng nhập', value: u ? u.UserName : '', readonly: !!u }, { name: 'fullName', label: 'Họ tên', value: u ? u.FullName : '' },
@@ -4412,31 +4591,48 @@ function pageUsers(page) {
         note: u ? 'Để trống nếu không đặt lại. Nếu đặt lại, người dùng phải đổi mật khẩu khi đăng nhập.' : 'Người dùng phải đổi mật khẩu ở lần đăng nhập đầu tiên.' }],
       function (v) { v.userId = u ? u.UserId : null; return api('POST', '/api/users', v).then(function () { toast('Đã lưu.'); load(); }); });
   }
-  function load() {
-    api('GET', '/api/users').then(function (rows) {
-      clear(out).appendChild(grid(rows, [{ key: 'UserName', label: 'Tên đăng nhập' }, { key: 'FullName', label: 'Họ tên' }, { key: 'Role', label: 'Vai trò', fmt: function (v) { return ROLES[v] || v; } },
-        { key: 'Active', label: 'Trạng thái', fmt: function (v, r) { return v ? (r.MustChangePassword ? 'Hoạt động (chờ đổi mật khẩu)' : 'Hoạt động') : 'Đã khóa'; } },
-        { key: 'VpnAccess', label: 'VPN', fmt: function (v) { return v ? 'Được dùng' : '–'; } },
-        { key: 'CreatedAt', label: 'Tạo lúc', fmt: fmtDT }, { key: 'LastLogin', label: 'Đăng nhập gần nhất', fmt: fmtDT }], { onRow: edit }));
-    }, fail);
+  function draw() {
+    var ws = words(q.value);
+    var rows = !ws.length ? allRows : allRows.filter(function (r) {
+      var txt = [r.UserName, r.FullName, r.Role, ROLES[r.Role] || '', r.Active ? 'hoạt động' : 'đã khóa',
+        r.MustChangePassword ? 'chờ đổi mật khẩu' : '', r.VpnAccess ? 'vpn được dùng' : 'không vpn'].join(' ');
+      return hasWords(txt, ws);
+    });
+    cnt.textContent = ws.length ? rows.length + ' / ' + allRows.length + ' tài khoản' : allRows.length + ' tài khoản';
+    clear(out).appendChild(grid(rows, [{ key: 'UserName', label: 'Tên đăng nhập' }, { key: 'FullName', label: 'Họ tên' }, { key: 'Role', label: 'Vai trò', fmt: function (v) { return ROLES[v] || v; } },
+      { key: 'Active', label: 'Trạng thái', fmt: function (v, r) { return v ? (r.MustChangePassword ? 'Hoạt động (chờ đổi mật khẩu)' : 'Hoạt động') : 'Đã khóa'; } },
+      { key: 'VpnAccess', label: 'VPN', fmt: function (v) { return v ? 'Được dùng' : '–'; } },
+      { key: 'CreatedAt', label: 'Tạo lúc', fmt: fmtDT }, { key: 'LastLogin', label: 'Đăng nhập gần nhất', fmt: fmtDT }], { onRow: edit, empty: 'Không có tài khoản nào khớp "' + q.value.trim() + '".' }));
   }
-  page.appendChild(h('div', { class: 'bar' }, [btn('Thêm người dùng', function () { edit(null); }, 'primary')]));
+  function load() {
+    api('GET', '/api/users').then(function (rows) { allRows = rows; draw(); }, fail);
+  }
+  q.addEventListener('input', draw);
+  page.appendChild(h('div', { class: 'bar' }, [btn('Thêm người dùng', function () { edit(null); }, 'primary'), q, cnt]));
   page.appendChild(out); load();
 }
 
 // ------------------------------------------------------------ Phân quyền & bật/tắt chức năng (Quản trị)
 function pageAccess(page) {
   var RO = ['Viewer', 'Supervisor', 'Engineer'], rows = [], out = h('div', { class: 'tablewrap' }), dirty = false;
+  var q = h('input', { type: 'search', placeholder: 'Tìm tên chức năng, quyền xem/sửa, mô tả…', style: 'width:280px;max-width:100%' }), cnt = h('span', { class: 'hint' });
   function has(a, r) { return a.indexOf(r) >= 0; }
   function setRole(a, r, on) { var i = a.indexOf(r); if (on && i < 0) a.push(r); if (!on && i >= 0) a.splice(i, 1); }
   function cb(on, fn, dis) { return h('input', { type: 'checkbox', checked: on, disabled: dis, onchange: function (e) { dirty = true; fn(e.target.checked); draw(); } }); }
   function draw() {
+    var ws = words(q.value), shown = 0;
     var t = h('table', { class: 'grid access' }), r1 = h('tr'), r2 = h('tr'), body = h('tbody');
     r1.appendChild(h('th', { rowspan: 2, text: 'Chức năng' })); r1.appendChild(h('th', { rowspan: 2, text: 'Bật' }));
     r1.appendChild(h('th', { colspan: 3, text: 'Được xem' })); r1.appendChild(h('th', { colspan: 3, text: 'Được nhập / sửa' }));
     r1.appendChild(h('th', { rowspan: 2, text: 'Nhập / sửa gồm' }));
     [0, 1].forEach(function () { RO.forEach(function (r) { r2.appendChild(h('th', { text: ROLES[r] })); }); });
     rows.forEach(function (p) {
+      if (ws.length) {
+        var txt = [p.title, p.id, p.on ? 'bật đang dùng' : 'tắt đang ẩn', p.editNote || 'chỉ xem',
+          p.view.map(function (r) { return ROLES[r] || r; }).join(' '), p.edit.map(function (r) { return ROLES[r] || r; }).join(' ')].join(' ');
+        if (!hasWords(txt, ws)) return;
+      }
+      shown++;
       var tr = h('tr', { class: p.on ? '' : 'off' });
       tr.appendChild(h('td', { text: p.title })); tr.appendChild(h('td', null, cb(p.on, function (v) { p.on = v; })));
       RO.forEach(function (r) { tr.appendChild(h('td', null, cb(has(p.view, r), function (v) { setRole(p.view, r, v); if (!v) setRole(p.edit, r, false); }, !p.on))); });
@@ -4444,6 +4640,7 @@ function pageAccess(page) {
       tr.appendChild(h('td', { class: 'wrap hint', text: p.hasEdit ? p.editNote || '' : 'chỉ xem' }));
       body.appendChild(tr);
     });
+    cnt.textContent = ws.length ? shown + ' / ' + rows.length + ' chức năng' : rows.length + ' chức năng';
     t.appendChild(h('thead', null, [r1, r2])); t.appendChild(body);
     clear(out).appendChild(t);
   }
@@ -4451,10 +4648,12 @@ function pageAccess(page) {
   function save(body, msg) {
     api('POST', '/api/access', body).then(function () { toast(msg + ' Đang tải lại menu…'); setTimeout(function () { location.reload(); }, 800); }, fail);
   }
+  q.addEventListener('input', draw);
   page.appendChild(h('div', { class: 'bar' }, [
     btn('Lưu phân quyền', function () { save({ pages: rows.map(function (p) { return { id: p.id, on: p.on, view: p.view, edit: p.edit }; }) }, 'Đã lưu.'); }, 'primary'),
     btn('Hủy thay đổi', function () { if (!dirty || confirmBox('Bỏ các thay đổi chưa lưu?')) load(); }),
-    btn('Trả về mặc định', function () { if (confirmBox('Trả mọi chức năng về quyền mặc định và bật lại tất cả?')) save({ reset: true }, 'Đã trả về mặc định.'); })]));
+    btn('Trả về mặc định', function () { if (confirmBox('Trả mọi chức năng về quyền mặc định và bật lại tất cả?')) save({ reset: true }, 'Đã trả về mặc định.'); }),
+    q, cnt]));
   page.appendChild(out); load();
   return function () { };
 }
@@ -4621,22 +4820,59 @@ var SYS_GRP_META = {
   'Ngưỡng màu – Máy chủ': { icon: 'gauge', desc: 'Ngưỡng tô màu vàng/đỏ trên trang Giám sát truyền thông → Máy chủ (CPU, RAM, ổ đĩa, SQL, Web, Collector).' },
   'Đăng nhập & bảo mật': { icon: 'lock', desc: 'Thời hạn phiên đăng nhập, ghi nhớ, khoá sai mật khẩu, độ mạnh mật khẩu và giới hạn truy cập VPN/4G.' }
 };
-function pageSysCfg(page) {
-  var top = h('div', { class: 'bar sysbar' }), layout = h('div', { class: 'syslayout' });
+var SYS_KEY_ALIAS = {
+  serverIp: 'lan wifi nội bộ cài app điện thoại',
+  vpnIp: 'tailscale 4g ngoài mạng từ xa',
+  overviewRefreshSec: 'tự động cập nhật màn hình chính',
+  backupLateHours: 'backup cloud drive nas quá hạn',
+  runWindowFactor: 'chu kỳ dừng máy timeout',
+  doorMaxCycles: 'bán tự động cửa mở emergency',
+  doorLikeCount: 'bán tự động cửa mở emergency',
+  recoverMaxShots: 'bù shot mất kết nối offline',
+  oeeIntervalMin: 'tính toán oee tự động',
+  oeeGoodPct: 'xanh đạt chỉ tiêu hiệu suất',
+  oeeWarnPct: 'vàng đỏ cảnh báo hiệu suất',
+  sundayDayOff: 'chủ nhật cuối tuần khsx nghỉ',
+  sundayNightOff: 'chủ nhật cuối tuần đêm thứ 7 khsx nghỉ',
+  holidayAutoOvertime: 'lễ chủ nhật tăng ca lẻ',
+  holidayOtMinMin: 'chủ nhật lễ chạy lố tăng ca',
+  holidayOtMinShots: 'chủ nhật lễ tăng ca shot',
+  holidaySkipNotify: 'chủ nhật lễ thông báo chuông',
+  dtIncludeOffline: 'tắt máy mất kết nối không khsx khongkh',
+  moldChangeWarnMin: 'smed thay khuôn vàng',
+  moldChangeBadMin: 'smed thay khuôn đỏ',
+  moldDefaultMaint: 'bảo dưỡng định kỳ shot khuôn',
+  moldNightDeadlineHour: 'chốt số ca đêm thiếu số',
+  sessionHours: 'hết phiên đăng xuất tự động',
+  rememberDays: 'cookie tự đăng nhập',
+  vpnRestrict: '4g tailscale ngoài mạng công ty'
+};
+var SYS_QUICK_CHIPS = ['Chủ nhật', 'OEE', 'Mất kết nối', 'Bảo dưỡng', 'Sao lưu', 'VPN', 'Mật khẩu', 'Ổ đĩa'];
+function pageSysCfg(page, params) {
+  var top = h('div', { class: 'bar sysbar' }), chipsBar = h('div', { class: 'sysqchips' }), layout = h('div', { class: 'syslayout' });
   var nav = h('div', { class: 'sysnav' }), box = h('div', { class: 'bkbox syscfg' });
-  var D = null, inputs = {}, items = [], dirty = false, activeGrp = '', onlyChanged = false;
-  var q = h('input', { type: 'search', placeholder: 'Tìm tên, giải thích, mục hoặc mã… (vd: chủ nhật oee)', style: 'width:320px;max-width:100%' });
+  var D = null, inputs = {}, items = [], dirty = false;
+  var activeGrp = (params && params.grp) || '', onlyChanged = false;
+  var q = h('input', { type: 'search', value: (params && params.q) || '', placeholder: 'Tìm mọi thông tin: tên, giải thích, giá trị, đơn vị, mã… (vd: chủ nhật, 85%)', style: 'width:340px;max-width:100%' });
   var cnt = h('span', { class: 'hint' });
   var btnChg = btn('Đã đổi', function () { onlyChanged = !onlyChanged; filter(); }, 'sysof', 'adjustments');
   var btnSave = btn('Lưu', save, 'primary', 'device-floppy');
   var btnReset = btn('Hủy thay đổi', function () { if (!dirty || confirmBox('Bỏ các thay đổi chưa lưu?')) load(); });
   layout.appendChild(nav); layout.appendChild(box);
-  page.appendChild(top); page.appendChild(layout);
+  page.appendChild(top); page.appendChild(chipsBar); page.appendChild(layout);
+
+  SYS_QUICK_CHIPS.forEach(function (lbl) {
+    chipsBar.appendChild(h('button', { type: 'button', class: 'syshchip', text: lbl, onclick: function () {
+      q.value = fold(q.value.trim()) === fold(lbl) ? '' : lbl;
+      if (q.value && activeGrp) activeGrp = '';
+      filter();
+    } }));
+  });
 
   q.addEventListener('input', function () {
     if (q.value.trim() && activeGrp) {
       var ws = words(q.value);
-      var hitInCur = items.some(function (it) { return it.grp === activeGrp && hasWords(it.searchText, ws) && (!onlyChanged || it.isChanged()); });
+      var hitInCur = items.some(function (it) { return it.grp === activeGrp && hasWords(it.searchText(), ws) && (!onlyChanged || it.isChanged()); });
       if (!hitInCur) activeGrp = '';
     }
     filter();
@@ -4723,9 +4959,13 @@ function pageSysCfg(page) {
         itemEl.appendChild(infoEl); itemEl.appendChild(ctrlEl);
         list.appendChild(itemEl);
 
+        var baseTxt = [d.label, d.hint || '', g, gm.desc || '', d.key, d.unit || '', scopeText, fmtDef(d), SYS_KEY_ALIAS[d.key] || ''].join(' ');
         items.push({
           grp: g, el: itemEl, isChanged: isChanged,
-          searchText: [d.label, d.hint || '', g, gm.desc || '', d.key, d.unit || '', scopeText].join(' ')
+          searchText: function () {
+            var curVal = d.type === 'bool' ? (inp.checked ? 'bật đang bật' : 'tắt đang tắt') : inp.value.trim();
+            return baseTxt + ' ' + curVal + (d.unit && curVal ? ' ' + curVal + d.unit : '') + (isChanged() ? ' đã đổi' : '');
+          }
         });
       });
       secEls[g] = { el: sec, cntEl: secCnt };
@@ -4748,7 +4988,7 @@ function pageSysCfg(page) {
     var byGrp = {};
     u.groups.forEach(function (g) { byGrp[g] = { total: 0, chg: 0, match: 0 }; });
     items.forEach(function (it) {
-      var st = byGrp[it.grp], ch = it.isChanged(), ok = (!ws.length || hasWords(it.searchText, ws)) && (!onlyChanged || ch);
+      var st = byGrp[it.grp], ch = it.isChanged(), ok = (!ws.length || hasWords(it.searchText(), ws)) && (!onlyChanged || ch);
       st.total++;
       if (ch) { st.chg++; chgTotal++; }
       if (ok) { st.match++; matchTotal++; }
@@ -4772,6 +5012,7 @@ function pageSysCfg(page) {
     allNb.nEl.textContent = (ws.length || onlyChanged) ? (matchTotal + '/' + items.length) : String(items.length);
     allNb.cEl.textContent = chgTotal ? String(chgTotal) : '';
     allNb.cEl.style.display = chgTotal ? '' : 'none';
+    [].forEach.call(chipsBar.children, function (c) { c.classList.toggle('on', fold(q.value.trim()) === fold(c.textContent)); });
     btnChg.classList.toggle('primary', onlyChanged);
     setBtn(btnChg, 'Đã đổi (' + chgTotal + ')', 'adjustments');
     cnt.textContent = visTotal + ' / ' + items.length + ' mục' + (dirty ? ' · chưa lưu' : '');

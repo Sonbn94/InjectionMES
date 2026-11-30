@@ -51,8 +51,9 @@ Cập nhật 24/11/2026. Xưởng đúc nhựa KB Tech.
 | Trang | Tính năng |
 |---|---|
 | **Danh mục** | Máy, Mẫu cấu hình máy, Khuôn, Ca, Giờ nghỉ, **Lịch sản xuất** (khai báo Chủ nhật có KHSX cả ngày / từng ca hoặc ngày Lễ nghỉ xưởng – tự tính lại OEE ngay khi lưu/xóa), Lý do dừng, Loại lỗi đúc, Lý do lệch số đếm, Ghi chú nhanh, Tên / Nhóm thông số, Loại phế. Tên cột ngắn gọn, ghi chú cách nhập chỉ có ở **file mẫu** (dòng tiêu đề, trong ngoặc) và gợi ý trong ô nhập; cột **Khách hàng** của khuôn (trước là *Sản phẩm*, 25/11/2026). Thêm / sửa / **sao chép**; **chọn nhiều dòng** để sửa / xóa cùng lúc; nhập nhiều dòng từ Excel / CSV / dán; file mẫu; **xuất Excel**. Khuôn quản lý theo Model / Item / Số # / mã tài sản; khuôn không có bộ đếm; chu kỳ bảo dưỡng. **Tem QR**: xuất Excel kèm ảnh tem và nút **In tem QR** (3–8 cm) cho máy và khuôn |
-| **Người dùng** | Tài khoản, vai trò, đặt lại mật khẩu |
-| **Phân quyền & tính năng** | Vai trò nào được xem / sửa từng chức năng; bật / tắt chức năng |
+| **Tổng quan hệ thống** (30/11/2026, Quản trị – Hệ thống) | Màn hình điều hướng trực quan dạng thẻ cho toàn bộ phân hệ **Hệ thống** (*Quản lý truy cập & bảo mật*, *Cấu hình vận hành & giao diện*, *Giám sát, cảnh báo & dữ liệu*) kèm lối tắt nhanh vào từng chuyên mục cài đặt. Ô tìm kiếm hợp nhất tìm đồng thời theo **chức năng**, **80 tùy chọn Cài đặt hệ thống** (gồm cả giá trị hiện tại, mặc định, đơn vị, từ khóa đồng nghĩa) và **tài khoản người dùng**; bấm kết quả nhảy thẳng tới đúng trang/mục cần xử lý |
+| **Người dùng** | Tài khoản, vai trò, đặt lại mật khẩu; ô tìm kiếm theo tên đăng nhập, họ tên, vai trò, VPN, trạng thái |
+| **Phân quyền & tính năng** | Vai trò nào được xem / sửa từng chức năng; bật / tắt chức năng; ô tìm kiếm theo tên chức năng, quyền, mô tả |
 | **Nhật ký thao tác** | Ai làm gì, lúc nào, từ máy nào (tìm theo mọi thông tin) |
 | **Thông báo** | Công tắc gửi thông báo đẩy, Liên hệ, giờ yên lặng; từng loại (máy dừng lâu, lỗi, mất kết nối, khuôn sắp / quá hạn bảo dưỡng, sự cố hệ thống): bật, ngưỡng, gửi cho vai trò / từng người, máy áp dụng, nhắc lại, mức khẩn, **mẫu tin có biến** + xem trước; tab *Nhật ký gửi*, *Thiết bị đã bật*. Chi tiết: [PHUONG_AN_THONG_BAO.md](PHUONG_AN_THONG_BAO.md) |
 

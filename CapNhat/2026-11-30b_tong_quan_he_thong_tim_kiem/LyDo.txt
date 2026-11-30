@@ -1,0 +1,13 @@
+Gói 2026-11-30b – Giao diện Tổng quan Hệ thống trực quan & tìm kiếm theo mọi thông tin liên quan
+
+Lý do:
+- Nhóm Hệ thống trước đây chưa có màn hình tổng quan trực quan mà mở thẳng vào Người dùng; đồng thời ô tìm kiếm trong Cài đặt hệ thống, Người dùng và Phân quyền cần tìm được theo mọi thông tin liên quan (giá trị hiện tại, mặc định, đơn vị, từ khóa đồng nghĩa, vai trò, trạng thái).
+
+Nội dung thay đổi (chỉ Web\wwwroot\app.js, Web\wwwroot\app.css – không đổi DB / C#):
+1. Trang Tổng quan hệ thống (#syshome, chỉ Quản trị):
+   - Lưới thẻ trực quan chia 3 mảng (Quản lý truy cập & bảo mật, Cấu hình vận hành & giao diện, Giám sát, cảnh báo & dữ liệu) kèm chip lối tắt nhảy thẳng tới từng chuyên mục cài đặt.
+   - Ô tìm kiếm hợp nhất tìm đồng thời Chức năng Hệ thống, 80 tùy chọn Cài đặt hệ thống (cả giá trị + đơn vị viết liền như "85%", từ đồng nghĩa như "tailscale") và Tài khoản người dùng.
+2. Cài đặt hệ thống (#syscfg):
+   - Nhận tham số ?grp= và ?q=, thêm chip gợi ý tìm nhanh, mở rộng tìm kiếm theo giá trị hiện tại, mặc định, đơn vị viết liền, trạng thái đã đổi và từ khóa đồng nghĩa.
+3. Người dùng (#users) & Phân quyền (#access):
+   - Thêm ô tìm kiếm tức thì theo mọi thông tin liên quan (tên, họ tên, vai trò, VPN, trạng thái; tên chức năng, quyền xem/sửa, mô tả).

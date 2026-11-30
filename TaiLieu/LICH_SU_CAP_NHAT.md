@@ -8,6 +8,17 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (b) – Giao diện Tổng quan Hệ thống trực quan & tìm kiếm mọi thông tin liên quan (gói `2026-11-30b_tong_quan_he_thong_tim_kiem`)
+**Lý do**: Nhóm *Hệ thống* có nhiều trang quản trị nhưng trước đây bấm vào chỉ mở thẳng trang *Người dùng* với thanh thẻ ngang phía trên, chưa có màn hình tổng quan trực quan; đồng thời ô tìm kiếm trong *Cài đặt hệ thống*, *Người dùng* và *Phân quyền* cần tìm được theo mọi thông tin liên quan (giá trị hiện tại, mặc định, đơn vị, từ khóa đồng nghĩa, vai trò, trạng thái).
+**Nội dung**:
+- Frontend (`src\MesWeb\wwwroot\app.js`, `src\MesWeb\wwwroot\app.css`):
+  - Thêm trang **Tổng quan hệ thống** (`#syshome`, chỉ Quản trị) làm trang đầu nhóm `h_sys`: chia thẻ trực quan theo 3 mảng (*Quản lý truy cập & bảo mật*, *Cấu hình vận hành & giao diện*, *Giám sát, cảnh báo & dữ liệu*) kèm chip lối tắt nhảy thẳng tới từng chuyên mục cài đặt (`#syscfg?grp=...`), và ô tìm kiếm hợp nhất tìm đồng thời trên **Chức năng Hệ thống**, **80 tùy chọn Cài đặt hệ thống** (cả giá trị + đơn vị viết liền như `85%`, từ đồng nghĩa như `tailscale`, `smed`, `khsx`...) và **Tài khoản người dùng** (bấm vào nhảy thẳng `#syscfg?q=...` hoặc `#users?q=...`).
+  - Nâng cấp `pageSysCfg`: nhận `?grp=` / `?q=`, bổ sung thanh chip gợi ý tìm nhanh (`Chủ nhật`, `OEE`, `Mất kết nối`, `Bảo dưỡng`, `Sao lưu`, `VPN`, `Mật khẩu`, `Ổ đĩa`), chỉ mục tìm kiếm gồm cả giá trị hiện tại, mặc định, đơn vị viết liền, trạng thái `đã đổi` và từ khóa đồng nghĩa (`SYS_KEY_ALIAS`).
+  - Thêm ô tìm kiếm nhiều từ không dấu trong **Người dùng** (`#users`: tên đăng nhập, họ tên, vai trò, VPN, trạng thái) và **Phân quyền & tính năng** (`#access`: tên chức năng, quyền xem/sửa, mô tả).
+- Không đổi C# / SQL.
+**Đã kiểm tra**: `node --check` `app.js`/`sw.js` OK; thử sống trên bản sao `MES_THU` + `bin\ThuWeb` cổng `8099`: `FUNC_CHECK` đạt toàn bộ (`cards=8` theo cấu hình Menu hiện tại, tìm `85%` ra cài đặt, tìm `__testadmin` ra user, `#syscfg?q=tailscale` lọc đúng 2 mục, tìm `#users` & `#access` đúng); kiểm giao diện `KiemTraGiaoDien.js` trên 5 cỡ màn hình (`1024×768`, `1366×650`, `1920×1080`, `768×1024`, `375×812`) đạt `0` lỗi trên cả `#syshome`, `#syscfg`, `#users`, `#access`; `99_SelfTest.sql` (tự `ROLLBACK`) đạt `TẤT CẢ ĐỀU ĐÚNG`. Đã xóa sạch `MES_THU` và `bin\ThuWeb`. **ĐÃ CÀI 30/11 07:35, THÀNH CÔNG** (sao lưu `Backup\2026-11-30b_tong_quan_he_thong_tim_kiem_20261130_073522`, Web 200, 4 dịch vụ Running).
+**Quay lại**: khôi phục `app.js`, `app.css` từ `Backup\`.
+
 ## 2026-11-30 (a) – Giao diện Cài đặt hệ thống theo 10 chuyên mục, tìm kiếm nhiều từ & giải thích chi tiết (gói `2026-11-30a_cai_dat_he_thong_theo_muc`)
 **Lý do**: Trang *Hệ thống → Cài đặt hệ thống* có 80 tuỳ chọn nhưng trước đây chỉ gộp trong 6 nhóm (nhóm *Ngưỡng & chỉ tiêu* và *Truyền thông & máy chủ* quá dài tới 24 mục mỗi nhóm), nhiều mục thiếu giải thích `Hint`, và tìm kiếm chưa hỗ trợ tìm nhiều từ không dấu.
 **Nội dung**:
@@ -1449,3 +1460,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-29c_lich_san_xuat_oee_chu_nhat** lúc 2026-11-29 22:31:50 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-29c_lich_san_xuat_oee_chu_nhat_20261129_223128`
 
 > **Đã cài gói 2026-11-30a_cai_dat_he_thong_theo_muc** lúc 2026-11-30 07:00:06 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30a_cai_dat_he_thong_theo_muc_20261130_065951`
+
+> **Đã cài gói 2026-11-30b_tong_quan_he_thong_tim_kiem** lúc 2026-11-30 07:35:29 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30b_tong_quan_he_thong_tim_kiem_20261130_073522`
