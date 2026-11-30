@@ -53,3 +53,5 @@
 53_LichSanXuat_OeeChuNhat.sql *
 54_KhuonTagOcr.sql          *
 55_GonCotTagKhuon.sql       *
+56_LyDoDungTuDong.sql       *
+57_KeHoachSanXuat.sql       *

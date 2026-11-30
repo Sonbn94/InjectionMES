@@ -62,13 +62,22 @@ function Test-DbThu {
 }
 
 function Restore-DbThu {
-    if (-not (Test-Path $BakDir)) {
-        throw "Không tìm thấy thư mục backup: $BakDir"
+    # 30/11/2026: lấy bản sao lưu TỨC THỜI COPY_ONLY của MES (chỉ đọc, không ảnh hưởng chuỗi sao lưu / tác vụ 02:00) để MES_THU
+    # luôn khớp schema + dữ liệu bản thật (bản 02:00 có thể thiếu cột của gói cài trong ngày). Lỗi → dùng bản .bak mới nhất ở $BakDir.
+    $bak = $null
+    try {
+        $bkRows = Invoke-SqlThu "SET NOCOUNT ON; SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(300))"
+        $bkDir = $bkRows[0].Trim(); if (-not $bkDir.EndsWith('\')) { $bkDir += '\' }
+        $tmpBak = $bkDir + 'MES_THU_copy_tmp.bak'
+        Invoke-SqlThu ("BACKUP DATABASE [MES] TO DISK = N'" + $tmpBak.Replace("'", "''") + "' WITH COPY_ONLY, INIT, FORMAT") | Out-Null
+        $bak = New-Object PSObject -Property @{ FullName = $tmpBak; Name = 'MES (COPY_ONLY tức thời)' }
+    } catch {
+        Write-Host ("Không sao lưu tức thời được (" + $_.Exception.Message + ") – dùng bản .bak mới nhất.") -ForegroundColor Yellow
     }
-
-    $bak = Get-ChildItem -Path "$BakDir\MES_*.bak" -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($null -eq $bak) {
-        throw "Không tìm thấy file backup nào khớp $BakDir\MES_*.bak"
+        if (-not (Test-Path $BakDir)) { throw "Không tìm thấy thư mục backup: $BakDir" }
+        $bak = Get-ChildItem -Path "$BakDir\MES_*.bak" -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($null -eq $bak) { throw "Không tìm thấy file backup nào khớp $BakDir\MES_*.bak" }
     }
 
     $dataRows = Invoke-SqlThu "SET NOCOUNT ON; SELECT CAST(SERVERPROPERTY('InstanceDefaultDataPath') AS nvarchar(300))"

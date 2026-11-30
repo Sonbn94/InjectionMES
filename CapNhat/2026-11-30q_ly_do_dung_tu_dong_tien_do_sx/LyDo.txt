@@ -1,0 +1,8 @@
+Ngày: 30/11/2026
+Lý do: (1) Giảm số lần phải nhập lý do dừng máy – máy không có KHSX / không chạy shot vẫn bị bắt nhập. (2) Hiển thị số hàng đã chạy so với KHSX – tiến độ sản xuất (KHSX đọc từ file Excel trên server mỗi 10 giây).
+Thay đổi:
+- Database\56_LyDoDungTuDong.sql: thêm lý do 'Dừng ngắn (tự động)' (DUNGNGAN, không có kế hoạch); ngưỡng hỏi lý do dừng 5 → 15 phút (giữ runSec).
+- Database\57_KeHoachSanXuat.sql: bảng dbo.ProductionPlan (KHSX) + view dbo.vw_PlanProgress (đã chạy = shot × cavity khi lắp khuôn khớp mã hàng, tốc độ 2 giờ, máy đang lắp) + GRANT mes_app / mes_grafana.
+- Web\MesWeb.exe: DowntimeAuto tự gán lý do mỗi 60 giây (kéo dài tới khi có shot: KHONGKH/BAOTRI/KHUONKH; trọn trong ngày/ca nghỉ → KHONGKH; không shot ±12 giờ → KHONGKH; dừng dưới 15 phút → DUNGNGAN), không ghi đè lý do người nhập; tính lại OEE khi gán lý do có kế hoạch. PlanApi /api/plan/* + tự đọc file Excel KHSX (Cài đặt hệ thống → Kế hoạch sản xuất → khsxFile) mỗi 10 giây, nhận cột theo tiêu đề tiếng Việt/Anh, đồng bộ theo Mã lệnh (dòng bị xóa khỏi file → Removed). 7 cài đặt mới.
+- Web\wwwroot\app.js, app.css: trang Hiệu suất & báo cáo → Tiến độ sản xuất (nhóm Chậm / Đúng tiến độ / Chưa chạy / Tạm dừng / Đã xong, thanh %, SP/giờ, dự kiến xong, thêm/sửa KHSX web, form Excel mẫu).
+- Web\wwwroot\app.css: thêm giới hạn chiều cao bảng Shot theo giờ cho máy tính bảng 761–1024px (kiểm tra toàn bộ phát hiện thanh cuộn ngang khuất ở 768×1024).

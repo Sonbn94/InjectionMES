@@ -72,6 +72,7 @@ namespace MesWeb
             VpnApi.Register(server);                    // trang VPN: loại, tài khoản, kết nối, thử (27/11/2026)
             FileInboxApi.Register(server);              // nhận file ảnh / zip từ điện thoại về server cho Quản trị (30/11/2026)
             MoldTagOcrApi.Register(server);             // chụp ảnh tag khuôn để thêm mới / cập nhật khuôn (30/11/2026)
+            PlanApi.Register(server);                    // Kế hoạch / tiến độ sản xuất (30/11/2026)
             server.Start();
             if (Environment.GetCommandLineArgs().Any(a => a.Equals("/nojobs", StringComparison.OrdinalIgnoreCase)))
             { Log("=== MesWeb chạy thử tại " + prefix + " – KHÔNG chạy việc nền (/nojobs) ==="); return server; }   // chạy thử song song bản chính (25/11/2026)
@@ -79,6 +80,8 @@ namespace MesWeb
             try { PhotoStore.MigrateOld(); } catch (Exception ex) { Log("Ảnh: lỗi chuyển thư mục ảnh cũ: " + ex.Message); }   // 1 lần: ảnh cũ → Root\Mục\năm\tháng
             PhotoStore.StartCleanup();                  // xóa ảnh quá hạn lưu, mọi mục (mỗi ngày)
             NotifyApi.Start();                          // dò sự cố gửi thông báo mỗi 30 giây
+            DowntimeAuto.Start();                      // tự gán lý do dừng mỗi 60 giây (30/11/2026)
+            PlanApi.Start();                            // tự đọc file Excel KHSX mỗi 10 giây
             CommMonitorApi.Start();                     // ping máy + lấy mẫu máy chủ mỗi phút
             ShotHourApi.Start();                        // tính shot theo giờ mỗi 5 phút
             ShotReportApi.StartAuto();                  // tự tạo báo cáo shot khách hàng sau giờ chốt mỗi ngày

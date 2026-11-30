@@ -34,7 +34,8 @@ namespace InjectionCollector.Core
 
         const string GGen = "Chung & hiển thị", GCol = "Thu thập dữ liệu máy", GOee = "OEE & hiệu suất", GCal = "Lịch sản xuất & ngày nghỉ",
                      GDt = "Lý do dừng", GMold = "Khuôn & điều kiện đúc", GKeep = "Lưu trữ dữ liệu",
-                     GComm = "Ngưỡng màu – Truyền thông máy đúc", GSrv = "Ngưỡng màu – Máy chủ", GSec = "Đăng nhập & bảo mật";
+                     GComm = "Ngưỡng màu – Truyền thông máy đúc", GSrv = "Ngưỡng màu – Máy chủ", GSec = "Đăng nhập & bảo mật",
+                     GPlan = "Kế hoạch sản xuất";
 
         public static readonly SettingDef[] Defs =
         {
@@ -79,6 +80,15 @@ namespace InjectionCollector.Core
             // ---- Lý do dừng
             B(GDt, "dtIncludeOffline", "Lý do dừng: tính cả thời gian Tắt máy / Mất kết nối", true, "Bật = cho phép gán lý do (VD: Không có KHSX) khi máy tắt nguồn để không tính OEE 0%; máy tắt nguồn đã có lý do kế hoạch sẽ không báo cảnh báo Mất kết nối.", false, "SQL"),
             I(GDt, "dtInheritMaxDays", "Tự nối lý do dừng kéo dài tối đa", 30, 2, 93, "ngày", "Lần dừng (VD: Không có KHSX) kéo dài nhiều ngày vẫn tự nối lý do cho sự kiện mới phát sinh.", false, "SQL"),
+            B(GDt, "dtAutoCalendar", "Tự gán 'Không có KHSX' khi dừng trọn trong ngày/ca nghỉ", true, "Lần dừng nằm hoàn toàn trong thời gian không có KHSX theo Lịch sản xuất (Chủ nhật nghỉ mặc định, ngày Lễ…) được tự gán lý do Không có KHSX, không hỏi.", false, "Web"),
+            I(GDt, "dtAutoNoShotHours", "Tự gán 'Không có KHSX' khi máy không có shot trước và sau lần dừng", 12, 0, 72, "giờ", "Không có shot nào trong N giờ trước và N giờ sau lần dừng → tự gán Không có KHSX. 0 = tắt.", false, "Web"),
+            T(GDt, "dtStickyReasons", "Lý do kéo dài tới khi máy chạy lại có shot", "KHONGKH,BAOTRI,KHUONKH", "Mã lý do (cách nhau dấu phẩy). Khi lần dừng trước của máy có lý do này, các lần dừng sau tự nhận cùng lý do cho tới khi máy ra shot thật.", false, "Web"),
+            I(GDt, "dtStickyMinShots", "Số shot để coi là máy đã chạy lại", 3, 1, 1000, "shot", "Giữa 2 lần dừng có ít hơn số shot này thì vẫn coi là cùng thời gian không sản xuất (lý do kéo dài vẫn áp dụng).", false, "Web"),
+            T(GDt, "dtShortReason", "Mã lý do tự gán cho lần dừng ngắn dưới ngưỡng hỏi", "DUNGNGAN", "Lần dừng ngắn hơn ngưỡng hỏi lý do (Lý do dừng → Cài đặt, mặc định 15 phút) tự gán mã này; vẫn tính vào OEE là dừng ngoài kế hoạch. Để trống = không gán.", false, "Web"),
+
+            // ---- Kế hoạch sản xuất (30/11/2026)
+            T(GPlan, "khsxFile", "File Excel KHSX trên server (tự đọc mỗi 10 giây)", "", "Đường dẫn đầy đủ trên máy chủ, VD: D:\\KHSX\\KHSX.xlsx hoặc \\\\NAS\\KHSX\\KHSX.xlsx. Để trống = chỉ nhập trên web. File đang mở trong Excel vẫn đọc được.", false, "Web"),
+            T(GPlan, "khsxSheet", "Tên sheet KHSX", "", "Để trống = sheet đầu tiên.", false, "Web"),
 
             // ---- Khuôn & điều kiện đúc
             I(GMold, "moldChangeWarnMin", "Thời gian thay khuôn vàng từ", 60, 1, 1440, "phút", "Ở Phân tích → Thay khuôn (SMED): tổng thời gian dừng thay khuôn và chỉnh máy đạt từ số phút này trở lên sẽ tô vàng.", true),

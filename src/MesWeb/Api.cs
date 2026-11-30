@@ -462,6 +462,7 @@ namespace MesWeb
                         DateTime a = (DateTime)t.Rows[0]["MinStart"], b = t.Rows[0]["MaxEnd"] is DBNull ? DateTime.Now : (DateTime)t.Rows[0]["MaxEnd"];
                         AnalysisApi.RecalcOee(a.AddDays(-1), b);
                     }
+                    DowntimeAuto.Run(false);
                     return;
                 }
                 var fb = Sql.Query(
@@ -485,6 +486,7 @@ namespace MesWeb
                     var times = fb.Rows.Cast<DataRow>().Select(r => (DateTime)r[0]).ToList();
                     AnalysisApi.RecalcOee(times.Min().AddDays(-1), DateTime.Now);
                 }
+                DowntimeAuto.Run(false);
             }
             catch (Exception ex) { Program.Log("Lý do dừng: tự nối lý do lỗi – " + ex.Message); }
         }

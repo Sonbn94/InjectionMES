@@ -75,6 +75,8 @@
     <Compile Include="WorkCalendar.cs" />
     <Compile Include="FileInbox.cs" />
     <Compile Include="MoldTagOcr.cs" />
+    <Compile Include="DowntimeAuto.cs" />
+    <Compile Include="Plan.cs" />
     <Compile Include="SystemSettings.cs" />
     <Compile Include="SystemSettings.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
