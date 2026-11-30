@@ -1,0 +1,6 @@
+Ngày: 30/11/2026
+Lý do: Trả trang Tải file lên server (#upload) về gọn sạch thuần tải file; tách nút Chụp ảnh (Camera) có capture="environment" và Chọn ảnh có sẵn trong hộp thoại tag khuôn; sửa triệt để lỗi kẹt cuộn .tagdlg trên điện thoại bằng cấu trúc .body cuộn mượt + .foot cố định.
+Thay đổi (chỉ Web\wwwroot\app.js và Web\wwwroot\app.css – không đổi C# / SQL):
+- Gỡ nút Chụp ảnh tag khuôn & Đọc tag khỏi #upload (giữ thẻ card mobile và Cài đặt khóa OCR trong Hệ thống -> Cài đặt hệ thống).
+- Tách nút Chụp ảnh (Camera) (capture="environment") và Chọn ảnh có sẵn trong openMoldTagDialog.
+- Chuẩn hóa .tagdlg và .ocrdlg dùng .body (cuộn mượt) + .foot (cố định đáy).

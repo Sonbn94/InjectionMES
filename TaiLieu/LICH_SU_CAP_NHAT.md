@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (g) – Tách nút Chụp ảnh (Camera) / Chọn ảnh, sửa lỗi kẹt cuộn hộp thoại tag khuôn & trả trang Tải file về gọn sạch (gói `2026-11-30g_camera_va_scroll_tag_khuon`)
+**Lý do**: (1) Trang *Tải file lên server* (`#upload`) chỉ cần thuần tải file, không cần nút *Chụp ảnh tag khuôn* / *Đọc tag*; (2) Nút chụp ảnh trong *Danh mục → Khuôn* cần mở thẳng camera sau trên điện thoại (`capture="environment"`) thay vì chỉ mở trình chọn file; (3) Hộp thoại `.tagdlg` bị kẹt cuộn do quy tắc `.overlay .dialog > * { flex: none; }` đè độ ưu tiên `.taggrid`.
+**Nội dung**:
+- Frontend (`src\MesWeb\wwwroot\app.js`, `src\MesWeb\wwwroot\app.css`, không đổi C# / SQL):
+  - Gỡ nút *Chụp ảnh tag khuôn* và *Đọc tag* khỏi `#upload` (giữ nguyên giao diện thẻ card mobile và *Cài đặt khóa OCR* trong *Hệ thống → Cài đặt hệ thống*).
+  - Trong hộp thoại `openMoldTagDialog`: tách 2 nút **Chụp ảnh (Camera)** (`<input type="file" accept="image/*" capture="environment">`) và **Chọn ảnh có sẵn** (`<input type="file" accept="image/*">`).
+  - Chuẩn hóa cấu trúc `.tagdlg` và `.ocrdlg` sang `<h3>` + `<div class="body">` (cuộn mượt toàn thân `-webkit-overflow-scrolling: touch`) + `<div class="foot">` (cố định nút chân).
+**Đã kiểm tra**: `node --check` `app.js`/`sw.js` OK; chạy kiểm thử tự động qua Edge headless trên `MES_THU` cổng `8099` ở cả **6 cỡ màn hình** (`1024×768`, `1366×650`, `1920×1080`, `768×1024`, `375×812`, `360×800`) xác nhận `#upload` không còn nút tag, `.tagdlg` có `capture="environment"`, `.body` cuộn được (`scrollTop > 0`), `.foot` hiện trọn trong màn hình, `0` lỗi JS/layout và đã kiểm tra trực quan ảnh chụp mobile `375×812`; `99_SelfTest.sql` (tự `ROLLBACK`) đạt `TẤT CẢ ĐỀU ĐÚNG`. **ĐÃ CÀI 30/11 13:52, THÀNH CÔNG** (sao lưu `Backup\2026-11-30g_camera_va_scroll_tag_khuon_20261130_135231`, Web 200, 4 dịch vụ Running).
+**Quay lại**: khôi phục `app.js`, `app.css` từ `Backup\`.
+
 ## 2026-11-30 (f) – Đưa nút Chụp ảnh tag khuôn vào trang Tải file, chuyển Cài đặt OCR sang Hệ thống & tối ưu giao diện điện thoại (gói `2026-11-30f_mobile_ui_va_ocr_he_thong`)
 **Lý do**: (1) Trên trang *Tải file lên server* (`#upload`) cần có luôn nút **Chụp ảnh tag khuôn** và nút **Đọc tag** trực tiếp trên từng ảnh đã tải lên; (2) Phần **Cài đặt OCR (Khóa API DPAPI)** thuộc nhóm quản trị hệ thống nên chuyển khỏi *Danh mục → Khuôn* sang *Hệ thống → Cài đặt hệ thống*; (3) Giao diện điện thoại (`360–375px`) cần xử lý dứt điểm lỗi tràn viền ở hộp thoại tag khuôn / OCR và danh sách file tải lên.
 **Nội dung**:
@@ -1514,3 +1524,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30e_gon_cot_khuon_va_model_gemini** lúc 2026-11-30 13:21:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30e_gon_cot_khuon_va_model_gemini_20261130_132107`
 
 > **Đã cài gói 2026-11-30f_mobile_ui_va_ocr_he_thong** lúc 2026-11-30 13:43:29 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30f_mobile_ui_va_ocr_he_thong_20261130_134317`
+
+> **Đã cài gói 2026-11-30g_camera_va_scroll_tag_khuon** lúc 2026-11-30 13:52:43 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30g_camera_va_scroll_tag_khuon_20261130_135231`

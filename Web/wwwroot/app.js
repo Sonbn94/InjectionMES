@@ -4652,13 +4652,15 @@ function openMoldOcrCfgDialog(onSaved) {
     ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) ov.remove(); } },
       h('div', { class: 'dialog ocrdlg' }, [
         h('h3', { text: 'Cài đặt bộ đọc ảnh tag khuôn (OCR)' }),
-        h('div', { class: 'row' }, [h('label', { text: 'Bộ OCR' }), engSel]),
-        h('div', { class: 'row' }, [h('label', { text: 'Model' }), modelInp]),
-        h('div', { class: 'row' }, [h('label', { text: 'Địa chỉ API / lệnh nội bộ' }), epInp]),
-        h('div', { class: 'row' }, [h('label', null, [h('span', { text: 'API Key ' }), keySt]), keyInp]),
-        cfg.hasKey ? h('label', { class: 'chk' }, [clrChk, h('span', { text: 'Xóa API Key đang lưu' })]) : null,
-        errBox,
-        h('div', { class: 'dlgfoot' }, [btn('Đóng', function () { ov.remove(); }), saveBtn])
+        h('div', { class: 'body' }, [
+          h('div', { class: 'row' }, [h('label', { text: 'Bộ OCR' }), engSel]),
+          h('div', { class: 'row' }, [h('label', { text: 'Model' }), modelInp]),
+          h('div', { class: 'row' }, [h('label', { text: 'Địa chỉ API / lệnh nội bộ' }), epInp]),
+          h('div', { class: 'row' }, [h('label', null, [h('span', { text: 'API Key ' }), keySt]), keyInp]),
+          cfg.hasKey ? h('label', { class: 'row checkrow' }, [clrChk, h('span', { text: 'Xóa API Key đang lưu' })]) : null,
+          errBox
+        ]),
+        h('div', { class: 'foot' }, [btn('Đóng', function () { ov.remove(); }), saveBtn])
       ]));
     document.body.appendChild(ov);
   }, fail);
@@ -4667,7 +4669,8 @@ function openMoldOcrCfgDialog(onSaved) {
 function openMoldTagDialog(opts) {
   opts = opts || {};
   var ov, photoData = '', scanning = false, moldRows = opts.rows || [];
-  var fInp = h('input', { type: 'file', accept: 'image/*', style: 'display:none' });
+  var camInp = h('input', { type: 'file', accept: 'image/*', capture: 'environment', style: 'display:none' });
+  var fileInp = h('input', { type: 'file', accept: 'image/*', style: 'display:none' });
   var engSel = h('select', { class: 'tageng' });
   var scanSt = h('span', { class: 'hint' });
   var modeBadge = h('div', { class: 'tagmode new', text: 'Thêm khuôn mới' });
@@ -4788,8 +4791,8 @@ function openMoldTagDialog(opts) {
     });
   }
 
-  fInp.onchange = function () {
-    var f = fInp.files && fInp.files[0]; fInp.value = '';
+  function handlePickFile(inp) {
+    var f = inp.files && inp.files[0]; inp.value = '';
     if (!f) return;
     scanSt.textContent = 'Đang xử lý ảnh…'; errBox.style.display = 'none';
     resizeTagJpegFile(f, 1400, 0.88).then(function (dataUrl) {
@@ -4801,7 +4804,9 @@ function openMoldTagDialog(opts) {
       scanSt.textContent = '';
       errBox.textContent = e.message || String(e); errBox.style.display = 'block';
     });
-  };
+  }
+  camInp.onchange = function () { handlePickFile(camInp); };
+  fileInp.onchange = function () { handlePickFile(fileInp); };
 
   var saveBtn = btn('Thêm khuôn mới', function () {
     saveBtn.disabled = true; errBox.style.display = 'none';
@@ -4834,38 +4839,41 @@ function openMoldTagDialog(opts) {
   ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) ov.remove(); } },
     h('div', { class: 'dialog wide tagdlg' }, [
       h('h3', { text: 'Thêm / cập nhật khuôn từ ảnh tag' }),
-      h('div', { class: 'bar tagbar' }, [
-        btn('Chụp / chọn ảnh tag', function () { fInp.click(); }, 'primary'),
-        fInp, engSel, rescanBtn, scanSt
-      ]),
-      h('div', { class: 'tagtop' }, [
-        imgPrev,
-        h('div', { class: 'tagmeta' }, [
-          modeBadge,
-          h('div', { class: 'tagf' }, [h('label', { text: 'Đối tượng lưu' }), targetSel])
+      h('div', { class: 'body tagbody' }, [
+        h('div', { class: 'bar tagbar' }, [
+          btn('Chụp ảnh (Camera)', function () { camInp.click(); }, 'primary'),
+          btn('Chọn ảnh có sẵn', function () { fileInp.click(); }),
+          camInp, fileInp, engSel, rescanBtn, scanSt
+        ]),
+        h('div', { class: 'tagtop' }, [
+          imgPrev,
+          h('div', { class: 'tagmeta' }, [
+            modeBadge,
+            h('div', { class: 'tagf' }, [h('label', { text: 'Đối tượng lưu' }), targetSel])
+          ])
+        ]),
+        errBox,
+        h('div', { class: 'taggrid' }, [
+          fCell('Model *', F.Model),
+          fCell('Item (Part Name) *', F.Item),
+          fCell('Số # khuôn *', F.MoldNo),
+          fCell('Mã khuôn', F.Code),
+          fCell('Mã tài sản (Asset No.)', F.AssetCode),
+          fCell('Khách hàng', F.ProductName),
+          fCell('Số cavity *', F.Cavity),
+          fCell('Chu kỳ chuẩn (s) *', F.StdCycleSec),
+          fCell('Ngày chế tạo (Y/M)', F.MadeDate),
+          fCell('Trọng lượng (kg)', F.WeightKg),
+          fCell('Kích thước (mm)', F.SizeMm),
+          fCell('Code No.', F.PartCode),
+          fCell('Chu kỳ bảo dưỡng (shot)', F.MaintIntervalShots),
+          h('div', { class: 'tagchks' }, [
+            h('label', { class: 'chk' }, [F.Active, h('span', { text: 'Đang dùng' })]),
+            h('label', { class: 'chk' }, [F.NoCounter, h('span', { text: 'Không có bộ đếm shot' })])
+          ])
         ])
       ]),
-      errBox,
-      h('div', { class: 'taggrid' }, [
-        fCell('Model *', F.Model),
-        fCell('Item (Part Name) *', F.Item),
-        fCell('Số # khuôn *', F.MoldNo),
-        fCell('Mã khuôn', F.Code),
-        fCell('Mã tài sản (Asset No.)', F.AssetCode),
-        fCell('Khách hàng', F.ProductName),
-        fCell('Số cavity *', F.Cavity),
-        fCell('Chu kỳ chuẩn (s) *', F.StdCycleSec),
-        fCell('Ngày chế tạo (Y/M)', F.MadeDate),
-        fCell('Trọng lượng (kg)', F.WeightKg),
-        fCell('Kích thước (mm)', F.SizeMm),
-        fCell('Code No.', F.PartCode),
-        fCell('Chu kỳ bảo dưỡng (shot)', F.MaintIntervalShots),
-        h('div', { class: 'tagchks' }, [
-          h('label', { class: 'chk' }, [F.Active, h('span', { text: 'Đang dùng' })]),
-          h('label', { class: 'chk' }, [F.NoCounter, h('span', { text: 'Không có bộ đếm shot' })])
-        ])
-      ]),
-      h('div', { class: 'dlgfoot' }, [btn('Đóng', function () { ov.remove(); }), saveBtn])
+      h('div', { class: 'foot' }, [btn('Đóng', function () { ov.remove(); }), saveBtn])
     ]));
   document.body.appendChild(ov);
 
@@ -4895,11 +4903,10 @@ function pageUpload(page) {
   var pickBtn = h('button', { type: 'button', class: 'btn primary', onclick: function () { fileInp.click(); } }, [
     tiIcon('cloud-upload'), h('span', { text: 'Chọn file tải lên' })
   ]);
-  var tagBtn = btn('Chụp ảnh tag khuôn', function () { openMoldTagDialog({}); }, 'primary');
   var q = h('input', { type: 'search', class: 'upq', placeholder: 'Tìm tên file, đuôi file…' });
   var info = h('span', { class: 'hint upinfo' });
   var refBtn = btn('Làm mới', load);
-  var top = h('div', { class: 'bar upbar-top' }, [pickBtn, tagBtn, fileInp, q, refBtn, info]);
+  var top = h('div', { class: 'bar upbar-top' }, [pickBtn, fileInp, q, refBtn, info]);
   var drop = h('div', {
     class: 'updrop', tabindex: 0,
     onclick: function () { fileInp.click(); },
@@ -5053,7 +5060,6 @@ function pageUpload(page) {
         : h('a', { class: 'upnamelink', href: fileUrl(f.name, false), download: f.name, text: f.name });
       var acts = h('div', { class: 'upacts' }, [
         f.isImg ? btn('Xem', function () { showImg(f.name); }) : null,
-        f.isImg ? btn('Đọc tag', function () { openMoldTagDialog({ photoUrl: fileUrl(f.name, true) }); }, 'primary') : null,
         h('a', { class: 'btn', href: fileUrl(f.name, false), download: f.name, text: 'Tải về' }),
         btn('Xóa', function () { delFile(f.name); }, 'danger')
       ]);
