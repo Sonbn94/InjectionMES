@@ -695,6 +695,7 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 /* Shot theo giờ */
 .shmat .tablewrap { flex: none; min-height: 0; margin-bottom: 10px; }
 @media (min-width: 761px) { .shmat .tablewrap { max-height: calc(100vh - 200px); } }   /* bảng cao hơn màn hình: tự cuộn trong khung, thanh cuộn ngang luôn thấy (rà giao diện 26/11) */
+@media (max-width: 760px) { .shmat .tablewrap { max-height: calc(100vh - 230px); } }   /* điện thoại: bảng tự cuộn 2 chiều trong khung (cột máy + dòng giờ đã dính – keept), thanh cuộn ngang luôn thấy (30/11) */
 table.shgrid td.shcell { min-width: 34px; text-align: center; font-size: 12.5px; }
 table.shgrid th { text-align: center; }
 .subhead { margin: 4px 0 8px; font-size: 16px; }

@@ -1,0 +1,4 @@
+Ngày: 30/11/2026
+Lý do: Kiểm tra giao diện tự động (CongCu\MayChuThu) phát hiện lỗi có từ trước: trang Shot theo giờ trên điện thoại (375×812) bảng máy × giờ cao hơn màn hình nên thanh cuộn ngang nằm tận đáy bảng, không thấy.
+Thay đổi (chỉ Web\wwwroot\app.css):
+- Điện thoại (≤760px): .shmat .tablewrap giới hạn chiều cao calc(100vh - 230px) – bảng tự cuộn 2 chiều trong khung, dòng giờ và cột máy vẫn dính, thanh cuộn ngang luôn thấy (máy tính đã có quy tắc tương tự từ 26/11).

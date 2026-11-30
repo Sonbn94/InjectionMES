@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (p) – Shot theo giờ trên điện thoại: bảng tự cuộn trong khung, thanh cuộn ngang luôn thấy (gói `2026-11-30p_shot_theo_gio_cuon_dien_thoai`)
+**Lý do**: Bộ kiểm tra giao diện mới (`CongCu\MayChuThu\ChayKiemTra.bat`) chạy toàn bộ 29 trang × 3 cỡ phát hiện lỗi **có từ trước**: *Shot theo giờ* ở 375×812 – bảng 37 máy × 24 giờ cao hơn màn hình, thanh cuộn ngang nằm tận đáy bảng (quy tắc giới hạn chiều cao 26/11 chỉ áp cho màn ≥ 761px).
+**Nội dung**: `src\MesWeb\wwwroot\app.css` – thêm `@media (max-width: 760px) { .shmat .tablewrap { max-height: calc(100vh - 230px); } }`.
+**Đã kiểm tra** (máy chủ thử `MES_THU` cổng 8099): `ChayKiemTra.bat --trang=shothour --anh` 3 cỡ 0 lỗi; thử tay qua Edge headless ở 375×812: khung bảng 582px vừa trong vùng cuộn 663px, vuốt ngang/dọc được, dòng giờ dính trên và cột máy dính trái, thanh cuộn ngang hiện; hồi quy nhóm Hiệu suất + Tổng quan (5 trang × 3 cỡ) 0 lỗi. **ĐÃ CÀI 30/11 18:34, THÀNH CÔNG** (tự cài: chỉ Web; sao lưu `Backup\2026-11-30p_shot_theo_gio_cuon_dien_thoai_20261130_183436`).
+**Quay lại**: khôi phục `Web\wwwroot\app.css` từ `Backup\`.
+
 ## 2026-11-30 (o) – Sửa thanh cuộn ngang bảng Máy đúc bị khuất (Giám sát truyền thông) (gói `2026-11-30o_sua_cuon_ngang_truyen_thong`)
 **Lý do**: Kiểm tra giao diện tự động trên **máy chủ thử** (`MES_THU` khôi phục từ `MES_20261130_0200.bak`, web thử `bin\ThuWeb` cổng `8099` `/nojobs`, tài khoản thử `claude_thu` chỉ có trong `MES_THU`) cho 12 trang đã đổi ở gói k–n, 3 cỡ 1366×768 / 768×1024 / 375×812: chỉ 1 lỗi – *Truyền thông → Máy đúc* ở 1366×768 thanh cuộn ngang bảng máy khuất dưới màn hình (quy tắc CSS cũ chỉ áp cho `.commbox > .tablewrap`).
 **Nội dung**: `src\MesWeb\wwwroot\app.css` – thêm bộ chọn `.commbox .syscfg > .tablewrap` vào quy tắc giới hạn chiều cao (min-width 761px).
@@ -1627,3 +1633,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30n_he_thong_khung_tim_kiem_dot3** lúc 2026-11-30 17:22:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30n_he_thong_khung_tim_kiem_dot3_20261130_172247`
 
 > **Đã cài gói 2026-11-30o_sua_cuon_ngang_truyen_thong** lúc 2026-11-30 17:52:38 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30o_sua_cuon_ngang_truyen_thong_20261130_175227`
+
+> **Đã cài gói 2026-11-30p_shot_theo_gio_cuon_dien_thoai** lúc 2026-11-30 18:34:44 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30p_shot_theo_gio_cuon_dien_thoai_20261130_183436`
