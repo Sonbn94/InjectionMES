@@ -1266,3 +1266,17 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
 .pbar { position: relative; height: 16px; min-width: 96px; background: #e5e7eb; border-radius: 8px; overflow: hidden; }
 .pbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; }
 .pbar span { position: relative; display: block; line-height: 16px; font-size: 11.5px; font-weight: 600; padding: 0 6px; color: #111827; text-align: left; }
+
+/* Phân quyền trên điện thoại (30/11/2026): bảng → thẻ từng chức năng */
+.acc-m { display: none; }
+@media (max-width: 760px) {
+  .acc-t { display: none !important; }
+  .acc-m { display: block; }
+  .acc-card.off > :not(.acc-mhead) { opacity: .5; }
+  .acc-mhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 16px; }
+  .acc-mhead .chk { font-size: 14px; }
+  .acc-mrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding-top: 4px; border-top: 1px dashed var(--line); }
+  .acc-ml { flex: 0 0 100%; font-size: 12px; color: #6b7280; font-weight: 600; }
+  .acc-mchk { min-height: 32px; }
+  .acc-mchk input, .acc-mhead input { width: 20px; height: 20px; }
+}

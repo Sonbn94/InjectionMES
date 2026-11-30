@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (t) – Trang Phân quyền & tính năng xem được trên điện thoại (gói `2026-11-30t_phan_quyen_dien_thoai`)
+**Lý do**: Trên điện thoại bảng phân quyền thành một cột ô tích không có tên vai trò – không đọc được.
+**Nội dung**: `app.js` – `pageAccess` thêm `drawCards` (≤ 760px: mỗi chức năng 1 thẻ, công tắc Bật/Tắt, ô tích Xem / Nhập-sửa ghi tên vai trò, Cấp riêng); `app.css` – `.acc-m`, `.acc-t`, `.acc-card`… Máy tính / máy tính bảng giữ bảng cũ.
+**Đã kiểm tra** (máy chủ thử 8099): `KiemTra.mjs` 31 trang × 3 cỡ 0 lỗi; thử tay 375×812 tích/bỏ Xem, Sửa tự tích Xem, bỏ Xem tự bỏ Sửa, tắt chức năng khóa ô tích, hộp cấp quyền theo người. **ĐÃ CÀI 30/11 21:18, THÀNH CÔNG** (tự cài: chỉ Web; sao lưu `Backup\2026-11-30t_phan_quyen_dien_thoai_20261130_211802`).
+
 ## 2026-11-30 (s) – Cập nhật Hướng dẫn sử dụng: lý do dừng tự gán, báo cáo chưa gán theo ca, Tiến độ sản xuất (gói `2026-11-30s_huong_dan_ly_do_dung_tien_do`)
 **Nội dung**: `src\MesWeb\wwwroot\huongdan.html` – mục 5 (ngưỡng 15 phút, số đỏ theo ca hiện tại, các quy tắc tự gán, mục con *Báo cáo chưa gán lý do theo ca* kèm 2 ảnh), mục 9 (5 → 15 phút), mục mới 14 *Tiến độ sản xuất (KHSX)*.
 **Đã kiểm tra**: `KiemTra.mjs --trang=guide` 3 cỡ 0 lỗi, ảnh hiển thị đúng. **ĐÃ CÀI 30/11, THÀNH CÔNG** (tự cài: chỉ Web; sao lưu `Backup/2026-11-30s_huong_dan_ly_do_dung_tien_do_20261130_210245`).
@@ -1657,3 +1662,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30r_ly_do_dung_theo_ca** lúc 2026-11-30 20:51:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30r_ly_do_dung_theo_ca_20261130_205151`
 
 > **Đã cài gói 2026-11-30s_huong_dan_ly_do_dung_tien_do** lúc 2026-11-30 21:02:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30s_huong_dan_ly_do_dung_tien_do_20261130_210245`
+
+> **Đã cài gói 2026-11-30t_phan_quyen_dien_thoai** lúc 2026-11-30 21:18:10 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30t_phan_quyen_dien_thoai_20261130_211802`

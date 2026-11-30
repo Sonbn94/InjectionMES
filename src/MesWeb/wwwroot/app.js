@@ -5636,7 +5636,33 @@ function pageAccess(page) {
       body.appendChild(tr);
     });
     t.appendChild(h('thead', null, [r1, r2])); t.appendChild(body);
-    box.appendChild(h('div', { class: 'tablewrap' }, t));
+    box.appendChild(h('div', { class: 'tablewrap acc-t' }, t));
+    box.appendChild(drawCards(vis));
+  }
+  /** Điện thoại (≤ 760px, 30/11/2026): mỗi chức năng 1 thẻ – ô tích có ghi tên vai trò (bảng nhiều cột không đọc được trên màn hẹp). */
+  function drawCards(vis) {
+    var wrap = h('div', { class: 'acc-m' });
+    function roleChecks(label, isEdit, p) {
+      if (isEdit && !p.hasEdit) return h('div', { class: 'acc-mrow' }, [h('span', { class: 'acc-ml', text: label }), h('span', { class: 'hint', text: 'Không áp dụng (chức năng chỉ để xem)' })]);
+      return h('div', { class: 'acc-mrow' }, [h('span', { class: 'acc-ml', text: label })].concat(RO.map(function (r) {
+        var on = has(isEdit ? p.edit : p.view, r);
+        return h('label', { class: 'chk acc-mchk' }, [cb(on, function (v) {
+          if (isEdit) { setRole(p.edit, r, v); if (v) setRole(p.view, r, true); } else { setRole(p.view, r, v); if (!v) setRole(p.edit, r, false); }
+        }, !p.on), h('span', { text: ROLES[r] })]);
+      })));
+    }
+    vis.forEach(function (p) {
+      p.viewUsers = p.viewUsers || []; p.editUsers = p.editUsers || [];
+      var chips = p.viewUsers.map(function (u) { var isE = has(p.editUsers, u); return h('span', { class: 'acc-chip' + (isE ? ' edit' : ''), title: uLabel(u), text: (isE ? '✎ ' : '👁 ') + u }); });
+      var bPick = btn('+ Người', function () { pickUsersDlg(p); }); bPick.disabled = !p.on;
+      wrap.appendChild(h('div', { class: 'mcard acc-card' + (p.on ? '' : ' off') }, [
+        h('div', { class: 'acc-mhead' }, [h('b', { text: p.title }), h('label', { class: 'chk' }, [cb(p.on, function (v) { p.on = v; }), h('span', { text: p.on ? 'Bật' : 'Tắt' })])]),
+        roleChecks('Xem', false, p), roleChecks('Nhập / sửa', true, p),
+        p.hasEdit && p.editNote ? h('div', { class: 'hint', text: 'Nhập / sửa gồm: ' + p.editNote }) : null,
+        h('div', { class: 'acc-mrow' }, [h('span', { class: 'acc-ml', text: 'Cấp riêng' }), h('div', { class: 'acc-ucell' }, chips.concat([bPick]))])
+      ]));
+    });
+    return wrap;
   }
   function hubOf(p) { for (var i = 0; i < HUBS.length; i++) if (HUBS[i].pages.indexOf(p.id) >= 0) return HUBS[i].id; return '_khac'; }
   function accText(p) { var vu = p.viewUsers || [], eu = p.editUsers || []; return [p.title, p.id, p.on ? 'bật đang dùng' : 'tắt đang ẩn đang tắt', p.editNote || 'chỉ xem', vu.concat(eu).map(uLabel).join(' '), vu.length ? 'cấp riêng' : '', p.view.map(function (r) { return ROLES[r] || r; }).join(' '), p.edit.map(function (r) { return ROLES[r] || r; }).join(' ')].join(' '); }

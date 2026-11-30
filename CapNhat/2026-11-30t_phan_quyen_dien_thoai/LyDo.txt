@@ -1,0 +1,6 @@
+Ngày: 30/11/2026
+Lý do: Trang Phân quyền & tính năng trên điện thoại không đọc được (bảng nhiều cột thành cột ô tích không có tên vai trò).
+Thay đổi:
+- Web\wwwroot\app.js, app.css: màn hình ≤ 760px hiện mỗi chức năng 1 thẻ – công tắc Bật/Tắt, ô tích Xem / Nhập-sửa có ghi tên vai trò, Nhập / sửa gồm, Cấp riêng theo người dùng. Máy tính / máy tính bảng giữ bảng cũ.
+Không sửa database, không dừng dịch vụ.
+Đã kiểm tra trên máy chủ thử MES_THU 8099: KiemTra.mjs 31 trang × 3 cỡ 0 lỗi; thử tay 375×812: tích/bỏ Xem, Sửa tự tích Xem, bỏ Xem tự bỏ Sửa, tắt chức năng khóa ô tích, mở hộp cấp quyền theo người.
