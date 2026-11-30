@@ -1,0 +1,7 @@
+Ngày: 30/11/2026
+Lý do: Bổ sung chức năng cho Quản trị (Admin) tải nhanh dữ liệu từ điện thoại / máy trạm (ảnh, file nén .zip/.7z, tài liệu...) về thư mục trên server, xem ảnh, tải về và xóa trực tiếp trên web.
+Thay đổi:
+- Collector\InjectionCollector.exe: thêm 3 cài đặt động uploadDir (mặc định D:\MES_NhanFile), uploadMaxMB (mặc định 200 MB), uploadAllowedExt trong SysSettings.Defs.
+- Web\MesWeb.exe: thêm FileInboxApi (/api/upload/files, POST/GET/DELETE /api/upload/file) chỉ cho phép Role.Admin + CSRF X-MES: 1, ghi stream trực tiếp không giữ toàn bộ file trong RAM, tự đổi tên nếu trùng, chống path traversal, chặn đuôi file thực thi (.exe, .bat, .ps1...), ghi AuditLog.
+- Web\wwwroot\app.js, Web\wwwroot\app.css: thêm trang Tải file lên server (#upload, chỉ Quản trị) trong mục Hệ thống & Tổng quan hệ thống với nút chọn nhiều file / kéo thả, thanh tiến trình %, tìm kiếm, xem ảnh phóng to, tải về và xóa.
+Không đổi SQL / cấu trúc database.

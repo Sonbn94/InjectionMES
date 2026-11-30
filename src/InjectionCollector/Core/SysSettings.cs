@@ -43,6 +43,9 @@ namespace InjectionCollector.Core
             T(GGen, "vpnIp", "Địa chỉ VPN của server (Tailscale – dùng khi ở ngoài, 4G)", "100.111.198.54", "Xem ở Hệ thống → VPN. Hiện ở trang Cài app khi truy cập từ ngoài công ty qua 4G/VPN.", true),
             I(GGen, "overviewRefreshSec", "Tổng quan tự làm mới mỗi", 10, 3, 300, "giây", "Chu kỳ trang Tổng quan xưởng tự tải lại trạng thái máy và OEE (3–300 giây).", true),
             N(GGen, "backupLateHours", "Báo sao lưu quá hạn sau", 26, 2, 240, "giờ", "Quá số giờ này chưa có bản sao lưu mới → tô đỏ ở Giám sát máy chủ và gửi thông báo sự cố.", true),
+            T(GGen, "uploadDir", "Thư mục lưu file tải từ điện thoại lên server", "", "Để trống = tự chọn ổ dữ liệu (VD: D:\\MES_NhanFile). Chỉ Quản trị dùng trang Tải file lên server.", false, "Web"),
+            I(GGen, "uploadMaxMB", "Dung lượng tối đa mỗi file tải lên server", 200, 1, 1024, "MB", "Giới hạn kích thước cho mỗi file gửi từ điện thoại / trình duyệt lên server (1–1024 MB).", false, "Web"),
+            T(GGen, "uploadAllowedExt", "Đuôi file cho phép tải lên server", "", "Ví dụ: .jpg,.png,.zip,.pdf (cách nhau dấu phẩy). Để trống = cho phép mọi file trừ file chạy (.exe, .bat, .ps1…).", false, "Web"),
 
             // ---- Thu thập dữ liệu máy (MachineRunner / CollectorHost) – có hiệu lực trong ~1 phút
             N(GCol, "runWindowFactor", "Cửa sổ Chạy = hệ số × chu kỳ chuẩn", 2, 1, 10, "× chu kỳ", "Thời gian chờ tối đa giữa 2 shot. Không ra shot quá khoảng này → chuyển sang Dừng (lùi mốc về sau shot cuối 1 chu kỳ).", false, "Collector"),

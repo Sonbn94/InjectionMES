@@ -8,6 +8,18 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (c) – Chức năng Quản trị tải file từ điện thoại / máy trạm lên server (gói `2026-11-30c_tai_file_len_server`)
+**Lý do**: Quản trị viên (`Admin`) cần gửi nhanh ảnh chụp, file nén (`.zip`, `.7z`) hoặc tài liệu từ điện thoại / máy trạm về lưu trữ trên máy chủ MES và quản lý trực tiếp trên web.
+**Nội dung**:
+- C# (`src\MesWeb\FileInbox.cs`, `MesWeb.csproj`, `Program.cs`, `src\InjectionCollector\Core\SysSettings.cs`):
+  - Thêm `FileInboxApi` (mọi endpoint bắt buộc `Role.Admin` + CSRF `X-MES: 1` với `POST`/`DELETE`): `GET /api/upload/files`, `POST /api/upload/file?name=...` (`MapRaw` ghi stream an toàn qua file tạm `.up`, tự thêm hậu tố ngày giờ nếu trùng tên, chống path traversal, chặn đuôi thực thi/script như `.exe`, `.bat`, `.ps1`, `.vbs`, `.js`…, ghi `AuditLog`), `GET /api/upload/file?name=...[&view=1]`, `DELETE /api/upload/file?name=...`.
+  - Thêm 3 cấu hình động trong `SysSettings.Defs` (nhóm *Chung & hiển thị*): `uploadDir` (để trống tự chọn `E:\MES_NhanFile → D:\MES_NhanFile → ..\Data\NhanFile`), `uploadMaxMB` (mặc định `200`, `1–1024 MB`), `uploadAllowedExt` (tùy chọn giới hạn danh sách đuôi cho phép). Không đổi database / SQL.
+- Frontend (`src\MesWeb\wwwroot\app.js`, `src\MesWeb\wwwroot\app.css`):
+  - Đăng ký trang `upload` (*Tải file lên server*, chỉ `ADMIN_PAGES`, biểu tượng `cloud-upload`) vào nhóm *Hệ thống* (`h_sys`) và *Tổng quan hệ thống* (`#syshome`).
+  - Màn hình `pageUpload`: chọn nhiều file / kéo thả, tải tuần tự qua `XMLHttpRequest` có thanh tiến trình `%` từng file, hiển thị đường dẫn lưu & dung lượng, ô tìm kiếm nhiều từ, xem thumbnail + phóng to ảnh (`.photoview`), tải về, xóa kèm hộp thoại xác nhận, responsive cho điện thoại và máy tính.
+**Đã kiểm tra**: `node --check` `app.js`/`sw.js` OK; MSBuild `Release|x86` 0 error; thử sống cô lập trên bản sao `MES_THU` + `bin\ThuWeb` cổng `8099` (`uploadDir` trỏ `bin\ThuInbox`): non-Admin (`Viewer`) bị `403`, thiếu `X-MES` bị `403`, chặn `.exe/.bat/.ps1` trả `400`, tải PNG/ZIP + trùng tên tự thêm hậu tố + path traversal sạch + `view=1` ảnh + tải nhị phân khớp byte + xóa OK, kiểm tra tìm kiếm & phóng to ảnh & thấy đủ 3 cài đặt mới trong `#syscfg`; `KiemTraGiaoDien.js` qua Edge headless trên 5 cỡ màn hình (`1024×768`, `1366×650`, `1920×1080`, `768×1024`, `375×812`) đạt `0` lỗi; `99_SelfTest.sql` (tự `ROLLBACK`) đạt `TẤT CẢ ĐỀU ĐÚNG`. Đã xóa sạch `MES_THU`, `bin\ThuWeb` và `bin\ThuInbox`. **CHƯA CÀI – đã đóng gói, chờ anh Sơn duyệt chạy `CAP_NHAT.bat`.**
+**Quay lại**: khôi phục `MesWeb.exe`, `InjectionCollector.exe`, `app.js`, `app.css` từ `Backup\`.
+
 ## 2026-11-30 (b) – Giao diện Tổng quan Hệ thống trực quan & tìm kiếm mọi thông tin liên quan (gói `2026-11-30b_tong_quan_he_thong_tim_kiem`)
 **Lý do**: Nhóm *Hệ thống* có nhiều trang quản trị nhưng trước đây bấm vào chỉ mở thẳng trang *Người dùng* với thanh thẻ ngang phía trên, chưa có màn hình tổng quan trực quan; đồng thời ô tìm kiếm trong *Cài đặt hệ thống*, *Người dùng* và *Phân quyền* cần tìm được theo mọi thông tin liên quan (giá trị hiện tại, mặc định, đơn vị, từ khóa đồng nghĩa, vai trò, trạng thái).
 **Nội dung**:

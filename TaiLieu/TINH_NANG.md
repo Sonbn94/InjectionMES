@@ -55,6 +55,7 @@ Cập nhật 24/11/2026. Xưởng đúc nhựa KB Tech.
 | **Người dùng** | Tài khoản, vai trò, đặt lại mật khẩu; ô tìm kiếm theo tên đăng nhập, họ tên, vai trò, VPN, trạng thái |
 | **Phân quyền & tính năng** | Vai trò nào được xem / sửa từng chức năng; bật / tắt chức năng; ô tìm kiếm theo tên chức năng, quyền, mô tả |
 | **Nhật ký thao tác** | Ai làm gì, lúc nào, từ máy nào (tìm theo mọi thông tin) |
+| **Tải file lên server** (30/11/2026, Quản trị – Hệ thống) | Quản trị tải nhiều file từ điện thoại / máy trạm (ảnh, `.zip`, `.7z`, `.pdf`, tài liệu…) lên thư mục trên máy chủ (mặc định `D:\MES_NhanFile` / cấu hình qua `Cài đặt hệ thống`: `uploadDir`, `uploadMaxMB` 200 MB, `uploadAllowedExt`); theo dõi tiến trình `%`, chống ghi đè trùng tên, chặn file thực thi (`.exe`, `.bat`, `.ps1`…), tìm kiếm, xem trước & phóng to ảnh, tải về, xóa và ghi `AuditLog` |
 | **Thông báo** | Công tắc gửi thông báo đẩy, Liên hệ, giờ yên lặng; từng loại (máy dừng lâu, lỗi, mất kết nối, khuôn sắp / quá hạn bảo dưỡng, sự cố hệ thống): bật, ngưỡng, gửi cho vai trò / từng người, máy áp dụng, nhắc lại, mức khẩn, **mẫu tin có biến** + xem trước; tab *Nhật ký gửi*, *Thiết bị đã bật*. Chi tiết: [PHUONG_AN_THONG_BAO.md](PHUONG_AN_THONG_BAO.md) |
 
 **Chuông 🔔** (mọi trang, mọi người): thông báo 7 ngày của mình, số chưa đọc; bấm thông báo → mở đúng trang xử lý.
