@@ -1197,3 +1197,23 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
   .upwrap td, .upwrap th { padding: 6px 8px; }
   .upacts .btn { padding: 4px 8px; font-size: 12px; }
 }
+
+/* Chụp ảnh tag khuôn để thêm / cập nhật khuôn (30/11/2026) */
+.tagdlg { max-width: 780px; width: min(780px, 96vw); max-height: 92dvh; display: flex; flex-direction: column; }
+.tagdlg .tagbar { margin-bottom: 8px; flex: none; }
+.tagtop { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 8px; flex: none; }
+.tagprev { width: 112px; height: 112px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; flex: none; background: #f3f4f6; }
+.tagmeta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tagmode { padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; }
+.tagmode.new { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+.tagmode.upd { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.taggrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; overflow-y: auto; flex: 1; min-height: 0; padding: 2px 2px 6px; }
+.tagf { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tagf label { font-size: 12px; color: var(--dim); font-weight: 600; }
+.tagf input, .tagf select { width: 100%; min-width: 0; }
+.tagchks { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 16px; }
+@media (max-width: 680px) {
+  .tagtop { flex-direction: column; }
+  .tagprev { width: 100%; height: 150px; object-fit: contain; }
+  .taggrid { grid-template-columns: 1fr; }
+}

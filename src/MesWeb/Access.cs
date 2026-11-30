@@ -64,6 +64,7 @@ namespace MesWeb
             new[] { "*", "/api/shotreport/", "shotreport" },
             new[] { "*", "/api/rejects", "rejects" },
             new[] { "*", "/api/catalog/", "catalog" },
+            new[] { "*", "/api/molds/tag-", "catalog" },
             new[] { "*", "/api/comm/", "comm" },
             new[] { "*", "/api/bugs", "bugs" },
         };

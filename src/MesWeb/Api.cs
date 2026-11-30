@@ -782,7 +782,16 @@ namespace MesWeb
                 C("Code", "text", "Mã khuôn").H("để trống = tự tạo Model-Item#Số", "Mã khuôn (trống = tự tạo Model-Item#Số)"), C("ProductName", "text", "Khách hàng").H("tên khách hàng, vd. SAMKWANG", "Sản phẩm", "Customer"), C("Cavity", "int", "Số cavity", true),
                 C("StdCycleSec", "num", "Chu kỳ chuẩn", true).H("giây / shot", "Chu kỳ chuẩn (s)"), C("Active", "bool", "Đang dùng"),
                 C("NoCounter", "bool", "Không có bộ đếm shot").H("1 = khuôn không gắn bộ đếm, 0 = có"), C("MaintIntervalShots", "int", "Chu kỳ bảo dưỡng").H("số shot, để trống = theo Cài đặt hệ thống (mặc định 50 000)", "Chu kỳ bảo dưỡng (shot, trống = mặc định)"),
-                C("AssetCode", "text", "Mã tài sản").H("số trên tem QR của khuôn, để trống = dùng mã khuôn", "Mã tài sản (tem QR trên khuôn, trống = chưa có)") } } },
+                C("AssetCode", "text", "Mã tài sản").H("số trên tem QR của khuôn, để trống = dùng mã khuôn", "Mã tài sản (tem QR trên khuôn, trống = chưa có)"),
+                // SQL 54 (30/11/2026): thuộc tính theo tem/tag khuôn (Samsung / khách hàng)
+                C("Material", "text", "Vật liệu nhựa").H("vd. NS3200, PPA+GF50, PC, PA46"),
+                C("MadeDate", "text", "Ngày chế tạo (Y/M)").H("năm/tháng trên tem, vd. 2026/11"),
+                C("WeightKg", "num", "Trọng lượng (kg)").H("số kg trên tem, vd. 936.0"),
+                C("SizeMm", "text", "Kích thước (mm)").H("vd. 400.0 x 550.0 x 575.2"),
+                C("Maker", "text", "Nhà chế tạo").H("vd. Samsung, DAEGWANG_G&M, P&Q TEC"),
+                C("PartCode", "text", "Code No.").H("mã linh kiện trên tem đời mới, vd. GH61-22733A016"),
+                C("MoldType", "text", "Loại khuôn (Type)").H("mục Type trên tem đời cũ, vd. SMART, OTHERS"),
+                C("EditionCav", "text", "Edition / Cav.").H("chuỗi gốc trên tem, vd. #16 / 1*1*2 (S*F*C)") } } },
             { "shift", new Table { Name = "Shift", Title = "Ca", Key = "ShiftId", Identity = true, OrderBy = "StartTime", Unique = new[] { "Name" }, Cols = new[] {
                 C("Name", "text", "Tên ca", true), C("StartTime", "time", "Bắt đầu", true).H("giờ:phút, vd. 08:00"), C("EndTime", "time", "Kết thúc", true).H("giờ:phút, vd. 20:00"), C("Active", "bool", "Đang dùng") } } },
             { "shiftbreak", new Table { Name = "ShiftBreak", Title = "Giờ nghỉ", Key = "Id", Identity = true, OrderBy = "ShiftId, StartTime", Unique = new[] { "ShiftId", "StartTime" }, Cols = new[] {
@@ -826,8 +835,14 @@ namespace MesWeb
             var t = TableOf(c);
             if (t.Name == "WorkCalendar" && !WorkCalendar.Installed())
                 throw new ApiException(400, "Chưa cài Database\\53_LichSanXuat_OeeChuNhat.sql.");
-            var cols = t.Cols.Select(x => (object)Json.Obj("name", x.Name, "type", x.Type, "label", x.Label, "hint", x.Hint, "aliases", x.Old, "required", x.Required, "options", x.Opts)).ToList();
-            string list = string.Join(", ", new[] { t.Key }.Concat(t.Cols.Where(x => x.Name != t.Key).Select(x => x.Name)));
+            var activeCols = ActiveCols(t);
+            var cols = activeCols.Select(x => (object)Json.Obj("name", x.Name, "type", x.Type, "label", x.Label, "hint", x.Hint, "aliases", x.Old, "required", x.Required, "options", x.Opts)).ToList();
+            string list = string.Join(", ", new[] { t.Key }.Concat(activeCols.Where(x => x.Name != t.Key).Select(x => x.Name)));
+            if (t.Name == "Mold" && HasMoldTagCols())
+            {
+                list += ", TagPhoto";
+                cols.Add(Json.Obj("name", "TagPhoto", "type", "photo", "label", "Ảnh tag", "readonly", true));
+            }
             if (HasAudit(t))                                               // cột chỉ đọc: người thêm, ngày thêm, người sửa + lần sửa gần nhất (28/11/2026)
             {
                 list += ", CreatedBy, CreatedAt, UpdatedBy, UpdatedAt";
@@ -846,13 +861,27 @@ namespace MesWeb
                             "rows", Sql.Query("SELECT " + list + " FROM dbo." + t.Name + " ORDER BY " + t.OrderBy));
         }
 
-        static bool? _moldAudit;
+        static bool? _moldAudit, _moldTagCols;
+        static readonly HashSet<string> MoldTagColNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        { "Material", "MadeDate", "WeightKg", "SizeMm", "Maker", "PartCode", "MoldType", "EditionCav" };
         /// <summary>Đã cài 51_KhuonNguoiThemMaTaiSan.sql (Mold có CreatedBy / CreatedAt / UpdatedBy / UpdatedAt)? Nhớ kết quả "có"; chưa có thì hỏi lại.</summary>
         internal static bool HasMoldAudit()
         {
             if (_moldAudit == true) return true;
             try { _moldAudit = Sql.Scalar("SELECT COL_LENGTH(N'dbo.Mold', N'UpdatedAt')") is short; } catch { _moldAudit = false; }
             return _moldAudit == true;
+        }
+        /// <summary>Đã cài 54_KhuonTagOcr.sql (Mold có đủ 9 cột thuộc tính tag khuôn)? Nhớ kết quả "có"; chưa có thì hỏi lại.</summary>
+        internal static bool HasMoldTagCols()
+        {
+            if (_moldTagCols == true) return true;
+            try { _moldTagCols = Sql.Scalar("SELECT COL_LENGTH(N'dbo.Mold', N'TagPhoto')") is short; } catch { _moldTagCols = false; }
+            return _moldTagCols == true;
+        }
+        static Col[] ActiveCols(Table t)
+        {
+            if (t.Name == "Mold" && !HasMoldTagCols()) return t.Cols.Where(c => !MoldTagColNames.Contains(c.Name)).ToArray();
+            return t.Cols;
         }
         static bool HasAudit(Table t) { return t.Audit && HasMoldAudit(); }
 
@@ -1108,7 +1137,7 @@ namespace MesWeb
             var rows = c.Body.TryGetValue("rows", out rowsObj) ? rowsObj as List<object> : null;
             if (rows == null || rows.Count == 0) throw new ApiException(400, "Không có dòng dữ liệu nào.");
             if (rows.Count > 2000) throw new ApiException(400, "Tối đa 2.000 dòng mỗi lần.");
-            var cols = t.Cols.Where(x => !(t.Identity && x.Name == t.Key)).ToList();
+            var cols = ActiveCols(t).Where(x => !(t.Identity && x.Name == t.Key)).ToList();
             var added = new List<object>(); var skipped = new List<object>(); var errors = new List<object>();
             for (int i = 0; i < rows.Count; i++)
             {
@@ -1182,7 +1211,7 @@ namespace MesWeb
             bool isNew = string.IsNullOrEmpty(key);
 
             if (t.Name == "Mold") PrepareMold(vals, key);
-            var cols = t.Cols.Where(x => t.Identity || isNew || x.Name != t.Key).ToList();     // không đổi mã của dòng đã có
+            var cols = ActiveCols(t).Where(x => t.Identity || isNew || x.Name != t.Key).ToList();     // không đổi mã của dòng đã có
             var args = new List<object>(); var conv = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
             foreach (var col in cols)
             {

@@ -90,6 +90,10 @@ namespace InjectionCollector.Core
             I(GMold, "moldNightDeadlineHour", "Chốt cập nhật shot khuôn ca đêm trước (giờ)", 8, 1, 12, "giờ", "Đến giờ này mà khuôn đang lắp chưa có số đọc trong ca đêm → cảnh báo MOLD_NIGHT (tự bỏ qua ở ca đêm ngày nghỉ).", false),
             B(GMold, "moldNightMissing", "Quá giờ chốt: tự tạo dòng \"Thiếu số\" cho khuôn chưa cập nhật", true, "Quá giờ chốt sáng hôm sau mà chưa nhập số đọc → tạo dòng \"Thiếu số\"; dòng tự đóng khi nhập số đọc sau đó.", false),
             I(GMold, "condStableShots", "Điều kiện đúc: số shot chạy ổn định mới lưu phiên bản", 20, 1, 1000, "shot", "Đổi thông số rồi giữ nguyên chạy đủ số shot này mới lưu điều kiện mới; đổi liên tiếp khi chưa đủ shot (chạy thử) thì không lưu.", false, "SQL"),
+            T(GMold, "moldOcrEngine", "Bộ đọc ảnh tag khuôn (OCR)", "gemini", "Chọn bộ đọc: gemini (Gemini Vision API – mặc định), openai_compat (Ollama / LM Studio / vLLM chạy offline trên server), local_cmd (lệnh/script OCR offline nội bộ), winocr (Windows OCR tích hợp sẵn).", false, "Web"),
+            T(GMold, "moldOcrModel", "Model đọc ảnh tag khuôn", "gemini-2.5-flash", "Tên model AI Vision (VD: gemini-2.5-flash cho Gemini; qwen2.5vl:7b cho Ollama offline). Bỏ qua nếu dùng winocr/local_cmd.", false, "Web"),
+            T(GMold, "moldOcrEndpoint", "Địa chỉ API / lệnh bộ OCR nội bộ", "", "Để trống = địa chỉ mặc định của Gemini. Khi chạy offline: nhập URL chuẩn OpenAI (VD http://127.0.0.1:11434/v1/chat/completions) hoặc lệnh local_cmd (dùng {file} thay đường dẫn ảnh).", false, "Web"),
+            I(GMold, "moldOcrTimeoutSec", "Thời gian chờ đọc ảnh tag khuôn", 30, 5, 120, "giây", "Thời gian tối đa chờ bộ OCR trả kết quả cho mỗi ảnh chụp tag khuôn (5–120 giây).", false, "Web"),
 
             // ---- Lưu trữ dữ liệu (usp_PurgeOldData chạy 02:00; ảnh / giám sát / log do MesWeb – Collector tự dọn)
             I(GKeep, "keepShotDays", "Giữ dữ liệu shot", 730, 30, 3650, "ngày", "Dọn dữ liệu chi tiết từng shot cũ hơn số ngày này lúc 02:00 (dữ liệu tổng hợp OeeShift và ShotHour vẫn giữ).", false, "SQL"),

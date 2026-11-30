@@ -1,0 +1,7 @@
+Ngày: 30/11/2026
+Lý do: Bổ sung 9 thuộc tính còn thiếu theo tem khuôn (Samsung / khách hàng) vào bảng dbo.Mold và thêm chức năng chụp ảnh tag khuôn trong Danh mục -> Khuôn để tự động đọc thông tin, thêm khuôn mới hoặc cập nhật khuôn sẵn có, hỗ trợ kiến trúc mở nhiều bộ OCR (Gemini Vision API mặc định + Ollama/vLLM offline + script OCR nội bộ + Windows OCR).
+Thay đổi:
+- Database\54_KhuonTagOcr.sql: idempotent, thêm 9 cột NULL vào dbo.Mold (Material, MadeDate, WeightKg, SizeMm, Maker, PartCode, MoldType, EditionCav, TagPhoto).
+- Collector\InjectionCollector.exe: thêm 4 cài đặt động moldOcrEngine, moldOcrModel, moldOcrEndpoint, moldOcrTimeoutSec trong SysSettings.Defs.
+- Web\MesWeb.exe: thêm MoldTagOcrApi (4 provider OCR, mã hóa API Key DPAPI, tự tách MoldNo/Cavity, tự khớp khuôn sẵn có, lưu ảnh TagKhuon qua PhotoStore), mở rộng danh mục mold trong Api.cs và phân quyền Access.cs.
+- Web\wwwroot\app.js, Web\wwwroot\app.css: thêm nút Chụp ảnh tag khuôn, Cài đặt OCR (Admin), cột Ảnh tag và hộp thoại moldTagDialog / moldOcrCfgDialog responsive.

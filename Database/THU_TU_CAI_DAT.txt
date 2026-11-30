@@ -51,3 +51,4 @@
 51_KhuonNguoiThemMaTaiSan.sql *
 52_SuaOeeVaLyDoDung.sql     *
 53_LichSanXuat_OeeChuNhat.sql *
+54_KhuonTagOcr.sql          *

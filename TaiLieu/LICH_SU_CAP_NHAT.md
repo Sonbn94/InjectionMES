@@ -8,6 +8,20 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (d) – Thêm / cập nhật khuôn bằng chụp ảnh tag khuôn & mở rộng 9 thuộc tính khuôn (gói `2026-11-30d_khuon_tag_ocr`)
+**Lý do**: Xưởng có nhiều tem khuôn kim loại tiêu chuẩn Samsung Electronics (gồm Model Name, Part Name, Asset No., Edition/Cav., Material, Date(Y/M), Weight, Size(mm), Maker, Code No. / Type). Cần bổ sung đủ các thuộc tính còn thiếu vào bảng `dbo.Mold` và cho phép chụp/chọn ảnh tag khuôn để tự động nhận dạng, thêm khuôn mới hoặc cập nhật bổ sung thông tin cho khuôn sẵn có (ưu tiên Gemini Vision API và có kiến trúc mở chuyển sang bộ OCR offline chạy trên server sau này).
+**Nội dung**:
+- SQL (`Database\54_KhuonTagOcr.sql`, đăng ký `THU_TU_CAI_DAT.txt`): idempotent, thêm 9 cột `NULL` vào `dbo.Mold` (`Material`, `MadeDate`, `WeightKg`, `SizeMm`, `Maker`, `PartCode`, `MoldType`, `EditionCav`, `TagPhoto`).
+- C# (`src\MesWeb\MoldTagOcr.cs`, `Api.cs`, `Access.cs`, `Program.cs`, `MesWeb.csproj`, `src\InjectionCollector\Core\SysSettings.cs`):
+  - Thêm `MoldTagOcrApi` theo kiến trúc mở `IMoldTagOcrProvider` gồm 4 bộ nhận dạng: `gemini` (Gemini Vision API mặc định), `openai_compat` (Ollama / LM Studio / vLLM chạy offline nội bộ), `local_cmd` (script OCR offline trên server), `winocr` (Windows.Media.Ocr tích hợp sẵn).
+  - API Key mã hóa bằng DPAPI (`LocalMachine`) lưu ở `WebSetting 'MoldOcrKey'`, chỉ `Role.Admin` được cấu hình qua `POST /api/molds/ocr-key`, không bao giờ trả lại key về trình duyệt.
+  - Endpoints: `GET /api/molds/ocr-config`, `POST /api/molds/ocr-key`, `POST /api/molds/tag-scan` (tự tách `MoldNo`/`Cavity` từ `Edition/Cav.`, tự đối chiếu khuôn sẵn có theo `AssetCode` / `Model+Item+MoldNo` / `Code`), `POST /api/molds/tag-save` (thêm mới hoặc cập nhật + lưu ảnh qua `PhotoStore.Save("TagKhuon", ...)` + `AuditLog`), `GET /api/molds/tag-photo/{id}`.
+  - Thêm 4 cài đặt động vào `SysSettings.Defs` (`moldOcrEngine`, `moldOcrModel`, `moldOcrEndpoint`, `moldOcrTimeoutSec`); mở rộng danh mục `mold` trong `Api.cs` kèm kiểm tra `HasMoldTagCols()` tương thích ngược.
+- Frontend (`src\MesWeb\wwwroot\app.js`, `src\MesWeb\wwwroot\app.css`):
+  - Tab **Danh mục → Khuôn**: thêm nút **Chụp ảnh tag khuôn** (hộp thoại `moldTagDialog` thu gọn JPEG client-side 1400px, chọn nhanh bộ OCR, tự nhận diện chế độ *Thêm khuôn mới* hay *Cập nhật khuôn sẵn có*, chỉnh sửa/lưu), nút **Cài đặt OCR** (chỉ Admin), và cột **Ảnh tag** (bấm *Xem ảnh* mở phóng to).
+**Đã kiểm tra**: `node --check` `app.js`/`sw.js` OK; MSBuild `Release|x86` 0 error; thử sống cô lập trên `MES_THU` + `bin\ThuWeb` cổng `8099` + `bin\ThuPhotos`: `54_KhuonTagOcr.sql` chạy 2 lần idempotent OK, phân quyền Viewer/Engineer/Admin đúng, lưu/xóa API Key DPAPI không lộ secret, `winocr` offline tách đúng `MadeDate`/`SizeMm`/`Cavity`/`MoldNo` trên ảnh thật `IMG_20261127_113647.jpg`, `tag-save` thêm mới + cập nhật + lưu ảnh JPEG + `tag-photo/{id}` + `/api/catalog/mold` đủ 9 cột mới; `KiemTraGiaoDien.js` qua Edge headless trên 5 cỡ màn hình (`1024×768`, `1366×650`, `1920×1080`, `768×1024`, `375×812`) cho cả `#catalog` tab Khuôn lẫn hộp thoại `.tagdlg` đạt `0` lỗi; `99_SelfTest.sql` (tự `ROLLBACK`) đạt `TẤT CẢ ĐỀU ĐÚNG`. Đã dọn sạch `MES_THU`, `bin\ThuWeb`, `bin\ThuPhotos`. **ĐÃ CÀI 30/11 12:49, THÀNH CÔNG** (sao lưu `Backup\2026-11-30d_khuon_tag_ocr_20261130_124941`, SQL 54 OK, Web 200, 4 dịch vụ Running).
+**Quay lại**: khôi phục `MesWeb.exe`, `InjectionCollector.exe`, `app.js`, `app.css` từ `Backup\` (9 cột `NULL` trên `dbo.Mold` an toàn giữ nguyên).
+
 ## 2026-11-30 (c) – Chức năng Quản trị tải file từ điện thoại / máy trạm lên server (gói `2026-11-30c_tai_file_len_server`)
 **Lý do**: Quản trị viên (`Admin`) cần gửi nhanh ảnh chụp, file nén (`.zip`, `.7z`) hoặc tài liệu từ điện thoại / máy trạm về lưu trữ trên máy chủ MES và quản lý trực tiếp trên web.
 **Nội dung**:
@@ -1474,3 +1488,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30a_cai_dat_he_thong_theo_muc** lúc 2026-11-30 07:00:06 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30a_cai_dat_he_thong_theo_muc_20261130_065951`
 
 > **Đã cài gói 2026-11-30b_tong_quan_he_thong_tim_kiem** lúc 2026-11-30 07:35:29 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30b_tong_quan_he_thong_tim_kiem_20261130_073522`
+
+> **Đã cài gói 2026-11-30c_tai_file_len_server** lúc 2026-11-30 12:26:54 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30c_tai_file_len_server_20261130_122635`
+
+> **Đã cài gói 2026-11-30d_khuon_tag_ocr** lúc 2026-11-30 12:49:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30d_khuon_tag_ocr_20261130_124941`

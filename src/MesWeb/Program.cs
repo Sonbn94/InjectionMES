@@ -71,6 +71,7 @@ namespace MesWeb
             BugApi.Register(server);                    // báo lỗi / góp ý → Quản trị duyệt → Claude sửa (27/11/2026)
             VpnApi.Register(server);                    // trang VPN: loại, tài khoản, kết nối, thử (27/11/2026)
             FileInboxApi.Register(server);              // nhận file ảnh / zip từ điện thoại về server cho Quản trị (30/11/2026)
+            MoldTagOcrApi.Register(server);             // chụp ảnh tag khuôn để thêm mới / cập nhật khuôn (30/11/2026)
             server.Start();
             if (Environment.GetCommandLineArgs().Any(a => a.Equals("/nojobs", StringComparison.OrdinalIgnoreCase)))
             { Log("=== MesWeb chạy thử tại " + prefix + " – KHÔNG chạy việc nền (/nojobs) ==="); return server; }   // chạy thử song song bản chính (25/11/2026)

@@ -1,0 +1,829 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using InjectionCollector.Core;
+
+namespace MesWeb
+{
+    /// <summary>
+    /// Chức năng chụp ảnh tag khuôn để tự động đọc thông tin và thêm mới / cập nhật khuôn (30/11/2026).
+    /// Thiết kế mở qua IMoldTagOcrProvider để đổi bộ OCR trong Cài đặt hệ thống:
+    ///   - gemini        : Gemini Vision API (mặc định, độ chính xác cao trên tem kim loại xoay/chói)
+    ///   - openai_compat : API chuẩn OpenAI Vision (Ollama, LM Studio, vLLM chạy 100% offline trên server)
+    ///   - local_cmd     : gọi lệnh/script OCR offline nội bộ trên server (PaddleOCR / EasyOCR / Python...)
+    ///   - winocr        : Windows.Media.Ocr tích hợp sẵn trên Windows (fallback offline không cần cài thêm)
+    /// API Key được mã hóa DPAPI (LocalMachine) lưu trong dbo.WebSetting (Name = 'MoldOcrKey'), không bao giờ trả về web.
+    /// </summary>
+    internal static class MoldTagOcrApi
+    {
+        static readonly byte[] KeyEntropy = Encoding.UTF8.GetBytes("InjectionMES.MoldTagOcr.2026");
+
+        const string SystemPrompt =
+            "You extract structured data from an injection mold metal nameplate/tag photo (e.g. Samsung Electronics Mobile eXperience Business mold tag, which may be rotated 90 degrees or photographed at an angle). " +
+            "Return ONLY a valid JSON object (no markdown fences, no commentary) with these exact keys (use empty string \"\" if a field is not present or unreadable): " +
+            "{\"model\":\"\",\"item\":\"\",\"assetCode\":\"\",\"editionCav\":\"\",\"moldNo\":\"\",\"cavity\":null,\"material\":\"\",\"madeDate\":\"\",\"weightKg\":null,\"sizeMm\":\"\",\"maker\":\"\",\"partCode\":\"\",\"moldType\":\"\"}. " +
+            "Field mapping rules: " +
+            "model = Model Name (e.g. SM-A186B, SM-S928U, XE960XSAA, EF-BX620); " +
+            "item = Part Name (e.g. CASE REAR (5.0-6.9\"), COVER_SPEN, BRACKET MTS); " +
+            "assetCode = Asset No. (e.g. J47419, H96145, R2459277); " +
+            "editionCav = exact Edition / Cav. text (e.g. #16 / 1*1*2 (S*F*C), V1/#15/1X4X1); " +
+            "moldNo = digits after # in Edition/Cav without # (e.g. 16, 15, 4); " +
+            "cavity = integer cavity count computed from S*F*C or A*B*C (e.g. 1*1*2 -> 2, 1X4X1 -> 4, 1X1X32 -> 32); " +
+            "material = Material (e.g. NS3200, PPA+GF50, PC, PA46); " +
+            "madeDate = Date(Y/M) formatted as YYYY/MM (e.g. 2026/11); " +
+            "weightKg = numeric Weight in kg without unit (e.g. 936.0, 160); " +
+            "sizeMm = Size (mm) (e.g. 400.0 x 550.0 x 575.2); " +
+            "maker = Maker (e.g. Samsung, DAEGWANG_G&M, P&Q TEC, SEUNGWOO); " +
+            "partCode = Code No. if present (e.g. GH61-22733A016); " +
+            "moldType = Type if present on older tags (e.g. SMART, OTHERS).";
+
+        interface IMoldTagOcrProvider
+        {
+            string Name { get; }
+            OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt);
+        }
+
+        class OcrOptions
+        {
+            public string Engine, Model, Endpoint, ApiKey;
+            public int TimeoutMs;
+        }
+
+        class OcrRawResult
+        {
+            public Dictionary<string, object> Fields = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            public string RawText = "";
+        }
+
+        static readonly Dictionary<string, IMoldTagOcrProvider> Providers = new Dictionary<string, IMoldTagOcrProvider>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "gemini", new GeminiOcrProvider() },
+            { "openai_compat", new OpenAiCompatOcrProvider() },
+            { "local_cmd", new LocalCmdOcrProvider() },
+            { "winocr", new WinOcrProvider() }
+        };
+
+        public static void Register(WebServer w)
+        {
+            w.Map("GET", "/api/molds/ocr-config", Role.Engineer, GetConfig);
+            w.Map("POST", "/api/molds/ocr-key", Role.Admin, SaveConfig);
+            w.Map("POST", "/api/molds/tag-scan", Role.Engineer, TagScan);
+            w.Map("POST", "/api/molds/tag-save", Role.Engineer, TagSave);
+            w.Map("GET", "/api/molds/tag-photo/{id}", Role.Viewer, TagPhoto);
+        }
+
+        // ================================================================== DPAPI cho API Key
+        static string ProtectKey(string plain)
+        {
+            if (string.IsNullOrEmpty(plain)) return "";
+            return "dp:" + Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(plain), KeyEntropy, DataProtectionScope.LocalMachine));
+        }
+
+        static string UnprotectKey(string enc)
+        {
+            if (string.IsNullOrEmpty(enc) || !enc.StartsWith("dp:")) return "";
+            try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(enc.Substring(3)), KeyEntropy, DataProtectionScope.LocalMachine)); }
+            catch { return ""; }
+        }
+
+        static string LoadApiKey()
+        {
+            try
+            {
+                var v = Sql.Scalar("IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL SELECT Value FROM dbo.WebSetting WHERE Name = N'MoldOcrKey'") as string;
+                return UnprotectKey(v ?? "");
+            }
+            catch { return ""; }
+        }
+
+        static bool HasApiKey()
+        {
+            try
+            {
+                var v = Sql.Scalar("IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL SELECT Value FROM dbo.WebSetting WHERE Name = N'MoldOcrKey'") as string;
+                return !string.IsNullOrEmpty(v) && v.StartsWith("dp:");
+            }
+            catch { return false; }
+        }
+
+        static void SaveApiKey(string plain, string user)
+        {
+            string enc = ProtectKey(plain);
+            Sql.Exec(
+                "IF EXISTS (SELECT 1 FROM dbo.WebSetting WHERE Name = N'MoldOcrKey') " +
+                "UPDATE dbo.WebSetting SET Value = @v, UpdatedBy = @u, UpdatedAt = SYSDATETIME() WHERE Name = N'MoldOcrKey' " +
+                "ELSE INSERT dbo.WebSetting (Name, Value, UpdatedBy) VALUES (N'MoldOcrKey', @v, @u)",
+                "@v", enc, "@u", user ?? "");
+        }
+
+        static OcrOptions CurrentOptions(string overrideEngine = null)
+        {
+            string eng = string.IsNullOrWhiteSpace(overrideEngine) ? SysSettings.Text("moldOcrEngine") : overrideEngine.Trim();
+            if (string.IsNullOrWhiteSpace(eng)) eng = "gemini";
+            string model = SysSettings.Text("moldOcrModel");
+            if (string.IsNullOrWhiteSpace(model)) model = "gemini-2.5-flash";
+            string ep = SysSettings.Text("moldOcrEndpoint") ?? "";
+            int sec = SysSettings.Int("moldOcrTimeoutSec");
+            if (sec < 5 || sec > 120) sec = 30;
+            return new OcrOptions
+            {
+                Engine = eng.ToLowerInvariant(),
+                Model = model.Trim(),
+                Endpoint = ep.Trim(),
+                ApiKey = LoadApiKey(),
+                TimeoutMs = sec * 1000
+            };
+        }
+
+        static object GetConfig(Ctx c)
+        {
+            var opt = CurrentOptions();
+            return Json.Obj(
+                "engine", opt.Engine,
+                "model", opt.Model,
+                "endpoint", opt.Endpoint,
+                "timeoutSec", opt.TimeoutMs / 1000,
+                "hasKey", HasApiKey(),
+                "isAdmin", c.Session.Role >= Role.Admin,
+                "installed", Api.HasMoldTagCols(),
+                "engines", new object[]
+                {
+                    Json.Obj("id", "gemini", "name", "Gemini Vision API (mặc định – chính xác cao)"),
+                    Json.Obj("id", "openai_compat", "name", "AI Vision nội bộ / Ollama / vLLM (offline)"),
+                    Json.Obj("id", "local_cmd", "name", "Script OCR nội bộ trên server (offline)"),
+                    Json.Obj("id", "winocr", "name", "Windows OCR tích hợp sẵn (offline)")
+                });
+        }
+
+        static object SaveConfig(Ctx c)
+        {
+            string apiKey = c.S("apiKey", null);
+            object ckObj; bool clearKey = c.Body.TryGetValue("clearKey", out ckObj) && ckObj is bool && (bool)ckObj;
+            var changes = new List<string>();
+            if (clearKey)
+            {
+                SaveApiKey("", c.Session.UserName);
+                changes.Add("xóa API Key");
+            }
+            else if (!string.IsNullOrWhiteSpace(apiKey))
+            {
+                SaveApiKey(apiKey.Trim(), c.Session.UserName);
+                changes.Add("cập nhật API Key");
+            }
+
+            // Đồng bộ tùy chọn engine / model / endpoint vào WebSetting 'System' nếu có gửi lên
+            var sysPatch = new Dictionary<string, string>();
+            string eng = c.S("engine", null);
+            string model = c.S("model", null);
+            string ep = c.S("endpoint", null);
+            if (eng != null)
+            {
+                eng = eng.Trim().ToLowerInvariant();
+                if (!Providers.ContainsKey(eng)) throw new ApiException(400, "Bộ OCR không hợp lệ: " + eng);
+                sysPatch["moldOcrEngine"] = eng;
+                changes.Add("engine=" + eng);
+            }
+            if (model != null) { sysPatch["moldOcrModel"] = model.Trim(); changes.Add("model=" + model.Trim()); }
+            if (ep != null) { sysPatch["moldOcrEndpoint"] = ep.Trim(); changes.Add("endpoint=" + (ep.Trim() == "" ? "(mặc định)" : ep.Trim())); }
+
+            if (sysPatch.Count > 0)
+            {
+                var raw = Sql.Scalar("IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL SELECT Value FROM dbo.WebSetting WHERE Name = N'System'") as string;
+                var map = (string.IsNullOrEmpty(raw) ? null : MiniJson.Parse(raw) as Dictionary<string, object>) ?? new Dictionary<string, object>();
+                foreach (var kv in sysPatch)
+                {
+                    var def = SysSettings.Defs.FirstOrDefault(x => x.Key.Equals(kv.Key, StringComparison.OrdinalIgnoreCase));
+                    if (def != null && kv.Value == (def.DefText ?? "")) map.Remove(kv.Key);
+                    else map[kv.Key] = kv.Value;
+                }
+                string json = Json.Write(map);
+                Sql.Exec(
+                    "IF EXISTS (SELECT 1 FROM dbo.WebSetting WHERE Name = N'System') " +
+                    "UPDATE dbo.WebSetting SET Value = @v, UpdatedBy = @u, UpdatedAt = SYSDATETIME() WHERE Name = N'System' " +
+                    "ELSE INSERT dbo.WebSetting (Name, Value, UpdatedBy) VALUES (N'System', @v, @u)",
+                    "@v", json, "@u", c.Session.UserName);
+                SysSettings.Invalidate();
+            }
+
+            if (changes.Count > 0) c.Audit("Cài đặt OCR tag khuôn", string.Join(", ", changes));
+            return GetConfig(c);
+        }
+
+        // ================================================================== Quét ảnh tag khuôn
+        static object TagScan(Ctx c)
+        {
+            string dataUrl = c.S("photo", "");
+            if (string.IsNullOrWhiteSpace(dataUrl)) throw new ApiException(400, "Chưa có ảnh tag khuôn.");
+            byte[] jpeg = DecodeJpeg(dataUrl);
+            var opt = CurrentOptions(c.S("engine", null));
+            IMoldTagOcrProvider provider;
+            if (!Providers.TryGetValue(opt.Engine, out provider))
+                throw new ApiException(400, "Bộ OCR không được hỗ trợ: " + opt.Engine);
+
+            OcrRawResult raw = provider.Recognize(jpeg, opt);
+            var parsed = NormalizeParsed(raw.Fields);
+            string matchedBy;
+            var matched = FindExistingMold(parsed, out matchedBy);
+
+            return Json.Obj(
+                "engine", opt.Engine,
+                "parsed", parsed,
+                "matched", matched,
+                "matchedBy", matchedBy,
+                "rawText", raw.RawText ?? "");
+        }
+
+        static byte[] DecodeJpeg(string dataUrl)
+        {
+            int idx = dataUrl.IndexOf("base64,", StringComparison.Ordinal);
+            byte[] bytes;
+            try { bytes = Convert.FromBase64String(idx >= 0 ? dataUrl.Substring(idx + 7) : dataUrl); }
+            catch (FormatException) { throw new ApiException(400, "Dữ liệu ảnh gửi lên không hợp lệ."); }
+            if (bytes.Length < 100 || bytes[0] != 0xFF || bytes[1] != 0xD8)
+                throw new ApiException(400, "Ảnh tag khuôn phải ở định dạng JPEG.");
+            if (bytes.Length > PhotoStore.MaxBytes)
+                throw new ApiException(413, "Ảnh quá lớn (tối đa " + (PhotoStore.MaxBytes / 1048576) + " MB).");
+            return bytes;
+        }
+
+        static Dictionary<string, object> NormalizeParsed(Dictionary<string, object> src)
+        {
+            Func<string, string> S = k =>
+            {
+                object v;
+                if (src == null || !src.TryGetValue(k, out v) || v == null) return "";
+                return Regex.Replace(Convert.ToString(v, CultureInfo.InvariantCulture).Trim(), @"\s+", " ");
+            };
+
+            string model = S("model");
+            string item = S("item");
+            string asset = Regex.Replace(S("assetCode"), @"\s+", "").ToUpperInvariant();
+            string edCav = S("editionCav");
+            string moldNo = S("moldNo").TrimStart('#').Trim();
+            string material = S("material");
+            string madeDate = NormalizeMadeDate(S("madeDate"));
+            string sizeMm = NormalizeSize(S("sizeMm"));
+            string maker = S("maker");
+            string partCode = Regex.Replace(S("partCode"), @"\s+", "").ToUpperInvariant();
+            string moldType = S("moldType");
+
+            // Tách MoldNo & Cavity từ Edition/Cav nếu AI/OCR chưa tách sẵn
+            if (string.IsNullOrEmpty(moldNo) && !string.IsNullOrEmpty(edCav))
+            {
+                var mNo = Regex.Match(edCav, @"#\s*([A-Za-z0-9]+)");
+                if (mNo.Success) moldNo = mNo.Groups[1].Value;
+            }
+            int? cavity = ParseIntNullable(src, "cavity");
+            if (!cavity.HasValue || cavity.Value <= 0)
+            {
+                cavity = ParseCavityFromEdition(edCav);
+            }
+            decimal? weightKg = ParseDecNullable(src, "weightKg");
+
+            string code = "";
+            if (!string.IsNullOrEmpty(model) && !string.IsNullOrEmpty(item) && !string.IsNullOrEmpty(moldNo))
+                code = model + "-" + item + "#" + moldNo;
+            else if (!string.IsNullOrEmpty(model) && !string.IsNullOrEmpty(item))
+                code = model + "-" + item;
+
+            return Json.Obj(
+                "Model", Cut(model, 50),
+                "Item", Cut(item, 50),
+                "MoldNo", Cut(moldNo, 10),
+                "Code", Cut(code, 100),
+                "AssetCode", Cut(asset, 100),
+                "Cavity", cavity ?? 1,
+                "EditionCav", Cut(edCav, 100),
+                "Material", Cut(material, 100),
+                "MadeDate", Cut(madeDate, 20),
+                "WeightKg", weightKg,
+                "SizeMm", Cut(sizeMm, 60),
+                "Maker", Cut(maker, 100),
+                "PartCode", Cut(partCode, 100),
+                "MoldType", Cut(moldType, 50));
+        }
+
+        static string Cut(string s, int max) { return string.IsNullOrEmpty(s) ? "" : (s.Length > max ? s.Substring(0, max) : s); }
+
+        static string NormalizeMadeDate(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            var m = Regex.Match(s, @"(20\d{2})\D+(\d{1,2})");
+            if (m.Success) return m.Groups[1].Value + "/" + m.Groups[2].Value.PadLeft(2, '0');
+            return s;
+        }
+
+        static string NormalizeSize(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            return Regex.Replace(s, @"\s*[xX\*×]\s*", " x ").Trim();
+        }
+
+        static int? ParseIntNullable(Dictionary<string, object> src, string k)
+        {
+            object v;
+            if (src == null || !src.TryGetValue(k, out v) || v == null) return null;
+            int n;
+            if (int.TryParse(Convert.ToString(v, CultureInfo.InvariantCulture).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out n))
+                return n;
+            return null;
+        }
+
+        static decimal? ParseDecNullable(Dictionary<string, object> src, string k)
+        {
+            object v;
+            if (src == null || !src.TryGetValue(k, out v) || v == null) return null;
+            var s = Regex.Match(Convert.ToString(v, CultureInfo.InvariantCulture), @"\d+(?:[.,]\d+)?");
+            decimal d;
+            if (s.Success && decimal.TryParse(s.Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out d))
+                return Math.Round(d, 1);
+            return null;
+        }
+
+        static int? ParseCavityFromEdition(string ed)
+        {
+            if (string.IsNullOrEmpty(ed)) return null;
+            var m = Regex.Match(ed, @"(\d+)\s*[xX\*×]\s*(\d+)\s*[xX\*×]\s*(\d+)");
+            if (m.Success)
+            {
+                int a = int.Parse(m.Groups[1].Value), b = int.Parse(m.Groups[2].Value), c = int.Parse(m.Groups[3].Value);
+                int prod = a * b * c;
+                if (prod > 0 && prod <= 512) return prod;
+            }
+            var m2 = Regex.Match(ed, @"(\d+)\s*[xX\*×]\s*(\d+)");
+            if (m2.Success)
+            {
+                int a = int.Parse(m2.Groups[1].Value), b = int.Parse(m2.Groups[2].Value);
+                int prod = a * b;
+                if (prod > 0 && prod <= 512) return prod;
+            }
+            return null;
+        }
+
+        static Dictionary<string, object> FindExistingMold(Dictionary<string, object> parsed, out string matchedBy)
+        {
+            matchedBy = null;
+            string cols = "MoldId, Code, Model, Item, MoldNo, ProductName, Cavity, StdCycleSec, Active, NoCounter, MaintIntervalShots, AssetCode" +
+                          (Api.HasMoldTagCols() ? ", Material, MadeDate, WeightKg, SizeMm, Maker, PartCode, MoldType, EditionCav, TagPhoto" : "");
+
+            string asset = Convert.ToString(parsed["AssetCode"] ?? "").Trim();
+            DataTable dt = null;
+            if (!string.IsNullOrEmpty(asset))
+            {
+                dt = Sql.Query("SELECT TOP (1) " + cols + " FROM dbo.Mold WHERE UPPER(LTRIM(RTRIM(ISNULL(AssetCode, N'')))) = @a", "@a", asset.ToUpperInvariant());
+                if (dt.Rows.Count == 1) matchedBy = "AssetCode";
+            }
+            if (dt == null || dt.Rows.Count == 0)
+            {
+                string model = Convert.ToString(parsed["Model"] ?? "").Trim();
+                string item = Convert.ToString(parsed["Item"] ?? "").Trim();
+                string no = Convert.ToString(parsed["MoldNo"] ?? "").Trim();
+                if (!string.IsNullOrEmpty(model) && !string.IsNullOrEmpty(item) && !string.IsNullOrEmpty(no))
+                {
+                    dt = Sql.Query(
+                        "SELECT TOP (1) " + cols + " FROM dbo.Mold WHERE Model = @m AND Item = @i AND MoldNo = @n",
+                        "@m", model, "@i", item, "@n", no);
+                    if (dt.Rows.Count == 1) matchedBy = "Model+Item+MoldNo";
+                }
+            }
+            if (dt == null || dt.Rows.Count == 0)
+            {
+                string code = Convert.ToString(parsed["Code"] ?? "").Trim();
+                if (!string.IsNullOrEmpty(code))
+                {
+                    dt = Sql.Query("SELECT TOP (1) " + cols + " FROM dbo.Mold WHERE Code = @c", "@c", code);
+                    if (dt.Rows.Count == 1) matchedBy = "Code";
+                }
+            }
+            if (dt == null || dt.Rows.Count == 0) return null;
+            var row = dt.Rows[0];
+            var o = new Dictionary<string, object>();
+            foreach (DataColumn col in dt.Columns)
+                o[col.ColumnName] = row[col] == DBNull.Value ? null : row[col];
+            return o;
+        }
+
+        // ================================================================== Lưu khuôn từ tag (thêm mới hoặc cập nhật)
+        static object TagSave(Ctx c)
+        {
+            if (!Api.HasMoldTagCols())
+                throw new ApiException(400, "Chưa cài Database\\54_KhuonTagOcr.sql (thiếu các cột thuộc tính tag khuôn trên bảng Mold).");
+
+            object midObj; int? moldId = null;
+            if (c.Body.TryGetValue("moldId", out midObj) && midObj != null && Convert.ToString(midObj) != "")
+                moldId = Convert.ToInt32(midObj, CultureInfo.InvariantCulture);
+            object vo;
+            var vals = c.Body.TryGetValue("values", out vo) ? vo as Dictionary<string, object> : null;
+            if (vals == null) throw new ApiException(400, "Thiếu dữ liệu khuôn cần lưu.");
+
+            Func<string, string> S = k =>
+            {
+                object v;
+                return vals.TryGetValue(k, out v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture).Trim() : "";
+            };
+            Func<string, object> SNull = k => { string s = S(k); return s == "" ? (object)DBNull.Value : s; };
+
+            string model = Cut(S("Model"), 50);
+            string item = Cut(S("Item"), 50);
+            string moldNo = Cut(S("MoldNo").TrimStart('#').Trim(), 10);
+            string code = Cut(S("Code"), 100);
+            if (string.IsNullOrEmpty(model)) throw new ApiException(400, "Chưa nhập Model.");
+            if (string.IsNullOrEmpty(item)) throw new ApiException(400, "Chưa nhập Item (Part Name).");
+            if (string.IsNullOrEmpty(moldNo)) throw new ApiException(400, "Chưa nhập Số # khuôn.");
+            if (string.IsNullOrEmpty(code)) code = Cut(model + "-" + item + "#" + moldNo, 100);
+
+            int cavity;
+            if (!int.TryParse(S("Cavity"), NumberStyles.Integer, CultureInfo.InvariantCulture, out cavity) || cavity < 1)
+                throw new ApiException(400, "Số cavity phải là số nguyên ≥ 1.");
+            decimal stdCycle;
+            if (!decimal.TryParse(S("StdCycleSec").Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out stdCycle) || stdCycle <= 0)
+                throw new ApiException(400, "Chu kỳ chuẩn (giây) phải > 0.");
+
+            object maint = DBNull.Value;
+            string maintS = S("MaintIntervalShots");
+            if (maintS != "")
+            {
+                int mi;
+                if (!int.TryParse(maintS, NumberStyles.Integer, CultureInfo.InvariantCulture, out mi) || mi < 100)
+                    throw new ApiException(400, "Chu kỳ bảo dưỡng không hợp lệ.");
+                maint = mi;
+            }
+            object weight = DBNull.Value;
+            string weightS = S("WeightKg");
+            if (weightS != "")
+            {
+                decimal wd;
+                if (!decimal.TryParse(weightS.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out wd) || wd < 0)
+                    throw new ApiException(400, "Trọng lượng (kg) không hợp lệ.");
+                weight = Math.Round(wd, 1);
+            }
+
+            bool active = !vals.ContainsKey("Active") || vals["Active"] == null || Convert.ToBoolean(vals["Active"]);
+            bool noCounter = vals.ContainsKey("NoCounter") && vals["NoCounter"] != null && Convert.ToBoolean(vals["NoCounter"]);
+            string asset = Cut(S("AssetCode").ToUpperInvariant(), 100);
+
+            // Kiểm tra trùng mã khuôn hoặc mã tài sản với khuôn khác
+            var dupCode = Sql.Scalar(
+                "SELECT TOP (1) MoldId FROM dbo.Mold WHERE Code = @c AND (@id IS NULL OR MoldId <> @id)",
+                "@c", code, "@id", (object)moldId ?? DBNull.Value);
+            if (dupCode != null && dupCode != DBNull.Value)
+                throw new ApiException(409, "Mã khuôn \"" + code + "\" đã tồn tại (MoldId #" + dupCode + ").");
+            if (!string.IsNullOrEmpty(asset))
+            {
+                var dupAsset = Sql.Scalar(
+                    "SELECT TOP (1) Code FROM dbo.Mold WHERE UPPER(LTRIM(RTRIM(ISNULL(AssetCode, N'')))) = @a AND (@id IS NULL OR MoldId <> @id)",
+                    "@a", asset, "@id", (object)moldId ?? DBNull.Value);
+                if (dupAsset != null && dupAsset != DBNull.Value)
+                    throw new ApiException(409, "Mã tài sản \"" + asset + "\" đã gán cho khuôn \"" + dupAsset + "\".");
+            }
+
+            // Lưu ảnh tag nếu người dùng có chụp ảnh mới
+            string photoDataUrl = c.S("photo", "");
+            string savedPhoto = null;
+            if (!string.IsNullOrWhiteSpace(photoDataUrl))
+            {
+                string prefix = !string.IsNullOrEmpty(asset) ? asset : code;
+                string stamp = DateTime.Now.ToString("dd/MM/yyyy HH:mm") + " | " + (c.Session.FullName ?? c.Session.UserName) + " | " + code;
+                savedPhoto = PhotoStore.Save("TagKhuon", photoDataUrl, prefix, stamp);
+            }
+
+            bool hasAudit = Api.HasMoldAudit();
+            string mode;
+            int outId;
+            if (moldId.HasValue && moldId.Value > 0)
+            {
+                mode = "update";
+                outId = moldId.Value;
+                string oldPhoto = Sql.Scalar("SELECT TagPhoto FROM dbo.Mold WHERE MoldId = @id", "@id", outId) as string;
+                string sql =
+                    "UPDATE dbo.Mold SET Model=@Model, Item=@Item, MoldNo=@MoldNo, Code=@Code, ProductName=@ProductName, " +
+                    "Cavity=@Cavity, StdCycleSec=@StdCycleSec, Active=@Active, NoCounter=@NoCounter, MaintIntervalShots=@Maint, " +
+                    "AssetCode=@Asset, Material=@Mat, MadeDate=@Made, WeightKg=@W, SizeMm=@Sz, Maker=@Maker, " +
+                    "PartCode=@Part, MoldType=@Type, EditionCav=@Ed" +
+                    (savedPhoto != null ? ", TagPhoto=@Photo" : "") +
+                    (hasAudit ? ", UpdatedBy=@User, UpdatedAt=SYSDATETIME()" : "") +
+                    " WHERE MoldId=@Id";
+                int n = Sql.Exec(sql,
+                    "@Model", model, "@Item", item, "@MoldNo", moldNo, "@Code", code, "@ProductName", SNull("ProductName"),
+                    "@Cavity", cavity, "@StdCycleSec", stdCycle, "@Active", active, "@NoCounter", noCounter, "@Maint", maint,
+                    "@Asset", asset == "" ? (object)DBNull.Value : asset,
+                    "@Mat", SNull("Material"), "@Made", SNull("MadeDate"), "@W", weight, "@Sz", SNull("SizeMm"),
+                    "@Maker", SNull("Maker"), "@Part", SNull("PartCode"), "@Type", SNull("MoldType"), "@Ed", SNull("EditionCav"),
+                    "@Photo", (object)savedPhoto ?? DBNull.Value, "@User", c.Session.UserName, "@Id", outId);
+                if (n == 0) throw new ApiException(404, "Không tìm thấy khuôn cần cập nhật (#" + outId + ").");
+                if (savedPhoto != null && !string.IsNullOrEmpty(oldPhoto) && oldPhoto != savedPhoto) PhotoStore.Delete(oldPhoto);
+                c.Audit("Cập nhật khuôn từ ảnh tag", code + " (#" + outId + ", Asset=" + asset + ")");
+            }
+            else
+            {
+                mode = "insert";
+                string sql =
+                    "INSERT dbo.Mold (Model, Item, MoldNo, Code, ProductName, Cavity, StdCycleSec, Active, NoCounter, MaintIntervalShots, " +
+                    "AssetCode, Material, MadeDate, WeightKg, SizeMm, Maker, PartCode, MoldType, EditionCav, TagPhoto" +
+                    (hasAudit ? ", CreatedBy, CreatedAt" : "") + ") " +
+                    "VALUES (@Model, @Item, @MoldNo, @Code, @ProductName, @Cavity, @StdCycleSec, @Active, @NoCounter, @Maint, " +
+                    "@Asset, @Mat, @Made, @W, @Sz, @Maker, @Part, @Type, @Ed, @Photo" +
+                    (hasAudit ? ", @User, SYSDATETIME()" : "") + "); SELECT CAST(SCOPE_IDENTITY() AS INT);";
+                outId = Convert.ToInt32(Sql.Scalar(sql,
+                    "@Model", model, "@Item", item, "@MoldNo", moldNo, "@Code", code, "@ProductName", SNull("ProductName"),
+                    "@Cavity", cavity, "@StdCycleSec", stdCycle, "@Active", active, "@NoCounter", noCounter, "@Maint", maint,
+                    "@Asset", asset == "" ? (object)DBNull.Value : asset,
+                    "@Mat", SNull("Material"), "@Made", SNull("MadeDate"), "@W", weight, "@Sz", SNull("SizeMm"),
+                    "@Maker", SNull("Maker"), "@Part", SNull("PartCode"), "@Type", SNull("MoldType"), "@Ed", SNull("EditionCav"),
+                    "@Photo", (object)savedPhoto ?? DBNull.Value, "@User", c.Session.UserName));
+                c.Audit("Thêm khuôn từ ảnh tag", code + " (#" + outId + ", Asset=" + asset + ")");
+            }
+
+            return Json.Obj("ok", true, "moldId", outId, "mode", mode, "code", code, "tagPhoto", savedPhoto);
+        }
+
+        static object TagPhoto(Ctx c)
+        {
+            if (!Api.HasMoldTagCols()) throw new ApiException(404, "Chưa có cột ảnh tag khuôn.");
+            int id;
+            if (!int.TryParse(c.Route["id"], out id)) throw new ApiException(400, "Mã khuôn không hợp lệ.");
+            var rel = Sql.Scalar("SELECT TagPhoto FROM dbo.Mold WHERE MoldId = @id", "@id", id) as string;
+            if (string.IsNullOrEmpty(rel)) throw new ApiException(404, "Khuôn này chưa có ảnh tag.");
+            return PhotoStore.Send(rel, "Ảnh tag khuôn không còn trên ổ đĩa.");
+        }
+
+        // ================================================================== HTTP helper dùng chung (TLS 1.2)
+        static string HttpPostJson(string url, string bodyJson, int timeoutMs, Dictionary<string, string> headers = null)
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            var req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = "POST";
+            req.ContentType = "application/json; charset=utf-8";
+            req.Timeout = timeoutMs;
+            req.ReadWriteTimeout = timeoutMs;
+            if (headers != null)
+                foreach (var kv in headers) req.Headers[kv.Key] = kv.Value;
+
+            byte[] data = Encoding.UTF8.GetBytes(bodyJson);
+            req.ContentLength = data.Length;
+            using (var s = req.GetRequestStream()) s.Write(data, 0, data.Length);
+
+            try
+            {
+                using (var res = (HttpWebResponse)req.GetResponse())
+                using (var sr = new StreamReader(res.GetResponseStream(), Encoding.UTF8))
+                    return sr.ReadToEnd();
+            }
+            catch (WebException ex)
+            {
+                string detail = "";
+                if (ex.Response != null)
+                {
+                    try
+                    {
+                        using (var sr = new StreamReader(ex.Response.GetResponseStream(), Encoding.UTF8))
+                            detail = sr.ReadToEnd();
+                    }
+                    catch { }
+                }
+                if (detail.Length > 300) detail = detail.Substring(0, 300) + "…";
+                throw new ApiException(502, "Bộ OCR trả lỗi (" + ex.Message + ")" + (detail == "" ? "" : ": " + detail));
+            }
+        }
+
+        static Dictionary<string, object> ExtractJsonObject(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            string s = text.Trim();
+            if (s.StartsWith("```"))
+            {
+                int nl = s.IndexOf('\n');
+                if (nl > 0) s = s.Substring(nl + 1);
+                int end = s.LastIndexOf("```", StringComparison.Ordinal);
+                if (end > 0) s = s.Substring(0, end);
+                s = s.Trim();
+            }
+            int first = s.IndexOf('{'), last = s.LastIndexOf('}');
+            if (first >= 0 && last > first) s = s.Substring(first, last - first + 1);
+            var d = MiniJson.Parse(s) as Dictionary<string, object>;
+            return d ?? new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        // ================================================================== Provider 1: Gemini Vision API
+        class GeminiOcrProvider : IMoldTagOcrProvider
+        {
+            public string Name { get { return "gemini"; } }
+
+            public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt)
+            {
+                if (string.IsNullOrEmpty(opt.ApiKey))
+                    throw new ApiException(400, "Chưa cấu hình Gemini API Key. Quản trị bấm nút \"Cài đặt OCR\" ở trang Khuôn để nhập API Key (hoặc chuyển sang bộ OCR offline).");
+                string url = string.IsNullOrEmpty(opt.Endpoint)
+                    ? "https://generativelanguage.googleapis.com/v1beta/models/" + Uri.EscapeDataString(opt.Model) + ":generateContent"
+                    : opt.Endpoint;
+
+                var payload = Json.Obj(
+                    "contents", new object[] {
+                        Json.Obj("parts", new object[] {
+                            Json.Obj("text", SystemPrompt),
+                            Json.Obj("inline_data", Json.Obj("mime_type", "image/jpeg", "data", Convert.ToBase64String(jpegBytes)))
+                        })
+                    },
+                    "generationConfig", Json.Obj("temperature", 0.0, "responseMimeType", "application/json"));
+
+                var headers = new Dictionary<string, string> { { "x-goog-api-key", opt.ApiKey } };
+                string resp = HttpPostJson(url, Json.Write(payload), opt.TimeoutMs, headers);
+                var root = MiniJson.Parse(resp) as Dictionary<string, object>;
+                string text = "";
+                var cands = root != null ? MiniJson.Arr(root, "candidates") : null;
+                if (cands != null && cands.Count > 0)
+                {
+                    var cand = cands[0] as Dictionary<string, object>;
+                    var content = cand != null ? MiniJson.Obj(cand, "content") : null;
+                    var parts = content != null ? MiniJson.Arr(content, "parts") : null;
+                    if (parts != null && parts.Count > 0)
+                    {
+                        var p0 = parts[0] as Dictionary<string, object>;
+                        text = p0 != null ? MiniJson.Str(p0, "text", "") : "";
+                    }
+                }
+                return new OcrRawResult { Fields = ExtractJsonObject(text), RawText = text };
+            }
+        }
+
+        // ================================================================== Provider 2: OpenAI-compatible Vision (Ollama / LM Studio / vLLM offline)
+        class OpenAiCompatOcrProvider : IMoldTagOcrProvider
+        {
+            public string Name { get { return "openai_compat"; } }
+
+            public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt)
+            {
+                if (string.IsNullOrEmpty(opt.Endpoint))
+                    throw new ApiException(400, "Chưa nhập địa chỉ API bộ OCR nội bộ (VD: http://127.0.0.1:11434/v1/chat/completions) trong Cài đặt OCR.");
+                var payload = Json.Obj(
+                    "model", opt.Model,
+                    "temperature", 0.0,
+                    "messages", new object[] {
+                        Json.Obj("role", "user", "content", new object[] {
+                            Json.Obj("type", "text", "text", SystemPrompt),
+                            Json.Obj("type", "image_url", "image_url", Json.Obj("url", "data:image/jpeg;base64," + Convert.ToBase64String(jpegBytes)))
+                        })
+                    });
+                var headers = new Dictionary<string, string>();
+                if (!string.IsNullOrEmpty(opt.ApiKey)) headers["Authorization"] = "Bearer " + opt.ApiKey;
+                string resp = HttpPostJson(opt.Endpoint, Json.Write(payload), opt.TimeoutMs, headers);
+                var root = MiniJson.Parse(resp) as Dictionary<string, object>;
+                string text = "";
+                var choices = root != null ? MiniJson.Arr(root, "choices") : null;
+                if (choices != null && choices.Count > 0)
+                {
+                    var ch0 = choices[0] as Dictionary<string, object>;
+                    var msg = ch0 != null ? MiniJson.Obj(ch0, "message") : null;
+                    text = msg != null ? MiniJson.Str(msg, "content", "") : "";
+                }
+                return new OcrRawResult { Fields = ExtractJsonObject(text), RawText = text };
+            }
+        }
+
+        // ================================================================== Provider 3: Script / lệnh OCR offline trên server
+        class LocalCmdOcrProvider : IMoldTagOcrProvider
+        {
+            public string Name { get { return "local_cmd"; } }
+
+            public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt)
+            {
+                if (string.IsNullOrEmpty(opt.Endpoint))
+                    throw new ApiException(400, "Chưa cấu hình lệnh chạy script OCR nội bộ (moldOcrEndpoint).");
+                string tmp = Path.Combine(Path.GetTempPath(), "mes_tag_" + Guid.NewGuid().ToString("N") + ".jpg");
+                try
+                {
+                    File.WriteAllBytes(tmp, jpegBytes);
+                    string cmd = opt.Endpoint.Contains("{file}") ? opt.Endpoint.Replace("{file}", "\"" + tmp + "\"") : (opt.Endpoint + " \"" + tmp + "\"");
+                    string stdout, stderr;
+                    int code = RunProcess("cmd.exe", "/c " + cmd, opt.TimeoutMs, out stdout, out stderr);
+                    if (code != 0)
+                        throw new ApiException(502, "Script OCR nội bộ trả lỗi (mã " + code + "): " + (stderr.Length > 200 ? stderr.Substring(0, 200) : stderr));
+                    var fields = ExtractJsonObject(stdout);
+                    if (fields.Count == 0 && !string.IsNullOrWhiteSpace(stdout))
+                        fields = ParseSamsungTagLines(stdout);
+                    return new OcrRawResult { Fields = fields, RawText = stdout };
+                }
+                finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
+            }
+        }
+
+        // ================================================================== Provider 4: Windows.Media.Ocr tích hợp sẵn (offline fallback)
+        class WinOcrProvider : IMoldTagOcrProvider
+        {
+            public string Name { get { return "winocr"; } }
+
+            public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt)
+            {
+                string tmp = Path.Combine(Path.GetTempPath(), "mes_wocr_" + Guid.NewGuid().ToString("N") + ".jpg");
+                string psFile = Path.Combine(Path.GetTempPath(), "mes_wocr_" + Guid.NewGuid().ToString("N") + ".ps1");
+                try
+                {
+                    File.WriteAllBytes(tmp, jpegBytes);
+                    string ps =
+                        "param([string]$Img)\r\n" +
+                        "Add-Type -AssemblyName System.Drawing\r\n" +
+                        "Add-Type -AssemblyName System.Runtime.WindowsRuntime\r\n" +
+                        "[Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime] | Out-Null\r\n" +
+                        "[Windows.Graphics.Imaging.BitmapDecoder, Windows.Foundation, ContentType=WindowsRuntime] | Out-Null\r\n" +
+                        "[Windows.Storage.StorageFile, Windows.Foundation, ContentType=WindowsRuntime] | Out-Null\r\n" +
+                        "[Windows.Globalization.Language, Windows.Foundation, ContentType=WindowsRuntime] | Out-Null\r\n" +
+                        "$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]\r\n" +
+                        "function Await($op, $t) { $x = $asTask.MakeGenericMethod($t).Invoke($null, @($op)); $x.Wait(); return $x.Result }\r\n" +
+                        "$ocr = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage((New-Object Windows.Globalization.Language('en-US')))\r\n" +
+                        "if (-not $ocr) { $ocr = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages() }\r\n" +
+                        "$best = ''\r\n" +
+                        "foreach ($rot in @([System.Drawing.RotateFlipType]::Rotate270FlipNone, [System.Drawing.RotateFlipType]::RotateNoneFlipNone, [System.Drawing.RotateFlipType]::Rotate90FlipNone)) {\r\n" +
+                        "  $b = [System.Drawing.Image]::FromFile($Img); $b.RotateFlip($rot)\r\n" +
+                        "  $t2 = [System.IO.Path]::GetTempFileName() + '.jpg'; $b.Save($t2, [System.Drawing.Imaging.ImageFormat]::Jpeg); $b.Dispose()\r\n" +
+                        "  $sf = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($t2)) ([Windows.Storage.StorageFile])\r\n" +
+                        "  $st = Await ($sf.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])\r\n" +
+                        "  $dec = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($st)) ([Windows.Graphics.Imaging.BitmapDecoder])\r\n" +
+                        "  $sb = Await ($dec.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])\r\n" +
+                        "  $res = Await ($ocr.RecognizeAsync($sb)) ([Windows.Media.Ocr.OcrResult])\r\n" +
+                        "  $txt = ($res.Lines | ForEach-Object { $_.Text }) -join \"`n\"\r\n" +
+                        "  $st.Dispose(); Remove-Item $t2 -Force -ErrorAction SilentlyContinue\r\n" +
+                        "  if ($txt.Length -gt $best.Length) { $best = $txt }\r\n" +
+                        "}\r\n" +
+                        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\r\n" +
+                        "Write-Output $best\r\n";
+                    File.WriteAllText(psFile, ps, new UTF8Encoding(true));
+                    string stdout, stderr;
+                    int code = RunProcess("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + psFile + "\" -Img \"" + tmp + "\"", opt.TimeoutMs, out stdout, out stderr);
+                    if (code != 0)
+                        throw new ApiException(502, "Windows OCR lỗi: " + (stderr.Length > 200 ? stderr.Substring(0, 200) : stderr));
+                    return new OcrRawResult { Fields = ParseSamsungTagLines(stdout), RawText = stdout };
+                }
+                finally
+                {
+                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                    try { if (File.Exists(psFile)) File.Delete(psFile); } catch { }
+                }
+            }
+        }
+
+        static Dictionary<string, object> ParseSamsungTagLines(string raw)
+        {
+            var d = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(raw)) return d;
+            var lines = raw.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToList();
+            string joined = string.Join("\n", lines);
+
+            var mDate = Regex.Match(joined, @"\b(20\d{2})\s*[/.\-]\s*(\d{1,2})\b");
+            if (mDate.Success) d["madeDate"] = mDate.Groups[1].Value + "/" + mDate.Groups[2].Value.PadLeft(2, '0');
+
+            var mSize = Regex.Match(joined, @"(\d{2,4}(?:\.\d+)?)\s*[xX\*×]\s*(\d{2,4}(?:\.\d+)?)\s*[xX\*×]\s*(\d{2,4}(?:\.\d+)?)");
+            if (mSize.Success) d["sizeMm"] = mSize.Groups[1].Value + " x " + mSize.Groups[2].Value + " x " + mSize.Groups[3].Value;
+
+            var mCode = Regex.Match(joined, @"\b([A-Z]{2}\d{2}-\d{4,6}[A-Z]\d{2,3})\b");
+            if (mCode.Success) d["partCode"] = mCode.Groups[1].Value;
+
+            var mEd = Regex.Match(joined, @"((?:V\d+\s*/\s*)?#\s*\d+\s*/\s*\d+\s*[xX\*×]\s*\d+\s*[xX\*×]\s*\d+(?:\s*\([^\)\n]+\))?)");
+            if (mEd.Success) d["editionCav"] = mEd.Groups[1].Value.Trim();
+
+            var mAsset = Regex.Match(joined, @"\b([HJRTK]\d{5,7})\b");
+            if (mAsset.Success) d["assetCode"] = mAsset.Groups[1].Value;
+
+            var mModel = Regex.Match(joined, @"\b((?:SM|EF|XE)-[A-Z0-9()]+|XE\d+[A-Z0-9]+)\b");
+            if (mModel.Success) d["model"] = mModel.Groups[1].Value;
+
+            var mWeight = Regex.Match(joined, @"(\d{2,4}(?:\.\d+)?)\s*\(?kg\)?", RegexOptions.IgnoreCase);
+            if (mWeight.Success) d["weightKg"] = mWeight.Groups[1].Value;
+
+            return d;
+        }
+
+        static int RunProcess(string file, string args, int timeoutMs, out string stdout, out string stderr)
+        {
+            var psi = new ProcessStartInfo(file, args)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            using (var p = Process.Start(psi))
+            {
+                var outTask = p.StandardOutput.ReadToEndAsync();
+                var errTask = p.StandardError.ReadToEndAsync();
+                if (!p.WaitForExit(timeoutMs))
+                {
+                    try { p.Kill(); } catch { }
+                    throw new ApiException(504, "Bộ OCR chạy quá thời gian (" + (timeoutMs / 1000) + " giây).");
+                }
+                stdout = outTask.Result ?? "";
+                stderr = errTask.Result ?? "";
+                return p.ExitCode;
+            }
+        }
+    }
+}

@@ -74,6 +74,7 @@
     <Compile Include="MenuLayout.cs" />
     <Compile Include="WorkCalendar.cs" />
     <Compile Include="FileInbox.cs" />
+    <Compile Include="MoldTagOcr.cs" />
     <Compile Include="SystemSettings.cs" />
     <Compile Include="SystemSettings.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
