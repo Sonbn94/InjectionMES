@@ -1,0 +1,15 @@
+Gói 2026-11-30a – Giao diện Cài đặt hệ thống theo 10 chuyên mục, dễ tìm kiếm & giải thích chi tiết
+
+Lý do:
+- Trang Hệ thống → Cài đặt hệ thống có 80 tuỳ chọn nhưng trước đây gộp thành 6 nhóm (có nhóm tới 24 mục), nhiều tuỳ chọn chưa có giải thích chi tiết và ô tìm kiếm chưa hỗ trợ tìm nhiều từ không dấu.
+
+Nội dung thay đổi:
+1. InjectionCollector & MesWeb (src\InjectionCollector\Core\SysSettings.cs):
+   - Sắp xếp lại 80 tuỳ chọn thành 10 chuyên mục nghiệp vụ rõ ràng (Chung & hiển thị, Thu thập dữ liệu máy, OEE & hiệu suất, Lịch sản xuất & ngày nghỉ, Lý do dừng, Khuôn & điều kiện đúc, Lưu trữ dữ liệu, Ngưỡng màu – Truyền thông máy đúc, Ngưỡng màu – Máy chủ, Đăng nhập & bảo mật).
+   - Bổ sung giải thích tiếng Việt dễ hiểu (Hint) cho đủ 80/80 tuỳ chọn; giữ nguyên toàn bộ tên khoá, mặc định, min/max.
+2. Frontend Web (Web\wwwroot\app.js, Web\wwwroot\app.css):
+   - Thanh chọn chuyên mục kèm icon và số lượng (cột trái trên máy tính, dải cuộn ngang trên tablet/điện thoại) + mô tả ngắn cho từng mục.
+   - Hiển thị rõ phạm vi áp dụng (Web / Collector / SQL), mã khoá và giải thích bên dưới mỗi cài đặt.
+   - Tìm kiếm nhiều từ không dấu qua words()/hasWords() trên tên, giải thích, nhóm và mã khoá (tự mở rộng sang "Tất cả mục" khi gõ tìm).
+   - Bộ lọc nhanh "Đã đổi (N)" và tô nổi bật các cài đặt đang khác mặc định.
+Không thay đổi Database / SQL.

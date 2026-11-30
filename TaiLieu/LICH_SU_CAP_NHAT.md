@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (a) – Giao diện Cài đặt hệ thống theo 10 chuyên mục, tìm kiếm nhiều từ & giải thích chi tiết (gói `2026-11-30a_cai_dat_he_thong_theo_muc`)
+**Lý do**: Trang *Hệ thống → Cài đặt hệ thống* có 80 tuỳ chọn nhưng trước đây chỉ gộp trong 6 nhóm (nhóm *Ngưỡng & chỉ tiêu* và *Truyền thông & máy chủ* quá dài tới 24 mục mỗi nhóm), nhiều mục thiếu giải thích `Hint`, và tìm kiếm chưa hỗ trợ tìm nhiều từ không dấu.
+**Nội dung**:
+- C# (`src\InjectionCollector\Core\SysSettings.cs`): sắp xếp lại 80 tuỳ chọn thành **10 chuyên mục nghiệp vụ** (*Chung & hiển thị*, *Thu thập dữ liệu máy*, *OEE & hiệu suất*, *Lịch sản xuất & ngày nghỉ*, *Lý do dừng*, *Khuôn & điều kiện đúc*, *Lưu trữ dữ liệu*, *Ngưỡng màu – Truyền thông máy đúc*, *Ngưỡng màu – Máy chủ*, *Đăng nhập & bảo mật*); bổ sung đầy đủ giải thích `Hint` dễ hiểu cho toàn bộ 80/80 tuỳ chọn, làm rõ nhãn trước đây bắt đầu bằng `"…"` (giữ nguyên 100% tên khoá, giá trị mặc định, min/max và cờ `Ui`/`Applies`).
+- Frontend (`src\MesWeb\wwwroot\app.js`, `src\MesWeb\wwwroot\app.css`): làm mới `pageSysCfg` với thanh chọn chuyên mục (cột trái có icon & đếm số lượng trên máy tính, dải cuộn ngang trên tablet/điện thoại), mô tả ngắn cho từng chuyên mục, thẻ hiển thị phạm vi áp dụng (`Web` / `Collector` / `SQL`) và mã khoá trên từng dòng cài đặt, tìm kiếm nhiều từ không dấu (`words`/`hasWords` trên tên, giải thích, nhóm, mã khoá; tự mở rộng sang *Tất cả mục* khi gõ từ khoá), nút lọc nhanh **Đã đổi (N)** và tô nổi bật các dòng đã chỉnh khỏi mặc định. Không đổi DB / SQL.
+**Đã kiểm tra**: MSBuild `Release|x86` 0 error; `node --check` `app.js`/`sw.js` OK; thử sống trên bản sao `MES_THU` + `bin\ThuWeb` cổng `8099`: xác nhận 10 chuyên mục, 80/80 tuỳ chọn đều có giải thích và thẻ phạm vi (`noHint=0`, `noScope=0`), lọc theo mục, tìm kiếm `"chu nhat oee"` tự chuyển sang *Tất cả mục* và lọc đúng, lọc **Đã đổi** hoạt động chính xác; kiểm giao diện `KiemTraGiaoDien.js` qua Edge headless trên 5 cỡ màn hình (`1024×768`, `1366×650`, `1920×1080`, `768×1024`, `375×812`) đạt `0` lỗi; `99_SelfTest.sql` (tự `ROLLBACK`) đạt `TẤT CẢ ĐỀU ĐÚNG`. Đã xóa sạch `MES_THU` và `bin\ThuWeb`. **ĐÃ CÀI 30/11 06:59, THÀNH CÔNG** (sao lưu `Backup\2026-11-30a_cai_dat_he_thong_theo_muc_20261130_065951`, Web 200, 4 dịch vụ Running).
+**Quay lại**: khôi phục `MesWeb.exe`, `InjectionCollector.exe`, `app.js`, `app.css` từ `Backup\`.
+
 ## 2026-11-29 (c) – Lịch sản xuất & xử lý OEE ngày Chủ nhật / ngày Lễ cùng cài đặt biên (gói `2026-11-29c_lich_san_xuat_oee_chu_nhat`)
 **Lý do**: Xưởng dừng máy sau khi hết Ca đêm Thứ 7 (`20:00 T7 → 08:00 CN`), thỉnh thoảng mới đi làm Chủ nhật (cả ngày, 1 ca hoặc tăng ca lẻ vài máy). Trước đây hệ thống chưa có lịch ngày nghỉ nên mọi Chủ nhật đều tính đủ `24h` kế hoạch cho tất cả máy chưa gán `KHONGKH` (VD Chủ nhật 29/11 phát sinh `348h` kế hoạch ảo `OEE = 0%` Ca ngày và `58,4h` Ca đêm), làm tụt OEE tuần/tháng trên Web & Grafana, tô đỏ Shot theo giờ và gây cảnh báo dừng lâu / mất kết nối / thiếu shot ca đêm sáng Thứ 2.
 **Nội dung**:
@@ -1439,3 +1447,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-29b_sua_oee_ly_do_dung** lúc 2026-11-29 21:55:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-29b_sua_oee_ly_do_dung_20261129_215427`
 
 > **Đã cài gói 2026-11-29c_lich_san_xuat_oee_chu_nhat** lúc 2026-11-29 22:31:50 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-29c_lich_san_xuat_oee_chu_nhat_20261129_223128`
+
+> **Đã cài gói 2026-11-30a_cai_dat_he_thong_theo_muc** lúc 2026-11-30 07:00:06 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30a_cai_dat_he_thong_theo_muc_20261130_065951`

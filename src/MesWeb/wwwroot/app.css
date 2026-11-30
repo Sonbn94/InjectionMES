@@ -1001,12 +1001,66 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
 @media (max-width: 760px) { .bkbox { overflow: visible; } }
 @media (max-width: 700px) { .bkform { grid-template-columns: 1fr; } .bkform > label { text-align: left; margin-top: 6px; } }
 
-/* Cài đặt hệ thống (26/11/2026) */
-.sysform { grid-template-columns: 340px minmax(0, 1fr); }
+/* Cài đặt hệ thống (26/11/2026; nâng cấp theo mục & tìm kiếm 30/11/2026) */
+.sysbar { margin-bottom: 10px; }
+.syslayout { display: flex; gap: 12px; flex: 1; min-height: 0; min-width: 0; }
+.sysnav { width: 255px; flex: none; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0;
+  background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+.sysnav button { display: flex; align-items: center; gap: 8px; width: 100%; border: 1px solid transparent; border-radius: 6px;
+  background: none; color: var(--ink); padding: 8px 10px; cursor: pointer; text-align: left; font-size: 13.5px; line-height: 1.25; }
+.sysnav button:hover { background: #f3f4f6; }
+.sysnav button.on { background: #eff6ff; border-color: #93c5fd; color: var(--accent); font-weight: 600; }
+.sysnav button.dim { opacity: .45; }
+.sysnav button svg.ti { width: 18px; height: 18px; flex: none; opacity: .85; }
+.sysnav button.on svg.ti { opacity: 1; color: var(--accent); }
+.sysnavt { flex: 1; min-width: 0; }
+.sysnavc { background: #f59e0b; color: #fff; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 6px; flex: none; }
+.sysnavn { font-size: 11.5px; color: var(--dim); flex: none; font-variant-numeric: tabular-nums; }
+.syscfg { flex: 1; min-width: 0; min-height: 0; }
+.sysgrp { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; }
+.sysgrph { margin-bottom: 8px; border-bottom: 1px solid #eef0f2; padding-bottom: 8px; }
+.sysgrph .bksec { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 3px; border: 0; padding: 0; font-size: 16px; }
+.sysgrph .bksec svg.ti { width: 20px; height: 20px; color: var(--accent); }
+.sysgrpc { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--dim); }
+.sysgrph .hint { margin: 0; font-size: 13px; color: #4b5563; line-height: 1.4; }
+.syslist { display: flex; flex-direction: column; }
+.sysitem { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 10px 8px; border-bottom: 1px solid #eef0f2; border-left: 3px solid transparent; }
+.sysitem:last-child { border-bottom: 0; }
+.sysitem.changed { background: #fffbeb; border-left-color: #d97706; border-radius: 4px; }
+.sysinfo { flex: 1; min-width: 0; }
+.systitle { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+.sysname { font-weight: 600; font-size: 14px; color: var(--ink); }
+.sysscope { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #f3f4f6; color: #4b5563; white-space: nowrap; }
+.sysscope.s-collector { background: #dbeafe; color: #1e40af; }
+.sysscope.s-sql { background: #fef3c7; color: #92400e; }
+.sysscope.s-web { background: #dcfce7; color: #166534; }
+.syskey { font-family: Consolas, monospace; font-size: 11px; color: #9ca3af; }
+.syshint { margin-top: 4px; font-size: 12.5px; color: #4b5563; line-height: 1.45; }
+.sysctrl { flex: none; width: 280px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.sysinp { display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: wrap; max-width: 100%; }
+.sysinp input[type=text] { text-align: right; }
+.sysunit { font-size: 13px; color: var(--dim); white-space: nowrap; }
+.syssw { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: #f9fafb; font-size: 13px; user-select: none; }
+.syssw input { width: 18px; height: 18px; margin: 0; }
+.sysmeta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .syschg { color: #b45309; font-size: 12px; font-weight: 600; }
 .sysreset { font-size: 12px; color: var(--dim, #6b7280); }
-.sysgrp > .hint { margin: 0 0 6px; }
-@media (max-width: 760px) { .sysform { grid-template-columns: 1fr; } }
+@media (max-width: 960px) {
+  .syslayout { flex-direction: column; }
+  .sysnav { width: 100%; flex-direction: row; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .sysnav::-webkit-scrollbar { display: none; }
+  .sysnav button { width: auto; flex: none; white-space: nowrap; padding: 7px 10px; }
+  .sysitem { flex-direction: column; gap: 8px; padding: 10px 4px; }
+  .sysctrl { width: 100%; align-items: flex-start; }
+  .sysinp, .sysmeta { justify-content: flex-start; }
+  .sysinp input[type=text] { text-align: left; }
+}
+@media (max-width: 760px) {
+  .syslayout { display: block; }
+  .sysnav { margin-bottom: 8px; }
+  .sysgrp { padding: 10px; }
+  .sysinp input[type=text] { min-height: 38px; }
+}
 
 /* Màn hình máy Sumitomo (27/11/2026) – giống màn hình Z-INJ / TEMP / CLAMP dưới máy: nền tối, nhãn xanh lơ, giá trị đo vàng, cài đặt ô trắng */
 .sumi { background: #050b24; color: #e5f6ff; border-radius: 8px; padding: 8px; margin: 6px 0 10px; font-family: Consolas, 'Courier New', monospace; }
