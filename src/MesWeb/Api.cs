@@ -783,15 +783,11 @@ namespace MesWeb
                 C("StdCycleSec", "num", "Chu kỳ chuẩn", true).H("giây / shot", "Chu kỳ chuẩn (s)"), C("Active", "bool", "Đang dùng"),
                 C("NoCounter", "bool", "Không có bộ đếm shot").H("1 = khuôn không gắn bộ đếm, 0 = có"), C("MaintIntervalShots", "int", "Chu kỳ bảo dưỡng").H("số shot, để trống = theo Cài đặt hệ thống (mặc định 50 000)", "Chu kỳ bảo dưỡng (shot, trống = mặc định)"),
                 C("AssetCode", "text", "Mã tài sản").H("số trên tem QR của khuôn, để trống = dùng mã khuôn", "Mã tài sản (tem QR trên khuôn, trống = chưa có)"),
-                // SQL 54 (30/11/2026): thuộc tính theo tem/tag khuôn (Samsung / khách hàng)
-                C("Material", "text", "Vật liệu nhựa").H("vd. NS3200, PPA+GF50, PC, PA46"),
+                // SQL 54–55 (30/11/2026): thuộc tính cần thiết theo tem/tag khuôn
                 C("MadeDate", "text", "Ngày chế tạo (Y/M)").H("năm/tháng trên tem, vd. 2026/11"),
                 C("WeightKg", "num", "Trọng lượng (kg)").H("số kg trên tem, vd. 936.0"),
                 C("SizeMm", "text", "Kích thước (mm)").H("vd. 400.0 x 550.0 x 575.2"),
-                C("Maker", "text", "Nhà chế tạo").H("vd. Samsung, DAEGWANG_G&M, P&Q TEC"),
-                C("PartCode", "text", "Code No.").H("mã linh kiện trên tem đời mới, vd. GH61-22733A016"),
-                C("MoldType", "text", "Loại khuôn (Type)").H("mục Type trên tem đời cũ, vd. SMART, OTHERS"),
-                C("EditionCav", "text", "Edition / Cav.").H("chuỗi gốc trên tem, vd. #16 / 1*1*2 (S*F*C)") } } },
+                C("PartCode", "text", "Code No.").H("mã linh kiện trên tem, vd. GH61-22733A016") } } },
             { "shift", new Table { Name = "Shift", Title = "Ca", Key = "ShiftId", Identity = true, OrderBy = "StartTime", Unique = new[] { "Name" }, Cols = new[] {
                 C("Name", "text", "Tên ca", true), C("StartTime", "time", "Bắt đầu", true).H("giờ:phút, vd. 08:00"), C("EndTime", "time", "Kết thúc", true).H("giờ:phút, vd. 20:00"), C("Active", "bool", "Đang dùng") } } },
             { "shiftbreak", new Table { Name = "ShiftBreak", Title = "Giờ nghỉ", Key = "Id", Identity = true, OrderBy = "ShiftId, StartTime", Unique = new[] { "ShiftId", "StartTime" }, Cols = new[] {
@@ -863,7 +859,7 @@ namespace MesWeb
 
         static bool? _moldAudit, _moldTagCols;
         static readonly HashSet<string> MoldTagColNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        { "Material", "MadeDate", "WeightKg", "SizeMm", "Maker", "PartCode", "MoldType", "EditionCav" };
+        { "MadeDate", "WeightKg", "SizeMm", "PartCode" };
         /// <summary>Đã cài 51_KhuonNguoiThemMaTaiSan.sql (Mold có CreatedBy / CreatedAt / UpdatedBy / UpdatedAt)? Nhớ kết quả "có"; chưa có thì hỏi lại.</summary>
         internal static bool HasMoldAudit()
         {

@@ -4145,7 +4145,7 @@ function pageCatalog(page) {
       var ov, engSel = h('select', null, (cfg.engines || []).map(function (e) {
         return h('option', { value: e.id, text: e.name, selected: e.id === cfg.engine });
       }));
-      var modelInp = h('input', { type: 'text', value: cfg.model || '', placeholder: 'gemini-2.5-flash / qwen2.5vl:7b' });
+      var modelInp = h('input', { type: 'text', value: cfg.model || '', placeholder: 'gemini-3-flash-preview / qwen2.5vl:7b' });
       var epInp = h('input', { type: 'text', value: cfg.endpoint || '', placeholder: 'Để trống = mặc định Gemini; hoặc URL Ollama / lệnh local_cmd' });
       var keyInp = h('input', { type: 'password', value: '', placeholder: cfg.hasKey ? 'Đã lưu API Key (để trống = giữ nguyên)' : 'Nhập Gemini / API Key' });
       var keySt = h('span', { class: 'badge', style: 'background:' + (cfg.hasKey ? 'var(--run)' : 'var(--muted)'), text: cfg.hasKey ? 'Đã lưu Key (DPAPI)' : 'Chưa có Key' });
@@ -4215,14 +4215,10 @@ function pageCatalog(page) {
       ProductName: h('input', { type: 'text', placeholder: 'VD: SAMKWANG' }),
       Cavity: numInput('int', { value: '1' }),
       StdCycleSec: numInput('num', { value: '20' }),
-      Material: h('input', { type: 'text', placeholder: 'VD: NS3200, PPA+GF50' }),
       MadeDate: h('input', { type: 'text', placeholder: 'VD: 2026/11' }),
       WeightKg: numInput('num', { placeholder: 'VD: 936.0' }),
       SizeMm: h('input', { type: 'text', placeholder: 'VD: 400.0 x 550.0 x 575.2' }),
-      Maker: h('input', { type: 'text', placeholder: 'VD: Samsung, DAEGWANG_G&M' }),
       PartCode: h('input', { type: 'text', placeholder: 'VD: GH61-22733A016' }),
-      MoldType: h('input', { type: 'text', placeholder: 'VD: SMART, OTHERS' }),
-      EditionCav: h('input', { type: 'text', placeholder: 'VD: #16 / 1*1*2 (S*F*C)' }),
       MaintIntervalShots: numInput('int', { placeholder: 'Trống = mặc định' }),
       Active: h('input', { type: 'checkbox', checked: true }),
       NoCounter: h('input', { type: 'checkbox' })
@@ -4243,14 +4239,10 @@ function pageCatalog(page) {
       F.ProductName.value = (r && r.ProductName) ? String(r.ProductName) : F.ProductName.value;
       F.Cavity.value = pick('Cavity', '1');
       F.StdCycleSec.value = (r && r.StdCycleSec) ? String(r.StdCycleSec) : (F.StdCycleSec.value || '20');
-      F.Material.value = pick('Material', '');
       F.MadeDate.value = pick('MadeDate', '');
       F.WeightKg.value = pick('WeightKg', '');
       F.SizeMm.value = pick('SizeMm', '');
-      F.Maker.value = pick('Maker', '');
       F.PartCode.value = pick('PartCode', '');
-      F.MoldType.value = pick('MoldType', '');
-      F.EditionCav.value = pick('EditionCav', '');
       F.MaintIntervalShots.value = (r && r.MaintIntervalShots) ? String(r.MaintIntervalShots) : '';
       F.Active.checked = r ? !!r.Active : true;
       F.NoCounter.checked = r ? !!r.NoCounter : false;
@@ -4327,9 +4319,8 @@ function pageCatalog(page) {
         Model: F.Model.value.trim(), Item: F.Item.value.trim(), MoldNo: F.MoldNo.value.trim(),
         Code: F.Code.value.trim(), AssetCode: F.AssetCode.value.trim(), ProductName: F.ProductName.value.trim(),
         Cavity: F.Cavity.value.trim(), StdCycleSec: F.StdCycleSec.value.trim(),
-        Material: F.Material.value.trim(), MadeDate: F.MadeDate.value.trim(), WeightKg: F.WeightKg.value.trim(),
-        SizeMm: F.SizeMm.value.trim(), Maker: F.Maker.value.trim(), PartCode: F.PartCode.value.trim(),
-        MoldType: F.MoldType.value.trim(), EditionCav: F.EditionCav.value.trim(),
+        MadeDate: F.MadeDate.value.trim(), WeightKg: F.WeightKg.value.trim(),
+        SizeMm: F.SizeMm.value.trim(), PartCode: F.PartCode.value.trim(),
         MaintIntervalShots: F.MaintIntervalShots.value.trim(),
         Active: F.Active.checked, NoCounter: F.NoCounter.checked
       };
@@ -4375,14 +4366,10 @@ function pageCatalog(page) {
           fCell('Khách hàng', F.ProductName),
           fCell('Số cavity *', F.Cavity),
           fCell('Chu kỳ chuẩn (s) *', F.StdCycleSec),
-          fCell('Vật liệu nhựa', F.Material),
           fCell('Ngày chế tạo (Y/M)', F.MadeDate),
           fCell('Trọng lượng (kg)', F.WeightKg),
           fCell('Kích thước (mm)', F.SizeMm),
-          fCell('Nhà chế tạo', F.Maker),
           fCell('Code No.', F.PartCode),
-          fCell('Loại khuôn (Type)', F.MoldType),
-          fCell('Edition / Cav.', F.EditionCav),
           fCell('Chu kỳ bảo dưỡng (shot)', F.MaintIntervalShots),
           h('div', { class: 'tagchks' }, [
             h('label', { class: 'chk' }, [F.Active, h('span', { text: 'Đang dùng' })]),

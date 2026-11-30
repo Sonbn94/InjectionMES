@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (e) – Tinh gọn thuộc tính khuôn (bỏ 4 cột thừa) & đổi mặc định model Gemini sang `gemini-3-flash-preview` (gói `2026-11-30e_gon_cot_khuon_va_model_gemini`)
+**Lý do**: (1) Xưởng không cần lưu 4 cột *Vật liệu nhựa* (`Material`), *Nhà chế tạo* (`Maker`), *Loại khuôn* (`MoldType`) và *Edition / Cav.* (`EditionCav` vì đã tách thành `MoldNo` + `Cavity` có sẵn); (2) Google ngừng cho tài khoản mới gọi `gemini-2.5-flash` (trả `404`), model đang chạy ổn định trên tài khoản là `gemini-3-flash-preview` (và `gemini-3.1-flash-lite-preview`).
+**Nội dung**:
+- SQL (`Database\55_GonCotTagKhuon.sql`, đăng ký `THU_TU_CAI_DAT.txt`): idempotent, `DROP COLUMN` 4 cột `Material`, `Maker`, `MoldType`, `EditionCav` khỏi `dbo.Mold` (giữ lại 5 cột thiết yếu `MadeDate`, `WeightKg`, `SizeMm`, `PartCode`, `TagPhoto`); đồng thời tự cập nhật `moldOcrModel` trong `WebSetting 'System'` từ `gemini-3.8-flash` / `gemini-2.5-flash` về `gemini-3-flash-preview`.
+- C# (`SysSettings.cs`, `Api.cs`, `MoldTagOcr.cs`) & Frontend (`app.js`): bỏ 4 trường thừa khỏi bảng danh mục, API và hộp thoại `Chụp ảnh tag khuôn` (vẫn đọc mục `Edition / Cav.` trên ảnh tem để tách `MoldNo` & `Cavity` tự động); đặt mặc định `moldOcrModel = "gemini-3-flash-preview"`.
+**Đã kiểm tra**: `node --check` `app.js`/`sw.js` OK; MSBuild `Release|x86` 0 error; thử sống cô lập trên `MES_THU` + `bin\ThuWeb` cổng `8099`: SQL 54 + 55 chạy 2 lần idempotent OK, **gọi thử thật Gemini Vision API (`gemini-3-flash-preview`)** bằng khóa DPAPI trên ảnh `IMG_20261130_111416.jpg` bóc tách chính xác 100% (`SM-A186B`, `CASE REAR(5.0~6.9")`, `MoldNo=16`, `Cavity=2`, `J47419`, `2026/11`, `936 kg`, `400.0 x 550.0 x 575.2`, `GH61-22733A016`); `tag-save` thêm mới + cập nhật + `tag-photo` + `/api/catalog/mold` xác nhận còn đúng 5 cột mới (4 cột thừa đã bỏ); `KiemTraGiaoDien.js` trên 5 cỡ màn hình đạt `0` lỗi; `99_SelfTest.sql` (tự `ROLLBACK`) đạt `TẤT CẢ ĐỀU ĐÚNG`. Đã dọn sạch `MES_THU`, `bin\ThuWeb`, `bin\ThuPhotos`. **ĐÃ CÀI 30/11 13:21, THÀNH CÔNG** (sao lưu `Backup\2026-11-30e_gon_cot_khuon_va_model_gemini_20261130_132107`, SQL 55 OK, Web 200, 4 dịch vụ Running).
+**Quay lại**: khôi phục `MesWeb.exe`, `InjectionCollector.exe`, `app.js` từ `Backup\` (chạy lại `54_KhuonTagOcr.sql` nếu muốn tạo lại 4 cột đã xóa).
+
 ## 2026-11-30 (d) – Thêm / cập nhật khuôn bằng chụp ảnh tag khuôn & mở rộng 9 thuộc tính khuôn (gói `2026-11-30d_khuon_tag_ocr`)
 **Lý do**: Xưởng có nhiều tem khuôn kim loại tiêu chuẩn Samsung Electronics (gồm Model Name, Part Name, Asset No., Edition/Cav., Material, Date(Y/M), Weight, Size(mm), Maker, Code No. / Type). Cần bổ sung đủ các thuộc tính còn thiếu vào bảng `dbo.Mold` và cho phép chụp/chọn ảnh tag khuôn để tự động nhận dạng, thêm khuôn mới hoặc cập nhật bổ sung thông tin cho khuôn sẵn có (ưu tiên Gemini Vision API và có kiến trúc mở chuyển sang bộ OCR offline chạy trên server sau này).
 **Nội dung**:
@@ -1492,3 +1500,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30c_tai_file_len_server** lúc 2026-11-30 12:26:54 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30c_tai_file_len_server_20261130_122635`
 
 > **Đã cài gói 2026-11-30d_khuon_tag_ocr** lúc 2026-11-30 12:49:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30d_khuon_tag_ocr_20261130_124941`
+
+> **Đã cài gói 2026-11-30e_gon_cot_khuon_va_model_gemini** lúc 2026-11-30 13:21:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30e_gon_cot_khuon_va_model_gemini_20261130_132107`

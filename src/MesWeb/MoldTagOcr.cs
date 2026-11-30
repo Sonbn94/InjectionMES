@@ -29,21 +29,18 @@ namespace MesWeb
         const string SystemPrompt =
             "You extract structured data from an injection mold metal nameplate/tag photo (e.g. Samsung Electronics Mobile eXperience Business mold tag, which may be rotated 90 degrees or photographed at an angle). " +
             "Return ONLY a valid JSON object (no markdown fences, no commentary) with these exact keys (use empty string \"\" if a field is not present or unreadable): " +
-            "{\"model\":\"\",\"item\":\"\",\"assetCode\":\"\",\"editionCav\":\"\",\"moldNo\":\"\",\"cavity\":null,\"material\":\"\",\"madeDate\":\"\",\"weightKg\":null,\"sizeMm\":\"\",\"maker\":\"\",\"partCode\":\"\",\"moldType\":\"\"}. " +
+            "{\"model\":\"\",\"item\":\"\",\"assetCode\":\"\",\"editionCav\":\"\",\"moldNo\":\"\",\"cavity\":null,\"madeDate\":\"\",\"weightKg\":null,\"sizeMm\":\"\",\"partCode\":\"\"}. " +
             "Field mapping rules: " +
             "model = Model Name (e.g. SM-A186B, SM-S928U, XE960XSAA, EF-BX620); " +
             "item = Part Name (e.g. CASE REAR (5.0-6.9\"), COVER_SPEN, BRACKET MTS); " +
             "assetCode = Asset No. (e.g. J47419, H96145, R2459277); " +
-            "editionCav = exact Edition / Cav. text (e.g. #16 / 1*1*2 (S*F*C), V1/#15/1X4X1); " +
+            "editionCav = exact Edition / Cav. text so moldNo and cavity can be verified (e.g. #16 / 1*1*2 (S*F*C), V1/#15/1X4X1); " +
             "moldNo = digits after # in Edition/Cav without # (e.g. 16, 15, 4); " +
             "cavity = integer cavity count computed from S*F*C or A*B*C (e.g. 1*1*2 -> 2, 1X4X1 -> 4, 1X1X32 -> 32); " +
-            "material = Material (e.g. NS3200, PPA+GF50, PC, PA46); " +
             "madeDate = Date(Y/M) formatted as YYYY/MM (e.g. 2026/11); " +
             "weightKg = numeric Weight in kg without unit (e.g. 936.0, 160); " +
             "sizeMm = Size (mm) (e.g. 400.0 x 550.0 x 575.2); " +
-            "maker = Maker (e.g. Samsung, DAEGWANG_G&M, P&Q TEC, SEUNGWOO); " +
-            "partCode = Code No. if present (e.g. GH61-22733A016); " +
-            "moldType = Type if present on older tags (e.g. SMART, OTHERS).";
+            "partCode = Code No. if present (e.g. GH61-22733A016).";
 
         interface IMoldTagOcrProvider
         {
@@ -129,7 +126,7 @@ namespace MesWeb
             string eng = string.IsNullOrWhiteSpace(overrideEngine) ? SysSettings.Text("moldOcrEngine") : overrideEngine.Trim();
             if (string.IsNullOrWhiteSpace(eng)) eng = "gemini";
             string model = SysSettings.Text("moldOcrModel");
-            if (string.IsNullOrWhiteSpace(model)) model = "gemini-2.5-flash";
+            if (string.IsNullOrWhiteSpace(model)) model = "gemini-3-flash-preview";
             string ep = SysSettings.Text("moldOcrEndpoint") ?? "";
             int sec = SysSettings.Int("moldOcrTimeoutSec");
             if (sec < 5 || sec > 120) sec = 30;
@@ -268,12 +265,9 @@ namespace MesWeb
             string asset = Regex.Replace(S("assetCode"), @"\s+", "").ToUpperInvariant();
             string edCav = S("editionCav");
             string moldNo = S("moldNo").TrimStart('#').Trim();
-            string material = S("material");
             string madeDate = NormalizeMadeDate(S("madeDate"));
             string sizeMm = NormalizeSize(S("sizeMm"));
-            string maker = S("maker");
             string partCode = Regex.Replace(S("partCode"), @"\s+", "").ToUpperInvariant();
-            string moldType = S("moldType");
 
             // Tách MoldNo & Cavity từ Edition/Cav nếu AI/OCR chưa tách sẵn
             if (string.IsNullOrEmpty(moldNo) && !string.IsNullOrEmpty(edCav))
@@ -301,14 +295,10 @@ namespace MesWeb
                 "Code", Cut(code, 100),
                 "AssetCode", Cut(asset, 100),
                 "Cavity", cavity ?? 1,
-                "EditionCav", Cut(edCav, 100),
-                "Material", Cut(material, 100),
                 "MadeDate", Cut(madeDate, 20),
                 "WeightKg", weightKg,
                 "SizeMm", Cut(sizeMm, 60),
-                "Maker", Cut(maker, 100),
-                "PartCode", Cut(partCode, 100),
-                "MoldType", Cut(moldType, 50));
+                "PartCode", Cut(partCode, 100));
         }
 
         static string Cut(string s, int max) { return string.IsNullOrEmpty(s) ? "" : (s.Length > max ? s.Substring(0, max) : s); }
@@ -372,7 +362,7 @@ namespace MesWeb
         {
             matchedBy = null;
             string cols = "MoldId, Code, Model, Item, MoldNo, ProductName, Cavity, StdCycleSec, Active, NoCounter, MaintIntervalShots, AssetCode" +
-                          (Api.HasMoldTagCols() ? ", Material, MadeDate, WeightKg, SizeMm, Maker, PartCode, MoldType, EditionCav, TagPhoto" : "");
+                          (Api.HasMoldTagCols() ? ", MadeDate, WeightKg, SizeMm, PartCode, TagPhoto" : "");
 
             string asset = Convert.ToString(parsed["AssetCode"] ?? "").Trim();
             DataTable dt = null;
@@ -506,8 +496,7 @@ namespace MesWeb
                 string sql =
                     "UPDATE dbo.Mold SET Model=@Model, Item=@Item, MoldNo=@MoldNo, Code=@Code, ProductName=@ProductName, " +
                     "Cavity=@Cavity, StdCycleSec=@StdCycleSec, Active=@Active, NoCounter=@NoCounter, MaintIntervalShots=@Maint, " +
-                    "AssetCode=@Asset, Material=@Mat, MadeDate=@Made, WeightKg=@W, SizeMm=@Sz, Maker=@Maker, " +
-                    "PartCode=@Part, MoldType=@Type, EditionCav=@Ed" +
+                    "AssetCode=@Asset, MadeDate=@Made, WeightKg=@W, SizeMm=@Sz, PartCode=@Part" +
                     (savedPhoto != null ? ", TagPhoto=@Photo" : "") +
                     (hasAudit ? ", UpdatedBy=@User, UpdatedAt=SYSDATETIME()" : "") +
                     " WHERE MoldId=@Id";
@@ -515,8 +504,7 @@ namespace MesWeb
                     "@Model", model, "@Item", item, "@MoldNo", moldNo, "@Code", code, "@ProductName", SNull("ProductName"),
                     "@Cavity", cavity, "@StdCycleSec", stdCycle, "@Active", active, "@NoCounter", noCounter, "@Maint", maint,
                     "@Asset", asset == "" ? (object)DBNull.Value : asset,
-                    "@Mat", SNull("Material"), "@Made", SNull("MadeDate"), "@W", weight, "@Sz", SNull("SizeMm"),
-                    "@Maker", SNull("Maker"), "@Part", SNull("PartCode"), "@Type", SNull("MoldType"), "@Ed", SNull("EditionCav"),
+                    "@Made", SNull("MadeDate"), "@W", weight, "@Sz", SNull("SizeMm"), "@Part", SNull("PartCode"),
                     "@Photo", (object)savedPhoto ?? DBNull.Value, "@User", c.Session.UserName, "@Id", outId);
                 if (n == 0) throw new ApiException(404, "Không tìm thấy khuôn cần cập nhật (#" + outId + ").");
                 if (savedPhoto != null && !string.IsNullOrEmpty(oldPhoto) && oldPhoto != savedPhoto) PhotoStore.Delete(oldPhoto);
@@ -527,17 +515,16 @@ namespace MesWeb
                 mode = "insert";
                 string sql =
                     "INSERT dbo.Mold (Model, Item, MoldNo, Code, ProductName, Cavity, StdCycleSec, Active, NoCounter, MaintIntervalShots, " +
-                    "AssetCode, Material, MadeDate, WeightKg, SizeMm, Maker, PartCode, MoldType, EditionCav, TagPhoto" +
+                    "AssetCode, MadeDate, WeightKg, SizeMm, PartCode, TagPhoto" +
                     (hasAudit ? ", CreatedBy, CreatedAt" : "") + ") " +
                     "VALUES (@Model, @Item, @MoldNo, @Code, @ProductName, @Cavity, @StdCycleSec, @Active, @NoCounter, @Maint, " +
-                    "@Asset, @Mat, @Made, @W, @Sz, @Maker, @Part, @Type, @Ed, @Photo" +
+                    "@Asset, @Made, @W, @Sz, @Part, @Photo" +
                     (hasAudit ? ", @User, SYSDATETIME()" : "") + "); SELECT CAST(SCOPE_IDENTITY() AS INT);";
                 outId = Convert.ToInt32(Sql.Scalar(sql,
                     "@Model", model, "@Item", item, "@MoldNo", moldNo, "@Code", code, "@ProductName", SNull("ProductName"),
                     "@Cavity", cavity, "@StdCycleSec", stdCycle, "@Active", active, "@NoCounter", noCounter, "@Maint", maint,
                     "@Asset", asset == "" ? (object)DBNull.Value : asset,
-                    "@Mat", SNull("Material"), "@Made", SNull("MadeDate"), "@W", weight, "@Sz", SNull("SizeMm"),
-                    "@Maker", SNull("Maker"), "@Part", SNull("PartCode"), "@Type", SNull("MoldType"), "@Ed", SNull("EditionCav"),
+                    "@Made", SNull("MadeDate"), "@W", weight, "@Sz", SNull("SizeMm"), "@Part", SNull("PartCode"),
                     "@Photo", (object)savedPhoto ?? DBNull.Value, "@User", c.Session.UserName));
                 c.Audit("Thêm khuôn từ ảnh tag", code + " (#" + outId + ", Asset=" + asset + ")");
             }

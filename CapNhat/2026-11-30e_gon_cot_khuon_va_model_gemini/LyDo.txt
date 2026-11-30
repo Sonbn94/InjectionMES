@@ -1,0 +1,6 @@
+Ngày: 30/11/2026
+Lý do: Tinh gọn bảng dbo.Mold bỏ 4 cột không cần thiết (Material, Maker, MoldType, EditionCav – đã có MoldNo và Cavity) và sửa model Gemini mặc định sang gemini-3-flash-preview (do Google ngừng cho tài khoản mới dùng gemini-2.5-flash).
+Thay đổi:
+- Database\55_GonCotTagKhuon.sql: idempotent, xóa 4 cột thừa trên dbo.Mold (giữ MadeDate, WeightKg, SizeMm, PartCode, TagPhoto) và tự cập nhật moldOcrModel từ gemini-3.8-flash / gemini-2.5-flash sang gemini-3-flash-preview trong WebSetting 'System'.
+- Collector\InjectionCollector.exe: cập nhật mặc định moldOcrModel = gemini-3-flash-preview trong SysSettings.Defs.
+- Web\MesWeb.exe, Web\wwwroot\app.js: bỏ 4 trường thừa khỏi Danh mục Khuôn, MoldTagOcrApi và hộp thoại Chụp ảnh tag khuôn (vẫn tự tách MoldNo & Cavity từ Edition/Cav. trên ảnh tem).
