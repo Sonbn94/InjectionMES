@@ -1,0 +1,5 @@
+Ngày: 30/11/2026
+Lý do: Cập nhật Hướng dẫn sử dụng theo gói 30q / 30r.
+Thay đổi:
+- Web\wwwroot\huongdan.html: mục 5 Ghi lý do dừng – ngưỡng 15 phút, số đỏ theo ca hiện tại, các quy tắc tự gán lý do (dừng ngắn, lịch nghỉ, không shot 12 giờ, dừng từ 24 giờ, lý do kéo dài, cùng lần dừng), báo cáo Chưa gán lý do theo ca (kèm ảnh); mục 9 sửa 5 → 15 phút; mục mới 14 Tiến độ sản xuất (KHSX).
+Không sửa database, không dừng dịch vụ.

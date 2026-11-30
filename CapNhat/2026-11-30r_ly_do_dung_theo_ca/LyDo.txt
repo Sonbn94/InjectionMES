@@ -1,0 +1,10 @@
+Ngày: 30/11/2026
+Lý do: (1) Thêm quy tắc tự gán: dừng liên tục từ 24 giờ → Không có KHSX (anh Sơn duyệt). (2) Lần dừng chưa gán lý do của ca trước không hiện cho ca sau. (3) Báo cáo các lần dừng chưa gán lý do theo ca.
+Thay đổi:
+- Web\MesWeb.exe:
+  + DowntimeAuto: quy tắc 'dừng quá 24 giờ' → KHONGKH (cài đặt dtAutoLongHours, 0 = tắt); lần dừng đã có đúng 1 lý do thì đoạn còn trống tự nhận cùng lý do ('cùng lần dừng').
+  + Số đỏ Lý do dừng / danh sách 'Chỉ lần chưa có lý do' chỉ tính lần dừng kết thúc trong ca hiện tại (cài đặt dtPendingShiftOnly, mặc định bật).
+  + API mới GET /api/downtime/unassigned?from=&to=&machine= – lần dừng chưa gán lý do, gắn ca theo giờ kết thúc.
+- Web\wwwroot\app.js: trang mới Nhập liệu sản xuất → 'Chưa gán lý do theo ca' (tổng theo ca, bấm 1 ca xem từng lần dừng, có nút Chọn lý do cho người có quyền Lý do dừng). Icon trang Tiến độ đổi sang list-check (icon cũ không có trong bộ nhúng).
+Không sửa database, không dừng InjectionCollector.
+Đã kiểm tra trên máy chủ thử MES_THU 8099: số lần chưa gán 8 ngày 86 → 72 (dừng ≥ 24 giờ còn 1, trước 10); KiemTra.mjs 31 trang × 3 cỡ 0 lỗi; thử tay 1366 và 375: tổng theo ca, xem chi tiết, gán lý do → danh sách tự cập nhật; trang Lý do dừng chỉ còn lần dừng của ca hiện tại.

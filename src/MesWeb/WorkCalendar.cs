@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using InjectionCollector.Core;
@@ -114,6 +114,24 @@ namespace MesWeb
                 }
             }
             return true;
+        }
+
+        /// <summary>Ca chứa thời điểm ts: ngày ca, mã ca, giờ bắt đầu ca (rơi vào khoảng trống giữa 2 ca → ca bắt đầu gần nhất trước ts). Không khai báo ca → ngày dương lịch, mã 0.</summary>
+        internal static DateTime ShiftOf(DateTime ts, out DateTime shiftDate, out int shiftId)
+        {
+            var s = Load();
+            shiftDate = ts.Date; shiftId = 0; DateTime best = ts.Date;
+            bool found = false;
+            for (int off = 0; off >= -1; off--)
+            {
+                DateTime d = ts.Date.AddDays(off);
+                foreach (var sh in s.Shifts)
+                {
+                    DateTime s0 = d + sh.Start;
+                    if (s0 <= ts && (!found || s0 > best)) { best = s0; shiftDate = d; shiftId = sh.Id; found = true; }
+                }
+            }
+            return best;
         }
 
         /// <summary>Tổng số giây của khoảng [from, to) giao với các ca có KHSX (bỏ qua phần rơi vào ca nghỉ Chủ nhật / ngày Lễ).</summary>

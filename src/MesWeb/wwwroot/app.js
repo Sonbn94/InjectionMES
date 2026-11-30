@@ -839,8 +839,9 @@ var PAGES = [
   { id: 'oee', title: 'OEE theo ca', short: 'OEE', icon: 'chart-pie', level: 0, render: pageOee },
   { id: 'shothour', title: 'Shot theo giờ', short: 'Shot/giờ', icon: 'clock-hour-4', level: 0, render: pageShotHour },   // shot + OEE theo giờ (25/11/2026)
   { id: 'analysis', title: 'Phân tích sản xuất', short: 'Phân tích', icon: 'chart-line', level: 0, render: pageAnalysis },   // lỗi đúc, dừng máy, theo khuôn, thay khuôn (24/11/2026)
-  { id: 'progress', title: 'Tiến độ sản xuất', short: 'Tiến độ', icon: 'progress-check', level: 0, render: pageProgress },   // so với KHSX (30/11/2026)
+  { id: 'progress', title: 'Tiến độ sản xuất', short: 'Tiến độ', icon: 'list-check', level: 0, render: pageProgress },   // so với KHSX (30/11/2026)
   { id: 'downtime', title: 'Lý do dừng', short: 'Lý do dừng', icon: 'player-pause', level: 1, render: pageDowntime },
+  { id: 'dtshift', title: 'Chưa gán lý do theo ca', short: 'Chưa gán LD', icon: 'alert-circle', level: 1, render: pageDtShift },
   { id: 'molds', title: 'Thay khuôn', short: 'Thay khuôn', icon: 'replace', level: 1, render: pageMolds },
   { id: 'moldshot', title: 'Shot khuôn', short: 'Shot khuôn', icon: 'numbers', level: 0, render: pageMoldShot },
   { id: 'checksheet', title: 'Check sheet', short: 'Check sheet', icon: 'clipboard-check', level: 0, render: pageCheckSheet },   // check sheet điện tử (23/11/2026)
@@ -870,7 +871,7 @@ var PAGES = [
 var HUBS = [
   { id: 'overview', title: 'Tổng quan xưởng', icon: 'layout-dashboard', pages: ['overview'] },
   { id: 'h_param', title: 'Thông số máy', icon: 'gauge', pages: ['lookup', 'changes', 'cond', 'alarms'] },
-  { id: 'h_entry', title: 'Nhập liệu sản xuất', icon: 'pencil', pages: ['downtime', 'molds', 'moldshot', 'rejects'] },
+  { id: 'h_entry', title: 'Nhập liệu sản xuất', icon: 'pencil', pages: ['downtime', 'dtshift', 'molds', 'moldshot', 'rejects'] },
   { id: 'checksheet', title: 'Check sheet', icon: 'clipboard-check', pages: ['checksheet'] },
   { id: 'h_perf', title: 'Hiệu suất & báo cáo', icon: 'chart-bar', pages: ['oee', 'progress', 'shothour', 'analysis', 'shotreport'] },
   { id: 'catalog', title: 'Danh mục', icon: 'list-details', pages: ['catalog'] },
@@ -2433,6 +2434,102 @@ function pageShotHour(page) {
   load();
 }
 
+function pageDtShift(page) {
+  var L = state.lookups, machine = sel(L.machines, null, true),
+    from = h('input', { type: 'date', value: dateInput(hoursAgo(168)) }),
+    to = h('input', { type: 'date', value: dateInput(new Date()) });
+  function reasonBtn(r) {
+    return canEdit('downtime')
+      ? btn('Chọn lý do', function () { dtQuick([r], true, function () { reload(); refreshDtBadge(); }); }, 'rbtn need', 'hand-click')
+      : null;
+  }
+  var detCols = [
+    { key: 'Machine', label: 'Máy' },
+    { key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT },
+    { key: 'EndTime', label: 'Kết thúc', fmt: function (v, r) { return r.Ongoing ? 'đang dừng' : fmtDT(v); } },
+    { key: 'Minutes', label: 'Phút dừng', num: true, fmt: function (v) { return num(v, 1); } },
+    { key: 'AlarmText', label: 'Lỗi / Mất KN', wrap: true, fmt: function (v, r) {
+      var p = [];
+      if (r.ErrMinutes > 0) p.push((v || 'Lỗi') + ' · ' + num(r.ErrMinutes, 1) + ' phút');
+      if (r.OffMinutes > 0) p.push('Tắt máy / Mất KN · ' + num(r.OffMinutes, 1) + ' phút');
+      return p.join(' · ');
+    } },
+    { key: 'SuggestName', label: 'Gợi ý' },
+    { key: 'ReasonName', label: 'Lý do', fmt: function (v, r) { return reasonBtn(r) || ''; } }
+  ];
+  var sumCols = [
+    { key: 'ShiftDate', label: 'Ngày', fmt: fmtD },
+    { key: 'ShiftName', label: 'Ca', fmt: function (v, r) { return (v || '') + (r.CurrentShift ? ' (ca hiện tại)' : ''); } },
+    { key: 'Stops', label: 'Số lần', num: true },
+    { key: 'Minutes', label: 'Phút dừng', num: true, fmt: function (v) { return num(v, 0); } },
+    { key: 'Machines', label: 'Số máy', num: true },
+    { key: 'MachineList', label: 'Máy', wrap: true }
+  ];
+  var reload = listPage(page, {
+    csvName: 'ChuaGanLyDo',
+    cols: detCols,
+    barClass: 'anabar',
+    filters: [h('div', { class: 'af afm' }, mfield(machine)), h('div', { class: 'af' }, field('Từ ngày', from)), h('div', { class: 'af' }, field('Đến ngày', to))],
+    url: function () { return '/api/downtime/unassigned?' + qs({ machine: machine.value, from: from.value, to: to.value }); },
+    render: function (rows, out) {
+      var map = Object.create(null), sumRows = [];
+      (rows || []).forEach(function (r) {
+        var d = r.ShiftDate ? String(r.ShiftDate).slice(0, 10) : '', k = d + '|' + r.ShiftId, g = map[k];
+        if (!g) {
+          g = { ShiftDate: r.ShiftDate, ShiftId: r.ShiftId, ShiftName: r.ShiftName, CurrentShift: r.CurrentShift, Stops: 0, Minutes: 0, Machines: 0, MachineList: '', _mach: Object.create(null), _machOrder: [], _rows: [] };
+          map[k] = g; sumRows.push(g);
+        }
+        g.Stops += 1;
+        g.Minutes += r.Minutes || 0;
+        if (r.CurrentShift) g.CurrentShift = 1;
+        if (r.Machine && !g._mach[r.Machine]) { g._mach[r.Machine] = 1; g._machOrder.push(r.Machine); }
+        g._rows.push(r);
+      });
+      sumRows.forEach(function (g) {
+        g.Minutes = Math.round(g.Minutes * 10) / 10;
+        g.Machines = g._machOrder.length;
+        g.MachineList = g._machOrder.join(', ');
+        delete g._mach; delete g._machOrder;
+      });
+      sumRows.sort(function (a, b) {
+        var da = (a.ShiftDate || '').slice(0, 10), db = (b.ShiftDate || '').slice(0, 10);
+        if (da !== db) return db < da ? -1 : 1;
+        return (b.ShiftId || 0) - (a.ShiftId || 0);
+      });
+      function sumGrid() {
+        return grid(sumRows, sumCols, {
+          onRow: showDetail,
+          sortId: 'dtshift-sum',
+          empty: 'Không có lần dừng nào chưa gán lý do.',
+          mobile: function (r) {
+            return mline(fmtD(r.ShiftDate).slice(0, 5) + ' · ' + r.ShiftName + (r.CurrentShift ? ' (ca hiện tại)' : ''), r.Stops + ' lần · ' + num(r.Minutes, 0) + ' phút · ' + r.MachineList);
+          }
+        });
+      }
+      function back() { clear(out); out.appendChild(sumGrid()); }
+      function showDetail(g) {
+        clear(out);
+        out.appendChild(h('div', { class: 'bar' }, [
+          btn('Tất cả ca', back, '', 'arrow-left'),
+          h('b', { text: fmtD(g.ShiftDate) + ' · ' + g.ShiftName + ' · ' + g.Stops + ' lần chưa gán' })
+        ]));
+        out.appendChild(h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }, grid(g._rows, detCols, {
+          sortId: 'dtshift-det',
+          mobile: function (r) {
+            return mline(
+              r.Machine + ' · ' + num(r.Minutes, 1) + ' phút',
+              fmtDT(r.StartTime).slice(11, 16) + ' → ' + (r.Ongoing ? 'đang dừng' : fmtDT(r.EndTime).slice(11, 16)) + (r.AlarmText ? ' · ' + r.AlarmText : ''),
+              reasonBtn(r)
+            );
+          }
+        })));
+      }
+      return sumGrid();
+    }
+  });
+  machine.addEventListener('change', function () { reload(); });
+}
+
 /* Lý do dừng (19/11/2026 – PHUONG_AN_LY_DO_DUNG.md): mặc định hiện LẦN DỪNG ĐÃ GỘP (dừng/lỗi liền nhau, chạy lại ngắn không tách),
    chỉ lần dừng từ N phút (ngưỡng do Quản trị đặt, mặc định 5) mới cần lý do; dừng ngắn hơn chỉ thống kê. Gợi ý lý do khi có lắp/tháo khuôn
    hoặc dừng >= 4 giờ không lỗi – tự điền ô Lý do khi đánh dấu, người dùng vẫn phải bấm Gán. "Từng sự kiện" = bảng cũ, không gộp. */
@@ -2609,7 +2706,7 @@ function dtQuick(rows, grouped, after) {
 function refreshDtBadge() {
   if (!state.dtOn) return;
   api('GET', '/api/downtime/pending').then(function (s) {
-    setBadge('downtime', s.pending, s.pending + ' lần dừng từ ' + s.minMinutes + ' phút trong 24 giờ qua chưa có lý do');
+    setBadge('downtime', s.pending, s.pending + ' lần dừng từ ' + s.minMinutes + ' phút trong ca hiện tại chưa có lý do');
   }, function () { });
 }
 

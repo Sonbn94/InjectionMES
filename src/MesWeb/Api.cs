@@ -45,6 +45,7 @@ namespace MesWeb
             w.Map("GET", "/api/downtime", Role.Viewer, Downtime);
             w.Map("GET", "/api/downtime/groups", Role.Viewer, DowntimeGroups);       // lần dừng đã gộp (19/11/2026, PHUONG_AN_LY_DO_DUNG.md)
             w.Map("GET", "/api/downtime/pending", Role.Viewer, DowntimePending);
+            w.Map("GET", "/api/downtime/unassigned", Role.Viewer, DowntimeUnassigned);
             w.Map("POST", "/api/downtime/settings", Role.Admin, DowntimeSettingsSave);
             w.Map("GET", "/api/moldchanges", Role.Viewer, MoldChanges);
             w.Map("GET", "/api/molds/mounted", Role.Viewer, c => Sql.Query(
@@ -395,8 +396,8 @@ namespace MesWeb
                 "  FROM dbo.StatusEvent e WHERE e.StartTime >= @f AND (@m IS NULL OR e.MachineId = @m)) " +
                 "SELECT TOP (5000) e.Id, m.Code AS Machine, e.StartTime, e.EndTime, CAST(DATEDIFF(second, e.StartTime, e.EndTime) / 60.0 AS decimal(9,1)) AS Minutes, " +
                 "e.Status, e.AlarmText, r.Name AS ReasonName, e.Note FROM e JOIN dbo.Machine m ON m.MachineId = e.MachineId LEFT JOIN dbo.StopReason r ON r.Code = e.ReasonCode " +
-                "WHERE (e.Status IN (2, 3) OR (@incOff = 1 AND e.Status = 0)) AND DATEDIFF(second, e.StartTime, e.EndTime) >= @sec AND (@only = 0 OR e.ReasonCode IS NULL) ORDER BY e.StartTime DESC",
-                "@f", DtFrom(c, DateTime.Today.AddDays(-1)), "@m", (object)c.QInt("machine"),
+                "WHERE (e.Status IN (2, 3) OR (@incOff = 1 AND e.Status = 0)) AND DATEDIFF(second, e.StartTime, e.EndTime) >= @sec AND (@only = 0 OR (e.ReasonCode IS NULL AND e.EndTime >= @sf)) ORDER BY e.StartTime DESC",
+                "@f", DtFrom(c, DateTime.Today.AddDays(-1)), "@m", (object)c.QInt("machine"), "@sf", DtShiftFrom(),
                 "@sec", (c.QInt("minMinutes") ?? 3) * 60, "@only", c.Q("onlyNoReason", "1") == "1" ? 1 : 0, "@incOff", DtIncludeOffline() ? 1 : 0);
         }
 
@@ -494,11 +495,22 @@ namespace MesWeb
         /// <summary>Mốc 'from' của các truy vấn lần dừng: không xa hơn 93 ngày (truy vấn gộp lần dừng chạy hàm cửa sổ trên StatusEvent).</summary>
         static DateTime DtFrom(Ctx c, DateTime def) { var f = c.QDate("from", def); var min = DateTime.Today.AddDays(-93); return f < min ? min : f; }
 
+        /// <summary>30/11/2026 (gói 30r): mốc "ca hiện tại" – lần dừng chưa có lý do kết thúc trước mốc này (thuộc ca trước) không nhắc nữa (dtPendingShiftOnly). Tắt → 2000-01-01.</summary>
+        internal static DateTime DtShiftFrom()
+        {
+            if (!SysSettings.Bool("dtPendingShiftOnly")) return new DateTime(2000, 1, 1);
+            DateTime d; int id; return WorkCalendar.ShiftOf(DateTime.Now, out d, out id);
+        }
+
         static object DowntimeGroups(Ctx c)
         {
             int minM, run; DtCfg(out minM, out run); DtInherit(run);
-            int min = c.QInt("minMinutes") ?? minM;
-            bool onlyNoReason = c.Q("onlyNoReason", "1") == "1";
+            return DtGroupsQuery(DtFrom(c, DateTime.Today.AddDays(-1)), c.QInt("machine"), c.QInt("minMinutes") ?? minM, c.Q("onlyNoReason", "1") == "1", DtShiftFrom(), run);
+        }
+
+        /// <summary>Lần dừng đã gộp (dùng chung cho trang Lý do dừng và Báo cáo chưa gán theo ca). sf = chỉ lấy lần chưa có lý do kết thúc từ mốc này.</summary>
+        static DataTable DtGroupsQuery(DateTime from, int? machine, int min, bool onlyNoReason, DateTime sf, int run)
+        {
             var t = Sql.Query(DtGroupSql +
                 "SELECT TOP (3000) a.MachineId, m.Code AS Machine, a.StartTime, a.EndTime, CAST(a.StopSec / 60.0 AS decimal(9,1)) AS Minutes, " +
                 "CAST(DATEDIFF(second, a.StartTime, a.EndTime) / 60.0 AS decimal(9,1)) AS SpanMinutes, a.Events, CAST(a.ErrSec / 60.0 AS decimal(9,1)) AS ErrMinutes, " +
@@ -512,8 +524,8 @@ namespace MesWeb
                 "  AND mc.StartTime >= DATEADD(minute, -10, a.StartTime) AND mc.StartTime <= DATEADD(minute, 10, a.EndTime)) x " +
                 // gợi ý (người dùng vẫn phải bấm gán): dừng >= 4 giờ, lỗi < 10% thời gian → Không có kế hoạch; ngắn hơn mà có lắp/tháo khuôn → Thay khuôn
                 "LEFT JOIN dbo.StopReason sg ON sg.Code = CASE WHEN a.StopSec >= 4 * 3600 AND a.ErrSec * 10 < a.StopSec THEN 'KHONGKH' WHEN x.MoldChanges > 0 THEN 'KHUON' END " +
-                "WHERE a.EndTime >= @f AND a.StopSec >= @sec AND (@only = 0 OR a.NoReason > 0) ORDER BY a.StartTime DESC",
-                "@f", DtFrom(c, DateTime.Today.AddDays(-1)), "@m", (object)c.QInt("machine"), "@run", run,
+                "WHERE a.EndTime >= @f AND a.StopSec >= @sec AND (@only = 0 OR (a.NoReason > 0 AND a.EndTime >= @sf)) ORDER BY a.StartTime DESC",
+                "@f", from, "@m", (object)machine, "@run", run, "@sf", sf,
                 "@sec", Math.Max(0, min) * 60, "@only", onlyNoReason ? 1 : 0, "@incOff", DtIncludeOffline() ? 1 : 0);
             if (onlyNoReason && SysSettings.Bool("holidaySkipNotify"))
             {
@@ -528,6 +540,27 @@ namespace MesWeb
             return t;
         }
 
+        /// <summary>30/11/2026 (gói 30r): Báo cáo lần dừng chưa gán lý do theo ca – mỗi lần dừng thuộc ca chứa giờ kết thúc (đang dừng → ca hiện tại).</summary>
+        static object DowntimeUnassigned(Ctx c)
+        {
+            int minM, run; DtCfg(out minM, out run); DtInherit(run);
+            DateTime from = c.QDate("from", DateTime.Today.AddDays(-7)).Date, to = c.QDate("to", DateTime.Today).Date.AddDays(1);
+            if (from < DateTime.Today.AddDays(-93)) from = DateTime.Today.AddDays(-93);
+            var t = DtGroupsQuery(from.AddHours(-12), c.QInt("machine"), minM, true, new DateTime(2000, 1, 1), run);
+            var names = new Dictionary<int, string>();
+            foreach (DataRow r in Sql.Query("SELECT ShiftId, Name FROM dbo.Shift").Rows) names[Convert.ToInt32(r[0])] = (string)r[1];
+            t.Columns.Add("ShiftDate", typeof(DateTime)); t.Columns.Add("ShiftId", typeof(int)); t.Columns.Add("ShiftName", typeof(string)); t.Columns.Add("CurrentShift", typeof(int));
+            DateTime curD; int curId; WorkCalendar.ShiftOf(DateTime.Now, out curD, out curId);
+            for (int i = t.Rows.Count - 1; i >= 0; i--)
+            {
+                var r = t.Rows[i]; DateTime d; int id; string nm;
+                WorkCalendar.ShiftOf((DateTime)r["EndTime"], out d, out id);
+                if (d < from || d >= to) { t.Rows.RemoveAt(i); continue; }
+                r["ShiftDate"] = d; r["ShiftId"] = id; r["ShiftName"] = names.TryGetValue(id, out nm) ? nm : "Ca " + id; r["CurrentShift"] = d == curD && id == curId ? 1 : 0;
+            }
+            return t;
+        }
+
         /// <summary>Số lần dừng chưa có lý do (cho số đỏ trên menu) + dừng ngắn không cần lý do + ngưỡng đang dùng.</summary>
         static object DowntimePending(Ctx c)
         {
@@ -536,7 +569,7 @@ namespace MesWeb
             var t = Sql.Query(DtGroupSql +
                 "SELECT StartTime, EndTime, StopSec, NoReason FROM a WHERE a.EndTime >= @f",
                 "@f", DtFrom(c, DateTime.Now.AddHours(-24)), "@m", (object)c.QInt("machine"), "@run", run, "@incOff", DtIncludeOffline() ? 1 : 0);
-            int pend = 0, lng = 0, sht = 0;
+            int pend = 0, lng = 0, sht = 0; DateTime sf = DtShiftFrom();
             long pendSec = 0, lngSec = 0, shtSec = 0, minSec = (long)minM * 60;
             foreach (DataRow r in t.Rows)
             {
@@ -547,7 +580,7 @@ namespace MesWeb
                 if (effSec >= minSec)
                 {
                     lng++; lngSec += effSec;
-                    if (noR) { pend++; pendSec += effSec; }
+                    if (noR && (DateTime)r["EndTime"] >= sf) { pend++; pendSec += effSec; }
                 }
                 else { sht++; shtSec += effSec; }
             }

@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (s) – Cập nhật Hướng dẫn sử dụng: lý do dừng tự gán, báo cáo chưa gán theo ca, Tiến độ sản xuất (gói `2026-11-30s_huong_dan_ly_do_dung_tien_do`)
+**Nội dung**: `src\MesWeb\wwwroot\huongdan.html` – mục 5 (ngưỡng 15 phút, số đỏ theo ca hiện tại, các quy tắc tự gán, mục con *Báo cáo chưa gán lý do theo ca* kèm 2 ảnh), mục 9 (5 → 15 phút), mục mới 14 *Tiến độ sản xuất (KHSX)*.
+**Đã kiểm tra**: `KiemTra.mjs --trang=guide` 3 cỡ 0 lỗi, ảnh hiển thị đúng. **ĐÃ CÀI 30/11, THÀNH CÔNG** (tự cài: chỉ Web; sao lưu `Backup/2026-11-30s_huong_dan_ly_do_dung_tien_do_20261130_210245`).
+
+## 2026-11-30 (r) – Dừng ≥ 24 giờ tự gán Không có KHSX; chỉ nhắc lý do của ca hiện tại; báo cáo chưa gán lý do theo ca (gói `2026-11-30r_ly_do_dung_theo_ca`)
+**Lý do**: Anh Sơn duyệt quy tắc dừng liên tục ≥ 24 giờ → Không có KHSX; lần dừng chưa gán của ca trước không hiện cho ca sau; cần báo cáo các lần chưa gán theo ca.
+**Nội dung**: `DowntimeAuto.cs` – quy tắc `dtAutoLongHours` (24 giờ) và 'cùng lần dừng' (lần dừng đã có đúng 1 lý do → đoạn còn trống nhận cùng lý do); `Api.cs` – `DtShiftFrom()` (cài đặt `dtPendingShiftOnly`), lọc số đỏ / danh sách chưa có lý do theo ca hiện tại, tách `DtGroupsQuery`, API `GET /api/downtime/unassigned`; `WorkCalendar.ShiftOf`; `Access.cs` – trang `dtshift`; `app.js` – trang *Chưa gán lý do theo ca* (Nhập liệu sản xuất), icon Tiến độ đổi `list-check`.
+**Đã kiểm tra** (máy chủ thử `MES_THU` 8099): số lần chưa gán 8 ngày 86 → 72 (dừng ≥ 24 giờ 10 → 1); `KiemTra.mjs` 31 trang × 3 cỡ 0 lỗi; thử tay 1366 và 375: tổng theo ca, chi tiết, gán lý do → tự cập nhật; trang Lý do dừng chỉ còn lần dừng của ca hiện tại. **ĐÃ CÀI 30/11 20:51, THÀNH CÔNG** (tự cài: chỉ Web) – lần chạy đầu tự gán 392 sự kiện.
+**Quay lại**: khôi phục `Web\` từ `Backup\2026-11-30r_ly_do_dung_theo_ca_20261130_205151`.
+
 ## 2026-11-30 (q) – Tự gán lý do dừng (giảm số lần nhập) + trang Tiến độ sản xuất (KHSX từ Excel mỗi 10 giây) (gói `2026-11-30q_ly_do_dung_tu_dong_tien_do_sx`)
 **Lý do**: Máy không có KHSX / không chạy shot vẫn bị bắt nhập lý do dừng; cần xem số hàng đã chạy so với KHSX.
 **Nội dung**: SQL `56_LyDoDungTuDong` (lý do DUNGNGAN, ngưỡng hỏi 15 phút), `57_KeHoachSanXuat` (bảng `ProductionPlan`, view `vw_PlanProgress`); `src\MesWeb\DowntimeAuto.cs` (mỗi 60s: kéo dài KHONGKH/BAOTRI/KHUONKH tới khi có shot; trọn trong lịch nghỉ → KHONGKH; không shot ±12h → KHONGKH; dừng < 15 phút → DUNGNGAN; không ghi đè lý do người nhập); `src\MesWeb\Plan.cs` (`/api/plan/*`, đọc file Excel `khsxFile` mỗi 10s); trang *Tiến độ sản xuất*; 7 cài đặt mới trong `SysSettings`.
@@ -1643,3 +1653,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30p_shot_theo_gio_cuon_dien_thoai** lúc 2026-11-30 18:34:44 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30p_shot_theo_gio_cuon_dien_thoai_20261130_183436`
 
 > **Đã cài gói 2026-11-30q_ly_do_dung_tu_dong_tien_do_sx** lúc 2026-11-30 20:27:44 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30q_ly_do_dung_tu_dong_tien_do_sx_20261130_202732`
+
+> **Đã cài gói 2026-11-30r_ly_do_dung_theo_ca** lúc 2026-11-30 20:51:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30r_ly_do_dung_theo_ca_20261130_205151`
+
+> **Đã cài gói 2026-11-30s_huong_dan_ly_do_dung_tien_do** lúc 2026-11-30 21:02:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30s_huong_dan_ly_do_dung_tien_do_20261130_210245`
