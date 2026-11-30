@@ -1,0 +1,6 @@
+Ngày: 30/11/2026
+Lý do: Đưa nút Chụp ảnh tag khuôn (và Đọc tag trực tiếp trên ảnh đã tải) vào trang Tải file lên server (#upload), chuyển Cài đặt khóa OCR sang Hệ thống -> Cài đặt hệ thống, và tối ưu giao diện điện thoại (không tràn viền, thẻ card gọn đẹp).
+Thay đổi (chỉ Web\wwwroot\app.js và Web\wwwroot\app.css – không đổi C# / SQL):
+- Tách openMoldTagDialog & openMoldOcrCfgDialog dùng chung; thêm nút Chụp ảnh tag khuôn và nút Đọc tag trên từng ảnh ở #upload.
+- Chuyển Cài đặt khóa OCR (DPAPI) vào #syscfg (nhóm Khuôn & điều kiện đúc + chip gợi ý OCR), bỏ khỏi Danh mục -> Khuôn.
+- Chuyển danh sách file #upload sang thẻ card xếp dọc trên mobile (<=760px), cố định max-width/min-width chống tràn viền cho .tagdlg, .ocrdlg, #syscfg.

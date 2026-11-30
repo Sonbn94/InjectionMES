@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (f) – Đưa nút Chụp ảnh tag khuôn vào trang Tải file, chuyển Cài đặt OCR sang Hệ thống & tối ưu giao diện điện thoại (gói `2026-11-30f_mobile_ui_va_ocr_he_thong`)
+**Lý do**: (1) Trên trang *Tải file lên server* (`#upload`) cần có luôn nút **Chụp ảnh tag khuôn** và nút **Đọc tag** trực tiếp trên từng ảnh đã tải lên; (2) Phần **Cài đặt OCR (Khóa API DPAPI)** thuộc nhóm quản trị hệ thống nên chuyển khỏi *Danh mục → Khuôn* sang *Hệ thống → Cài đặt hệ thống*; (3) Giao diện điện thoại (`360–375px`) cần xử lý dứt điểm lỗi tràn viền ở hộp thoại tag khuôn / OCR và danh sách file tải lên.
+**Nội dung**:
+- Frontend (`src\MesWeb\wwwroot\app.js`, `src\MesWeb\wwwroot\app.css`, không đổi C# / SQL):
+  - Tách `openMoldTagDialog` và `openMoldOcrCfgDialog` dùng chung; thêm nút **Chụp ảnh tag khuôn** vào thanh công cụ `#upload` và nút **Đọc tag** trên từng dòng ảnh đã tải lên (nạp sẵn ảnh từ server và tự chạy OCR ngay).
+  - Chuyển **Cài đặt khóa OCR (DPAPI)** vào **Hệ thống → Cài đặt hệ thống** (`#syscfg`, nhóm *Khuôn & điều kiện đúc*, thêm chip gợi ý `OCR`), bỏ khỏi thanh nút *Danh mục → Khuôn*.
+  - Tối ưu mobile (`<= 760px`): chuyển bảng file `#upload` sang dạng thẻ card xếp dọc (ảnh + tên/dung lượng/giờ + hàng nút thao tác `flex-wrap`), khóa `max-width: calc(100vw - 16px)` và `min-width: 0` cho `.tagdlg` / `.ocrdlg` / `.sysbar`, chừa khoảng đáy `calc(100dvh - 88px)` tránh thanh điều hướng dưới.
+**Đã kiểm tra**: `node --check` `app.js`/`sw.js` OK; chạy `KiemTraGiaoDien.js` qua Edge headless trên `MES_THU` cổng `8099` ở cả **6 cỡ màn hình** (`1024×768`, `1366×650`, `1920×1080`, `768×1024`, `375×812`, `360×800`) cho `#upload`, `.tagdlg`, `#syscfg` (chip OCR), `.ocrdlg`, `#catalog` (Khuôn) đạt `0` lỗi và đã kiểm tra trực quan 4 ảnh chụp màn hình `375×812`; `99_SelfTest.sql` (tự `ROLLBACK`) đạt `TẤT CẢ ĐỀU ĐÚNG`. **ĐÃ CÀI 30/11 13:43, THÀNH CÔNG** (sao lưu `Backup\2026-11-30f_mobile_ui_va_ocr_he_thong_20261130_134317`, Web 200, 4 dịch vụ Running).
+**Quay lại**: khôi phục `app.js`, `app.css` từ `Backup\`.
+
 ## 2026-11-30 (e) – Tinh gọn thuộc tính khuôn (bỏ 4 cột thừa) & đổi mặc định model Gemini sang `gemini-3-flash-preview` (gói `2026-11-30e_gon_cot_khuon_va_model_gemini`)
 **Lý do**: (1) Xưởng không cần lưu 4 cột *Vật liệu nhựa* (`Material`), *Nhà chế tạo* (`Maker`), *Loại khuôn* (`MoldType`) và *Edition / Cav.* (`EditionCav` vì đã tách thành `MoldNo` + `Cavity` có sẵn); (2) Google ngừng cho tài khoản mới gọi `gemini-2.5-flash` (trả `404`), model đang chạy ổn định trên tài khoản là `gemini-3-flash-preview` (và `gemini-3.1-flash-lite-preview`).
 **Nội dung**:
@@ -1502,3 +1512,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30d_khuon_tag_ocr** lúc 2026-11-30 12:49:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30d_khuon_tag_ocr_20261130_124941`
 
 > **Đã cài gói 2026-11-30e_gon_cot_khuon_va_model_gemini** lúc 2026-11-30 13:21:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30e_gon_cot_khuon_va_model_gemini_20261130_132107`
+
+> **Đã cài gói 2026-11-30f_mobile_ui_va_ocr_he_thong** lúc 2026-11-30 13:43:29 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30f_mobile_ui_va_ocr_he_thong_20261130_134317`

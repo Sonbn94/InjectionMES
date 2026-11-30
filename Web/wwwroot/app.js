@@ -4116,282 +4116,6 @@ function pageCatalog(page) {
   }
   function refreshLookups() { api('GET', '/api/lookups').then(function (l) { state.lookups = l; applyParamCatalog(l); }, function () { }); }
 
-  // ---- Chụp / tải ảnh tag khuôn để tự động đọc & thêm mới hoặc cập nhật khuôn (30/11/2026)
-  function resizeTagJpeg(file, maxSide, quality) {
-    return new Promise(function (resolve, reject) {
-      var fr = new FileReader();
-      fr.onerror = function () { reject(new Error('Không đọc được file ảnh.')); };
-      fr.onload = function () {
-        var img = new Image();
-        img.onerror = function () { reject(new Error('File không phải ảnh hợp lệ.')); };
-        img.onload = function () {
-          var w = img.naturalWidth || img.width, hh = img.naturalHeight || img.height;
-          var scale = Math.min(1, maxSide / Math.max(w, hh));
-          var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(hh * scale));
-          var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
-          var ctx = cv.getContext('2d');
-          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
-          ctx.drawImage(img, 0, 0, cw, ch);
-          resolve(cv.toDataURL('image/jpeg', quality || 0.88));
-        };
-        img.src = fr.result;
-      };
-      fr.readAsDataURL(file);
-    });
-  }
-
-  function moldOcrCfgDialog() {
-    api('GET', '/api/molds/ocr-config').then(function (cfg) {
-      var ov, engSel = h('select', null, (cfg.engines || []).map(function (e) {
-        return h('option', { value: e.id, text: e.name, selected: e.id === cfg.engine });
-      }));
-      var modelInp = h('input', { type: 'text', value: cfg.model || '', placeholder: 'gemini-3-flash-preview / qwen2.5vl:7b' });
-      var epInp = h('input', { type: 'text', value: cfg.endpoint || '', placeholder: 'Để trống = mặc định Gemini; hoặc URL Ollama / lệnh local_cmd' });
-      var keyInp = h('input', { type: 'password', value: '', placeholder: cfg.hasKey ? 'Đã lưu API Key (để trống = giữ nguyên)' : 'Nhập Gemini / API Key' });
-      var keySt = h('span', { class: 'badge', style: 'background:' + (cfg.hasKey ? 'var(--run)' : 'var(--muted)'), text: cfg.hasKey ? 'Đã lưu Key (DPAPI)' : 'Chưa có Key' });
-      var clrChk = h('input', { type: 'checkbox' });
-      var errBox = h('div', { class: 'err' }); errBox.style.display = 'none';
-      var saveBtn = btn('Lưu cài đặt OCR', function () {
-        saveBtn.disabled = true; errBox.style.display = 'none';
-        api('POST', '/api/molds/ocr-key', {
-          engine: engSel.value,
-          model: modelInp.value.trim(),
-          endpoint: epInp.value.trim(),
-          apiKey: keyInp.value.trim(),
-          clearKey: clrChk.checked
-        }).then(function () {
-          toast('Đã lưu cài đặt OCR tag khuôn.');
-          ov.remove();
-        }, function (e) {
-          saveBtn.disabled = false;
-          errBox.textContent = e.message || String(e); errBox.style.display = 'block';
-        });
-      }, 'primary');
-      ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) ov.remove(); } },
-        h('div', { class: 'dialog' }, [
-          h('h3', { text: 'Cài đặt bộ đọc ảnh tag khuôn (OCR)' }),
-          h('div', { class: 'row' }, [h('label', { text: 'Bộ OCR' }), engSel]),
-          h('div', { class: 'row' }, [h('label', { text: 'Model' }), modelInp]),
-          h('div', { class: 'row' }, [h('label', { text: 'Địa chỉ API / lệnh nội bộ' }), epInp]),
-          h('div', { class: 'row' }, [h('label', null, [h('span', { text: 'API Key ' }), keySt]), keyInp]),
-          cfg.hasKey ? h('label', { class: 'chk' }, [clrChk, h('span', { text: 'Xóa API Key đang lưu' })]) : null,
-          errBox,
-          h('div', { class: 'dlgfoot' }, [btn('Đóng', function () { ov.remove(); }), saveBtn])
-        ]));
-      document.body.appendChild(ov);
-    }, fail);
-  }
-
-  function moldTagDialog(meta) {
-    var ov, photoData = '', scanning = false;
-    var fInp = h('input', { type: 'file', accept: 'image/*', style: 'display:none' });
-    var engSel = h('select', { style: 'min-width:190px' });
-    var scanSt = h('span', { class: 'hint' });
-    var modeBadge = h('div', { class: 'tagmode new', text: 'Chế độ: Thêm khuôn mới' });
-    var targetSel = h('select', { style: 'flex:1;min-width:200px' });
-    var imgPrev = h('img', { class: 'tagprev', alt: 'Ảnh tag khuôn', onclick: function () {
-      if (!photoData) return;
-      var z = h('div', { class: 'overlay', onclick: function () { z.remove(); } }, h('div', { class: 'photoview' }, [h('img', { src: photoData }), h('div', { class: 'hint', text: 'Bấm để đóng' })]));
-      document.body.appendChild(z);
-    } });
-    imgPrev.style.display = 'none';
-
-    function rebuildTargets(selId) {
-      clear(targetSel);
-      targetSel.appendChild(h('option', { value: '', text: '(Thêm khuôn mới)' }));
-      (meta.rows || []).forEach(function (r) {
-        var lb = (r.Code || '') + (r.AssetCode ? ' · ' + r.AssetCode : '') + (r.ProductName ? ' · ' + r.ProductName : '');
-        targetSel.appendChild(h('option', { value: String(r.MoldId), text: lb, selected: selId && String(r.MoldId) === String(selId) }));
-      });
-    }
-    rebuildTargets(null);
-
-    var F = {
-      Model: h('input', { type: 'text', placeholder: 'VD: SM-A186B' }),
-      Item: h('input', { type: 'text', placeholder: 'VD: CASE REAR' }),
-      MoldNo: h('input', { type: 'text', placeholder: 'VD: 16' }),
-      Code: h('input', { type: 'text', placeholder: 'Trống = tự tạo Model-Item#Số' }),
-      AssetCode: h('input', { type: 'text', placeholder: 'VD: J47419' }),
-      ProductName: h('input', { type: 'text', placeholder: 'VD: SAMKWANG' }),
-      Cavity: numInput('int', { value: '1' }),
-      StdCycleSec: numInput('num', { value: '20' }),
-      MadeDate: h('input', { type: 'text', placeholder: 'VD: 2026/11' }),
-      WeightKg: numInput('num', { placeholder: 'VD: 936.0' }),
-      SizeMm: h('input', { type: 'text', placeholder: 'VD: 400.0 x 550.0 x 575.2' }),
-      PartCode: h('input', { type: 'text', placeholder: 'VD: GH61-22733A016' }),
-      MaintIntervalShots: numInput('int', { placeholder: 'Trống = mặc định' }),
-      Active: h('input', { type: 'checkbox', checked: true }),
-      NoCounter: h('input', { type: 'checkbox' })
-    };
-
-    function fillFromRow(r, parsed) {
-      var p = parsed || {};
-      function pick(k, def) {
-        if (p[k] !== undefined && p[k] !== null && p[k] !== '') return String(p[k]);
-        if (r && r[k] !== undefined && r[k] !== null && r[k] !== '') return String(r[k]);
-        return def !== undefined ? String(def) : '';
-      }
-      F.Model.value = pick('Model', '');
-      F.Item.value = pick('Item', '');
-      F.MoldNo.value = pick('MoldNo', '');
-      F.Code.value = r && r.Code ? String(r.Code) : (p.Code || '');
-      F.AssetCode.value = pick('AssetCode', '');
-      F.ProductName.value = (r && r.ProductName) ? String(r.ProductName) : F.ProductName.value;
-      F.Cavity.value = pick('Cavity', '1');
-      F.StdCycleSec.value = (r && r.StdCycleSec) ? String(r.StdCycleSec) : (F.StdCycleSec.value || '20');
-      F.MadeDate.value = pick('MadeDate', '');
-      F.WeightKg.value = pick('WeightKg', '');
-      F.SizeMm.value = pick('SizeMm', '');
-      F.PartCode.value = pick('PartCode', '');
-      F.MaintIntervalShots.value = (r && r.MaintIntervalShots) ? String(r.MaintIntervalShots) : '';
-      F.Active.checked = r ? !!r.Active : true;
-      F.NoCounter.checked = r ? !!r.NoCounter : false;
-    }
-
-    function updMode(matchedBy) {
-      var id = targetSel.value;
-      if (id) {
-        var r = (meta.rows || []).filter(function (x) { return String(x.MoldId) === id; })[0];
-        modeBadge.className = 'tagmode upd';
-        modeBadge.textContent = 'Cập nhật khuôn sẵn có: ' + (r ? r.Code : ('#' + id)) + (matchedBy ? ' (khớp ' + matchedBy + ')' : '');
-        saveBtn.textContent = 'Cập nhật khuôn';
-      } else {
-        modeBadge.className = 'tagmode new';
-        modeBadge.textContent = 'Thêm khuôn mới';
-        saveBtn.textContent = 'Thêm khuôn mới';
-      }
-    }
-
-    var lastParsed = null;
-    targetSel.onchange = function () {
-      var id = targetSel.value;
-      var r = id ? (meta.rows || []).filter(function (x) { return String(x.MoldId) === id; })[0] : null;
-      fillFromRow(r, lastParsed);
-      updMode(null);
-    };
-
-    var rescanBtn = btn('Đọc lại', function () { if (photoData) runScan(); });
-    rescanBtn.disabled = true;
-    var errBox = h('div', { class: 'err' }); errBox.style.display = 'none';
-
-    function runScan() {
-      if (!photoData || scanning) return;
-      scanning = true; rescanBtn.disabled = true; errBox.style.display = 'none';
-      scanSt.textContent = 'Đang đọc ảnh tag khuôn…';
-      api('POST', '/api/molds/tag-scan', { photo: photoData, engine: engSel.value || null }).then(function (res) {
-        scanning = false; rescanBtn.disabled = false;
-        lastParsed = res.parsed || {};
-        if (res.matched && res.matched.MoldId) {
-          rebuildTargets(res.matched.MoldId);
-          fillFromRow(res.matched, lastParsed);
-          updMode(res.matchedBy);
-        } else {
-          rebuildTargets(null);
-          fillFromRow(null, lastParsed);
-          updMode(null);
-        }
-        scanSt.textContent = 'Đã đọc xong (' + res.engine + ')';
-      }, function (e) {
-        scanning = false; rescanBtn.disabled = false;
-        scanSt.textContent = '';
-        errBox.textContent = e.message || String(e); errBox.style.display = 'block';
-      });
-    }
-
-    fInp.onchange = function () {
-      var f = fInp.files && fInp.files[0]; fInp.value = '';
-      if (!f) return;
-      scanSt.textContent = 'Đang xử lý ảnh…'; errBox.style.display = 'none';
-      resizeTagJpeg(f, 1400, 0.88).then(function (dataUrl) {
-        photoData = dataUrl;
-        imgPrev.src = dataUrl; imgPrev.style.display = 'block';
-        rescanBtn.disabled = false;
-        runScan();
-      }, function (e) {
-        scanSt.textContent = '';
-        errBox.textContent = e.message || String(e); errBox.style.display = 'block';
-      });
-    };
-
-    var saveBtn = btn('Thêm khuôn mới', function () {
-      saveBtn.disabled = true; errBox.style.display = 'none';
-      var vals = {
-        Model: F.Model.value.trim(), Item: F.Item.value.trim(), MoldNo: F.MoldNo.value.trim(),
-        Code: F.Code.value.trim(), AssetCode: F.AssetCode.value.trim(), ProductName: F.ProductName.value.trim(),
-        Cavity: F.Cavity.value.trim(), StdCycleSec: F.StdCycleSec.value.trim(),
-        MadeDate: F.MadeDate.value.trim(), WeightKg: F.WeightKg.value.trim(),
-        SizeMm: F.SizeMm.value.trim(), PartCode: F.PartCode.value.trim(),
-        MaintIntervalShots: F.MaintIntervalShots.value.trim(),
-        Active: F.Active.checked, NoCounter: F.NoCounter.checked
-      };
-      api('POST', '/api/molds/tag-save', {
-        moldId: targetSel.value ? parseInt(targetSel.value, 10) : null,
-        values: vals,
-        photo: photoData
-      }).then(function (r) {
-        flashKeys.add(String(r.moldId));
-        toast(r.mode === 'update' ? ('Đã cập nhật khuôn ' + r.code) : ('Đã thêm khuôn ' + r.code));
-        ov.remove();
-        load();
-        refreshLookups();
-      }, function (e) {
-        saveBtn.disabled = false;
-        errBox.textContent = e.message || String(e); errBox.style.display = 'block';
-      });
-    }, 'primary');
-
-    function fCell(lbl, el) { return h('div', { class: 'tagf' }, [h('label', { text: lbl }), el]); }
-
-    ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) ov.remove(); } },
-      h('div', { class: 'dialog wide tagdlg' }, [
-        h('h3', { text: 'Thêm / cập nhật khuôn từ ảnh tag' }),
-        h('div', { class: 'bar tagbar' }, [
-          btn('Chụp / chọn ảnh tag', function () { fInp.click(); }, 'primary'),
-          fInp, engSel, rescanBtn, scanSt
-        ]),
-        h('div', { class: 'tagtop' }, [
-          imgPrev,
-          h('div', { class: 'tagmeta' }, [
-            modeBadge,
-            h('div', { class: 'tagf' }, [h('label', { text: 'Đối tượng lưu' }), targetSel])
-          ])
-        ]),
-        errBox,
-        h('div', { class: 'taggrid' }, [
-          fCell('Model *', F.Model),
-          fCell('Item (Part Name) *', F.Item),
-          fCell('Số # khuôn *', F.MoldNo),
-          fCell('Mã khuôn', F.Code),
-          fCell('Mã tài sản (Asset No.)', F.AssetCode),
-          fCell('Khách hàng', F.ProductName),
-          fCell('Số cavity *', F.Cavity),
-          fCell('Chu kỳ chuẩn (s) *', F.StdCycleSec),
-          fCell('Ngày chế tạo (Y/M)', F.MadeDate),
-          fCell('Trọng lượng (kg)', F.WeightKg),
-          fCell('Kích thước (mm)', F.SizeMm),
-          fCell('Code No.', F.PartCode),
-          fCell('Chu kỳ bảo dưỡng (shot)', F.MaintIntervalShots),
-          h('div', { class: 'tagchks' }, [
-            h('label', { class: 'chk' }, [F.Active, h('span', { text: 'Đang dùng' })]),
-            h('label', { class: 'chk' }, [F.NoCounter, h('span', { text: 'Không có bộ đếm shot' })])
-          ])
-        ]),
-        h('div', { class: 'dlgfoot' }, [btn('Đóng', function () { ov.remove(); }), saveBtn])
-      ]));
-    document.body.appendChild(ov);
-
-    api('GET', '/api/molds/ocr-config').then(function (cfg) {
-      clear(engSel);
-      (cfg.engines || []).forEach(function (e) {
-        engSel.appendChild(h('option', { value: e.id, text: e.name, selected: e.id === cfg.engine }));
-      });
-      if (!cfg.installed) {
-        errBox.textContent = 'Chưa cài SQL 54_KhuonTagOcr.sql (thiếu các cột thuộc tính tag khuôn trên DB).';
-        errBox.style.display = 'block';
-      }
-    }, function () { });
-  }
-
   // ---- file mẫu / xuất ra Excel
   var FILENAME = { machine: 'May', machinetemplate: 'MauCauHinhMay', mold: 'Khuon', shift: 'Ca', shiftbreak: 'GioNghi', workcalendar: 'LichSanXuat', stopreason: 'LyDoDung', defecttype: 'LoaiLoiDuc', shotreason: 'LyDoLechSoDem', dtnote: 'GhiChuNhanhDungMay', paramlabel: 'TenThongSo', paramgroup: 'NhomThongSo', rejectkind: 'LoaiPhe' };
   /** hints = true: file mẫu – tiêu đề kèm ghi chú cách nhập trong ngoặc, vd. "Mã khuôn (để trống = tự tạo Model-Item#Số)". */
@@ -4648,8 +4372,7 @@ function pageCatalog(page) {
       // thanh thao tác dính trên cùng khi cuộn (danh sách dài, nhất là trên điện thoại)
       if (ce) body.appendChild(h('div', { class: 'bar catbar' }, [
         btn('Thêm mới', function () { edit(meta, null); }, 'primary'),
-        cur === 'mold' ? btn('Chụp ảnh tag khuôn', function () { moldTagDialog(meta); }, 'primary') : null,
-        cur === 'mold' && state.user && state.user.level >= 3 ? btn('Cài đặt OCR', function () { moldOcrCfgDialog(); }) : null,
+        cur === 'mold' ? btn('Chụp ảnh tag khuôn', function () { openMoldTagDialog({ rows: meta.rows, onSaved: function (r) { flashKeys.add(String(r.moldId)); load(); refreshLookups(); } }); }, 'primary') : null,
         bEdit, bCopy, bDel, bNone, nSel
       ]));
       body.appendChild(h('div', { class: 'bar' }, [
@@ -4870,17 +4593,313 @@ function pageSysHome(page) {
   return function () { alive = false; };
 }
 
-// ------------------------------------------------------------ Tải file từ điện thoại lên server (30/11/2026)
+// ------------------------------------------------------------ Tải file từ điện thoại lên server & OCR tag khuôn (30/11/2026)
+function resizeTagImageSrc(src, maxSide, quality) {
+  return new Promise(function (resolve, reject) {
+    var img = new Image();
+    img.onerror = function () { reject(new Error('Không đọc được ảnh hợp lệ.')); };
+    img.onload = function () {
+      var w = img.naturalWidth || img.width, hh = img.naturalHeight || img.height;
+      var scale = Math.min(1, maxSide / Math.max(w, hh));
+      var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(hh * scale));
+      var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+      ctx.drawImage(img, 0, 0, cw, ch);
+      resolve(cv.toDataURL('image/jpeg', quality || 0.88));
+    };
+    img.src = src;
+  });
+}
+
+function resizeTagJpegFile(file, maxSide, quality) {
+  return new Promise(function (resolve, reject) {
+    var fr = new FileReader();
+    fr.onerror = function () { reject(new Error('Không đọc được file ảnh.')); };
+    fr.onload = function () { resizeTagImageSrc(fr.result, maxSide, quality).then(resolve, reject); };
+    fr.readAsDataURL(file);
+  });
+}
+
+function openMoldOcrCfgDialog(onSaved) {
+  api('GET', '/api/molds/ocr-config').then(function (cfg) {
+    var ov, engSel = h('select', null, (cfg.engines || []).map(function (e) {
+      return h('option', { value: e.id, text: e.name, selected: e.id === cfg.engine });
+    }));
+    var modelInp = h('input', { type: 'text', value: cfg.model || '', placeholder: 'gemini-3-flash-preview / qwen2.5vl:7b' });
+    var epInp = h('input', { type: 'text', value: cfg.endpoint || '', placeholder: 'Để trống = mặc định Gemini; hoặc URL Ollama / lệnh local_cmd' });
+    var keyInp = h('input', { type: 'password', value: '', placeholder: cfg.hasKey ? 'Đã lưu API Key (để trống = giữ nguyên)' : 'Nhập Gemini / API Key' });
+    var keySt = h('span', { class: 'badge', style: 'background:' + (cfg.hasKey ? 'var(--run)' : 'var(--muted)'), text: cfg.hasKey ? 'Đã lưu Key (DPAPI)' : 'Chưa có Key' });
+    var clrChk = h('input', { type: 'checkbox' });
+    var errBox = h('div', { class: 'err' }); errBox.style.display = 'none';
+    var saveBtn = btn('Lưu cài đặt OCR', function () {
+      saveBtn.disabled = true; errBox.style.display = 'none';
+      api('POST', '/api/molds/ocr-key', {
+        engine: engSel.value,
+        model: modelInp.value.trim(),
+        endpoint: epInp.value.trim(),
+        apiKey: keyInp.value.trim(),
+        clearKey: clrChk.checked
+      }).then(function (res) {
+        toast('Đã lưu cài đặt OCR tag khuôn.');
+        ov.remove();
+        if (onSaved) onSaved(res);
+      }, function (e) {
+        saveBtn.disabled = false;
+        errBox.textContent = e.message || String(e); errBox.style.display = 'block';
+      });
+    }, 'primary');
+    ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) ov.remove(); } },
+      h('div', { class: 'dialog ocrdlg' }, [
+        h('h3', { text: 'Cài đặt bộ đọc ảnh tag khuôn (OCR)' }),
+        h('div', { class: 'row' }, [h('label', { text: 'Bộ OCR' }), engSel]),
+        h('div', { class: 'row' }, [h('label', { text: 'Model' }), modelInp]),
+        h('div', { class: 'row' }, [h('label', { text: 'Địa chỉ API / lệnh nội bộ' }), epInp]),
+        h('div', { class: 'row' }, [h('label', null, [h('span', { text: 'API Key ' }), keySt]), keyInp]),
+        cfg.hasKey ? h('label', { class: 'chk' }, [clrChk, h('span', { text: 'Xóa API Key đang lưu' })]) : null,
+        errBox,
+        h('div', { class: 'dlgfoot' }, [btn('Đóng', function () { ov.remove(); }), saveBtn])
+      ]));
+    document.body.appendChild(ov);
+  }, fail);
+}
+
+function openMoldTagDialog(opts) {
+  opts = opts || {};
+  var ov, photoData = '', scanning = false, moldRows = opts.rows || [];
+  var fInp = h('input', { type: 'file', accept: 'image/*', style: 'display:none' });
+  var engSel = h('select', { class: 'tageng' });
+  var scanSt = h('span', { class: 'hint' });
+  var modeBadge = h('div', { class: 'tagmode new', text: 'Thêm khuôn mới' });
+  var targetSel = h('select', { class: 'tagtarget' });
+  var imgPrev = h('img', { class: 'tagprev', alt: 'Ảnh tag khuôn', onclick: function () {
+    if (!photoData) return;
+    var z = h('div', { class: 'overlay', onclick: function () { z.remove(); } }, h('div', { class: 'photoview' }, [h('img', { src: photoData }), h('div', { class: 'hint', text: 'Bấm để đóng' })]));
+    document.body.appendChild(z);
+  } });
+  imgPrev.style.display = 'none';
+
+  function rebuildTargets(selId) {
+    clear(targetSel);
+    targetSel.appendChild(h('option', { value: '', text: '(Thêm khuôn mới)' }));
+    moldRows.forEach(function (r) {
+      var lb = (r.Code || '') + (r.AssetCode ? ' · ' + r.AssetCode : '') + (r.ProductName ? ' · ' + r.ProductName : '');
+      targetSel.appendChild(h('option', { value: String(r.MoldId), text: lb, selected: selId && String(r.MoldId) === String(selId) }));
+    });
+  }
+  rebuildTargets(null);
+  if (!opts.rows) {
+    api('GET', '/api/catalog/mold').then(function (m) {
+      moldRows = (m && m.rows) || [];
+      rebuildTargets(targetSel.value || null);
+    }, function () { });
+  }
+
+  var F = {
+    Model: h('input', { type: 'text', placeholder: 'VD: SM-A186B' }),
+    Item: h('input', { type: 'text', placeholder: 'VD: CASE REAR' }),
+    MoldNo: h('input', { type: 'text', placeholder: 'VD: 16' }),
+    Code: h('input', { type: 'text', placeholder: 'Trống = tự tạo Model-Item#Số' }),
+    AssetCode: h('input', { type: 'text', placeholder: 'VD: J47419' }),
+    ProductName: h('input', { type: 'text', placeholder: 'VD: SAMKWANG' }),
+    Cavity: numInput('int', { value: '1' }),
+    StdCycleSec: numInput('num', { value: '20' }),
+    MadeDate: h('input', { type: 'text', placeholder: 'VD: 2026/11' }),
+    WeightKg: numInput('num', { placeholder: 'VD: 936.0' }),
+    SizeMm: h('input', { type: 'text', placeholder: 'VD: 400.0 x 550.0 x 575.2' }),
+    PartCode: h('input', { type: 'text', placeholder: 'VD: GH61-22733A016' }),
+    MaintIntervalShots: numInput('int', { placeholder: 'Trống = mặc định' }),
+    Active: h('input', { type: 'checkbox', checked: true }),
+    NoCounter: h('input', { type: 'checkbox' })
+  };
+
+  function fillFromRow(r, parsed) {
+    var p = parsed || {};
+    function pick(k, def) {
+      if (p[k] !== undefined && p[k] !== null && p[k] !== '') return String(p[k]);
+      if (r && r[k] !== undefined && r[k] !== null && r[k] !== '') return String(r[k]);
+      return def !== undefined ? String(def) : '';
+    }
+    F.Model.value = pick('Model', '');
+    F.Item.value = pick('Item', '');
+    F.MoldNo.value = pick('MoldNo', '');
+    F.Code.value = r && r.Code ? String(r.Code) : (p.Code || '');
+    F.AssetCode.value = pick('AssetCode', '');
+    F.ProductName.value = (r && r.ProductName) ? String(r.ProductName) : F.ProductName.value;
+    F.Cavity.value = pick('Cavity', '1');
+    F.StdCycleSec.value = (r && r.StdCycleSec) ? String(r.StdCycleSec) : (F.StdCycleSec.value || '20');
+    F.MadeDate.value = pick('MadeDate', '');
+    F.WeightKg.value = pick('WeightKg', '');
+    F.SizeMm.value = pick('SizeMm', '');
+    F.PartCode.value = pick('PartCode', '');
+    F.MaintIntervalShots.value = (r && r.MaintIntervalShots) ? String(r.MaintIntervalShots) : '';
+    F.Active.checked = r ? !!r.Active : true;
+    F.NoCounter.checked = r ? !!r.NoCounter : false;
+  }
+
+  function updMode(matchedBy) {
+    var id = targetSel.value;
+    if (id) {
+      var r = moldRows.filter(function (x) { return String(x.MoldId) === id; })[0];
+      modeBadge.className = 'tagmode upd';
+      modeBadge.textContent = 'Cập nhật khuôn sẵn có: ' + (r ? r.Code : ('#' + id)) + (matchedBy ? ' (khớp ' + matchedBy + ')' : '');
+      saveBtn.textContent = 'Cập nhật khuôn';
+    } else {
+      modeBadge.className = 'tagmode new';
+      modeBadge.textContent = 'Thêm khuôn mới';
+      saveBtn.textContent = 'Thêm khuôn mới';
+    }
+  }
+
+  var lastParsed = null;
+  targetSel.onchange = function () {
+    var id = targetSel.value;
+    var r = id ? moldRows.filter(function (x) { return String(x.MoldId) === id; })[0] : null;
+    fillFromRow(r, lastParsed);
+    updMode(null);
+  };
+
+  var rescanBtn = btn('Đọc lại', function () { if (photoData) runScan(); });
+  rescanBtn.disabled = true;
+  var errBox = h('div', { class: 'err' }); errBox.style.display = 'none';
+
+  function runScan() {
+    if (!photoData || scanning) return;
+    scanning = true; rescanBtn.disabled = true; errBox.style.display = 'none';
+    scanSt.textContent = 'Đang đọc ảnh tag khuôn…';
+    api('POST', '/api/molds/tag-scan', { photo: photoData, engine: engSel.value || null }).then(function (res) {
+      scanning = false; rescanBtn.disabled = false;
+      lastParsed = res.parsed || {};
+      if (res.matched && res.matched.MoldId) {
+        if (!moldRows.some(function (x) { return x.MoldId === res.matched.MoldId; })) moldRows.unshift(res.matched);
+        rebuildTargets(res.matched.MoldId);
+        fillFromRow(res.matched, lastParsed);
+        updMode(res.matchedBy);
+      } else {
+        rebuildTargets(null);
+        fillFromRow(null, lastParsed);
+        updMode(null);
+      }
+      scanSt.textContent = 'Đã đọc xong (' + res.engine + ')';
+    }, function (e) {
+      scanning = false; rescanBtn.disabled = false;
+      scanSt.textContent = '';
+      errBox.textContent = e.message || String(e); errBox.style.display = 'block';
+    });
+  }
+
+  fInp.onchange = function () {
+    var f = fInp.files && fInp.files[0]; fInp.value = '';
+    if (!f) return;
+    scanSt.textContent = 'Đang xử lý ảnh…'; errBox.style.display = 'none';
+    resizeTagJpegFile(f, 1400, 0.88).then(function (dataUrl) {
+      photoData = dataUrl;
+      imgPrev.src = dataUrl; imgPrev.style.display = 'block';
+      rescanBtn.disabled = false;
+      runScan();
+    }, function (e) {
+      scanSt.textContent = '';
+      errBox.textContent = e.message || String(e); errBox.style.display = 'block';
+    });
+  };
+
+  var saveBtn = btn('Thêm khuôn mới', function () {
+    saveBtn.disabled = true; errBox.style.display = 'none';
+    var vals = {
+      Model: F.Model.value.trim(), Item: F.Item.value.trim(), MoldNo: F.MoldNo.value.trim(),
+      Code: F.Code.value.trim(), AssetCode: F.AssetCode.value.trim(), ProductName: F.ProductName.value.trim(),
+      Cavity: F.Cavity.value.trim(), StdCycleSec: F.StdCycleSec.value.trim(),
+      MadeDate: F.MadeDate.value.trim(), WeightKg: F.WeightKg.value.trim(),
+      SizeMm: F.SizeMm.value.trim(), PartCode: F.PartCode.value.trim(),
+      MaintIntervalShots: F.MaintIntervalShots.value.trim(),
+      Active: F.Active.checked, NoCounter: F.NoCounter.checked
+    };
+    api('POST', '/api/molds/tag-save', {
+      moldId: targetSel.value ? parseInt(targetSel.value, 10) : null,
+      values: vals,
+      photo: photoData
+    }).then(function (r) {
+      toast(r.mode === 'update' ? ('Đã cập nhật khuôn ' + r.code) : ('Đã thêm khuôn ' + r.code));
+      ov.remove();
+      if (opts.onSaved) opts.onSaved(r);
+      else api('GET', '/api/lookups').then(function (l) { state.lookups = l; }, function () { });
+    }, function (e) {
+      saveBtn.disabled = false;
+      errBox.textContent = e.message || String(e); errBox.style.display = 'block';
+    });
+  }, 'primary');
+
+  function fCell(lbl, el) { return h('div', { class: 'tagf' }, [h('label', { text: lbl }), el]); }
+
+  ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) ov.remove(); } },
+    h('div', { class: 'dialog wide tagdlg' }, [
+      h('h3', { text: 'Thêm / cập nhật khuôn từ ảnh tag' }),
+      h('div', { class: 'bar tagbar' }, [
+        btn('Chụp / chọn ảnh tag', function () { fInp.click(); }, 'primary'),
+        fInp, engSel, rescanBtn, scanSt
+      ]),
+      h('div', { class: 'tagtop' }, [
+        imgPrev,
+        h('div', { class: 'tagmeta' }, [
+          modeBadge,
+          h('div', { class: 'tagf' }, [h('label', { text: 'Đối tượng lưu' }), targetSel])
+        ])
+      ]),
+      errBox,
+      h('div', { class: 'taggrid' }, [
+        fCell('Model *', F.Model),
+        fCell('Item (Part Name) *', F.Item),
+        fCell('Số # khuôn *', F.MoldNo),
+        fCell('Mã khuôn', F.Code),
+        fCell('Mã tài sản (Asset No.)', F.AssetCode),
+        fCell('Khách hàng', F.ProductName),
+        fCell('Số cavity *', F.Cavity),
+        fCell('Chu kỳ chuẩn (s) *', F.StdCycleSec),
+        fCell('Ngày chế tạo (Y/M)', F.MadeDate),
+        fCell('Trọng lượng (kg)', F.WeightKg),
+        fCell('Kích thước (mm)', F.SizeMm),
+        fCell('Code No.', F.PartCode),
+        fCell('Chu kỳ bảo dưỡng (shot)', F.MaintIntervalShots),
+        h('div', { class: 'tagchks' }, [
+          h('label', { class: 'chk' }, [F.Active, h('span', { text: 'Đang dùng' })]),
+          h('label', { class: 'chk' }, [F.NoCounter, h('span', { text: 'Không có bộ đếm shot' })])
+        ])
+      ]),
+      h('div', { class: 'dlgfoot' }, [btn('Đóng', function () { ov.remove(); }), saveBtn])
+    ]));
+  document.body.appendChild(ov);
+
+  api('GET', '/api/molds/ocr-config').then(function (cfg) {
+    clear(engSel);
+    (cfg.engines || []).forEach(function (e) {
+      engSel.appendChild(h('option', { value: e.id, text: e.name, selected: e.id === cfg.engine }));
+    });
+    if (opts.photoUrl) {
+      scanSt.textContent = 'Đang nạp ảnh từ server…';
+      resizeTagImageSrc(opts.photoUrl, 1400, 0.88).then(function (dataUrl) {
+        photoData = dataUrl;
+        imgPrev.src = dataUrl; imgPrev.style.display = 'block';
+        rescanBtn.disabled = false;
+        runScan();
+      }, function (e) {
+        scanSt.textContent = '';
+        errBox.textContent = e.message || String(e); errBox.style.display = 'block';
+      });
+    }
+  }, function () { });
+}
+
 function pageUpload(page) {
   var out = h('div', { class: 'upbox' });
   var fileInp = h('input', { type: 'file', multiple: true, style: 'display:none' });
   var pickBtn = h('button', { type: 'button', class: 'btn primary', onclick: function () { fileInp.click(); } }, [
     tiIcon('cloud-upload'), h('span', { text: 'Chọn file tải lên' })
   ]);
-  var q = h('input', { type: 'search', placeholder: 'Tìm tên file, đuôi file…', style: 'flex:1;min-width:150px;max-width:320px' });
+  var tagBtn = btn('Chụp ảnh tag khuôn', function () { openMoldTagDialog({}); }, 'primary');
+  var q = h('input', { type: 'search', class: 'upq', placeholder: 'Tìm tên file, đuôi file…' });
   var info = h('span', { class: 'hint upinfo' });
   var refBtn = btn('Làm mới', load);
-  var top = h('div', { class: 'bar' }, [pickBtn, fileInp, q, info, refBtn]);
+  var top = h('div', { class: 'bar upbar-top' }, [pickBtn, tagBtn, fileInp, q, refBtn, info]);
   var drop = h('div', {
     class: 'updrop', tabindex: 0,
     onclick: function () { fileInp.click(); },
@@ -5034,15 +5053,16 @@ function pageUpload(page) {
         : h('a', { class: 'upnamelink', href: fileUrl(f.name, false), download: f.name, text: f.name });
       var acts = h('div', { class: 'upacts' }, [
         f.isImg ? btn('Xem', function () { showImg(f.name); }) : null,
+        f.isImg ? btn('Đọc tag', function () { openMoldTagDialog({ photoUrl: fileUrl(f.name, true) }); }, 'primary') : null,
         h('a', { class: 'btn', href: fileUrl(f.name, false), download: f.name, text: 'Tải về' }),
         btn('Xóa', function () { delFile(f.name); }, 'danger')
       ]);
       tb.appendChild(h('tr', null, [
         h('td', { class: 'upthumbcell' }, preview),
-        h('td', { class: 'upnamecell' }, nameEl),
-        h('td', { class: 'num', text: fmtBytes(f.size) }),
-        h('td', { class: 'num', text: fmtDT(f.at) }),
-        h('td', null, acts)
+        h('td', { class: 'upnamecell' }, [nameEl, h('div', { class: 'upmobmeta', text: fmtBytes(f.size) + ' · ' + fmtDT(f.at) })]),
+        h('td', { class: 'num upcol-hide' }, fmtBytes(f.size)),
+        h('td', { class: 'num upcol-hide' }, fmtDT(f.at)),
+        h('td', { class: 'upactscell' }, acts)
       ]));
     });
     wrap.appendChild(h('table', null, [
@@ -5055,6 +5075,8 @@ function pageUpload(page) {
       ])),
       tb
     ]));
+    var ths = wrap.querySelectorAll('thead th');
+    if (ths.length >= 4) { ths[2].classList.add('upcol-hide'); ths[3].classList.add('upcol-hide'); }
   }
   function load() {
     api('GET', '/api/upload/files').then(function (r) {
@@ -5357,7 +5379,7 @@ var SYS_KEY_ALIAS = {
   rememberDays: 'cookie tự đăng nhập',
   vpnRestrict: '4g tailscale ngoài mạng công ty'
 };
-var SYS_QUICK_CHIPS = ['Chủ nhật', 'OEE', 'Mất kết nối', 'Bảo dưỡng', 'Sao lưu', 'VPN', 'Mật khẩu', 'Ổ đĩa'];
+var SYS_QUICK_CHIPS = ['Chủ nhật', 'OEE', 'OCR', 'Mất kết nối', 'Bảo dưỡng', 'Sao lưu', 'VPN', 'Mật khẩu', 'Ổ đĩa'];
 function pageSysCfg(page, params) {
   var top = h('div', { class: 'bar sysbar' }), chipsBar = h('div', { class: 'sysqchips' }), layout = h('div', { class: 'syslayout' });
   var nav = h('div', { class: 'sysnav' }), box = h('div', { class: 'bkbox syscfg' });
@@ -5425,6 +5447,32 @@ function pageSysCfg(page, params) {
       ]));
       var list = h('div', { class: 'syslist' });
       sec.appendChild(list);
+
+      // Thẻ cài đặt khóa API OCR (DPAPI) tích hợp trong Hệ thống → Cài đặt hệ thống → Khuôn & điều kiện đúc (30/11/2026)
+      if (g === 'Khuôn & điều kiện đúc') {
+        var ocrBadge = h('span', { class: 'sysscope s-web', text: 'Đang kiểm tra…' });
+        var ocrRow = h('div', { class: 'sysitem' }, [
+          h('div', { class: 'sysinfo' }, [
+            h('div', { class: 'systitle' }, [
+              h('span', { class: 'sysname', text: 'Khóa API & cấu hình nhanh bộ đọc ảnh tag khuôn (OCR)' }),
+              ocrBadge
+            ]),
+            h('div', { class: 'syshint', text: 'Nhập/xóa Gemini API Key (mã hóa DPAPI trên server, không lộ lên trình duyệt) hoặc chuyển sang Ollama / script OCR offline.' })
+          ]),
+          h('div', { class: 'sysctrl' }, [
+            btn('Cài đặt khóa OCR', function () { openMoldOcrCfgDialog(function () { load(); }); }, 'primary')
+          ])
+        ]);
+        list.appendChild(ocrRow);
+        items.push({
+          grp: g, el: ocrRow,
+          isChanged: function () { return false; },
+          searchText: function () { return g + ' Khóa API OCR Gemini Ollama offline tag khuôn dpapi key'; }
+        });
+        api('GET', '/api/molds/ocr-config').then(function (cfg) {
+          ocrBadge.textContent = cfg.hasKey ? 'Đã lưu Key (DPAPI)' : 'Chưa có Key';
+        }, function () { ocrBadge.textContent = 'Web'; });
+      }
 
       defs.forEach(function (d) {
         var v = D.values[d.key], inp;
