@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (w) – Hướng dẫn mục 14 Tiến độ sản xuất theo KHSX Lệnh SX (gói `2026-11-30w_huong_dan_khsx_lenh_sx`)
+**Nội dung**: `huongdan.html` mục 14: thư mục chia sẻ `\mes-server\KHSX`, nhóm ghi `MES_KHSX_Ghi`, công thức KH ca, tab Theo ngày / Ghép khuôn / Danh sách KHSX. **ĐÃ CÀI 30/11 22:24, THÀNH CÔNG** (kiểm tra guide + progress 3 cỡ 0 lỗi).
+
+## 2026-11-30 (v) – KHSX đọc sheet Lệnh SX từ thư mục chia sẻ, tiến độ theo ngày / ca, ghép mã hàng ↔ khuôn (gói `2026-11-30v_khsx_lenh_sx_theo_ca`)
+**Lý do**: Anh Sơn gửi file mẫu `Kế hoạch 2026 V1.xlsx`; yêu cầu thư mục share để cập nhật KHSX liên tục, MES đọc liên tục. Anh duyệt: nguồn sheet **Lệnh SX** (KH ca = 1 day working ÷ 2 × số máy ở ô ca), so **theo từng ngày**, tự ghép Code ↔ khuôn theo Vendor/Model/Item, mã chưa chắc thì **hiện để xác nhận**, đọc **file mới nhất** trong thư mục, chỉ **tài khoản cụ thể** được sửa.
+**Server**: thư mục `D:\MES_KHSX`, share `KHSX` (Everyone đọc, nhóm cục bộ `MES_KHSX_Ghi` + Administrators sửa), chép sẵn file mẫu; cài đặt hệ thống `khsxFile = D:\MES_KHSX`.
+**Nội dung**: SQL `58_KeHoachTheoCa` (bảng `PlanShift`, `PlanItemMold`, hàm `fn_PlanShiftProgress(@d)`); `PlanShift.cs` (đọc luồng XmlReader sheet Lệnh SX ±45 ngày, bỏ cột "Thực tế sản xuất", mã lặp cộng dồn, ghi bằng SqlBulkCopy trong transaction); `PlanMatch.cs` (tự ghép, gợi ý, API `/api/plan/shift`, `/api/plan/match`); `Plan.cs` (thư mục → file .xlsx mới nhất, ưu tiên Lệnh SX); `app.js` trang Tiến độ 3 tab. Hydrogen viết SQL/2 file C#/2 phần UI (chạy nền, 69–158 s/lượt); Claude tự sửa phần nối `Plan.cs`, ngưỡng gợi ý, icon, cột Item.
+**Đã kiểm tra** (MES_THU 8099): đọc file thật 0,3 s → 1119 dòng KH ca, 73 mã; tự ghép 6 mã đúng; số thực tế ca đêm 28/11 mã 410000370 = 4612 khớp truy vấn SQL độc lập; luồng Ghép → tab Ghép khuôn → hộp thoại → Lưu đúng (đã hoàn tác dữ liệu thử); SQL 58 chạy 2 lần; `99_SelfTest` TẤT CẢ ĐỀU ĐÚNG; `KiemTra.mjs` 31 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 30/11 22:21, THÀNH CÔNG** – bản thật đọc lúc 22:22:45: 1119 dòng, 73 mã, tự ghép 6 mã.
+**Còn lại**: 67 mã cần xác nhận ghép khuôn ở tab Ghép khuôn; tạo tài khoản Windows cho người sửa KHSX và thêm vào nhóm `MES_KHSX_Ghi` (anh tự đặt mật khẩu).
+
 ## 2026-11-30 (u) – OEE theo ca: nút quay lại hết 2 mũi tên (gói `2026-11-30u_oee_nut_quay_lai`)
 **Nội dung**: `app.js` `pageOee` – nhãn '← Tất cả ca' → 'Tất cả ca'. Hydrogen sửa ở chế độ chạy nền (`CongCu\Hydrogen\GiaoViec.bat`, model medium, 27 giây – lượt thử công cụ tăng tốc giao việc).
 **Đã kiểm tra**: `node --check` đạt; `KiemTra.mjs --trang=oee` 3 cỡ 0 lỗi (chạy **sau** khi cài do lệnh kiểm tra trước khi cài gọi sai đường dẫn – đã ghi bài học vào skill). **ĐÃ CÀI 30/11 21:31, THÀNH CÔNG** (sao lưu `Backup\2026-11-30u_oee_nut_quay_lai_20261130_213119`).
@@ -1670,3 +1680,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30t_phan_quyen_dien_thoai** lúc 2026-11-30 21:18:10 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30t_phan_quyen_dien_thoai_20261130_211802`
 
 > **Đã cài gói 2026-11-30u_oee_nut_quay_lai** lúc 2026-11-30 21:31:27 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30u_oee_nut_quay_lai_20261130_213119`
+
+> **Đã cài gói 2026-11-30v_khsx_lenh_sx_theo_ca** lúc 2026-11-30 22:21:45 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30v_khsx_lenh_sx_theo_ca_20261130_222136`
+
+> **Đã cài gói 2026-11-30w_huong_dan_khsx_lenh_sx** lúc 2026-11-30 22:24:20 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30w_huong_dan_khsx_lenh_sx_20261130_222413`

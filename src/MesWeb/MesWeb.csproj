@@ -77,6 +77,8 @@
     <Compile Include="MoldTagOcr.cs" />
     <Compile Include="DowntimeAuto.cs" />
     <Compile Include="Plan.cs" />
+    <Compile Include="PlanShift.cs" />
+    <Compile Include="PlanMatch.cs" />
     <Compile Include="SystemSettings.cs" />
     <Compile Include="SystemSettings.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

@@ -1,0 +1,7 @@
+Ngày: 30/11/2026
+Lý do: Đọc KHSX theo file mẫu của anh Sơn (Kế hoạch 2026 V1.xlsx, sheet Lệnh SX) từ thư mục chia sẻ \mes-server\KHSX (D:\MES_KHSX), cập nhật liên tục; so tiến độ theo từng ngày / ca.
+Thay đổi:
+- Database\58_KeHoachTheoCa.sql: bảng dbo.PlanShift (KH theo ca: KH = 1 day working ÷ 2 × số máy), dbo.PlanItemMold (ghép Code ↔ khuôn), hàm dbo.fn_PlanShiftProgress(@d) (thực tế = shot × cavity các khuôn đã ghép trong giờ ca) + GRANT.
+- Web\MesWeb.exe: PlanShift.cs (đọc luồng sheet Lệnh SX ±45 ngày, bỏ cột Thực tế sản xuất), PlanMatch.cs (tự ghép theo Model + Item, gợi ý + API /api/plan/shift, /api/plan/match), Plan.cs (khsxFile là thư mục → đọc file .xlsx sửa gần nhất).
+- Web\wwwroot\app.js: trang Tiến độ sản xuất 3 tab: Theo ngày / Ghép khuôn / Danh sách KHSX.
+Không dừng InjectionCollector.

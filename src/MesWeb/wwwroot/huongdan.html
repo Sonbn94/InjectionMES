@@ -744,11 +744,13 @@
 <!-- ============================================================ 14 -->
 <section class="part" id="p14">
   <h2><span class="no">14</span> Tiến độ sản xuất (KHSX)</h2>
-  <p class="lead">So số hàng <b>đã chạy</b> với <b>kế hoạch sản xuất (KHSX)</b>. Đã chạy = shot × cavity trong thời gian máy lắp khuôn khớp mã hàng, tính từ ngày bắt đầu KHSX (chưa trừ hàng lỗi).</p>
+  <p class="lead">MES tự đọc file kế hoạch trong thư mục chia sẻ <b>\\mes-server\KHSX</b> (trên server: <b>D:\MES_KHSX</b>) mỗi 10 giây. Luôn lấy <b>file Excel sửa gần nhất</b> trong thư mục, sheet <b>Lệnh SX</b>.</p>
   <ol>
-    <li>Menu <b>Hiệu suất &amp; báo cáo → Tiến độ sản xuất</b>. KHSX xếp theo nhóm <b>Chậm tiến độ / Đúng tiến độ / Chưa chạy / Tạm dừng / Đã xong</b>; mỗi dòng có thanh %, số còn lại, tốc độ SP/giờ (2 giờ gần nhất) và giờ dự kiến xong.</li>
-    <li><b>KHSX từ file Excel</b>: Quản trị khai báo đường dẫn file ở <b>Cài đặt hệ thống → Kế hoạch sản xuất</b>. MES tự đọc lại <b>mỗi 10 giây</b> (file đang mở trong Excel vẫn đọc được), nhận cột theo tiêu đề: Mã lệnh, Mã hàng, Tên hàng, Máy, SL kế hoạch, Ngày bắt đầu, Hạn giao… Dòng xóa khỏi file thì KHSX tự ẩn. KHSX từ Excel chỉ đổi được trạng thái trên web.</li>
-    <li><b>KHSX nhập trên web</b> (Tổ trưởng trở lên): thêm / sửa / xóa trực tiếp; nút tải <b>form Excel mẫu</b> để điền theo đúng cột.</li>
+    <li><b>Cập nhật KHSX:</b> mở file trong thư mục chia sẻ, sửa sheet <b>Lệnh SX</b> (ô ca Ngày / Đêm = số máy chạy mã đó), lưu lại. Muốn sửa được phải dùng tài khoản thuộc nhóm <b>MES_KHSX_Ghi</b> trên server; người khác chỉ xem.</li>
+    <li><b>Cách tính:</b> KH 1 ca = <b>1 day working ÷ 2 × số máy</b> của ca đó. Thực tế = shot × cavity của các khuôn đã ghép với mã hàng, trong đúng giờ của ca (Ngày 08:00–20:00, Đêm 20:00–08:00).</li>
+    <li>Menu <b>Hiệu suất &amp; báo cáo → Tiến độ sản xuất</b>, tab <b>Theo ngày</b>: mỗi mã hàng có KH và thực tế từng ca, tổng ngày, % và máy đang chạy. Dùng nút <b>Hôm trước / Hôm sau</b> để xem ngày khác. Nhóm: Chưa đạt, Đạt ≥ 90%, Chưa ghép khuôn, Không phải hàng đúc.</li>
+    <li>Tab <b>Ghép khuôn</b>: MES tự ghép mã hàng với khuôn khi Model + Item khớp. Mã <b>Chưa ghép</b>: bấm vào dòng (hoặc nút <b>Ghép</b> ở tab Theo ngày) → chọn khuôn gợi ý hoặc tìm khuôn → <b>Lưu</b>. Mã không phải hàng đúc: tích <b>Không phải hàng đúc</b>. Ghép 1 lần là nhớ cho các ngày sau.</li>
+    <li>Tab <b>Danh sách KHSX</b>: KHSX nhập trên web (thêm / sửa / xóa, form Excel mẫu) như trước.</li>
   </ol>
 </section>
 </main>

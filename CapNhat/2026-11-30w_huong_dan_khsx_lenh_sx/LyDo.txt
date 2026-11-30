@@ -1,0 +1,4 @@
+Ngày: 30/11/2026
+Lý do: Cập nhật Hướng dẫn mục 14 Tiến độ sản xuất theo cách đọc KHSX mới (thư mục chia sẻ \mes-server\KHSX, sheet Lệnh SX, tab Theo ngày / Ghép khuôn).
+Thay đổi: Web\wwwroot\huongdan.html.
+Không sửa database, không dừng dịch vụ.

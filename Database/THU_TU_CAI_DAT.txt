@@ -55,3 +55,4 @@
 55_GonCotTagKhuon.sql       *
 56_LyDoDungTuDong.sql       *
 57_KeHoachSanXuat.sql       *
+58_KeHoachTheoCa.sql        *

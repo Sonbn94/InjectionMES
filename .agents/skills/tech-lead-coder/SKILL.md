@@ -118,6 +118,9 @@ Số đo ngày 30/11: mỗi lượt 46 giây – 2 phút 51 giây. Khởi độn
      - Đặc tả viết vào file `.md` trong scratchpad, không chép lại code dài vào đặc tả (chỉ số dòng + 1–3 dòng mốc).
      - Không đọc lại file vừa Edit. Gộp các lệnh độc lập vào 1 lượt gọi.
      - `KiemTra.mjs` chạy `--trang=` các trang liên quan khi sửa. Toàn bộ 31 trang × 3 cỡ chỉ chạy 1 lần trước khi đóng gói.
+   - **Số đo 30/11 (gói 30v, chạy nền song song):** SQL 165 dòng 84 s; C# 854 dòng 158 s; C# 504 dòng 114 s; 2 lượt UI ~150 dòng mỗi lượt 69–75 s. Model `high` viết được file mới lớn trong 1 lượt (giới hạn ~80 dòng chủ yếu áp cho **sửa** file lớn như `app.js`).
+   - Gọi nền phải dùng Bash `run_in_background` (thêm `&` trong lệnh thường thì không có thông báo khi xong). Muốn đợi một file kết quả thì chạy vòng `until [ -f … ]` ở nền.
+   - Git Bash tự đổi tham số `/api/...` thành đường dẫn Windows. Khi gọi `goi_api_thu.ps1 -Path '/api/…'` phải `export MSYS_NO_PATHCONV=1`.
 9. **Cập nhật ghi nhớ liên tục:** mỗi khi có bài học mới (lỗi công cụ, số đo, quyết định của anh Sơn), cập nhật **ngay** skill này + bộ nhớ Claude. Không để đến cuối phiên.
 10. **Claude được tự sửa (anh Sơn chốt 30/11/2026)** trong 2 trường hợp:
    - thay đổi **dưới 20 dòng**;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
@@ -24,6 +24,7 @@ namespace MesWeb
             w.Map("POST", "/api/plan/save", Role.Supervisor, Save);
             w.Map("POST", "/api/plan/delete", Role.Supervisor, Delete);
             w.Map("POST", "/api/plan/reload", Role.Supervisor, Reload);
+            PlanMatch.Register(w);   // KHSX theo ca (Lệnh SX) + ghép mã hàng ↔ khuôn (30/11/2026)
         }
 
         static object Progress(Ctx c)
@@ -284,6 +285,14 @@ namespace MesWeb
                     lock (_statLk) _msg = "Chưa cấu hình file (Hệ thống → Cài đặt hệ thống → Kế hoạch sản xuất)";
                     return;
                 }
+                if (Directory.Exists(path))   // 30/11/2026: khai báo thư mục (share KHSX) → đọc file Excel sửa gần nhất, bỏ file tạm ~$ của Excel
+                {
+                    var newest = new DirectoryInfo(path).GetFiles("*.xls?").Where(f => !f.Name.StartsWith("~$") && (f.Extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) || f.Extension.Equals(".xlsm", StringComparison.OrdinalIgnoreCase)))
+                                                       .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+                    if (newest == null) { _fileKey = ""; lock (_statLk) _msg = "Thư mục chưa có file Excel: " + path; return; }
+                    path = newest.FullName;
+                    lock (_statLk) _file = path;
+                }
                 var fi = new FileInfo(path);
                 if (!fi.Exists)
                 {
@@ -302,7 +311,14 @@ namespace MesWeb
                     using (var src = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                     using (var dst = File.Create(tmp))
                         src.CopyTo(dst);
-                    ParseAndSync(tmp, sheet);
+                    var shErrs = new List<string>(); string shMsg; int shRows;
+                    if (PlanShiftImport.TryImport(tmp, fi.Name, sheet, shErrs, out shMsg, out shRows))   // sheet "Lệnh SX" (ma trận ngày × ca) – 30/11/2026
+                    {
+                        lock (_statLk) { _errors = shErrs; _rows = shRows; _added = 0; _updated = 0; _removed = 0; _msg = shMsg; }
+                        Program.Log("KHSX: " + fi.Name + " – " + shMsg);
+                        try { PlanMatch.AutoMatch(); } catch (Exception ex) { Program.Log("KHSX: tự ghép khuôn lỗi – " + ex.Message); }
+                    }
+                    else ParseAndSync(tmp, sheet);
                     _fileKey = key;
                     _fileTime = fi.LastWriteTimeUtc;
                     _fileLen = fi.Length;
