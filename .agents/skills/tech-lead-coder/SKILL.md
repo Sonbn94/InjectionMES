@@ -82,6 +82,13 @@ Khi nhận yêu cầu phát triển tính năng hoặc sửa lỗi quan trọng 
   `PYTHONUTF8=1 C:\Tools\mcp-servers\.venv\Scripts\python.exe <script>` (KHÔNG thêm `-I` vì cờ này bỏ qua `PYTHONUTF8` làm lỗi in tiếng Việt). Script import `hydrogen_coder_mcp` rồi gọi `delegate_to_hydrogen(...)`, đọc spec từ file UTF-8.
 - Review bắt buộc: `git diff` (chỉ đụng phạm vi cho phép) → `node --check` / MSBuild → so công thức với đặc tả → kiểu xuống dòng (`app.js` trong working copy là CRLF toàn bộ, repo dùng `text=auto`) → đóng gói `CapNhat\<ngày><chữ>_<tên>\` (`LyDo.txt` + file thay đổi) → cập nhật `TaiLieu\LICH_SU_CAP_NHAT.md` và `README.md`.
 
+#### Kiểm tra giao diện trên máy chủ thử (anh Sơn đã cho phép 30/11/2026)
+- DB thử: `RESTORE DATABASE MES_THU FROM DISK='D:\MES_Backup\MES_<ngày>_0200.bak' WITH MOVE 'MES' TO '...\DATA\MES_THU.mdf', MOVE 'MES_log' TO '...\DATA\MES_THU_log.ldf'` (khoảng 1 giây). Không đụng `MES`.
+- Web thử: thư mục `bin\ThuWeb\`, gồm `MesWeb.exe`, `.config` và bản copy `src\MesWeb\wwwroot`. Trong config đổi `Initial Catalog=MES_THU`, `UrlPrefix=http://localhost:8099/`, `PhotoDir` / `ShotReportDir` → `bin\ThuData\…`. Mật khẩu SQL được `PasswordFile` tự tìm ở thư mục cha, nên KHÔNG đọc hay chép `MatKhau.txt`. Chạy bằng `preview_start` với cấu hình `mes-thu` trong `.claude/launch.json` (`/console /nojobs`).
+- Tài khoản thử: `claude_thu` (Admin), chỉ có trong `MES_THU`. Hash PBKDF2 `Rfc2898DeriveBytes` 32 byte do PowerShell tạo. Thông tin đăng nhập nằm ở `bin\ThuWeb\TAI_KHOAN_THU.txt` (thư mục `bin` bị git bỏ qua). Không ghi mật khẩu ra chat.
+- Kiểm tra: nạp nội dung `CongCu\KiemTraGiaoDien.js` qua `javascript_tool`, rồi chạy `__start([...id trang])` ở 3 cỡ 1366×768 / 768×1024 / 375×812. Chờ `__done` rồi đọc `__out` (`{}` = sạch). Khi sửa CSS, chép `app.css` sang `bin\ThuWeb\wwwroot` rồi chạy `__css()`.
+- Khi khôi phục lại `MES_THU` từ bản sao lưu mới thì phải tạo lại `claude_thu`.
+
 ### Cách C — Dùng `/teamwork` hoặc `/swarm` trong Antigravity
 
 - Chọn **Claude Opus 5.5 / Sonnet 5.5** làm Coordinator (Kỹ sư trưởng: lập plan & review).

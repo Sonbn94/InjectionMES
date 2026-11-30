@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (o) – Sửa thanh cuộn ngang bảng Máy đúc bị khuất (Giám sát truyền thông) (gói `2026-11-30o_sua_cuon_ngang_truyen_thong`)
+**Lý do**: Kiểm tra giao diện tự động trên **máy chủ thử** (`MES_THU` khôi phục từ `MES_20261130_0200.bak`, web thử `bin\ThuWeb` cổng `8099` `/nojobs`, tài khoản thử `claude_thu` chỉ có trong `MES_THU`) cho 12 trang đã đổi ở gói k–n, 3 cỡ 1366×768 / 768×1024 / 375×812: chỉ 1 lỗi – *Truyền thông → Máy đúc* ở 1366×768 thanh cuộn ngang bảng máy khuất dưới màn hình (quy tắc CSS cũ chỉ áp cho `.commbox > .tablewrap`).
+**Nội dung**: `src\MesWeb\wwwroot\app.css` – thêm bộ chọn `.commbox .syscfg > .tablewrap` vào quy tắc giới hạn chiều cao (min-width 761px).
+**Đã kiểm tra**: chạy lại `KiemTraGiaoDien.js` – 12 trang × 3 cỡ: **0 lỗi**; xem tay OEE theo ca (bấm ca → từng máy → Tất cả ca), Sao lưu (tìm "giu ngay" lọc 2/16 dòng), Menu & tiêu đề. **ĐÃ CÀI 30/11 17:52, THÀNH CÔNG** (tự cài: gói chỉ Web; sao lưu `Backup\2026-11-30o_sua_cuon_ngang_truyen_thong_20261130_175227`).
+**Quay lại**: khôi phục `Web\wwwroot\app.css` từ `Backup\`.
+
 ## 2026-11-30 (n) – Nhóm Hệ thống theo mẫu Cài đặt hệ thống, đợt 3: Sao lưu, VPN, Menu & tiêu đề, Mẫu check sheet (gói `2026-11-30n_he_thong_khung_tim_kiem_dot3`)
 **Lý do**: Hoàn tất chuẩn hoá nhóm Hệ thống (sau gói l, m). Các trang đợt này chủ yếu là biểu mẫu chia phần nên cột trái là **các phần của biểu mẫu**, tìm kiếm lọc **từng dòng cài đặt** – đúng kiểu trang *Cài đặt hệ thống*.
 **Nội dung** (`src\MesWeb\wwwroot\app.js`, chỉ `Web\wwwroot\app.js`, không đổi C# / SQL / API / CSS):
@@ -1619,3 +1625,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30m_he_thong_khung_tim_kiem_dot2** lúc 2026-11-30 17:11:50 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30m_he_thong_khung_tim_kiem_dot2_20261130_171139`
 
 > **Đã cài gói 2026-11-30n_he_thong_khung_tim_kiem_dot3** lúc 2026-11-30 17:22:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30n_he_thong_khung_tim_kiem_dot3_20261130_172247`
+
+> **Đã cài gói 2026-11-30o_sua_cuon_ngang_truyen_thong** lúc 2026-11-30 17:52:38 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30o_sua_cuon_ngang_truyen_thong_20261130_175227`

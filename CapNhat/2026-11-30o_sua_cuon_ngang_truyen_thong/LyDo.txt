@@ -1,0 +1,4 @@
+Ngày: 30/11/2026
+Lý do: Kiểm tra giao diện tự động (KiemTraGiaoDien.js) trên máy chủ thử MES_THU cổng 8099 phát hiện: Giám sát truyền thông → Máy đúc (1366×768) thanh cuộn ngang của bảng máy bị khuất dưới màn hình sau khi chuyển sang khung tìm kiếm + cột mục (gói m).
+Thay đổi (chỉ Web\wwwroot\app.css):
+- Quy tắc giới hạn chiều cao bảng .commbox > .tablewrap áp dụng thêm cho .commbox .syscfg > .tablewrap (bảng nằm trong khung mới).

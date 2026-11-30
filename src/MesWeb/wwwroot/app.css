@@ -635,7 +635,7 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 
 /* ===== Giám sát truyền thông (24/11/2026) ===== */
 .commbox { flex: 1; min-height: 0; overflow: auto; }
-@media (min-width: 761px) { .commbox > .tablewrap { flex: none; max-height: calc(100vh - 300px); } }   /* bảng máy dài: tự cuộn, thanh cuộn ngang luôn thấy (27/11) */
+@media (min-width: 761px) { .commbox > .tablewrap, .commbox .syscfg > .tablewrap { flex: none; max-height: calc(100vh - 300px); } }   /* .syscfg: khung tìm kiếm + cột mục (30/11) */   /* bảng máy dài: tự cuộn, thanh cuộn ngang luôn thấy (27/11) */
 .commcards { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .commcard { min-width: 130px; flex: 1 1 130px; background: #fff; border: 1px solid var(--line); border-left: 4px solid #9ca3af; border-radius: 8px; padding: 6px 10px; display: flex; flex-direction: column; }
 .commcard small { color: var(--dim, #6b7280); }
