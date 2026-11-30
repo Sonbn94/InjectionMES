@@ -88,6 +88,10 @@ Khi nhận yêu cầu phát triển tính năng hoặc sửa lỗi quan trọng 
 - Tài khoản thử: `claude_thu` (Admin), chỉ có trong `MES_THU`. Hash PBKDF2 `Rfc2898DeriveBytes` 32 byte do PowerShell tạo. Thông tin đăng nhập nằm ở `bin\ThuWeb\TAI_KHOAN_THU.txt` (thư mục `bin` bị git bỏ qua). Không ghi mật khẩu ra chat.
 - Kiểm tra: nạp nội dung `CongCu\KiemTraGiaoDien.js` qua `javascript_tool`, rồi chạy `__start([...id trang])` ở 3 cỡ 1366×768 / 768×1024 / 375×812. Chờ `__done` rồi đọc `__out` (`{}` = sạch). Khi sửa CSS, chép `app.css` sang `bin\ThuWeb\wwwroot` rồi chạy `__css()`.
 - Khi khôi phục lại `MES_THU` từ bản sao lưu mới thì phải tạo lại `claude_thu`.
+- **Từ 30/11/2026 đã đóng gói thành `CongCu\MayChuThu\`** (xem README trong thư mục). Một lệnh: `CongCu\MayChuThu\ChayKiemTra.bat [--trang=a,b] [--co=375x812] [--anh]`. Lệnh này tự đồng bộ, tự bật máy chủ thử, rồi mở Edge chạy ẩn qua CDP để đăng nhập `claude_thu` và chạy `KiemTraGiaoDien.js`. Mã thoát 0 = sạch. Kiểm tra mọi trang × 3 cỡ mất khoảng 9 phút; một vài trang thì 15–30 giây.
+- Đã thử ngược để chắc công cụ bắt được lỗi: gỡ bản sửa CSS của gói 30o trong bản thử thì nó báo đúng `HSCROLL khuất` và trả mã thoát 1.
+- **Quy trình bắt buộc:** Hydrogen sửa → review → `node --check` / MSBuild → `ChayKiemTra.bat` (kèm `--anh` khi đổi bố cục) → bấm thử tay luồng vừa sửa → 0 lỗi → đóng gói, tự cài (nếu không có SQL / Collector) → commit. Lỗi có sẵn từ trước, hoặc điểm cần ý kiến thì hỏi anh Sơn.
+- Bài học: `DongBo` khi bản thử đang chạy phải tắt rồi bật lại vì `MesWeb.exe` bị khoá. File `.bat` phải dùng xuống dòng CRLF. Tham số PowerShell không đặt tên `$db` vì trùng alias của `-Debug`.
 
 ### Cách C — Dùng `/teamwork` hoặc `/swarm` trong Antigravity
 

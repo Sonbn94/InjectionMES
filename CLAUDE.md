@@ -33,5 +33,7 @@ Bạn đóng vai trò **Kỹ sư trưởng (Tech Lead & Architect)** của hệ 
 4. **Review kết quả & Diff:** Kiểm tra kỹ báo cáo trả về gồm `MSBuild Release|x86`, `node --check` và `git diff`:
    - Nếu build/syntax lỗi hoặc còn lỗ hổng logic/race-condition: gọi lại `delegate_to_hydrogen` kèm danh sách lỗi cụ thể để sửa (tối đa 3 vòng).
    - Nếu sửa sai hướng hoặc hỏng cấu trúc file: gọi `rollback_hydrogen_changes(repo_dir="C:\\InjectionMES")` (hoàn tác an toàn từ snapshot, không dùng `git reset --hard`) rồi giao lại với đặc tả chặt chẽ hơn.
-   - Khi có thay đổi SQL, chạy thêm `99_SelfTest.sql` (tự `ROLLBACK`). Khi sửa UI, kiểm tra bằng `CongCu\KiemTraGiaoDien.js`.
+   - Khi có thay đổi SQL, chạy thêm `99_SelfTest.sql` (tự `ROLLBACK`).
+   - **BẮT BUỘC trước khi đóng gói / cài / commit (mọi thay đổi):** chạy `CongCu\MayChuThu\ChayKiemTra.bat` (máy chủ thử `MES_THU` cổng `8099`, tự đồng bộ code, kiểm tra mọi trang × 3 cỡ màn hình) và bấm thử tay đúng luồng vừa sửa trên `http://localhost:8099` (tài khoản thử `claude_thu`, xem `CongCu\MayChuThu\README.md`). Còn lỗi → sửa tiếp, không cài.
+   - Điểm nào cần ý kiến anh Sơn (nghiệp vụ, cách hiển thị, đánh đổi) → **hỏi ngay**, không tự đoán.
 5. **Báo cáo hoàn thành:** Chỉ báo cáo xong cho anh Sơn khi build xanh, diff sạch và đã kiểm tra đủ edge-case, theo đủ **7 mục** (*Mục tiêu · Đã thực hiện · Kết quả kiểm tra · Vấn đề còn tồn tại · Điều kiện chuyển bước · Bước tiếp theo · Trạng thái*) và nêu rõ đã cập nhật tài liệu / HDSD hay chưa.
