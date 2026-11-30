@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (j) – Tối ưu tốc độ phản hồi Gemini OCR (thu gọn bản sao gửi API + `thinkingLevel: minimal` + tắt `Expect100Continue`) (gói `2026-11-30j_toi_uu_toc_do_ocr`)
+**Lý do**: Phản hồi API Gemini trước đây mất ~4–6,5 giây do gửi ảnh nguyên cỡ `1600 px` (`233 KB`) và model Gemini 3 mặc định bật suy luận (`thinking`).
+**Nội dung**:
+- C# (`src\MesWeb\MoldTagOcr.cs`, chỉ `Web\MesWeb.exe`, không đổi DB / Frontend):
+  - Thêm `ShrinkJpegForApi` (tách helper `EncodeJpeg` dùng chung): tự thu gọn bản sao gửi OCR (`900 px` 80% cho bộ đếm shot, `1024 px` 82% cho tag khuôn) trong khi vẫn giữ nguyên ảnh gốc `1600 px` để cắt ảnh `_so.jpg` sắc nét.
+  - Cấu hình `thinkingConfig: { thinkingLevel: "minimal" }` cho dòng Gemini 3, `maxOutputTokens: 320` và tắt `Expect100Continue` trong `HttpPostJson`.
+**Đã kiểm tra**: MSBuild `Release|x86` 0 error; kiểm thử sống trên `MES_THU` cổng `8099` với ảnh `1600 px`: thời gian `POST /api/moldcounter/ocr` giảm xuống `2.920 ms` (từ `6.534 ms`), đọc đúng `280423`, cắt vùng số `hasCrop: true`, `GET /api/moldcounter/dataset` đạt 66 dòng; `99_SelfTest.sql` (tự `ROLLBACK`) đạt `TẤT CẢ ĐỀU ĐÚNG`. **ĐÃ CÀI 30/11 15:41, THÀNH CÔNG** (sao lưu `Backup\2026-11-30j_toi_uu_toc_do_ocr_20261130_154054`, Web 200, 4 dịch vụ Running).
+**Quay lại**: khôi phục `MesWeb.exe` từ `Backup\`.
+
 ## 2026-11-30 (i) – OCR tự đọc số & tự cắt vùng số bộ đếm shot khuôn + xuất Dataset train model offline (gói `2026-11-30i_ocr_shot_counter_dataset`)
 **Lý do**: Khi chụp ảnh bộ đếm shot khuôn (cả bộ đếm cơ PROGRESSIVE/PRACTICABLE lẫn LCD ShotLine/Samsung) ở *Thay khuôn* và *Shot khuôn*, cần tự động đọc số điền vào ô nhập, tự cắt ảnh vùng số bằng API và lưu lại cả ảnh gốc, ảnh cắt `_so.jpg` (giữ vĩnh viễn), tọa độ `box` và nhãn giá trị chuẩn `CounterValue` để sau này xuất dữ liệu train model OCR offline.
 **Nội dung**:
@@ -1555,3 +1564,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30h_chong_trung_khuon_tag** lúc 2026-11-30 14:51:36 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30h_chong_trung_khuon_tag_20261130_145128`
 
 > **Đã cài gói 2026-11-30i_ocr_shot_counter_dataset** lúc 2026-11-30 15:29:47 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30i_ocr_shot_counter_dataset_20261130_152935`
+
+> **Đã cài gói 2026-11-30j_toi_uu_toc_do_ocr** lúc 2026-11-30 15:41:06 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30j_toi_uu_toc_do_ocr_20261130_154054`

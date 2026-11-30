@@ -1,0 +1,4 @@
+Ngày: 30/11/2026
+Lý do: Tối ưu thời gian phản hồi Gemini OCR cho đọc số bộ đếm shot và ảnh tag khuôn (giảm từ ~4–6,5s xuống ~2–2,9s).
+Thay đổi (chỉ Web\MesWeb.exe – không đổi DB / Frontend):
+- MoldTagOcr.cs: thêm ShrinkJpegForApi thu bản sao 900px (bộ đếm) / 1024px (tag khuôn) gửi API OCR trong khi vẫn giữ ảnh gốc 1600px để cắt ảnh vùng số _so.jpg sắc nét; đặt thinkingLevel="minimal" cho Gemini 3, maxOutputTokens=320 và tắt Expect100Continue.

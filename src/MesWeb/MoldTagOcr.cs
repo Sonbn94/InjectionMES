@@ -240,7 +240,8 @@ namespace MesWeb
             if (!Providers.TryGetValue(opt.Engine, out provider))
                 throw new ApiException(400, "Bộ OCR không được hỗ trợ: " + opt.Engine);
 
-            OcrRawResult raw = provider.Recognize(jpeg, opt, SystemPrompt);
+            byte[] apiJpeg = ShrinkJpegForApi(jpeg, 1024, 82);
+            OcrRawResult raw = provider.Recognize(apiJpeg, opt, SystemPrompt);
             var parsed = NormalizeParsed(raw.Fields);
             string matchedBy;
             var matched = FindExistingMold(parsed, out matchedBy);
@@ -596,7 +597,8 @@ namespace MesWeb
             if (!Providers.TryGetValue(opt.Engine, out provider))
                 throw new ApiException(400, "Bộ OCR không được hỗ trợ: " + opt.Engine);
 
-            OcrRawResult res = provider.Recognize(jpeg, opt, CounterPrompt);
+            byte[] apiJpeg = ShrinkJpegForApi(jpeg, 900, 80);
+            OcrRawResult res = provider.Recognize(apiJpeg, opt, CounterPrompt);
             var f = res.Fields ?? new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
 
             string rawDigits = "";
@@ -690,28 +692,60 @@ namespace MesWeb
 
                     using (var dst = new Bitmap(dstW, dstH))
                     using (var g = Graphics.FromImage(dst))
-                    using (var outMs = new MemoryStream())
                     {
                         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                         g.SmoothingMode = SmoothingMode.HighQuality;
                         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                         g.DrawImage(src, new Rectangle(0, 0, dstW, dstH), new Rectangle(x1, y1, cw, ch), GraphicsUnit.Pixel);
-
-                        var enc = ImageCodecInfo.GetImageEncoders().FirstOrDefault(x => x.MimeType == "image/jpeg");
-                        if (enc != null)
-                        {
-                            using (var ep = new EncoderParameters(1))
-                            {
-                                ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 92L);
-                                dst.Save(outMs, enc, ep);
-                            }
-                        }
-                        else dst.Save(outMs, ImageFormat.Jpeg);
-                        return "data:image/jpeg;base64," + Convert.ToBase64String(outMs.ToArray());
+                        return "data:image/jpeg;base64," + Convert.ToBase64String(EncodeJpeg(dst, 92L));
                     }
                 }
             }
             catch { return null; }
+        }
+
+        static byte[] EncodeJpeg(Bitmap bmp, long quality)
+        {
+            using (var outMs = new MemoryStream())
+            {
+                var enc = ImageCodecInfo.GetImageEncoders().FirstOrDefault(x => x.MimeType == "image/jpeg");
+                if (enc != null)
+                {
+                    using (var ep = new EncoderParameters(1))
+                    {
+                        ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
+                        bmp.Save(outMs, enc, ep);
+                    }
+                }
+                else bmp.Save(outMs, ImageFormat.Jpeg);
+                return outMs.ToArray();
+            }
+        }
+
+        /// <summary>Thu gọn bản sao JPEG cạnh dài tối đa maxSide trước khi gửi API OCR để giảm băng thông và thời gian xử lý (giữ nguyên ảnh gốc để cắt).</summary>
+        static byte[] ShrinkJpegForApi(byte[] jpeg, int maxSide, long quality)
+        {
+            try
+            {
+                using (var ms = new MemoryStream(jpeg))
+                using (var src = new Bitmap(ms))
+                {
+                    int w = src.Width, h = src.Height;
+                    if (w <= maxSide && h <= maxSide) return jpeg;
+                    double sc = (double)maxSide / Math.Max(w, h);
+                    int nw = Math.Max(1, (int)Math.Round(w * sc));
+                    int nh = Math.Max(1, (int)Math.Round(h * sc));
+                    using (var dst = new Bitmap(nw, nh))
+                    using (var g = Graphics.FromImage(dst))
+                    {
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.SmoothingMode = SmoothingMode.HighQuality;
+                        g.DrawImage(src, 0, 0, nw, nh);
+                        return EncodeJpeg(dst, quality);
+                    }
+                }
+            }
+            catch { return jpeg; }
         }
 
         /// <summary>GET /api/moldcounter/dataset – Xuất CSV (UTF-8 BOM) danh sách ảnh cắt + ảnh gốc + nhãn CounterValue để train model OCR offline.</summary>
@@ -772,6 +806,7 @@ namespace MesWeb
             req.ContentType = "application/json; charset=utf-8";
             req.Timeout = timeoutMs;
             req.ReadWriteTimeout = timeoutMs;
+            req.ServicePoint.Expect100Continue = false;
             if (headers != null)
                 foreach (var kv in headers) req.Headers[kv.Key] = kv.Value;
 
@@ -833,6 +868,10 @@ namespace MesWeb
                     ? "https://generativelanguage.googleapis.com/v1beta/models/" + Uri.EscapeDataString(opt.Model) + ":generateContent"
                     : opt.Endpoint;
 
+                var genCfg = Json.Obj("temperature", 0.0, "responseMimeType", "application/json", "maxOutputTokens", 320);
+                if (opt.Model.IndexOf("gemini-3", StringComparison.OrdinalIgnoreCase) >= 0)
+                    genCfg["thinkingConfig"] = Json.Obj("thinkingLevel", "minimal");
+
                 var payload = Json.Obj(
                     "contents", new object[] {
                         Json.Obj("parts", new object[] {
@@ -840,7 +879,7 @@ namespace MesWeb
                             Json.Obj("inline_data", Json.Obj("mime_type", "image/jpeg", "data", Convert.ToBase64String(jpegBytes)))
                         })
                     },
-                    "generationConfig", Json.Obj("temperature", 0.0, "responseMimeType", "application/json"));
+                    "generationConfig", genCfg);
 
                 var headers = new Dictionary<string, string> { { "x-goog-api-key", opt.ApiKey } };
                 string resp = HttpPostJson(url, Json.Write(payload), opt.TimeoutMs, headers);
