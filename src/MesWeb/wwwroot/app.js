@@ -2251,7 +2251,7 @@ function pageOee(page) {
       function back() { clear(out); out.appendChild(sumGrid()); }
       function showDetail(g) {
         clear(out);
-        out.appendChild(h('div', { class: 'bar' }, [btn('← Tất cả ca', back, '', 'arrow-left'), h('b', { text: fmtD(g.ShiftDate) + ' · ' + g.ShiftName + ' · OEE ' + (pct(g.OEE) || '–') })]));
+        out.appendChild(h('div', { class: 'bar' }, [btn('Tất cả ca', back, '', 'arrow-left'), h('b', { text: fmtD(g.ShiftDate) + ' · ' + g.ShiftName + ' · OEE ' + (pct(g.OEE) || '–') })]));
         out.appendChild(h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }, grid(g._rows, cols, detailOpts)));
       }
       return sumGrid();

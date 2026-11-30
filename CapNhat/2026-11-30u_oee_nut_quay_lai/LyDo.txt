@@ -1,0 +1,5 @@
+Ngày: 30/11/2026
+Lý do: Nút quay lại ở chi tiết OEE theo ca hiện 2 mũi tên (chữ ← cộng icon).
+Thay đổi:
+- Web\wwwroot\app.js: pageOee – nhãn '← Tất cả ca' → 'Tất cả ca' (do Hydrogen sửa qua CongCu\Hydrogen\GiaoViec.bat chạy nền – lượt thử công cụ tăng tốc).
+Không sửa database, không dừng dịch vụ.

@@ -8,6 +8,10 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (u) – OEE theo ca: nút quay lại hết 2 mũi tên (gói `2026-11-30u_oee_nut_quay_lai`)
+**Nội dung**: `app.js` `pageOee` – nhãn '← Tất cả ca' → 'Tất cả ca'. Hydrogen sửa ở chế độ chạy nền (`CongCu\Hydrogen\GiaoViec.bat`, model medium, 27 giây – lượt thử công cụ tăng tốc giao việc).
+**Đã kiểm tra**: `node --check` đạt; `KiemTra.mjs --trang=oee` 3 cỡ 0 lỗi (chạy **sau** khi cài do lệnh kiểm tra trước khi cài gọi sai đường dẫn – đã ghi bài học vào skill). **ĐÃ CÀI 30/11 21:31, THÀNH CÔNG** (sao lưu `Backup\2026-11-30u_oee_nut_quay_lai_20261130_213119`).
+
 ## 2026-11-30 (t) – Trang Phân quyền & tính năng xem được trên điện thoại (gói `2026-11-30t_phan_quyen_dien_thoai`)
 **Lý do**: Trên điện thoại bảng phân quyền thành một cột ô tích không có tên vai trò – không đọc được.
 **Nội dung**: `app.js` – `pageAccess` thêm `drawCards` (≤ 760px: mỗi chức năng 1 thẻ, công tắc Bật/Tắt, ô tích Xem / Nhập-sửa ghi tên vai trò, Cấp riêng); `app.css` – `.acc-m`, `.acc-t`, `.acc-card`… Máy tính / máy tính bảng giữ bảng cũ.
@@ -1664,3 +1668,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30s_huong_dan_ly_do_dung_tien_do** lúc 2026-11-30 21:02:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30s_huong_dan_ly_do_dung_tien_do_20261130_210245`
 
 > **Đã cài gói 2026-11-30t_phan_quyen_dien_thoai** lúc 2026-11-30 21:18:10 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30t_phan_quyen_dien_thoai_20261130_211802`
+
+> **Đã cài gói 2026-11-30u_oee_nut_quay_lai** lúc 2026-11-30 21:31:27 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30u_oee_nut_quay_lai_20261130_213119`

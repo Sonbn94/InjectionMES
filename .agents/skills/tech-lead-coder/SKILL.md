@@ -78,8 +78,37 @@ Khi nhận yêu cầu phát triển tính năng hoặc sửa lỗi quan trọng 
 **Đọc kết quả:**
 - Báo cáo `exit=0` + `File da thay doi (0)` + câu "a tool required the command permission" nghĩa là bị chặn quyền shell, không phải đã xong. Phải sửa prompt hoặc danh sách cho phép rồi giao lại.
 - Nếu MCP báo `timed out after Ns`: tiến trình `agy` **vẫn chạy nền** và có thể vẫn sửa file. Chờ nó thoát (`tasklist | grep agy`) rồi tự xem `git diff`. Không giao việc mới khi agy cũ còn chạy, vì hai lượt sẽ ghi đè lên nhau.
-- Đường dự phòng khi MCP bị cắt giờ: gọi thẳng hàm Python ở chế độ nền:
-  `PYTHONUTF8=1 C:\Tools\mcp-servers\.venv\Scripts\python.exe <script>` (KHÔNG thêm `-I` vì cờ này bỏ qua `PYTHONUTF8` làm lỗi in tiếng Việt). Script import `hydrogen_coder_mcp` rồi gọi `delegate_to_hydrogen(...)`, đọc spec từ file UTF-8.
+- Đường dự phòng khi MCP bị cắt giờ: dùng `CongCu\Hydrogen\GiaoViec.bat` (xem mục tăng tốc bên dưới).
+
+#### Tăng tốc giao việc (anh Sơn yêu cầu 30/11/2026)
+Số đo ngày 30/11: mỗi lượt 46 giây – 2 phút 51 giây. Khởi động `agy` khoảng 13 giây. MSBuild chỉ khoảng 1 giây vì build tăng dần. Phần lớn thời gian là mô hình tìm và sửa trong file lớn. Chậm nhất là Claude **đứng chờ** từng lượt nối tiếp nhau.
+1. **Chạy nền + làm song song (mặc định từ nay):**
+   - Ghi đặc tả vào scratchpad dạng `dac_ta.json` + `dac_ta.md`.
+   - Gọi Bash `run_in_background`: `CongCu\Hydrogen\GiaoViec.bat giao <dac_ta.json>`.
+   - Trong lúc chờ, làm phần không đụng `target_files`: SQL, spec lượt sau, `MayChuThu.ps1 DongBo/Bat`, kịch bản thử tay CDP, `LyDo.txt`.
+   - Khi có thông báo xong: đọc `dac_ta.ketqua.txt` (diff + build), review như cũ. Hoàn tác: `GiaoViec.bat hoantac`.
+   - MCP và script dùng chung khóa `running.lock`, nên chỉ chạy 1 lượt/repo. Muốn 2 phần song song thì Claude làm 1 phần nhỏ (≤ 20 dòng), Hydrogen làm phần còn lại.
+2. **Đặc tả "định vị sẵn":**
+   - Dán số dòng hiện tại kèm 2–3 dòng code neo (old_string) cho từng chỗ sửa, lấy từ `grep -n`. Hydrogen không phải tự tìm trong `app.js` 644 KB.
+   - Gộp các sửa nhỏ **cùng file** vào 1 lượt, nhưng vẫn ≤ ~80 dòng thay đổi (bài học số 5).
+3. **Chọn model:**
+   - `gemini-4-hydrogen-medium` cho sửa ≤ 40 dòng hoặc làm theo mẫu có sẵn. Trang `dtshift` ~95 dòng làm theo mẫu `pageOee` xong đúng trong 1 lượt.
+   - `high` cho logic mới, nhiều nhánh.
+4. **Không làm lại việc công cụ đã làm:**
+   - Báo cáo đã có `[OK] MSBUILD … -> MesWeb` hoặc `[OK] JAVASCRIPT` thì không build/check lại trước khi review.
+   - Chỉ build lại cả solution một lần trước khi đóng gói.
+5. Dòng `Thoi gian: agy …s, kiem tra …s, tong …s` trong báo cáo: lượt nào > 3 phút thì xem lại đặc tả (thiếu số dòng? phạm vi quá rộng?).
+6. **Công cụ (đã sửa 30/11, bản cũ `hydrogen_coder_mcp.py.bak_20261130`):**
+   - Mỗi lượt có thư mục snapshot riêng `run_*`, giữ 5 lượt.
+   - `last_run.json` giúp hoàn tác được cả lượt chạy nền.
+   - MSBuild chỉ build đúng project chứa file sửa (`/t:MesWeb`; file dùng chung như `SysSettings.cs` thì build cả 2).
+   - MCP chỉ nạp code mới sau khi **khởi động lại app Claude**. Script nền nạp code mới ngay.
+7. Gọi kiểm tra giao diện từ Bash phải dùng đường dẫn đầy đủ: `cmd //c "C:\InjectionMES\CongCu\MayChuThu\ChayKiemTra.bat --trang=..."`, hoặc `cd CongCu/MayChuThu && node KiemTra.mjs ...` sau khi `MayChuThu.ps1 DongBo` + `Bat`. Ngày 30/11, gói 30u gọi `cmd //c "ChayKiemTra.bat"` bằng tên tương đối, lệnh báo "not recognized" mà vẫn cài. Bắt buộc đọc dòng `TỔNG: … 0 lỗi` trước khi cài; không có dòng này thì DỪNG.
+8. **Claude được tự sửa (anh Sơn chốt 30/11/2026)** trong 2 trường hợp:
+   - thay đổi **dưới 20 dòng**;
+   - Hydrogen **hết hạn mức** (agy báo quota / rate limit / hết lượt).
+
+   Mọi bước kiểm tra vẫn giữ nguyên (build, `node --check`, kiểm tra giao diện trên máy chủ thử). Trong báo cáo ghi rõ phần nào Claude tự sửa và vì sao.
 - Review bắt buộc: `git diff` (chỉ đụng phạm vi cho phép) → `node --check` / MSBuild → so công thức với đặc tả → kiểu xuống dòng (`app.js` trong working copy là CRLF toàn bộ, repo dùng `text=auto`) → đóng gói `CapNhat\<ngày><chữ>_<tên>\` (`LyDo.txt` + file thay đổi) → cập nhật `TaiLieu\LICH_SU_CAP_NHAT.md` và `README.md`.
 
 #### Kiểm tra giao diện trên máy chủ thử (anh Sơn đã cho phép 30/11/2026)
