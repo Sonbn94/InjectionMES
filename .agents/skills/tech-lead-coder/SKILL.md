@@ -71,6 +71,9 @@ Khi nhận yêu cầu phát triển tính năng hoặc sửa lỗi quan trọng 
 2. Nêu tên hàm/helper có sẵn phải tái dùng (`listPage` với hook `render(rows,out)`, `grid` với `onRow`/`mobile`/`sortId`, `btn(text,fn,cls,icon)`, `mline`, `oeeBadge`, `pct`, `num`, `fmtD`). Ghi rõ công thức nghiệp vụ, ví dụ OEE gộp: A = ΣRun/ΣPlanned, P trung bình có trọng số theo RunSec, Q = (ΣSP−Σlỗi)/ΣSP, giống ô OEE ở Tổng quan.
 3. Ghi phạm vi cấm: "CHỈ sửa trong hàm X, không sửa backend/CSS/listPage", "ES5", "không định dạng lại phần khác".
 4. Liệt kê edge-case cần xử lý: rows rỗng, lọc 1 máy, bấm Tải lại, null/undefined.
+5. **Mỗi lần giao việc chỉ ≤ ~60–80 dòng thay đổi, mỗi lần chỉ 1–2 hàm.** Ngày 30/11, giao helper + 3 trang trong một lần (~250 dòng) thì agy báo "sắp sửa file" rồi thoát sau 75s với 0 thay đổi. Chia thành 3 lần (helper + Users, Audit, Access) thì cả 3 lần đều đạt, mỗi lần 1–2 phút. Ghi rõ trong spec: "dùng NHIỀU LỆNH EDIT NHỎ (mỗi lệnh ≤ 60 dòng)" và cập nhật số dòng mới sau mỗi bước (file bị dịch dòng).
+6. Khi giao bước sau, nhắc API của helper đã tạo ở bước trước (tham số, giá trị trả về) để Hydrogen không phải đọc lại.
+7. Logic UI thuần (lọc, đếm, gộp) nên được Claude kiểm thử bằng Node với DOM giả lập: trích hàm từ `app.js` theo tên, giả lập `h`/`clear`/`btn`/`tiIcon` (mẫu nằm trong scratchpad của phiên 30/11). Khi test FAIL, kiểm tra dữ liệu test trước, vì `hasWords` khớp theo chuỗi con không dấu ("a" khớp cả "đã khóa").
 
 **Đọc kết quả:**
 - Báo cáo `exit=0` + `File da thay doi (0)` + câu "a tool required the command permission" nghĩa là bị chặn quyền shell, không phải đã xong. Phải sửa prompt hoặc danh sách cho phép rồi giao lại.

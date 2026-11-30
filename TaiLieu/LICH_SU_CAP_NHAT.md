@@ -8,6 +8,41 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (n) – Nhóm Hệ thống theo mẫu Cài đặt hệ thống, đợt 3: Sao lưu, VPN, Menu & tiêu đề, Mẫu check sheet (gói `2026-11-30n_he_thong_khung_tim_kiem_dot3`)
+**Lý do**: Hoàn tất chuẩn hoá nhóm Hệ thống (sau gói l, m). Các trang đợt này chủ yếu là biểu mẫu chia phần nên cột trái là **các phần của biểu mẫu**, tìm kiếm lọc **từng dòng cài đặt** – đúng kiểu trang *Cài đặt hệ thống*.
+**Nội dung** (`src\MesWeb\wwwroot\app.js`, chỉ `Web\wwwroot\app.js`, không đổi C# / SQL / API / CSS):
+- Thêm `sectionNav(page, o)` (sec = `{id, label, icon, el, items:[{els, text()}]}`; `o.st` giữ ô tìm + phần đang chọn qua các lần vẽ lại) và `bkFormSections(form, icons)` (tách `.bkform` theo `h3.bksec`, mỗi cặp label/`.bkrow` là 1 dòng; chuỗi tìm gồm chữ + placeholder + giá trị ô nhập, **không lấy ô mật khẩu**).
+- `pageBackup`: tab *Cài đặt* = 4 phần (Lịch / Bản trên server / Mã hóa / Nơi lưu ngoài), 3 nút lên thanh trên, đổi loại nơi lưu thì lọc lại; tab *Lịch sử* = `navSearchPage` nhóm theo loại chạy; tab *Khôi phục* = 2 phần.
+- `pageVpn`: phần Loại VPN và tài khoản / Kết quả kiểm tra (khi có) / Thiết bị trong mạng; 5 nút lên thanh trên.
+- `pageMenuCfg`: mỗi nhóm menu là 1 phần, tìm lọc theo tên trang / tên ngắn; giữ vị trí cuộn + con trỏ khi bấm ▲▼ (scroller bắt đầu từ khung phải).
+- `pageCheckSheetCfg`: danh sách mẫu nhóm theo đối tượng; chip Đang bật / Đang tắt / Có phiếu; trình soạn mẫu giữ nguyên.
+- Code do Gemini 4 Hydrogen viết qua 6 đặc tả nhỏ; Claude review, thêm lại class `mcfg` cho khung Menu (giữ khoảng cách các nhóm).
+**Đã kiểm tra**: `node --check` OK; Node + DOM giả lập: `sectionNav`/`bkFormSections` 8/8 (tách phần, lọc dòng theo chữ và giá trị ô nhập, không lộ mật khẩu, chọn phần, vẽ lại giữ trạng thái, ô trống), `navSearchPage` 9/9. Chưa xem trên trình duyệt. **ĐÃ CÀI 30/11 17:22, THÀNH CÔNG** (tự cài theo chỉ thị: gói chỉ Web, không SQL / Collector; sao lưu `Backup\2026-11-30n_he_thong_khung_tim_kiem_dot3_20261130_172247`).
+**Quay lại**: khôi phục `Web\wwwroot\app.js` từ `Backup\`.
+
+## 2026-11-30 (m) – Nhóm Hệ thống theo mẫu Cài đặt hệ thống, đợt 2: Thông báo, Giám sát truyền thông, Tải file (gói `2026-11-30m_he_thong_khung_tim_kiem_dot2`)
+**Lý do**: Tiếp đợt 1 (gói l): áp dụng khung `navSearchPage` (tìm kiếm + chip nhanh + cột mục trái có số đếm) cho 3 trang tiếp theo của nhóm Hệ thống.
+**Nội dung** (`src\MesWeb\wwwroot\app.js`, chỉ `Web\wwwroot\app.js`, không đổi C# / SQL / API / CSS):
+- `navSearchPage`: thêm `o.before` (phần tử chèn giữa hàng chip và khung chính).
+- `pageUpload`: nhóm Ảnh / File nén / Tài liệu / Khác (`upKind`); chip jpg / zip / pdf / xlsx; vùng kéo thả + hàng đợi tải lên đặt qua `before`; giữ nguyên tải lên, Xem / Tải về / Xóa.
+- `pageNotify`: tab *Cài đặt* nhóm theo `d.group` (chip Đang bật / Đang tắt / Khẩn / Nhắc lại; giữ ô tìm khi lưu xong vẽ lại; bỏ dòng chữ hướng dẫn); tab *Nhật ký gửi* nhóm theo loại (chip Chưa hết / Lỗi gửi / Gửi thử, CSV các dòng đang hiện); tab *Thiết bị đã bật* nhóm theo vai trò (chip Android / iPhone / Windows / Lỗi).
+- `pageComm`: tab *Máy đúc* nhóm theo sức khỏe (Kém / mất kết nối – Chú ý – Tốt); khung dựng 1 lần, tự làm mới 30 giây chỉ gọi `setRows` → giữ ô tìm, nhóm đang chọn, vị trí cuộn; phản hồi cũ về muộn sau khi đổi tab bị bỏ qua. Tab *Mất kết nối* nhóm theo máy (chip Đang mất / Từ 30 phút; Excel xuất các dòng đang hiện). Tab *Máy chủ* giữ nguyên.
+- Code do Gemini 4 Hydrogen viết qua 5 đặc tả nhỏ; Claude review, đổi chip "Đang" → "Chưa hết" ở Nhật ký gửi (tránh khớp tiêu đề có chữ "đang").
+**Đã kiểm tra**: `node --check` OK; kiểm thử logic `navSearchPage` Node + DOM giả lập 9/9 đạt (thêm 2 ca: `setRows` khi tự làm mới giữ nhóm đang chọn và ô tìm). Chưa xem trên trình duyệt. **ĐÃ CÀI 30/11 17:11, THÀNH CÔNG** (`CAP_NHAT.bat nogit`, sao lưu `Backup\2026-11-30m_he_thong_khung_tim_kiem_dot2_20261130_171139`, Web 200, `/app.js` phục vụ bản mới, MesWeb + InjectionCollector Running).
+**Quay lại**: khôi phục `Web\wwwroot\app.js` từ `Backup\`.
+
+## 2026-11-30 (l) – Nhóm Hệ thống theo mẫu Cài đặt hệ thống, đợt 1: Người dùng, Phân quyền, Nhật ký (gói `2026-11-30l_he_thong_khung_tim_kiem_dot1`)
+**Lý do**: Anh Sơn yêu cầu các trang còn lại lấy giao diện trang *Cài đặt hệ thống* làm mẫu; ưu tiên nhóm Hệ thống, giữ **cột mục bên trái** và **tìm kiếm + chip nhanh**. Làm theo đợt, 2–3 trang / gói.
+**Nội dung**:
+- Frontend (`src\MesWeb\wwwroot\app.js`, chỉ `Web\wwwroot\app.js`, không đổi C# / SQL / API / CSS – dùng lại class `sysbar`, `sysqchips`, `syshchip`, `syslayout`, `sysnav`, `syscfg`):
+  - Thêm `navSearchPage(page, o)`: khung dùng chung (`tools`, `chips`, `groups`, `groupOf`, `text`, `draw`) → trả `{ q, box, setRows, redraw }`. Tìm không dấu (`words`/`hasWords`), số đếm nhóm `khớp/tổng`, nhóm 0 kết quả mờ đi, gõ tìm khi nhóm đang chọn không còn kết quả thì về *Tất cả mục*, không khớp gì → nút *Hiện tất cả*.
+  - `pageUsers`: nhóm theo vai trò; chip Đã khóa / Chờ đổi mật khẩu / VPN / Chưa đăng nhập (sửa: tài khoản không VPN không còn chữ "vpn" trong chuỗi tìm).
+  - `pageAccess`: nhóm theo `HUBS` (mục menu); chip Đang tắt / Cấp riêng; lọc chỉ ẩn dòng, nút Lưu vẫn gửi toàn bộ chức năng.
+  - `pageAudit`: bỏ `listPage`, nhóm theo `Action`; tìm kiếm phía trình duyệt trên tối đa 5000 dòng từ ngày đã chọn; CSV xuất các dòng đang hiện.
+  - Code do Gemini 4 Hydrogen viết theo 3 đặc tả nhỏ; Claude review, bỏ 3 chip vô nghĩa ở Phân quyền (Chỉ xem / Kỹ thuật / Tổ trưởng khớp gần mọi dòng).
+**Đã kiểm tra**: `node --check` OK; kiểm thử logic `navSearchPage` bằng Node + DOM giả lập 7/7 đạt (lọc chip, đếm nhóm, chọn nhóm, tự về Tất cả, ô trống). Chưa xem trên trình duyệt. **ĐÃ CÀI 30/11 16:47, THÀNH CÔNG** (`CAP_NHAT.bat nogit`, sao lưu `Backup\2026-11-30l_he_thong_khung_tim_kiem_dot1_20261130_164721`, Web 200, `/app.js` phục vụ bản mới, MesWeb Running).
+**Quay lại**: khôi phục `Web\wwwroot\app.js` từ `Backup\`.
+
 ## 2026-11-30 (k) – Trang OEE theo ca: tổng hợp cả ca, bấm vào mới hiện từng máy (gói `2026-11-30k_oee_tong_hop_theo_ca`)
 **Lý do**: Trang OEE theo ca liệt kê từng máy × ca nên khó nhìn tổng thể; cần xem OEE cả xưởng theo ca trước, khi cần mới đi vào chi tiết từng máy.
 **Nội dung**:
@@ -1578,3 +1613,9 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30j_toi_uu_toc_do_ocr** lúc 2026-11-30 15:41:06 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30j_toi_uu_toc_do_ocr_20261130_154054`
 
 > **Đã cài gói 2026-11-30k_oee_tong_hop_theo_ca** lúc 2026-11-30 16:35:13 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30k_oee_tong_hop_theo_ca_20261130_163501`
+
+> **Đã cài gói 2026-11-30l_he_thong_khung_tim_kiem_dot1** lúc 2026-11-30 16:47:33 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30l_he_thong_khung_tim_kiem_dot1_20261130_164721`
+
+> **Đã cài gói 2026-11-30m_he_thong_khung_tim_kiem_dot2** lúc 2026-11-30 17:11:50 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30m_he_thong_khung_tim_kiem_dot2_20261130_171139`
+
+> **Đã cài gói 2026-11-30n_he_thong_khung_tim_kiem_dot3** lúc 2026-11-30 17:22:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30n_he_thong_khung_tim_kiem_dot3_20261130_172247`

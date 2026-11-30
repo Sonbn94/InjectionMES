@@ -1,0 +1,7 @@
+Ngày: 30/11/2026
+Lý do: Chuẩn hoá giao diện nhóm Hệ thống theo mẫu trang Cài đặt hệ thống (đợt 2/3): Thông báo, Giám sát truyền thông, Tải file lên server.
+Thay đổi (chỉ Web\wwwroot\app.js – không đổi C# / SQL / API / CSS):
+- navSearchPage: thêm tuỳ chọn before (chèn vùng kéo thả / thẻ số liệu giữa hàng chip và khung chính).
+- Tải file lên server: nhóm Ảnh / File nén / Tài liệu / Khác; chip jpg, zip, pdf, xlsx; giữ kéo thả, hàng đợi, Xem / Tải về / Xóa.
+- Thông báo: tab Cài đặt nhóm theo nhóm thông báo (chip Đang bật, Đang tắt, Khẩn, Nhắc lại); tab Nhật ký gửi nhóm theo loại (chip Chưa hết, Lỗi gửi, Gửi thử; CSV các dòng đang hiện); tab Thiết bị đã bật nhóm theo vai trò (chip Android, iPhone, Windows, Lỗi).
+- Giám sát truyền thông: tab Máy đúc nhóm Kém/mất kết nối – Chú ý – Tốt (chip Mất kết nối, Dữ liệu cũ, Kém, Chú ý), tự làm mới 30 giây vẫn giữ ô tìm, nhóm đang chọn và vị trí cuộn; tab Mất kết nối nhóm theo máy (chip Đang mất, Từ 30 phút; Excel xuất các dòng đang hiện). Tab Máy chủ giữ nguyên.

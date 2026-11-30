@@ -1,0 +1,8 @@
+Ngày: 30/11/2026
+Lý do: Chuẩn hoá giao diện nhóm Hệ thống theo mẫu trang Cài đặt hệ thống (đợt 3/3): Sao lưu dữ liệu, VPN, Menu & tiêu đề, Mẫu check sheet.
+Thay đổi (chỉ Web\wwwroot\app.js – không đổi C# / SQL / API / CSS):
+- Thêm sectionNav (cột trái = các phần của biểu mẫu, tìm kiếm lọc từng dòng, giữ ô tìm / phần đang chọn khi vẽ lại) và bkFormSections (tách biểu mẫu theo tiêu đề phần; không đưa mật khẩu vào chuỗi tìm).
+- Sao lưu: tab Cài đặt chia phần Lịch / Bản trên server / Mã hóa / Nơi lưu ngoài, nút Lưu / Thử kết nối / Sao lưu ngay lên thanh trên; tab Lịch sử nhóm theo loại chạy (chip Lỗi, Thành công, Nơi lưu ngoài); tab Khôi phục chia phần Trên server / Nơi lưu ngoài.
+- VPN: phần Loại VPN và tài khoản / Kết quả kiểm tra / Thiết bị trong mạng; 5 nút thao tác lên thanh trên.
+- Menu & tiêu đề: mỗi nhóm menu là 1 phần, tìm kiếm lọc theo tên trang; giữ ▲▼, đổi nhóm, biểu tượng.
+- Mẫu check sheet: nhóm theo đối tượng Máy / Khuôn / Line / Khác; chip Đang bật, Đang tắt, Có phiếu.

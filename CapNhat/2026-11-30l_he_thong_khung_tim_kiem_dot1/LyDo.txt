@@ -1,0 +1,7 @@
+Ngày: 30/11/2026
+Lý do: Chuẩn hoá giao diện nhóm Hệ thống theo mẫu trang Cài đặt hệ thống (đợt 1/3): ô tìm kiếm + chip lọc nhanh + cột mục bên trái có số đếm + khung nội dung bên phải.
+Thay đổi (chỉ Web\wwwroot\app.js – không đổi C# / SQL / API / CSS):
+- Thêm navSearchPage: khung dùng chung (tìm kiếm không dấu, chip nhanh, cột nhóm trái có số đếm khớp/tổng, nút Hiện tất cả khi không có kết quả).
+- Người dùng: nhóm theo vai trò (Quản trị, Kỹ thuật, Tổ trưởng, Chỉ xem); chip Đã khóa, Chờ đổi mật khẩu, VPN, Chưa đăng nhập.
+- Phân quyền & tính năng: nhóm theo mục menu (Thông số máy, Nhập liệu, Hiệu suất, Hệ thống…); chip Đang tắt, Cấp riêng; giữ nguyên Lưu / Hủy / Trả về mặc định.
+- Nhật ký thao tác: nhóm theo loại thao tác (nhiều nhất lên đầu); chip Đăng nhập, Thất bại, Phân quyền, Cài đặt, Xóa; tìm kiếm ngay trên trình duyệt, nút Tải theo ngày và CSV xuất các dòng đang hiện.
