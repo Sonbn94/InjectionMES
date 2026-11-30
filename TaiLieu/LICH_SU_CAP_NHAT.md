@@ -8,6 +8,18 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (i) – OCR tự đọc số & tự cắt vùng số bộ đếm shot khuôn + xuất Dataset train model offline (gói `2026-11-30i_ocr_shot_counter_dataset`)
+**Lý do**: Khi chụp ảnh bộ đếm shot khuôn (cả bộ đếm cơ PROGRESSIVE/PRACTICABLE lẫn LCD ShotLine/Samsung) ở *Thay khuôn* và *Shot khuôn*, cần tự động đọc số điền vào ô nhập, tự cắt ảnh vùng số bằng API và lưu lại cả ảnh gốc, ảnh cắt `_so.jpg` (giữ vĩnh viễn), tọa độ `box` và nhãn giá trị chuẩn `CounterValue` để sau này xuất dữ liệu train model OCR offline.
+**Nội dung**:
+- C# (`src\MesWeb\MoldTagOcr.cs`, không đổi DB — tái sử dụng các cột `PhotoFile`, `CropFile`, `CounterValue`, `Geo` của `dbo.MoldCounter`):
+  - Thêm `POST /api/moldcounter/ocr` (`Role.Supervisor`): gọi bộ OCR đang cấu hình (`gemini` mặc định `gemini-3-flash-preview`, `openai_compat`, `local_cmd`, `winocr`) đọc số bộ đếm và tọa độ khung số `box [ymin, xmin, ymax, xmax]`, tự cắt ảnh vùng số bằng `System.Drawing` (nới lề nhẹ, rộng chuẩn ≤ 384 px, JPEG 92%) và đóng gói `Geo` JSON (`{"src":"api","engine":...,"box":[...],"ocrValue":...,"ocrRaw":...}`).
+  - Thêm `GET /api/moldcounter/dataset` (`Role.Admin`): xuất file CSV (UTF-8 BOM, chống CSV injection) toàn bộ mẫu đã có nhãn `CounterValue` + `CropFile` (`_so.jpg`) + `PhotoFile` + `PhotoRoot` + `Geo` để train model offline.
+- Frontend (`src\MesWeb\wwwroot\app.js`):
+  - Nâng cấp `photoPicker` dùng chung cho *Thay khuôn* và *Shot khuôn*: tự gọi `/api/moldcounter/ocr` sau khi chụp, hiển thị ngay ảnh vùng số đã cắt, tự điền số vào ô `Số đếm shot` để đối chiếu/xác nhận, thêm nút `↻ Đọc lại OCR` (không cản trở nhập tay khi mất mạng).
+  - Thêm nút **Dataset OCR (CSV)** (chỉ `Admin`) trên thanh lịch sử trang *Shot khuôn*.
+**Đã kiểm tra**: `node --check` `app.js` OK; MSBuild `Release|x86` 0 error; kiểm thử sống trên `MES_THU` cổng `8099`: `Viewer` bị `403`, gọi thật Gemini OCR trên ảnh bộ đếm cơ `IMG_20261127_113647.jpg` đọc chính xác `280423` (`0280423`), tự cắt đúng khung dãy số (đã kiểm tra trực quan ảnh cắt), `GET /api/moldcounter/dataset` trả `200 text/csv` UTF-8 BOM (66 dòng); `99_SelfTest.sql` (tự `ROLLBACK`) đạt `TẤT CẢ ĐỀU ĐÚNG`. **ĐÃ CÀI 30/11 15:29, THÀNH CÔNG** (sao lưu `Backup\2026-11-30i_ocr_shot_counter_dataset_20261130_152935`, Web 200, 4 dịch vụ Running).
+**Quay lại**: khôi phục `MesWeb.exe`, `app.js` từ `Backup\`.
+
 ## 2026-11-30 (h) – Chống trùng khuôn chuẩn hóa, khóa `/api/qr/assign` theo rule Danh mục & phân quyền theo từng tên người dùng (gói `2026-11-30h_chong_trung_khuon_tag`)
 **Lý do**: (1) Phát sinh trùng khuôn `SM-F971U BTM #4` (`#131` vs `#253`) do khác dấu `_`/khoảng trắng và do `POST /api/qr/assign` cho phép `Engineer` ghi đè `AssetCode` khuôn ngoài rule `Danh mục`; (2) Cần bổ sung cấp quyền riêng theo từng tên người dùng bên cạnh vai trò chung.
 **Nội dung**:
@@ -1541,3 +1553,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30g_camera_va_scroll_tag_khuon** lúc 2026-11-30 13:52:43 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30g_camera_va_scroll_tag_khuon_20261130_135231`
 
 > **Đã cài gói 2026-11-30h_chong_trung_khuon_tag** lúc 2026-11-30 14:51:36 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30h_chong_trung_khuon_tag_20261130_145128`
+
+> **Đã cài gói 2026-11-30i_ocr_shot_counter_dataset** lúc 2026-11-30 15:29:47 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30i_ocr_shot_counter_dataset_20261130_152935`

@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -42,10 +45,20 @@ namespace MesWeb
             "sizeMm = Size (mm) (e.g. 400.0 x 550.0 x 575.2); " +
             "partCode = Code No. if present (e.g. GH61-22733A016).";
 
+        const string CounterPrompt =
+            "You read the shot counter value and locate the numeric display window on an injection mold counter photo (mechanical counter like PROGRESSIVE/PRACTICABLE/HASCO or LCD counter like ShotLine/Samsung Digital Shot Counter). " +
+            "Return ONLY a valid JSON object (no markdown fences, no commentary) with these exact keys: " +
+            "{\"value\":null,\"raw\":\"\",\"box\":null,\"serial\":\"\"}. " +
+            "Rules: " +
+            "value = integer shot count read from the counter display (e.g. 280423 for \"0280423\"), or null if unreadable; " +
+            "raw = exact digits string shown on the display keeping leading zeros (e.g. \"0280423\"); " +
+            "box = tight bounding box [ymin, xmin, ymax, xmax] normalized 0..1000 around ONLY the numeric display window showing the digits, or null if not found; " +
+            "serial = counter serial printed next to the LCD if visible (e.g. CSC2539J80252), else \"\".";
+
         interface IMoldTagOcrProvider
         {
             string Name { get; }
-            OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt);
+            OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt, string prompt);
         }
 
         class OcrOptions
@@ -75,6 +88,8 @@ namespace MesWeb
             w.Map("POST", "/api/molds/tag-scan", Role.Engineer, TagScan);
             w.Map("POST", "/api/molds/tag-save", Role.Engineer, TagSave);
             w.Map("GET", "/api/molds/tag-photo/{id}", Role.Viewer, TagPhoto);
+            w.Map("POST", "/api/moldcounter/ocr", Role.Supervisor, CounterOcr);
+            w.Map("GET", "/api/moldcounter/dataset", Role.Admin, ExportCounterDataset);
         }
 
         // ================================================================== DPAPI cho API Key
@@ -225,7 +240,7 @@ namespace MesWeb
             if (!Providers.TryGetValue(opt.Engine, out provider))
                 throw new ApiException(400, "Bộ OCR không được hỗ trợ: " + opt.Engine);
 
-            OcrRawResult raw = provider.Recognize(jpeg, opt);
+            OcrRawResult raw = provider.Recognize(jpeg, opt, SystemPrompt);
             var parsed = NormalizeParsed(raw.Fields);
             string matchedBy;
             var matched = FindExistingMold(parsed, out matchedBy);
@@ -570,6 +585,184 @@ namespace MesWeb
             return PhotoStore.Send(rel, "Ảnh tag khuôn không còn trên ổ đĩa.");
         }
 
+        // ================================================================== OCR + tự cắt vùng số bộ đếm shot khuôn (30/11/2026)
+        static object CounterOcr(Ctx c)
+        {
+            string dataUrl = c.S("photo", "");
+            if (string.IsNullOrWhiteSpace(dataUrl)) throw new ApiException(400, "Chưa có ảnh bộ đếm.");
+            byte[] jpeg = DecodeJpeg(dataUrl);
+            var opt = CurrentOptions(c.S("engine", null));
+            IMoldTagOcrProvider provider;
+            if (!Providers.TryGetValue(opt.Engine, out provider))
+                throw new ApiException(400, "Bộ OCR không được hỗ trợ: " + opt.Engine);
+
+            OcrRawResult res = provider.Recognize(jpeg, opt, CounterPrompt);
+            var f = res.Fields ?? new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+
+            string rawDigits = "";
+            object ro;
+            if (f.TryGetValue("raw", out ro) && ro != null)
+                rawDigits = Regex.Replace(Convert.ToString(ro, CultureInfo.InvariantCulture), @"[^\d]", "");
+
+            long? val = null;
+            object vo;
+            if (f.TryGetValue("value", out vo) && vo != null)
+            {
+                string ds = Regex.Replace(Convert.ToString(vo, CultureInfo.InvariantCulture), @"[^\d]", "");
+                long parsedVal;
+                if (ds != "" && long.TryParse(ds, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsedVal) && parsedVal >= 0 && parsedVal <= 999999999L)
+                    val = parsedVal;
+            }
+            if (!val.HasValue && rawDigits != "")
+            {
+                long parsedVal;
+                if (long.TryParse(rawDigits, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsedVal) && parsedVal >= 0 && parsedVal <= 999999999L)
+                    val = parsedVal;
+            }
+            if (rawDigits == "" && val.HasValue) rawDigits = val.Value.ToString(CultureInfo.InvariantCulture);
+
+            string serial = "";
+            object so;
+            if (f.TryGetValue("serial", out so) && so != null)
+                serial = Cut(Convert.ToString(so, CultureInfo.InvariantCulture).Trim(), 60);
+
+            int[] box = ParseBox(f.ContainsKey("box") ? f["box"] : null);
+            string cropDataUrl = box != null ? CropRegionJpeg(jpeg, box) : null;
+
+            var geoObj = Json.Obj("src", "api", "engine", opt.Engine);
+            if (box != null) geoObj["box"] = box;
+            if (val.HasValue) geoObj["ocrValue"] = val.Value;
+            if (rawDigits != "") geoObj["ocrRaw"] = rawDigits;
+            string geoJson = Json.Write(geoObj);
+            if (geoJson.Length > 590) geoJson = geoJson.Substring(0, 590);
+
+            return Json.Obj(
+                "engine", opt.Engine,
+                "value", val,
+                "raw", rawDigits,
+                "serial", serial,
+                "box", box,
+                "crop", cropDataUrl,
+                "geo", geoJson);
+        }
+
+        static int[] ParseBox(object o)
+        {
+            var arr = o as List<object>;
+            if (arr == null || arr.Count != 4) return null;
+            var b = new int[4];
+            for (int i = 0; i < 4; i++)
+            {
+                double v;
+                if (arr[i] == null || !double.TryParse(Convert.ToString(arr[i], CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out v))
+                    return null;
+                b[i] = Math.Max(0, Math.Min(1000, (int)Math.Round(v)));
+            }
+            if (b[2] <= b[0] + 5 || b[3] <= b[1] + 5) return null;
+            return b;
+        }
+
+        /// <summary>Cắt vùng số từ ảnh JPEG gốc theo box [ymin, xmin, ymax, xmax] (thang 0..1000), nới lề nhẹ và thu về rộng tối đa 384px.</summary>
+        static string CropRegionJpeg(byte[] jpeg, int[] box)
+        {
+            try
+            {
+                using (var ms = new MemoryStream(jpeg))
+                using (var src = new Bitmap(ms))
+                {
+                    int w = src.Width, h = src.Height;
+                    if (w < 20 || h < 20) return null;
+                    int y1 = box[0] * h / 1000, x1 = box[1] * w / 1000;
+                    int y2 = box[2] * h / 1000, x2 = box[3] * w / 1000;
+                    int bw = x2 - x1, bh = y2 - y1;
+                    if (bw < 8 || bh < 8) return null;
+
+                    int padX = Math.Max(6, (int)(bw * 0.08));
+                    int padY = Math.Max(6, (int)(bh * 0.14));
+                    x1 = Math.Max(0, x1 - padX); y1 = Math.Max(0, y1 - padY);
+                    x2 = Math.Min(w, x2 + padX); y2 = Math.Min(h, y2 + padY);
+                    int cw = x2 - x1, ch = y2 - y1;
+                    if (cw < 8 || ch < 8) return null;
+
+                    int dstW = Math.Min(384, Math.Max(cw, 240));
+                    int dstH = Math.Max(24, (int)Math.Round(ch * (double)dstW / cw));
+                    if (dstH > 384) { dstH = 384; dstW = Math.Max(24, (int)Math.Round(cw * (double)dstH / ch)); }
+
+                    using (var dst = new Bitmap(dstW, dstH))
+                    using (var g = Graphics.FromImage(dst))
+                    using (var outMs = new MemoryStream())
+                    {
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.SmoothingMode = SmoothingMode.HighQuality;
+                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                        g.DrawImage(src, new Rectangle(0, 0, dstW, dstH), new Rectangle(x1, y1, cw, ch), GraphicsUnit.Pixel);
+
+                        var enc = ImageCodecInfo.GetImageEncoders().FirstOrDefault(x => x.MimeType == "image/jpeg");
+                        if (enc != null)
+                        {
+                            using (var ep = new EncoderParameters(1))
+                            {
+                                ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 92L);
+                                dst.Save(outMs, enc, ep);
+                            }
+                        }
+                        else dst.Save(outMs, ImageFormat.Jpeg);
+                        return "data:image/jpeg;base64," + Convert.ToBase64String(outMs.ToArray());
+                    }
+                }
+            }
+            catch { return null; }
+        }
+
+        /// <summary>GET /api/moldcounter/dataset – Xuất CSV (UTF-8 BOM) danh sách ảnh cắt + ảnh gốc + nhãn CounterValue để train model OCR offline.</summary>
+        static object ExportCounterDataset(Ctx c)
+        {
+            if (!MoldShotApi.Installed() || !MoldShotApi.HasOcrColumns())
+                throw new ApiException(400, "Chưa có dữ liệu OCR bộ đếm trên DB.");
+            var dt = Sql.Query(
+                "SELECT mc.Id, mc.ReadAt, m.Code AS MoldCode, mc.Kind, mc.CounterValue, mc.CropFile, mc.PhotoFile, mc.CounterSerial, mc.Glare, mc.Sharp, mc.Geo " +
+                "FROM dbo.MoldCounter mc JOIN dbo.Mold m ON m.MoldId = mc.MoldId " +
+                "WHERE mc.CounterValue IS NOT NULL AND (mc.CropFile IS NOT NULL OR mc.PhotoFile IS NOT NULL) " +
+                "ORDER BY mc.Id DESC");
+            var sb = new StringBuilder();
+            sb.AppendLine("Id,ReadAt,MoldCode,Kind,Label_CounterValue,CropFile,PhotoFile,PhotoRoot,CounterSerial,Glare,Sharp,Geo");
+            string root = PhotoStore.Root;
+            foreach (DataRow r in dt.Rows)
+            {
+                sb.Append(CsvCell(r["Id"])).Append(',')
+                  .Append(CsvCell(r["ReadAt"] is DateTime ? ((DateTime)r["ReadAt"]).ToString("yyyy-MM-dd HH:mm:ss") : "")).Append(',')
+                  .Append(CsvCell(r["MoldCode"])).Append(',')
+                  .Append(CsvCell(r["Kind"])).Append(',')
+                  .Append(CsvCell(r["CounterValue"])).Append(',')
+                  .Append(CsvCell(r["CropFile"])).Append(',')
+                  .Append(CsvCell(r["PhotoFile"])).Append(',')
+                  .Append(CsvCell(root)).Append(',')
+                  .Append(CsvCell(r["CounterSerial"])).Append(',')
+                  .Append(CsvCell(r["Glare"])).Append(',')
+                  .Append(CsvCell(r["Sharp"])).Append(',')
+                  .AppendLine(CsvCell(r["Geo"]));
+            }
+            var bom = new byte[] { 0xEF, 0xBB, 0xBF };
+            var body = Encoding.UTF8.GetBytes(sb.ToString());
+            var all = new byte[bom.Length + body.Length];
+            Buffer.BlockCopy(bom, 0, all, 0, bom.Length);
+            Buffer.BlockCopy(body, 0, all, bom.Length, body.Length);
+            c.Audit("Xuất dataset OCR bộ đếm", dt.Rows.Count + " mẫu");
+            return new RawResult
+            {
+                Data = all,
+                ContentType = "text/csv; charset=utf-8",
+                FileName = "Dataset_ShotCounter_" + DateTime.Now.ToString("yyyyMMdd") + ".csv"
+            };
+        }
+
+        static string CsvCell(object v)
+        {
+            string s = v == null || v == DBNull.Value ? "" : Convert.ToString(v, CultureInfo.InvariantCulture);
+            if (s.Length > 0 && (s[0] == '=' || s[0] == '+' || s[0] == '-' || s[0] == '@')) s = "'" + s;
+            return "\"" + s.Replace("\"", "\"\"") + "\"";
+        }
+
         // ================================================================== HTTP helper dùng chung (TLS 1.2)
         static string HttpPostJson(string url, string bodyJson, int timeoutMs, Dictionary<string, string> headers = null)
         {
@@ -632,10 +825,10 @@ namespace MesWeb
         {
             public string Name { get { return "gemini"; } }
 
-            public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt)
+            public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt, string prompt)
             {
                 if (string.IsNullOrEmpty(opt.ApiKey))
-                    throw new ApiException(400, "Chưa cấu hình Gemini API Key. Quản trị bấm nút \"Cài đặt OCR\" ở trang Khuôn để nhập API Key (hoặc chuyển sang bộ OCR offline).");
+                    throw new ApiException(400, "Chưa cấu hình Gemini API Key. Quản trị vào Hệ thống → Cài đặt hệ thống (chip OCR) để nhập API Key (hoặc chuyển sang bộ OCR offline).");
                 string url = string.IsNullOrEmpty(opt.Endpoint)
                     ? "https://generativelanguage.googleapis.com/v1beta/models/" + Uri.EscapeDataString(opt.Model) + ":generateContent"
                     : opt.Endpoint;
@@ -643,7 +836,7 @@ namespace MesWeb
                 var payload = Json.Obj(
                     "contents", new object[] {
                         Json.Obj("parts", new object[] {
-                            Json.Obj("text", SystemPrompt),
+                            Json.Obj("text", prompt),
                             Json.Obj("inline_data", Json.Obj("mime_type", "image/jpeg", "data", Convert.ToBase64String(jpegBytes)))
                         })
                     },
@@ -674,7 +867,7 @@ namespace MesWeb
         {
             public string Name { get { return "openai_compat"; } }
 
-            public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt)
+            public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt, string prompt)
             {
                 if (string.IsNullOrEmpty(opt.Endpoint))
                     throw new ApiException(400, "Chưa nhập địa chỉ API bộ OCR nội bộ (VD: http://127.0.0.1:11434/v1/chat/completions) trong Cài đặt OCR.");
@@ -683,7 +876,7 @@ namespace MesWeb
                     "temperature", 0.0,
                     "messages", new object[] {
                         Json.Obj("role", "user", "content", new object[] {
-                            Json.Obj("type", "text", "text", SystemPrompt),
+                            Json.Obj("type", "text", "text", prompt),
                             Json.Obj("type", "image_url", "image_url", Json.Obj("url", "data:image/jpeg;base64," + Convert.ToBase64String(jpegBytes)))
                         })
                     });
@@ -708,7 +901,7 @@ namespace MesWeb
         {
             public string Name { get { return "local_cmd"; } }
 
-            public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt)
+            public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt, string prompt)
             {
                 if (string.IsNullOrEmpty(opt.Endpoint))
                     throw new ApiException(400, "Chưa cấu hình lệnh chạy script OCR nội bộ (moldOcrEndpoint).");
@@ -735,7 +928,7 @@ namespace MesWeb
         {
             public string Name { get { return "winocr"; } }
 
-            public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt)
+            public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt, string prompt)
             {
                 string tmp = Path.Combine(Path.GetTempPath(), "mes_wocr_" + Guid.NewGuid().ToString("N") + ".jpg");
                 string psFile = Path.Combine(Path.GetTempPath(), "mes_wocr_" + Guid.NewGuid().ToString("N") + ".ps1");
@@ -774,7 +967,7 @@ namespace MesWeb
                     int code = RunProcess("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + psFile + "\" -Img \"" + tmp + "\"", opt.TimeoutMs, out stdout, out stderr);
                     if (code != 0)
                         throw new ApiException(502, "Windows OCR lỗi: " + (stderr.Length > 200 ? stderr.Substring(0, 200) : stderr));
-                    return new OcrRawResult { Fields = ParseSamsungTagLines(stdout), RawText = stdout };
+                    return new OcrRawResult { Fields = prompt == CounterPrompt ? ParseCounterLines(stdout) : ParseSamsungTagLines(stdout), RawText = stdout };
                 }
                 finally
                 {
@@ -782,6 +975,17 @@ namespace MesWeb
                     try { if (File.Exists(psFile)) File.Delete(psFile); } catch { }
                 }
             }
+        }
+
+        static Dictionary<string, object> ParseCounterLines(string raw)
+        {
+            var d = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(raw)) return d;
+            var m = Regex.Match(raw, @"\b(\d{4,8})\b");
+            if (m.Success) { d["raw"] = m.Groups[1].Value; d["value"] = long.Parse(m.Groups[1].Value); }
+            var ms = Regex.Match(raw, @"\b(CSC[A-Z0-9]{6,20})\b", RegexOptions.IgnoreCase);
+            if (ms.Success) d["serial"] = ms.Groups[1].Value.ToUpperInvariant();
+            return d;
         }
 
         static Dictionary<string, object> ParseSamsungTagLines(string raw)

@@ -3082,7 +3082,7 @@ function ocrBody(o, r, pre) {
  * Chụp ảnh bộ đếm (camera sau, khung chữ nhật) → JPEG cạnh dài 1600 px, 0.85. Sau khi chụp: tự tìm tem QR bộ đếm, cắt vùng màn số (phóng to cho dễ đọc),
  * nhắc chụp lại nếu lóa / không thấy tem. assetFn() = mã tài sản khuôn đang chọn. ocr() = kết quả phân tích (gửi kèm, xem ocrBody).
  */
-function photoPicker(onChange, assetFn) {
+function photoPicker(onChange, assetFn, onValue) {
   var data = null, ana = null, seq = 0, img = h('img', { class: 'cphoto', alt: '', style: 'display:none' });
   var crop = h('img', { class: 'ccrop', alt: 'Vùng số', style: 'display:none' }), note = h('div', { class: 'cnote' });
   var mbtn = btn('✎ Khoanh vùng số', function () {
@@ -3090,23 +3090,62 @@ function photoPicker(onChange, assetFn) {
     var my = seq;
     manualCrop(data, ana).then(function (r) { if (!r || my !== seq) return; ana = r; show(r); });
   });
-  mbtn.title = 'Chạm 2 góc dãy số trên ảnh – dùng cho bộ đếm cơ (không có tem QR) hoặc khi vùng tự cắt bị lệch';
-  var box = h('div', { class: 'cana', style: 'display:none' }, [crop, h('div', { class: 'cnote-wrap' }, [note, mbtn])]);
+  mbtn.title = 'Chạm 2 góc dãy số trên ảnh – dùng khi vùng tự cắt bị lệch';
+  var rbtn = btn('↻ Đọc lại OCR', function () { if (data) runApiOcr(data, seq); });
+  var box = h('div', { class: 'cana', style: 'display:none' }, [crop, h('div', { class: 'cnote-wrap' }, [note, h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-top:4px' }, [mbtn, rbtn])])]);
   function show(r) {
-    if (r.crop) { crop.src = r.crop; crop.style.display = ''; } else crop.style.display = 'none';
-    note.className = 'cnote ' + (r.level === 'warn' ? 'warn' : 'ok'); note.textContent = r.msg;
+    if (r && r.crop) { crop.src = r.crop; crop.style.display = ''; } else crop.style.display = 'none';
+    note.className = 'cnote ' + (r && r.level === 'warn' ? 'warn' : 'ok');
+    note.textContent = (r && r.msg) || '';
+  }
+  function runApiOcr(d, my) {
+    rbtn.disabled = true;
+    note.className = 'cnote';
+    note.textContent = 'Đang đọc số & cắt vùng số bằng OCR…';
+    api('POST', '/api/moldcounter/ocr', { photo: d }).then(function (res) {
+      rbtn.disabled = false;
+      if (my !== seq) return;
+      var prev = ana || { serial: null, crop: null, glare: null, sharp: null, geo: null, level: 'ok', msg: '' };
+      if (res.crop) prev.crop = res.crop;
+      if (res.geo) prev.geo = res.geo;
+      if (res.serial && !prev.serial) prev.serial = res.serial;
+      if (res.value !== null && res.value !== undefined) {
+        prev.level = 'ok';
+        prev.msg = 'OCR (' + res.engine + ') đọc: ' + num(res.value) + (res.crop ? ' · đã tự cắt vùng số' : '') + ' (hãy đối chiếu lại)';
+        if (onValue) onValue(res.value);
+      } else {
+        prev.level = 'warn';
+        prev.msg = (res.crop ? 'Đã cắt vùng số nhưng chưa đọc rõ số' : 'Chưa đọc được số bộ đếm') + ' – hãy nhập tay hoặc bấm "Khoanh vùng số".';
+      }
+      ana = prev;
+      show(ana);
+    }, function (e) {
+      rbtn.disabled = false;
+      if (my !== seq) return;
+      if (!ana) ana = { serial: null, crop: null, glare: null, sharp: null, geo: null, level: 'warn', msg: '' };
+      ana.level = 'warn';
+      ana.msg = 'OCR chưa chạy được (' + (e && e.message || e) + ') – hãy nhập tay số bộ đếm.';
+      show(ana);
+    });
   }
   var b = btn('📷 Chụp bộ đếm', function () {
     camera({ mode: 'photo' }).then(function (d) {
       data = d; ana = null; img.src = d; img.style.display = ''; setBtn(b, 'Chụp lại', 'camera');
-      box.style.display = ''; crop.style.display = 'none'; note.className = 'cnote'; note.textContent = 'Đang tìm vùng số trong ảnh…';
+      box.style.display = ''; crop.style.display = 'none'; note.className = 'cnote'; note.textContent = 'Đang phân tích & đọc số bộ đếm…';
       var my = ++seq;
       analyzeCounter(d, assetFn ? assetFn() : null).then(function (r) {
         if (my !== seq) return;
-        ana = r;
-        if (!r) { note.className = 'cnote'; note.textContent = 'Không phân tích được ảnh – có thể bấm "Khoanh vùng số".'; return; }
-        show(r);
+        if (r) {
+          if (!ana) { ana = r; show(r); }
+          else {
+            if (!ana.serial && r.serial) ana.serial = r.serial;
+            if (!ana.crop && r.crop) { ana.crop = r.crop; show(ana); }
+            if (ana.glare === null && r.glare !== null) ana.glare = r.glare;
+            if (ana.sharp === null && r.sharp !== null) ana.sharp = r.sharp;
+          }
+        }
       });
+      runApiOcr(d, my);
       if (onChange) onChange(d);
     }, function (e) { if (e) fail(e); });
   });
@@ -3147,7 +3186,11 @@ function qrVerifier() {
 /** Khung nhập số đếm khuôn: tên khuôn, số dự kiến, ô số, chụp ảnh, "bộ đếm đã thay / về 0", quét QR xác nhận khuôn. */
 function counterBox(title, required) {
   var head = h('b'), info = h('div', { class: 'hint' }), val = numInput('count', { placeholder: 'Số đếm shot trên khuôn', style: 'width:170px' });
-  var asset = null, rs = h('input', { type: 'checkbox' }), pick = photoPicker(function () { if (val.style.display !== 'none' && !val.value) setTimeout(function () { val.focus(); }, 300); }, function () { return asset; }), req = h('span', { class: 'req' }), qv = qrVerifier();
+  var asset = null, rs = h('input', { type: 'checkbox' }), pick = photoPicker(
+    function () { if (val.style.display !== 'none' && !val.value) setTimeout(function () { val.focus(); }, 300); },
+    function () { return asset; },
+    function (v) { if (val.style.display !== 'none') { val.value = String(v); val.dispatchEvent(new Event('input')); } }
+  ), req = h('span', { class: 'req' }), qv = qrVerifier();
   var rsLab = h('label', { class: 'hint' }, [rs, ' Bộ đếm đã thay / về 0']);
   // 28/11/2026: Khuôn tháo shot / Shot hỏng → không cần số + ảnh
   var sk = h('select', null, [h('option', { value: '', text: 'Bình thường' }), h('option', { value: 'tháo', text: 'Khuôn tháo shot' }), h('option', { value: 'hỏng', text: 'Shot hỏng' })]);
@@ -3317,7 +3360,8 @@ function pageMoldShot(page, params) {
     field('Loại', kind), [minfo, histBtn])));
   et.entry.appendChild(h('div', { class: 'counters' }, box.el));
   et.entry.appendChild(h('div', { class: 'bar' }, [enote, esave]));
-  et.hist.appendChild(h('div', { class: 'bar' }, [q, qrFind, only, btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ShotKhuon', show.rows, cols); })]));
+  et.hist.appendChild(h('div', { class: 'bar' }, [q, qrFind, only, btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ShotKhuon', show.rows, cols); }),
+    state.user && state.user.level >= 3 ? h('a', { class: 'btn', href: '/api/moldcounter/dataset', download: 'Dataset_ShotCounter.csv', text: 'Dataset OCR (CSV)' }) : null]));
   et.hist.appendChild(out); et.hist.appendChild(info);
   et.onHist(function () { });
   if (params && params.only) et.show('hist');                      // từ Tổng quan: #moldshot?only=miss|pend|warn → tab danh sách, lọc sẵn
@@ -3367,7 +3411,11 @@ function pageMoldShot(page, params) {
       }, fail);
     }
     function addReading(kind) {
-      var pick = photoPicker(function () { if (d && !m.NoCounter && !d.inputs.value.value) setTimeout(function () { d.inputs.value.focus(); }, 300); }, function () { return m.AssetCode; }), qv = qrVerifier(), d = dialog((kind === 'Maint' ? 'Ghi bảo dưỡng – ' : 'Đọc kiểm tra bộ đếm – ') + moldLabel(m), [
+      var pick = photoPicker(
+        function () { if (d && !m.NoCounter && !d.inputs.value.value) setTimeout(function () { d.inputs.value.focus(); }, 300); },
+        function () { return m.AssetCode; },
+        function (v) { if (d && !m.NoCounter && d.inputs && d.inputs.value) { d.inputs.value.value = String(v); d.inputs.value.dispatchEvent(new Event('input')); } }
+      ), qv = qrVerifier(), d = dialog((kind === 'Maint' ? 'Ghi bảo dưỡng – ' : 'Đọc kiểm tra bộ đếm – ') + moldLabel(m), [
         { name: 'value', label: 'Số đếm shot', type: 'count', value: '' }, { name: 'readAt', label: 'Lúc', type: 'datetime-local', value: localInput(new Date()) },
         { name: 'reset', label: 'Bộ đếm đã thay / về 0', type: 'bool' }, { name: 'note', label: 'Ghi chú', value: '' }],
         function (v) {

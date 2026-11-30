@@ -1,0 +1,5 @@
+Ngày: 30/11/2026
+Lý do: Áp dụng OCR đọc số và tự động cắt ảnh vùng số bộ đếm shot khuôn bằng API (cả bộ đếm cơ lẫn LCD), lưu vĩnh viễn ảnh cắt _so.jpg + tọa độ box + giá trị OCR + nhãn chuẩn CounterValue và cung cấp nút xuất CSV Dataset để train model OCR offline sau này.
+Thay đổi (Web\MesWeb.exe, Web\wwwroot\app.js – không đổi DB):
+- MoldTagOcr.cs: thêm POST /api/moldcounter/ocr (tự đọc số + cắt vùng số JPEG <=384px bằng System.Drawing + đóng gói Geo JSON) và GET /api/moldcounter/dataset (chỉ Admin, xuất CSV nhãn & đường dẫn ảnh).
+- app.js: nâng cấp photoPicker tự gọi OCR API, hiện ảnh cắt, tự điền ô Số đếm shot ở cả Thay khuôn và Shot khuôn, thêm nút Đọc lại OCR và nút Dataset OCR (CSV) cho Admin.
