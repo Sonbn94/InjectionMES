@@ -1,0 +1,92 @@
+---
+name: tech-lead-coder
+description: >-
+  Quy trình phối hợp hai vai trò Kỹ sư trưởng (Claude: lập plan, thiết kế, review code)
+  và Kỹ sư lập trình (Gemini 4 Hydrogen: chuyên sửa code, build, kiểm thử) cho dự án InjectionMES.
+  Kích hoạt khi người dùng muốn phối hợp Claude lập kế hoạch/review và Gemini 4 Hydrogen triển khai code
+  ngay trong Antigravity hoặc qua Claude Code CLI.
+---
+
+# Quy trình Kỹ sư trưởng (Claude) & Kỹ sư lập trình (Gemini 4 Hydrogen)
+
+Skill này chuẩn hóa cách phối hợp 2 vai trò trên dự án **InjectionMES** (`C:\InjectionMES`), tuân thủ tuyệt đối các quy tắc an toàn production trong `GEMINI.md` và skill `injection-mes`.
+
+## 1. Phân vai chuẩn
+
+| Vai trò | Model / Công cụ | Trách nhiệm chính | Không làm |
+| :--- | :--- | :--- | :--- |
+| **Kỹ sư trưởng (Tech Lead & Architect)** | **Claude** (`claude` CLI hoặc Claude Opus/Sonnet 5.5) | Phân tích yêu cầu, đọc codebase, lập kế hoạch & đặc tả kỹ thuật, rà soát edge-case MES, **review `git diff` & kết quả build/test** | Không trực tiếp viết lại code dài |
+| **Kỹ sư lập trình (Coder)** | **Gemini 4 Hydrogen** (`gemini-4-hydrogen-high`) | Sửa code surgical theo đúng đặc tả, cập nhật `.csproj` khi thêm `.cs`, chạy kiểm chứng (`MSBuild Release\|x86`, `node --check`, `99_SelfTest.sql`) | Không tự ý đổi kiến trúc ngoài đặc tả |
+
+---
+
+## 2. Hai cách vận hành
+
+### Cách A — Làm việc ngay trong Antigravity (khi đang chat với Gemini 4 Hydrogen)
+
+Khi nhận yêu cầu phát triển tính năng hoặc sửa lỗi quan trọng cần Kỹ sư trưởng (Claude) lập plan và review:
+
+1. **Pha 1 — Xin Kế hoạch & Đặc tả từ Kỹ sư trưởng (Claude):**
+   - Gọi Claude Code CLI ở chế độ **chỉ đọc (`--permission-mode plan`)** để Claude khảo sát file liên quan và lập đặc tả kỹ thuật mà không sửa code:
+     ```powershell
+     claude -p --permission-mode plan "Dong vai Ky su truong InjectionMES (tuan thu CLAUDE.md va GEMINI.md, KHONG doc MatKhau.txt). Hay khao sat codebase va lap ban dac ta ky thuat chi tiet (danh sach file can sua, schema/API contract, edge-case MES, tieu chi nghiem thu) cho yeu cau sau: <MO_TA_YEU_CAU>"
+     ```
+   - Trình bày ngắn gọn bản kế hoạch cho anh Sơn duyệt (nếu là thay đổi lớn/DB/kiến trúc).
+
+2. **Pha 2 — Triển khai code (Gemini 4 Hydrogen):**
+   - Thực hiện sửa code nhỏ nhất theo đúng đặc tả của Claude và quy tắc `injection-mes` (`LangVersion 7.3`, `x86`, `Ctx.Q()`, `numInput`, `h()`/`textContent`, SQL idempotent).
+   - Chạy đầy đủ cổng kiểm chứng:
+     - `MSBuild.exe InjectionMES.sln /p:Configuration=Release /p:Platform=x86 /m /v:minimal`
+     - `node --check src\MesWeb\wwwroot\app.js` (nếu sửa JS)
+     - `SQLCMD.EXE -S .\SQLEXPRESS01 -E -C -f 65001 -i C:\InjectionMES\Database\99_SelfTest.sql` (nếu sửa SQL)
+
+3. **Pha 3 — Xin Review Code từ Kỹ sư trưởng (Claude):**
+   - Xuất `git diff` ra file tạm (hoặc truyền trực tiếp nếu ngắn) và yêu cầu Claude review ở chế độ chỉ đọc:
+     ```powershell
+     $diff = git diff | Out-String
+     claude -p --permission-mode plan "Dong vai Ky su truong InjectionMES, hay review ky git diff sau ve: (1) logic & edge-case MES (PLC/Euromap/Sumitomo, cavity, debounce, OEE, race condition), (2) an toan production/bao mat/SQL injection/XSS, (3) do tuong thich .NET 4.8 C# 7.3 & x86. Ket luan ro DAT hay CAN SUA KEM DANH SACH LOI.`n`n$diff"
+     ```
+   - Nếu Claude chỉ ra lỗi → sửa tiếp và gửi review lại (tối đa 3 vòng) cho đến khi đạt chuẩn.
+   - Cuối cùng báo cáo anh Sơn đủ **7 mục** theo `GEMINI.md`.
+
+### Cách B — Làm việc trên Claude Code CLI (Claude làm chủ, gọi Gemini 4 Hydrogen qua MCP)
+
+- Mở terminal tại `C:\InjectionMES` và chạy `claude`.
+- Claude tự đọc `CLAUDE.md` và gọi MCP server `hydrogen-coder` (`C:\Tools\mcp-servers\hydrogen_coder_mcp.py`):
+  - `check_hydrogen_status()` — kiểm tra `agy`, `MSBuild`, `Node`, `Git`.
+  - `delegate_to_hydrogen(repo_dir, task_spec, target_files, context_files, model)` — giao việc cho **Gemini 4 Hydrogen** (`gemini-4-hydrogen-high` qua `agy CLI`), tự chụp snapshot an toàn, chạy `MSBuild Release|x86` + `node --check`, trả về `git diff`.
+  - `rollback_hydrogen_changes(repo_dir)` — hoàn tác an toàn đúng các file vừa sửa từ snapshot (không dùng `git reset --hard`).
+
+#### Chỉ thị vận hành Cách B (rút ra từ phép thử 30/11/2026 — gói `2026-11-30k`)
+
+**Cấu hình bắt buộc (đã thiết lập):**
+- `MCP_TOOL_TIMEOUT=660000` ở **biến môi trường Windows cấp User**. Biến này đè lên `env` trong `~/.claude/settings.json`; trước đây đặt 180000 nên lời gọi bị cắt ở 180s. Đổi xong phải **khởi động lại hẳn app Claude**. Kiểm tra trong Bash bằng `echo $MCP_TOOL_TIMEOUT`.
+- `hydrogen_coder_mcp.py`: `AGY_PRINT_TIMEOUT` mặc định `600s` (subprocess 630s). Prompt cho agy có **quy tắc 7: KHÔNG chạy shell**. Ở chế độ headless, agy tự từ chối mọi lệnh ngoài danh sách `permissions.allow` (`~/.gemini/antigravity-cli/settings.json`) rồi thoát với **exit=0 mà 0 file thay đổi**.
+- **NGUYÊN NHÂN GỐC đã xác nhận:** `run_cmd` trong `hydrogen_coder_mcp.py` BẮT BUỘC đặt `stdin=subprocess.DEVNULL`. Nếu thiếu, agy thừa hưởng đường ống JSON-RPC của MCP và treo đến khi Claude Code huỷ lời gọi, sau đó kết nối MCP bị đứt (`unknown message ID`). Sau khi sửa (30/11/2026), một việc nhỏ qua MCP chỉ mất **13s** thay vì treo quá 180s. Log MCP nằm tại `%LOCALAPPDATA%\claude-cli-nodejs\Cache\C--InjectionMES\mcp-logs-hydrogen-coder\`.
+- `.claude/settings.local.json` cho phép cả 3 tool `mcp__hydrogen-coder__*`.
+- **KHÔNG** dùng `--dangerously-skip-permissions` cho agy.
+
+**Cách viết `task_spec` để Hydrogen làm được ngay:**
+1. Ghi rõ **khoảng dòng cần đọc** trong file lớn, ví dụ "chỉ đọc `app.js` dòng 1962-1981 (`listPage`), 2187-2206 (`pageOee`)". Nếu agy đọc cả file 644 KB thì vừa chậm vừa dễ quá thời gian.
+2. Nêu tên hàm/helper có sẵn phải tái dùng (`listPage` với hook `render(rows,out)`, `grid` với `onRow`/`mobile`/`sortId`, `btn(text,fn,cls,icon)`, `mline`, `oeeBadge`, `pct`, `num`, `fmtD`). Ghi rõ công thức nghiệp vụ, ví dụ OEE gộp: A = ΣRun/ΣPlanned, P trung bình có trọng số theo RunSec, Q = (ΣSP−Σlỗi)/ΣSP, giống ô OEE ở Tổng quan.
+3. Ghi phạm vi cấm: "CHỈ sửa trong hàm X, không sửa backend/CSS/listPage", "ES5", "không định dạng lại phần khác".
+4. Liệt kê edge-case cần xử lý: rows rỗng, lọc 1 máy, bấm Tải lại, null/undefined.
+
+**Đọc kết quả:**
+- Báo cáo `exit=0` + `File da thay doi (0)` + câu "a tool required the command permission" nghĩa là bị chặn quyền shell, không phải đã xong. Phải sửa prompt hoặc danh sách cho phép rồi giao lại.
+- Nếu MCP báo `timed out after Ns`: tiến trình `agy` **vẫn chạy nền** và có thể vẫn sửa file. Chờ nó thoát (`tasklist | grep agy`) rồi tự xem `git diff`. Không giao việc mới khi agy cũ còn chạy, vì hai lượt sẽ ghi đè lên nhau.
+- Đường dự phòng khi MCP bị cắt giờ: gọi thẳng hàm Python ở chế độ nền:
+  `PYTHONUTF8=1 C:\Tools\mcp-servers\.venv\Scripts\python.exe <script>` (KHÔNG thêm `-I` vì cờ này bỏ qua `PYTHONUTF8` làm lỗi in tiếng Việt). Script import `hydrogen_coder_mcp` rồi gọi `delegate_to_hydrogen(...)`, đọc spec từ file UTF-8.
+- Review bắt buộc: `git diff` (chỉ đụng phạm vi cho phép) → `node --check` / MSBuild → so công thức với đặc tả → kiểu xuống dòng (`app.js` trong working copy là CRLF toàn bộ, repo dùng `text=auto`) → đóng gói `CapNhat\<ngày><chữ>_<tên>\` (`LyDo.txt` + file thay đổi) → cập nhật `TaiLieu\LICH_SU_CAP_NHAT.md` và `README.md`.
+
+### Cách C — Dùng `/teamwork` hoặc `/swarm` trong Antigravity
+
+- Chọn **Claude Opus 5.5 / Sonnet 5.5** làm Coordinator (Kỹ sư trưởng: lập plan & review).
+- Thêm worker với model **`gemini-4-hydrogen-high`** làm Kỹ sư lập trình chuyên sửa code và chạy build/test.
+
+---
+
+## 3. Ràng buộc an toàn bắt buộc
+- TUYỆT ĐỐI KHÔNG đọc, in, truyền vào prompt hoặc sửa `MatKhau.txt`.
+- KHÔNG tự ý chạy `git commit`, `git push`, `git stash`, `git reset --hard`, `git rebase`.
+- Luôn hỏi xác nhận anh Sơn trước khi đổi schema DB, dừng Windows Services hoặc chạy script cập nhật production.

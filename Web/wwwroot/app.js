@@ -2184,6 +2184,41 @@ function sumiScreen(d, onTab) {
   return h('div', { class: 'sumi' }, [head, body, tabs, legend, h('div', { class: 'sbottom' }, tb)]);
 }
 
+function groupOeeByShift(rows) {
+  var groups = [], map = Object.create(null);
+  (rows || []).forEach(function (r) {
+    var k = r.ShiftDate + '|' + r.ShiftName, g = map[k];
+    if (!g) {
+      g = { ShiftDate: r.ShiftDate, ShiftName: r.ShiftName, Machines: 0, Shots: 0, TotalParts: 0, RejectParts: 0,
+        PlannedSec: 0, PlannedStopSec: 0, RunSec: 0, IdleSec: 0, AlarmSec: 0, OfflineSec: 0, _pNum: 0, _pDen: 0, _rows: [] };
+      map[k] = g; groups.push(g);
+    }
+    g.Machines += 1;
+    g.Shots += r.Shots || 0;
+    g.TotalParts += r.TotalParts || 0;
+    g.RejectParts += r.RejectParts || 0;
+    g.PlannedSec += r.PlannedSec || 0;
+    g.PlannedStopSec += r.PlannedStopSec || 0;
+    g.RunSec += r.RunSec || 0;
+    g.IdleSec += r.IdleSec || 0;
+    g.AlarmSec += r.AlarmSec || 0;
+    g.OfflineSec += r.OfflineSec || 0;
+    if (r.Performance !== null && r.Performance !== undefined && (r.RunSec || 0) > 0) {
+      g._pNum += r.Performance * r.RunSec;
+      g._pDen += r.RunSec;
+    }
+    g._rows.push(r);
+  });
+  groups.forEach(function (g) {
+    g.Availability = g.PlannedSec > 0 ? Math.min(1, g.RunSec / g.PlannedSec) : null;
+    g.Performance = g._pDen > 0 ? g._pNum / g._pDen : (g.Availability !== null ? 1 : null);
+    g.Quality = g.TotalParts > 0 ? Math.min(1, (g.TotalParts - Math.min(g.RejectParts, g.TotalParts)) / g.TotalParts) : (g.Availability !== null ? 1 : null);
+    g.OEE = g.Availability === null ? null : (g.RunSec === 0 ? 0 : g.Availability * g.Performance * g.Quality);
+    delete g._pNum; delete g._pDen;
+  });
+  return groups;
+}
+
 function pageOee(page) {
   var L = state.lookups, machine = sel(L.machines, null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(168)) }), to = h('input', { type: 'date', value: dateInput(new Date()) });
   var hrs = function (v) { return num(v / 3600, 2); };
@@ -2195,14 +2230,30 @@ function pageOee(page) {
     { key: 'Quality', label: 'Q', num: true, fmt: pct },
     { key: 'OEE', label: 'OEE', num: true, fmt: function (v) { return v === null || v === undefined ? '' : h('span', { class: 'badge', style: 'background:' + (['var(--alarm)', 'var(--idle)', 'var(--run)'][oeeLvl(v)]), text: pct(v) }); }, csv: function (v) { return v === null ? '' : v; } }];
   var p0 = function (v) { return v === null || v === undefined ? '–' : num(v * 100, 0); };
+  var sumCols = cols.slice(0, 2).concat([{ key: 'Machines', label: 'Số máy', num: true }], cols.slice(3));
+  var detailOpts = { mobile: function (r) {                          // điện thoại: 1 dòng / ca – chạm để xem đủ
+    return mline(r.MachineCode + ' · ' + r.ShiftName, fmtD(r.ShiftDate).slice(0, 5) + ' · ' + num(r.TotalParts) + ' sp' + (r.RejectParts ? ' (' + num(r.RejectParts) + ' lỗi)' : '') +
+      (r.PlannedStopSec > 0 ? ' · KH dừng ' + num(r.PlannedStopSec / 3600, 1) + 'h' : '') +
+      ' · A ' + p0(r.Availability) + ' P ' + p0(r.Performance) + ' Q ' + p0(r.Quality), oeeBadge(r.OEE));
+  } };
   listPage(page, { csvName: 'OEE', cols: cols, barClass: 'anabar',
     filters: [h('div', { class: 'af afm' }, mfield(machine)), h('div', { class: 'af' }, field('Từ ngày', from)), h('div', { class: 'af' }, field('Đến ngày', to))],
     url: function () { return '/api/oee?' + qs({ machine: machine.value, from: from.value + 'T00:00', to: to.value + 'T23:59:59' }); },
-    gridOpts: { mobile: function (r) {                              // điện thoại: 1 dòng / ca – chạm để xem đủ
-      return mline(r.MachineCode + ' · ' + r.ShiftName, fmtD(r.ShiftDate).slice(0, 5) + ' · ' + num(r.TotalParts) + ' sp' + (r.RejectParts ? ' (' + num(r.RejectParts) + ' lỗi)' : '') +
-        (r.PlannedStopSec > 0 ? ' · KH dừng ' + num(r.PlannedStopSec / 3600, 1) + 'h' : '') +
-        ' · A ' + p0(r.Availability) + ' P ' + p0(r.Performance) + ' Q ' + p0(r.Quality), oeeBadge(r.OEE));
-    } } });
+    render: function (rows, out) {
+      var sumRows = groupOeeByShift(rows);
+      function sumGrid() {
+        return grid(sumRows, sumCols, { onRow: showDetail, sortId: 'oee-shift', mobile: function (r) {
+          return mline(fmtD(r.ShiftDate).slice(0, 5) + ' · ' + r.ShiftName, r.Machines + ' máy · ' + num(r.TotalParts) + ' sp' + (r.RejectParts ? ' (' + num(r.RejectParts) + ' lỗi)' : '') + ' · A ' + p0(r.Availability) + ' P ' + p0(r.Performance) + ' Q ' + p0(r.Quality), oeeBadge(r.OEE));
+        } });
+      }
+      function back() { clear(out); out.appendChild(sumGrid()); }
+      function showDetail(g) {
+        clear(out);
+        out.appendChild(h('div', { class: 'bar' }, [btn('← Tất cả ca', back, '', 'arrow-left'), h('b', { text: fmtD(g.ShiftDate) + ' · ' + g.ShiftName + ' · OEE ' + (pct(g.OEE) || '–') })]));
+        out.appendChild(h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }, grid(g._rows, cols, detailOpts)));
+      }
+      return sumGrid();
+    } });
 }
 
 /* Shot theo giờ (25/11/2026): bảng máy × giờ trong 1 ngày sản xuất (từ giờ vào ca đầu), mỗi ô = số shot, màu theo A×P của giờ đó;

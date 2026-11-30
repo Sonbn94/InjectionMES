@@ -1,0 +1,5 @@
+Ngày: 30/11/2026
+Lý do: Trang OEE theo ca mặc định hiển thị tổng hợp cả ca (gộp mọi máy); bấm vào 1 ca mới hiển thị bảng chi tiết từng máy.
+Thay đổi (chỉ Web\wwwroot\app.js – không đổi C# / SQL / API):
+- Thêm groupOeeByShift: gộp /api/oee theo ngày + ca; A = tổng giờ Chạy / tổng giờ kế hoạch, P trung bình trọng số giờ Chạy, Q = (tổng SP – tổng lỗi) / tổng SP, OEE = A × P × Q (giống ô OEE ca hiện tại ở Tổng quan).
+- pageOee: bảng tổng hợp có cột Số máy; bấm dòng ca -> bảng từng máy, nút ← Tất cả ca; nút CSV vẫn xuất chi tiết từng máy × ca.

@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (k) – Trang OEE theo ca: tổng hợp cả ca, bấm vào mới hiện từng máy (gói `2026-11-30k_oee_tong_hop_theo_ca`)
+**Lý do**: Trang OEE theo ca liệt kê từng máy × ca nên khó nhìn tổng thể; cần xem OEE cả xưởng theo ca trước, khi cần mới đi vào chi tiết từng máy.
+**Nội dung**:
+- Frontend (`src\MesWeb\wwwroot\app.js`, chỉ `Web\wwwroot\app.js`, không đổi C# / SQL / API):
+  - Thêm `groupOeeByShift`: gộp dữ liệu `/api/oee` theo ngày + ca; A = Σ `RunSec` / Σ `PlannedSec`, P = trung bình `Performance` trọng số `RunSec`, Q = (Σ sản phẩm – Σ lỗi) / Σ sản phẩm, OEE = A × P × Q (giống ô *OEE ca hiện tại* ở Tổng quan).
+  - `pageOee` dùng `render` của `listPage`: bảng tổng hợp có cột *Số máy*; bấm 1 dòng → bảng từng máy của ca, nút **← Tất cả ca**; CSV vẫn xuất chi tiết từng máy.
+  - Code do Gemini 4 Hydrogen (agy) viết theo đặc tả, Claude review.
+**Đã kiểm tra**: `node --check` `app.js` OK; review diff (chỉ đổi `pageOee` + hàm mới). Chưa chạy `CongCu\KiemTraGiaoDien.js` trên `MES_THU` cổng `8099`. **ĐÃ CÀI 30/11 16:35, THÀNH CÔNG** (`CAP_NHAT.bat nogit`, sao lưu `Backup\2026-11-30k_oee_tong_hop_theo_ca_20261130_163501`, Web 200, `/app.js` phục vụ bản mới, MesWeb Running).
+**Quay lại**: khôi phục `Web\wwwroot\app.js` từ `Backup\`.
+
 ## 2026-11-30 (j) – Tối ưu tốc độ phản hồi Gemini OCR (thu gọn bản sao gửi API + `thinkingLevel: minimal` + tắt `Expect100Continue`) (gói `2026-11-30j_toi_uu_toc_do_ocr`)
 **Lý do**: Phản hồi API Gemini trước đây mất ~4–6,5 giây do gửi ảnh nguyên cỡ `1600 px` (`233 KB`) và model Gemini 3 mặc định bật suy luận (`thinking`).
 **Nội dung**:
@@ -1566,3 +1576,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30i_ocr_shot_counter_dataset** lúc 2026-11-30 15:29:47 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30i_ocr_shot_counter_dataset_20261130_152935`
 
 > **Đã cài gói 2026-11-30j_toi_uu_toc_do_ocr** lúc 2026-11-30 15:41:06 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30j_toi_uu_toc_do_ocr_20261130_154054`
+
+> **Đã cài gói 2026-11-30k_oee_tong_hop_theo_ca** lúc 2026-11-30 16:35:13 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30k_oee_tong_hop_theo_ca_20261130_163501`

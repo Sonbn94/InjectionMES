@@ -248,6 +248,8 @@ Q   = (Σ shot × cavity – số lỗi) / (Σ shot × cavity)
 OEE = A × P × Q          (mỗi hệ số tối đa 100%)
 ```
 
+Trang web **OEE theo ca** (từ 30/11/2026) mặc định hiện **1 dòng / ca gộp mọi máy**: A = Σ giờ Chạy / Σ giờ kế hoạch, P = trung bình P từng máy có trọng số giờ Chạy, Q = (Σ sản phẩm – Σ lỗi) / Σ sản phẩm (cùng cách tính ô *OEE ca hiện tại* ở Tổng quan). Bấm 1 dòng ca → bảng từng máy của ca đó, nút **← Tất cả ca** để quay lại. Nút CSV vẫn xuất chi tiết từng máy × ca.
+
 Tính lại các ngày cũ (VD sau khi nhập bù thay khuôn): `EXEC dbo.usp_CalcOee '2026-11-01', '2026-11-12';`
 
 Giờ trong database là **giờ địa phương** (UTC+7). Truy vấn Grafana đổi giờ qua `dbo.fn_ToLocal` / `dbo.fn_ToUtc`.
