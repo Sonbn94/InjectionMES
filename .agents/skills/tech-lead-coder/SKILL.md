@@ -104,7 +104,22 @@ Số đo ngày 30/11: mỗi lượt 46 giây – 2 phút 51 giây. Khởi độn
    - MSBuild chỉ build đúng project chứa file sửa (`/t:MesWeb`; file dùng chung như `SysSettings.cs` thì build cả 2).
    - MCP chỉ nạp code mới sau khi **khởi động lại app Claude**. Script nền nạp code mới ngay.
 7. Gọi kiểm tra giao diện từ Bash phải dùng đường dẫn đầy đủ: `cmd //c "C:\InjectionMES\CongCu\MayChuThu\ChayKiemTra.bat --trang=..."`, hoặc `cd CongCu/MayChuThu && node KiemTra.mjs ...` sau khi `MayChuThu.ps1 DongBo` + `Bat`. Ngày 30/11, gói 30u gọi `cmd //c "ChayKiemTra.bat"` bằng tên tương đối, lệnh báo "not recognized" mà vẫn cài. Bắt buộc đọc dòng `TỔNG: … 0 lỗi` trước khi cài; không có dòng này thì DỪNG.
-8. **Claude được tự sửa (anh Sơn chốt 30/11/2026)** trong 2 trường hợp:
+8. **Tiết kiệm token** (anh Sơn yêu cầu 30/11/2026, đo được: báo cáo việc 1 dòng giảm 2713 → 1558 byte, −43%):
+   - MCP mặc định `HYDROGEN_REPORT=compact`:
+     - Hydrogen chỉ trả lời ≤ 3 dòng;
+     - tóm tắt bị cắt còn 500 ký tự cuối;
+     - diff chỉ giữ 1 dòng ngữ cảnh (`-U1`), tối đa 12.000 ký tự; phần dài hơn ghi ra `last_diff.txt`;
+     - bỏ cảnh báo CRLF của git.
+     - Cần bản đầy đủ thì đặt `HYDROGEN_REPORT=full`.
+   - **Phía Claude:**
+     - Đọc file theo khoảng dòng (`grep -n` + `sed -n a,bp`). Với dòng dài (base64 trong `huongdan.html`) phải `cut -c1-200`.
+     - Kết quả lệnh nền chỉ đọc `tail`.
+     - Ưu tiên kiểm tra bằng chữ (CDP `ev(...)` trả JSON ngắn), chỉ chụp ảnh khi cần nhìn bố cục.
+     - Đặc tả viết vào file `.md` trong scratchpad, không chép lại code dài vào đặc tả (chỉ số dòng + 1–3 dòng mốc).
+     - Không đọc lại file vừa Edit. Gộp các lệnh độc lập vào 1 lượt gọi.
+     - `KiemTra.mjs` chạy `--trang=` các trang liên quan khi sửa. Toàn bộ 31 trang × 3 cỡ chỉ chạy 1 lần trước khi đóng gói.
+9. **Cập nhật ghi nhớ liên tục:** mỗi khi có bài học mới (lỗi công cụ, số đo, quyết định của anh Sơn), cập nhật **ngay** skill này + bộ nhớ Claude. Không để đến cuối phiên.
+10. **Claude được tự sửa (anh Sơn chốt 30/11/2026)** trong 2 trường hợp:
    - thay đổi **dưới 20 dòng**;
    - Hydrogen **hết hạn mức** (agy báo quota / rate limit / hết lượt).
 

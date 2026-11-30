@@ -24,3 +24,4 @@ Script dùng chung lõi với MCP `hydrogen-coder` (`C:\Tools\mcp-servers\hydrog
 ## Lưu ý
 - **Không** giao 2 lượt cùng lúc. Lượt sau sẽ bị từ chối vì khóa `running.lock`; khóa tự hết hạn sau 15 phút.
 - Trong lúc Hydrogen đang chạy, Claude **không sửa** các file nằm trong `target_files`.
+- Báo cáo mặc định ở dạng **gọn** (`HYDROGEN_REPORT=compact`, đặt trong `hydrogen_coder_mcp.py`) để tiết kiệm token: Hydrogen trả lời ≤ 3 dòng, diff `-U1`, tối đa 12.000 ký tự (phần dài hơn ghi ra `last_diff.txt`). Cần bản đầy đủ thì đặt biến môi trường `HYDROGEN_REPORT=full`.
