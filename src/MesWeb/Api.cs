@@ -1112,9 +1112,14 @@ namespace MesWeb
                     if (used != null && !(used is DBNull)) throw new ApiException(409, "Mã tài sản " + asset + " đã gán cho khuôn " + used + ".");
                 }
             }
-            object dup = Sql.Scalar("SELECT TOP (1) Code FROM dbo.Mold WHERE UPPER(LTRIM(RTRIM(Model))) = UPPER(@a) AND UPPER(LTRIM(RTRIM(Item))) = UPPER(@b) " +
-                                    "AND UPPER(LTRIM(RTRIM(MoldNo))) = UPPER(@c) AND (@k IS NULL OR MoldId <> @k)",
-                                    "@a", model, "@b", item, "@c", no, "@k", string.IsNullOrEmpty(key) ? null : (object)int.Parse(key));
+            string nm = System.Text.RegularExpressions.Regex.Replace(model.ToUpperInvariant(), @"[\s_\-]+", "");
+            string ni = System.Text.RegularExpressions.Regex.Replace(item.ToUpperInvariant(), @"[\s_\-]+", "");
+            object dup = Sql.Scalar(
+                "SELECT TOP (1) Code FROM dbo.Mold " +
+                "WHERE REPLACE(REPLACE(REPLACE(UPPER(LTRIM(RTRIM(ISNULL(Model,N'')))),N'_',N''),N'-',N''),N' ',N'') = @a " +
+                "  AND REPLACE(REPLACE(REPLACE(UPPER(LTRIM(RTRIM(ISNULL(Item,N'')))),N'_',N''),N'-',N''),N' ',N'') = @b " +
+                "  AND UPPER(LTRIM(RTRIM(REPLACE(ISNULL(MoldNo,N''),N'#',N'')))) = UPPER(@c) AND (@k IS NULL OR MoldId <> @k)",
+                "@a", nm, "@b", ni, "@c", no, "@k", string.IsNullOrEmpty(key) ? null : (object)int.Parse(key));
             if (dup != null && !(dup is DBNull))
                 throw new DupException("Đã có khuôn " + model + " / " + item + " #" + no + " (mã " + dup + ").");
         }

@@ -8,6 +8,19 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-11-30 (h) – Chống trùng khuôn chuẩn hóa, khóa `/api/qr/assign` theo rule Danh mục & phân quyền theo từng tên người dùng (gói `2026-11-30h_chong_trung_khuon_tag`)
+**Lý do**: (1) Phát sinh trùng khuôn `SM-F971U BTM #4` (`#131` vs `#253`) do khác dấu `_`/khoảng trắng và do `POST /api/qr/assign` cho phép `Engineer` ghi đè `AssetCode` khuôn ngoài rule `Danh mục`; (2) Cần bổ sung cấp quyền riêng theo từng tên người dùng bên cạnh vai trò chung.
+**Nội dung**:
+- C# (`src\MesWeb\MoldTagOcr.cs`, `Api.cs`, `Access.cs`, `WebServer.cs`, không đổi DB):
+  - Chuẩn hóa `NormKey` (bỏ hoa/thường, `_`, `-`, khoảng trắng, `#` ở `MoldNo`) trong `FindExistingMold`, `TagSave` và `PrepareMold` để tự khớp khuôn sẵn có và chặn cứng `409` khi tạo trùng.
+  - Gắn `POST /api/qr/assign` vào `Access.RouteMap` của `catalog` (mọi thao tác sửa thông tin khuôn đều tuân thủ 100% rule `Danh mục`).
+  - Bổ sung phân quyền theo tên người dùng (`viewUsers` / `editUsers`) trong `Access.cs` và `WebServer.cs` (lưu tương thích ngược trong `WebSetting 'Access'`).
+- Frontend (`src\MesWeb\wwwroot\app.js`, `app.css`):
+  - Cập nhật `canView` / `canEdit` nhận `viewUsers` / `editUsers`; `assignQr` chặn ngay nếu không có quyền sửa `catalog`.
+  - Trang **Phân quyền & tính năng (`#access`)**: thêm cột **Cấp riêng theo người dùng** (chip `👁`/`✎` + nút `+ Người` chọn từng tài khoản theo tên đăng nhập / họ tên, tích `Sửa` tự tích `Xem`) và hỗ trợ tìm kiếm theo tên người dùng.
+**Đã kiểm tra**: `node --check` `app.js` OK; MSBuild `Release|x86` 0 error; thử sống trên `MES_THU` cổng `8099`: chặn trùng `409` ở cả `/api/molds/tag-save` và `/api/catalog/mold`; `Engineer` không có quyền sửa `catalog` bị `403` ở `/api/qr/assign`; cấp riêng `editUsers` cho `_test_eng1` cho phép đúng `_test_eng1` trong khi `_test_eng2` vẫn `403`; `KiemTraGiaoDien.js` trên 5 cỡ màn hình cho `#access` + hộp thoại `+ Người` đạt `0` lỗi; `99_SelfTest.sql` (tự `ROLLBACK`) đạt `TẤT CẢ ĐỀU ĐÚNG`. **ĐÃ CÀI 30/11 14:51, THÀNH CÔNG** (sao lưu `Backup\2026-11-30h_chong_trung_khuon_tag_20261130_145128`, Web 200, 4 dịch vụ Running).
+**Quay lại**: khôi phục `MesWeb.exe`, `app.js`, `app.css` từ `Backup\`.
+
 ## 2026-11-30 (g) – Tách nút Chụp ảnh (Camera) / Chọn ảnh, sửa lỗi kẹt cuộn hộp thoại tag khuôn & trả trang Tải file về gọn sạch (gói `2026-11-30g_camera_va_scroll_tag_khuon`)
 **Lý do**: (1) Trang *Tải file lên server* (`#upload`) chỉ cần thuần tải file, không cần nút *Chụp ảnh tag khuôn* / *Đọc tag*; (2) Nút chụp ảnh trong *Danh mục → Khuôn* cần mở thẳng camera sau trên điện thoại (`capture="environment"`) thay vì chỉ mở trình chọn file; (3) Hộp thoại `.tagdlg` bị kẹt cuộn do quy tắc `.overlay .dialog > * { flex: none; }` đè độ ưu tiên `.taggrid`.
 **Nội dung**:
@@ -1526,3 +1539,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30f_mobile_ui_va_ocr_he_thong** lúc 2026-11-30 13:43:29 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30f_mobile_ui_va_ocr_he_thong_20261130_134317`
 
 > **Đã cài gói 2026-11-30g_camera_va_scroll_tag_khuon** lúc 2026-11-30 13:52:43 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30g_camera_va_scroll_tag_khuon_20261130_135231`
+
+> **Đã cài gói 2026-11-30h_chong_trung_khuon_tag** lúc 2026-11-30 14:51:36 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30h_chong_trung_khuon_tag_20261130_145128`

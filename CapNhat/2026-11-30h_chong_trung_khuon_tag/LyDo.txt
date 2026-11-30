@@ -1,0 +1,6 @@
+Ngày: 30/11/2026
+Lý do: Chống trùng khuôn chuẩn hóa (bỏ _, -, khoảng trắng), đóng lỗ hổng /api/qr/assign cho phép sửa mã tài sản khuôn ngoài rule Danh mục, và bổ sung phân quyền riêng theo từng tên người dùng (viewUsers / editUsers).
+Thay đổi (Web\MesWeb.exe, Web\wwwroot\app.js, Web\wwwroot\app.css – không đổi DB):
+- MoldTagOcr.cs, Api.cs: chuẩn hóa NormKey đối chiếu và chặn 409 khi tạo trùng khuôn.
+- Access.cs, WebServer.cs: gắn POST /api/qr/assign vào rule catalog; bổ sung viewUsers / editUsers theo UserName (lưu trong WebSetting 'Access').
+- app.js, app.css: canView/canEdit hỗ trợ quyền theo tên người dùng; assignQr chặn nếu không có quyền sửa catalog; trang Phân quyền (#access) thêm cột Cấp riêng theo người dùng (+ Người).

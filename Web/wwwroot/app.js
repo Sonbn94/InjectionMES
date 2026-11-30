@@ -921,15 +921,20 @@ function hubOf(id) { return HUBS.filter(function (x) { return x.pages.indexOf(id
 /** Trang trong mục mà người dùng được xem (bỏ trang ẩn). */
 function hubPages(hub) { return hub.pages.map(pageById).filter(function (p) { return p && !p.hidden && canView(p); }); }
 var ADMIN_PAGES = { syshome: 1, users: 1, audit: 1, access: 1, notify: 1, checksheetcfg: 1, backup: 1, syscfg: 1, vpn: 1, menucfg: 1, upload: 1 }, DEF_EDIT = { cond: 2, downtime: 1, molds: 1, moldshot: 1, checksheet: 1, shotreport: 1, rejects: 1, catalog: 2 };
+function hasUser(list, uName) {
+  if (!list || !list.length || !uName) return false;
+  var low = String(uName).toLowerCase();
+  return list.some(function (x) { return String(x).toLowerCase() === low; });
+}
 function canView(p) {
   var u = state.user; if (ADMIN_PAGES[p.id]) return u.level >= 3;
   var a = state.access && state.access[p.id]; if (!a) return u.level >= p.level;
-  return a.on && (u.role === 'Admin' || a.view.indexOf(u.role) >= 0);
+  return a.on && (u.role === 'Admin' || a.view.indexOf(u.role) >= 0 || hasUser(a.viewUsers, u.userName));
 }
 function canEdit(id) {
   var u = state.user, a = state.access && state.access[id];
   if (!a) return DEF_EDIT[id] !== undefined && u.level >= DEF_EDIT[id];
-  return a.on && (u.role === 'Admin' || a.edit.indexOf(u.role) >= 0);
+  return a.on && (u.role === 'Admin' || a.edit.indexOf(u.role) >= 0 || hasUser(a.editUsers, u.userName));
 }
 /** Thanh điều hướng dưới cùng trên điện thoại (chỉ hiện trang người dùng được phép). */
 /** 21/11/2026: 5 nút – Tổng quan · Lý do dừng · [Quét QR giữa] · Shot khuôn · Menu. Thay khuôn: bấm máy / quét QR máy hoặc Menu. */
@@ -2879,8 +2884,12 @@ function qrIcon(text, onclick, cls) {
   b.title = 'Quét mã QR bằng camera'; return b;
 }
 
-/** Hỏi gán mã QR vừa quét (chưa gán cho khuôn nào) cho khuôn moldId. Promise<true | false>. */
+/** Hỏi gán mã QR vừa quét (chưa gán cho khuôn nào) cho khuôn moldId. Chỉ người có quyền sửa Danh mục mới được gán (30/11/2026). */
 function assignQr(r, moldId, moldName, oldAsset) {
+  if (!canEdit('catalog')) {
+    toast('Mã QR ' + (r.code || r.text) + ' chưa khớp khuôn nào – tài khoản của bạn không có quyền sửa Danh mục để gán mã tài sản khuôn.', true);
+    return Promise.resolve(false);
+  }
   if (!r.code) { toast('QR "' + r.text + '" không phải mã tài sản hợp lệ.', true); return Promise.resolve(false); }
   var replace = !!oldAsset && oldAsset !== r.code;
   if (!confirmBox('Mã QR ' + r.code + ' chưa gán cho khuôn nào.\n' + (replace ? 'Khuôn ' + moldName + ' đang có mã ' + oldAsset + ' – THAY bằng ' + r.code + '?' : 'Gán mã này cho khuôn ' + moldName + '?'))) return Promise.resolve(false);
@@ -5152,21 +5161,65 @@ function pageUsers(page, params) {
 
 // ------------------------------------------------------------ Phân quyền & bật/tắt chức năng (Quản trị)
 function pageAccess(page) {
-  var RO = ['Viewer', 'Supervisor', 'Engineer'], rows = [], out = h('div', { class: 'tablewrap' }), dirty = false;
-  var q = h('input', { type: 'search', placeholder: 'Tìm tên chức năng, quyền xem/sửa, mô tả…', style: 'width:280px;max-width:100%' }), cnt = h('span', { class: 'hint' });
-  function has(a, r) { return a.indexOf(r) >= 0; }
+  var RO = ['Viewer', 'Supervisor', 'Engineer'], rows = [], allUsers = [], out = h('div', { class: 'tablewrap' }), dirty = false;
+  var q = h('input', { type: 'search', placeholder: 'Tìm chức năng, vai trò, tên người dùng, mô tả…', style: 'width:300px;max-width:100%' }), cnt = h('span', { class: 'hint' });
+  function has(a, r) { return (a || []).indexOf(r) >= 0; }
   function setRole(a, r, on) { var i = a.indexOf(r); if (on && i < 0) a.push(r); if (!on && i >= 0) a.splice(i, 1); }
+  function uLabel(uName) {
+    var f = allUsers.filter(function (x) { return x.UserName.toLowerCase() === String(uName).toLowerCase(); })[0];
+    return f && f.FullName ? (f.FullName + ' (' + f.UserName + ')') : uName;
+  }
   function cb(on, fn, dis) { return h('input', { type: 'checkbox', checked: on, disabled: dis, onchange: function (e) { dirty = true; fn(e.target.checked); draw(); } }); }
+  function pickUsersDlg(p) {
+    var ov, uq = h('input', { type: 'search', placeholder: 'Tìm tên đăng nhập hoặc họ tên…', style: 'width:100%;box-sizing:border-box;margin-bottom:8px' });
+    var listEl = h('div', { class: 'acc-ulist' });
+    var vSet = (p.viewUsers || []).slice(), eSet = (p.editUsers || []).slice();
+    function renderList() {
+      clear(listEl);
+      var ws = words(uq.value);
+      var us = ws.length ? allUsers.filter(function (u) { return hasWords(u.UserName + ' ' + (u.FullName || '') + ' ' + (ROLES[u.Role] || u.Role), ws); }) : allUsers;
+      if (!us.length) { listEl.appendChild(h('div', { class: 'empty', text: 'Không tìm thấy người dùng phù hợp' })); return; }
+      us.forEach(function (u) {
+        var inV = has(vSet, u.UserName), inE = has(eSet, u.UserName);
+        var cV = h('input', { type: 'checkbox', checked: inV, onchange: function () { setRole(vSet, u.UserName, cV.checked); if (!cV.checked) { setRole(eSet, u.UserName, false); if (cE) cE.checked = false; } } });
+        var cE = p.hasEdit ? h('input', { type: 'checkbox', checked: inE, onchange: function () { setRole(eSet, u.UserName, cE.checked); if (cE.checked) { setRole(vSet, u.UserName, true); cV.checked = true; } } }) : null;
+        listEl.appendChild(h('div', { class: 'acc-urow' }, [
+          h('div', { class: 'acc-uinfo' }, [h('b', { text: u.FullName || u.UserName }), h('span', { class: 'hint', text: u.UserName + ' · ' + (ROLES[u.Role] || u.Role) })]),
+          h('div', { class: 'acc-uchks' }, [
+            h('label', { class: 'chk' }, [cV, h('span', { text: 'Xem' })]),
+            p.hasEdit ? h('label', { class: 'chk' }, [cE, h('span', { text: 'Sửa' })]) : null
+          ])
+        ]));
+      });
+    }
+    uq.addEventListener('input', renderList);
+    renderList();
+    ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) ov.remove(); } },
+      h('div', { class: 'dialog ocrdlg' }, [
+        h('h3', { text: 'Cấp quyền theo người dùng – ' + p.title }),
+        h('div', { class: 'body' }, [uq, listEl]),
+        h('div', { class: 'foot' }, [
+          btn('Hủy', function () { ov.remove(); }),
+          btn('Áp dụng', function () {
+            p.viewUsers = vSet; p.editUsers = eSet; dirty = true; ov.remove(); draw();
+          }, 'primary')
+        ])
+      ]));
+    document.body.appendChild(ov);
+  }
   function draw() {
     var ws = words(q.value), shown = 0;
     var t = h('table', { class: 'grid access' }), r1 = h('tr'), r2 = h('tr'), body = h('tbody');
     r1.appendChild(h('th', { rowspan: 2, text: 'Chức năng' })); r1.appendChild(h('th', { rowspan: 2, text: 'Bật' }));
     r1.appendChild(h('th', { colspan: 3, text: 'Được xem' })); r1.appendChild(h('th', { colspan: 3, text: 'Được nhập / sửa' }));
+    r1.appendChild(h('th', { rowspan: 2, text: 'Cấp riêng theo người dùng' }));
     r1.appendChild(h('th', { rowspan: 2, text: 'Nhập / sửa gồm' }));
     [0, 1].forEach(function () { RO.forEach(function (r) { r2.appendChild(h('th', { text: ROLES[r] })); }); });
     rows.forEach(function (p) {
+      p.viewUsers = p.viewUsers || []; p.editUsers = p.editUsers || [];
       if (ws.length) {
-        var txt = [p.title, p.id, p.on ? 'bật đang dùng' : 'tắt đang ẩn', p.editNote || 'chỉ xem',
+        var uTxt = p.viewUsers.concat(p.editUsers).map(uLabel).join(' ');
+        var txt = [p.title, p.id, p.on ? 'bật đang dùng' : 'tắt đang ẩn', p.editNote || 'chỉ xem', uTxt,
           p.view.map(function (r) { return ROLES[r] || r; }).join(' '), p.edit.map(function (r) { return ROLES[r] || r; }).join(' ')].join(' ');
         if (!hasWords(txt, ws)) return;
       }
@@ -5175,6 +5228,13 @@ function pageAccess(page) {
       tr.appendChild(h('td', { text: p.title })); tr.appendChild(h('td', null, cb(p.on, function (v) { p.on = v; })));
       RO.forEach(function (r) { tr.appendChild(h('td', null, cb(has(p.view, r), function (v) { setRole(p.view, r, v); if (!v) setRole(p.edit, r, false); }, !p.on))); });
       RO.forEach(function (r) { tr.appendChild(h('td', null, p.hasEdit ? cb(has(p.edit, r), function (v) { setRole(p.edit, r, v); if (v) setRole(p.view, r, true); }, !p.on) : h('span', { class: 'hint', text: '–' }))); });
+      var chips = [];
+      p.viewUsers.forEach(function (u) {
+        var isE = has(p.editUsers, u);
+        chips.push(h('span', { class: 'acc-chip' + (isE ? ' edit' : ''), title: uLabel(u) + (isE ? ' (Xem + Sửa)' : ' (Chỉ xem)'), text: (isE ? '✎ ' : '👁 ') + u }));
+      });
+      var bPick = btn('+ Người', function () { pickUsersDlg(p); }); bPick.disabled = !p.on;
+      tr.appendChild(h('td', { class: 'wrap' }, h('div', { class: 'acc-ucell' }, chips.concat([bPick]))));
       tr.appendChild(h('td', { class: 'wrap hint', text: p.hasEdit ? p.editNote || '' : 'chỉ xem' }));
       body.appendChild(tr);
     });
@@ -5182,13 +5242,13 @@ function pageAccess(page) {
     t.appendChild(h('thead', null, [r1, r2])); t.appendChild(body);
     clear(out).appendChild(t);
   }
-  function load() { api('GET', '/api/access').then(function (r) { rows = r.pages; dirty = false; draw(); }, fail); }
+  function load() { api('GET', '/api/access').then(function (r) { rows = r.pages; allUsers = r.users || []; dirty = false; draw(); }, fail); }
   function save(body, msg) {
     api('POST', '/api/access', body).then(function () { toast(msg + ' Đang tải lại menu…'); setTimeout(function () { location.reload(); }, 800); }, fail);
   }
   q.addEventListener('input', draw);
   page.appendChild(h('div', { class: 'bar' }, [
-    btn('Lưu phân quyền', function () { save({ pages: rows.map(function (p) { return { id: p.id, on: p.on, view: p.view, edit: p.edit }; }) }, 'Đã lưu.'); }, 'primary'),
+    btn('Lưu phân quyền', function () { save({ pages: rows.map(function (p) { return { id: p.id, on: p.on, view: p.view, edit: p.edit, viewUsers: p.viewUsers || [], editUsers: p.editUsers || [] }; }) }, 'Đã lưu.'); }, 'primary'),
     btn('Hủy thay đổi', function () { if (!dirty || confirmBox('Bỏ các thay đổi chưa lưu?')) load(); }),
     btn('Trả về mặc định', function () { if (confirmBox('Trả mọi chức năng về quyền mặc định và bật lại tất cả?')) save({ reset: true }, 'Đã trả về mặc định.'); }),
     q, cnt]));

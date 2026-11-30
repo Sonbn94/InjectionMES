@@ -1249,3 +1249,13 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
   .taggrid { grid-template-columns: 1fr; }
   .tagdlg .foot .btn, .ocrdlg .foot .btn { flex: 1; }
 }
+
+/* Phân quyền theo từng tên người dùng (30/11/2026) */
+.acc-ucell { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.acc-chip { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11.5px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; white-space: nowrap; }
+.acc-chip.edit { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; font-weight: 600; }
+.acc-ulist { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
+.acc-urow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px; border: 1px solid #eef0f2; border-radius: 6px; }
+.acc-uinfo { display: flex; flex-direction: column; min-width: 0; }
+.acc-uinfo b { font-size: 13.5px; }
+.acc-uchks { display: flex; align-items: center; gap: 10px; flex: none; }

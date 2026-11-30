@@ -65,6 +65,7 @@ namespace MesWeb
             new[] { "*", "/api/rejects", "rejects" },
             new[] { "*", "/api/catalog/", "catalog" },
             new[] { "*", "/api/molds/tag-", "catalog" },
+            new[] { "W", "/api/qr/assign", "catalog" },
             new[] { "*", "/api/comm/", "comm" },
             new[] { "*", "/api/bugs", "bugs" },
         };
@@ -73,6 +74,8 @@ namespace MesWeb
         {
             public bool On = true;
             public HashSet<Role> View = new HashSet<Role>(), Edit = new HashSet<Role>();
+            public HashSet<string> ViewUsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            public HashSet<string> EditUsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
 
         static readonly object _lock = new object();
@@ -129,7 +132,22 @@ namespace MesWeb
             return s;
         }
 
-        /// <summary>Ghép cấu hình đã lưu { "pages": { "lookup": { "on": true, "view": [...], "edit": [...] } } } vào mặc định.</summary>
+        static HashSet<string> Users(object o)
+        {
+            var s = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var a = o as List<object>;
+            if (a != null)
+                foreach (var x in a)
+                {
+                    string u = Convert.ToString(x ?? "").Trim();
+                    if (u != "") s.Add(u);
+                }
+            return s;
+        }
+
+        static List<string> UserNames(HashSet<string> s) { return s.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList(); }
+
+        /// <summary>Ghép cấu hình đã lưu { "pages": { "lookup": { "on": true, "view": [...], "edit": [...], "viewUsers": [...], "editUsers": [...] } } } vào mặc định.</summary>
         static void Merge(Dictionary<string, Cfg> d, Dictionary<string, object> j)
         {
             var pages = j == null ? null : MiniJson.Obj(j, "pages");
@@ -146,6 +164,9 @@ namespace MesWeb
                 if (x.ContainsKey("view")) c.View = Roles(x["view"]);
                 if (x.ContainsKey("edit")) c.Edit = p.Edit.HasValue ? Roles(x["edit"]) : new HashSet<Role>();
                 foreach (var r in c.Edit) c.View.Add(r);          // được sửa thì phải được xem
+                if (x.ContainsKey("viewUsers")) c.ViewUsers = Users(x["viewUsers"]);
+                if (x.ContainsKey("editUsers")) c.EditUsers = p.Edit.HasValue ? Users(x["editUsers"]) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var u in c.EditUsers) c.ViewUsers.Add(u);
             }
         }
 
@@ -160,18 +181,20 @@ namespace MesWeb
             return null;
         }
 
-        public static bool Allowed(string page, string method, Role role)
+        public static bool Allowed(string page, string method, Role role, string userName = null)
         {
             Cfg c;
             if (!Current.TryGetValue(page, out c)) return role == Role.Admin;
             if (!c.On) return false;
             if (role == Role.Admin) return true;
-            return method == "GET" ? c.View.Contains(role) : c.Edit.Contains(role);
+            if (method == "GET")
+                return c.View.Contains(role) || (!string.IsNullOrEmpty(userName) && c.ViewUsers.Contains(userName));
+            return c.Edit.Contains(role) || (!string.IsNullOrEmpty(userName) && c.EditUsers.Contains(userName));
         }
 
         static List<string> Names(HashSet<Role> s) { return s.OrderBy(r => r).Select(r => r.ToString()).ToList(); }
 
-        /// <summary>GET /api/access – mọi người đăng nhập (để web ẩn/hiện menu).</summary>
+        /// <summary>GET /api/access – mọi người đăng nhập (để web ẩn/hiện menu). Quản trị nhận thêm danh sách người dùng để phân quyền theo tên.</summary>
         public static object Get(Ctx c)
         {
             var cur = Current;
@@ -180,13 +203,19 @@ namespace MesWeb
             {
                 var x = cur[p.Id];
                 list.Add(Json.Obj("id", p.Id, "title", p.Title, "on", x.On, "view", Names(x.View), "edit", Names(x.Edit),
+                    "viewUsers", UserNames(x.ViewUsers), "editUsers", UserNames(x.EditUsers),
                     "hasEdit", p.Edit.HasValue, "editNote", p.EditNote,
                     "defView", p.View.ToString(), "defEdit", p.Edit.HasValue ? p.Edit.Value.ToString() : null));
             }
-            return Json.Obj("pages", list);
+            var res = Json.Obj("pages", list);
+            if (c.Session != null && c.Session.Role == Role.Admin)
+            {
+                res["users"] = Sql.Query("SELECT UserName, FullName, Role FROM dbo.AppUser WHERE Active = 1 AND Role <> N'Admin' ORDER BY FullName, UserName");
+            }
+            return res;
         }
 
-        /// <summary>POST /api/access – Quản trị lưu cấu hình. body { pages: [ { id, on, view: [...], edit: [...] } ] } hoặc { reset: true }.</summary>
+        /// <summary>POST /api/access – Quản trị lưu cấu hình. body { pages: [ { id, on, view, edit, viewUsers, editUsers } ] } hoặc { reset: true }.</summary>
         public static object Save(Ctx c)
         {
             object reset;
@@ -208,8 +237,14 @@ namespace MesWeb
                     var view = Roles(x.ContainsKey("view") ? x["view"] : null);
                     var edit = def.Edit.HasValue ? Roles(x.ContainsKey("edit") ? x["edit"] : null) : new HashSet<Role>();
                     foreach (var r in edit) view.Add(r);
+                    var viewUsers = Users(x.ContainsKey("viewUsers") ? x["viewUsers"] : null);
+                    var editUsers = def.Edit.HasValue ? Users(x.ContainsKey("editUsers") ? x["editUsers"] : null) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var u in editUsers) viewUsers.Add(u);
                     object on;
-                    pages[def.Id] = Json.Obj("on", !(x.TryGetValue("on", out on) && on is bool) || (bool)on, "view", Names(view), "edit", Names(edit));
+                    var po = Json.Obj("on", !(x.TryGetValue("on", out on) && on is bool) || (bool)on, "view", Names(view), "edit", Names(edit));
+                    if (viewUsers.Count > 0) po["viewUsers"] = UserNames(viewUsers);
+                    if (editUsers.Count > 0) po["editUsers"] = UserNames(editUsers);
+                    pages[def.Id] = po;
                 }
                 json = Json.Write(Json.Obj("pages", pages));
             }

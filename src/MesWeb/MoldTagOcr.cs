@@ -358,6 +358,12 @@ namespace MesWeb
             return null;
         }
 
+        static string NormKey(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            return Regex.Replace(s.Trim().ToUpperInvariant(), @"[\s_\-]+", "");
+        }
+
         static Dictionary<string, object> FindExistingMold(Dictionary<string, object> parsed, out string matchedBy)
         {
             matchedBy = null;
@@ -373,23 +379,31 @@ namespace MesWeb
             }
             if (dt == null || dt.Rows.Count == 0)
             {
-                string model = Convert.ToString(parsed["Model"] ?? "").Trim();
-                string item = Convert.ToString(parsed["Item"] ?? "").Trim();
-                string no = Convert.ToString(parsed["MoldNo"] ?? "").Trim();
-                if (!string.IsNullOrEmpty(model) && !string.IsNullOrEmpty(item) && !string.IsNullOrEmpty(no))
+                string nm = NormKey(Convert.ToString(parsed["Model"] ?? ""));
+                string ni = NormKey(Convert.ToString(parsed["Item"] ?? ""));
+                string nn = Convert.ToString(parsed["MoldNo"] ?? "").Trim().TrimStart('#').Trim().ToUpperInvariant();
+                if (!string.IsNullOrEmpty(nm) && !string.IsNullOrEmpty(ni) && !string.IsNullOrEmpty(nn))
                 {
                     dt = Sql.Query(
-                        "SELECT TOP (1) " + cols + " FROM dbo.Mold WHERE Model = @m AND Item = @i AND MoldNo = @n",
-                        "@m", model, "@i", item, "@n", no);
+                        "SELECT TOP (1) " + cols + " FROM dbo.Mold " +
+                        "WHERE REPLACE(REPLACE(REPLACE(UPPER(LTRIM(RTRIM(ISNULL(Model,N'')))),N'_',N''),N'-',N''),N' ',N'') = @m " +
+                        "  AND REPLACE(REPLACE(REPLACE(UPPER(LTRIM(RTRIM(ISNULL(Item,N'')))),N'_',N''),N'-',N''),N' ',N'') = @i " +
+                        "  AND UPPER(LTRIM(RTRIM(REPLACE(ISNULL(MoldNo,N''),N'#',N'')))) = @n " +
+                        "ORDER BY Active DESC, MoldId",
+                        "@m", nm, "@i", ni, "@n", nn);
                     if (dt.Rows.Count == 1) matchedBy = "Model+Item+MoldNo";
                 }
             }
             if (dt == null || dt.Rows.Count == 0)
             {
-                string code = Convert.ToString(parsed["Code"] ?? "").Trim();
-                if (!string.IsNullOrEmpty(code))
+                string nc = NormKey(Convert.ToString(parsed["Code"] ?? ""));
+                if (!string.IsNullOrEmpty(nc))
                 {
-                    dt = Sql.Query("SELECT TOP (1) " + cols + " FROM dbo.Mold WHERE Code = @c", "@c", code);
+                    dt = Sql.Query(
+                        "SELECT TOP (1) " + cols + " FROM dbo.Mold " +
+                        "WHERE REPLACE(REPLACE(REPLACE(UPPER(LTRIM(RTRIM(ISNULL(Code,N'')))),N'_',N''),N'-',N''),N' ',N'') = @c " +
+                        "ORDER BY Active DESC, MoldId",
+                        "@c", nc);
                     if (dt.Rows.Count == 1) matchedBy = "Code";
                 }
             }
@@ -460,12 +474,26 @@ namespace MesWeb
             bool noCounter = vals.ContainsKey("NoCounter") && vals["NoCounter"] != null && Convert.ToBoolean(vals["NoCounter"]);
             string asset = Cut(S("AssetCode").ToUpperInvariant(), 100);
 
-            // Kiểm tra trùng mã khuôn hoặc mã tài sản với khuôn khác
+            // Kiểm tra trùng mã khuôn, mã tài sản hoặc trùng bộ (Model, Item, Số #) chuẩn hóa (bỏ _, -, khoảng trắng) với khuôn khác
             var dupCode = Sql.Scalar(
-                "SELECT TOP (1) MoldId FROM dbo.Mold WHERE Code = @c AND (@id IS NULL OR MoldId <> @id)",
-                "@c", code, "@id", (object)moldId ?? DBNull.Value);
+                "SELECT TOP (1) MoldId FROM dbo.Mold WHERE REPLACE(REPLACE(REPLACE(UPPER(LTRIM(RTRIM(ISNULL(Code,N'')))),N'_',N''),N'-',N''),N' ',N'') = @c AND (@id IS NULL OR MoldId <> @id)",
+                "@c", NormKey(code), "@id", (object)moldId ?? DBNull.Value);
             if (dupCode != null && dupCode != DBNull.Value)
-                throw new ApiException(409, "Mã khuôn \"" + code + "\" đã tồn tại (MoldId #" + dupCode + ").");
+                throw new ApiException(409, "Mã khuôn \"" + code + "\" đã tồn tại (MoldId #" + dupCode + ") – hãy chọn chế độ Cập nhật khuôn đó thay vì thêm mới.");
+            var dupKey = Sql.Query(
+                "SELECT TOP (1) MoldId, Code, AssetCode FROM dbo.Mold " +
+                "WHERE REPLACE(REPLACE(REPLACE(UPPER(LTRIM(RTRIM(ISNULL(Model,N'')))),N'_',N''),N'-',N''),N' ',N'') = @m " +
+                "  AND REPLACE(REPLACE(REPLACE(UPPER(LTRIM(RTRIM(ISNULL(Item,N'')))),N'_',N''),N'-',N''),N' ',N'') = @i " +
+                "  AND UPPER(LTRIM(RTRIM(REPLACE(ISNULL(MoldNo,N''),N'#',N'')))) = @n " +
+                "  AND (@id IS NULL OR MoldId <> @id)",
+                "@m", NormKey(model), "@i", NormKey(item), "@n", moldNo.ToUpperInvariant(), "@id", (object)moldId ?? DBNull.Value);
+            if (dupKey.Rows.Count > 0)
+            {
+                var r0 = dupKey.Rows[0];
+                throw new ApiException(409, "Đã có khuôn cùng Model / Item / Số #: \"" + r0["Code"] + "\" (ID #" + r0["MoldId"] +
+                    (r0["AssetCode"] != DBNull.Value && Convert.ToString(r0["AssetCode"]) != "" ? ", mã tài sản " + r0["AssetCode"] : "") +
+                    ") – hãy chọn khuôn đó ở mục Đối tượng lưu để Cập nhật thay vì tạo trùng.");
+            }
             if (!string.IsNullOrEmpty(asset))
             {
                 var dupAsset = Sql.Scalar(
