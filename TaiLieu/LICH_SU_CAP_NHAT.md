@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (s) – Máy chạy ngoài KH ca + tự ghép khuôn cùng loại (gói `2026-12-01s_ngoai_kh_ca_ghep_khuon_cung_loai`)
+**Lý do**: anh Sơn (ảnh điện thoại 20:02): A-01 chạy SM-X526B BRACKET_FRONT #9 không hiện SX / KH ca; cần biết cả trường hợp máy chạy mã không có KH ca mà PO tuần chưa đạt.
+**Chẩn đoán**: khuôn #9 (MoldId 184, lắp A-01 lúc 09:26) CHƯA ghép mã – admin ghép tay #2 #3 #4 #8 #10 #11 với GH98-50004A nhưng sót #9 (mã có KH cả 2 ca ngày 01/12).
+**Nội dung** (không đổi DB, Claude tự sửa): `PlanMatch.AutoMatch` thêm bước ghép khuôn chưa ghép, cùng Model + Item (bỏ dấu cách / _ / -) với khuôn đã ghép → cùng mã (Source auto, "Tự ghép (cùng Model + Item)"; bỏ qua mã đánh dấu Không phải hàng đúc); chạy mỗi lần đọc KHSX. Thử đọc-chỉ trên MES: đúng 1 cặp (#9 → GH98-50004A). `PlanNow` InPlan = có KH đúng ca hiện tại (trước đây có PO tuần cũng tính). `app.js`: máy chạy mã không có KH ca → nhãn cam **Ngoài KH ca** + % so với công suất 1 ca; dòng PO tuần thêm "thiếu N" khi PO chưa đạt; ô Tiến độ KH ca chỉ tính máy đúng KH.
+**Kiểm tra**: 30 trang × 3 cỡ 0 lỗi; thẻ A-11 (MES_THU, ngoài KH ca đêm) nhãn vừa ô 1280 / 375. **ĐÃ CÀI 01/12 20:15** – log 20:15:16 "tự ghép 1 cặp", PlanItemMold có 184 → GH98-50004A. Quay lại: `Backup\2026-12-01s_ngoai_kh_ca_ghep_khuon_cung_loai_20261201_201507\Web` (+ xóa dòng PlanItemMold MoldId 184 nếu cần).
+
 ## 2026-12-01 (r) – Lý do dừng: tab Chưa gán theo ca + tab Lịch sử nhập (gói `2026-12-01r_nhat_ky_ly_do_dung`)
 **Lý do**: anh Sơn: "Chưa gán lý do dừng theo ca" thành tab con của Nhập liệu lý do dừng; thêm tab lịch sử nhập lý do dừng. Anh duyệt phương án thêm bảng nhật ký.
 **Nội dung**: `Database\61_NhatKyLyDoDung.sql` – bảng `dbo.DowntimeReasonLog` (Ts, UserName, Source manual/auto, MachineId, StartTime, EndTime, StopSec, Events, OldReason, OldMixed, NewReason, Note) + GRANT. `DowntimeLog.cs` (mới) ghi 1 dòng / máy mỗi lần gán, TRƯỚC câu UPDATE (lấy lý do cũ); gán lại y hệt thì bỏ qua; gọi ở `Api.SetReason` (tay) và `DowntimeAuto` (tự động); không ghi phần "tự nối". API `GET /api/downtime/log` (machine, from, to, source; TOP 5000). `app.js`: trang Lý do dừng 3 tab (Nhập lý do dừng · Chưa gán theo ca – chỉ hiện khi có quyền trang dtshift · Lịch sử nhập); trang `dtshift` ẩn khỏi menu, `#dtshift` chuyển sang `#downtime?tab=shift`. `huongdan.html` mục Lý do dừng.
@@ -1808,3 +1814,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01q_anh_ocr_tren_o_nhap_shot** lúc 2026-12-01 18:56:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01q_anh_ocr_tren_o_nhap_shot_20261201_185635`
 
 > **Đã cài gói 2026-12-01r_nhat_ky_ly_do_dung** lúc 2026-12-01 19:21:29 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01r_nhat_ky_ly_do_dung_20261201_192117`
+
+> **Đã cài gói 2026-12-01s_ngoai_kh_ca_ghep_khuon_cung_loai** lúc 2026-12-01 20:15:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01s_ngoai_kh_ca_ghep_khuon_cung_loai_20261201_201507`

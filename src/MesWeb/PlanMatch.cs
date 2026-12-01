@@ -262,7 +262,21 @@ namespace MesWeb
 
                 if (matchedItems > 0)
                     Program.Log("KHSX: tự ghép " + matchedItems + " mã hàng với khuôn");
-                return matchedItems;
+
+                // 01/12/2026: khuôn mới chưa ghép nhưng cùng Model + Item với khuôn đã ghép (khác số #) → nhận cùng mã hàng
+                // (vd BRACKET_FRONT #9 lắp A-01 bị sót khi ghép tay #2, #3, #4, #8, #10, #11). Bỏ qua mã đã đánh dấu "Không phải hàng đúc".
+                int sib = Sql.Exec(
+                    "INSERT INTO dbo.PlanItemMold (ItemCode, MoldId, Source, Score, UpdatedBy) " +
+                    "SELECT DISTINCT p.ItemCode, m.MoldId, 'auto', 1.00, N'Tự ghép (cùng Model + Item)' " +
+                    "FROM dbo.Mold m " +
+                    "JOIN dbo.Mold s ON s.MoldId <> m.MoldId AND s.Model = m.Model " +
+                    " AND UPPER(REPLACE(REPLACE(REPLACE(s.Item, N' ', N''), N'_', N''), N'-', N'')) = UPPER(REPLACE(REPLACE(REPLACE(m.Item, N' ', N''), N'_', N''), N'-', N'')) " +
+                    "JOIN dbo.PlanItemMold p ON p.MoldId = s.MoldId " +
+                    "WHERE m.Active = 1 AND ISNULL(m.Model, N'') <> N'' AND ISNULL(m.Item, N'') <> N'' " +
+                    " AND NOT EXISTS (SELECT 1 FROM dbo.PlanItemMold x WHERE x.MoldId = m.MoldId) " +
+                    " AND NOT EXISTS (SELECT 1 FROM dbo.PlanItemMold x WHERE x.ItemCode = p.ItemCode AND x.MoldId IS NULL)");
+                if (sib > 0) Program.Log("KHSX: tự ghép " + sib + " cặp mã hàng ↔ khuôn cùng Model + Item với khuôn đã ghép");
+                return matchedItems + sib;
             }
         }
 

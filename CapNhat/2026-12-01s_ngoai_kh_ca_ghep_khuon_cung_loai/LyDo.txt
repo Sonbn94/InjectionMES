@@ -1,0 +1,6 @@
+﻿Ngày: 01/12/2026
+Lý do: Anh Sơn (ảnh điện thoại): máy A-01 chạy SM-X526B BRACKET_FRONT #9 không hiện SX / KH ca. Nguyên nhân: khuôn #9 chưa ghép mã (các khuôn #2 #3 #4 #8 #10 #11 đã ghép tay GH98-50004A, sót #9). Anh cũng cần biết trường hợp máy chạy mã không có KH ca nhưng PO tuần chưa đạt.
+Thay đổi (không đổi DB):
+- Web\MesWeb.exe: PlanMatch.AutoMatch tự ghép khuôn chưa ghép cùng Model + Item (bỏ qua dấu cách / _ / -) với khuôn đã ghép (chạy mỗi lần đọc KHSX, 5 phút); PlanNow: InPlan chỉ khi có KH đúng ca hiện tại.
+- Web\wwwrootpp.js: thẻ máy chạy mã không có KH ca -> nhãn cam "Ngoài KH ca" (so với công suất 1 ca), dòng PO tuần thêm "thiếu N" khi PO chưa đạt; ô Tiến độ KH ca chỉ tính máy đúng KH.
+Không dừng InjectionCollector.

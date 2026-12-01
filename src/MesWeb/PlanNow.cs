@@ -119,11 +119,8 @@ item_info AS (
            CASE WHEN ps_info.DayCapacity IS NOT NULL THEN ISNULL(ps_info.Color, N'') ELSE ISNULL(po_info.Color, N'') END AS Color,
            CASE WHEN EXISTS (
                SELECT 1 FROM dbo.PlanShift ps
-               WHERE ps.ItemCode = p.ItemCode AND ps.ShiftDate = @shiftDate AND ps.ShiftId = @shiftId
-           ) OR EXISTS (
-               SELECT 1 FROM dbo.PlanWeekPo po
-               WHERE po.ItemCode = p.ItemCode AND po.WeekStart = @weekStart
-           ) THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS InPlan
+               WHERE ps.ItemCode = p.ItemCode AND ps.ShiftDate = @shiftDate AND ps.ShiftId = @shiftId AND ps.PlanQty > 0
+           ) THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS InPlan   -- chỉ KH đúng ca hiện tại (01/12/2026: chạy ngoài KH ca → báo riêng)
     FROM picked p
     OUTER APPLY (
         SELECT TOP 1 ps.DayCapacity, ps.Model, ps.Item, ps.Color

@@ -1149,19 +1149,19 @@ function pageOverview(page) {
         var mp = planCache.byMid[r.MachineId];
         var planCell;
         if (mp && mp.Capa > 0) {
-          sumPlanParts += mp.Parts || 0;
-          sumPlanCapa += mp.Capa;
+          if (mp.InPlan) { sumPlanParts += mp.Parts || 0; sumPlanCapa += mp.Capa; }   // ô tổng chỉ tính máy chạy đúng KH ca
           var pRatio = (mp.Parts || 0) / mp.Capa;
           var pCol = pRatio >= elap * 0.9 ? 'var(--run)' : 'var(--idle)';
           var pTitle = mp.ItemCode + ' · ' + num(mp.Parts || 0) + ' / ' + num(mp.Capa) + ' sp'
             + (mp.Estimated ? ' (≈ đoán mã)' : '')
             + (mp.InPlan ? '' : ' · ngoài KH ca');
-          planCell = h('div', { class: 'cplan', title: 'Đã SX / KH ca của máy: ' + pTitle }, [h('small', null, ['SX / KH ca ', h('i', { style: 'color:' + pCol, text: num(pRatio * 100, 0) + '%' })]), h('b', null, [h('span', { style: 'color:' + pCol, text: num(mp.Parts || 0) }), ' / ' + num(mp.Capa)])]);   // thực tế / kế hoạch cùng cỡ chữ + % (01/12/2026)
+          planCell = h('div', { class: 'cplan', title: (mp.InPlan ? 'Đã SX / KH ca của máy: ' : 'Ca này KHSX không xếp mã ' + mp.ItemCode + ' – so với công suất 1 ca (1 day working ÷ 2): ') + pTitle }, [h('small', null, [mp.InPlan ? 'SX / KH ca ' : h('i', { style: 'color:var(--idle)', text: 'Ngoài KH ca ' }), h('i', { style: 'color:' + pCol, text: num(pRatio * 100, 0) + '%' })]), h('b', null, [h('span', { style: 'color:' + pCol, text: num(mp.Parts || 0) }), ' / ' + num(mp.Capa)])]);   // thực tế / kế hoạch cùng cỡ chữ + % (01/12/2026)
         } else {
           planCell = h('div', { class: 'cplan' }, [h('small', { text: 'SX / KH ca' }), h('b', { text: '–' })]);
         }
         var noteText = st === 3 ? r.AlarmText : st === 0 ? r.LastError : r.ProductName;
-        var poTxt = mp && mp.PoWeek ? 'PO tuần ' + num(mp.WeekProd || 0) + '/' + num(mp.PoWeek) : '';   // đã SX / KH theo từng máy (01/12/2026)
+        var poShort = mp && mp.PoWeek ? Math.max(0, mp.PoWeek - (mp.WeekProd || 0)) : 0;
+        var poTxt = mp && mp.PoWeek ? 'PO tuần ' + num(mp.WeekProd || 0) + '/' + num(mp.PoWeek) + (!mp.InPlan && poShort > 0 ? ' · thiếu ' + num(poShort) : '') : '';   // ngoài KH ca mà PO còn thiếu → vẫn cần SX (01/12/2026)
         var poTitle = poTxt ? mp.ItemCode + ' · đã SX / PO tuần của mã (mọi máy, từ Thứ 7): ' + num(mp.WeekProd || 0) + ' / ' + num(mp.PoWeek) + ' sp' + (noteText ? ' · ' + noteText : '') : '';
         if (poTxt && st !== 3 && st !== 0) noteText = poTxt;
         var noMoldRun = st === 1 && !r.MoldCode;   // máy chạy mà chưa khai báo khuôn → màu riêng (01/12/2026)
