@@ -53,7 +53,8 @@ namespace MesWeb
             "value = integer shot count read from the counter display (e.g. 280423 for \"0280423\"), or null if unreadable; " +
             "raw = exact digits string shown on the display keeping leading zeros (e.g. \"0280423\"); " +
             "box = tight bounding box [ymin, xmin, ymax, xmax] normalized 0..1000 around ONLY the numeric display window showing the digits, or null if not found; " +
-            "serial = counter serial printed next to the LCD if visible (e.g. CSC2539J80252), else \"\".";
+            "serial = counter serial printed next to the LCD if visible (e.g. CSC2539J80252), else \"\"." +
+            " Read EVERY digit cell of the display from left to right and never drop the rightmost digit: LCD counters usually show 7 digits (e.g. \"0186221\"); on mechanical counters the rightmost wheel may be rolling between two numbers or be darker – still report one digit for it (the digit occupying the larger part of its window). raw must contain exactly one character per digit cell shown on the display.";
 
         interface IMoldTagOcrProvider
         {
@@ -241,7 +242,9 @@ namespace MesWeb
                 throw new ApiException(400, "Bộ OCR không được hỗ trợ: " + opt.Engine);
 
             byte[] apiJpeg = ShrinkJpegForApi(jpeg, 1024, 82);
-            OcrRawResult raw = provider.Recognize(apiJpeg, opt, SystemPrompt);
+            string usedModel;
+            long ms;
+            OcrRawResult raw = RecognizeLogged(provider, apiJpeg, opt, SystemPrompt, "tag khuôn", out usedModel, out ms);
             var parsed = NormalizeParsed(raw.Fields);
             string matchedBy;
             var matched = FindExistingMold(parsed, out matchedBy);
@@ -586,6 +589,82 @@ namespace MesWeb
             return PhotoStore.Send(rel, "Ảnh tag khuôn không còn trên ổ đĩa.");
         }
 
+        static readonly object _quotaLock = new object();
+        static readonly Dictionary<string, DateTime> _quotaUntil = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Gọi OCR, đo thời gian, ghi log; Gemini báo hết hạn mức (429) → thử lần lượt moldOcrFallbackModels.
+        /// Model vừa báo 429 bị bỏ qua 60 giây. Hết cả → ApiException(429) thông báo dễ hiểu.</summary>
+        static OcrRawResult RecognizeLogged(IMoldTagOcrProvider provider, byte[] jpeg, OcrOptions opt, string prompt, string what, out string modelUsed, out long ms)
+        {
+            var models = new List<string>();
+            if (!string.IsNullOrWhiteSpace(opt.Model)) models.Add(opt.Model.Trim());
+            if (string.Equals(opt.Engine, "gemini", StringComparison.OrdinalIgnoreCase))
+            {
+                string fb = SysSettings.Text("moldOcrFallbackModels") ?? "";
+                foreach (string part in fb.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    string m = part.Trim();
+                    if (m != "" && !models.Any(x => x.Equals(m, StringComparison.OrdinalIgnoreCase)))
+                        models.Add(m);
+                }
+            }
+            if (models.Count == 0) models.Add(opt.Model ?? "");
+
+            var candidates = new List<string>();
+            DateTime now = DateTime.Now;
+            lock (_quotaLock)
+            {
+                foreach (string m in models)
+                {
+                    DateTime until;
+                    if (!_quotaUntil.TryGetValue(m, out until) || until <= now)
+                        candidates.Add(m);
+                }
+            }
+            if (candidates.Count == 0) candidates.Add(models[0]);
+
+            var totalSw = Stopwatch.StartNew();
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                string m = candidates[i];
+                var o2 = new OcrOptions
+                {
+                    Engine = opt.Engine,
+                    Model = m,
+                    Endpoint = opt.Endpoint,
+                    ApiKey = opt.ApiKey,
+                    TimeoutMs = opt.TimeoutMs
+                };
+                var sw = Stopwatch.StartNew();
+                try
+                {
+                    OcrRawResult res = provider.Recognize(jpeg, o2, prompt);
+                    lock (_quotaLock) { _quotaUntil.Remove(m); }
+                    ms = totalSw.ElapsedMilliseconds;
+                    modelUsed = m;
+                    bool isFallback = !string.Equals(m, opt.Model, StringComparison.OrdinalIgnoreCase);
+                    Program.Log("OCR " + what + ": " + sw.ElapsedMilliseconds + " ms · " + m + (isFallback ? " (dự phòng)" : ""));
+                    return res;
+                }
+                catch (OcrQuotaException qe)
+                {
+                    long attemptMs = sw.ElapsedMilliseconds;
+                    lock (_quotaLock) { _quotaUntil[m] = DateTime.Now.AddSeconds(60); }
+                    Program.Log("OCR " + what + ": " + m + " hết hạn mức (429) sau " + attemptMs + " ms: " + Cut(Regex.Replace(qe.Message, @"\s+", " "), 700));
+                }
+                catch (Exception ex)
+                {
+                    long attemptMs = sw.ElapsedMilliseconds;
+                    Program.Log("OCR " + what + " lỗi (" + m + ", " + attemptMs + " ms): " + Cut(ex.Message, 300));
+                    throw;
+                }
+            }
+
+            ms = totalSw.ElapsedMilliseconds;
+            modelUsed = "";
+            throw new ApiException(429, "AI đọc ảnh đã hết hạn mức miễn phí của Google (Gemini báo 429) – hãy nhập tay. Quản trị: bật thanh toán cho API key Gemini hoặc thêm model dự phòng trong Cài đặt hệ thống.");
+        }
+
         // ================================================================== OCR + tự cắt vùng số bộ đếm shot khuôn (30/11/2026)
         static object CounterOcr(Ctx c)
         {
@@ -598,7 +677,9 @@ namespace MesWeb
                 throw new ApiException(400, "Bộ OCR không được hỗ trợ: " + opt.Engine);
 
             byte[] apiJpeg = ShrinkJpegForApi(jpeg, 900, 80);
-            OcrRawResult res = provider.Recognize(apiJpeg, opt, CounterPrompt);
+            string usedModel;
+            long ms;
+            OcrRawResult res = RecognizeLogged(provider, apiJpeg, opt, CounterPrompt, "bộ đếm", out usedModel, out ms);
             var f = res.Fields ?? new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
 
             string rawDigits = "";
@@ -632,20 +713,63 @@ namespace MesWeb
             string cropDataUrl = box != null ? CropRegionJpeg(jpeg, box) : null;
 
             var geoObj = Json.Obj("src", "api", "engine", opt.Engine);
+            geoObj["model"] = usedModel;
             if (box != null) geoObj["box"] = box;
             if (val.HasValue) geoObj["ocrValue"] = val.Value;
             if (rawDigits != "") geoObj["ocrRaw"] = rawDigits;
             string geoJson = Json.Write(geoObj);
             if (geoJson.Length > 590) geoJson = geoJson.Substring(0, 590);
 
+            int moldId = 0;
+            string warn = null;
+            long? last = null, est = null;
+            try
+            {
+                if (val.HasValue)
+                {
+                    int digits = SysSettings.Int("moldOcrDigits");
+                    if (digits > 0 && rawDigits.Length > 0 && rawDigits.Length < digits)
+                        warn = "chỉ đọc được " + rawDigits.Length + "/" + digits + " chữ số, có thể thiếu số";
+
+                    if (int.TryParse(c.S("moldId", ""), out moldId) && moldId > 0 && MoldShotApi.Installed())
+                    {
+                        var t = Sql.Query("SELECT LastValue, EstValue FROM dbo.vw_MoldShotStatus WHERE MoldId = @k", "@k", moldId);
+                        if (t.Rows.Count > 0)
+                        {
+                            if (t.Rows[0][0] != null && !(t.Rows[0][0] is DBNull)) last = Convert.ToInt64(t.Rows[0][0]);
+                            if (t.Rows[0][1] != null && !(t.Rows[0][1] is DBNull)) est = Convert.ToInt64(t.Rows[0][1]);
+                        }
+                        var vi = new CultureInfo("vi-VN");
+                        if (warn == null && last.HasValue && val.Value < last.Value)
+                            warn = "nhỏ hơn số đọc lần trước " + last.Value.ToString("N0", vi);
+                        else if (warn == null && est.HasValue && last.HasValue)
+                        {
+                            long dev = val.Value - est.Value;
+                            long baseShots = Math.Max(0, est.Value - last.Value);
+                            double lim = Math.Max(SysSettings.Int("moldDevShots"), SysSettings.Num("moldDevPct") / 100.0 * baseShots);
+                            if (Math.Abs(dev) > lim)
+                                warn = "lệch " + (dev >= 0 ? "+" : "") + dev.ToString("N0", vi) + " so với ước tính " + est.Value.ToString("N0", vi);
+                        }
+                    }
+                    if (warn != null)
+                        Program.Log("OCR bộ đếm: khuôn #" + moldId + " AI đọc " + val + " – nghi sai: " + warn);
+                }
+            }
+            catch (Exception ex) { Program.Log("OCR bộ đếm: lỗi kiểm tra cảnh báo: " + ex.Message); }
+
             return Json.Obj(
                 "engine", opt.Engine,
+                "model", usedModel,
+                "ms", ms,
                 "value", val,
                 "raw", rawDigits,
                 "serial", serial,
                 "box", box,
                 "crop", cropDataUrl,
-                "geo", geoJson);
+                "geo", geoJson,
+                "warn", warn,
+                "last", last,
+                "est", est);
         }
 
         static int[] ParseBox(object o)
@@ -822,6 +946,7 @@ namespace MesWeb
             }
             catch (WebException ex)
             {
+                int code = ex.Response is HttpWebResponse ? (int)((HttpWebResponse)ex.Response).StatusCode : 0;
                 string detail = "";
                 if (ex.Response != null)
                 {
@@ -832,7 +957,8 @@ namespace MesWeb
                     }
                     catch { }
                 }
-                if (detail.Length > 300) detail = detail.Substring(0, 300) + "…";
+                if (detail.Length > 700) detail = detail.Substring(0, 700) + "…";
+                if (code == 429) throw new OcrQuotaException(detail);
                 throw new ApiException(502, "Bộ OCR trả lỗi (" + ex.Message + ")" + (detail == "" ? "" : ": " + detail));
             }
         }
@@ -855,6 +981,8 @@ namespace MesWeb
             return d ?? new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         }
 
+        class OcrQuotaException : Exception { public OcrQuotaException(string detail) : base(detail) { } }
+
         // ================================================================== Provider 1: Gemini Vision API
         class GeminiOcrProvider : IMoldTagOcrProvider
         {
@@ -871,6 +999,8 @@ namespace MesWeb
                 var genCfg = Json.Obj("temperature", 0.0, "responseMimeType", "application/json", "maxOutputTokens", 320);
                 if (opt.Model.IndexOf("gemini-3", StringComparison.OrdinalIgnoreCase) >= 0)
                     genCfg["thinkingConfig"] = Json.Obj("thinkingLevel", "minimal");
+                else if (opt.Model.IndexOf("gemini-2.5-flash", StringComparison.OrdinalIgnoreCase) >= 0)
+                    genCfg["thinkingConfig"] = Json.Obj("thinkingBudget", 0);   // 2.5 Flash: tắt suy luận – nhanh, không ăn vào 320 token đầu ra
 
                 var payload = Json.Obj(
                     "contents", new object[] {

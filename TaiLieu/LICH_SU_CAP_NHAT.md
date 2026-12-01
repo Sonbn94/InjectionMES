@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (g) – AI OCR bộ đếm: model dự phòng khi hết hạn mức, log thời gian, cảnh báo số đáng ngờ (gói `2026-12-01g_ocr_du_phong_canh_bao_so`)
+**Lý do**: anh Sơn yêu cầu kiểm tra AI OCR shot khuôn (thời gian phản hồi, vài số phải sửa). Kết quả 30/11–01/12: 14 lần OCR, đúng 11, sai 3 (#146 6.748 → 67.489 và #158 18.622 → 186.221 bỏ chữ số cuối; #139 ảnh LCD mờ 69.413 → 69.919) – cả 3 công nhân sửa trước khi ghi, DB không có số sai. Từ 07:10 01/12 Google trả 429: `generate_content_free_tier_requests, limit: 20, model: gemini-3-flash` (gói miễn phí 20 lượt/ngày/model, hồi lúc 0h Pacific ≈ 15:00 VN) → công nhân phải nhập tay.
+**Nội dung** (không đổi DB): `MoldTagOcr.cs` `RecognizeLogged` – 429 → thử lần lượt `moldOcrFallbackModels` (mặc định `gemini-3.1-flash-lite-preview,gemini-2.5-flash`, model vừa 429 bỏ qua 60 s), log `web_*.log` mỗi lần OCR (ms, model, lỗi 429 đầy đủ), hết cả → 429 "AI đọc ảnh đã hết hạn mức…"; prompt bắt đọc đủ mọi chữ số (kể cả bánh số cuối đang lăn); `gemini-2.5-flash` tắt suy luận; API OCR nhận `moldId` → cảnh báo `warn` khi thiếu chữ số (`moldOcrDigits`, mặc định 7), nhỏ hơn số đọc trước, hoặc lệch ước tính quá ngưỡng `moldDevShots`/`moldDevPct`; `app.js` có cảnh báo thì không tự điền, hiện thời gian đọc + model; `huongdan.html` mục 7.
+**Kiểm tra**: MSBuild cả solution 0 lỗi, `node --check` OK; 31 trang × 3 cỡ 0 lỗi; 8099: model chính 429 → dự phòng lite đọc 5 ảnh 1,9–4,1 s, đọc đúng 2 ảnh trước bị mất số (67.489, 186.221); bấm thử chụp ảnh → hiện "AI đọc … – nghi sai … · 3.2 giây", không tự điền; áp 3 quy tắc lên 14 lần OCR thật: bắt cả 3 lần sai, chỉ cảnh báo thêm #141 (bộ đếm khuôn SM-X526B #8 đứng yên – cũng đang chờ xác nhận). **ĐÃ CÀI 01/12 12:27**. Quay lại: `Backup\2026-12-01g_ocr_du_phong_canh_bao_so_20261201_122707\Web`.
+**Còn lại**: hạn mức miễn phí vẫn nhỏ (20 lượt/ngày/model × 3 model) – nên bật thanh toán (Tier 1) cho project Google AI Studio của key và đặt hạn mức chi tiêu.
+
 ## 2026-12-01 (f) – Shot khuôn: tab "Lịch sử nhập" (ảnh, thời gian, người nhập, số shot, nhập tay / AI OCR) (gói `2026-12-01f_lich_su_nhap_shot_khuon`)
 **Lý do**: anh Sơn yêu cầu trang lưu lịch sử nhập shot khuôn kèm ảnh, thời gian, người nhập, số shot, nhập tay hay AI tự OCR. Anh Sơn chọn: tab thứ 3 trong Shot khuôn, nguồn nhập 3 loại, có nút Xóa, hiện mọi dòng (lọc được).
 **Nội dung** (không đổi DB): `MoldShot.cs` API `GET /api/moldshot/log?days=N` (mọi khuôn, ≤ 3000 dòng; nguồn tính từ `Geo.ocrValue` mà OCR đã lưu từ 30/11: `ai` = giữ nguyên số AI, `ai_edit` = AI đọc X → người sửa Y, `manual` = nhập tay, `none` = không có số); `app.js` `entryTabs` nhận tab phụ, trang Shot khuôn thêm tab **🕘 Lịch sử nhập** (ảnh thu nhỏ bấm phóng to kèm ảnh cắt vùng số, cột trái lọc theo nguồn, chip AI OCR / Nhập tay / Có ảnh / Chờ xác nhận, Hôm nay…1 năm, Xuất CSV, Xóa theo quyền như lịch sử từng khuôn; `#moldshot?tab=log` mở thẳng tab); `huongdan.html` mục 7.
@@ -1718,3 +1724,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01e_huong_dan_doc_lai_khsx** lúc 2026-12-01 10:48:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01e_huong_dan_doc_lai_khsx_20261201_104839`
 
 > **Đã cài gói 2026-12-01f_lich_su_nhap_shot_khuon** lúc 2026-12-01 11:39:36 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01f_lich_su_nhap_shot_khuon_20261201_113928`
+
+> **Đã cài gói 2026-12-01g_ocr_du_phong_canh_bao_so** lúc 2026-12-01 12:27:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01g_ocr_du_phong_canh_bao_so_20261201_122707`

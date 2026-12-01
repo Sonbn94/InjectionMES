@@ -1,0 +1,7 @@
+﻿Ngày: 01/12/2026
+Lý do: AI OCR shot khuôn đọc sai 3/14 lần (bỏ chữ số cuối, ảnh mờ) và từ 07:10 hết hạn mức Gemini miễn phí (20 lượt/ngày/model) nên phải nhập tay.
+Thay đổi (Web\MesWeb.exe, Web\wwwrootpp.js, huongdan.html – KHÔNG đổi DB, không dừng Collector):
+- MoldTagOcr.cs: gặp 429 tự thử model dự phòng (moldOcrFallbackModels), ghi log thời gian + lỗi từng lần OCR, báo hết hạn mức dễ hiểu; prompt yêu cầu đọc đủ chữ số; gemini-2.5-flash tắt suy luận.
+- Cảnh báo số AI đọc đáng ngờ (thiếu chữ số moldOcrDigits, nhỏ hơn lần trước, lệch ước tính) – không tự điền.
+- SysSettings: moldOcrFallbackModels, moldOcrDigits.
+- app.js: hiện thời gian đọc, model, cảnh báo; huongdan.html mục 7.

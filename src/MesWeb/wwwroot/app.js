@@ -3705,7 +3705,7 @@ function ocrBody(o, r, pre) {
  * Chụp ảnh bộ đếm (camera sau, khung chữ nhật) → JPEG cạnh dài 1600 px, 0.85. Sau khi chụp: tự tìm tem QR bộ đếm, cắt vùng màn số (phóng to cho dễ đọc),
  * nhắc chụp lại nếu lóa / không thấy tem. assetFn() = mã tài sản khuôn đang chọn. ocr() = kết quả phân tích (gửi kèm, xem ocrBody).
  */
-function photoPicker(onChange, assetFn, onValue) {
+function photoPicker(onChange, assetFn, onValue, moldFn) {
   var data = null, ana = null, seq = 0, img = h('img', { class: 'cphoto', alt: '', style: 'display:none' });
   var crop = h('img', { class: 'ccrop', alt: 'Vùng số', style: 'display:none' }), note = h('div', { class: 'cnote' });
   var mbtn = btn('✎ Khoanh vùng số', function () {
@@ -3725,16 +3725,20 @@ function photoPicker(onChange, assetFn, onValue) {
     rbtn.disabled = true;
     note.className = 'cnote';
     note.textContent = 'Đang đọc số & cắt vùng số bằng OCR…';
-    api('POST', '/api/moldcounter/ocr', { photo: d }).then(function (res) {
+    api('POST', '/api/moldcounter/ocr', { photo: d, moldId: moldFn ? moldFn() : null }).then(function (res) {
       rbtn.disabled = false;
       if (my !== seq) return;
       var prev = ana || { serial: null, crop: null, glare: null, sharp: null, geo: null, level: 'ok', msg: '' };
       if (res.crop) prev.crop = res.crop;
       if (res.geo) prev.geo = res.geo;
       if (res.serial && !prev.serial) prev.serial = res.serial;
-      if (res.value !== null && res.value !== undefined) {
+      var tsec = res.ms ? ' · ' + (res.ms / 1000).toFixed(1) + ' giây' : '';
+      if (res.value !== null && res.value !== undefined && res.warn) {
+        prev.level = 'warn';
+        prev.msg = 'AI đọc ' + num(res.value) + ' – nghi sai: ' + res.warn + '. Hãy nhìn ảnh và tự nhập số' + tsec;
+      } else if (res.value !== null && res.value !== undefined) {
         prev.level = 'ok';
-        prev.msg = 'OCR (' + res.engine + ') đọc: ' + num(res.value) + (res.crop ? ' · đã tự cắt vùng số' : '') + ' (hãy đối chiếu lại)';
+        prev.msg = 'OCR (' + (res.model || res.engine) + ') đọc: ' + num(res.value) + (res.crop ? ' · đã tự cắt vùng số' : '') + tsec + ' (hãy đối chiếu lại)';
         if (onValue) onValue(res.value);
       } else {
         prev.level = 'warn';
@@ -3812,7 +3816,8 @@ function counterBox(title, required) {
   var asset = null, rs = h('input', { type: 'checkbox' }), pick = photoPicker(
     function () { if (val.style.display !== 'none' && !val.value) setTimeout(function () { val.focus(); }, 300); },
     function () { return asset; },
-    function (v) { if (val.style.display !== 'none') { val.value = String(v); val.dispatchEvent(new Event('input')); } }
+    function (v) { if (val.style.display !== 'none') { val.value = String(v); val.dispatchEvent(new Event('input')); } },
+    function () { return o.moldId; }
   ), req = h('span', { class: 'req' }), qv = qrVerifier();
   var rsLab = h('label', { class: 'hint' }, [rs, ' Bộ đếm đã thay / về 0']);
   // 28/11/2026: Khuôn tháo shot / Shot hỏng → không cần số + ảnh
@@ -4039,7 +4044,8 @@ function pageMoldShot(page, params) {
       var pick = photoPicker(
         function () { if (d && !m.NoCounter && !d.inputs.value.value) setTimeout(function () { d.inputs.value.focus(); }, 300); },
         function () { return m.AssetCode; },
-        function (v) { if (d && !m.NoCounter && d.inputs && d.inputs.value) { d.inputs.value.value = String(v); d.inputs.value.dispatchEvent(new Event('input')); } }
+        function (v) { if (d && !m.NoCounter && d.inputs && d.inputs.value) { d.inputs.value.value = String(v); d.inputs.value.dispatchEvent(new Event('input')); } },
+        function () { return m.MoldId; }
       ), qv = qrVerifier(), d = dialog((kind === 'Maint' ? 'Ghi bảo dưỡng – ' : 'Đọc kiểm tra bộ đếm – ') + moldLabel(m), [
         { name: 'value', label: 'Số đếm shot', type: 'count', value: '' }, { name: 'readAt', label: 'Lúc', type: 'datetime-local', value: localInput(new Date()) },
         { name: 'reset', label: 'Bộ đếm đã thay / về 0', type: 'bool' }, { name: 'note', label: 'Ghi chú', value: '' }],
