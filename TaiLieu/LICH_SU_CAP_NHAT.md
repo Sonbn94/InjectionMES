@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (q) – Nhập shot: ảnh vùng số OCR ngay trên ô nhập (gói `2026-12-01q_anh_ocr_tren_o_nhap_shot`)
+**Lý do**: anh Sơn (ảnh chụp điện thoại): hộp Đọc kiểm tra bộ đếm – bàn phím che ảnh vùng số OCR nằm cuối hộp, không đối chiếu được khi gõ số.
+**Nội dung** (chỉ `app.js`, Claude tự sửa): `pick.anaEl` (ảnh vùng số + kết quả OCR + Khoanh vùng số / Đọc lại OCR) đặt trước ô "Số đếm shot" trong hộp Đọc kiểm tra / Ghi bảo dưỡng và trước ô số đếm khi lắp / tháo khuôn; focus ô nhập → `scrollIntoView` ảnh lên đầu.
+**Kiểm tra**: 375 × 420 (giả lập bàn phím mở): ảnh 94–236 px, ô nhập 275–317 px – cùng thấy; 31 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 01/12 18:56**. Quay lại: `Backup\2026-12-01q_anh_ocr_tren_o_nhap_shot_20261201_185635\Web`.
+
 ## 2026-12-01 (p) – Thẻ máy: SX / KH ca cùng cỡ chữ + % (gói `2026-12-01p_sx_kh_ca_phan_tram`)
 **Lý do**: anh Sơn: ô kế hoạch và thực tế thêm %, kế hoạch to như thực tế.
 **Nội dung** (chỉ giao diện, Claude tự sửa): ô `.cplan` nhãn "SX / KH ca <%>" (% tô xanh / cam theo thời gian ca), số "đã SX / KH" cùng cỡ 15 px (điện thoại 12,5 px, ô chiếm cả dòng); nhãn các ô trên thẻ không xuống dòng. Số dài nhất "18.288 / 21.600" vừa ô ở 1366 / 1280 / 375, thẻ 140 px / 106 px.
@@ -1794,3 +1799,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01o_bo_shot_item_may_chua_khuon** lúc 2026-12-01 18:29:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01o_bo_shot_item_may_chua_khuon_20261201_182947`
 
 > **Đã cài gói 2026-12-01p_sx_kh_ca_phan_tram** lúc 2026-12-01 18:43:01 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01p_sx_kh_ca_phan_tram_20261201_184250`
+
+> **Đã cài gói 2026-12-01q_anh_ocr_tren_o_nhap_shot** lúc 2026-12-01 18:56:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01q_anh_ocr_tren_o_nhap_shot_20261201_185635`

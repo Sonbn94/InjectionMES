@@ -3941,8 +3941,9 @@ function counterBox(title, required) {
   // 28/11/2026: Khuôn tháo shot / Shot hỏng → không cần số + ảnh
   var sk = h('select', null, [h('option', { value: '', text: 'Bình thường' }), h('option', { value: 'tháo', text: 'Khuôn tháo shot' }), h('option', { value: 'hỏng', text: 'Shot hỏng' })]);
   var skRow = h('div', { class: 'crow' }, [h('span', { class: 'hint', text: 'Tình trạng bộ đếm: ' }), sk]);
-  var body = h('div', null, [h('div', { class: 'crow' }, [val, pick.el, rsLab]), pick.anaEl, h('div', { class: 'crow' }, qv.el)]);
+  var body = h('div', null, [pick.anaEl, h('div', { class: 'crow' }, [val, pick.el, rsLab]), h('div', { class: 'crow' }, qv.el)]);   // ảnh vùng số OCR trên ô nhập (01/12/2026)
   sk.addEventListener('change', function () { body.style.display = sk.value ? 'none' : ''; });
+  val.addEventListener('focus', function () { setTimeout(function () { if (pick.anaEl.style.display !== 'none') pick.anaEl.scrollIntoView({ block: 'start' }); }, 350); });
   var el = h('div', { class: 'cbox', style: 'display:none' }, [h('div', null, [title + ': ', head, req]), info, skRow, body]);
   var o = {
     el: el, reason: null,
@@ -4175,7 +4176,9 @@ function pageMoldShot(page, params) {
       var bd = d.inputs.value.closest('.body');
       if (m.NoCounter) [d.inputs.value, d.inputs.reset].forEach(function (x) { x.closest('.row').style.display = 'none'; });
       bd.appendChild(h('div', { class: 'row' }, [h('label', { text: 'Ảnh bộ đếm' }), pick.el]));
-      bd.appendChild(pick.anaEl);
+      var vRow = d.inputs.value.closest('.row');   // 01/12/2026: ảnh vùng số OCR ngay trên ô nhập – không bị bàn phím điện thoại che
+      vRow.parentNode.insertBefore(pick.anaEl, vRow);
+      d.inputs.value.addEventListener('focus', function () { setTimeout(function () { if (pick.anaEl.style.display !== 'none') pick.anaEl.scrollIntoView({ block: 'start' }); }, 350); });
       bd.appendChild(h('div', { class: 'row' }, [h('label', { text: 'Xác nhận khuôn' }), qv.el]));
       qv.setMold({ id: m.MoldId, name: moldLabel(m), asset: m.AssetCode });
     }

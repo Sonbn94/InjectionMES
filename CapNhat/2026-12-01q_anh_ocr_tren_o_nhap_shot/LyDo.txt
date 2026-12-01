@@ -1,0 +1,5 @@
+﻿Ngày: 01/12/2026
+Lý do: Anh Sơn: giao diện nhập shot trên điện thoại không nhìn được ảnh vùng số OCR để tham khảo (bị bàn phím che).
+Thay đổi (chỉ Web\wwwrootpp.js):
+- Hộp Đọc kiểm tra bộ đếm / Ghi bảo dưỡng và ô nhập số đếm khi lắp / tháo khuôn: ảnh vùng số OCR + kết quả OCR đặt NGAY TRÊN ô nhập số; chạm vào ô nhập thì tự cuộn để ảnh nằm đầu màn hình.
+Không dừng InjectionCollector.
