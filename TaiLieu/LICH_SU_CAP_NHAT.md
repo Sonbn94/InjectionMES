@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (a) – Shot khuôn: tab Danh sách dạng thẻ chip (gói `2026-12-02a_shot_khuon_danh_sach`)
+**Lý do**: anh Sơn: sửa tab "Danh sách & lịch sử" theo mẫu trang lịch sử, đổi tên thành "Danh sách"; giữ ô tìm khuôn như cũ; chữ trong nút thanh công cụ chưa thẳng hàng.
+**Nội dung** (`app.js`, `app.css`; Hydrogen viết 2 lượt + review `GiaoViec hoi`, Claude sửa ≤ 5 dòng): tab đổi tên **Danh sách**, dùng `navSearchPage`: chip Quá hạn BD / Sắp đến hạn / Chờ nhập số / Chờ xác nhận / Đang lắp / Chưa có QR (từ khóa ẩn Chờ xử lý / Cần bảo dưỡng cho link Tổng quan `?only=wait|warn`), nhóm trái theo mức bảo dưỡng, bảng 13 cột → 5; điện thoại 2 dòng / khuôn. `navSearchPage` thêm `afterQ` (nút QR cùng hàng ô tìm, bọc `.sysqwrap`). Nút Dataset OCR đổi sang `btn()`; CSS `.sysbar .btn` inline-flex căn giữa, không xuống dòng.
+**Kiểm tra**: MES_THU sao lại từ MES (COPY_ONLY) 01/12 23:07; kịch bản `KichBan\ShotKhuon_DanhSach.mjs` 1366 / 1280 / 375 – chip đúng (Đang lắp 26), link only=wait/warn đúng, không lỗi JS; Cài đặt hệ thống / Tiến độ không vỡ; 30 trang × 3 cỡ 0 lỗi; anh Sơn duyệt ảnh. **ĐÃ CÀI 02/12 06:53**. Quay lại: `Backup\2026-12-02a_shot_khuon_danh_sach_20261202_065316\Web`.
+
 ## 2026-12-01 (t) – Các trang lịch sử dạng thẻ chip (gói `2026-12-01t_lich_su_kieu_chip`)
 **Lý do**: anh Sơn: lịch sử nhập lý do dừng lọc bỏ lý do tự động gán; làm dạng thẻ chip như Cài đặt hệ thống; áp cho lịch sử Thay khuôn / Shot khuôn; lấy Lịch sử nhập shot khuôn làm mẫu (ô khoảng thời gian · Tải lại · Xuất CSV); bỏ ô tìm (chip thay), ngày cùng hàng trên điện thoại.
 **Nội dung** (chỉ `app.js`, Hydrogen viết 6 lượt + review bằng `GiaoViec hoi`, Claude sửa ≤ 5 dòng 3 chỗ): `navSearchPage` thêm `noSearch`. `dtLogTab` (Lý do dừng → Lịch sử nhập): chip Nhập tay (mặc định) / Tự động, nhóm trái theo lý do, bảng 6 cột (Thời gian dừng, Lý do cũ → mới gộp). `pageMolds` Lịch sử thay khuôn: navSearchPage, chip Lắp / Tháo / Đang lắp, nhóm trái theo máy, 16 cột → 5 + Xóa; tab Nhập liệu giữ nguyên. `pageMoldShot` logTab: ẩn ô tìm, 12 cột → 5 + Xóa. Cả 3 trang: ô khoảng thời gian (Hôm nay / 7 ngày / 31 ngày / 3 tháng / 1 năm, mặc định 7 ngày) · Tải lại · Xuất CSV; bỏ chọn máy / QR / ô ngày. Review bắt 3 lỗi đã sửa: rò listener qrpick, CSV xuất nhầm khi lọc 0 dòng, lọc QR khuôn bị ẩn.
@@ -1823,3 +1828,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01s_ngoai_kh_ca_ghep_khuon_cung_loai** lúc 2026-12-01 20:15:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01s_ngoai_kh_ca_ghep_khuon_cung_loai_20261201_201507`
 
 > **Đã cài gói 2026-12-01t_lich_su_kieu_chip** lúc 2026-12-01 22:45:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01t_lich_su_kieu_chip_20261201_224525`
+
+> **Đã cài gói 2026-12-02a_shot_khuon_danh_sach** lúc 2026-12-02 06:53:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02a_shot_khuon_danh_sach_20261202_065316`

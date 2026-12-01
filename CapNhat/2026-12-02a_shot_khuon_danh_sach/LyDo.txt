@@ -1,0 +1,1 @@
+﻿Shot khuôn: tab "Danh sách & lịch sử" đổi tên "Danh sách", dạng thẻ chip như trang lịch sử (chip Quá hạn BD / Sắp đến hạn / Chờ nhập số / Chờ xác nhận / Đang lắp / Chưa có QR, nhóm theo trạng thái bảo dưỡng, 5 cột). Giữ ô tìm khuôn + nút QR cùng hàng. Nút thanh công cụ căn chữ thẳng hàng.

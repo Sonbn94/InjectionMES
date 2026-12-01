@@ -4161,43 +4161,71 @@ var MS_STATUS = { OK: 'OK', Pending: 'Chờ xác nhận', Confirmed: 'Đã xác 
 function moldLabel(r) { return r.Model || r.Item ? (r.Model || '') + ' / ' + (r.Item || '') + (r.MoldNo ? ' #' + r.MoldNo : '') : r.Code; }
 
 function pageMoldShot(page, params) {
-  var q = h('input', { type: 'search', placeholder: MOLD_Q, style: 'width:260px' }), only = sel([{ id: '', name: 'Tất cả khuôn' }, { id: 'warn', name: 'Sắp đến hạn + quá hạn' },
-    { id: 'miss', name: 'Chờ nhập số shot (lắp/tháo thiếu số)' }, { id: 'pend', name: 'Có số lệch chờ xác nhận' }, { id: 'wait', name: 'Chờ nhập + chờ xác nhận' },
-    { id: 'mounted', name: 'Đang lắp trên máy' }, { id: 'noqr', name: 'Chưa có mã QR' }], params && params.only || ''), all = [], edit = canEdit('moldshot');
+  var all = [], shown = [], seq = 0, edit = canEdit('moldshot');
+  var ONLY_Q0 = { warn: 'Cần bảo dưỡng', miss: 'Chờ nhập số', pend: 'Chờ xác nhận', wait: 'Chờ xử lý', mounted: 'Đang lắp', noqr: 'Chưa có QR' };
+  var initQ0 = params && params.only ? (ONLY_Q0[params.only] || '') : '';
   var cols = [
-    { key: 'Model', label: 'Khuôn', fmt: function (v, r) { return moldLabel(r); }, sortBy: function (v, r) { return moldLabel(r); } },
-    { key: 'AssetCode', label: 'Mã QR' },
-    { key: 'ProductName', label: 'Khách hàng' },
-    { key: 'Machine', label: 'Đang lắp', fmt: function (v, r) { return v ? v + ' (từ ' + fmtD(r.MountedSince) + ')' : ''; } },
-    { key: 'LastValue', label: 'Số shot đọc gần nhất', num: true, fmt: function (v, r) { return r.NoCounter ? 'không có bộ đếm' : v === null ? '–' : num(v); } },
-    { key: 'LastReadAt', label: 'Ngày lấy dữ liệu', fmt: function (v, r) { return r.NoCounter || v === null || v === undefined ? '' : fmtD(v); } },
-    { key: 'EstValue', label: 'Ước tính hiện tại', num: true },
-    { key: 'ShotsSinceMaint', label: 'Shot từ lần BD', num: true, fmt: function (v, r) { return num(v) + (r.NoMaintBase ? ' *' : ''); } },
-    { key: 'MaintIntervalShots', label: 'Chu kỳ BD', num: true },
-    { key: 'MaintPct', label: '% chu kỳ', num: true, fmt: function (v, r) {
-      var p = Math.min(100, v * 100), c = r.MaintLevel === 2 ? 'var(--alarm)' : r.MaintLevel === 1 ? 'var(--idle)' : 'var(--run)';
-      return h('span', { class: 'pbar', title: num(v * 100, 1) + '%' }, [h('i', { style: 'width:' + p + '%;background:' + c }), h('em', { text: num(v * 100, 0) + '%' })]); }, csv: function (v) { return num(v * 100, 1); } },
-    { key: 'MaintLevel', label: 'Trạng thái', fmt: function (v) { return MS_LEVEL[v][0]; }, cls: function (v) { return MS_LEVEL[v][1]; } },
-    { key: 'PendingCount', label: 'Chờ xác nhận', num: true, fmt: function (v, r) { var n = v + r.MissingCount; return n ? String(n) : ''; }, cls: function (v, r) { return v + r.MissingCount ? 'warn' : ''; } },
-    { key: 'MaintAt', label: 'Bảo dưỡng gần nhất', fmt: fmtD }];
-  var out = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }), info = h('div', { class: 'info' });
-  function show() {
-    var ws = words(q.value), f = only.value;
-    var rows = all.filter(function (r) {
-      if (!hasWords(moldLabel(r) + ' ' + moldText(r) + ' ' + (r.Machine || ''), ws)) return false;
-      return f === 'warn' ? r.MaintLevel > 0 : f === 'miss' ? r.MissingCount > 0 : f === 'pend' ? r.PendingCount > 0 : f === 'wait' ? r.PendingCount + r.MissingCount > 0
-        : f === 'mounted' ? !!r.Machine : f === 'noqr' ? !r.AssetCode : true;
-    });
-    // lọc "Chờ nhập số shot": bấm khuôn → sang tab Nhập liệu, chọn sẵn khuôn đó; còn lại bấm khuôn → lịch sử
-    var onRow = function (r) { if (edit && (f === 'miss' || (f === 'wait' && r.MissingCount > 0 && !r.PendingCount))) enterFor(r); else history(r); };
-    clear(out); out.appendChild(grid(rows, cols, { onRow: onRow, empty: f === 'miss' ? 'Không có khuôn nào chờ nhập số shot.' : f === 'pend' ? 'Không có số đếm nào chờ xác nhận.' : undefined, rowClass: function (r) { return r.MaintLevel === 2 ? 'rowbad' : ''; }, sortId: 'moldshot' }));
-    var c = [0, 0, 0]; all.forEach(function (r) { c[r.MaintLevel]++; });
-    info.textContent = rows.length + ' / ' + all.length + ' khuôn · quá hạn ' + c[2] + ' · sắp đến hạn ' + c[1] +
-      ' · * = chưa có mốc bảo dưỡng, tính từ lần đầu có dữ liệu · bấm 1 khuôn để xem lịch sử, ảnh, ghi bảo dưỡng · shot dùng tính BD = lớn hơn của (shot máy, chênh số đếm khuôn)';
-    show.rows = rows;
+    { key: 'Model', label: 'Khuôn', wrap: true, sortBy: function (v, r) { return moldLabel(r); },
+      fmt: function (v, r) {
+        var main = moldLabel(r), sub = [r.ProductName, r.AssetCode ? 'QR ' + r.AssetCode : ''].filter(Boolean).join(' · ');
+        return sub ? h('div', null, [h('div', { text: main }), h('div', { style: 'color:var(--dim);font-size:12px', text: sub })]) : main;
+      },
+      csv: function (v, r) {
+        var main = moldLabel(r), sub = [r.ProductName, r.AssetCode ? 'QR ' + r.AssetCode : ''].filter(Boolean).join(' · ');
+        return sub ? main + ' (' + sub + ')' : main;
+      } },
+    { key: 'Machine', label: 'Đang lắp', wrap: true,
+      fmt: function (v, r) {
+        if (!v) return '';
+        return r.MountedSince ? h('div', null, [h('div', { text: v }), h('div', { style: 'color:var(--dim);font-size:12px', text: 'từ ' + fmtD(r.MountedSince) })]) : v;
+      },
+      csv: function (v, r) { return v ? v + (r.MountedSince ? ' (từ ' + fmtD(r.MountedSince) + ')' : '') : ''; } },
+    { key: 'LastValue', label: 'Số shot', num: true, wrap: true,
+      fmt: function (v, r) {
+        var main = r.NoCounter ? 'không có bộ đếm' : (v === null || v === undefined ? '–' : num(v));
+        var sub = [!r.NoCounter && r.LastReadAt ? fmtD(r.LastReadAt) : '', r.EstValue !== null && r.EstValue !== undefined ? 'ước tính ' + num(r.EstValue) : ''].filter(Boolean).join(' · ');
+        return sub ? h('div', null, [h('div', { text: main }), h('div', { style: 'color:var(--dim);font-size:12px', text: sub })]) : main;
+      },
+      csv: function (v, r) {
+        var main = r.NoCounter ? 'không có bộ đếm' : (v === null || v === undefined ? '–' : num(v));
+        var sub = [!r.NoCounter && r.LastReadAt ? fmtD(r.LastReadAt) : '', r.EstValue !== null && r.EstValue !== undefined ? 'ước tính ' + num(r.EstValue) : ''].filter(Boolean).join(' · ');
+        return sub ? main + ' (' + sub + ')' : main;
+      } },
+    { key: 'MaintPct', label: 'Bảo dưỡng', num: true, wrap: true,
+      fmt: function (v, r) {
+        var pctVal = v || 0, p = Math.min(100, pctVal * 100), c = r.MaintLevel === 2 ? 'var(--alarm)' : r.MaintLevel === 1 ? 'var(--idle)' : 'var(--run)';
+        var bar = h('span', { class: 'pbar', title: num(pctVal * 100, 1) + '%' }, [h('i', { style: 'width:' + p + '%;background:' + c }), h('em', { text: num(pctVal * 100, 0) + '%' })]);
+        var sub = num(r.ShotsSinceMaint) + (r.NoMaintBase ? ' *' : '') + ' / ' + num(r.MaintIntervalShots) + (r.MaintAt ? ' · BD ' + fmtD(r.MaintAt) : '');
+        return h('div', null, [bar, h('div', { style: 'color:var(--dim);font-size:12px', text: sub })]);
+      },
+      csv: function (v, r) {
+        var sub = num(r.ShotsSinceMaint) + (r.NoMaintBase ? ' *' : '') + ' / ' + num(r.MaintIntervalShots) + (r.MaintAt ? ' · BD ' + fmtD(r.MaintAt) : '');
+        return num((v || 0) * 100, 1) + '% (' + sub + ')';
+      } },
+    { key: 'MaintLevel', label: 'Trạng thái', wrap: true,
+      cls: function (v, r) { return (MS_LEVEL[v] && MS_LEVEL[v][1]) || (r.PendingCount + r.MissingCount ? 'warn' : ''); },
+      fmt: function (v, r) {
+        var main = (MS_LEVEL[v] && MS_LEVEL[v][0]) || '';
+        var sub = [r.PendingCount ? 'Chờ xác nhận ' + r.PendingCount : '', r.MissingCount ? 'Chờ nhập số' : ''].filter(Boolean).join(' · ');
+        return sub ? h('div', null, [h('div', { text: main }), h('div', { style: 'color:var(--dim);font-size:12px', text: sub })]) : main;
+      },
+      csv: function (v, r) {
+        var main = (MS_LEVEL[v] && MS_LEVEL[v][0]) || '';
+        var sub = [r.PendingCount ? 'Chờ xác nhận ' + r.PendingCount : '', r.MissingCount ? 'Chờ nhập số' : ''].filter(Boolean).join(' · ');
+        return sub ? main + ' (' + sub + ')' : main;
+      } }
+  ];
+  var F = null;
+  function load() {
+    var my = ++seq;
+    return api('GET', '/api/moldshot').then(function (r) {
+      if (my !== seq) return;
+      all = r;
+      if (F) F.setRows(all);
+      fillE();
+      fillWait();
+    }, fail);
   }
-  function load() { return api('GET', '/api/moldshot').then(function (r) { all = r; show(); fillE(); fillWait(); }, fail); }
-  q.addEventListener('input', show); only.addEventListener('change', show);
   // 21/11/2026: chọn khuôn ở tab Nhập liệu (từ danh sách "chờ nhập số shot", Hoạt động máy, Tổng quan)
   function enterFor(r) {
     et.show('in'); eq.value = ''; fillE(); emold.value = String(r.MoldId); pickE();
@@ -4217,16 +4245,18 @@ function pageMoldShot(page, params) {
         onclick: function () { enterFor(r); }, text: moldLabel(r) + (r.Machine ? ' · ' + r.Machine : '') }));
     });
   }
-  // quét tem QR trên khuôn → mở lịch sử khuôn đó
+  // quét tem QR trên khuôn → lọc danh sách theo khuôn đó
   var qrFind = qrIcon('QR khuôn', function () {
     scanQr('mold', 'Quét tem QR trên khuôn').then(function (r) {
       if (r.kind !== 'mold') { toast(r.kind === 'machine' ? 'Đây là QR máy ' + r.name + ' – quét tem trên khuôn.' : 'QR "' + r.text + '" chưa gán cho khuôn nào. Mở khuôn trong bảng → "Gán mã QR".', true); return; }
       var row = all.filter(function (x) { return String(x.MoldId) === String(r.id); })[0];
-      if (row) { q.value = ''; show(); history(row); } else toast('Khuôn ' + r.name + ' không có trong bảng (ngừng sử dụng, chưa có dữ liệu).', true);
+      if (!row) { toast('Khuôn ' + r.name + ' không có trong bảng (ngừng sử dụng, chưa có dữ liệu).', true); return; }
+      F.q.value = r.code || r.name || '';
+      F.q.dispatchEvent(new Event('input', { bubbles: true }));
     }).catch(function (e) { if (e) fail(e); });
   });
-  // 19/11/2026: 2 tab – "Nhập liệu" (chọn khuôn → ghi số đếm + ảnh) và "Danh sách & lịch sử" (bảng khuôn, bấm 1 khuôn xem lịch sử)
-  var et = entryTabs(page, edit, 'Danh sách & lịch sử', [{ id: 'log', title: '🕘 Lịch sử nhập' }]);
+  // 19/11/2026: 2 tab – "Nhập liệu" (chọn khuôn → ghi số đếm + ảnh) và "Danh sách" (bảng khuôn, bấm 1 khuôn xem lịch sử)
+  var et = entryTabs(page, edit, 'Danh sách', [{ id: 'log', title: '🕘 Lịch sử nhập' }]);
   var eq = h('input', { type: 'search', placeholder: MOLD_Q, style: 'width:260px' }), emold = h('select', { style: 'min-width:240px;max-width:420px' }), en = h('span', { class: 'hint' });
   var kind = sel([{ id: 'Check', name: 'Đọc kiểm tra bộ đếm' }, { id: 'Maint', name: 'Ghi bảo dưỡng (shot BD tính lại từ 0)' }]);
   var minfo = h('div', { class: 'note', style: 'display:none' }), box = counterBox('Khuôn', true), enote = h('input', { type: 'text', placeholder: 'Ghi chú (không bắt buộc)' }), em = null;
@@ -4282,9 +4312,64 @@ function pageMoldShot(page, params) {
     field('Loại', kind), [minfo, histBtn])));
   et.entry.appendChild(h('div', { class: 'counters' }, box.el));
   et.entry.appendChild(h('div', { class: 'bar' }, [enote, esave]));
-  et.hist.appendChild(h('div', { class: 'bar' }, [q, qrFind, only, btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ShotKhuon', show.rows, cols); }),
-    state.user && state.user.level >= 3 ? h('a', { class: 'btn', href: '/api/moldcounter/dataset', download: 'Dataset_ShotCounter.csv', text: 'Dataset OCR (CSV)' }) : null]));
-  et.hist.appendChild(out); et.hist.appendChild(info);
+  F = navSearchPage(et.hist, {
+    placeholder: 'Tìm khuôn: model, item, số #, khách hàng, mã QR…',
+    q0: initQ0,
+    unit: 'khuôn',
+    tools: [
+      btn('Tải lại', load),
+      btn('Xuất CSV', function () { exportCsv('ShotKhuon', F.box.querySelector('table.grid') ? shown : [], cols); }),
+      state.user && state.user.level >= 3 ? btn('Dataset OCR (CSV)', function () {
+        var a = h('a', { href: '/api/moldcounter/dataset', download: 'Dataset_ShotCounter.csv' });
+        document.body.appendChild(a); a.click(); a.remove();
+      }) : null
+    ],
+    afterQ: [qrFind],
+    chips: ['Quá hạn BD', 'Sắp đến hạn', 'Chờ nhập số', 'Chờ xác nhận', 'Đang lắp', 'Chưa có QR'],
+    groups: function () {
+      return [
+        { id: '2', label: 'Quá hạn BD', icon: 'alert-octagon' },
+        { id: '1', label: 'Sắp đến hạn', icon: 'alert-triangle' },
+        { id: '0', label: MS_LEVEL[0][0], icon: 'check' }
+      ];
+    },
+    groupOf: function (r) { return String(r.MaintLevel || 0); },
+    text: function (r) {
+      return [
+        moldLabel(r),
+        r.Code, r.Model, r.Item, r.MoldNo ? '#' + r.MoldNo : '',
+        r.AssetCode, r.ProductName, r.Machine,
+        r.MaintLevel === 2 ? 'Quá hạn BD' : r.MaintLevel === 1 ? 'Sắp đến hạn' : '',
+        r.MaintLevel > 0 ? 'Cần bảo dưỡng' : '',
+        r.MissingCount > 0 ? 'Chờ nhập số' : '',
+        r.PendingCount > 0 ? 'Chờ xác nhận' : '',
+        (r.PendingCount + r.MissingCount > 0) ? 'Chờ xử lý' : '',
+        r.Machine ? 'Đang lắp' : '',
+        !r.AssetCode ? 'Chưa có QR' : ''
+      ].filter(Boolean).join(' ');
+    },
+    draw: function (rows, b) {
+      shown = rows;
+      var qf = fold((F ? F.q.value : '').trim());
+      b.appendChild(grid(rows, cols, {
+        sortId: 'moldshot-list',
+        rowClass: function (r) { return r.MaintLevel === 2 ? 'rowbad' : ''; },
+        onRow: function (r) {
+          if (edit && ((qf === 'cho nhap so' && r.MissingCount > 0) || (qf === 'cho xu ly' && r.MissingCount > 0 && !r.PendingCount))) enterFor(r);
+          else history(r);
+        },
+        mobile: function (r) {
+          var shotVal = r.EstValue !== null && r.EstValue !== undefined ? r.EstValue : r.LastValue;
+          var shotTxt = r.NoCounter ? 'không có bộ đếm' : (shotVal !== null && shotVal !== undefined ? num(shotVal) + ' shot' : '–');
+          var stTxt = (MS_LEVEL[r.MaintLevel] && MS_LEVEL[r.MaintLevel][0]) || '';
+          var pendTxt = [r.PendingCount ? 'chờ XN ' + r.PendingCount : '', r.MissingCount ? 'chờ nhập số' : ''].filter(Boolean).join(', ');
+          var lvCol = r.MaintLevel === 2 ? 'var(--alarm)' : r.MaintLevel === 1 ? 'var(--idle)' : 'var(--run)';
+          var bdg = h('span', { class: 'badge', style: 'background:' + lvCol, text: stTxt });
+          return mline(moldLabel(r), [r.Machine ? 'Lắp ' + r.Machine : 'Chưa lắp', shotTxt, num((r.MaintPct || 0) * 100, 0) + '% BD', bdg ? '' : stTxt, pendTxt].filter(Boolean).join(' · '), bdg);
+        }
+      }));
+    }
+  });
   et.onHist(function () { });
   et.onTab('log', logTab);
   if (params && params.only) et.show('hist');                      // từ Tổng quan: #moldshot?only=miss|pend|warn → tab danh sách, lọc sẵn
@@ -6248,8 +6333,10 @@ function navSearchPage(page, o) {
   var rows = [], grps = [], activeGrp = '', navBtns = {};
   var q = h('input', { type: 'search', value: o.q0 || '', placeholder: o.placeholder || '', style: 'width:300px;max-width:100%' });
   if (o.noSearch) q.style.display = 'none';
+  var afterQ = (o.afterQ || []).filter(Boolean);
+  var qEl = afterQ.length ? h('div', { class: 'sysqwrap' }, [q].concat(afterQ)) : q;
   var cnt = h('span', { class: 'hint' });
-  var top = h('div', { class: 'bar sysbar' }, (o.tools || []).filter(Boolean).concat([q, cnt]));
+  var top = h('div', { class: 'bar sysbar' }, (o.tools || []).filter(Boolean).concat([qEl, cnt]));
   var chipsBar = h('div', { class: 'sysqchips' });
   var nav = h('div', { class: 'sysnav' }), box = h('div', { class: 'bkbox syscfg', style: 'display:flex;flex-direction:column;min-height:0' });
   page.appendChild(top); if ((o.chips || []).length) page.appendChild(chipsBar); (o.before || []).forEach(function (e) { if (e) page.appendChild(e); }); page.appendChild(h('div', { class: 'syslayout' }, [nav, box]));

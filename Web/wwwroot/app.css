@@ -1006,6 +1006,9 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
 
 /* Cài đặt hệ thống (26/11/2026; nâng cấp theo mục & tìm kiếm 30/11/2026) */
 .sysbar { margin-bottom: 10px; }
+.sysbar .btn, .sysbar a.btn { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.sysqwrap { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.sysqwrap > input[type=search] { flex: 1 1 auto; min-width: 0; }
 .syslayout { display: flex; gap: 12px; flex: 1; min-height: 0; min-width: 0; }
 .sysnav { width: 255px; flex: none; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0;
   background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
@@ -1217,6 +1220,9 @@ table.grid th.mrow, table.grid td.mrow { display: none; }
   .upacts { flex-wrap: wrap; gap: 6px; }
   .upacts .btn { flex: 1 1 auto; padding: 6px 10px; font-size: 12.5px; }
   .sysbar input[type=search], .sysinp input[type=text] { width: 100% !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box; }
+  .sysqwrap { display: flex; flex: 1 1 100%; min-width: 0; }
+  .sysbar .sysqwrap input[type=search] { flex: 1 1 0; width: auto !important; min-width: 0 !important; min-height: 42px; font-size: 16px; }
+  .sysqwrap > .btn { flex: 0 0 auto; min-height: 42px; }
 }
 
 /* Chụp ảnh tag khuôn & cài đặt OCR (30/11/2026) – dùng chuẩn .body cuộn mượt + .foot cố định, không tràn viền mobile */
