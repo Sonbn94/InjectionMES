@@ -85,6 +85,7 @@
 - App `src\FanucMatcher` (đối chiếu địa chỉ FOCAS, `DiaChi.csv`) – dùng khi thêm địa chỉ mới.
 
 ## 4. Việc còn mở
+- **OCR local bộ đếm shot (01/12/2026)**: làm theo `KE_HOACH_OCR_LOCAL.md` khi cổng 0 đạt (≥ 500 ảnh nhãn tin cậy có ảnh cắt, mỗi kiểu bộ đếm ≥ 150; 01/12 mới 93). Hiện dùng Gemini lite·medium (gói 12-01j, < 1 USD/tháng).
 - Gia tốc user D296 (mm/s²): hệ số 1 chưa so với màn hình máy.
 - D1155: chưa rõ ý nghĩa – giữ trong FanucMatcher để dò.
 - T66: DB đã có A-01 = 0.1 s, A-02…05 = 0.01 s → anh Sơn so với màn hình máy A-02…05 (nếu máy hiện 0.01 là đúng).
