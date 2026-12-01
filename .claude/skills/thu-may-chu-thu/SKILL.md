@@ -24,6 +24,9 @@ Tất cả chạy từ `C:\InjectionMES`. KHÔNG thử ghi dữ liệu trên DB 
 - Xem ảnh bằng Read; xong việc xóa ảnh `.png` trong scratchpad.
 - Trường hợp cần agent riêng: subagent `mes-ui-tester`.
 
+## 4b. Gửi ảnh sau sửa cho anh Sơn (BẮT BUỘC khi sửa giao diện – anh Sơn yêu cầu 01/12/2026)
+Chụp đúng màn hình / luồng vừa sửa ở 1366×768 và 375×812 (thêm 1280 nếu bố cục chật) → gửi bằng **SendUserFile** (`display: "render"`, caption nêu màn hình, cỡ, số giả nếu có) → **chờ anh xem / góp ý** rồi mới cài bản thật và commit. Anh thường xem qua Remote Control trên điện thoại: gửi ảnh, không chỉ mô tả bằng chữ. Xóa ảnh khỏi scratchpad sau khi anh đã xem.
+
 ## 5. Kiểm tra toàn bộ (bắt buộc trước khi cài / commit)
 `cmd //c "C:\InjectionMES\CongCu\MayChuThu\ChayKiemTra.bat"` → dòng cuối phải `TỔNG: N trang × 3 cỡ – 0 lỗi` (chạy ~3–5 phút, Bash timeout 600000).
 
