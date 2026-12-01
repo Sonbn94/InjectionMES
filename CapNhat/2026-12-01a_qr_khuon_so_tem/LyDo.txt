@@ -1,0 +1,4 @@
+Ngày: 01/12/2026
+Lý do: Quét QR khuôn: tem = mã tài sản + số tem 01…09 (VD J40997 → J4099701, J4099702) đều ra đúng khuôn (trước chỉ nhận 01).
+Thay đổi: Web\MesWeb.exe (src\MesWeb\Qr.cs).
+Không sửa database, không dừng InjectionCollector (MesWeb dừng ~7 giây).

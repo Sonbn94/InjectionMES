@@ -8,6 +8,9 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (a) – QR khuôn nhận số tem 01…09, trả lại mã tài sản J cho 4 khuôn (gói `2026-12-01a_qr_khuon_so_tem`)
+**Lý do**: quét QR J4099701 báo chưa gán. Nguyên nhân: 27/11 và 30/11 quét nhầm tem CSC (mã khuôn của khách) rồi bấm thay, mã J của 4 khuôn bị ghi đè. **Dữ liệu (anh Sơn duyệt 01/12)**: trả lại AssetCode MAIN#3 J40997, MAIN#5 J40999, COVER_SUB UB CONN#4 J41023, S948U COVER_S-PEN#14 J31654 (có AuditLog). **Code**: `Qr.cs` FindMold bỏ 2 số cuối "01"…"09" khi không khớp nguyên mã. **Kiểm tra**: máy chủ thử J3668801/02 → MAIN#1, J3668810 không khớp; 31 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 01/12**. Quay lại: chép `MesWeb.exe` gói trước.
+
 ## 2026-11-30 (w) – Hướng dẫn mục 14 Tiến độ sản xuất theo KHSX Lệnh SX (gói `2026-11-30w_huong_dan_khsx_lenh_sx`)
 **Nội dung**: `huongdan.html` mục 14: thư mục chia sẻ `\mes-server\KHSX`, nhóm ghi `MES_KHSX_Ghi`, công thức KH ca, tab Theo ngày / Ghép khuôn / Danh sách KHSX. **ĐÃ CÀI 30/11 22:24, THÀNH CÔNG** (kiểm tra guide + progress 3 cỡ 0 lỗi).
 
@@ -1684,3 +1687,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-11-30v_khsx_lenh_sx_theo_ca** lúc 2026-11-30 22:21:45 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30v_khsx_lenh_sx_theo_ca_20261130_222136`
 
 > **Đã cài gói 2026-11-30w_huong_dan_khsx_lenh_sx** lúc 2026-11-30 22:24:20 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-11-30w_huong_dan_khsx_lenh_sx_20261130_222413`
+
+> **Đã cài gói 2026-12-01a_qr_khuon_so_tem** lúc 2026-12-01 07:46:27 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01a_qr_khuon_so_tem_20261201_074618`
