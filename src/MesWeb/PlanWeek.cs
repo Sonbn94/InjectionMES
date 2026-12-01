@@ -34,7 +34,7 @@ namespace MesWeb
             return shiftOrder.TryGetValue(shiftId, out idx) ? idx : int.MaxValue;
         }
 
-        internal static Dictionary<DateTime, DataTable> Days(DateTime from, DateTime to)
+        internal static Dictionary<DateTime, DataTable> Days(DateTime from, DateTime to, Dictionary<string, long> cumOut = null)
         {
             from = from.Date;
             to = to.Date;
@@ -148,6 +148,7 @@ namespace MesWeb
                 if (d >= from) result[d] = dt;
             }
 
+            if (cumOut != null) foreach (var kv in cum) cumOut[kv.Key] = kv.Value;   // lũy kế tuần tới hết ngày `to` (Tổng quan)
             return result;
         }
 

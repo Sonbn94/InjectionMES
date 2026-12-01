@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 const GOC = 'C:\\InjectionMES';
 const FILE_TK = GOC + '\\bin\\ThuWeb\\TAI_KHOAN_THU.txt';
@@ -372,15 +372,23 @@ async function main() {
     if (!opts.giu) {
       if (proc) {
         try {
-          proc.kill();
+          // 01/12/2026: proc.kill() / taskkill /T theo PID vẫn để sót Edge con (đã gặp 424 tiến trình, ~20 GB RAM)
+          // → tắt mọi msedge có thư mục profile tạm này trong dòng lệnh.
+          spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
+          if (profile) {
+            const ten = path.basename(profile).replace(/'/g, '');
+            spawnSync('powershell', ['-NoProfile', '-Command',
+              "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -like '*" + ten + "*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"],
+              { stdio: 'ignore', timeout: 20000 });
+          }
         } catch {
           // Bỏ qua lỗi khi tắt Edge
         }
       }
       if (profile) {
-        await sleep(300);
+        await sleep(800);
         try {
-          fs.rmSync(profile, { recursive: true, force: true });
+          fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
         } catch {
           // Bỏ qua lỗi khi xóa profile tạm
         }

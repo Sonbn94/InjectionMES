@@ -162,6 +162,21 @@ ORDER BY ii.MachineId";
                 "@start", start,
                 "@end", end);
 
+            // Đã sản xuất / PO tuần (01/12/2026): lũy kế tuần từ PlanWeek, PO từ dbo.PlanWeekPo
+            var cum = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            var po = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            long poSum = 0, prodSum = 0;
+            try
+            {
+                PlanWeek.Days(shiftDate, shiftDate, cum);
+                foreach (DataRow pr in Sql.Query("SELECT ItemCode, PoQty FROM dbo.PlanWeekPo WHERE WeekStart = @w AND PoQty > 0", "@w", weekStart.Date).Rows)
+                {
+                    string k = Convert.ToString(pr["ItemCode"]); long q = Convert.ToInt64(pr["PoQty"]), cv;
+                    cum.TryGetValue(k, out cv);
+                    po[k] = q; poSum += q; prodSum += Math.Min(cv, q);
+                }
+            }
+            catch (Exception ex) { Program.Log("Tổng quan: lỗi tính PO tuần – " + ex.Message); }
             var machines = new List<Dictionary<string, object>>();
             foreach (DataRow r in dt.Rows)
             {
@@ -182,7 +197,9 @@ ORDER BY ii.MachineId";
                     "Capa", capa,
                     "Parts", parts,
                     "InPlan", Convert.ToBoolean(r["InPlan"]),
-                    "Estimated", Convert.ToBoolean(r["Estimated"])
+                    "Estimated", Convert.ToBoolean(r["Estimated"]),
+                    "PoWeek", po.ContainsKey(Convert.ToString(r["ItemCode"])) ? (object)po[Convert.ToString(r["ItemCode"])] : null,
+                    "WeekProd", cum.ContainsKey(Convert.ToString(r["ItemCode"])) ? cum[Convert.ToString(r["ItemCode"])] : 0L
                 ));
             }
 
@@ -193,6 +210,8 @@ ORDER BY ii.MachineId";
                 "start", start,
                 "end", end,
                 "elapsed", elapsed,
+                "poWeek", poSum,
+                "weekProd", prodSum,
                 "machines", machines
             );
         }

@@ -1,0 +1,6 @@
+﻿Ngày: 01/12/2026
+Lý do: Anh Sơn yêu cầu màn hình Tổng quan xưởng hiển thị thêm Đã sản xuất / PO tuần, không phá vỡ bố cục.
+Thay đổi (không đổi DB):
+- Web\MesWeb.exe: /api/overview/plan trả thêm PoWeek, WeekProd theo máy (mã đang chạy) và poWeek, weekProd toàn xưởng (PlanWeek.Days có tham số lũy kế).
+- Web\wwwrootpp.js: ô tổng "Đã SX / PO tuần" (%, rê chuột xem số); dòng cuối thẻ máy "PO tuần lũy kế / PO" của mã đang chạy (máy Chạy / Dừng).
+Không dừng InjectionCollector.

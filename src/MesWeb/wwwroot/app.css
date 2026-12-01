@@ -79,6 +79,7 @@ table.grid tr.click { cursor: pointer; }
 .tile .cells div { flex: 1; }
 .tile .cells small { display: block; color: var(--dim); font-size: 11.5px; }
 .tile .cells b { font-size: 16px; }
+.tile .cells .cplan { flex: 1.1; } .tile .cells .cplan small, .tile .cells .cplan b { white-space: nowrap; }   /* KH ca (nhãn) + đã SX (số) – 01/12/2026 */
 .tile .line { padding: 2px 9px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .line.dim { color: var(--dim); padding-bottom: 8px; }
 

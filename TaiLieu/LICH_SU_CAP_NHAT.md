@@ -8,6 +8,18 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (n) – Đã SX / KH ca hiển thị theo từng máy, dạng số lượng (gói `2026-12-01n_sx_kh_ca_tung_may`)
+**Lý do**: anh Sơn: đã SX / KH cần ở mỗi máy (không phải ô chung), hiển thị số lượng chứ không phải %.
+**Nội dung** (không đổi DB, Claude tự sửa): thẻ máy ô `.cplan` – nhãn "KH <KH ca của máy>", số lớn = đã SX của máy trong ca (xanh ≥ 90% thời gian ca đã trôi, cam = chậm; rê chuột xem mã + %); dòng cuối "PO tuần lũy kế/PO" của mã đang chạy; bỏ ô chung "Đã SX / PO tuần" (ô "Tiến độ KH ca" giữ). CSS `.tile .cells .cplan { flex: 1.1 }` + nowrap – đã đo số dài nhất (KH 21.600 / 18.288): thẻ 140 px ở 1366 và 1280, 106 px ở 375, không nhãn nào xuống dòng.
+**Kèm**: `KiemTra.mjs` tắt mọi msedge theo tên profile (taskkill /T theo PID vẫn sót 8 tiến trình/lần) – chạy xong 0 Edge, 0 thư mục `mesthu-*`.
+**Kiểm tra**: 31 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 01/12 17:30**. Quay lại: `Backup\2026-12-01n_sx_kh_ca_tung_may_20261201_173007\Web`.
+
+## 2026-12-01 (m) – Tổng quan: Đã SX / PO tuần (gói `2026-12-01m_tong_quan_po_tuan`)
+**Lý do**: anh Sơn yêu cầu Tổng quan xưởng hiển thị thêm đã sản xuất / PO tuần, không phá vỡ bố cục.
+**Nội dung** (không đổi DB, Claude tự sửa ~30 dòng): `PlanWeek.Days(from, to, cumOut)` trả lũy kế tuần; `/api/overview/plan` thêm `PoWeek`, `WeekProd` theo máy và `poWeek`, `weekProd` toàn xưởng (Σ min(lũy kế, PO)). `app.js`: ô tổng **Đã SX / PO tuần** (%, rê chuột xem số); dòng cuối thẻ máy (Chạy / Dừng) đầu dòng "PO tuần lũy kế / PO". Chiều cao thẻ không đổi (140 px / 106 px), không cuộn ngang.
+**Kèm**: `CongCu\MayChuThu\KiemTra.mjs` tắt Edge bằng `taskkill /T` + xóa profile có thử lại (trước đó sót 424 tiến trình Edge ~19,8 GB RAM, 60 thư mục `mesthu-*` 22 GB – đã dọn, ổ C từ 11,6 lên 36,4 GB trống).
+**Kiểm tra**: 31 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 01/12 16:24**. Quay lại: `Backup\2026-12-01m_tong_quan_po_tuan_20261201_162404\Web`.
+
 ## 2026-12-01 (l) – Lọc mã Injection, Tiến độ ca, KH ca trên Tổng quan (gói `2026-12-01l_tien_do_ca_loc_injection`)
 **Lý do**: anh Sơn: chỉ mã có cột Công đoạn chứa Injection là hàng của xưởng; trang Tiến độ thêm tiến độ ca, bỏ thanh cuộn ngang; Tổng quan hiện tiến độ máy theo ca, bỏ số shot ca.
 **Nội dung** (không đổi DB): `PlanShift.cs` lọc cột "Công đoạn" (trống → giữ; không chứa "injection" → bỏ cả KH ca và PO) – file hiện tại bỏ 100 mã (Spindle / Spindle In), PO tuần còn 29 mã (4 mã U71X là Spindle). `PlanNow.cs` (mới) – `GET /api/overview/plan`: ca hiện tại (WorkCalendar), mỗi máy: mã đang chạy (khai báo Mã chạy → 1 ứng viên → mã có KH ca lớn nhất, Estimated khi đoán), Capa = 1 day working ÷ 2, Parts = shot × cavity khuôn đang lắp trong ca, `elapsed`. `app.js`: Tổng quan – ô **KH ca** (%) thay Shot ca (xanh khi ≥ 90% thời gian ca đã trôi), ô tổng **Tiến độ KH ca** thay Shot ca hiện tại; Tiến độ → Theo ngày – cột Tiến độ ca (chỉ ngày của ca hiện tại) + Tiến độ ngày, gộp Sản phẩm (Item / Model · Màu), mỗi ca "TT / KH", PO tuần "Lũy kế / PO + thiếu" (class `.pgday` trong app.css). `huongdan.html` mục 4, 14.
@@ -1764,3 +1776,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01k_po_tuan_dat_kh** lúc 2026-12-01 15:10:09 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01k_po_tuan_dat_kh_20261201_151000`
 
 > **Đã cài gói 2026-12-01l_tien_do_ca_loc_injection** lúc 2026-12-01 15:40:04 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01l_tien_do_ca_loc_injection_20261201_153956`
+
+> **Đã cài gói 2026-12-01m_tong_quan_po_tuan** lúc 2026-12-01 16:24:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01m_tong_quan_po_tuan_20261201_162404`
+
+> **Đã cài gói 2026-12-01n_sx_kh_ca_tung_may** lúc 2026-12-01 17:30:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01n_sx_kh_ca_tung_may_20261201_173007`

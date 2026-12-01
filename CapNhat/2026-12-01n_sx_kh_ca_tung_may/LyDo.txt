@@ -1,0 +1,6 @@
+﻿Ngày: 01/12/2026
+Lý do: Anh Sơn: đã SX / KH cần hiển thị ở từng máy (không phải ô chung) và dạng số lượng, không phải %.
+Thay đổi (không đổi DB):
+- Web\wwwrootpp.js + app.css: thẻ máy ô "KH <số KH ca>" + số lớn = đã SX của máy trong ca (xanh / cam theo thời gian ca); dòng cuối "PO tuần lũy kế/PO" của mã đang chạy; bỏ ô chung "Đã SX / PO tuần". Chiều cao thẻ không đổi.
+- Web\MesWeb.exe: giữ thay đổi gói 12-01m (PoWeek, WeekProd theo máy).
+Không dừng InjectionCollector.

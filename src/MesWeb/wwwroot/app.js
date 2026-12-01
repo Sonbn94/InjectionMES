@@ -1104,6 +1104,7 @@ function pageOverview(page) {
       var byMid = {};
       (p.machines || []).forEach(function (m) { byMid[m.MachineId] = m; });
       planCache.elapsed = p.elapsed || 0;
+      planCache.poWeek = p.poWeek || 0; planCache.weekProd = p.weekProd || 0;   // đã SX / PO tuần toàn xưởng (01/12/2026)
       planCache.byMid = byMid;
       if (rowsData.length && document.body.contains(tiles)) draw(false);
     }, function () { });
@@ -1155,11 +1156,14 @@ function pageOverview(page) {
           var pTitle = mp.ItemCode + ' · ' + num(mp.Parts || 0) + ' / ' + num(mp.Capa) + ' sp'
             + (mp.Estimated ? ' (≈ đoán mã)' : '')
             + (mp.InPlan ? '' : ' · ngoài KH ca');
-          planCell = h('div', { title: pTitle }, [h('small', { text: 'KH ca' }), h('b', { style: 'color:' + pCol, text: num(pRatio * 100, 0) + '%' })]);
+          planCell = h('div', { class: 'cplan', title: 'Đã SX / KH ca của máy: ' + pTitle + ' · ' + num(pRatio * 100, 0) + '%' }, [h('small', { text: 'KH ' + num(mp.Capa) }), h('b', { style: 'color:' + pCol, text: num(mp.Parts || 0) })]);   // nhãn = KH ca, số = đã SX (số lượng, không %)
         } else {
-          planCell = h('div', null, [h('small', { text: 'KH ca' }), h('b', { text: '–' })]);
+          planCell = h('div', { class: 'cplan' }, [h('small', { text: 'KH ca' }), h('b', { text: '–' })]);
         }
         var noteText = st === 3 ? r.AlarmText : st === 0 ? r.LastError : r.ProductName;
+        var poTxt = mp && mp.PoWeek ? 'PO tuần ' + num(mp.WeekProd || 0) + '/' + num(mp.PoWeek) : '';   // đã SX / KH theo từng máy (01/12/2026)
+        var poTitle = poTxt ? mp.ItemCode + ' · đã SX / PO tuần của mã (mọi máy, từ Thứ 7): ' + num(mp.WeekProd || 0) + ' / ' + num(mp.PoWeek) + ' sp' + (noteText ? ' · ' + noteText : '') : '';
+        if (poTxt && st !== 3 && st !== 0) noteText = poTxt;
         tiles.appendChild(h('div', { class: 'tile', 'data-mid': r.MachineId, title: 'Bấm để mở Hoạt động máy ' + r.MachineCode + ' (thay khuôn, shot khuôn, lý do dừng…)',
           onclick: function () { location.hash = '#machine?id=' + r.MachineId; } }, [
           h('div', { class: 'top', style: 'background:' + S.color }, [h('div', { class: 'code', text: r.MachineCode }),
@@ -1173,7 +1177,7 @@ function pageOverview(page) {
           h('div', { class: 'line', title: r.ItemStart ? 'Chạy item này từ ' + fmtDT(r.ItemStart) : '', text: !r.MoldCode ? 'Chưa khai báo khuôn'
             : (r.MoldModel || r.MoldItem ? (r.MoldModel || '') + ' / ' + (r.MoldItem || '') + (r.MoldNo ? ' #' + r.MoldNo : '') : 'Khuôn ' + r.MoldCode)
               + (r.StdCycleSec ? ' · chuẩn ' + num(r.StdCycleSec) + ' s' : '') }),
-          h('div', { class: 'line dim', style: st === 3 || st === 0 ? 'color:' + S.color : '', text: noteText || ' ' })]));
+          h('div', { class: 'line dim', style: st === 3 || st === 0 ? 'color:' + S.color : '', title: poTitle, text: noteText || ' ' })]));
       });
       clear(summary);
       summary.appendChild(sbox('Đang chạy', cnt[1], 'var(--run)')); summary.appendChild(sbox('Dừng', cnt[2], 'var(--idle)'));
