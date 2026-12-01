@@ -1,0 +1,8 @@
+﻿Ngày: 01/12/2026
+Lý do: Anh Sơn: các trang lịch sử dạng thẻ chip giống Cài đặt hệ thống, lấy Lịch sử nhập shot khuôn làm mẫu; lịch sử lý do dừng có lọc bỏ lý do tự động gán.
+Thay đổi (chỉ Web\wwwroot\app.js):
+- Lý do dừng → Lịch sử nhập: khung navSearchPage, chip Nhập tay (mặc định) / Tự động, nhóm trái theo lý do, bảng 6 cột, ô khoảng thời gian (mặc định 7 ngày), Tải lại, Xuất CSV.
+- Thay khuôn → Lịch sử thay khuôn: cùng khung, chip Lắp khuôn / Tháo khuôn / Đang lắp, nhóm trái theo máy, bảng 5 cột + Xóa.
+- Shot khuôn → Lịch sử nhập: ẩn ô tìm, bảng 12 cột còn 5 cột + Xóa.
+- navSearchPage: tùy chọn noSearch (ẩn ô tìm, chip vẫn lọc).
+Không dừng InjectionCollector.

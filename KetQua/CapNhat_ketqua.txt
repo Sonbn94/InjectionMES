@@ -1,26 +1,20 @@
-﻿CẬP NHẬT – 2026-12-01 20:15:07
-Gói: 2026-12-01s_ngoai_kh_ca_ghep_khuon_cung_loai
+﻿CẬP NHẬT – 2026-12-01 22:45:25
+Gói: 2026-12-01t_lich_su_kieu_chip
 Lý do / nội dung:
-   Ngày: 01/12/2026
-   Lý do: Anh Sơn (ảnh điện thoại): máy A-01 chạy SM-X526B BRACKET_FRONT #9 không hiện SX / KH ca. Nguyên nhân: khuôn #9 chưa ghép mã (các khuôn #2 #3 #4 #8 #10 #11 đã ghép tay GH98-50004A, sót #9). Anh cũng cần biết trường hợp máy chạy mã không có KH ca nhưng PO tuần chưa đạt.
-   Thay đổi (không đổi DB):
-   - Web\MesWeb.exe: PlanMatch.AutoMatch tự ghép khuôn chưa ghép cùng Model + Item (bỏ qua dấu cách / _ / -) với khuôn đã ghép (chạy mỗi lần đọc KHSX, 5 phút); PlanNow: InPlan chỉ khi có KH đúng ca hiện tại.
-   - Web\wwwrootpp.js: thẻ máy chạy mã không có KH ca -> nhãn cam "Ngoài KH ca" (so với công suất 1 ca), dòng PO tuần thêm "thiếu N" khi PO chưa đạt; ô Tiến độ KH ca chỉ tính máy đúng KH.
-   Không dừng InjectionCollector.
+   Ngày: 01/12/2026nLý do: Anh Sơn: các trang lịch sử dạng thẻ chip giống Cài đặt hệ thống, lấy Lịch sử nhập shot khuôn làm mẫu; lịch sử lý do dừng có lọc bỏ lý do tự động gán.nThay đổi (chỉ Web\wwwroot\app.js):n- Lý do dừng → Lịch sử nhập: khung navSearchPage, chip Nhập tay (mặc định) / Tự động, nhóm trái theo lý do, bảng 6 cột, ô khoảng thời gian 7 ngày, Tải lại, Xuất CSV.n- Thay khuôn → Lịch sử thay khuôn: cùng khung, chip Lắp khuôn / Tháo khuôn / Đang lắp, nhóm trái theo máy, bảng 5 cột + Xóa.n- Shot khuôn → Lịch sử nhập: ẩn ô tìm, bảng 12 cột còn 5 cột + Xóa.n- navSearchPage: tùy chọn noSearch (ẩn ô tìm, chip vẫn lọc).nKhông dừng InjectionCollector.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-01s_ngoai_kh_ca_ghep_khuon_cung_loai_20261201_201507\Web
-   + MesWeb.exe
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-01t_lich_su_kieu_chip_20261201_224525\Web
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261201.log:
-     2026-12-01 20:09:53 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-01 20:11:55 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-01 20:15:07 === MesWeb đã dừng ===
-     2026-12-01 20:15:11 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-01 20:15:11 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-01 22:42:43 Lý do dừng tự động: đã gán 2 sự kiện.
+     2026-12-01 22:45:25 === MesWeb đã dừng ===
+     2026-12-01 22:45:34 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1090 dòng KH ca, 72 mã, ngày 17/10–01/01, PO tuần 29 mã, bỏ 100 mã không Injection
+     2026-12-01 22:45:34 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-01 22:45:34 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-01s_ngoai_kh_ca_ghep_khuon_cung_loai_20261201_201507\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-01t_lich_su_kieu_chip_20261201_224525\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

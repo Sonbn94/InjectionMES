@@ -10,7 +10,7 @@
 #   -Cai  : chạy Scripts\CapNhatTatCa.ps1 nogit (không treo ở "Press any key"), in dòng kết quả
 param(
     [Parameter(Mandatory = $true)][string]$Ten,
-    [Parameter(Mandatory = $true)][string]$LyDo,
+    [string]$LyDo = '', [string]$LyDoFile = '',   # gọi từ Bash: viết LyDo ra file UTF-8 rồi -LyDoFile (bash làm hỏng `r`n)
     [switch]$Web, [switch]$Js, [switch]$Css, [switch]$Hdsd, [switch]$Collector,
     [string]$Sql = '',
     [switch]$Cai
@@ -58,6 +58,8 @@ try {
         if (-not ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) { throw "$s thiếu BOM UTF-8." }
         Copy-ToPkg $src "Database\$s"
     }
+    if ($LyDoFile) { $LyDo = [IO.File]::ReadAllText($LyDoFile, [Text.Encoding]::UTF8).TrimStart([char]0xFEFF) }
+    if (-not $LyDo.Trim()) { throw 'Thiếu -LyDo hoặc -LyDoFile.' }
     [IO.File]::WriteAllText("$pkg\LyDo.txt", $LyDo.Trim() + "`r`n", (New-Object Text.UTF8Encoding $true))
     "  + LyDo.txt"
     if ($Cai) {

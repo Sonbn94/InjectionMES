@@ -18,6 +18,7 @@ powershell -NoProfile -File CongCu\DongGoi.ps1 -Ten <ten_khong_dau> [-Web] [-Js]
 - Gói dựng ở `%TEMP%` rồi mới chuyển vào `CapNhat\` (phiên khác chạy CAP_NHAT giữa chừng không cài gói dở). Chữ cái = chữ lớn nhất trong ngày + 1.
 - `-Cai` TỪ CHỐI nếu còn gói khác chưa cài (có thể của phiên khác, chưa duyệt) – hỏi phiên đó / anh Sơn trước.
 - `-Cai` gọi thẳng `Scripts\CapNhatTatCa.ps1 nogit` (KHÔNG treo ở "Press any key" như `CAP_NHAT.bat`), in dòng THÀNH CÔNG / LỖI / Sao lưu, kiểm tra `DA_CAI.txt`.
+- Gọi từ **Bash**: KHÔNG dùng `` `r`n `` trong `-LyDo` (bash coi backtick là lệnh → mất xuống dòng, 01/12 gói 12-01t). Viết LyDo ra file `.txt` bằng Write tool rồi truyền `-LyDoFile <đường dẫn>`.
 - Mẫu `-LyDo`: `Ngày: dd/MM/yyyy` · `Lý do: <anh Sơn yêu cầu / lỗi gì>` · `Thay đổi:` từng file + ý chính · `Không dừng InjectionCollector.` (nếu đúng). Xuống dòng bằng `` `r`n `` trong PowerShell.
 - Có SQL: sau khi cài, xác nhận object nằm đúng DB: `sqlcmd -S localhost,14330 -E -C -h -1 -W -Q "SELECT OBJECT_ID('MES.dbo.<Bang>'), OBJECT_ID('master.dbo.<Bang>')"` (master phải NULL).
 - Kiểm tra sau cài: dòng log mới trong `Web\Logs\web_<yyyyMMdd>.log` (vd KHSX đọc lại, tự ghép…), số liệu bằng SELECT chỉ đọc trên MES.
