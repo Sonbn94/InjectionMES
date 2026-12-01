@@ -1,0 +1,27 @@
+﻿SỬA SQL 2025 – 2026-11-25 08:31:17
+Instance SQLEXPRESS01 = MSSQL17.SQLEXPRESS01
+1. Đăng nhập: Mixed (SQL Server and Windows Authentication)
+2. TCP/IP: bật, cổng cố định 14330 (chỉ dùng trong máy, không mở tường lửa)
+3. Khởi động lại SQL Server 2025...
+   MSSQL$SQLEXPRESS01: Running
+   Cổng 14330: ĐANG NGHE (OK)
+4. Thử đăng nhập bằng tài khoản SQL (như 2 dịch vụ và Grafana sẽ làm):
+   mes_collector qua .\SQLEXPRESS01: OK (37)
+   mes_app qua .\SQLEXPRESS01: OK (37)
+   mes_grafana qua tcp:localhost,14330: OK (1)
+5. Tự kiểm tra database (99_SelfTest.sql):
+Changed database context to 'MES'.
+--- Kết quả tính OEE ---
+Thời gian kế hoạch (s): 25200   (đúng: 25200)
+Giờ nghỉ (s)          : 3600   (đúng: 3600)
+Thời gian chạy (s)    : 21600   (đúng: 21600)
+Shot / sản phẩm       : 900 / 1800   (đúng: 900 / 1800)
+A = 0.8571   (đúng: 0.8571)
+P = 0.9167   (đúng: 0.9167)
+Q = 0.9800   (đúng: 0.9800)
+OEE = 0.7700 (đúng: 0.7700)
+Thông số cài đặt lúc 08h / 10h / 12h: 50 / 55 / 60   (đúng: 50 / 55 / 60)
+ 
+=== TẤT CẢ ĐỀU ĐÚNG – dữ liệu thử đã được hủy ===
+
+Đã lưu: C:\InjectionMES\KetQua\SuaSQL_ketqua.txt

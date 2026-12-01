@@ -1,0 +1,18 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <startup>
+    <supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.7" />
+  </startup>
+  <connectionStrings>
+    <!-- Tài khoản mes_app (quyền hạn chế). KHÔNG sửa mật khẩu ở đây: dịch vụ lấy từ C:\InjectionMES\MatKhau.txt (dòng APP=) khi khởi động. -->
+    <add name="MES" connectionString="Data Source=.\SQLEXPRESS01;Initial Catalog=MES;User ID=mes_app;Password=XEM_FILE_MatKhau.txt;Application Name=MesWeb;Connect Timeout=8" />
+  </connectionStrings>
+  <appSettings>
+    <!-- Địa chỉ web. Mặc định mọi card mạng, cổng 8080:  http://<IP server>:8080/ -->
+    <add key="UrlPrefix" value="http://+:80/;http://+:8080/;https://+:443/;https://+:8443/" />
+    <!-- Số giờ không thao tác thì phải đăng nhập lại -->
+    <add key="SessionHours" value="12" />
+    <add key="PhotoDir" value="D:\MES_AnhBoDem" />
+    <add key="ShotReportDir" value="D:\MES_BaoCaoShot" />
+  </appSettings>
+</configuration>

@@ -1,27 +1,27 @@
-﻿CẬP NHẬT – 2026-11-27 15:53:06
-Gói: 2026-11-27l_man_hinh_sumitomo_tra_cuu
+﻿CẬP NHẬT – 2026-12-01 17:30:07
+Gói: 2026-12-01n_sx_kh_ca_tung_may
 Lý do / nội dung:
-   2026-11-27 (l) – Màn hình máy Sumitomo ở Tra cứu thông số → Giá trị hiện tại (cùng chỗ màn hình FANUC)
-   Lý do: anh Sơn 27/11: màn hình Sumitomo không nằm đúng chỗ như FANUC; muốn ở Thông số máy → Tra cứu thông số → Giá trị hiện tại (mọi thông số), giao diện Sumitomo.
-   - Sau gói 27k máy Sumitomo có tên HoldPress1 / InjSpeed1 / TempN1 nên tab này bị vẽ nhầm bằng giao diện FANUC – sửa: máy có TempH301 = Sumitomo.
-   - Tab Giá trị hiện tại của máy Sumitomo: Z-INJ. / TEMP. / CLAMP / TẤT CẢ THÔNG SỐ, ô cài đặt đổi trong 24 giờ tô cam (rê chuột xem giá trị cũ), bảng shot gần nhất, tự làm mới 15 s như FANUC.
-   - Bỏ khung Màn hình máy ở trang Hoạt động máy (đã chuyển sang đây).
-   - Chỉ app.js / app.css. Đã thử web thử (MES_THU, dữ liệu B-09 thật): B-09 giao diện Sumitomo, A-01 vẫn giao diện FANUC, không lỗi JS.
-   Cách cài: CAP_NHAT.bat (Run as administrator). Sau khi cài: Ctrl+F5.
+   Ngày: 01/12/2026
+   Lý do: Anh Sơn: đã SX / KH cần hiển thị ở từng máy (không phải ô chung) và dạng số lượng, không phải %.
+   Thay đổi (không đổi DB):
+   - Web\wwwrootpp.js + app.css: thẻ máy ô "KH <số KH ca>" + số lớn = đã SX của máy trong ca (xanh / cam theo thời gian ca); dòng cuối "PO tuần lũy kế/PO" của mã đang chạy; bỏ ô chung "Đã SX / PO tuần". Chiều cao thẻ không đổi.
+   - Web\MesWeb.exe: giữ thay đổi gói 12-01m (PoWeek, WeekProd theo máy).
+   Không dừng InjectionCollector.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-11-27l_man_hinh_sumitomo_tra_cuu_20261127_155306\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-01n_sx_kh_ca_tung_may_20261201_173007\Web
+   + MesWeb.exe
    + wwwroot\app.css
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
-   5 dòng cuối web_20261127.log:
-     2026-11-27 15:45:24 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-11-27 15:45:49 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-11-27 15:53:06 === MesWeb đã dừng ===
-     2026-11-27 15:53:09 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-11-27 15:53:09 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+   5 dòng cuối web_20261201.log:
+     2026-12-01 17:20:40 Lý do dừng tự động: đã gán 2 sự kiện.
+     2026-12-01 17:21:38 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-01 17:30:07 === MesWeb đã dừng ===
+     2026-12-01 17:30:11 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-01 17:30:11 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-11-27l_man_hinh_sumitomo_tra_cuu_20261127_155306\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-01n_sx_kh_ca_tung_may_20261201_173007\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

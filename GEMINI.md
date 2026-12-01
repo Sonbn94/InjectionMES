@@ -10,6 +10,10 @@ chạy thật (**production**) tại xưởng KB Tech (chủ dự án: anh Sơn)
 > cảnh mới nhất tại `TaiLieu/TIEP_TUC.md`.
 
 ## 1. Giao tiếp & Phạm vi
+- **Giải thích tiếng Việt trước mọi thao tác sửa file/chạy lệnh:** Trước khi gọi bất kỳ 
+tool sửa file hoặc chạy lệnh terminal nào, luôn viết 2–3 dòng tiếng Việt ngắn gọn nêu rõ: 
+(1) sắp sửa file nào hoặc chạy lệnh gì, (2) lý do và tác động của thay đổi đó, rồi mới gọi 
+tool để hệ thống hiện hộp thoại xác nhận.
 - **CHỈ giao tiếp với người dùng bằng tiếng Việt** trong mọi tình huống (trả lời, giải
   thích, báo lỗi, câu hỏi làm rõ và câu hỏi xác nhận); chỉ giữ nguyên thuật ngữ kỹ thuật
   tiếng Anh, tên bảng/cột/class/API và lệnh/đường dẫn chính xác.

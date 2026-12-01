@@ -1,0 +1,56 @@
+﻿CÀI MÁY CHỦ MỚI – DESKTOP-FCPMTF2 – 2026-11-25 08:31:06
+1. KIỂM TRA MÔI TRƯỜNG
+   MatKhau.txt: đủ 3 mật khẩu hợp lệ.
+   SQL Server SQLEXPRESS01 : Running
+   Phiên bản SQL: 17.0.1000.7
+
+2. DATABASE MES
+   Khôi phục từ C:\MES_Backup\MES_ChuyenMay.bak ...
+   Đã khôi phục database MES.
+   OK  01_Schema.sql
+   OK  02_Oee_Views.sql
+   OK  03_SeedData.sql
+   OK  04_Users.sql
+   OK  05_Upgrade_v2.sql
+   OK  06_Update_FanucConfig.sql
+   OK  07_FloorMap.sql
+   OK  08_MoldItem.sql
+   OK  09_MoldMount.sql
+   OK  10_FloorMold.sql
+   OK  12_MoldCondition.sql
+   OK  14_TrucVit_DiaChiMoi.sql
+   OK  15_LucDay_DaoNguoc.sql
+   OK  16_T66_DungTruocPhun.sql
+   OK  17_T66_0_1s.sql
+   OK  18_LamTron.sql
+   OK  19_PhanQuyen.sql
+   OK  20_ShotKhuon.sql
+   OK  21_MaTaiSan.sql
+   OK  23_DuLieuOcr.sql
+   OK  24_ThongBao.sql
+   OK  25_GhiNhoDangNhap.sql
+   OK  27_BaoCaoShotKhachHang.sql
+   OK  28_CheckSheet.sql
+   OK  29_CheckSheetMau.sql
+   OK  30_CheckSheetViec.sql
+   OK  31_CheckSheetViews.sql
+   OK  32_GiamSatTruyenThong.sql
+   OK  33_LoiDucPhanTich.sql
+   Đã gắn tài khoản SQL mes_collector / mes_app / mes_grafana với database.
+
+3. SQL SERVER: đăng nhập Mixed + TCP 14330
+   OEE = 0.7700 (đúng: 0.7700)
+   Thông số cài đặt lúc 08h / 10h / 12h: 50 / 55 / 60   (đúng: 50 / 55 / 60)
+    
+   === TẤT CẢ ĐỀU ĐÚNG – dữ liệu thử đã được hủy ===
+   
+   Đã lưu: C:\InjectionMES\KetQua\SuaSQL_ketqua.txt
+
+4. DỊCH VỤ InjectionCollector + MesWeb
+   Đã tạo dịch vụ InjectionCollector.
+   Đã tạo dịch vụ MesWeb.
+   Tường lửa: mở cổng 80, 8080 cho mạng nội bộ.
+
+5. HTTPS 8443 · SAO LƯU TỰ ĐỘNG · GRAFANA
+   HTTPS: xong – chi tiết KetQua\Https_ketqua.txt
+   Sao lưu: xong – chi tiết KetQua\SaoLuu_ketqua.txt

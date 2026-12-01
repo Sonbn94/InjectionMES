@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mes-thu",
+      "runtimeExecutable": "C:\\InjectionMES\\bin\\ThuWeb\\MesWeb.exe",
+      "runtimeArgs": ["/console", "/nojobs"],
+      "port": 8099
+    }
+  ]
+}
