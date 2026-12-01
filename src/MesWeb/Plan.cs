@@ -263,7 +263,12 @@ namespace MesWeb
         {
             _timer = new System.Threading.Timer(_ =>
             {
-                try { ImportNow(false); }
+                try
+                {
+                    int every = SysSettings.Int("khsxReloadMin");   // đọc lại định kỳ kể cả file không đổi (01/12/2026)
+                    DateTime? last; lock (_statLk) last = _lastImport;
+                    ImportNow(every > 0 && last.HasValue && (DateTime.Now - last.Value).TotalMinutes >= every);
+                }
                 catch (Exception ex) { Program.Log("KHSX: lỗi đọc file – " + ex.Message); }
             }, null, 5000, 10000);
         }
@@ -315,8 +320,9 @@ namespace MesWeb
                     var shErrs = new List<string>(); string shMsg; int shRows;
                     if (PlanShiftImport.TryImport(tmp, fi.Name, sheet, shErrs, out shMsg, out shRows))   // sheet "Lệnh SX" (ma trận ngày × ca) – 30/11/2026
                     {
-                        lock (_statLk) { _errors = shErrs; _rows = shRows; _added = 0; _updated = 0; _removed = 0; _msg = shMsg; }
-                        Program.Log("KHSX: " + fi.Name + " – " + shMsg);
+                        string prevMsg;
+                        lock (_statLk) { prevMsg = _msg; _errors = shErrs; _rows = shRows; _added = 0; _updated = 0; _removed = 0; _msg = shMsg; }
+                        if (shMsg != prevMsg || key != _fileKey) Program.Log("KHSX: " + fi.Name + " – " + shMsg);   // đọc lại định kỳ không đổi gì → không ghi log
                         try { PlanMatch.AutoMatch(); } catch (Exception ex) { Program.Log("KHSX: tự ghép khuôn lỗi – " + ex.Message); }
                     }
                     else ParseAndSync(tmp, sheet);

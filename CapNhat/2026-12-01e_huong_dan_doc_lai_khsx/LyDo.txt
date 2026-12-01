@@ -1,0 +1,4 @@
+﻿Ngày: 01/12/2026
+Lý do: Hướng dẫn mục 14 ghi rõ MES đọc file KHSX ngay khi lưu và đọc lại định kỳ 5 phút (gói 12-01d).
+Thay đổi: Web\wwwroot\huongdan.html.
+Không sửa database, không dừng InjectionCollector.

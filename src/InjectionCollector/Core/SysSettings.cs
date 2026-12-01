@@ -89,8 +89,9 @@ namespace InjectionCollector.Core
             T(GDt, "dtShortReason", "Mã lý do tự gán cho lần dừng ngắn dưới ngưỡng hỏi", "DUNGNGAN", "Lần dừng ngắn hơn ngưỡng hỏi lý do (Lý do dừng → Cài đặt, mặc định 15 phút) tự gán mã này; vẫn tính vào OEE là dừng ngoài kế hoạch. Để trống = không gán.", false, "Web"),
 
             // ---- Kế hoạch sản xuất (30/11/2026)
-            T(GPlan, "khsxFile", "File Excel KHSX trên server (tự đọc mỗi 10 giây)", "", "Đường dẫn đầy đủ trên máy chủ, VD: D:\\KHSX\\KHSX.xlsx hoặc \\\\NAS\\KHSX\\KHSX.xlsx. Để trống = chỉ nhập trên web. File đang mở trong Excel vẫn đọc được.", false, "Web"),
+            T(GPlan, "khsxFile", "File / thư mục KHSX trên server (tự đọc ngay khi file thay đổi)", "", "Đường dẫn đầy đủ trên máy chủ, VD: D:\\KHSX\\KHSX.xlsx hoặc \\\\NAS\\KHSX\\KHSX.xlsx. Để trống = chỉ nhập trên web. File đang mở trong Excel vẫn đọc được.", false, "Web"),
             T(GPlan, "khsxSheet", "Tên sheet KHSX", "", "Để trống = sheet đầu tiên.", false, "Web"),
+            I(GPlan, "khsxReloadMin", "Đọc lại file KHSX định kỳ", 5, 0, 1440, "phút", "Ngoài việc tự đọc ngay khi file thay đổi, cứ N phút đọc lại toàn bộ file (kể cả không đổi) và tự ghép lại khuôn. 0 = tắt.", false, "Web"),
 
             // ---- Khuôn & điều kiện đúc
             I(GMold, "moldChangeWarnMin", "Thời gian thay khuôn vàng từ", 60, 1, 1440, "phút", "Ở Phân tích → Thay khuôn (SMED): tổng thời gian dừng thay khuôn và chỉnh máy đạt từ số phút này trở lên sẽ tô vàng.", true),

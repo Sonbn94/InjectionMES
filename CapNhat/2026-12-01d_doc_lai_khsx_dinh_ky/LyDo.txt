@@ -1,0 +1,5 @@
+﻿Ngày: 01/12/2026
+Lý do: Anh Sơn yêu cầu MES đọc lại file KHSX theo thời gian (vd 5 phút), không chỉ khi file thay đổi.
+Thay đổi:
+- Web\MesWeb.exe: cài đặt mới khsxReloadMin (Hệ thống → Cài đặt hệ thống → Kế hoạch sản xuất, mặc định 5 phút, 0 = tắt): cứ N phút đọc lại toàn bộ file KHSX và tự ghép lại khuôn, kể cả file không đổi. Vẫn đọc ngay khi file thay đổi (kiểm tra mỗi 10 giây). Đọc lại không đổi gì thì không ghi log.
+Không sửa database, không dừng InjectionCollector.

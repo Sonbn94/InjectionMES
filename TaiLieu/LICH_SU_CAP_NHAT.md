@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (e) – Hướng dẫn mục 14: đọc KHSX ngay khi lưu + định kỳ 5 phút (gói `2026-12-01e_huong_dan_doc_lai_khsx`)
+**Nội dung**: `huongdan.html` mục 14. **ĐÃ CÀI 01/12**, kiểm tra 31 trang × 3 cỡ 0 lỗi (chạy bù ngay sau khi cài).
+
+## 2026-12-01 (d) – Đọc lại file KHSX định kỳ (gói `2026-12-01d_doc_lai_khsx_dinh_ky`)
+**Lý do**: anh Sơn yêu cầu MES đọc lại file KHSX theo thời gian (vd 5 phút). **Nội dung**: `SysSettings` thêm `khsxReloadMin` (nhóm Kế hoạch sản xuất, mặc định 5 phút, 0 = tắt); `Plan.cs` bộ hẹn giờ 10 giây: file đổi → đọc ngay, quá N phút kể từ lần đọc trước → đọc lại toàn bộ + tự ghép khuôn; đọc lại không đổi kết quả thì không ghi log. **Kiểm tra**: `/api/system/settings` có khoá mới; 31 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 01/12**. Quay lại: cài lại `MesWeb.exe` gói 12-01c. **Tỉ lệ ghép khuôn lúc này**: 66/73 mã (6 tự động, 60 admin ghép tay), 24/24 mã có KH từ hôm nay đã ghép; 7 mã chưa ghép đều là RUBBER FOOT / RUBBER POSITION / BRACKET X526 chỉ có KH đã qua; 32 khuôn ghép từ 2 mã trở lên.
+
 ## 2026-12-01 (c) – 1 khuôn chạy nhiều mã / nhiều màu: khai báo mã đang chạy, chia sản lượng không đếm trùng (gói `2026-12-01c_ma_dang_chay_khuon_nhieu_ma`)
 **Lý do**: khuôn ghép nhiều mã (vd khuôn 207, 209: cùng item, màu GRAY / GREEN) thì shot bị cộng cho mọi mã ở Tiến độ sản xuất. Anh Sơn chọn **cách C** + duyệt schema: có khai báo mã đang chạy thì tính theo khai báo, chưa khai báo thì chia theo tỉ lệ KH các mã trong ca (dấu ≈); khai báo ở cả tab Theo ngày và sau khi ghi lắp khuôn; quyền Tổ trưởng trở lên.
 **Nội dung**: `Database\59_MaDangChay.sql` (bảng `dbo.MachineItemRun`, `fn_PlanShiftProgress` thêm cột `Estimated`, `SharedMold`); `PlanRun.cs` API `/api/runitem`; `app.js` nút **Mã chạy** (cả điện thoại), dấu ≈, hỏi mã sau khi lắp khuôn ghép nhiều mã; `huongdan.html` mục 14.
@@ -1701,3 +1707,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01b_cai_dat_so_tem_qr_khuon** lúc 2026-12-01 08:05:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01b_cai_dat_so_tem_qr_khuon_20261201_080506`
 
 > **Đã cài gói 2026-12-01a_ma_dang_chay_khuon_nhieu_ma** lúc 2026-12-01 09:48:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01a_ma_dang_chay_khuon_nhieu_ma_20261201_094831`
+
+> **Đã cài gói 2026-12-01d_doc_lai_khsx_dinh_ky** lúc 2026-12-01 10:48:08 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01d_doc_lai_khsx_dinh_ky_20261201_104759`
+
+> **Đã cài gói 2026-12-01e_huong_dan_doc_lai_khsx** lúc 2026-12-01 10:48:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01e_huong_dan_doc_lai_khsx_20261201_104839`
