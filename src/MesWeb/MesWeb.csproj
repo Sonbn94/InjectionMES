@@ -76,6 +76,7 @@
     <Compile Include="FileInbox.cs" />
     <Compile Include="MoldTagOcr.cs" />
     <Compile Include="DowntimeAuto.cs" />
+    <Compile Include="DowntimeLog.cs" />
     <Compile Include="Plan.cs" />
     <Compile Include="PlanShift.cs" />
     <Compile Include="PlanMatch.cs" />

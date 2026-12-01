@@ -46,6 +46,7 @@ namespace MesWeb
             w.Map("GET", "/api/downtime/groups", Role.Viewer, DowntimeGroups);       // lần dừng đã gộp (19/11/2026, PHUONG_AN_LY_DO_DUNG.md)
             w.Map("GET", "/api/downtime/pending", Role.Viewer, DowntimePending);
             w.Map("GET", "/api/downtime/unassigned", Role.Viewer, DowntimeUnassigned);
+            w.Map("GET", "/api/downtime/log", Role.Viewer, DowntimeLog.Query);
             w.Map("POST", "/api/downtime/settings", Role.Admin, DowntimeSettingsSave);
             w.Map("GET", "/api/moldchanges", Role.Viewer, MoldChanges);
             w.Map("GET", "/api/molds/mounted", Role.Viewer, c => Sql.Query(
@@ -614,6 +615,7 @@ namespace MesWeb
             string note = c.S("note", "");
             var list = new List<long>();
             foreach (var o in ids) list.Add(Convert.ToInt64(o));
+            DowntimeLog.Write(string.Join(",", list), reason, note.Trim() == "" ? null : note.Trim(), c.Session.UserName, "manual", false);
             for (int i = 0; i < list.Count; i += 1000)
                 Sql.Exec("UPDATE dbo.StatusEvent SET ReasonCode = @r, Note = @n, UpdatedBy = @u WHERE Status IN (0, 2, 3) AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
                          "@r", reason, "@n", note.Trim() == "" ? null : note.Trim(), "@u", c.Session.UserName,

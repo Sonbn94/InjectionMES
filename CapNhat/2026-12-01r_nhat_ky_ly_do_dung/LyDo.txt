@@ -1,0 +1,8 @@
+﻿Ngày: 01/12/2026
+Lý do: Anh Sơn: mục Chưa gán lý do dừng theo ca thành tab con của Nhập liệu lý do dừng; thêm tab Lịch sử nhập lý do dừng (anh duyệt thêm bảng nhật ký).
+Thay đổi:
+- Database1_NhatKyLyDoDung.sql: bảng dbo.DowntimeReasonLog (lúc nhập, người nhập, nhập tay / tự động, máy, giờ dừng, số phút, lý do cũ -> mới, ghi chú) + GRANT.
+- Web\MesWeb.exe: DowntimeLog.cs ghi nhật ký khi gán lý do tay (/api/downtime/reason) và tự động (DowntimeAuto), API /api/downtime/log.
+- Web\wwwrootpp.js: trang Lý do dừng 3 tab Nhập lý do dừng / Chưa gán theo ca / Lịch sử nhập; bỏ mục Chưa gán lý do theo ca khỏi menu (link cũ tự chuyển sang tab).
+- Web\wwwroot\huongdan.html: mục Lý do dừng.
+Không dừng InjectionCollector.

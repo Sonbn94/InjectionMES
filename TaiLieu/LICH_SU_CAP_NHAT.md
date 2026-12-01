@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (r) – Lý do dừng: tab Chưa gán theo ca + tab Lịch sử nhập (gói `2026-12-01r_nhat_ky_ly_do_dung`)
+**Lý do**: anh Sơn: "Chưa gán lý do dừng theo ca" thành tab con của Nhập liệu lý do dừng; thêm tab lịch sử nhập lý do dừng. Anh duyệt phương án thêm bảng nhật ký.
+**Nội dung**: `Database\61_NhatKyLyDoDung.sql` – bảng `dbo.DowntimeReasonLog` (Ts, UserName, Source manual/auto, MachineId, StartTime, EndTime, StopSec, Events, OldReason, OldMixed, NewReason, Note) + GRANT. `DowntimeLog.cs` (mới) ghi 1 dòng / máy mỗi lần gán, TRƯỚC câu UPDATE (lấy lý do cũ); gán lại y hệt thì bỏ qua; gọi ở `Api.SetReason` (tay) và `DowntimeAuto` (tự động); không ghi phần "tự nối". API `GET /api/downtime/log` (machine, from, to, source; TOP 5000). `app.js`: trang Lý do dừng 3 tab (Nhập lý do dừng · Chưa gán theo ca – chỉ hiện khi có quyền trang dtshift · Lịch sử nhập); trang `dtshift` ẩn khỏi menu, `#dtshift` chuyển sang `#downtime?tab=shift`. `huongdan.html` mục Lý do dừng.
+**Kiểm tra**: MES_THU – gán 3 sự kiện → 2 dòng (A-04, A-14); gán lại y hệt → không ghi; đổi BAOTRI → CHATLUONG → ghi lý do cũ; 1366 / 375 không cuộn ngang; 30 trang × 3 cỡ 0 lỗi (bớt 1 trang vì dtshift không còn trên menu). **ĐÃ CÀI 01/12 19:21** – bảng nằm đúng DB MES. Nhật ký chỉ có từ lúc cài. Quay lại: `Backup\2026-12-01r_nhat_ky_ly_do_dung_20261201_192117\Web` (bảng để nguyên vô hại).
+
 ## 2026-12-01 (q) – Nhập shot: ảnh vùng số OCR ngay trên ô nhập (gói `2026-12-01q_anh_ocr_tren_o_nhap_shot`)
 **Lý do**: anh Sơn (ảnh chụp điện thoại): hộp Đọc kiểm tra bộ đếm – bàn phím che ảnh vùng số OCR nằm cuối hộp, không đối chiếu được khi gõ số.
 **Nội dung** (chỉ `app.js`, Claude tự sửa): `pick.anaEl` (ảnh vùng số + kết quả OCR + Khoanh vùng số / Đọc lại OCR) đặt trước ô "Số đếm shot" trong hộp Đọc kiểm tra / Ghi bảo dưỡng và trước ô số đếm khi lắp / tháo khuôn; focus ô nhập → `scrollIntoView` ảnh lên đầu.
@@ -1801,3 +1806,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01p_sx_kh_ca_phan_tram** lúc 2026-12-01 18:43:01 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01p_sx_kh_ca_phan_tram_20261201_184250`
 
 > **Đã cài gói 2026-12-01q_anh_ocr_tren_o_nhap_shot** lúc 2026-12-01 18:56:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01q_anh_ocr_tren_o_nhap_shot_20261201_185635`
+
+> **Đã cài gói 2026-12-01r_nhat_ky_ly_do_dung** lúc 2026-12-01 19:21:29 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01r_nhat_ky_ly_do_dung_20261201_192117`

@@ -841,7 +841,7 @@ var PAGES = [
   { id: 'analysis', title: 'Phân tích sản xuất', short: 'Phân tích', icon: 'chart-line', level: 0, render: pageAnalysis },   // lỗi đúc, dừng máy, theo khuôn, thay khuôn (24/11/2026)
   { id: 'progress', title: 'Tiến độ sản xuất', short: 'Tiến độ', icon: 'list-check', level: 0, render: pageProgress },   // so với KHSX (30/11/2026)
   { id: 'downtime', title: 'Lý do dừng', short: 'Lý do dừng', icon: 'player-pause', level: 1, render: pageDowntime },
-  { id: 'dtshift', title: 'Chưa gán lý do theo ca', short: 'Chưa gán LD', icon: 'alert-circle', level: 1, render: pageDtShift },
+  { id: 'dtshift', title: 'Chưa gán lý do theo ca', short: 'Chưa gán LD', icon: 'alert-circle', level: 1, hidden: true, render: function () { location.hash = '#downtime?tab=shift'; } },
   { id: 'molds', title: 'Thay khuôn', short: 'Thay khuôn', icon: 'replace', level: 1, render: pageMolds },
   { id: 'moldshot', title: 'Shot khuôn', short: 'Shot khuôn', icon: 'numbers', level: 0, render: pageMoldShot },
   { id: 'checksheet', title: 'Check sheet', short: 'Check sheet', icon: 'clipboard-check', level: 0, render: pageCheckSheet },   // check sheet điện tử (23/11/2026)
@@ -871,7 +871,7 @@ var PAGES = [
 var HUBS = [
   { id: 'overview', title: 'Tổng quan xưởng', icon: 'layout-dashboard', pages: ['overview'] },
   { id: 'h_param', title: 'Thông số máy', icon: 'gauge', pages: ['lookup', 'changes', 'cond', 'alarms'] },
-  { id: 'h_entry', title: 'Nhập liệu sản xuất', icon: 'pencil', pages: ['downtime', 'dtshift', 'molds', 'moldshot', 'rejects'] },
+  { id: 'h_entry', title: 'Nhập liệu sản xuất', icon: 'pencil', pages: ['downtime', 'molds', 'moldshot', 'rejects'] },
   { id: 'checksheet', title: 'Check sheet', icon: 'clipboard-check', pages: ['checksheet'] },
   { id: 'h_perf', title: 'Hiệu suất & báo cáo', icon: 'chart-bar', pages: ['oee', 'progress', 'shothour', 'analysis', 'shotreport'] },
   { id: 'catalog', title: 'Danh mục', icon: 'list-details', pages: ['catalog'] },
@@ -2933,7 +2933,7 @@ function pageShotHour(page) {
   load();
 }
 
-function pageDtShift(page) {
+function dtShiftTab(box) {
   var L = state.lookups, machine = sel(L.machines, null, true),
     from = h('input', { type: 'date', value: dateInput(hoursAgo(168)) }),
     to = h('input', { type: 'date', value: dateInput(new Date()) });
@@ -2964,7 +2964,7 @@ function pageDtShift(page) {
     { key: 'Machines', label: 'Số máy', num: true },
     { key: 'MachineList', label: 'Máy', wrap: true }
   ];
-  var reload = listPage(page, {
+  var reload = listPage(box, {
     csvName: 'ChuaGanLyDo',
     cols: detCols,
     barClass: 'anabar',
@@ -3034,6 +3034,80 @@ function pageDtShift(page) {
    hoặc dừng >= 4 giờ không lỗi – tự điền ô Lý do khi đánh dấu, người dùng vẫn phải bấm Gán. "Từng sự kiện" = bảng cũ, không gộp. */
 var DT_CFG = { minMinutes: 5, runSec: 120 };
 function pageDowntime(page, params) {
+  var canShift = canView(pageById('dtshift'));
+  var tabs = h('div', { class: 'tabs' }), box = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }), stop = null;
+  var defs = [['entry', 'Nhập lý do dừng']];
+  if (canShift) defs.push(['shift', 'Chưa gán theo ca']);
+  defs.push(['log', 'Lịch sử nhập']);
+  function show(id) {
+    if (stop) stop();
+    stop = null;
+    clear(box);
+    Array.prototype.forEach.call(tabs.children, function (b) {
+      b.classList.toggle('on', b.getAttribute('data-id') === id);
+    });
+    if (id === 'shift' && canShift) stop = dtShiftTab(box);
+    else if (id === 'log') stop = dtLogTab(box);
+    else stop = dtEntryTab(box, params);
+  }
+  defs.forEach(function (t) {
+    tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], onclick: function () { show(t[0]); } }));
+  });
+  page.appendChild(tabs);
+  page.appendChild(box);
+  var initTab = params && params.tab;
+  if (initTab !== 'shift' && initTab !== 'log') initTab = 'entry';
+  if (initTab === 'shift' && !canShift) initTab = 'entry';
+  show(initTab);
+  return function () { if (stop) stop(); };
+}
+function dtLogTab(box) {
+  var L = state.lookups, machine = sel(L.machines, null, true),
+    from = h('input', { type: 'date', value: dateInput(hoursAgo(168)) }),
+    to = h('input', { type: 'date', value: dateInput(new Date()) }),
+    source = h('select', null, [
+      h('option', { value: '', text: 'Tất cả' }),
+      h('option', { value: 'manual', text: 'Nhập tay' }),
+      h('option', { value: 'auto', text: 'Tự động' })
+    ]);
+  var cols = [
+    { key: 'Ts', label: 'Lúc nhập', fmt: fmtDT },
+    { key: 'UserName', label: 'Người nhập' },
+    { key: 'MachineCode', label: 'Máy' },
+    { key: 'StartTime', label: 'Dừng từ', fmt: fmtDT },
+    { key: 'EndTime', label: 'Đến', fmt: function (v) { return v ? fmtDT(v) : 'đang dừng'; } },
+    { key: 'StopMinutes', label: 'Phút dừng', num: true, fmt: function (v) { return num(v, 1); } },
+    { key: 'Events', label: 'Số sự kiện', num: true },
+    { key: 'OldReason', label: 'Lý do cũ', fmt: function (v, r) { return (r.OldReasonName || v || '–') + (r.OldMixed ? ' (nhiều lý do)' : ''); } },
+    { key: 'NewReason', label: 'Lý do mới', fmt: function (v, r) { return r.NewReasonName || v || ''; } },
+    { key: 'Note', label: 'Ghi chú', wrap: true },
+    { key: 'Source', label: 'Nguồn', fmt: function (v) { return v === 'auto' ? 'Tự động' : 'Nhập tay'; } }
+  ];
+  var reload = listPage(box, {
+    csvName: 'LichSuLyDoDung',
+    cols: cols,
+    barClass: 'anabar',
+    filters: [
+      h('div', { class: 'af afm' }, mfield(machine)),
+      h('div', { class: 'af' }, field('Từ ngày', from)),
+      h('div', { class: 'af' }, field('Đến ngày', to)),
+      h('div', { class: 'af' }, field('Nguồn', source))
+    ],
+    url: function () { return '/api/downtime/log?' + qs({ machine: machine.value, from: from.value, to: to.value, source: source.value }); },
+    render: function (rows) {
+      return grid(rows, cols, {
+        sortId: 'dt-log',
+        empty: 'Chưa có lịch sử nhập lý do dừng.',
+        mobile: function (r) {
+          return mline(r.MachineCode + ' · ' + (r.NewReasonName || r.NewReason || ''), fmtDT(r.Ts) + ' · ' + (r.UserName || '') + ' · ' + num(r.StopMinutes, 1) + ' phút');
+        }
+      });
+    }
+  });
+  machine.addEventListener('change', function () { reload(); });
+  source.addEventListener('change', function () { reload(); });
+}
+function dtEntryTab(box, params) {
   var L = state.lookups, machine = sel(L.machines, params && params.machine || null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(24)) }),
     minM = numInput('int', { value: DT_CFG.minMinutes, style: 'width:70px' }), only = h('input', { type: 'checkbox', checked: true }), raw = h('input', { type: 'checkbox' }),
     reason = reasonPad(null), note = dtNoteBox(), g = null, touched = false, edit = canEdit('downtime'),
@@ -3075,7 +3149,7 @@ function pageDowntime(page, params) {
         ' phút) · dừng ngắn ' + num(s.shortCount) + ' lần, ' + num(s.shortMinutes, 0) + ' phút (không cần lý do).';
     }, function () { sum.textContent = ''; });
   }
-  var reload = listPage(page, { csvName: 'LyDoDung', lazy: true,
+  var reload = listPage(box, { csvName: 'LyDoDung', lazy: true,
     barClass: 'anabar',                                                         // bộ lọc gọn trên điện thoại (26/11/2026)
     filters: [].concat([h('div', { class: 'af afm' }, field('Máy', machine).concat([machineQrBtn(machine)])), h('div', { class: 'af' }, field('Từ ngày', from)),
       h('div', { class: 'af' }, field('Dừng từ (phút)', minM)),
@@ -3101,7 +3175,7 @@ function pageDowntime(page, params) {
           var sg = s[0].Suggest; if (sg && s.every(function (r) { return r.Suggest === sg; })) reason.value = sg;
         } });
     } });
-  page.lastChild.previousSibling.before(sum);
+  box.lastChild.previousSibling.before(sum);
   reason.onPick = function () { touched = true; };
   machine.addEventListener('change', function () { reload(); });                     // chọn máy (hoặc quét QR máy) là tải luôn
   raw.addEventListener('change', function () { minM.value = raw.checked ? 3 : DT_CFG.minMinutes; reload(); });
@@ -3116,7 +3190,7 @@ function pageDowntime(page, params) {
   var bulk = h('div', { class: 'dtbulk', style: 'display:none' }, [h('div', { class: 'dtbulkh' }, [h('b', { text: 'Gán cùng lý do cho các lần đã đánh dấu' }),
     btn('Bỏ đánh dấu', function () { if (g) g.clearSel(); }, '', 'x')]), reason.el, h('div', { class: 'dtbulkf' }, [note.el, bulkBtn])]);
   function bulkShow(n) { bulk.style.display = n ? '' : 'none'; setBtn(bulkBtn, 'Gán lý do cho ' + n + ' lần', 'check'); }
-  if (edit) page.insertBefore(bulk, page.children[1]);
+  if (edit) box.insertBefore(bulk, box.children[1]);
   function settings() {
     dialog('Ngưỡng hỏi lý do dừng', [
       { name: 'minMinutes', label: 'Hỏi lý do khi dừng từ (phút)', type: 'int', value: DT_CFG.minMinutes },

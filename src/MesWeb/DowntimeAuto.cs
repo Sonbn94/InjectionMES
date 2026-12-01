@@ -51,6 +51,7 @@ namespace MesWeb
                          && (ongoing ? (now - st).TotalHours >= noShotH : (now - en).TotalHours >= noShotH)) { code = "KHONGKH"; why = "không có shot"; }   // 3. không shot ±N giờ
                 else if (shortCode != "" && !ongoing && sec >= 60 && sec < minM * 60) { code = shortCode; why = "dừng ngắn"; }                    // 4. dừng ngắn dưới ngưỡng hỏi
                 if (code == null) continue;
+                DowntimeLog.Write((string)r["Ids"], code, null, "Tự động: " + why, "auto", true);
                 int n = Sql.Exec("UPDATE dbo.StatusEvent SET ReasonCode = @r, UpdatedBy = @u WHERE ReasonCode IS NULL AND Status IN (0, 2, 3) AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
                                  "@r", code, "@u", "Tự động: " + why, "@ids", (string)r["Ids"]);
                 total += n;
