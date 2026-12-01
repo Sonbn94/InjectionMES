@@ -106,6 +106,7 @@ namespace InjectionCollector.Core
             T(GMold, "moldOcrModel", "Model đọc ảnh tag khuôn", "gemini-3-flash-preview", "Tên model AI Vision (VD: gemini-3-flash-preview hoặc gemini-3.1-flash-lite-preview cho Gemini; qwen2.5vl:7b cho Ollama offline). Bỏ qua nếu dùng winocr/local_cmd.", false, "Web"),
             T(GMold, "moldOcrEndpoint", "Địa chỉ API / lệnh bộ OCR nội bộ", "", "Để trống = địa chỉ mặc định của Gemini. Khi chạy offline: nhập URL chuẩn OpenAI (VD http://127.0.0.1:11434/v1/chat/completions) hoặc lệnh local_cmd (dùng {file} thay đường dẫn ảnh).", false, "Web"),
             I(GMold, "moldOcrTimeoutSec", "Thời gian chờ đọc ảnh tag khuôn", 30, 5, 120, "giây", "Thời gian tối đa chờ bộ OCR trả kết quả cho mỗi ảnh chụp tag khuôn (5–120 giây).", false, "Web"),
+            T(GMold, "qrMoldSuffix", "Số tem sau mã tài sản trên QR khuôn", "01,02,03,04,05,06,07,08,09", "Tem QR = mã tài sản + số tem (VD J40997 → J4099701, J4099702). Quét không khớp nguyên mã thì bỏ số tem ở cuối rồi tìm lại. Cách nhau dấu phẩy; ghi 0 = tắt.", false, "Web"),
 
             // ---- Lưu trữ dữ liệu (usp_PurgeOldData chạy 02:00; ảnh / giám sát / log do MesWeb – Collector tự dọn)
             I(GKeep, "keepShotDays", "Giữ dữ liệu shot", 730, 30, 3650, "ngày", "Dọn dữ liệu chi tiết từng shot cũ hơn số ngày này lúc 02:00 (dữ liệu tổng hợp OeeShift và ShotHour vẫn giữ).", false, "SQL"),

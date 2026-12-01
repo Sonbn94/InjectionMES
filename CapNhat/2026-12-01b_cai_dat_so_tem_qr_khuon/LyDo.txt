@@ -1,0 +1,4 @@
+Ngày: 01/12/2026
+Lý do: Đưa số tem sau mã tài sản trên QR khuôn lên Cài đặt hệ thống (Khuôn & điều kiện đúc → "Số tem sau mã tài sản trên QR khuôn", mặc định 01,02,…,09; ghi 0 = tắt).
+Thay đổi: Web\MesWeb.exe (src\MesWeb\Qr.cs, SysSettings.cs).
+Không sửa database, không dừng InjectionCollector (MesWeb dừng ~7 giây).

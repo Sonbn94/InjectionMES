@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Text.RegularExpressions;
+using InjectionCollector.Core;
 
 namespace MesWeb
 {
@@ -77,14 +78,19 @@ namespace MesWeb
 
         /// <summary>
         /// Tìm khuôn theo chuỗi QR (mã tài sản, hoặc mã khuôn). null = không thấy.
-        /// Tem QR = mã tài sản + số tem "01", "02"… (VD tài sản J40997 → QR J4099701 / J4099702): không khớp nguyên mã thì thử bỏ 2 số "0x" ở cuối.
+        /// Tem QR = mã tài sản + số tem (VD J40997 → QR J4099701 / J4099702): không khớp nguyên mã thì thử bỏ số tem ở cuối
+        /// (danh sách số tem: Cài đặt hệ thống → Khuôn → qrMoldSuffix, "0" = tắt).
         /// </summary>
         internal static DataRow FindMold(string text)
         {
             if (!Installed()) return null;
             var all = Candidates(text);
+            var sufs = new List<string>();
+            foreach (var t in (SysSettings.Text("qrMoldSuffix") ?? "").ToUpperInvariant().Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+                if (t != "0" && !sufs.Contains(t)) sufs.Add(t);
             foreach (var x in all.ToArray())
-                if (x.Length >= 5 && x[x.Length - 2] == '0' && x[x.Length - 1] >= '1' && x[x.Length - 1] <= '9' && !all.Contains(x.Substring(0, x.Length - 2))) all.Add(x.Substring(0, x.Length - 2));
+                foreach (var sf in sufs)
+                    if (x.Length >= sf.Length + 3 && x.EndsWith(sf, StringComparison.Ordinal) && !all.Contains(x.Substring(0, x.Length - sf.Length))) all.Add(x.Substring(0, x.Length - sf.Length));
             foreach (var code in all)
             {
                 var r = Sql.Query("SELECT TOP (1) md.MoldId, " + Api.MoldNameSqlPublic + " AS Name, md.AssetCode, md.Active, md.Code FROM dbo.Mold md " +
