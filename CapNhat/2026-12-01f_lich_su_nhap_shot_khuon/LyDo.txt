@@ -1,0 +1,7 @@
+﻿Ngày: 01/12/2026
+Lý do: anh Sơn yêu cầu trang lưu lịch sử nhập shot khuôn kèm ảnh, thời gian, người nhập, số shot, nhập tay hay AI tự OCR.
+Thay đổi (Web\MesWeb.exe, Web\wwwrootpp.js, huongdan.html – KHÔNG đổi DB):
+- MoldShot.cs: thêm GET /api/moldshot/log?days=N (mọi khuôn, tối đa 3000 dòng); nguồn nhập tính từ Geo.ocrValue: ai / ai_edit / manual / none.
+- app.js: entryTabs nhận thêm tab phụ; trang Shot khuôn thêm tab "Lịch sử nhập" (ảnh thu nhỏ bấm phóng to, lọc theo nguồn, tìm, xuất CSV, nút Xóa cho người có quyền sửa).
+- huongdan.html mục 7.
+Không sửa database, không dừng InjectionCollector.

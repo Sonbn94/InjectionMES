@@ -26,6 +26,7 @@ namespace MesWeb
         {
             w.Map("GET", "/api/moldshot", Role.Viewer, Status);
             w.Map("GET", "/api/moldshot/{mold}/history", Role.Viewer, History);
+            w.Map("GET", "/api/moldshot/log", Role.Viewer, Log);
             w.Map("POST", "/api/moldshot/reading", Role.Supervisor, AddReading);
             w.Map("POST", "/api/moldshot/confirm/{id}", Role.Supervisor, Confirm);
             w.Map("DELETE", "/api/moldshot/reading/{id}", Role.Supervisor, DeleteReading);
@@ -73,6 +74,34 @@ namespace MesWeb
                 "intervals", Sql.Query(
                     "SELECT i.IntervalId, m.Code AS Machine, i.StartTime, i.EndTime, i.MachineShots, i.MountValue, i.UnmountValue, i.CounterShots, i.UsedShots " +
                     "FROM dbo.vw_MoldShotInterval i JOIN dbo.Machine m ON m.MachineId = i.MachineId WHERE i.MoldId = @k ORDER BY i.StartTime DESC", "@k", mold)));
+        }
+
+        /// <summary>GET /api/moldshot/log?days=7 – lịch sử mọi lần nhập số đếm khuôn (mọi khuôn), mới nhất trước, tối đa 3000 dòng.
+        /// OcrValue = số AI OCR đọc (lấy từ Geo.ocrValue, chỉ có từ 30/11/2026); Source: ai = giữ nguyên số AI, ai_edit = người sửa số AI, manual = nhập tay, none = không có số.</summary>
+        static object Log(Ctx c)
+        {
+            int days;
+            if (!int.TryParse(c.Q("days"), out days)) days = 7;
+            if (days < 1) days = 1;
+            if (days > 366) days = 366;
+            bool ocr = HasOcrColumns();
+            string sql =
+                "SELECT TOP (3000) r.Id, r.MoldId, md.Code AS MoldCode, " + Api.MoldNameSqlPublic + " AS MoldName, md.ProductName, " +
+                (QrApi.Installed() ? "md.AssetCode" : "CAST(NULL AS nvarchar(30))") + " AS AssetCode, " +
+                "r.Kind, r.ReadAt, r.CounterValue, r.IsReset, r.ExpectedValue, r.Deviation, r.Status, r.Reason, r.Note, r.CreatedBy, r.CreatedAt, r.ConfirmedBy, r.ConfirmedAt, " +
+                "CASE WHEN r.PhotoFile IS NULL THEN 0 ELSE 1 END AS HasPhoto, " +
+                (ocr
+                    ? "CASE WHEN r.CropFile IS NULL THEN 0 ELSE 1 END AS HasCrop, r.CounterSerial, r.Glare, o.V AS OcrValue, " +
+                      "CASE WHEN r.CounterValue IS NULL THEN 'none' WHEN o.V IS NULL THEN 'manual' WHEN o.V = r.CounterValue THEN 'ai' ELSE 'ai_edit' END AS Source, "
+                    : "0 AS HasCrop, CAST(NULL AS varchar(60)) AS CounterSerial, CAST(NULL AS decimal(6,4)) AS Glare, CAST(NULL AS bigint) AS OcrValue, " +
+                      "CASE WHEN r.CounterValue IS NULL THEN 'none' ELSE 'manual' END AS Source, ") +
+                (QrApi.HasVerifyColumn() ? "r.QrVerified" : "CAST(NULL AS bit) AS QrVerified") + ", " +
+                "m.Code AS Machine " +
+                "FROM dbo.MoldCounter r JOIN dbo.Mold md ON md.MoldId = r.MoldId LEFT JOIN dbo.Machine m ON m.MachineId = r.MachineId " +
+                (ocr ? "CROSS APPLY (SELECT CASE WHEN ISJSON(r.Geo) = 1 THEN TRY_CAST(JSON_VALUE(r.Geo, '$.ocrValue') AS bigint) END AS V) o " : "") +
+                "WHERE r.ReadAt >= DATEADD(day, 1 - @d, CAST(CAST(SYSDATETIME() AS date) AS datetime2)) " +
+                "ORDER BY r.ReadAt DESC, r.Id DESC";
+            return Safe(() => Json.Obj("days", days, "rows", Sql.Query(sql, "@d", days)));
         }
 
         static object Photo(Ctx c)

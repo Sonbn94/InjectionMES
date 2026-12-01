@@ -1983,19 +1983,29 @@ function listPage(page, o) {
 }
 /** Trang nhập liệu (19/11/2026): tab "Nhập liệu" chỉ có các ô cần nhập; tra lịch sử ở tab riêng (tải khi mở tab lần đầu).
     Người chỉ có quyền xem: không có tab, chỉ hiện lịch sử. Trả {entry, hist, onHist(fn)}. */
-function entryTabs(page, canIn, histTitle) {
+function entryTabs(page, canIn, histTitle, extra) {
   var entry = h('div'), hist = h('div', { style: 'flex:1;display:none;flex-direction:column;min-height:0' }), tabs = h('div', { class: 'tabs' }), loaded = false, loader = null;
+  var xDivs = {}, xLoad = {}, xDone = {}, list = extra || [];
+  list.forEach(function (x) { xDivs[x.id] = h('div', { style: 'flex:1;display:none;flex-direction:column;min-height:0' }); });
   function show(t) {
-    entry.style.display = t === 'in' ? '' : 'none'; hist.style.display = t === 'in' ? 'none' : 'flex';
+    entry.style.display = t === 'in' ? '' : 'none'; hist.style.display = t === 'hist' ? 'flex' : 'none';
+    list.forEach(function (x) { xDivs[x.id].style.display = t === x.id ? 'flex' : 'none'; });
     Array.prototype.forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.getAttribute('data-id') === t); });
-    if (t !== 'in' && !loaded && loader) { loaded = true; loader(); }
+    if (t === 'hist' && !loaded && loader) { loaded = true; loader(); }
+    if (xLoad[t] && !xDone[t]) { xDone[t] = true; xLoad[t](); }
   }
-  tabs.appendChild(h('button', { text: '✎ Nhập liệu', 'data-id': 'in', onclick: function () { show('in'); } }));
+  if (canIn) tabs.appendChild(h('button', { text: '✎ Nhập liệu', 'data-id': 'in', onclick: function () { show('in'); } }));
   tabs.appendChild(h('button', { text: '☰ ' + (histTitle || 'Lịch sử'), 'data-id': 'hist', onclick: function () { show('hist'); } }));
-  if (canIn) { page.appendChild(tabs); page.appendChild(entry); }
+  list.forEach(function (x) { tabs.appendChild(h('button', { text: x.title, 'data-id': x.id, onclick: function () { show(x.id); } })); });
+  if (canIn || list.length) page.appendChild(tabs);
+  if (canIn) page.appendChild(entry);
   page.appendChild(hist);
-  return { entry: entry, hist: hist, onHist: function (fn) { loader = function () { loaded = true; fn(); }; show(canIn ? 'in' : 'hist'); },
-           histLoaded: function () { return loaded; }, show: function (t) { show(t === 'in' && canIn ? 'in' : 'hist'); } };
+  list.forEach(function (x) { page.appendChild(xDivs[x.id]); });
+  return { entry: entry, hist: hist, x: xDivs,
+           onHist: function (fn) { loader = function () { loaded = true; fn(); }; show(canIn ? 'in' : 'hist'); },
+           onTab: function (id, fn) { xLoad[id] = fn; },
+           histLoaded: function () { return loaded; },
+           show: function (t) { show(t === 'in' && canIn ? 'in' : xDivs[t] ? t : 'hist'); } };
 }
 
 function pageAlarms(page) {
@@ -3917,7 +3927,7 @@ function pageMoldShot(page, params) {
     }).catch(function (e) { if (e) fail(e); });
   });
   // 19/11/2026: 2 tab – "Nhập liệu" (chọn khuôn → ghi số đếm + ảnh) và "Danh sách & lịch sử" (bảng khuôn, bấm 1 khuôn xem lịch sử)
-  var et = entryTabs(page, edit, 'Danh sách & lịch sử');
+  var et = entryTabs(page, edit, 'Danh sách & lịch sử', [{ id: 'log', title: '🕘 Lịch sử nhập' }]);
   var eq = h('input', { type: 'search', placeholder: MOLD_Q, style: 'width:260px' }), emold = h('select', { style: 'min-width:240px;max-width:420px' }), en = h('span', { class: 'hint' });
   var kind = sel([{ id: 'Check', name: 'Đọc kiểm tra bộ đếm' }, { id: 'Maint', name: 'Ghi bảo dưỡng (shot BD tính lại từ 0)' }]);
   var minfo = h('div', { class: 'note', style: 'display:none' }), box = counterBox('Khuôn', true), enote = h('input', { type: 'text', placeholder: 'Ghi chú (không bắt buộc)' }), em = null;
@@ -3977,7 +3987,9 @@ function pageMoldShot(page, params) {
     state.user && state.user.level >= 3 ? h('a', { class: 'btn', href: '/api/moldcounter/dataset', download: 'Dataset_ShotCounter.csv', text: 'Dataset OCR (CSV)' }) : null]));
   et.hist.appendChild(out); et.hist.appendChild(info);
   et.onHist(function () { });
+  et.onTab('log', logTab);
   if (params && params.only) et.show('hist');                      // từ Tổng quan: #moldshot?only=miss|pend|warn → tab danh sách, lọc sẵn
+  else if (params && params.tab === 'log') et.show('log');
   load().then(function () {                                        // mở từ Quét QR: #moldshot?mold=<id> → chọn sẵn khuôn ở tab Nhập liệu + mở lịch sử khuôn
     fillE();
     var id = params && params.mold, row = id && all.filter(function (x) { return String(x.MoldId) === String(id); })[0];
@@ -4073,6 +4085,78 @@ function pageMoldShot(page, params) {
       h('div', { class: 'hint', text: (MS_KIND[r.Kind] || r.Kind) + ' · ' + fmtDT(r.ReadAt) + ' · số ghi ' + (r.CounterValue === null ? '–' : num(r.CounterValue)) +
         (r.CounterSerial ? ' · bộ đếm ' + r.CounterSerial : '') + (r.Glare > GLARE_WARN ? ' · vùng số bị lóa' : '') + ' · bấm để đóng' })]));
     document.body.appendChild(ov);
+  }
+  function logTab() {
+    var SRC = { ai: 'AI OCR', ai_edit: 'AI đọc – người sửa', manual: 'Nhập tay', none: 'Không có số' }, shown = [];
+    var days = sel([{ id: '1', name: 'Hôm nay' }, { id: '7', name: '7 ngày' }, { id: '31', name: '31 ngày' }, { id: '92', name: '3 tháng' }, { id: '366', name: '1 năm' }], '7');
+    var cap = h('span', { class: 'hint' });
+    days.addEventListener('change', reload);
+    function srcText(r) {
+      if (r.Source === 'ai_edit') return 'AI đọc ' + (r.OcrValue === null ? '–' : num(r.OcrValue)) + ' → sửa ' + (r.CounterValue === null ? '–' : num(r.CounterValue));
+      return SRC[r.Source] || r.Source || '';
+    }
+    function thumb(r) {
+      if (!r.HasPhoto) return '';
+      return h('img', { class: 'cthumb', src: '/api/moldcounter/photo/' + r.Id + (r.HasCrop ? '?crop=1' : ''), alt: 'ảnh', loading: 'lazy',
+        onclick: function (e) { e.stopPropagation(); viewPhoto(r); } });
+    }
+    var cols = [
+      { key: 'HasPhoto', label: 'Ảnh', sort: false, fmt: function (v, r) { return thumb(r); }, csv: function (v) { return v ? 'có' : ''; } },
+      { key: 'ReadAt', label: 'Lúc đọc', fmt: fmtDT },
+      { key: 'MoldName', label: 'Khuôn', fmt: function (v, r) { return (v || '') + (r.AssetCode ? ' · ' + r.AssetCode : ''); } },
+      { key: 'Machine', label: 'Máy' },
+      { key: 'Kind', label: 'Loại', fmt: function (v) { return MS_KIND[v] || v || ''; } },
+      { key: 'CounterValue', label: 'Số shot', num: true, fmt: function (v, r) { return (v === null ? '–' : num(v)) + (r.IsReset ? ' (reset)' : ''); } },
+      { key: 'Source', label: 'Nguồn nhập', fmt: function (v, r) { return srcText(r); }, cls: function (v) { return v === 'ai' ? 'good' : v === 'ai_edit' ? 'warn' : ''; } },
+      { key: 'CreatedBy', label: 'Người nhập' },
+      { key: 'CreatedAt', label: 'Ghi lúc', fmt: fmtDT },
+      { key: 'Status', label: 'Trạng thái', fmt: function (v) { return MS_STATUS[v] || v || ''; }, cls: function (v) { return v === 'Pending' || v === 'Missing' ? 'warn' : ''; } },
+      { key: 'Reason', label: 'Lý do / ghi chú', wrap: true, fmt: function (v, r) { return [v, r.Note, r.ConfirmedBy ? 'XN: ' + r.ConfirmedBy : ''].filter(Boolean).join(' · '); } },
+      { key: 'Id', label: '', sort: false, csv: function () { return ''; }, fmt: function (v, r) {
+        if (!edit) return '';
+        return btn('Xóa', function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          if (confirmBox('Xóa lần đọc ' + (MS_KIND[r.Kind] || r.Kind) + ' khuôn ' + r.MoldName + ' lúc ' + fmtDT(r.ReadAt) + '?'))
+            api('DELETE', '/api/moldshot/reading/' + r.Id).then(function () { toast('Đã xóa.'); reload(); load(); }, fail);
+        }, 'danger');
+      } }
+    ];
+    var F = navSearchPage(et.x.log, {
+      placeholder: 'Tìm khuôn, máy, người nhập, nguồn, số shot…', unit: 'lần',
+      tools: [days, btn('Tải lại', reload), btn('Xuất CSV', function () { exportCsv('LichSuNhapShot', shown, cols); }), cap],
+      chips: ['AI OCR', 'Nhập tay', 'Có ảnh', 'Chờ xác nhận'],
+      groups: function (rows) {
+        var has = {}, icons = { ai: 'robot', ai_edit: 'pencil', manual: 'hand-finger', none: 'circle-off' };
+        rows.forEach(function (r) { if (r.Source) has[r.Source] = true; });
+        return ['ai', 'ai_edit', 'manual', 'none'].filter(function (id) { return has[id]; }).map(function (id) {
+          return { id: id, label: SRC[id], icon: icons[id] };
+        });
+      },
+      groupOf: function (r) { return r.Source; },
+      text: function (r) {
+        return [r.MoldName, r.MoldCode, r.AssetCode, r.ProductName, r.Machine, r.CreatedBy, MS_KIND[r.Kind], SRC[r.Source], srcText(r),
+          r.CounterValue === null ? '' : String(r.CounterValue), fmtDT(r.ReadAt), r.Reason, r.Note, MS_STATUS[r.Status],
+          r.HasPhoto ? 'có ảnh' : 'chưa chụp', (r.Status === 'Pending' || r.Status === 'Missing') ? 'chờ xác nhận' : ''
+        ].filter(function (x) { return x !== null && x !== undefined && x !== ''; }).join(' ');
+      },
+      draw: function (rows, b) {
+        shown = rows;
+        b.appendChild(grid(rows, cols, {
+          sortId: 'moldshot-log', empty: 'Chưa có lần nhập nào trong khoảng này.',
+          mobile: function (r) {
+            return mline(r.MoldName + ' · ' + (r.CounterValue === null ? '–' : num(r.CounterValue)),
+              fmtDT(r.ReadAt).slice(0, 16) + ' · ' + srcText(r) + ' · ' + (r.CreatedBy || ''), thumb(r));
+          }
+        }));
+      }
+    });
+    function reload() {
+      api('GET', '/api/moldshot/log?' + qs({ days: days.value })).then(function (d) {
+        cap.textContent = d.rows.length >= 3000 ? 'hiển thị 3000 lần mới nhất' : '';
+        F.setRows(d.rows);
+      }, fail);
+    }
+    reload();
   }
 }
 

@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (f) – Shot khuôn: tab "Lịch sử nhập" (ảnh, thời gian, người nhập, số shot, nhập tay / AI OCR) (gói `2026-12-01f_lich_su_nhap_shot_khuon`)
+**Lý do**: anh Sơn yêu cầu trang lưu lịch sử nhập shot khuôn kèm ảnh, thời gian, người nhập, số shot, nhập tay hay AI tự OCR. Anh Sơn chọn: tab thứ 3 trong Shot khuôn, nguồn nhập 3 loại, có nút Xóa, hiện mọi dòng (lọc được).
+**Nội dung** (không đổi DB): `MoldShot.cs` API `GET /api/moldshot/log?days=N` (mọi khuôn, ≤ 3000 dòng; nguồn tính từ `Geo.ocrValue` mà OCR đã lưu từ 30/11: `ai` = giữ nguyên số AI, `ai_edit` = AI đọc X → người sửa Y, `manual` = nhập tay, `none` = không có số); `app.js` `entryTabs` nhận tab phụ, trang Shot khuôn thêm tab **🕘 Lịch sử nhập** (ảnh thu nhỏ bấm phóng to kèm ảnh cắt vùng số, cột trái lọc theo nguồn, chip AI OCR / Nhập tay / Có ảnh / Chờ xác nhận, Hôm nay…1 năm, Xuất CSV, Xóa theo quyền như lịch sử từng khuôn; `#moldshot?tab=log` mở thẳng tab); `huongdan.html` mục 7.
+**Kiểm tra**: MSBuild 0 lỗi, `node --check` OK; 31 trang × 3 cỡ 0 lỗi; bấm thử tay trên 8099: tab hiện 108 lần / 7 ngày, lọc nguồn, Xóa 1 lần đọc → 107 và tự tải lại, cỡ điện thoại hiện dòng tóm tắt + ảnh. Câu SQL chạy trên `MES` thật phân loại đúng (vd #152 = AI OCR). **ĐÃ CÀI 01/12 11:39**. Quay lại: `Backup\2026-12-01f_lich_su_nhap_shot_khuon_20261201_113928\Web`.
+
 ## 2026-12-01 (e) – Hướng dẫn mục 14: đọc KHSX ngay khi lưu + định kỳ 5 phút (gói `2026-12-01e_huong_dan_doc_lai_khsx`)
 **Nội dung**: `huongdan.html` mục 14. **ĐÃ CÀI 01/12**, kiểm tra 31 trang × 3 cỡ 0 lỗi (chạy bù ngay sau khi cài).
 
@@ -1711,3 +1716,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01d_doc_lai_khsx_dinh_ky** lúc 2026-12-01 10:48:08 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01d_doc_lai_khsx_dinh_ky_20261201_104759`
 
 > **Đã cài gói 2026-12-01e_huong_dan_doc_lai_khsx** lúc 2026-12-01 10:48:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01e_huong_dan_doc_lai_khsx_20261201_104839`
+
+> **Đã cài gói 2026-12-01f_lich_su_nhap_shot_khuon** lúc 2026-12-01 11:39:36 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01f_lich_su_nhap_shot_khuon_20261201_113928`
