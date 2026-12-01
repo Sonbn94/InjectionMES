@@ -1094,7 +1094,22 @@ function pageOverview(page) {
         [x[1] + ' (' + x[2] + ')', x[3] ? h('span', { class: 'zbad', text: ' ● ' + x[3] }) : null]));
     });
   }
+  var planCache = { ts: 0, elapsed: 0, byMid: {} };
+  function loadPlan() {
+    var nowMs = Date.now();
+    if (nowMs - planCache.ts < 60000) return;
+    planCache.ts = nowMs;
+    api('GET', '/api/overview/plan').then(function (p) {
+      if (!p) return;
+      var byMid = {};
+      (p.machines || []).forEach(function (m) { byMid[m.MachineId] = m; });
+      planCache.elapsed = p.elapsed || 0;
+      planCache.byMid = byMid;
+      if (rowsData.length && document.body.contains(tiles)) draw(false);
+    }, function () { });
+  }
   function load() {
+    loadPlan();
     api('GET', '/api/overview').then(function (all) { rowsData = all; draw(true); }, function (e) { info.textContent = 'Không tải được dữ liệu: ' + e.message; });
   }
   // Ô cảnh báo thêm (check sheet, shot khuôn): giữ kết quả lần trước trong xc → vẽ lại ngay cùng ô tổng quan, không biến mất rồi hiện lại khi làm mới
@@ -1115,11 +1130,12 @@ function pageOverview(page) {
     drawZoneBar();
     var rows = rowsData.filter(function (r) { return zone === 'ALL' || zoneOf(r) === zone; });
     {
-      var cnt = [0, 0, 0, 0], shots = 0, oeeSum = 0, oeeN = 0, hasW = false, sumPl = 0, sumRun = 0, sumStd = 0, sumRunStd = 0, sumParts = 0, sumRej = 0;
+      var cnt = [0, 0, 0, 0], oeeSum = 0, oeeN = 0, hasW = false, sumPl = 0, sumRun = 0, sumStd = 0, sumRunStd = 0, sumParts = 0, sumRej = 0;
+      var sumPlanParts = 0, sumPlanCapa = 0, elap = planCache.elapsed || 0;
       clear(tiles);
       rows.forEach(function (r) {
         var st = r.Status || 0, S = STATUS[st] || STATUS[0];
-        cnt[st]++; shots += r.ShiftShots || 0;
+        cnt[st]++;
         if (r.OEE !== null && r.OEE !== undefined) { oeeSum += r.OEE; oeeN++; }
         if (r.PlannedSec !== undefined) {
           hasW = true;
@@ -1129,13 +1145,27 @@ function pageOverview(page) {
           sumParts += r.ShiftParts || 0;
           sumRej += r.RejectParts || 0;
         }
+        var mp = planCache.byMid[r.MachineId];
+        var planCell;
+        if (mp && mp.Capa > 0) {
+          sumPlanParts += mp.Parts || 0;
+          sumPlanCapa += mp.Capa;
+          var pRatio = (mp.Parts || 0) / mp.Capa;
+          var pCol = pRatio >= elap * 0.9 ? 'var(--run)' : 'var(--idle)';
+          var pTitle = mp.ItemCode + ' · ' + num(mp.Parts || 0) + ' / ' + num(mp.Capa) + ' sp'
+            + (mp.Estimated ? ' (≈ đoán mã)' : '')
+            + (mp.InPlan ? '' : ' · ngoài KH ca');
+          planCell = h('div', { title: pTitle }, [h('small', { text: 'KH ca' }), h('b', { style: 'color:' + pCol, text: num(pRatio * 100, 0) + '%' })]);
+        } else {
+          planCell = h('div', null, [h('small', { text: 'KH ca' }), h('b', { text: '–' })]);
+        }
         var noteText = st === 3 ? r.AlarmText : st === 0 ? r.LastError : r.ProductName;
         tiles.appendChild(h('div', { class: 'tile', 'data-mid': r.MachineId, title: 'Bấm để mở Hoạt động máy ' + r.MachineCode + ' (thay khuôn, shot khuôn, lý do dừng…)',
           onclick: function () { location.hash = '#machine?id=' + r.MachineId; } }, [
           h('div', { class: 'top', style: 'background:' + S.color }, [h('div', { class: 'code', text: r.MachineCode }),
             h('div', { class: 'st' }, [S.text, h('small', { text: dur(r.StatusMinutes) })])]),
           h('div', { class: 'cells' }, [
-            h('div', null, [h('small', { text: 'Shot ca' }), h('b', { text: r.ShiftShots === null || r.ShiftShots === undefined ? '–' : num(r.ShiftShots) })]),
+            planCell,
             h('div', { title: r.ItemStart ? 'Shot từ khi đổi sang item này (' + fmtDT(r.ItemStart) + ')' : 'Chưa khai báo khuôn' },
               [h('small', { text: 'Shot item' }), h('b', { text: r.ItemShots === null || r.ItemShots === undefined ? '–' : num(r.ItemShots) })]),
             h('div', null, [h('small', { text: 'Chu kỳ (s)' }), h('b', { text: r.LastCycleSec ? num(r.LastCycleSec, 1) : '–' })]),
@@ -1157,7 +1187,7 @@ function pageOverview(page) {
         }
       } else if (oeeN) oeeAll = oeeSum / oeeN;
       summary.appendChild(sbox('OEE ca hiện tại', oeeAll !== null ? num(oeeAll * 100, 1) + '%' : '–', 'var(--accent)'));
-      summary.appendChild(sbox('Shot ca hiện tại', num(shots), '#374151'));
+      summary.appendChild(sbox('Tiến độ KH ca', sumPlanCapa > 0 ? num((sumPlanParts / sumPlanCapa) * 100, 0) + '%' : '–', '#374151'));
       csTileFlags(tiles, fetchExtras);                              // cờ trên thẻ máy: vẽ ngay từ bộ nhớ đệm, rồi cập nhật (không nhấp nháy mỗi 10 giây)
       drawExtras();
       if (fetchExtras) {
@@ -2328,7 +2358,7 @@ function pageProgress(page) {
   return function () { if (stop) stop(); };
 }
 function progressDay(box, go) {
-  var day = h('input', { type: 'date', value: dateInput(new Date()) }), info = h('span', { class: 'hint' }), timer, shifts = [];
+  var day = h('input', { type: 'date', value: dateInput(new Date()) }), info = h('span', { class: 'hint' }), timer, shifts = [], curPlan = null;
   var GRP = [['under', 'Chưa đạt', 'alert-triangle'], ['ok', 'Đạt ≥ 90%', 'check'], ['nomap', 'Chưa ghép khuôn', 'arrows-diff'], ['nomold', 'Không phải hàng đúc', 'circle-x']];
   var GRP_LABEL = { under: 'Chưa đạt', ok: 'Đạt ≥ 90%', nomap: 'Chưa ghép khuôn', nomold: 'Không phải hàng đúc' };
   function groupOf(r) {
@@ -2339,48 +2369,84 @@ function progressDay(box, go) {
   function buildCols() {
     var cols = [
       { key: 'ItemCode', label: 'Code' },
-      { key: 'Model', label: 'Model' },
-      { key: 'Item', label: 'Item' },
-      { key: 'Color', label: 'Màu' }
+      {
+        key: 'Item', label: 'Sản phẩm', wrap: true,
+        fmt: function (v, r) {
+          var sub = [r.Model, r.Color].filter(Boolean).join(' · ');
+          return h('div', { class: 'pgday-item' }, [
+            h('div', { text: v || '–' }),
+            sub ? h('div', { class: 'pgday-sub', text: sub }) : null
+          ]);
+        },
+        csv: function (v, r) { return [v, r.Model, r.Color].filter(Boolean).join(' · '); }
+      }
     ];
     shifts.forEach(function (s) {
       cols.push({
-        key: '_kh_' + s.id, label: 'KH ' + s.name, num: true,
+        key: '_tt_' + s.id, label: s.name, num: true,
         fmt: function (v, r) {
           var sc = r.S[s.id];
           if (!sc) return '–';
-          if (sc.poOnly) return h('span', { text: '≈ ' + num(sc.plan), title: 'KH tự chia từ PO tuần (chưa xếp máy)' });
-          return num(sc.plan) + (sc.machines ? ' (' + sc.machines + ' máy)' : '');
-        }
-      });
-      cols.push({
-        key: '_tt_' + s.id, label: 'TT ' + s.name, num: true,
-        fmt: function (v, r) {
-          var sc = r.S[s.id];
-          if (!sc) return '–';
-          return sc.est ? h('span', { text: '≈ ' + num(sc.prod), title: 'Chia ước tính theo KH (chưa khai báo mã đang chạy)' }) : num(sc.prod);
-        }
+          var ttTxt = (sc.est ? '≈ ' : '') + num(sc.prod);
+          var khTxt = (sc.poOnly ? '≈ ' : '') + num(sc.plan);
+          var tips = [];
+          if (sc.est) tips.push('TT: chia ước tính theo KH (chưa khai báo mã đang chạy)');
+          if (sc.poOnly) tips.push('KH: tự chia từ PO tuần (chưa xếp máy)');
+          else if (sc.machines) tips.push(sc.machines + ' máy');
+          return h('span', { class: 'pgday-sh', title: tips.join(' · ') || null, text: ttTxt + ' / ' + khTxt });
+        },
+        csv: function (v, r) { var sc = r.S[s.id]; return sc ? (sc.prod + ' / ' + sc.plan) : ''; }
       });
     });
-    cols.push(
-      { key: 'Plan', label: 'Tổng KH', num: true, fmt: function (v, r) { return r.PoOnly ? h('span', { text: '≈ ' + num(v), title: 'KH tự chia từ PO tuần (chưa xếp máy)' }) : num(v); } },
-      { key: 'Prod', label: 'Tổng TT', num: true, fmt: function (v) { return num(v); } },
-      {
-        key: '_pct', label: 'Tiến độ', num: true,
+    if (curPlan) {
+      var cSid = String(curPlan.shiftId), cElap = curPlan.elapsed || 0;
+      cols.push({
+        key: '_curPct', label: 'Tiến độ ca', num: true,
         fmt: function (v, r) {
-          return h('div', { class: 'pbar' }, [
+          var sc = r.S[cSid];
+          if (!sc || !(sc.plan > 0)) return '–';
+          var p = sc.prod / sc.plan;
+          var col = p >= cElap * 0.9 ? 'var(--run)' : 'var(--idle)';
+          return h('div', { class: 'pbar', title: (curPlan.shiftName || ('Ca ' + cSid)) + ': ' + num(sc.prod) + ' / ' + num(sc.plan) }, [
+            h('i', { style: 'width:' + Math.min(100, Math.round(p * 100)) + '%;background:' + col }),
+            h('span', { text: num(p * 100, 1) + '%' })
+          ]);
+        },
+        csv: function (v) { return v === null || v === undefined ? '' : Math.round(v * 1000) / 10; }
+      });
+    }
+    cols.push(
+      {
+        key: '_pct', label: 'Tiến độ ngày', num: true,
+        fmt: function (v, r) {
+          return h('div', { class: 'pbar', title: num(r.Prod) + ' / ' + (r.PoOnly ? '≈ ' : '') + num(r.Plan) }, [
             h('i', { style: 'width:' + Math.min(100, Math.round(r._pct * 100)) + '%;background:' + (r._pct >= 0.9 ? 'var(--run)' : 'var(--idle)') }),
             h('span', { text: num(r._pct * 100, 1) + '%' })
           ]);
         },
-        csv: function (v) { return Math.round(v * 1000) / 10; }
+        csv: function (v, r) { return r.Prod + ' / ' + r.Plan + ' (' + (Math.round(v * 1000) / 10) + '%)'; }
       },
-      { key: 'PoWeek', label: 'PO tuần', num: true, fmt: function (v) { return v === null || v === undefined ? '–' : num(v); } },
-      { key: 'WeekProd', label: 'Lũy kế tuần', num: true, fmt: function (v) { return v === null || v === undefined ? '–' : num(v); } },
-      { key: 'PoShort', label: 'Còn thiếu PO', num: true, fmt: function (v) { return v === null || v === undefined ? '–' : v > 0 ? h('span', { style: 'color:var(--alarm)', text: num(v) }) : num(v); }, csv: function (v) { return v === null || v === undefined ? '' : v; } },
-      { key: 'Run', label: 'Máy chạy' },
       {
-        key: 'MoldCount', label: 'Ghép khuôn',
+        key: 'PoShort', label: 'PO tuần', num: true,
+        fmt: function (v, r) {
+          if (r.PoWeek === null || r.PoWeek === undefined) return '–';
+          var wp = r.WeekProd === null || r.WeekProd === undefined ? 0 : r.WeekProd;
+          return h('div', { class: 'pgday-po' }, [
+            h('div', { text: num(wp) + ' / ' + num(r.PoWeek) }),
+            (r.PoShort !== null && r.PoShort !== undefined && r.PoShort > 0)
+              ? h('div', { class: 'pgday-sub', style: 'color:var(--alarm)', text: 'thiếu ' + num(r.PoShort) })
+              : null
+          ]);
+        },
+        csv: function (v, r) {
+          if (r.PoWeek === null || r.PoWeek === undefined) return '';
+          var wp = r.WeekProd === null || r.WeekProd === undefined ? 0 : r.WeekProd;
+          return wp + ' / ' + r.PoWeek + (r.PoShort > 0 ? ' (thiếu ' + r.PoShort + ')' : '');
+        }
+      },
+      { key: 'Run', label: 'Máy chạy', wrap: true },
+      {
+        key: 'MoldCount', label: 'Ghép khuôn', wrap: true,
         fmt: function (v, r) {
           if (r.MoldCount > 0 && r.Shared && canEdit('progress')) {
             return h('span', null, [
@@ -2408,13 +2474,15 @@ function progressDay(box, go) {
     groupOf: groupOf,
     text: function (r) { return [r.ItemCode, r.Vendor, r.Model, r.Item, r.Color, r.Run, GRP_LABEL[groupOf(r)]].join(' '); },
     draw: function (rows, b) {
-      b.appendChild(grid(rows, buildCols(), {
+      var g = grid(rows, buildCols(), {
         sortId: 'progress-day',
         mobile: function (r) {
-          return mline(r.ItemCode + ' · ' + (r.Item || ''), num(r.Prod) + ' / ' + (r.PoOnly ? '≈ ' : '') + num(r.Plan) + ' · ' + num(r._pct * 100, 0) + '%' + (r.PoWeek !== null && r.PoWeek !== undefined ? ' · PO ' + num(r.WeekProd) + '/' + num(r.PoWeek) + ' (thiếu ' + num(r.PoShort) + ')' : '') + (r.Run ? ' · ' + r.Run : ''),
+          return mline(r.ItemCode + ' · ' + (r.Item || ''), num(r.Prod) + ' / ' + (r.PoOnly ? '≈ ' : '') + num(r.Plan) + ' · ' + num(r._pct * 100, 0) + '%' + (curPlan && r._curPct !== null && r._curPct !== undefined ? ' · ca ' + num(r._curPct * 100, 0) + '%' : '') + (r.PoWeek !== null && r.PoWeek !== undefined ? ' · PO ' + num(r.WeekProd) + '/' + num(r.PoWeek) + ' (thiếu ' + num(r.PoShort) + ')' : '') + (r.Run ? ' · ' + r.Run : ''),
             r.MoldCount > 0 && r.Shared && canEdit('progress') ? btn('Mã chạy', function (e) { if (e) e.stopPropagation(); runItemDialog({ itemCode: r.ItemCode, onDone: load }); }, 'rbtn', 'list-check') : null);
         }
-      }));
+      });
+      g.classList.add('pgday');
+      b.appendChild(g);
     }
   });
   function showInfo(s) {
@@ -2429,7 +2497,15 @@ function progressDay(box, go) {
     load();
   }
   function load() {
-    api('GET', '/api/plan/shift?' + qs({ date: day.value })).then(function (rows) {
+    var reqDate = day.value;
+    Promise.all([
+      api('GET', '/api/plan/shift?' + qs({ date: reqDate })),
+      api('GET', '/api/overview/plan').then(function (p) { return p; }, function () { return null; })
+    ]).then(function (res) {
+      if (reqDate !== day.value) return;
+      var rows = res[0], op = res[1];
+      curPlan = (op && op.shiftDate === reqDate) ? op : null;
+      var curSid = curPlan ? String(curPlan.shiftId) : '';
       var byCode = {}, list = [], shiftMap = {};
       (rows || []).forEach(function (x) {
         var sid = String(x.ShiftId);
@@ -2441,7 +2517,7 @@ function progressDay(box, go) {
             Item: x.Item || '', Color: x.Color || '', DayCapacity: x.DayCapacity,
             MoldCount: x.MoldCount || 0, NoMold: !!x.NoMold, Shared: !!x.SharedMold,
             PoOnly: true, PoWeek: null, WeekProd: null, PoShort: null,
-            S: {}, Plan: 0, Prod: 0, _runs: {}, Run: '', _pct: 0
+            S: {}, Plan: 0, Prod: 0, _runs: {}, Run: '', _pct: 0, _curPct: null
           };
           byCode[x.ItemCode] = r;
           list.push(r);
@@ -2474,6 +2550,8 @@ function progressDay(box, go) {
         r.Run = Object.keys(r._runs).join(', ');
         delete r._runs;
         r._pct = r.Plan > 0 ? r.Prod / r.Plan : 0;
+        var scCur = curSid ? r.S[curSid] : null;
+        r._curPct = (scCur && scCur.plan > 0) ? (scCur.prod / scCur.plan) : null;
       });
       shifts = Object.keys(shiftMap).map(function (id) {
         return { id: id, numId: Number(id), name: shiftMap[id] };

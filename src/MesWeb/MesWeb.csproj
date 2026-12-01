@@ -81,6 +81,7 @@
     <Compile Include="PlanMatch.cs" />
     <Compile Include="PlanRun.cs" />
     <Compile Include="PlanWeek.cs" />
+    <Compile Include="PlanNow.cs" />
     <Compile Include="SystemSettings.cs" />
     <Compile Include="SystemSettings.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

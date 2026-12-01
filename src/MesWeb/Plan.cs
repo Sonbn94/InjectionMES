@@ -27,6 +27,7 @@ namespace MesWeb
             PlanMatch.Register(w);   // KHSX theo ca (Lệnh SX) + ghép mã hàng ↔ khuôn (30/11/2026)
             PlanRun.Register(w);     // khai báo máy đang chạy mã nào – 1 khuôn nhiều mã / nhiều màu (01/12/2026)
             PlanWeek.Register(w);    // PO tuần + lũy kế tuần + KH/TT theo ca cho trang OEE (01/12/2026)
+            PlanNow.Register(w);     // KH ca theo máy cho Tổng quan + Tiến độ ca (01/12/2026)
         }
 
         static object Progress(Ctx c)

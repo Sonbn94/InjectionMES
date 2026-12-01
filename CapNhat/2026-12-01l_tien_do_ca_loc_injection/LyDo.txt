@@ -1,0 +1,7 @@
+﻿Ngày: 01/12/2026
+Lý do: Anh Sơn yêu cầu (1) chỉ mã có cột Công đoạn chứa Injection mới là hàng sản xuất của xưởng; (2) trang Tiến độ thêm Tiến độ ca, rút gọn bảng không có thanh cuộn ngang; (3) Tổng quan xưởng hiện tiến độ sản xuất máy theo ca, bỏ số shot ca.
+Thay đổi (không đổi DB):
+- Web\MesWeb.exe: PlanShift.cs lọc cột Công đoạn (bỏ Spindle…); PlanNow.cs – API /api/overview/plan (KH ca theo máy = 1 day working ÷ 2 của mã đang chạy, sản lượng máy trong ca).
+- Web\wwwroot\app.js + app.css: Tổng quan – ô KH ca (%) thay Shot ca, ô tổng Tiến độ KH ca; Tiến độ → Theo ngày – cột Tiến độ ca / Tiến độ ngày, gộp cột Sản phẩm, ca TT / KH, PO tuần.
+- Web\wwwroot\huongdan.html: mục 4, 14.
+Không dừng InjectionCollector.

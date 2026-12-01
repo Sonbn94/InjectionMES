@@ -128,7 +128,7 @@ namespace MesWeb
                 bool aborted = false;
 
                 int rowH = 0, rowS = 0;
-                int colVendor = 0, colModel = 0, colItem = 0, colColor = 0;
+                int colVendor = 0, colStage = 0, colModel = 0, colItem = 0, colColor = 0;
                 int colCode = 0, colCavity = 0, colCycle = 0, colDayCap = 0, colPo = 0;
                 var shiftCols = new List<ShiftCol>();
                 var neededCols = new HashSet<int>();
@@ -137,6 +137,7 @@ namespace MesWeb
                 var planDict = new Dictionary<PlanKey, PlanRow>();
                 var planList = new List<PlanRow>();
                 var poDict = new Dictionary<string, PoRow>(StringComparer.OrdinalIgnoreCase);
+                var skippedStage = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
                 using (var s = sheetEntry.Open())
                 using (var xr = XmlReader.Create(s, CreateXmlSettings()))
@@ -168,10 +169,10 @@ namespace MesWeb
                                     if (!ResolveHeaderAndBufferedRows(
                                         headerRows, errs, out msg,
                                         out rowH, out rowS,
-                                        out colVendor, out colModel, out colItem, out colColor,
+                                        out colVendor, out colStage, out colModel, out colItem, out colColor,
                                         out colCode, out colCavity, out colCycle, out colDayCap, out colPo,
                                         shiftCols, neededCols, out minDate, out maxDate,
-                                        planDict, planList, poDict))
+                                        planDict, planList, poDict, skippedStage))
                                     {
                                         aborted = true;
                                         break;
@@ -287,9 +288,9 @@ namespace MesWeb
                                 {
                                     ProcessDataRow(
                                         curRow, curDict,
-                                        colVendor, colModel, colItem, colColor,
+                                        colVendor, colStage, colModel, colItem, colColor,
                                         colCode, colCavity, colCycle, colDayCap, colPo,
-                                        shiftCols, planDict, planList, poDict, errs);
+                                        shiftCols, planDict, planList, poDict, skippedStage, errs);
                                 }
                             }
                         }
@@ -304,10 +305,10 @@ namespace MesWeb
                     if (!ResolveHeaderAndBufferedRows(
                         headerRows, errs, out msg,
                         out rowH, out rowS,
-                        out colVendor, out colModel, out colItem, out colColor,
+                        out colVendor, out colStage, out colModel, out colItem, out colColor,
                         out colCode, out colCavity, out colCycle, out colDayCap, out colPo,
                         shiftCols, neededCols, out minDate, out maxDate,
-                        planDict, planList, poDict))
+                        planDict, planList, poDict, skippedStage))
                     {
                         return true;
                     }
@@ -322,7 +323,8 @@ namespace MesWeb
 
                 rows = dt.Rows.Count;
                 msg = "Lệnh SX: " + rows + " dòng KH ca, " + distinctCodes.Count + " mã, ngày " + minDate.ToString("dd/MM") + "–" + maxDate.ToString("dd/MM")
-                    + (colPo > 0 ? ", PO tuần " + poDict.Count + " mã" : "");
+                    + (colPo > 0 ? ", PO tuần " + poDict.Count + " mã" : "")
+                    + (skippedStage.Count > 0 ? ", bỏ " + skippedStage.Count + " mã không Injection" : "");
                 return true;
             }
         }
@@ -334,6 +336,7 @@ namespace MesWeb
             out int rowH,
             out int rowS,
             out int colVendor,
+            out int colStage,
             out int colModel,
             out int colItem,
             out int colColor,
@@ -348,12 +351,14 @@ namespace MesWeb
             out DateTime maxDate,
             Dictionary<PlanKey, PlanRow> planDict,
             List<PlanRow> planList,
-            Dictionary<string, PoRow> poDict)
+            Dictionary<string, PoRow> poDict,
+            HashSet<string> skippedStage)
         {
             msg = "";
             rowH = 0;
             rowS = 0;
             colVendor = 0;
+            colStage = 0;
             colModel = 0;
             colItem = 0;
             colColor = 0;
@@ -399,6 +404,7 @@ namespace MesWeb
             {
                 string f = Fold(hRow[c].Raw);
                 if (f == "vendor" && colVendor == 0) colVendor = c;
+                else if (f == "congdoan" && colStage == 0) colStage = c;
                 else if (f == "model" && colModel == 0) colModel = c;
                 else if (f == "item" && colItem == 0) colItem = c;
                 else if (f == "color" && colColor == 0) colColor = c;
@@ -505,6 +511,7 @@ namespace MesWeb
             neededCols.Add(colCode);
             neededCols.Add(colDayCap);
             if (colVendor > 0) neededCols.Add(colVendor);
+            if (colStage > 0) neededCols.Add(colStage);
             if (colModel > 0) neededCols.Add(colModel);
             if (colItem > 0) neededCols.Add(colItem);
             if (colColor > 0) neededCols.Add(colColor);
@@ -525,9 +532,9 @@ namespace MesWeb
             {
                 ProcessDataRow(
                     r, headerRows[r],
-                    colVendor, colModel, colItem, colColor,
+                    colVendor, colStage, colModel, colItem, colColor,
                     colCode, colCavity, colCycle, colDayCap, colPo,
-                    shiftCols, planDict, planList, poDict, errs);
+                    shiftCols, planDict, planList, poDict, skippedStage, errs);
             }
             headerRows.Clear();
             return true;
@@ -537,6 +544,7 @@ namespace MesWeb
             int rowNum,
             Dictionary<int, CellVal> row,
             int colVendor,
+            int colStage,
             int colModel,
             int colItem,
             int colColor,
@@ -549,11 +557,22 @@ namespace MesWeb
             Dictionary<PlanKey, PlanRow> planDict,
             List<PlanRow> planList,
             Dictionary<string, PoRow> poDict,
+            HashSet<string> skippedStage,
             List<string> errs)
         {
             string code = Text(row, colCode).Trim();
             if (code.Length == 0) return;
             code = Trunc(code, 60);
+
+            if (colStage > 0)
+            {
+                string stage = Text(row, colStage).Trim();
+                if (stage.Length > 0 && !Fold(stage).Contains("injection"))
+                {
+                    skippedStage.Add(code);
+                    return;
+                }
+            }
 
             double dayCapVal = Num(row, colDayCap) ?? 0;
             int dayCap = dayCapVal > 0 ? (int)Math.Round(dayCapVal) : 0;

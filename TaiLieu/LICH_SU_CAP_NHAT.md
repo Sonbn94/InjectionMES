@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (l) – Lọc mã Injection, Tiến độ ca, KH ca trên Tổng quan (gói `2026-12-01l_tien_do_ca_loc_injection`)
+**Lý do**: anh Sơn: chỉ mã có cột Công đoạn chứa Injection là hàng của xưởng; trang Tiến độ thêm tiến độ ca, bỏ thanh cuộn ngang; Tổng quan hiện tiến độ máy theo ca, bỏ số shot ca.
+**Nội dung** (không đổi DB): `PlanShift.cs` lọc cột "Công đoạn" (trống → giữ; không chứa "injection" → bỏ cả KH ca và PO) – file hiện tại bỏ 100 mã (Spindle / Spindle In), PO tuần còn 29 mã (4 mã U71X là Spindle). `PlanNow.cs` (mới) – `GET /api/overview/plan`: ca hiện tại (WorkCalendar), mỗi máy: mã đang chạy (khai báo Mã chạy → 1 ứng viên → mã có KH ca lớn nhất, Estimated khi đoán), Capa = 1 day working ÷ 2, Parts = shot × cavity khuôn đang lắp trong ca, `elapsed`. `app.js`: Tổng quan – ô **KH ca** (%) thay Shot ca (xanh khi ≥ 90% thời gian ca đã trôi), ô tổng **Tiến độ KH ca** thay Shot ca hiện tại; Tiến độ → Theo ngày – cột Tiến độ ca (chỉ ngày của ca hiện tại) + Tiến độ ngày, gộp Sản phẩm (Item / Model · Màu), mỗi ca "TT / KH", PO tuần "Lũy kế / PO + thiếu" (class `.pgday` trong app.css). `huongdan.html` mục 4, 14.
+**Kiểm tra**: 8099 – bảng Tiến độ không cuộn ngang ở 1366 và 1280; 31 trang × 3 cỡ 0 lỗi; câu SQL PlanNow chạy đọc-chỉ trên MES ca ngày 01/12 (B-01 18.288 / 21.600, B-04 7.232 / 11.108). **ĐÃ CÀI 01/12 15:40**. Quay lại: `Backup\2026-12-01l_tien_do_ca_loc_injection_20261201_153956\Web`.
+
 ## 2026-12-01 (k) – PO tuần (cột PO WEEK SHORT) + Đạt KH ở OEE theo ca (gói `2026-12-01k_po_tuan_dat_kh`)
 **Lý do**: anh Sơn yêu cầu đưa cột PO WEEK SHORT (sheet Lệnh SX, ô GQ6 – tổng PO tuần Thứ 7 → Thứ 6, công thức INDEX từ DELIVERY PLAN) vào kế hoạch + lượng hàng 1 ca để tính OEE. Anh chọn: giữ KH ca từ ma trận máy + thêm PO tuần; thêm chỉ số Đạt KH (không đổi công thức OEE); duyệt schema.
 **Nội dung**: `Database\60_PoTuan.sql` – bảng `dbo.PlanWeekPo (WeekStart Thứ 7, ItemCode, PoQty, …)`; `fn_PlanShiftProgress` thêm dòng ảo cho mã có PO ở ca không xếp máy (PlanQty 0, để cộng lũy kế) và cột `PoOnly` (cả tuần chưa xếp máy), `WeekStart`, `PoWeek`; ShiftWin lấy từ `dbo.Shift` Active. `PlanShift.cs` đọc cột PO (tuần = Thứ 7 ≤ hôm nay lúc đọc). `PlanWeek.cs` (mới): lũy kế tuần, Còn thiếu PO, KH ca tự chia = CEILING(PO còn thiếu ÷ số ca làm việc còn lại trong tuần theo `WorkCalendar`) cho mã PoOnly; API `GET /api/oee/plan`. `app.js`: Tiến độ → Theo ngày thêm PO tuần / Lũy kế tuần / Còn thiếu PO (≈ cho KH tự chia); OEE theo ca thêm KH ca, TT theo KH, Đạt KH. `huongdan.html` mục 13, 14.
@@ -1757,3 +1762,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01j_ocr_giam_token_anh** lúc 2026-12-01 14:24:52 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01j_ocr_giam_token_anh_20261201_142444`
 
 > **Đã cài gói 2026-12-01k_po_tuan_dat_kh** lúc 2026-12-01 15:10:09 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01k_po_tuan_dat_kh_20261201_151000`
+
+> **Đã cài gói 2026-12-01l_tien_do_ca_loc_injection** lúc 2026-12-01 15:40:04 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01l_tien_do_ca_loc_injection_20261201_153956`
