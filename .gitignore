@@ -372,3 +372,5 @@ Collector/SumitomoItems.txt
 
 # Báo lỗi từ web (xuất bởi MesWeb khi Quản trị duyệt) – chứa tên người dùng, không đưa lên git
 BaoLoi/
+
+_donggoi_tmp/

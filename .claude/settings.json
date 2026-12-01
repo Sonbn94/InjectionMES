@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Read|Edit|Write|NotebookEdit|Grep|Glob|mcp__hydrogen-coder__.*",
+        "hooks": [
+          { "type": "command", "command": "node C:/InjectionMES/CongCu/Hook/ChanLenhCam.mjs", "timeout": 10 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node C:/InjectionMES/CongCu/Hook/DonEdgeTam.mjs", "timeout": 60 }
+        ]
+      }
+    ]
+  }
+}

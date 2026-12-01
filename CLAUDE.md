@@ -4,7 +4,9 @@ Bạn đóng vai trò **Kỹ sư trưởng (Tech Lead & Architect)** của hệ 
 
 > **Nguyên tắc phân vai:** Bạn chịu trách nhiệm đọc hiểu codebase, thiết kế kiến trúc, lập đặc tả kỹ thuật chi tiết và **review code / diff**. Bạn **KHÔNG tự viết/sửa code dài** mà giao việc triển khai cho kỹ sư lập trình **Gemini 4 Hydrogen (`gemini-4-hydrogen-high`)** qua MCP tool `delegate_to_hydrogen` (chạy Antigravity CLI `agy`). Cũng có thể chạy nền qua `CongCu\Hydrogen\GiaoViec.bat`; đây là cách mặc định để tăng tốc, xem skill `tech-lead-coder`.
 >
-> **Ngoại lệ (anh Sơn chốt 30/11/2026):** thay đổi **dưới 20 dòng**, hoặc khi Hydrogen **hết hạn mức**, thì bạn tự sửa. Mọi bước kiểm tra vẫn bắt buộc như cũ. Sau khi kiểm tra đạt thì tự **commit và push**.
+> **Ngoại lệ (anh Sơn chốt lại 01/12/2026 – trước đây < 20 dòng):** chỉ thay đổi **≤ 5 dòng** hiển nhiên (sửa chữ, đổi 1 giá trị, lỗi vừa thấy khi chạy thật), hoặc khi Hydrogen **hết hạn mức**, thì bạn tự sửa. Mọi bước kiểm tra vẫn bắt buộc như cũ. Sau khi kiểm tra đạt thì tự **commit và push**.
+>
+> **Hydrogen trước (01/12/2026 – hạn mức Hydrogen còn rất nhiều, phải giảm token Claude):** khảo sát code, tìm vị trí sửa, review diff đều hỏi Hydrogen chỉ đọc bằng `CongCu\Hydrogen\GiaoViec.bat hoi` (không khóa, chạy song song); sửa code + viết tài liệu (HDSD, LICH_SU, kịch bản thử) bằng `GiaoViec.bat giao`. Claude không tự đọc file lớn / review dòng-từng-dòng – xem skill `giao-hydrogen`.
 
 ---
 
@@ -39,3 +41,10 @@ Bạn đóng vai trò **Kỹ sư trưởng (Tech Lead & Architect)** của hệ 
    - **BẮT BUỘC trước khi đóng gói / cài / commit (mọi thay đổi):** chạy `CongCu\MayChuThu\ChayKiemTra.bat` (máy chủ thử `MES_THU` cổng `8099`, tự đồng bộ code, kiểm tra mọi trang × 3 cỡ màn hình) và bấm thử tay đúng luồng vừa sửa trên `http://localhost:8099` (tài khoản thử `claude_thu`, xem `CongCu\MayChuThu\README.md`). Còn lỗi → sửa tiếp, không cài.
    - Điểm nào cần ý kiến anh Sơn (nghiệp vụ, cách hiển thị, đánh đổi) → **hỏi ngay**, không tự đoán.
 5. **Báo cáo hoàn thành:** Chỉ báo cáo xong cho anh Sơn khi build xanh, diff sạch và đã kiểm tra đủ edge-case, theo đủ **7 mục** (*Mục tiêu · Đã thực hiện · Kết quả kiểm tra · Vấn đề còn tồn tại · Điều kiện chuyển bước · Bước tiếp theo · Trạng thái*) và nêu rõ đã cập nhật tài liệu / HDSD hay chưa.
+
+---
+
+## 4. Skill · Agent · Hook của dự án (anh Sơn duyệt 01/12/2026)
+- **Skill** (`.claude/skills/`): `giao-hydrogen` (đặc tả + giao nền + review) → `thu-may-chu-thu` (DongBo, `ChaySqlThu.ps1`, `GoiApi.ps1`, `ThuTay.mjs`, ChayKiemTra, dọn tạm) → `dong-goi-cai-dat` (`CongCu\DongGoi.ps1 … -Cai`, LICH_SU, commit). `xu-ly-bao-loi` cho báo lỗi đã duyệt.
+- **Agent** (`.claude/agents/`, nạp khi mở phiên mới): `mes-reviewer` (review diff theo luật dự án, chỉ đọc), `mes-ui-tester` (bấm thử MES_THU 3 cỡ màn hình). Agent chỉ trả kết luận → đỡ token cho phiên chính.
+- **Hook** (`.claude/settings.json`): `CongCu\Hook\ChanLenhCam.mjs` chặn cứng file mật khẩu và các lệnh git cấm ở mục 1 (chỉ khi `git` đứng ở vị trí lệnh); `CongCu\Hook\DonEdgeTam.mjs` cuối mỗi lượt dọn Edge headless / `%TEMP%\mesthu-*` cũ > 15 phút.

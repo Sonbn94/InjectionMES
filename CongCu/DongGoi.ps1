@@ -1,0 +1,94 @@
+﻿# InjectionMES – Đóng gói cập nhật (và cài nếu có -Cai)  (01/12/2026)
+# Ví dụ:
+#   powershell -NoProfile -File CongCu\DongGoi.ps1 -Ten po_tuan -Web -Js -Css -Hdsd -Sql 60_PoTuan.sql -LyDo "Ngày...`r`nLý do: ...`r`nThay đổi: ..." -Cai
+# Quy ước gói: CapNhat\<yyyy-MM-dd><chữ>_<ten>\ – chữ cái a..z tự chọn, KHÔNG trùng gói đã có trong ngày (kể cả gói của phiên khác).
+#   -Web  : Web\MesWeb.exe từ bin\Release\Web\MesWeb.exe (build MSBuild Release|x86 trước)
+#   -Js/-Css/-Hdsd : Web\wwwroot\app.js / app.css / huongdan.html từ src\MesWeb\wwwroot
+#   -Collector : Collector\InjectionCollector.exe (DỪNG dịch vụ InjectionCollector khi cài → phải hỏi anh Sơn trước)
+#   -Sql  : tên file trong Database\ (nhiều file cách nhau dấu phẩy) → gói có SQL: phải được anh Sơn duyệt trước khi -Cai
+#   -LyDo : nội dung LyDo.txt (ghi UTF-8 có BOM)
+#   -Cai  : chạy Scripts\CapNhatTatCa.ps1 nogit (không treo ở "Press any key"), in dòng kết quả
+param(
+    [Parameter(Mandatory = $true)][string]$Ten,
+    [Parameter(Mandatory = $true)][string]$LyDo,
+    [switch]$Web, [switch]$Js, [switch]$Css, [switch]$Hdsd, [switch]$Collector,
+    [string]$Sql = '',
+    [switch]$Cai
+)
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8   # đọc đúng tiếng Việt từ script con (PS 5.1)
+$Root = Split-Path -Parent $PSScriptRoot
+if ($Ten -notmatch '^[a-z0-9_]+$') { throw "Tên gói chỉ dùng a-z, 0-9, _ (không dấu): $Ten" }
+if (-not ($Web -or $Js -or $Css -or $Hdsd -or $Collector -or $Sql)) { throw 'Chưa chọn file nào cho gói.' }
+
+# 1. Chọn chữ cái chưa dùng trong ngày
+$day = Get-Date -Format 'yyyy-MM-dd'
+$used = @(Get-ChildItem "$Root\CapNhat" -Directory -ErrorAction SilentlyContinue | ForEach-Object { if ($_.Name -cmatch "^$day([a-z])_") { [int][char]$Matches[1] } })
+$next = if ($used.Count) { [int](($used | Measure-Object -Maximum).Maximum) + 1 } else { 97 }   # chữ lớn nhất + 1 (đúng thứ tự cài)
+if ($next -gt 122) { throw "Hết chữ cái a..z cho ngày $day" }
+$name = "$day$([char][int]$next)" + "_$Ten"
+$final = "$Root\CapNhat\$name"
+if (Test-Path $final) { throw "Đã có gói $name (phiên khác vừa tạo?) – chạy lại." }
+# Dựng gói ở _donggoi_tmp rồi mới chuyển vào CapNhat → phiên khác chạy CAP_NHAT giữa chừng không cài gói dở dang
+$tmpRoot = "$Root\_donggoi_tmp"
+$pkg = Join-Path $tmpRoot $name
+if (Test-Path $pkg) { Remove-Item $pkg -Recurse -Force }
+try {
+    New-Item -ItemType Directory -Force -Path $pkg | Out-Null
+
+    function Copy-ToPkg($src, $rel) {
+        if (-not (Test-Path $src)) { throw "Không thấy file nguồn: $src" }
+        $dst = Join-Path $pkg $rel
+        New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
+        Copy-Item $src $dst -Force
+        "  + $rel"
+    }
+
+    "Gói: $name"
+    if ($Web)       { Copy-ToPkg "$Root\bin\Release\Web\MesWeb.exe" 'Web\MesWeb.exe' }
+    if ($Js)        { Copy-ToPkg "$Root\src\MesWeb\wwwroot\app.js" 'Web\wwwroot\app.js' }
+    if ($Css)       { Copy-ToPkg "$Root\src\MesWeb\wwwroot\app.css" 'Web\wwwroot\app.css' }
+    if ($Hdsd)      { Copy-ToPkg "$Root\src\MesWeb\wwwroot\huongdan.html" 'Web\wwwroot\huongdan.html' }
+    if ($Collector) { Copy-ToPkg "$Root\bin\Release\Collector\InjectionCollector.exe" 'Collector\InjectionCollector.exe' }
+    foreach ($s in ($Sql -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+        $src = "$Root\Database\$s"
+        if (-not (Test-Path $src)) { throw "Không thấy file SQL: $src" }
+        $b = [IO.File]::ReadAllBytes($src)
+        if ($b.Length -ge 6 -and $b[3] -eq 0xEF -and $b[4] -eq 0xBB -and $b[5] -eq 0xBF) { throw "$s có BOM KÉP (Hydrogen hay gây) – sửa file gốc trước khi đóng gói." }
+        if (-not ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) { throw "$s thiếu BOM UTF-8." }
+        Copy-ToPkg $src "Database\$s"
+    }
+    [IO.File]::WriteAllText("$pkg\LyDo.txt", $LyDo.Trim() + "`r`n", (New-Object Text.UTF8Encoding $true))
+    "  + LyDo.txt"
+    if ($Cai) {
+        # CapNhatTatCa cài MỌI gói chưa có DA_CAI.txt → không cài khi còn gói khác đang chờ (có thể của phiên khác, chưa được duyệt)
+        $pending = @(Get-ChildItem "$Root\CapNhat" -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne $name -and -not (Test-Path (Join-Path $_.FullName 'DA_CAI.txt')) -and (Get-ChildItem $_.FullName -Recurse -File | Measure-Object).Count -gt 0 })
+        if ($pending.Count) {
+            "KHÔNG CÀI: còn gói khác chưa cài: " + (($pending | ForEach-Object Name) -join ', ') + " – hỏi phiên / anh Sơn trước."
+            exit 1
+        }
+    }
+    if (Test-Path $final) { throw "Đã có gói $name" }
+    if (-not (Test-Path "$Root\CapNhat")) { New-Item -ItemType Directory -Force -Path "$Root\CapNhat" | Out-Null }
+    [IO.Directory]::Move($pkg, $final)
+    $pkg = $final
+} finally {
+    if ($pkg -and $pkg -ne $final -and (Test-Path $pkg)) { Remove-Item $pkg -Recurse -Force }
+    if ((Test-Path $tmpRoot) -and @(Get-ChildItem $tmpRoot -Force).Count -eq 0) { Remove-Item $tmpRoot -Force }
+}
+
+if (-not $Cai) { "Chưa cài (thêm -Cai để cài)."; exit 0 }
+
+# 2. Cài: gọi thẳng script cài (không qua CAP_NHAT.bat → không treo ở pause). Cần quyền admin.
+$ErrorActionPreference = 'Continue'
+$out = & powershell -NoProfile -ExecutionPolicy Bypass -File "$Root\Scripts\CapNhatTatCa.ps1" nogit 2>&1 | Out-String
+$exitCode = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+$out -split "`r?`n" | Where-Object { $_ -match 'THÀNH CÔNG|LỖI|Lỗi|Sao lưu|Chạy .*\.sql|Quay lại' } | ForEach-Object { $_.TrimEnd() }
+$daCaiPath = "$pkg\DA_CAI.txt"
+$daCaiOk = $false
+if (($exitCode -eq 0) -and (Test-Path $daCaiPath) -and ((Get-Item $daCaiPath).Length -gt 0)) {
+    $daCaiNoiDung = Get-Content $daCaiPath -Raw -Encoding UTF8
+    $daCaiOk = (-not [string]::IsNullOrEmpty($daCaiNoiDung)) -and ($daCaiNoiDung -notmatch 'CÓ LỖI')
+}
+if ($daCaiOk) { "DA_CAI.txt: có – gói $name đã cài." } else { "CÀI LỖI – đọc $Root\KetQua\CapNhat_ketqua.txt"; exit 1 }

@@ -25,3 +25,9 @@ Script dùng chung lõi với MCP `hydrogen-coder` (`C:\Tools\mcp-servers\hydrog
 - **Không** giao 2 lượt cùng lúc. Lượt sau sẽ bị từ chối vì khóa `running.lock`; khóa tự hết hạn sau 15 phút.
 - Trong lúc Hydrogen đang chạy, Claude **không sửa** các file nằm trong `target_files`.
 - Báo cáo mặc định ở dạng **gọn** (`HYDROGEN_REPORT=compact`, đặt trong `hydrogen_coder_mcp.py`) để tiết kiệm token: Hydrogen trả lời ≤ 3 dòng, diff `-U1`, tối đa 12.000 ký tự (phần dài hơn ghi ra `last_diff.txt`). Cần bản đầy đủ thì đặt biến môi trường `HYDROGEN_REPORT=full`.
+
+## Hỏi Hydrogen chỉ đọc – `GiaoViec.bat hoi` (01/12/2026)
+- `GiaoViec.bat hoi <hoi.json>` chạy `agy --mode plan` (KHÔNG kèm `--disable-slash-commands`, vì khi đó agy báo plan mất tác dụng): Hydrogen chỉ đọc file → trả lời ngắn có `file:dòng` + dòng neo vào `<hoi>.traloi.txt`.
+- `hoi.json`: `{"cau_hoi": "...", "files": [...], "model": "gemini-4-hydrogen-high", "max_dong": 15}` (hoặc `cau_hoi_file`).
+- Không dùng khóa → chạy song song với lượt `giao`. Thử 01/12: câu hỏi vị trí 3 phần (app.js + 2 file C#) đúng hết, 54 s; review DongGoi.ps1 tìm 4 lỗi thật, 58 s; được bảo "sửa luôn" vẫn KHÔNG sửa (md5 không đổi).
+- Dùng cho: khảo sát trước khi viết đặc tả, tìm vị trí sửa, review diff (lưu diff ra file trong thư mục spec – thư mục spec được `--add-dir`), chẩn đoán. Mục đích: giảm token Claude (Claude không tự đọc file lớn).

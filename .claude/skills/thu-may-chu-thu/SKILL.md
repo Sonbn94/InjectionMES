@@ -1,0 +1,34 @@
+---
+name: thu-may-chu-thu
+description: Kiểm thử thay đổi InjectionMES trên máy chủ thử MES_THU cổng 8099 trước khi cài – đồng bộ exe, chạy SQL lên MES_THU, gọi API bằng tài khoản thử, bấm thử giao diện headless ở 3 cỡ màn hình, ChayKiemTra, dọn file tạm. Dùng sau khi build / Hydrogen sửa xong, khi cần "thử", "test", "kiểm tra giao diện", hoặc trước skill dong-goi-cai-dat.
+---
+
+# Thử trên máy chủ thử MES_THU (8099)
+
+Tất cả chạy từ `C:\InjectionMES`. KHÔNG thử ghi dữ liệu trên DB `MES` (chỉ SELECT đọc). Không in mật khẩu tài khoản thử (`bin\ThuWeb\TAI_KHOAN_THU.txt`).
+
+## 1. Đồng bộ code lên máy chủ thử
+`powershell -NoProfile -File CongCu\MayChuThu\MayChuThu.ps1 DongBo` (tắt → chép exe + wwwroot → bật lại). Trạng thái: `... TrangThai`. Máy chủ thử chạy `/nojobs` → timer (đọc KHSX, tự gán lý do…) KHÔNG chạy; gọi API reload thay thế (vd `POST /api/plan/reload`).
+
+## 2. SQL lên MES_THU
+`powershell -NoProfile -File CongCu\MayChuThu\ChaySqlThu.ps1 -File Database\<NN_Ten>.sql` – tự bỏ BOM (kể cả kép), đổi `USE MES;` → `USE MES_THU;`, `-I`, cảnh báo nếu lỡ tạo object trong master. Hàm / thủ tục đọc: `sqlcmd -S localhost,14330 -E -C -d MES_THU -W -Q "..."`. Lưu ý: MES_THU là bản sao cũ – ghép khuôn, shot gần đây ít hơn MES → số liệu thấp không hẳn là lỗi (so bằng SELECT trên MES).
+
+## 3. Gọi API bằng tài khoản thử
+`powershell -NoProfile -File CongCu\MayChuThu\GoiApi.ps1 -Path "/api/..." [-Post '<json>']` (Git Bash: `export MSYS_NO_PATHCONV=1`). In thời gian + JSON. Thử cả trường hợp biên (gán lại y hệt, dữ liệu trống, quyền).
+
+## 4. Bấm thử giao diện headless
+`node CongCu\MayChuThu\ThuTay.mjs <kich_ban.mjs> <thu_muc_anh>` – tự đăng nhập, bắt lỗi JS, LUÔN tắt Edge theo tên profile + xóa profile. Kịch bản mẫu: `CongCu\MayChuThu\KichBan\VD_TongQuan.mjs` (hàm `go / size / ev / shot / DO_TRAN`).
+- Đo 3 cỡ: 1366×768, 1280×768, 375×812 (mobile). Kiểm: không cuộn ngang, ô không tràn (`DO_TRAN`), nhãn không xuống dòng, chiều cao thẻ không đổi khi thêm chữ.
+- Thử số dài nhất bằng cách gán tạm vào DOM (vd `18.288 / 21.600`). Giả lập bàn phím điện thoại: 375×420.
+- KHÔNG chạy OCR thật (tốn hạn mức API) – gán ảnh giả vào DOM.
+- Xem ảnh bằng Read; xong việc xóa ảnh `.png` trong scratchpad.
+- Trường hợp cần agent riêng: subagent `mes-ui-tester`.
+
+## 5. Kiểm tra toàn bộ (bắt buộc trước khi cài / commit)
+`cmd //c "C:\InjectionMES\CongCu\MayChuThu\ChayKiemTra.bat"` → dòng cuối phải `TỔNG: N trang × 3 cỡ – 0 lỗi` (chạy ~3–5 phút, Bash timeout 600000).
+
+## 6. Dọn file tạm (bắt buộc cuối việc)
+```
+powershell -NoProfile -Command "'Edge: ' + (Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | ? { $_.CommandLine -like '*mesthu-*' }).Count + ', thu muc: ' + (Get-ChildItem $env:TEMP -Directory -Force | ? Name -like 'mesthu-*').Count"
+```
+Phải `0, 0` (trừ phiên khác đang chạy – chỉ dọn cái không đụng tới > 15 phút). Hook Stop của dự án cũng tự dọn cái > 30 phút.
