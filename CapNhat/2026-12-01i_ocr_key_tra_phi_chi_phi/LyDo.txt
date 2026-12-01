@@ -1,0 +1,6 @@
+﻿Ngày: 01/12/2026
+Lý do: anh Sơn đã bật thanh toán cho API key Gemini – yêu cầu đánh dấu key trả phí và theo dõi chi phí + trần chi tiêu.
+Thay đổi (Web\MesWeb.exe, Web\wwwrootpp.js, huongdan.html – KHÔNG đổi DB, không dừng Collector):
+- MoldTagOcr.cs: API key có cờ Paid (ưu tiên dùng trước, bỏ giới hạn lượt/ngày + lượt/phút); đọc usageMetadata đếm token, ước tính USD theo moldOcrPriceIn/Out, cộng theo tháng (giờ Pacific) vào WebSetting OcrUsage; chạm moldOcrBudgetUsd -> chỉ dùng key miễn phí; bật thanh toán thì xóa dấu hết hạn mức hôm nay của key.
+- SysSettings: moldOcrBudgetUsd (5), moldOcrPriceIn (0.5), moldOcrPriceOut (3).
+- app.js: hộp Cài đặt khóa OCR có ô Đã bật thanh toán, nhãn Trả phí/Miễn phí, chi phí tháng / hôm nay / token; huongdan.html mục 7.

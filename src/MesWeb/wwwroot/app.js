@@ -5390,15 +5390,29 @@ function openMoldOcrCfgDialog(onSaved) {
     var epInp = h('input', { type: 'text', value: cfg.endpoint || '', placeholder: 'Để trống = mặc định Gemini; hoặc URL Ollama / lệnh local_cmd' });
     var errBox = h('div', { class: 'err' }); errBox.style.display = 'none';
     function showErr(e) { errBox.textContent = e.message || String(e); errBox.style.display = 'block'; }
-    var keys = cfg.keys || [], usage = cfg.usage || null, uRows = (usage && usage.rows) || [];
+    var keys = (cfg.keys || []).map(function (k, i) { return { k: k, i: i }; }).sort(function (a, b) {
+      return (b.k.paid ? 1 : 0) - (a.k.paid ? 1 : 0) || a.i - b.i;
+    }).map(function (x) { return x.k; }), usage = cfg.usage || null, uRows = (usage && usage.rows) || [];
     var keyItems = keys.length ? keys.map(function (k) {
-      var sum = uRows.filter(function (r) { return r.keyId === k.id; }).map(function (r) {
-        return r.model + ' ' + r.used + '/' + usage.limit + (r.out ? ' hết' : '') + (r.cool ? ' nghỉ' : '');
+      var kRows = uRows.filter(function (r) { return r.keyId === k.id; });
+      var sum = kRows.map(function (r) {
+        return r.model + ' ' + r.used + (k.paid ? ' lượt' : '/' + usage.limit) + (r.out ? ' hết' : '') + (r.cool ? ' nghỉ' : '');
       }).join(' · ');
+      if (k.paid && sum) sum += ' · ≈ $' + Number(kRows[0].spend || 0).toFixed(3);
+      var cb = cfg.isAdmin ? h('input', { type: 'checkbox', checked: !!k.paid, onchange: function () {
+        var next = cb.checked;
+        cb.disabled = true; errBox.style.display = 'none';
+        api('POST', '/api/molds/ocr-key', { paidKeyId: k.id, paid: next }).then(function () {
+          toast(next ? 'Đã đánh dấu key trả phí.' : 'Đã chuyển key về miễn phí.');
+          ov.remove(); openMoldOcrCfgDialog(onSaved);
+        }, function (e) { cb.disabled = false; cb.checked = !next; showErr(e); });
+      } }) : null;
       return h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;align-items:center' }, [
         h('b', { text: k.label || '' }),
         h('span', { class: 'hint', text: k.tail || '' }),
+        h('span', { class: 'badge', style: k.paid ? 'background:var(--run)' : 'background:var(--muted)', text: k.paid ? 'Trả phí' : 'Miễn phí' }),
         sum ? h('span', { class: 'hint', text: sum }) : null,
+        cfg.isAdmin ? h('label', { class: 'hint' }, [cb, ' Đã bật thanh toán']) : null,
         cfg.isAdmin ? btn('Xóa', function () {
           if (!confirmBox('Xóa API key ' + (k.label || '') + ' ' + (k.tail || '') + '?')) return;
           errBox.style.display = 'none';
@@ -5422,6 +5436,14 @@ function openMoldOcrCfgDialog(onSaved) {
       keyItems.push(h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;align-items:center' }, [labelInp, newKeyInp, addBtn]));
     }
     if (usage) keyItems.push(h('div', { class: 'hint', text: 'Hạn mức: ' + usage.limit + ' lượt/ngày mỗi key × model · chuyển khi còn ' + usage.reserve + ' · tính lại lúc ' + usage.resetAt }));
+    if (usage && usage.spendMonth !== undefined) {
+      var spendTxt = 'Chi phí key trả phí tháng ' + (usage.month || '') + ': ≈ $' + Number(usage.spendMonth).toFixed(3) +
+        (usage.budget > 0 ? ' / trần $' + usage.budget : '') +
+        ' · hôm nay ≈ $' + Number(usage.spendDay || 0).toFixed(3) +
+        ' · ' + num(usage.tokIn || 0) + ' + ' + num(usage.tokOut || 0) + ' token' +
+        (usage.overBudget ? ' · ĐÃ CHẠM TRẦN – đang dùng key miễn phí' : '');
+      keyItems.push(h('div', { class: 'hint', style: usage.overBudget ? 'color:var(--alarm);font-weight:600' : '', text: spendTxt }));
+    }
     var saveBtn = btn('Lưu cài đặt OCR', function () {
       saveBtn.disabled = true; errBox.style.display = 'none';
       api('POST', '/api/molds/ocr-key', { engine: engSel.value, model: modelInp.value.trim(), endpoint: epInp.value.trim() }).then(function (res) {

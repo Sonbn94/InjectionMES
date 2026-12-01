@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (i) – AI OCR: đánh dấu API key trả phí, theo dõi chi phí + trần chi tiêu tháng (gói `2026-12-01i_ocr_key_tra_phi_chi_phi`)
+**Lý do**: anh Sơn đã bật thanh toán cho API key Gemini; chọn 2 chức năng: đánh dấu key trả phí, theo dõi chi phí + trần chi tiêu.
+**Nội dung** (không đổi DB): `MoldTagOcr.cs` – `OcrKey.Paid`; cặp của key trả phí xếp trước, không áp hạn mức ngày / chừa / lượt mỗi phút; đọc `usageMetadata` (prompt + candidates + thoughts token) → ước tính USD theo `moldOcrPriceIn` (0,5) / `moldOcrPriceOut` (3) USD / 1 triệu token, cộng theo tháng giờ Pacific trong WebSetting `OcrUsage`; tổng tháng ≥ `moldOcrBudgetUsd` (5 USD, 0 = không giới hạn) → bỏ key trả phí, chỉ dùng key miễn phí tới tháng sau; tích "trả phí" thì xóa dấu hết hạn mức hôm nay của key. `app.js` hộp **Cài đặt khóa OCR**: ô "Đã bật thanh toán", nhãn Trả phí / Miễn phí, lượt + chi phí từng key, dòng chi phí tháng / hôm nay / token (đỏ khi chạm trần); `huongdan.html` mục 7.
+**Kiểm tra (8099)**: đánh dấu trả phí → OCR đọc 186.221 bằng model chính 3,2 s, 1.367 + 62 token ≈ 0,0009 USD/ảnh, cộng đúng vào chi phí tháng / hôm nay; bỏ đánh dấu OK; 31 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 01/12 13:57**. Quay lại: `Backup\2026-12-01i_ocr_key_tra_phi_chi_phi_20261201_135706\Web`.
+**Việc của Quản trị**: bản thật chưa đánh dấu key nào là trả phí – vào Cài đặt khóa OCR tích "Đã bật thanh toán" cho key đã bật billing.
+
 ## 2026-12-01 (h) – AI OCR: xoay vòng key × model theo hạn mức, nhiều API key (gói `2026-12-01h_ocr_xoay_vong_nhieu_key`)
 **Lý do**: anh Sơn không bật thanh toán Gemini; yêu cầu tự đổi model lần lượt khi gần hết hạn mức và cho thêm nhiều API key để hoán đổi.
 **Nội dung** (không đổi DB – dùng dbo.WebSetting): `MoldTagOcr.cs` – nhiều key (WebSetting `MoldOcrKey` DPAPI, JSON danh sách, key cũ tự thành "Key 1"); lớp `OcrQuota` đếm lượt mỗi key × model theo ngày giờ Pacific (lưu `OcrUsage`, khởi động lại không mất), thứ tự: model chính trên từng key → model dự phòng; còn ≤ `moldOcrReserve` (2) thì chuyển cặp, đủ `moldOcrRpm` (5)/phút thì tạm dùng cặp khác, hết mọi cặp mới dùng phần chừa; Google 429 theo ngày → khóa cặp tới 0h Pacific, theo phút → nghỉ 60 s; key hỏng (400/403) → nghỉ 10 phút; model 404 → bỏ hôm nay; 503/502/mất kết nối → nghỉ 60 s, thử cặp khác; model không nhận `thinkingLevel minimal` → gửi lại `low`. SysSettings `moldOcrDailyLimit` (20), `moldOcrReserve` (2), `moldOcrRpm` (5); dự phòng mặc định `gemini-3.1-flash-lite-preview,gemini-3.8-flash` (`gemini-2.5-flash` Google báo 404 "no longer available to new users"). `app.js` hộp **Cài đặt khóa OCR**: danh sách key (nhãn + 4 ký tự cuối, lượt đã dùng hôm nay từng model), Thêm / Xóa key; `huongdan.html` mục 7.
@@ -1734,3 +1740,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01g_ocr_du_phong_canh_bao_so** lúc 2026-12-01 12:27:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01g_ocr_du_phong_canh_bao_so_20261201_122707`
 
 > **Đã cài gói 2026-12-01h_ocr_xoay_vong_nhieu_key** lúc 2026-12-01 13:37:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01h_ocr_xoay_vong_nhieu_key_20261201_133731`
+
+> **Đã cài gói 2026-12-01i_ocr_key_tra_phi_chi_phi** lúc 2026-12-01 13:57:14 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01i_ocr_key_tra_phi_chi_phi_20261201_135706`

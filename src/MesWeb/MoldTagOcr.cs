@@ -72,6 +72,7 @@ namespace MesWeb
         {
             public Dictionary<string, object> Fields = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
             public string RawText = "";
+            public long InTok, OutTok;
         }
 
         static readonly Dictionary<string, IMoldTagOcrProvider> Providers = new Dictionary<string, IMoldTagOcrProvider>(StringComparer.OrdinalIgnoreCase)
@@ -107,7 +108,16 @@ namespace MesWeb
             catch { return ""; }
         }
 
-        internal class OcrKey { public string Id; public string Label; public string Key; }
+        internal class OcrKey { public string Id; public string Label; public string Key; public bool Paid; }
+
+        static bool ParseBool(Dictionary<string, object> d, string key)
+        {
+            object v;
+            if (d == null || !d.TryGetValue(key, out v) || v == null) return false;
+            if (v is bool) return (bool)v;
+            string s = Convert.ToString(v, CultureInfo.InvariantCulture).Trim();
+            return string.Equals(s, "true", StringComparison.OrdinalIgnoreCase) || s == "1";
+        }
 
         static string Tail(string key)
         {
@@ -143,7 +153,7 @@ namespace MesWeb
                     if (string.IsNullOrEmpty(id)) id = "k" + idx;
                     string label = (MiniJson.Str(d, "label", "") ?? "").Trim();
                     if (string.IsNullOrEmpty(label)) label = "Key " + idx;
-                    list.Add(new OcrKey { Id = id, Label = Cut(label, 40), Key = key });
+                    list.Add(new OcrKey { Id = id, Label = Cut(label, 40), Key = key, Paid = ParseBool(d, "paid") });
                 }
             }
             catch { return new List<OcrKey>(); }
@@ -161,7 +171,7 @@ namespace MesWeb
             foreach (var k in keys)
             {
                 if (k == null || string.IsNullOrWhiteSpace(k.Key)) continue;
-                arr.Add(Json.Obj("id", k.Id ?? "", "label", k.Label ?? "", "key", k.Key.Trim()));
+                arr.Add(Json.Obj("id", k.Id ?? "", "label", k.Label ?? "", "key", k.Key.Trim(), "paid", k.Paid));
             }
             if (arr.Count == 0)
             {
@@ -223,7 +233,8 @@ namespace MesWeb
             var keys = keyList.Select(k => Json.Obj(
                 "id", k.Id,
                 "label", k.Label,
-                "tail", Tail(k.Key))).ToArray();
+                "tail", Tail(k.Key),
+                "paid", k.Paid)).ToArray();
             return Json.Obj(
                 "engine", opt.Engine,
                 "model", opt.Model,
@@ -249,7 +260,9 @@ namespace MesWeb
             string addKey = c.S("addKey", null);
             string keyLabel = c.S("keyLabel", null);
             string removeKeyId = c.S("removeKeyId", null);
+            string paidKeyId = c.S("paidKeyId", null);
             object ckObj; bool clearKey = c.Body.TryGetValue("clearKey", out ckObj) && ckObj is bool && (bool)ckObj;
+            object pdObj; bool paid = c.Body.TryGetValue("paid", out pdObj) && pdObj is bool && (bool)pdObj;
             var changes = new List<string>();
             if (clearKey)
             {
@@ -269,6 +282,19 @@ namespace MesWeb
                         keys.RemoveAt(idx);
                         SaveApiKeys(keys, c.Session.UserName);
                         changes.Add("xóa API key " + rem.Label + " " + Tail(rem.Key));
+                    }
+                }
+                if (!string.IsNullOrWhiteSpace(paidKeyId))
+                {
+                    string pid = paidKeyId.Trim();
+                    var keys = LoadApiKeys();
+                    var target = keys.FirstOrDefault(x => string.Equals(x.Id, pid, StringComparison.OrdinalIgnoreCase));
+                    if (target != null)
+                    {
+                        target.Paid = paid;
+                        SaveApiKeys(keys, c.Session.UserName);
+                        if (paid) OcrQuota.ResetKey(target.Id);
+                        changes.Add("đánh dấu API key " + target.Label + " " + Tail(target.Key) + (paid ? " trả phí" : " miễn phí"));
                     }
                 }
                 string newKey = !string.IsNullOrWhiteSpace(addKey) ? addKey : apiKey;
@@ -693,10 +719,14 @@ namespace MesWeb
             static readonly object _lock = new object();
             static bool _loaded;
             static string _day = "";
+            static string _month = "";
             static readonly Dictionary<string, int> _count = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             static readonly HashSet<string> _out = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             static readonly Dictionary<string, Queue<DateTime>> _recent = new Dictionary<string, Queue<DateTime>>(StringComparer.OrdinalIgnoreCase);
             static readonly Dictionary<string, DateTime> _cool = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+            static readonly Dictionary<string, double> _spend = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            static double _spendDay;
+            static long _tokIn, _tokOut;
 
             public static string QuotaDay()
             {
@@ -731,6 +761,9 @@ namespace MesWeb
                     string day = MiniJson.Str(d, "day", "") ?? "";
                     if (string.IsNullOrEmpty(day)) return;
                     _day = day;
+                    string month = MiniJson.Str(d, "month", "") ?? "";
+                    if (string.IsNullOrEmpty(month) && day.Length >= 7) month = day.Substring(0, 7);
+                    _month = month;
                     var cnt = MiniJson.Obj(d, "count");
                     if (cnt != null)
                         foreach (var kv in cnt)
@@ -746,6 +779,18 @@ namespace MesWeb
                             string p = item == null ? "" : Convert.ToString(item, CultureInfo.InvariantCulture);
                             if (!string.IsNullOrEmpty(p)) _out.Add(p);
                         }
+                    var sp = MiniJson.Obj(d, "spend");
+                    if (sp != null)
+                        foreach (var kv in sp)
+                        {
+                            if (string.IsNullOrEmpty(kv.Key) || kv.Value == null) continue;
+                            try { double v = Convert.ToDouble(kv.Value, CultureInfo.InvariantCulture); if (v > 0) _spend[kv.Key] = v; }
+                            catch { }
+                        }
+                    object o;
+                    if (d.TryGetValue("spendDay", out o) && o != null) { try { double v = Convert.ToDouble(o, CultureInfo.InvariantCulture); if (v > 0) _spendDay = v; } catch { } }
+                    if (d.TryGetValue("tokIn", out o) && o != null) { try { long v = Convert.ToInt64(o, CultureInfo.InvariantCulture); if (v > 0) _tokIn = v; } catch { } }
+                    if (d.TryGetValue("tokOut", out o) && o != null) { try { long v = Convert.ToInt64(o, CultureInfo.InvariantCulture); if (v > 0) _tokOut = v; } catch { } }
                 }
                 catch (Exception ex) { Program.Log("OCR quota load lỗi: " + ex.Message); }
             }
@@ -757,7 +802,12 @@ namespace MesWeb
                     var cntObj = new Dictionary<string, object>(_count.Count);
                     foreach (var kv in _count) cntObj[kv.Key] = kv.Value;
                     var outList = _out.Cast<object>().ToList();
-                    string json = Json.Write(Json.Obj("day", _day, "count", cntObj, "out", outList));
+                    var spObj = new Dictionary<string, object>(_spend.Count);
+                    foreach (var kv in _spend) spObj[kv.Key] = kv.Value;
+                    string json = Json.Write(Json.Obj(
+                        "day", _day, "count", cntObj, "out", outList,
+                        "month", _month, "spend", spObj, "spendDay", _spendDay,
+                        "tokIn", _tokIn, "tokOut", _tokOut));
                     Sql.Exec(
                         "IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL BEGIN " +
                         "UPDATE dbo.WebSetting SET Value = @v, UpdatedBy = N'OcrQuota', UpdatedAt = SYSDATETIME() WHERE Name = N'OcrUsage'; " +
@@ -772,18 +822,62 @@ namespace MesWeb
             {
                 if (!_loaded) { _loaded = true; LoadLocked(); }
                 string today = QuotaDay();
+                string curMonth = today.Length >= 7 ? today.Substring(0, 7) : "";
+                bool changed = false;
                 if (!string.Equals(_day, today, StringComparison.Ordinal))
                 {
-                    bool hadState = !string.IsNullOrEmpty(_day) && (_count.Count > 0 || _out.Count > 0);
+                    if (!string.IsNullOrEmpty(_day) && (_count.Count > 0 || _out.Count > 0 || _spendDay > 0 || _tokIn > 0 || _tokOut > 0))
+                        changed = true;
                     _day = today;
                     _count.Clear();
                     _out.Clear();
                     _cool.Clear();
-                    if (hadState) SaveLocked();
+                    _spendDay = 0;
+                    _tokIn = 0;
+                    _tokOut = 0;
+                }
+                if (!string.Equals(_month, curMonth, StringComparison.Ordinal))
+                {
+                    if (!string.IsNullOrEmpty(_month) && _spend.Count > 0) changed = true;
+                    _month = curMonth;
+                    _spend.Clear();
+                }
+                if (changed) SaveLocked();
+            }
+
+            static bool OverBudgetLocked()
+            {
+                double budget = SysSettings.Num("moldOcrBudgetUsd");
+                if (budget <= 0) return false;
+                double total = 0;
+                foreach (var kv in _spend) total += kv.Value;
+                return total >= budget;
+            }
+
+            /// <summary>Bỏ dấu "hết hạn mức hôm nay" / tạm nghỉ của mọi cặp thuộc 1 key (VD vừa bật thanh toán cho key).</summary>
+            public static void ResetKey(string keyId)
+            {
+                if (string.IsNullOrEmpty(keyId)) return;
+                string pre = keyId + "|";
+                lock (_lock)
+                {
+                    EnsureDayLocked();
+                    int n = _out.RemoveWhere(p => p.StartsWith(pre, StringComparison.OrdinalIgnoreCase));
+                    foreach (var k in _cool.Keys.Where(p => p.StartsWith(pre, StringComparison.OrdinalIgnoreCase)).ToList()) _cool.Remove(k);
+                    if (n > 0) SaveLocked();
                 }
             }
 
-            public static string Pick(List<string> pairs, bool useReserve)
+            public static bool OverBudget()
+            {
+                lock (_lock)
+                {
+                    EnsureDayLocked();
+                    return OverBudgetLocked();
+                }
+            }
+
+            public static string Pick(List<string> pairs, bool useReserve, ISet<string> paidPairs = null)
             {
                 if (pairs == null || pairs.Count == 0) return null;
                 lock (_lock)
@@ -793,24 +887,30 @@ namespace MesWeb
                     int limit = Math.Max(0, SysSettings.Int("moldOcrDailyLimit"));
                     int reserve = Math.Max(0, SysSettings.Int("moldOcrReserve"));
                     int rpm = Math.Max(0, SysSettings.Int("moldOcrRpm"));
+                    bool overBudget = OverBudgetLocked();
                     foreach (string p in pairs)
                     {
                         if (string.IsNullOrEmpty(p) || _out.Contains(p)) continue;
+                        bool isPaid = paidPairs != null && paidPairs.Contains(p);
+                        if (isPaid && overBudget) continue;
                         DateTime coolUntil;
                         if (_cool.TryGetValue(p, out coolUntil)) { if (coolUntil > now) continue; _cool.Remove(p); }
-                        if (limit > 0)
+                        if (!isPaid)
                         {
-                            int used;
-                            _count.TryGetValue(p, out used);
-                            if (used >= limit - (useReserve ? 0 : reserve)) continue;
-                        }
-                        if (rpm > 0)
-                        {
-                            Queue<DateTime> q;
-                            if (_recent.TryGetValue(p, out q))
+                            if (limit > 0)
                             {
-                                while (q.Count > 0 && q.Peek() <= cutoff) q.Dequeue();
-                                if (q.Count >= rpm) continue;
+                                int used;
+                                _count.TryGetValue(p, out used);
+                                if (used >= limit - (useReserve ? 0 : reserve)) continue;
+                            }
+                            if (rpm > 0)
+                            {
+                                Queue<DateTime> q;
+                                if (_recent.TryGetValue(p, out q))
+                                {
+                                    while (q.Count > 0 && q.Peek() <= cutoff) q.Dequeue();
+                                    if (q.Count >= rpm) continue;
+                                }
                             }
                         }
                         return p;
@@ -819,7 +919,7 @@ namespace MesWeb
                 }
             }
 
-            public static void Used(string pair)
+            public static void Used(string pair, long inTok, long outTok, bool paid)
             {
                 if (string.IsNullOrEmpty(pair)) return;
                 lock (_lock)
@@ -834,6 +934,23 @@ namespace MesWeb
                     if (!_recent.TryGetValue(pair, out q)) { q = new Queue<DateTime>(); _recent[pair] = q; }
                     while (q.Count > 0 && q.Peek() <= cutoff) q.Dequeue();
                     q.Enqueue(now);
+                    if (inTok > 0) _tokIn += inTok;
+                    if (outTok > 0) _tokOut += outTok;
+                    if (paid)
+                    {
+                        double pIn = Math.Max(0, SysSettings.Num("moldOcrPriceIn"));
+                        double pOut = Math.Max(0, SysSettings.Num("moldOcrPriceOut"));
+                        double usd = (Math.Max(0L, inTok) / 1000000.0) * pIn + (Math.Max(0L, outTok) / 1000000.0) * pOut;
+                        if (usd > 0)
+                        {
+                            int sep = pair.IndexOf('|');
+                            string keyId = sep > 0 ? pair.Substring(0, sep) : pair;
+                            double cur;
+                            _spend.TryGetValue(keyId, out cur);
+                            _spend[keyId] = cur + usd;
+                            _spendDay += usd;
+                        }
+                    }
                     SaveLocked();
                 }
             }
@@ -872,25 +989,39 @@ namespace MesWeb
                     DateTime now = DateTime.UtcNow;
                     int limit = Math.Max(0, SysSettings.Int("moldOcrDailyLimit"));
                     int reserve = Math.Max(0, SysSettings.Int("moldOcrReserve"));
+                    double budget = Math.Max(0, SysSettings.Num("moldOcrBudgetUsd"));
+                    double spendMonth = 0;
+                    foreach (var kv in _spend) spendMonth += kv.Value;
+                    bool overBudget = OverBudgetLocked();
                     var rows = new List<object>();
                     if (keys != null && models != null)
                         foreach (var k in keys)
                         {
                             string tail = Tail(k.Key);
+                            double keySpend;
+                            _spend.TryGetValue(k.Id ?? "", out keySpend);
+                            double keySpendRounded = Math.Round(keySpend, 4);
                             foreach (string m in models)
                             {
                                 string pair = k.Id + "|" + m;
                                 int used; _count.TryGetValue(pair, out used);
                                 DateTime coolUntil; bool cool = false;
                                 if (_cool.TryGetValue(pair, out coolUntil)) { if (coolUntil > now) cool = true; else _cool.Remove(pair); }
-                                rows.Add(Json.Obj("keyId", k.Id, "label", k.Label, "tail", tail, "model", m, "used", used, "out", _out.Contains(pair), "cool", cool));
+                                rows.Add(Json.Obj("keyId", k.Id, "label", k.Label, "tail", tail, "paid", k.Paid, "spend", keySpendRounded, "model", m, "used", used, "out", _out.Contains(pair), "cool", cool));
                             }
                         }
                     return Json.Obj(
                         "day", _day,
+                        "month", _month,
                         "resetAt", NextReset().ToString("HH:mm dd/MM", CultureInfo.InvariantCulture),
                         "limit", limit,
                         "reserve", reserve,
+                        "spendMonth", Math.Round(spendMonth, 4),
+                        "spendDay", Math.Round(_spendDay, 4),
+                        "budget", budget,
+                        "overBudget", overBudget,
+                        "tokIn", _tokIn,
+                        "tokOut", _tokOut,
                         "rows", rows.ToArray());
                 }
             }
@@ -944,12 +1075,24 @@ namespace MesWeb
             var models = OcrModels(opt);
             var pairs = new List<string>();
             var pairMap = new Dictionary<string, OcrPair>(StringComparer.OrdinalIgnoreCase);
+            var paidPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var paidKeys = keys.Where(k => k.Paid).ToList();
+            var freeKeys = keys.Where(k => !k.Paid).ToList();
             foreach (string m in models)
-                foreach (var k in keys)
+                foreach (var k in paidKeys)
+                {
+                    string pair = k.Id + "|" + m;
+                    if (!pairMap.ContainsKey(pair)) { pairs.Add(pair); pairMap[pair] = new OcrPair { Key = k, Model = m }; paidPairs.Add(pair); }
+                }
+            foreach (string m in models)
+                foreach (var k in freeKeys)
                 {
                     string pair = k.Id + "|" + m;
                     if (!pairMap.ContainsKey(pair)) { pairs.Add(pair); pairMap[pair] = new OcrPair { Key = k, Model = m }; }
                 }
+
+            if (paidKeys.Count > 0 && OcrQuota.OverBudget())
+                Program.Log("OCR: đã chạm trần chi phí tháng – chỉ dùng key miễn phí");
 
             string firstPair = pairs.Count > 0 ? pairs[0] : null;
             var remaining = new List<string>(pairs);
@@ -957,7 +1100,7 @@ namespace MesWeb
             bool busy = false;
             for (int i = 0; i < pairs.Count; i++)
             {
-                string p = OcrQuota.Pick(remaining, false) ?? OcrQuota.Pick(remaining, true);
+                string p = OcrQuota.Pick(remaining, false, paidPairs) ?? OcrQuota.Pick(remaining, true, paidPairs);
                 if (p == null) break;
                 remaining.Remove(p);
 
@@ -976,11 +1119,11 @@ namespace MesWeb
                 try
                 {
                     OcrRawResult res = provider.Recognize(jpeg, o2, prompt);
-                    OcrQuota.Used(p);
+                    OcrQuota.Used(p, res.InTok, res.OutTok, key.Paid);
                     ms = totalSw.ElapsedMilliseconds;
                     modelUsed = m;
                     bool isFallback = !string.Equals(p, firstPair, StringComparison.OrdinalIgnoreCase);
-                    Program.Log("OCR " + what + ": " + sw.ElapsedMilliseconds + " ms · " + m + " · " + key.Label + (isFallback ? " (dự phòng)" : ""));
+                    Program.Log("OCR " + what + ": " + sw.ElapsedMilliseconds + " ms · " + m + " · " + key.Label + (isFallback ? " (dự phòng)" : "") + " · " + res.InTok + "+" + res.OutTok + " tok" + (key.Paid ? " · trả phí" : ""));
                     return res;
                 }
                 catch (OcrQuotaException qe)
@@ -1399,7 +1542,22 @@ namespace MesWeb
                         text = p0 != null ? MiniJson.Str(p0, "text", "") : "";
                     }
                 }
-                return new OcrRawResult { Fields = ExtractJsonObject(text), RawText = text };
+                long inTok = 0, outTok = 0;
+                var usage = root != null ? MiniJson.Obj(root, "usageMetadata") : null;
+                if (usage != null)
+                {
+                    inTok = ReadLong(usage, "promptTokenCount");
+                    outTok = ReadLong(usage, "candidatesTokenCount") + ReadLong(usage, "thoughtsTokenCount");
+                }
+                return new OcrRawResult { Fields = ExtractJsonObject(text), RawText = text, InTok = inTok, OutTok = outTok };
+            }
+
+            static long ReadLong(Dictionary<string, object> d, string key)
+            {
+                object v;
+                if (d == null || !d.TryGetValue(key, out v) || v == null) return 0;
+                try { return Math.Max(0, Convert.ToInt64(v, CultureInfo.InvariantCulture)); }
+                catch { return 0; }
             }
         }
 

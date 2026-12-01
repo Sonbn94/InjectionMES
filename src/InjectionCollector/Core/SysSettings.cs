@@ -111,6 +111,9 @@ namespace InjectionCollector.Core
             I(GMold, "moldOcrDailyLimit", "Hạn mức mỗi API key × model mỗi ngày", 20, 0, 100000, "lượt", "Gói miễn phí Gemini: 20 lượt/ngày cho mỗi model (tính lại lúc 0h giờ Pacific ≈ 14–15h VN). MES tự đếm và chuyển sang model / key tiếp theo trước khi hết. 0 = không đếm.", false, "Web"),
             I(GMold, "moldOcrReserve", "Chuyển key/model khi còn lại", 2, 0, 100, "lượt", "Còn ≤ số lượt này thì chuyển sang cặp key × model kế tiếp (chừa phòng lượt dùng ngoài MES); hết mọi cặp mới dùng nốt phần chừa.", false, "Web"),
             I(GMold, "moldOcrRpm", "Số lượt tối đa mỗi phút mỗi key × model", 5, 0, 1000, "lượt/phút", "Gói miễn phí ~5 lượt/phút: đạt ngưỡng thì tạm dùng cặp khác trong phút đó. 0 = không giới hạn.", false, "Web"),
+            N(GMold, "moldOcrBudgetUsd", "Trần chi phí AI OCR mỗi tháng (key trả phí)", 5, 0, 100000, "USD", "Tổng chi phí ước tính của các API key đã bật thanh toán trong tháng đạt mức này → tạm ngừng dùng key trả phí, quay về key miễn phí tới đầu tháng sau. 0 = không giới hạn.", false, "Web"),
+            N(GMold, "moldOcrPriceIn", "Giá token đầu vào (ước tính chi phí)", 0.5, 0, 1000, "USD / 1 triệu token", "Giá Gemini cho token đầu vào (ảnh + prompt). Xem bảng giá ai.google.dev/pricing.", false, "Web"),
+            N(GMold, "moldOcrPriceOut", "Giá token đầu ra (ước tính chi phí)", 3, 0, 1000, "USD / 1 triệu token", "Giá Gemini cho token đầu ra (kể cả token suy luận).", false, "Web"),
             I(GMold, "moldOcrDigits","Số chữ số màn bộ đếm khuôn", 7, 0, 12, "chữ số", "AI đọc được ít chữ số hơn số này → cảnh báo nghi thiếu số, không tự điền. 0 = tắt kiểm tra.", false, "Web"),
             T(GMold, "qrMoldSuffix", "Số tem sau mã tài sản trên QR khuôn", "01,02,03,04,05,06,07,08,09", "Tem QR = mã tài sản + số tem (VD J40997 → J4099701, J4099702). Quét không khớp nguyên mã thì bỏ số tem ở cuối rồi tìm lại. Cách nhau dấu phẩy; ghi 0 = tắt.", false, "Web"),
 
