@@ -212,7 +212,7 @@ namespace MesWeb
             string eng = string.IsNullOrWhiteSpace(overrideEngine) ? SysSettings.Text("moldOcrEngine") : overrideEngine.Trim();
             if (string.IsNullOrWhiteSpace(eng)) eng = "gemini";
             string model = SysSettings.Text("moldOcrModel");
-            if (string.IsNullOrWhiteSpace(model)) model = "gemini-3-flash-preview";
+            if (string.IsNullOrWhiteSpace(model)) model = "gemini-3.1-flash-lite-preview";
             string ep = SysSettings.Text("moldOcrEndpoint") ?? "";
             int sec = SysSettings.Int("moldOcrTimeoutSec");
             if (sec < 5 || sec > 120) sec = 30;
@@ -1506,6 +1506,8 @@ namespace MesWeb
                     : opt.Endpoint;
 
                 var genCfg = Json.Obj("temperature", 0.0, "responseMimeType", "application/json", "maxOutputTokens", 320);
+                string mres = (SysSettings.Text("moldOcrMediaRes") ?? "").Trim().ToUpperInvariant();   // giảm token ảnh: LOW ≈ 280, MEDIUM ≈ 560, HIGH ≈ 1120 (mặc định Gemini 3)
+                if (mres == "LOW" || mres == "MEDIUM" || mres == "HIGH") genCfg["mediaResolution"] = "MEDIA_RESOLUTION_" + mres;
                 if (opt.Model.IndexOf("gemini-3", StringComparison.OrdinalIgnoreCase) >= 0)
                     genCfg["thinkingConfig"] = Json.Obj("thinkingLevel", "minimal");
                 else if (opt.Model.IndexOf("gemini-2.5-flash", StringComparison.OrdinalIgnoreCase) >= 0)

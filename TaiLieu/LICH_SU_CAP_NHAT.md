@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (j) – AI OCR: giảm token ảnh (mediaResolution medium), model mặc định lite (gói `2026-12-01j_ocr_giam_token_anh`)
+**Lý do**: anh Sơn yêu cầu tối ưu thêm chi phí gọi API và hỏi phương án OCR local.
+**Đo 14 ảnh bộ đếm thật (8099)**: 3-flash·high (đang dùng) đúng 12/14, 1.403 token vào, 2,0 s · 3-flash·medium 13/14, 830 tok · 3-flash·low 12/14, 567 tok · lite·high 12/14 · **lite·medium 14/14, 830 tok, 1,5 s** · lite·low 12/14. Windows OCR (offline, có sẵn) trên ảnh cắt vùng số: đúng 3/14 – không dùng một mình được.
+**Nội dung** (không đổi DB): `MoldTagOcr.cs` gửi `generationConfig.mediaResolution` theo `moldOcrMediaRes` (mặc định `medium`, −41% token vào); mặc định `moldOcrModel` = `gemini-3.1-flash-lite-preview`, dự phòng `gemini-3-flash-preview,gemini-3.1-flash-lite-preview,gemini-3.8-flash`; `huongdan.html` mục 7. Kiểm tra 31 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 01/12 14:24**. Bản thật đang ghi đè model = `gemini-3-flash-preview` trong Cài đặt OCR (giữ nguyên tới khi Quản trị đổi). Quay lại: `Backup\2026-12-01j_ocr_giam_token_anh_20261201_142444\Web`.
+
 ## 2026-12-01 (i) – AI OCR: đánh dấu API key trả phí, theo dõi chi phí + trần chi tiêu tháng (gói `2026-12-01i_ocr_key_tra_phi_chi_phi`)
 **Lý do**: anh Sơn đã bật thanh toán cho API key Gemini; chọn 2 chức năng: đánh dấu key trả phí, theo dõi chi phí + trần chi tiêu.
 **Nội dung** (không đổi DB): `MoldTagOcr.cs` – `OcrKey.Paid`; cặp của key trả phí xếp trước, không áp hạn mức ngày / chừa / lượt mỗi phút; đọc `usageMetadata` (prompt + candidates + thoughts token) → ước tính USD theo `moldOcrPriceIn` (0,5) / `moldOcrPriceOut` (3) USD / 1 triệu token, cộng theo tháng giờ Pacific trong WebSetting `OcrUsage`; tổng tháng ≥ `moldOcrBudgetUsd` (5 USD, 0 = không giới hạn) → bỏ key trả phí, chỉ dùng key miễn phí tới tháng sau; tích "trả phí" thì xóa dấu hết hạn mức hôm nay của key. `app.js` hộp **Cài đặt khóa OCR**: ô "Đã bật thanh toán", nhãn Trả phí / Miễn phí, lượt + chi phí từng key, dòng chi phí tháng / hôm nay / token (đỏ khi chạm trần); `huongdan.html` mục 7.
@@ -1742,3 +1747,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01h_ocr_xoay_vong_nhieu_key** lúc 2026-12-01 13:37:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01h_ocr_xoay_vong_nhieu_key_20261201_133731`
 
 > **Đã cài gói 2026-12-01i_ocr_key_tra_phi_chi_phi** lúc 2026-12-01 13:57:14 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01i_ocr_key_tra_phi_chi_phi_20261201_135706`
+
+> **Đã cài gói 2026-12-01j_ocr_giam_token_anh** lúc 2026-12-01 14:24:52 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01j_ocr_giam_token_anh_20261201_142444`

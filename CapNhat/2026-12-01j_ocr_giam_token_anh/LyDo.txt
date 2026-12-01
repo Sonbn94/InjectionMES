@@ -1,0 +1,6 @@
+﻿Ngày: 01/12/2026
+Lý do: anh Sơn yêu cầu tối ưu thêm chi phí gọi API OCR.
+Thay đổi (Web\MesWeb.exe, Web\wwwroot\huongdan.html – KHÔNG đổi DB, không dừng Collector):
+- MoldTagOcr.cs: gửi generationConfig.mediaResolution theo cài đặt moldOcrMediaRes (mặc định medium: 830 thay vì 1403 token vào/ảnh, -41%).
+- SysSettings: moldOcrMediaRes (medium); model mặc định gemini-3.1-flash-lite-preview; dự phòng mặc định gemini-3-flash-preview, gemini-3.1-flash-lite-preview, gemini-3.8-flash.
+- Đo 14 ảnh thật: lite + medium đúng 14/14, 1,5 s; 3-flash + high (đang dùng) 12/14, 2,0 s.
