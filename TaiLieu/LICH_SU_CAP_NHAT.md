@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (k) – PO tuần (cột PO WEEK SHORT) + Đạt KH ở OEE theo ca (gói `2026-12-01k_po_tuan_dat_kh`)
+**Lý do**: anh Sơn yêu cầu đưa cột PO WEEK SHORT (sheet Lệnh SX, ô GQ6 – tổng PO tuần Thứ 7 → Thứ 6, công thức INDEX từ DELIVERY PLAN) vào kế hoạch + lượng hàng 1 ca để tính OEE. Anh chọn: giữ KH ca từ ma trận máy + thêm PO tuần; thêm chỉ số Đạt KH (không đổi công thức OEE); duyệt schema.
+**Nội dung**: `Database\60_PoTuan.sql` – bảng `dbo.PlanWeekPo (WeekStart Thứ 7, ItemCode, PoQty, …)`; `fn_PlanShiftProgress` thêm dòng ảo cho mã có PO ở ca không xếp máy (PlanQty 0, để cộng lũy kế) và cột `PoOnly` (cả tuần chưa xếp máy), `WeekStart`, `PoWeek`; ShiftWin lấy từ `dbo.Shift` Active. `PlanShift.cs` đọc cột PO (tuần = Thứ 7 ≤ hôm nay lúc đọc). `PlanWeek.cs` (mới): lũy kế tuần, Còn thiếu PO, KH ca tự chia = CEILING(PO còn thiếu ÷ số ca làm việc còn lại trong tuần theo `WorkCalendar`) cho mã PoOnly; API `GET /api/oee/plan`. `app.js`: Tiến độ → Theo ngày thêm PO tuần / Lũy kế tuần / Còn thiếu PO (≈ cho KH tự chia); OEE theo ca thêm KH ca, TT theo KH, Đạt KH. `huongdan.html` mục 13, 14.
+**Kiểm tra**: MES_THU + 8099 (33 mã PO, U71X tự chia 1.965 / 2.246 đúng công thức), 31 trang × 3 cỡ 0 lỗi, bấm tay Tiến độ + OEE. Bản thật: log 15:10:09 "PO tuần 33 mã"; ca ngày 28/11 TT theo KH 82.582 / KH 102.586. **ĐÃ CÀI 01/12 15:10**. Quay lại: `Backup\2026-12-01k_po_tuan_dat_kh_20261201_151000\Web` (bảng PlanWeekPo để nguyên vô hại; hàm cũ ở `59_MaDangChay.sql`).
+**Giới hạn**: tuần lấy theo ngày đọc file – file chưa cập nhật PO tuần mới vào sáng Thứ 7 thì PO tuần cũ ghi tạm vào tuần mới tới lần lưu file kế tiếp. Mã PoOnly dùng chung khuôn với mã có KH chỉ được tính sản lượng khi khai báo Mã chạy.
+
 ## 2026-12-01 (j) – AI OCR: giảm token ảnh (mediaResolution medium), model mặc định lite (gói `2026-12-01j_ocr_giam_token_anh`)
 **Lý do**: anh Sơn yêu cầu tối ưu thêm chi phí gọi API và hỏi phương án OCR local.
 **Đo 14 ảnh bộ đếm thật (8099)**: 3-flash·high (đang dùng) đúng 12/14, 1.403 token vào, 2,0 s · 3-flash·medium 13/14, 830 tok · 3-flash·low 12/14, 567 tok · lite·high 12/14 · **lite·medium 14/14, 830 tok, 1,5 s** · lite·low 12/14. Windows OCR (offline, có sẵn) trên ảnh cắt vùng số: đúng 3/14 – không dùng một mình được.
@@ -1749,3 +1755,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01i_ocr_key_tra_phi_chi_phi** lúc 2026-12-01 13:57:14 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01i_ocr_key_tra_phi_chi_phi_20261201_135706`
 
 > **Đã cài gói 2026-12-01j_ocr_giam_token_anh** lúc 2026-12-01 14:24:52 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01j_ocr_giam_token_anh_20261201_142444`
+
+> **Đã cài gói 2026-12-01k_po_tuan_dat_kh** lúc 2026-12-01 15:10:09 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01k_po_tuan_dat_kh_20261201_151000`

@@ -90,6 +90,18 @@ namespace MesWeb
             public int PlanQty;
         }
 
+        sealed class PoRow
+        {
+            public string ItemCode;
+            public string Vendor;
+            public string Model;
+            public string Item;
+            public string Color;
+            public int? Cavity;
+            public int DayCapacity;
+            public int PoQty;
+        }
+
         /// <summary>Trả false nếu workbook KHÔNG có sheet dạng Lệnh SX (để Plan.cs đọc theo kiểu cũ); true = đã xử lý (kể cả có lỗi dòng).</summary>
         internal static bool TryImport(string xlsxPath, string sourceName, string sheetSetting, List<string> errs, out string msg, out int rows)
         {
@@ -117,13 +129,14 @@ namespace MesWeb
 
                 int rowH = 0, rowS = 0;
                 int colVendor = 0, colModel = 0, colItem = 0, colColor = 0;
-                int colCode = 0, colCavity = 0, colCycle = 0, colDayCap = 0;
+                int colCode = 0, colCavity = 0, colCycle = 0, colDayCap = 0, colPo = 0;
                 var shiftCols = new List<ShiftCol>();
                 var neededCols = new HashSet<int>();
                 DateTime minDate = DateTime.MaxValue, maxDate = DateTime.MinValue;
 
                 var planDict = new Dictionary<PlanKey, PlanRow>();
                 var planList = new List<PlanRow>();
+                var poDict = new Dictionary<string, PoRow>(StringComparer.OrdinalIgnoreCase);
 
                 using (var s = sheetEntry.Open())
                 using (var xr = XmlReader.Create(s, CreateXmlSettings()))
@@ -156,9 +169,9 @@ namespace MesWeb
                                         headerRows, errs, out msg,
                                         out rowH, out rowS,
                                         out colVendor, out colModel, out colItem, out colColor,
-                                        out colCode, out colCavity, out colCycle, out colDayCap,
+                                        out colCode, out colCavity, out colCycle, out colDayCap, out colPo,
                                         shiftCols, neededCols, out minDate, out maxDate,
-                                        planDict, planList))
+                                        planDict, planList, poDict))
                                     {
                                         aborted = true;
                                         break;
@@ -275,8 +288,8 @@ namespace MesWeb
                                     ProcessDataRow(
                                         curRow, curDict,
                                         colVendor, colModel, colItem, colColor,
-                                        colCode, colCavity, colCycle, colDayCap,
-                                        shiftCols, planDict, planList, errs);
+                                        colCode, colCavity, colCycle, colDayCap, colPo,
+                                        shiftCols, planDict, planList, poDict, errs);
                                 }
                             }
                         }
@@ -292,23 +305,24 @@ namespace MesWeb
                         headerRows, errs, out msg,
                         out rowH, out rowS,
                         out colVendor, out colModel, out colItem, out colColor,
-                        out colCode, out colCavity, out colCycle, out colDayCap,
+                        out colCode, out colCavity, out colCycle, out colDayCap, out colPo,
                         shiftCols, neededCols, out minDate, out maxDate,
-                        planDict, planList))
+                        planDict, planList, poDict))
                     {
                         return true;
                     }
                 }
 
                 DataTable dt = BuildPlanTable(planList, sourceName);
-                SyncToDatabase(dt, minDate, maxDate);
+                SyncToDatabase(dt, minDate, maxDate, poDict.Values, colPo > 0, sourceName);
 
                 var distinctCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (PlanRow pr in planList)
                     distinctCodes.Add(pr.ItemCode);
 
                 rows = dt.Rows.Count;
-                msg = "Lệnh SX: " + rows + " dòng KH ca, " + distinctCodes.Count + " mã, ngày " + minDate.ToString("dd/MM") + "–" + maxDate.ToString("dd/MM");
+                msg = "Lệnh SX: " + rows + " dòng KH ca, " + distinctCodes.Count + " mã, ngày " + minDate.ToString("dd/MM") + "–" + maxDate.ToString("dd/MM")
+                    + (colPo > 0 ? ", PO tuần " + poDict.Count + " mã" : "");
                 return true;
             }
         }
@@ -327,12 +341,14 @@ namespace MesWeb
             out int colCavity,
             out int colCycle,
             out int colDayCap,
+            out int colPo,
             List<ShiftCol> shiftCols,
             HashSet<int> neededCols,
             out DateTime minDate,
             out DateTime maxDate,
             Dictionary<PlanKey, PlanRow> planDict,
-            List<PlanRow> planList)
+            List<PlanRow> planList,
+            Dictionary<string, PoRow> poDict)
         {
             msg = "";
             rowH = 0;
@@ -345,6 +361,7 @@ namespace MesWeb
             colCavity = 0;
             colCycle = 0;
             colDayCap = 0;
+            colPo = 0;
             minDate = DateTime.MaxValue;
             maxDate = DateTime.MinValue;
 
@@ -389,6 +406,7 @@ namespace MesWeb
                 else if (f == "cavity" && colCavity == 0) colCavity = c;
                 else if (f == "cycletime" && colCycle == 0) colCycle = c;
                 else if (f == "1dayworking" && colDayCap == 0) colDayCap = c;
+                else if (f == "poweekshort" && colPo == 0) colPo = c;
             }
 
             if (colCode == 0 || colDayCap == 0)
@@ -455,6 +473,11 @@ namespace MesWeb
             foreach (int c in sCols)
             {
                 string label = Fold(sRow[c].Raw);
+                if (label == "poweekshort" && colPo == 0)
+                {
+                    colPo = c;
+                    continue;
+                }
                 if (label != "ngay" && label != "dem") continue;
 
                 double? oa = Num(rowAboveH, c);
@@ -487,6 +510,7 @@ namespace MesWeb
             if (colColor > 0) neededCols.Add(colColor);
             if (colCavity > 0) neededCols.Add(colCavity);
             if (colCycle > 0) neededCols.Add(colCycle);
+            if (colPo > 0) neededCols.Add(colPo);
             foreach (ShiftCol sc in shiftCols)
                 neededCols.Add(sc.Col);
 
@@ -502,8 +526,8 @@ namespace MesWeb
                 ProcessDataRow(
                     r, headerRows[r],
                     colVendor, colModel, colItem, colColor,
-                    colCode, colCavity, colCycle, colDayCap,
-                    shiftCols, planDict, planList, errs);
+                    colCode, colCavity, colCycle, colDayCap, colPo,
+                    shiftCols, planDict, planList, poDict, errs);
             }
             headerRows.Clear();
             return true;
@@ -520,9 +544,11 @@ namespace MesWeb
             int colCavity,
             int colCycle,
             int colDayCap,
+            int colPo,
             List<ShiftCol> shiftCols,
             Dictionary<PlanKey, PlanRow> planDict,
             List<PlanRow> planList,
+            Dictionary<string, PoRow> poDict,
             List<string> errs)
         {
             string code = Text(row, colCode).Trim();
@@ -530,9 +556,7 @@ namespace MesWeb
             code = Trunc(code, 60);
 
             double dayCapVal = Num(row, colDayCap) ?? 0;
-            if (dayCapVal <= 0) return;
-
-            int dayCap = (int)Math.Round(dayCapVal);
+            int dayCap = dayCapVal > 0 ? (int)Math.Round(dayCapVal) : 0;
             string vendor = Trunc(Text(row, colVendor).Trim(), 100);
             string model = Trunc(Text(row, colModel).Trim(), 100);
             string item = Trunc(Text(row, colItem).Trim(), 200);
@@ -540,6 +564,36 @@ namespace MesWeb
 
             double? cavNum = Num(row, colCavity);
             int? cavity = cavNum.HasValue ? (int?)(int)Math.Round(cavNum.Value) : null;
+
+            if (colPo > 0)
+            {
+                double? po = Num(row, colPo);
+                if (po.HasValue && po.Value > 0 && po.Value < 100000000)
+                {
+                    int qty = (int)Math.Round(po.Value);
+                    PoRow existingPo;
+                    if (poDict.TryGetValue(code, out existingPo))
+                    {
+                        if (qty > existingPo.PoQty) existingPo.PoQty = qty;
+                    }
+                    else
+                    {
+                        poDict[code] = new PoRow
+                        {
+                            ItemCode = code,
+                            Vendor = vendor,
+                            Model = model,
+                            Item = item,
+                            Color = color,
+                            Cavity = cavity,
+                            DayCapacity = dayCap,
+                            PoQty = qty
+                        };
+                    }
+                }
+            }
+
+            if (dayCapVal <= 0) return;
 
             double? cycNum = Num(row, colCycle);
             decimal? cycleSec = (cycNum.HasValue && cycNum.Value >= 0 && cycNum.Value <= 9999999)
@@ -631,7 +685,39 @@ namespace MesWeb
             return dt;
         }
 
-        static void SyncToDatabase(DataTable dt, DateTime minDate, DateTime maxDate)
+        static DataTable BuildPoTable(IEnumerable<PoRow> poRows, DateTime weekStart, string sourceName)
+        {
+            var dt = new DataTable();
+            dt.Columns.Add("WeekStart", typeof(DateTime));
+            dt.Columns.Add("ItemCode", typeof(string));
+            dt.Columns.Add("PoQty", typeof(int));
+            dt.Columns.Add("Vendor", typeof(string));
+            dt.Columns.Add("Model", typeof(string));
+            dt.Columns.Add("Item", typeof(string));
+            dt.Columns.Add("Color", typeof(string));
+            dt.Columns.Add("Cavity", typeof(int)).AllowDBNull = true;
+            dt.Columns.Add("DayCapacity", typeof(int));
+            dt.Columns.Add("SourceFile", typeof(string));
+
+            string src = Trunc(sourceName ?? "", 260);
+            foreach (PoRow pr in poRows)
+            {
+                dt.Rows.Add(
+                    weekStart,
+                    pr.ItemCode,
+                    pr.PoQty,
+                    pr.Vendor,
+                    pr.Model,
+                    pr.Item,
+                    pr.Color,
+                    pr.Cavity.HasValue ? (object)pr.Cavity.Value : DBNull.Value,
+                    pr.DayCapacity,
+                    src);
+            }
+            return dt;
+        }
+
+        static void SyncToDatabase(DataTable dt, DateTime minDate, DateTime maxDate, IEnumerable<PoRow> poRows, bool hasPoCol, string sourceName)
         {
             using (var conn = new SqlConnection(Sql.ConnectionString))
             {
@@ -655,6 +741,39 @@ namespace MesWeb
                             foreach (DataColumn col in dt.Columns)
                                 bulk.ColumnMappings.Add(col.ColumnName, col.ColumnName);
                             bulk.WriteToServer(dt);
+                        }
+                    }
+
+                    if (hasPoCol)
+                    {
+                        bool hasPoTable;
+                        using (var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'dbo.PlanWeekPo', N'U') IS NOT NULL THEN 1 ELSE 0 END", conn, tx))
+                        {
+                            cmd.CommandTimeout = 60;
+                            hasPoTable = Convert.ToInt32(cmd.ExecuteScalar()) == 1;
+                        }
+                        if (hasPoTable)
+                        {
+                            DateTime today = DateTime.Today;
+                            DateTime ws = today.AddDays(-(((int)today.DayOfWeek + 1) % 7));
+                            using (var cmd = new SqlCommand("DELETE FROM dbo.PlanWeekPo WHERE WeekStart = @ws", conn, tx))
+                            {
+                                cmd.CommandTimeout = 60;
+                                cmd.Parameters.Add("@ws", SqlDbType.Date).Value = ws;
+                                cmd.ExecuteNonQuery();
+                            }
+                            DataTable poDt = BuildPoTable(poRows, ws, sourceName);
+                            if (poDt.Rows.Count > 0)
+                            {
+                                using (var bulk = new SqlBulkCopy(conn, SqlBulkCopyOptions.Default, tx))
+                                {
+                                    bulk.DestinationTableName = "dbo.PlanWeekPo";
+                                    bulk.BulkCopyTimeout = 60;
+                                    foreach (DataColumn col in poDt.Columns)
+                                        bulk.ColumnMappings.Add(col.ColumnName, col.ColumnName);
+                                    bulk.WriteToServer(poDt);
+                                }
+                            }
                         }
                     }
 

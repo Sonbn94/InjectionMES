@@ -1,0 +1,8 @@
+﻿Ngày: 01/12/2026
+Lý do: Anh Sơn yêu cầu đưa cột PO WEEK SHORT (sheet Lệnh SX – tổng PO tuần Thứ 7 → Thứ 6) vào kế hoạch: lượng hàng 1 ca và chỉ số Đạt KH ở trang OEE.
+Thay đổi:
+- Database\60_PoTuan.sql: bảng dbo.PlanWeekPo (tuần bắt đầu Thứ 7, mã hàng, PO) + sửa dbo.fn_PlanShiftProgress (dòng ảo cho mã có PO, thêm cột PoOnly, WeekStart, PoWeek) + GRANT.
+- Web\MesWeb.exe: đọc cột PO WEEK SHORT (PlanShift.cs); PlanWeek.cs tính lũy kế tuần, còn thiếu PO, KH ca tự chia = PO còn thiếu ÷ số ca làm việc còn lại (mã có PO nhưng chưa xếp máy); API /api/oee/plan.
+- Web\wwwroot\app.js: Tiến độ → Theo ngày thêm PO tuần, Lũy kế tuần, Còn thiếu PO; OEE theo ca thêm KH ca, TT theo KH, Đạt KH (công thức OEE không đổi).
+- Web\wwwroot\huongdan.html: mục 13, 14.
+Không dừng InjectionCollector.

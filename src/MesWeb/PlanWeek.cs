@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using InjectionCollector.Core;
+
+namespace MesWeb
+{
+    /// <summary>Tính lũy kế tuần (Thứ 7 → Thứ 6), tự chia KH ca cho mã chỉ có PO tuần, và tổng hợp KH/TT cho trang OEE.</summary>
+    internal static class PlanWeek
+    {
+        sealed class ShiftAgg
+        {
+            public DateTime ShiftDate;
+            public int ShiftId;
+            public string ShiftName;
+            public long PlanQty;
+            public long Produced;
+        }
+
+        internal static DateTime WeekStart(DateTime d)
+        {
+            d = d.Date;
+            return d.AddDays(-(((int)d.DayOfWeek + 1) % 7));
+        }
+
+        internal static void Register(WebServer w)
+        {
+            w.Map("GET", "/api/oee/plan", Role.Viewer, OeePlan);
+        }
+
+        static int ShiftRank(Dictionary<int, int> shiftOrder, int shiftId)
+        {
+            int idx;
+            return shiftOrder.TryGetValue(shiftId, out idx) ? idx : int.MaxValue;
+        }
+
+        internal static Dictionary<DateTime, DataTable> Days(DateTime from, DateTime to)
+        {
+            from = from.Date;
+            to = to.Date;
+            var result = new Dictionary<DateTime, DataTable>();
+            if (to < from) return result;
+            if ((to - from).TotalDays > 93)
+                throw new ApiException(400, "Khoảng ngày tối đa 93 ngày.");
+
+            DataTable dtShift = Sql.Query("SELECT ShiftId, StartTime FROM dbo.Shift WHERE Active = 1 ORDER BY StartTime");
+            var shiftOrder = new Dictionary<int, int>();
+            var activeShiftIds = new List<int>(dtShift.Rows.Count);
+            foreach (DataRow dr in dtShift.Rows)
+            {
+                int sid = Convert.ToInt32(dr["ShiftId"]);
+                shiftOrder[sid] = activeShiftIds.Count;
+                activeShiftIds.Add(sid);
+            }
+
+            var cum = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            DateTime ws = WeekStart(from);
+
+            for (DateTime d = ws; d <= to; d = d.AddDays(1))
+            {
+                DateTime curWs = WeekStart(d);
+                if (d == curWs) cum.Clear();
+
+                DataTable dt = Sql.Query("SELECT * FROM dbo.fn_PlanShiftProgress(@d) ORDER BY ItemCode, ShiftId", "@d", d);
+                if (!dt.Columns.Contains("PoOnly"))
+                {
+                    if (d >= from) result[d] = dt;
+                    continue;
+                }
+
+                if (dt.Columns.Contains("PlanQty"))
+                    dt.Columns["PlanQty"].ReadOnly = false;
+                dt.Columns.Add("WeekProduced", typeof(long));
+                dt.Columns.Add("PoShort", typeof(long)).AllowDBNull = true;
+
+                var rows = new List<DataRow>(dt.Rows.Count);
+                foreach (DataRow r in dt.Rows) rows.Add(r);
+                rows.Sort((a, b) =>
+                {
+                    int sa = ShiftRank(shiftOrder, Convert.ToInt32(a["ShiftId"]));
+                    int sb = ShiftRank(shiftOrder, Convert.ToInt32(b["ShiftId"]));
+                    int cmp = sa.CompareTo(sb);
+                    if (cmp != 0) return cmp;
+                    return string.Compare(
+                        Convert.ToString(a["ItemCode"]),
+                        Convert.ToString(b["ItemCode"]),
+                        StringComparison.OrdinalIgnoreCase);
+                });
+
+                DateTime weekEnd = curWs.AddDays(6);
+                var remainCache = new Dictionary<int, int>();
+
+                foreach (DataRow r in rows)
+                {
+                    int shiftId = Convert.ToInt32(r["ShiftId"]);
+                    string itemCode = Convert.ToString(r["ItemCode"]);
+                    bool poOnly = !(r["PoOnly"] is DBNull) && Convert.ToBoolean(r["PoOnly"]);
+                    bool hasPo = !(r["PoWeek"] is DBNull);
+                    long poWeek = hasPo ? Convert.ToInt64(r["PoWeek"]) : 0L;
+
+                    long prevCum;
+                    cum.TryGetValue(itemCode, out prevCum);
+
+                    if (poOnly)
+                    {
+                        int remain;
+                        if (!remainCache.TryGetValue(shiftId, out remain))
+                        {
+                            remain = 0;
+                            int curRank = ShiftRank(shiftOrder, shiftId);
+                            if (curRank < activeShiftIds.Count && WorkCalendar.IsShiftWorking(d, shiftId))
+                            {
+                                for (DateTime wd = d; wd <= weekEnd; wd = wd.AddDays(1))
+                                {
+                                    int startIdx = wd == d ? curRank : 0;
+                                    for (int i = startIdx; i < activeShiftIds.Count; i++)
+                                    {
+                                        if (WorkCalendar.IsShiftWorking(wd, activeShiftIds[i]))
+                                            remain++;
+                                    }
+                                }
+                            }
+                            remainCache[shiftId] = remain;
+                        }
+
+                        int calcQty = remain > 0
+                            ? (int)Math.Ceiling(Math.Max(poWeek - prevCum, 0L) / (double)remain)
+                            : 0;
+                        r["PlanQty"] = calcQty;
+                    }
+
+                    long prod = r["Produced"] is DBNull ? 0L : Convert.ToInt64(r["Produced"]);
+                    long nextCum = prevCum + prod;
+                    cum[itemCode] = nextCum;
+                    r["WeekProduced"] = nextCum;
+                    r["PoShort"] = hasPo ? (object)Math.Max(poWeek - nextCum, 0L) : DBNull.Value;
+                }
+
+                for (int i = dt.Rows.Count - 1; i >= 0; i--)
+                {
+                    DataRow r = dt.Rows[i];
+                    int pq = r["PlanQty"] is DBNull ? 0 : Convert.ToInt32(r["PlanQty"]);
+                    long pr = r["Produced"] is DBNull ? 0L : Convert.ToInt64(r["Produced"]);
+                    if (pq == 0 && pr == 0)
+                        dt.Rows.RemoveAt(i);
+                }
+
+                if (d >= from) result[d] = dt;
+            }
+
+            return result;
+        }
+
+        static object OeePlan(Ctx c)
+        {
+            DateTime from = c.QDate("from", DateTime.Today.AddDays(-7)).Date;
+            DateTime to = c.QDate("to", DateTime.Today).Date;
+            Dictionary<DateTime, DataTable> days = Days(from, to);
+
+            var sortedDates = new List<DateTime>(days.Keys);
+            sortedDates.Sort();
+
+            var list = new List<object>();
+            foreach (DateTime d in sortedDates)
+            {
+                DataTable dt = days[d];
+                var byShift = new Dictionary<int, ShiftAgg>();
+                var shiftList = new List<ShiftAgg>();
+
+                foreach (DataRow r in dt.Rows)
+                {
+                    int sid = Convert.ToInt32(r["ShiftId"]);
+                    ShiftAgg agg;
+                    if (!byShift.TryGetValue(sid, out agg))
+                    {
+                        agg = new ShiftAgg
+                        {
+                            ShiftDate = d,
+                            ShiftId = sid,
+                            ShiftName = r["ShiftName"] is DBNull ? sid.ToString() : Convert.ToString(r["ShiftName"])
+                        };
+                        byShift[sid] = agg;
+                        shiftList.Add(agg);
+                    }
+                    int pq = r["PlanQty"] is DBNull ? 0 : Convert.ToInt32(r["PlanQty"]);
+                    long pr = r["Produced"] is DBNull ? 0L : Convert.ToInt64(r["Produced"]);
+                    agg.PlanQty += pq;
+                    if (pq > 0) agg.Produced += pr;
+                }
+
+                foreach (ShiftAgg agg in shiftList)
+                {
+                    if (agg.PlanQty <= 0) continue;
+                    list.Add(Json.Obj(
+                        "ShiftDate", agg.ShiftDate.ToString("yyyy-MM-dd"),
+                        "ShiftId", agg.ShiftId,
+                        "ShiftName", agg.ShiftName,
+                        "PlanQty", agg.PlanQty,
+                        "Produced", agg.Produced));
+                }
+            }
+
+            return list;
+        }
+    }
+}

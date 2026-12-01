@@ -2242,7 +2242,11 @@ function pageOee(page) {
     { key: 'Quality', label: 'Q', num: true, fmt: pct },
     { key: 'OEE', label: 'OEE', num: true, fmt: function (v) { return v === null || v === undefined ? '' : h('span', { class: 'badge', style: 'background:' + (['var(--alarm)', 'var(--idle)', 'var(--run)'][oeeLvl(v)]), text: pct(v) }); }, csv: function (v) { return v === null ? '' : v; } }];
   var p0 = function (v) { return v === null || v === undefined ? '–' : num(v * 100, 0); };
-  var sumCols = cols.slice(0, 2).concat([{ key: 'Machines', label: 'Số máy', num: true }], cols.slice(3));
+  var sumCols = cols.slice(0, 2).concat([{ key: 'Machines', label: 'Số máy', num: true }], cols.slice(3), [
+    { key: 'PlanQty', label: 'KH ca (sp)', num: true },
+    { key: 'PlanProd', label: 'TT theo KH (sp)', num: true },
+    { key: 'PlanPct', label: 'Đạt KH', num: true, fmt: pct }
+  ]);
   var detailOpts = { mobile: function (r) {                          // điện thoại: 1 dòng / ca – chạm để xem đủ
     return mline(r.MachineCode + ' · ' + r.ShiftName, fmtD(r.ShiftDate).slice(0, 5) + ' · ' + num(r.TotalParts) + ' sp' + (r.RejectParts ? ' (' + num(r.RejectParts) + ' lỗi)' : '') +
       (r.PlannedStopSec > 0 ? ' · KH dừng ' + num(r.PlannedStopSec / 3600, 1) + 'h' : '') +
@@ -2252,19 +2256,38 @@ function pageOee(page) {
     filters: [h('div', { class: 'af afm' }, mfield(machine)), h('div', { class: 'af' }, field('Từ ngày', from)), h('div', { class: 'af' }, field('Đến ngày', to))],
     url: function () { return '/api/oee?' + qs({ machine: machine.value, from: from.value + 'T00:00', to: to.value + 'T23:59:59' }); },
     render: function (rows, out) {
-      var sumRows = groupOeeByShift(rows);
+      var sumRows = groupOeeByShift(rows), inSum = true, curEl;
       function sumGrid() {
         return grid(sumRows, sumCols, { onRow: showDetail, sortId: 'oee-shift', mobile: function (r) {
-          return mline(fmtD(r.ShiftDate).slice(0, 5) + ' · ' + r.ShiftName, r.Machines + ' máy · ' + num(r.TotalParts) + ' sp' + (r.RejectParts ? ' (' + num(r.RejectParts) + ' lỗi)' : '') + ' · A ' + p0(r.Availability) + ' P ' + p0(r.Performance) + ' Q ' + p0(r.Quality), oeeBadge(r.OEE));
+          return mline(fmtD(r.ShiftDate).slice(0, 5) + ' · ' + r.ShiftName, r.Machines + ' máy · ' + num(r.TotalParts) + ' sp' + (r.RejectParts ? ' (' + num(r.RejectParts) + ' lỗi)' : '') + (r.PlanPct !== null && r.PlanPct !== undefined ? ' · Đạt KH ' + p0(r.PlanPct) + '%' : '') + ' · A ' + p0(r.Availability) + ' P ' + p0(r.Performance) + ' Q ' + p0(r.Quality), oeeBadge(r.OEE));
         } });
       }
-      function back() { clear(out); out.appendChild(sumGrid()); }
+      function back() { inSum = true; clear(out); curEl = sumGrid(); out.appendChild(curEl); }
       function showDetail(g) {
+        inSum = false;
         clear(out);
         out.appendChild(h('div', { class: 'bar' }, [btn('Tất cả ca', back, '', 'arrow-left'), h('b', { text: fmtD(g.ShiftDate) + ' · ' + g.ShiftName + ' · OEE ' + (pct(g.OEE) || '–') })]));
         out.appendChild(h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }, grid(g._rows, cols, detailOpts)));
       }
-      return sumGrid();
+      curEl = sumGrid();
+      if (sumRows.length) {
+        api('GET', '/api/oee/plan?' + qs({ from: from.value, to: to.value })).then(function (plans) {
+          var map = {};
+          (plans || []).forEach(function (x) {
+            map[String(x.ShiftDate).slice(0, 10) + '|' + x.ShiftName] = x;
+          });
+          sumRows.forEach(function (g) {
+            var p = map[String(g.ShiftDate).slice(0, 10) + '|' + g.ShiftName];
+            if (p) {
+              g.PlanQty = p.PlanQty;
+              g.PlanProd = p.Produced;
+              g.PlanPct = p.PlanQty > 0 ? p.Produced / p.PlanQty : null;
+            }
+          });
+          if (inSum && curEl && curEl.isConnected) back();
+        }, function () { });
+      }
+      return curEl;
     } });
 }
 
@@ -2323,7 +2346,12 @@ function progressDay(box, go) {
     shifts.forEach(function (s) {
       cols.push({
         key: '_kh_' + s.id, label: 'KH ' + s.name, num: true,
-        fmt: function (v, r) { var sc = r.S[s.id]; return sc ? num(sc.plan) + (sc.machines ? ' (' + sc.machines + ' máy)' : '') : '–'; }
+        fmt: function (v, r) {
+          var sc = r.S[s.id];
+          if (!sc) return '–';
+          if (sc.poOnly) return h('span', { text: '≈ ' + num(sc.plan), title: 'KH tự chia từ PO tuần (chưa xếp máy)' });
+          return num(sc.plan) + (sc.machines ? ' (' + sc.machines + ' máy)' : '');
+        }
       });
       cols.push({
         key: '_tt_' + s.id, label: 'TT ' + s.name, num: true,
@@ -2335,7 +2363,7 @@ function progressDay(box, go) {
       });
     });
     cols.push(
-      { key: 'Plan', label: 'Tổng KH', num: true, fmt: function (v) { return num(v); } },
+      { key: 'Plan', label: 'Tổng KH', num: true, fmt: function (v, r) { return r.PoOnly ? h('span', { text: '≈ ' + num(v), title: 'KH tự chia từ PO tuần (chưa xếp máy)' }) : num(v); } },
       { key: 'Prod', label: 'Tổng TT', num: true, fmt: function (v) { return num(v); } },
       {
         key: '_pct', label: 'Tiến độ', num: true,
@@ -2347,6 +2375,9 @@ function progressDay(box, go) {
         },
         csv: function (v) { return Math.round(v * 1000) / 10; }
       },
+      { key: 'PoWeek', label: 'PO tuần', num: true, fmt: function (v) { return v === null || v === undefined ? '–' : num(v); } },
+      { key: 'WeekProd', label: 'Lũy kế tuần', num: true, fmt: function (v) { return v === null || v === undefined ? '–' : num(v); } },
+      { key: 'PoShort', label: 'Còn thiếu PO', num: true, fmt: function (v) { return v === null || v === undefined ? '–' : v > 0 ? h('span', { style: 'color:var(--alarm)', text: num(v) }) : num(v); }, csv: function (v) { return v === null || v === undefined ? '' : v; } },
       { key: 'Run', label: 'Máy chạy' },
       {
         key: 'MoldCount', label: 'Ghép khuôn',
@@ -2380,7 +2411,7 @@ function progressDay(box, go) {
       b.appendChild(grid(rows, buildCols(), {
         sortId: 'progress-day',
         mobile: function (r) {
-          return mline(r.ItemCode + ' · ' + (r.Item || ''), num(r.Prod) + ' / ' + num(r.Plan) + ' · ' + num(r._pct * 100, 0) + '%' + (r.Run ? ' · ' + r.Run : ''),
+          return mline(r.ItemCode + ' · ' + (r.Item || ''), num(r.Prod) + ' / ' + (r.PoOnly ? '≈ ' : '') + num(r.Plan) + ' · ' + num(r._pct * 100, 0) + '%' + (r.PoWeek !== null && r.PoWeek !== undefined ? ' · PO ' + num(r.WeekProd) + '/' + num(r.PoWeek) + ' (thiếu ' + num(r.PoShort) + ')' : '') + (r.Run ? ' · ' + r.Run : ''),
             r.MoldCount > 0 && r.Shared && canEdit('progress') ? btn('Mã chạy', function (e) { if (e) e.stopPropagation(); runItemDialog({ itemCode: r.ItemCode, onDone: load }); }, 'rbtn', 'list-check') : null);
         }
       }));
@@ -2409,6 +2440,7 @@ function progressDay(box, go) {
             ItemCode: x.ItemCode, Vendor: x.Vendor || '', Model: x.Model || '',
             Item: x.Item || '', Color: x.Color || '', DayCapacity: x.DayCapacity,
             MoldCount: x.MoldCount || 0, NoMold: !!x.NoMold, Shared: !!x.SharedMold,
+            PoOnly: true, PoWeek: null, WeekProd: null, PoShort: null,
             S: {}, Plan: 0, Prod: 0, _runs: {}, Run: '', _pct: 0
           };
           byCode[x.ItemCode] = r;
@@ -2417,7 +2449,12 @@ function progressDay(box, go) {
         if ((x.MoldCount || 0) > r.MoldCount) r.MoldCount = x.MoldCount;
         if (x.NoMold) r.NoMold = true;
         if (x.SharedMold) r.Shared = true;
-        var sc = r.S[sid] || (r.S[sid] = { name: x.ShiftName, plan: 0, machines: 0, prod: 0, est: false });
+        if (!x.PoOnly) r.PoOnly = false;
+        if (x.PoWeek !== null && x.PoWeek !== undefined) r.PoWeek = x.PoWeek;
+        if (x.WeekProduced !== null && x.WeekProduced !== undefined && (r.WeekProd === null || x.WeekProduced > r.WeekProd)) r.WeekProd = x.WeekProduced;
+        if (x.PoShort !== null && x.PoShort !== undefined && (r.PoShort === null || x.PoShort < r.PoShort)) r.PoShort = x.PoShort;
+        var sc = r.S[sid] || (r.S[sid] = { name: x.ShiftName, plan: 0, machines: 0, prod: 0, est: false, poOnly: true });
+        if (!x.PoOnly) sc.poOnly = false;
         sc.plan += (x.PlanQty || 0);
         sc.machines += (x.Machines || 0);
         sc.prod += (x.Produced || 0);

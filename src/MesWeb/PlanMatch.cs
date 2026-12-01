@@ -498,7 +498,7 @@ namespace MesWeb
         static object Shift(Ctx c)
         {
             DateTime d = c.QDate("date", DateTime.Today).Date;
-            return Sql.Query("SELECT * FROM dbo.fn_PlanShiftProgress(@d) ORDER BY ItemCode, ShiftId", "@d", d);
+            return PlanWeek.Days(d, d)[d];
         }
     }
 }
