@@ -1,0 +1,6 @@
+﻿Ngày: 01/12/2026
+Lý do: Anh Sơn: ô kế hoạch và thực tế trên thẻ máy thêm %, số kế hoạch to như số thực tế.
+Thay đổi (chỉ giao diện):
+- Web\wwwrootpp.js + app.css: ô "SX / KH ca <%>" – số lớn "đã SX / KH" cùng cỡ chữ, % tô xanh / cam; điện thoại: ô này chiếm cả dòng. Chiều cao thẻ không đổi.
+- Web\wwwroot\huongdan.html: mục Tổng quan xưởng.
+Không dừng InjectionCollector.

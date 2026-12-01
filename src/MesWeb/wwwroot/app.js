@@ -1156,9 +1156,9 @@ function pageOverview(page) {
           var pTitle = mp.ItemCode + ' · ' + num(mp.Parts || 0) + ' / ' + num(mp.Capa) + ' sp'
             + (mp.Estimated ? ' (≈ đoán mã)' : '')
             + (mp.InPlan ? '' : ' · ngoài KH ca');
-          planCell = h('div', { class: 'cplan', title: 'Đã SX / KH ca của máy: ' + pTitle + ' · ' + num(pRatio * 100, 0) + '%' }, [h('small', { text: 'KH ' + num(mp.Capa) }), h('b', { style: 'color:' + pCol, text: num(mp.Parts || 0) })]);   // nhãn = KH ca, số = đã SX (số lượng, không %)
+          planCell = h('div', { class: 'cplan', title: 'Đã SX / KH ca của máy: ' + pTitle }, [h('small', null, ['SX / KH ca ', h('i', { style: 'color:' + pCol, text: num(pRatio * 100, 0) + '%' })]), h('b', null, [h('span', { style: 'color:' + pCol, text: num(mp.Parts || 0) }), ' / ' + num(mp.Capa)])]);   // thực tế / kế hoạch cùng cỡ chữ + % (01/12/2026)
         } else {
-          planCell = h('div', { class: 'cplan' }, [h('small', { text: 'KH ca' }), h('b', { text: '–' })]);
+          planCell = h('div', { class: 'cplan' }, [h('small', { text: 'SX / KH ca' }), h('b', { text: '–' })]);
         }
         var noteText = st === 3 ? r.AlarmText : st === 0 ? r.LastError : r.ProductName;
         var poTxt = mp && mp.PoWeek ? 'PO tuần ' + num(mp.WeekProd || 0) + '/' + num(mp.PoWeek) : '';   // đã SX / KH theo từng máy (01/12/2026)

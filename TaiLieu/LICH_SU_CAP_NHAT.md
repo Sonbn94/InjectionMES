@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (p) – Thẻ máy: SX / KH ca cùng cỡ chữ + % (gói `2026-12-01p_sx_kh_ca_phan_tram`)
+**Lý do**: anh Sơn: ô kế hoạch và thực tế thêm %, kế hoạch to như thực tế.
+**Nội dung** (chỉ giao diện, Claude tự sửa): ô `.cplan` nhãn "SX / KH ca <%>" (% tô xanh / cam theo thời gian ca), số "đã SX / KH" cùng cỡ 15 px (điện thoại 12,5 px, ô chiếm cả dòng); nhãn các ô trên thẻ không xuống dòng. Số dài nhất "18.288 / 21.600" vừa ô ở 1366 / 1280 / 375, thẻ 140 px / 106 px.
+**Kiểm tra**: 31 trang × 3 cỡ 0 lỗi; 0 Edge / 0 thư mục tạm sót. **ĐÃ CÀI 01/12 18:42**. Quay lại: `Backup\2026-12-01p_sx_kh_ca_phan_tram_20261201_184250\Web`.
+
 ## 2026-12-01 (o) – Tổng quan: bỏ Shot item, máy chạy chưa có khuôn màu tím (gói `2026-12-01o_bo_shot_item_may_chua_khuon`)
 **Lý do**: anh Sơn: bỏ mục Shot item; máy nào không có khuôn mà chạy thì báo màu khác.
 **Nội dung** (chỉ `app.js` + `huongdan.html`, Claude tự sửa): thẻ máy còn 3 ô KH ca · Chu kỳ · OEE; trạng thái Chạy mà `MoldCode` trống → thanh tiêu đề tím `var(--nomold, #7c3aed)` + title "Máy đang chạy nhưng chưa khai báo khuôn". Màn Hoạt động máy vẫn giữ Shot item.
@@ -1787,3 +1792,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01n_sx_kh_ca_tung_may** lúc 2026-12-01 17:30:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01n_sx_kh_ca_tung_may_20261201_173007`
 
 > **Đã cài gói 2026-12-01o_bo_shot_item_may_chua_khuon** lúc 2026-12-01 18:29:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01o_bo_shot_item_may_chua_khuon_20261201_182947`
+
+> **Đã cài gói 2026-12-01p_sx_kh_ca_phan_tram** lúc 2026-12-01 18:43:01 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01p_sx_kh_ca_phan_tram_20261201_184250`
