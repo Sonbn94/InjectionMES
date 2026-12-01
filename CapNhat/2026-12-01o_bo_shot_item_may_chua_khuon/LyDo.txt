@@ -1,0 +1,6 @@
+﻿Ngày: 01/12/2026
+Lý do: Anh Sơn: bỏ mục Shot item trên thẻ máy ở Tổng quan; máy đang chạy mà không có khuôn thì báo màu khác.
+Thay đổi (chỉ giao diện, không đổi C# / DB):
+- Web\wwwrootpp.js: bỏ ô Shot item; máy trạng thái Chạy mà chưa khai báo khuôn có thanh tiêu đề màu tím (#7c3aed), rê chuột: "Máy đang chạy nhưng chưa khai báo khuôn".
+- Web\wwwroot\huongdan.html: mục Tổng quan xưởng (màu tím, ô KH ca, dòng PO tuần).
+Không dừng InjectionCollector.

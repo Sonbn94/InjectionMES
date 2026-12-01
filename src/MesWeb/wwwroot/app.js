@@ -1164,14 +1164,13 @@ function pageOverview(page) {
         var poTxt = mp && mp.PoWeek ? 'PO tuần ' + num(mp.WeekProd || 0) + '/' + num(mp.PoWeek) : '';   // đã SX / KH theo từng máy (01/12/2026)
         var poTitle = poTxt ? mp.ItemCode + ' · đã SX / PO tuần của mã (mọi máy, từ Thứ 7): ' + num(mp.WeekProd || 0) + ' / ' + num(mp.PoWeek) + ' sp' + (noteText ? ' · ' + noteText : '') : '';
         if (poTxt && st !== 3 && st !== 0) noteText = poTxt;
+        var noMoldRun = st === 1 && !r.MoldCode;   // máy chạy mà chưa khai báo khuôn → màu riêng (01/12/2026)
         tiles.appendChild(h('div', { class: 'tile', 'data-mid': r.MachineId, title: 'Bấm để mở Hoạt động máy ' + r.MachineCode + ' (thay khuôn, shot khuôn, lý do dừng…)',
           onclick: function () { location.hash = '#machine?id=' + r.MachineId; } }, [
-          h('div', { class: 'top', style: 'background:' + S.color }, [h('div', { class: 'code', text: r.MachineCode }),
+          h('div', { class: 'top', style: 'background:' + (noMoldRun ? 'var(--nomold, #7c3aed)' : S.color), title: noMoldRun ? 'Máy đang chạy nhưng chưa khai báo khuôn' : '' }, [h('div', { class: 'code', text: r.MachineCode }),
             h('div', { class: 'st' }, [S.text, h('small', { text: dur(r.StatusMinutes) })])]),
           h('div', { class: 'cells' }, [
             planCell,
-            h('div', { title: r.ItemStart ? 'Shot từ khi đổi sang item này (' + fmtDT(r.ItemStart) + ')' : 'Chưa khai báo khuôn' },
-              [h('small', { text: 'Shot item' }), h('b', { text: r.ItemShots === null || r.ItemShots === undefined ? '–' : num(r.ItemShots) })]),
             h('div', null, [h('small', { text: 'Chu kỳ (s)' }), h('b', { text: r.LastCycleSec ? num(r.LastCycleSec, 1) : '–' })]),
             h('div', null, [h('small', { text: 'OEE' }), h('b', { text: r.OEE === null || r.OEE === undefined ? '–' : num(r.OEE * 100, 0) + '%' })])]),
           h('div', { class: 'line', title: r.ItemStart ? 'Chạy item này từ ' + fmtDT(r.ItemStart) : '', text: !r.MoldCode ? 'Chưa khai báo khuôn'

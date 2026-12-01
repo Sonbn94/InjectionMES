@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (o) – Tổng quan: bỏ Shot item, máy chạy chưa có khuôn màu tím (gói `2026-12-01o_bo_shot_item_may_chua_khuon`)
+**Lý do**: anh Sơn: bỏ mục Shot item; máy nào không có khuôn mà chạy thì báo màu khác.
+**Nội dung** (chỉ `app.js` + `huongdan.html`, Claude tự sửa): thẻ máy còn 3 ô KH ca · Chu kỳ · OEE; trạng thái Chạy mà `MoldCode` trống → thanh tiêu đề tím `var(--nomold, #7c3aed)` + title "Máy đang chạy nhưng chưa khai báo khuôn". Màn Hoạt động máy vẫn giữ Shot item.
+**Kiểm tra**: 8099 – A-09, A-10 (chạy, chưa khai báo khuôn) màu tím; thẻ 140 px / 106 px; 31 trang × 3 cỡ 0 lỗi; 0 Edge / 0 thư mục tạm sót. **ĐÃ CÀI 01/12 18:29**. Quay lại: `Backup\2026-12-01o_bo_shot_item_may_chua_khuon_20261201_182947\Web`.
+
 ## 2026-12-01 (n) – Đã SX / KH ca hiển thị theo từng máy, dạng số lượng (gói `2026-12-01n_sx_kh_ca_tung_may`)
 **Lý do**: anh Sơn: đã SX / KH cần ở mỗi máy (không phải ô chung), hiển thị số lượng chứ không phải %.
 **Nội dung** (không đổi DB, Claude tự sửa): thẻ máy ô `.cplan` – nhãn "KH <KH ca của máy>", số lớn = đã SX của máy trong ca (xanh ≥ 90% thời gian ca đã trôi, cam = chậm; rê chuột xem mã + %); dòng cuối "PO tuần lũy kế/PO" của mã đang chạy; bỏ ô chung "Đã SX / PO tuần" (ô "Tiến độ KH ca" giữ). CSS `.tile .cells .cplan { flex: 1.1 }` + nowrap – đã đo số dài nhất (KH 21.600 / 18.288): thẻ 140 px ở 1366 và 1280, 106 px ở 375, không nhãn nào xuống dòng.
@@ -1780,3 +1785,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01m_tong_quan_po_tuan** lúc 2026-12-01 16:24:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01m_tong_quan_po_tuan_20261201_162404`
 
 > **Đã cài gói 2026-12-01n_sx_kh_ca_tung_may** lúc 2026-12-01 17:30:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01n_sx_kh_ca_tung_may_20261201_173007`
+
+> **Đã cài gói 2026-12-01o_bo_shot_item_may_chua_khuon** lúc 2026-12-01 18:29:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01o_bo_shot_item_may_chua_khuon_20261201_182947`
