@@ -1,0 +1,6 @@
+﻿Ngày: 01/12/2026
+Lý do: anh Sơn không bật thanh toán Gemini – yêu cầu tự đổi model lần lượt khi gần hết hạn mức và cho thêm nhiều API key để hoán đổi.
+Thay đổi (Web\MesWeb.exe, Web\wwwrootpp.js, huongdan.html – KHÔNG đổi DB, không dừng Collector):
+- MoldTagOcr.cs: lưu nhiều API key (DPAPI, WebSetting MoldOcrKey dạng danh sách, tương thích key cũ); đếm lượt mỗi key × model theo ngày giờ Pacific (lưu WebSetting OcrUsage), chuyển cặp khi còn <= moldOcrReserve, giới hạn moldOcrRpm/phút; 429 ngày -> khóa cặp tới 0h Pacific; key hỏng nghỉ 10 phút; 404 model -> bỏ model hôm nay; 503/502/mất kết nối -> nghỉ 60 s, thử cặp khác; model không nhận thinking minimal -> gửi lại low.
+- SysSettings: moldOcrDailyLimit (20), moldOcrReserve (2), moldOcrRpm (5); model dự phòng mặc định gemini-3.1-flash-lite-preview, gemini-3.8-flash (2.5-flash Google đã ngừng cho người dùng mới).
+- app.js: hộp Cài đặt khóa OCR thêm / xóa nhiều key, xem lượt đã dùng hôm nay; huongdan.html mục 7.

@@ -107,14 +107,74 @@ namespace MesWeb
             catch { return ""; }
         }
 
-        static string LoadApiKey()
+        internal class OcrKey { public string Id; public string Label; public string Key; }
+
+        static string Tail(string key)
         {
+            if (string.IsNullOrEmpty(key) || key.Length < 8) return "…";
+            return "…" + key.Substring(key.Length - 4);
+        }
+
+        static List<OcrKey> LoadApiKeys()
+        {
+            var list = new List<OcrKey>();
             try
             {
                 var v = Sql.Scalar("IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL SELECT Value FROM dbo.WebSetting WHERE Name = N'MoldOcrKey'") as string;
-                return UnprotectKey(v ?? "");
+                string plain = UnprotectKey(v ?? "");
+                if (string.IsNullOrWhiteSpace(plain)) return list;
+                string trimmed = plain.Trim();
+                if (!trimmed.StartsWith("[", StringComparison.Ordinal))
+                {
+                    list.Add(new OcrKey { Id = "k1", Label = "Key 1", Key = trimmed });
+                    return list;
+                }
+                var arr = MiniJson.Parse(trimmed) as List<object>;
+                if (arr == null) return list;
+                int idx = 0;
+                foreach (var item in arr)
+                {
+                    idx++;
+                    var d = item as Dictionary<string, object>;
+                    if (d == null) continue;
+                    string key = (MiniJson.Str(d, "key", "") ?? "").Trim();
+                    if (string.IsNullOrEmpty(key)) continue;
+                    string id = (MiniJson.Str(d, "id", "") ?? "").Trim();
+                    if (string.IsNullOrEmpty(id)) id = "k" + idx;
+                    string label = (MiniJson.Str(d, "label", "") ?? "").Trim();
+                    if (string.IsNullOrEmpty(label)) label = "Key " + idx;
+                    list.Add(new OcrKey { Id = id, Label = Cut(label, 40), Key = key });
+                }
             }
-            catch { return ""; }
+            catch { return new List<OcrKey>(); }
+            return list;
+        }
+
+        static void SaveApiKeys(List<OcrKey> keys, string user)
+        {
+            if (keys == null || keys.Count == 0)
+            {
+                SaveApiKey("", user);
+                return;
+            }
+            var arr = new List<object>(keys.Count);
+            foreach (var k in keys)
+            {
+                if (k == null || string.IsNullOrWhiteSpace(k.Key)) continue;
+                arr.Add(Json.Obj("id", k.Id ?? "", "label", k.Label ?? "", "key", k.Key.Trim()));
+            }
+            if (arr.Count == 0)
+            {
+                SaveApiKey("", user);
+                return;
+            }
+            SaveApiKey(Json.Write(arr), user);
+        }
+
+        static string LoadApiKey()
+        {
+            var keys = LoadApiKeys();
+            return keys.Count > 0 ? keys[0].Key : "";
         }
 
         static bool HasApiKey()
@@ -159,12 +219,19 @@ namespace MesWeb
         static object GetConfig(Ctx c)
         {
             var opt = CurrentOptions();
+            var keyList = LoadApiKeys();
+            var keys = keyList.Select(k => Json.Obj(
+                "id", k.Id,
+                "label", k.Label,
+                "tail", Tail(k.Key))).ToArray();
             return Json.Obj(
                 "engine", opt.Engine,
                 "model", opt.Model,
                 "endpoint", opt.Endpoint,
                 "timeoutSec", opt.TimeoutMs / 1000,
                 "hasKey", HasApiKey(),
+                "keys", keys,
+                "usage", OcrQuota.Snapshot(keyList, OcrModels(opt)),
                 "isAdmin", c.Session.Role >= Role.Admin,
                 "installed", Api.HasMoldTagCols(),
                 "engines", new object[]
@@ -179,17 +246,49 @@ namespace MesWeb
         static object SaveConfig(Ctx c)
         {
             string apiKey = c.S("apiKey", null);
+            string addKey = c.S("addKey", null);
+            string keyLabel = c.S("keyLabel", null);
+            string removeKeyId = c.S("removeKeyId", null);
             object ckObj; bool clearKey = c.Body.TryGetValue("clearKey", out ckObj) && ckObj is bool && (bool)ckObj;
             var changes = new List<string>();
             if (clearKey)
             {
-                SaveApiKey("", c.Session.UserName);
-                changes.Add("xóa API Key");
+                SaveApiKeys(new List<OcrKey>(), c.Session.UserName);
+                changes.Add("xóa mọi API key");
             }
-            else if (!string.IsNullOrWhiteSpace(apiKey))
+            else
             {
-                SaveApiKey(apiKey.Trim(), c.Session.UserName);
-                changes.Add("cập nhật API Key");
+                if (!string.IsNullOrWhiteSpace(removeKeyId))
+                {
+                    string rid = removeKeyId.Trim();
+                    var keys = LoadApiKeys();
+                    int idx = keys.FindIndex(x => string.Equals(x.Id, rid, StringComparison.OrdinalIgnoreCase));
+                    if (idx >= 0)
+                    {
+                        var rem = keys[idx];
+                        keys.RemoveAt(idx);
+                        SaveApiKeys(keys, c.Session.UserName);
+                        changes.Add("xóa API key " + rem.Label + " " + Tail(rem.Key));
+                    }
+                }
+                string newKey = !string.IsNullOrWhiteSpace(addKey) ? addKey : apiKey;
+                if (!string.IsNullOrWhiteSpace(newKey))
+                {
+                    string key = newKey.Trim();
+                    var keys = LoadApiKeys();
+                    if (keys.Any(x => string.Equals(x.Key, key, StringComparison.Ordinal)))
+                        throw new ApiException(400, "API key này đã có trong danh sách.");
+                    if (keys.Count >= 20)
+                        throw new ApiException(400, "Chỉ hỗ trợ tối đa 20 API key.");
+                    string rawLabel = (keyLabel ?? "").Trim();
+                    string label = rawLabel != "" ? Cut(rawLabel, 40) : ("Key " + (keys.Count + 1));
+                    string id = "k" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                    while (keys.Any(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase)))
+                        id = "k" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                    keys.Add(new OcrKey { Id = id, Label = label, Key = key });
+                    SaveApiKeys(keys, c.Session.UserName);
+                    changes.Add("thêm API key " + label + " " + Tail(key));
+                }
             }
 
             // Đồng bộ tùy chọn engine / model / endpoint vào WebSetting 'System' nếu có gửi lên
@@ -589,12 +688,217 @@ namespace MesWeb
             return PhotoStore.Send(rel, "Ảnh tag khuôn không còn trên ổ đĩa.");
         }
 
-        static readonly object _quotaLock = new object();
-        static readonly Dictionary<string, DateTime> _quotaUntil = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        static class OcrQuota
+        {
+            static readonly object _lock = new object();
+            static bool _loaded;
+            static string _day = "";
+            static readonly Dictionary<string, int> _count = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            static readonly HashSet<string> _out = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            static readonly Dictionary<string, Queue<DateTime>> _recent = new Dictionary<string, Queue<DateTime>>(StringComparer.OrdinalIgnoreCase);
+            static readonly Dictionary<string, DateTime> _cool = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>Gọi OCR, đo thời gian, ghi log; Gemini báo hết hạn mức (429) → thử lần lượt moldOcrFallbackModels.
-        /// Model vừa báo 429 bị bỏ qua 60 giây. Hết cả → ApiException(429) thông báo dễ hiểu.</summary>
-        static OcrRawResult RecognizeLogged(IMoldTagOcrProvider provider, byte[] jpeg, OcrOptions opt, string prompt, string what, out string modelUsed, out long ms)
+            public static string QuotaDay()
+            {
+                try
+                {
+                    var tz = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+                    return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                }
+                catch { return DateTime.UtcNow.AddHours(-8).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); }
+            }
+
+            public static DateTime NextReset()
+            {
+                try
+                {
+                    var tz = TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time");
+                    DateTime pacNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz);
+                    DateTime pacNext = DateTime.SpecifyKind(pacNow.Date.AddDays(1), DateTimeKind.Unspecified);
+                    return TimeZoneInfo.ConvertTime(pacNext, tz, TimeZoneInfo.Local);
+                }
+                catch { return DateTime.UtcNow.AddHours(-8).Date.AddDays(1).AddHours(8).ToLocalTime(); }
+            }
+
+            static void LoadLocked()
+            {
+                try
+                {
+                    var raw = Sql.Scalar("IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL SELECT Value FROM dbo.WebSetting WHERE Name = N'OcrUsage'") as string;
+                    if (string.IsNullOrWhiteSpace(raw)) return;
+                    var d = MiniJson.Parse(raw) as Dictionary<string, object>;
+                    if (d == null) return;
+                    string day = MiniJson.Str(d, "day", "") ?? "";
+                    if (string.IsNullOrEmpty(day)) return;
+                    _day = day;
+                    var cnt = MiniJson.Obj(d, "count");
+                    if (cnt != null)
+                        foreach (var kv in cnt)
+                        {
+                            if (string.IsNullOrEmpty(kv.Key) || kv.Value == null) continue;
+                            try { int v = Convert.ToInt32(kv.Value, CultureInfo.InvariantCulture); if (v > 0) _count[kv.Key] = v; }
+                            catch { }
+                        }
+                    var outArr = MiniJson.Arr(d, "out");
+                    if (outArr != null)
+                        foreach (var item in outArr)
+                        {
+                            string p = item == null ? "" : Convert.ToString(item, CultureInfo.InvariantCulture);
+                            if (!string.IsNullOrEmpty(p)) _out.Add(p);
+                        }
+                }
+                catch (Exception ex) { Program.Log("OCR quota load lỗi: " + ex.Message); }
+            }
+
+            static void SaveLocked()
+            {
+                try
+                {
+                    var cntObj = new Dictionary<string, object>(_count.Count);
+                    foreach (var kv in _count) cntObj[kv.Key] = kv.Value;
+                    var outList = _out.Cast<object>().ToList();
+                    string json = Json.Write(Json.Obj("day", _day, "count", cntObj, "out", outList));
+                    Sql.Exec(
+                        "IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL BEGIN " +
+                        "UPDATE dbo.WebSetting SET Value = @v, UpdatedBy = N'OcrQuota', UpdatedAt = SYSDATETIME() WHERE Name = N'OcrUsage'; " +
+                        "IF @@ROWCOUNT = 0 INSERT dbo.WebSetting (Name, Value, UpdatedBy) VALUES (N'OcrUsage', @v, N'OcrQuota'); " +
+                        "END",
+                        "@v", json);
+                }
+                catch (Exception ex) { Program.Log("OCR quota save lỗi: " + ex.Message); }
+            }
+
+            static void EnsureDayLocked()
+            {
+                if (!_loaded) { _loaded = true; LoadLocked(); }
+                string today = QuotaDay();
+                if (!string.Equals(_day, today, StringComparison.Ordinal))
+                {
+                    bool hadState = !string.IsNullOrEmpty(_day) && (_count.Count > 0 || _out.Count > 0);
+                    _day = today;
+                    _count.Clear();
+                    _out.Clear();
+                    _cool.Clear();
+                    if (hadState) SaveLocked();
+                }
+            }
+
+            public static string Pick(List<string> pairs, bool useReserve)
+            {
+                if (pairs == null || pairs.Count == 0) return null;
+                lock (_lock)
+                {
+                    EnsureDayLocked();
+                    DateTime now = DateTime.UtcNow, cutoff = now.AddSeconds(-60);
+                    int limit = Math.Max(0, SysSettings.Int("moldOcrDailyLimit"));
+                    int reserve = Math.Max(0, SysSettings.Int("moldOcrReserve"));
+                    int rpm = Math.Max(0, SysSettings.Int("moldOcrRpm"));
+                    foreach (string p in pairs)
+                    {
+                        if (string.IsNullOrEmpty(p) || _out.Contains(p)) continue;
+                        DateTime coolUntil;
+                        if (_cool.TryGetValue(p, out coolUntil)) { if (coolUntil > now) continue; _cool.Remove(p); }
+                        if (limit > 0)
+                        {
+                            int used;
+                            _count.TryGetValue(p, out used);
+                            if (used >= limit - (useReserve ? 0 : reserve)) continue;
+                        }
+                        if (rpm > 0)
+                        {
+                            Queue<DateTime> q;
+                            if (_recent.TryGetValue(p, out q))
+                            {
+                                while (q.Count > 0 && q.Peek() <= cutoff) q.Dequeue();
+                                if (q.Count >= rpm) continue;
+                            }
+                        }
+                        return p;
+                    }
+                    return null;
+                }
+            }
+
+            public static void Used(string pair)
+            {
+                if (string.IsNullOrEmpty(pair)) return;
+                lock (_lock)
+                {
+                    EnsureDayLocked();
+                    _cool.Remove(pair);
+                    int c;
+                    _count.TryGetValue(pair, out c);
+                    _count[pair] = c + 1;
+                    DateTime now = DateTime.UtcNow, cutoff = now.AddSeconds(-60);
+                    Queue<DateTime> q;
+                    if (!_recent.TryGetValue(pair, out q)) { q = new Queue<DateTime>(); _recent[pair] = q; }
+                    while (q.Count > 0 && q.Peek() <= cutoff) q.Dequeue();
+                    q.Enqueue(now);
+                    SaveLocked();
+                }
+            }
+
+            public static void Quota(string pair, string googleMsg)
+            {
+                if (string.IsNullOrEmpty(pair)) return;
+                lock (_lock)
+                {
+                    EnsureDayLocked();
+                    bool isDay = !string.IsNullOrEmpty(googleMsg) &&
+                        (googleMsg.IndexOf("per day", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         googleMsg.IndexOf("PerDay", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         googleMsg.IndexOf("requests_per_day", StringComparison.OrdinalIgnoreCase) >= 0);
+                    if (isDay) { if (_out.Add(pair)) SaveLocked(); }
+                    else _cool[pair] = DateTime.UtcNow.AddSeconds(60);
+                }
+            }
+
+            public static void Cool(string pair, int sec)
+            {
+                if (string.IsNullOrEmpty(pair) || sec <= 0) return;
+                lock (_lock)
+                {
+                    EnsureDayLocked();
+                    DateTime until = DateTime.UtcNow.AddSeconds(sec), cur;
+                    if (!_cool.TryGetValue(pair, out cur) || until > cur) _cool[pair] = until;
+                }
+            }
+
+            public static object Snapshot(List<OcrKey> keys, List<string> models)
+            {
+                lock (_lock)
+                {
+                    EnsureDayLocked();
+                    DateTime now = DateTime.UtcNow;
+                    int limit = Math.Max(0, SysSettings.Int("moldOcrDailyLimit"));
+                    int reserve = Math.Max(0, SysSettings.Int("moldOcrReserve"));
+                    var rows = new List<object>();
+                    if (keys != null && models != null)
+                        foreach (var k in keys)
+                        {
+                            string tail = Tail(k.Key);
+                            foreach (string m in models)
+                            {
+                                string pair = k.Id + "|" + m;
+                                int used; _count.TryGetValue(pair, out used);
+                                DateTime coolUntil; bool cool = false;
+                                if (_cool.TryGetValue(pair, out coolUntil)) { if (coolUntil > now) cool = true; else _cool.Remove(pair); }
+                                rows.Add(Json.Obj("keyId", k.Id, "label", k.Label, "tail", tail, "model", m, "used", used, "out", _out.Contains(pair), "cool", cool));
+                            }
+                        }
+                    return Json.Obj(
+                        "day", _day,
+                        "resetAt", NextReset().ToString("HH:mm dd/MM", CultureInfo.InvariantCulture),
+                        "limit", limit,
+                        "reserve", reserve,
+                        "rows", rows.ToArray());
+                }
+            }
+        }
+
+        class OcrPair { public OcrKey Key; public string Model; }
+
+        static List<string> OcrModels(OcrOptions opt)
         {
             var models = new List<string>();
             if (!string.IsNullOrWhiteSpace(opt.Model)) models.Add(opt.Model.Trim());
@@ -609,60 +913,122 @@ namespace MesWeb
                 }
             }
             if (models.Count == 0) models.Add(opt.Model ?? "");
+            return models;
+        }
 
-            var candidates = new List<string>();
-            DateTime now = DateTime.Now;
-            lock (_quotaLock)
+        /// <summary>Gọi OCR, đo thời gian, ghi log; Gemini xoay vòng cặp (API key × model) theo hạn mức ngày/phút.</summary>
+        static OcrRawResult RecognizeLogged(IMoldTagOcrProvider provider, byte[] jpeg, OcrOptions opt, string prompt, string what, out string modelUsed, out long ms)
+        {
+            if (!string.Equals(opt.Engine, "gemini", StringComparison.OrdinalIgnoreCase))
             {
-                foreach (string m in models)
+                var sw = Stopwatch.StartNew();
+                try
                 {
-                    DateTime until;
-                    if (!_quotaUntil.TryGetValue(m, out until) || until <= now)
-                        candidates.Add(m);
+                    OcrRawResult res = provider.Recognize(jpeg, opt, prompt);
+                    ms = sw.ElapsedMilliseconds;
+                    modelUsed = opt.Model ?? "";
+                    Program.Log("OCR " + what + ": " + ms + " ms · " + modelUsed);
+                    return res;
+                }
+                catch (Exception ex)
+                {
+                    Program.Log("OCR " + what + " lỗi (" + (opt.Model ?? "") + ", " + sw.ElapsedMilliseconds + " ms): " + Cut(ex.Message ?? "", 300));
+                    throw;
                 }
             }
-            if (candidates.Count == 0) candidates.Add(models[0]);
 
+            var keys = LoadApiKeys();
+            if (keys.Count == 0)
+                throw new ApiException(400, "Chưa cấu hình Gemini API Key. Quản trị vào Hệ thống → Cài đặt hệ thống (chip OCR) để nhập API Key (hoặc chuyển sang bộ OCR offline).");
+
+            var models = OcrModels(opt);
+            var pairs = new List<string>();
+            var pairMap = new Dictionary<string, OcrPair>(StringComparer.OrdinalIgnoreCase);
+            foreach (string m in models)
+                foreach (var k in keys)
+                {
+                    string pair = k.Id + "|" + m;
+                    if (!pairMap.ContainsKey(pair)) { pairs.Add(pair); pairMap[pair] = new OcrPair { Key = k, Model = m }; }
+                }
+
+            string firstPair = pairs.Count > 0 ? pairs[0] : null;
+            var remaining = new List<string>(pairs);
             var totalSw = Stopwatch.StartNew();
-            for (int i = 0; i < candidates.Count; i++)
+            bool busy = false;
+            for (int i = 0; i < pairs.Count; i++)
             {
-                string m = candidates[i];
+                string p = OcrQuota.Pick(remaining, false) ?? OcrQuota.Pick(remaining, true);
+                if (p == null) break;
+                remaining.Remove(p);
+
+                var info = pairMap[p];
+                var key = info.Key;
+                string m = info.Model;
                 var o2 = new OcrOptions
                 {
                     Engine = opt.Engine,
                     Model = m,
                     Endpoint = opt.Endpoint,
-                    ApiKey = opt.ApiKey,
+                    ApiKey = key.Key,
                     TimeoutMs = opt.TimeoutMs
                 };
                 var sw = Stopwatch.StartNew();
                 try
                 {
                     OcrRawResult res = provider.Recognize(jpeg, o2, prompt);
-                    lock (_quotaLock) { _quotaUntil.Remove(m); }
+                    OcrQuota.Used(p);
                     ms = totalSw.ElapsedMilliseconds;
                     modelUsed = m;
-                    bool isFallback = !string.Equals(m, opt.Model, StringComparison.OrdinalIgnoreCase);
-                    Program.Log("OCR " + what + ": " + sw.ElapsedMilliseconds + " ms · " + m + (isFallback ? " (dự phòng)" : ""));
+                    bool isFallback = !string.Equals(p, firstPair, StringComparison.OrdinalIgnoreCase);
+                    Program.Log("OCR " + what + ": " + sw.ElapsedMilliseconds + " ms · " + m + " · " + key.Label + (isFallback ? " (dự phòng)" : ""));
                     return res;
                 }
                 catch (OcrQuotaException qe)
                 {
                     long attemptMs = sw.ElapsedMilliseconds;
-                    lock (_quotaLock) { _quotaUntil[m] = DateTime.Now.AddSeconds(60); }
-                    Program.Log("OCR " + what + ": " + m + " hết hạn mức (429) sau " + attemptMs + " ms: " + Cut(Regex.Replace(qe.Message, @"\s+", " "), 700));
+                    OcrQuota.Quota(p, qe.Message);
+                    Program.Log("OCR " + what + ": " + m + " (" + key.Label + ") hết hạn mức (429) sau " + attemptMs + " ms: " + Cut(Regex.Replace(qe.Message ?? "", @"\s+", " "), 700));
                 }
                 catch (Exception ex)
                 {
                     long attemptMs = sw.ElapsedMilliseconds;
-                    Program.Log("OCR " + what + " lỗi (" + m + ", " + attemptMs + " ms): " + Cut(ex.Message, 300));
+                    string msg = ex.Message ?? "";
+                    bool badKey = msg.IndexOf("API key", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                  msg.IndexOf("API_KEY", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                  msg.IndexOf("PERMISSION_DENIED", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                  msg.IndexOf("(403)", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (badKey)
+                    {
+                        foreach (var kv in pairMap)
+                            if (string.Equals(kv.Value.Key.Id, key.Id, StringComparison.OrdinalIgnoreCase))
+                                OcrQuota.Cool(kv.Key, 600);
+                        Program.Log("OCR " + what + ": key " + key.Label + " " + Tail(key.Key) + " bị từ chối: " + Cut(Regex.Replace(msg, @"\s+", " "), 300));
+                        continue;
+                    }
+                    if (msg.IndexOf("(503)", StringComparison.Ordinal) >= 0 || msg.IndexOf("(500)", StringComparison.Ordinal) >= 0 || msg.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        msg.IndexOf("(502)", StringComparison.Ordinal) >= 0 || msg.IndexOf("connection was closed", StringComparison.OrdinalIgnoreCase) >= 0 || msg.IndexOf("Unable to connect", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {   // Google quá tải / hết giờ chờ → nghỉ cặp này 60 s, thử cặp kế tiếp
+                        OcrQuota.Cool(p, 60);
+                        busy = true;
+                        Program.Log("OCR " + what + ": " + m + " (" + key.Label + ") tạm lỗi sau " + attemptMs + " ms – thử cặp khác: " + Cut(Regex.Replace(msg, @"\s+", " "), 200));
+                        continue;
+                    }
+                    if (msg.IndexOf("(404)", StringComparison.Ordinal) >= 0)
+                    {   // model không còn / sai tên → bỏ model này hết ngày (mọi key), thử cặp kế tiếp
+                        foreach (var kv in pairMap)
+                            if (string.Equals(kv.Value.Model, m, StringComparison.OrdinalIgnoreCase)) OcrQuota.Quota(kv.Key, "model not found per day");
+                        Program.Log("OCR " + what + ": model " + m + " không dùng được (404) – bỏ qua hôm nay: " + Cut(Regex.Replace(msg, @"\s+", " "), 300));
+                        continue;
+                    }
+                    Program.Log("OCR " + what + " lỗi (" + m + ", " + attemptMs + " ms): " + Cut(msg, 300));
                     throw;
                 }
             }
 
             ms = totalSw.ElapsedMilliseconds;
             modelUsed = "";
-            throw new ApiException(429, "AI đọc ảnh đã hết hạn mức miễn phí của Google (Gemini báo 429) – hãy nhập tay. Quản trị: bật thanh toán cho API key Gemini hoặc thêm model dự phòng trong Cài đặt hệ thống.");
+            if (busy) throw new ApiException(503, "Máy chủ AI của Google đang quá tải – hãy nhập tay hoặc bấm Đọc lại OCR sau ít phút.");
+            throw new ApiException(429, "AI đọc ảnh đã hết hạn mức miễn phí hôm nay của mọi API key / model (tự mở lại lúc " + OcrQuota.NextReset().ToString("HH:mm", CultureInfo.InvariantCulture) + ") – hãy nhập tay. Quản trị có thể thêm API key trong Cài đặt OCR.");
         }
 
         // ================================================================== OCR + tự cắt vùng số bộ đếm shot khuôn (30/11/2026)
@@ -1012,7 +1378,13 @@ namespace MesWeb
                     "generationConfig", genCfg);
 
                 var headers = new Dictionary<string, string> { { "x-goog-api-key", opt.ApiKey } };
-                string resp = HttpPostJson(url, Json.Write(payload), opt.TimeoutMs, headers);
+                string resp;
+                try { resp = HttpPostJson(url, Json.Write(payload), opt.TimeoutMs, headers); }
+                catch (ApiException ex) when (genCfg.ContainsKey("thinkingConfig") && ex.Message.IndexOf("Thinking level", StringComparison.OrdinalIgnoreCase) >= 0)
+                {   // model (VD gemini-3.8-flash) không nhận mức suy luận "minimal" → gửi lại với "low"
+                    genCfg["thinkingConfig"] = Json.Obj("thinkingLevel", "low");
+                    resp = HttpPostJson(url, Json.Write(payload), opt.TimeoutMs, headers);
+                }
                 var root = MiniJson.Parse(resp) as Dictionary<string, object>;
                 string text = "";
                 var cands = root != null ? MiniJson.Arr(root, "candidates") : null;

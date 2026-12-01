@@ -5388,26 +5388,47 @@ function openMoldOcrCfgDialog(onSaved) {
     }));
     var modelInp = h('input', { type: 'text', value: cfg.model || '', placeholder: 'gemini-3-flash-preview / qwen2.5vl:7b' });
     var epInp = h('input', { type: 'text', value: cfg.endpoint || '', placeholder: 'Để trống = mặc định Gemini; hoặc URL Ollama / lệnh local_cmd' });
-    var keyInp = h('input', { type: 'password', value: '', placeholder: cfg.hasKey ? 'Đã lưu API Key (để trống = giữ nguyên)' : 'Nhập Gemini / API Key' });
-    var keySt = h('span', { class: 'badge', style: 'background:' + (cfg.hasKey ? 'var(--run)' : 'var(--muted)'), text: cfg.hasKey ? 'Đã lưu Key (DPAPI)' : 'Chưa có Key' });
-    var clrChk = h('input', { type: 'checkbox' });
     var errBox = h('div', { class: 'err' }); errBox.style.display = 'none';
+    function showErr(e) { errBox.textContent = e.message || String(e); errBox.style.display = 'block'; }
+    var keys = cfg.keys || [], usage = cfg.usage || null, uRows = (usage && usage.rows) || [];
+    var keyItems = keys.length ? keys.map(function (k) {
+      var sum = uRows.filter(function (r) { return r.keyId === k.id; }).map(function (r) {
+        return r.model + ' ' + r.used + '/' + usage.limit + (r.out ? ' hết' : '') + (r.cool ? ' nghỉ' : '');
+      }).join(' · ');
+      return h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;align-items:center' }, [
+        h('b', { text: k.label || '' }),
+        h('span', { class: 'hint', text: k.tail || '' }),
+        sum ? h('span', { class: 'hint', text: sum }) : null,
+        cfg.isAdmin ? btn('Xóa', function () {
+          if (!confirmBox('Xóa API key ' + (k.label || '') + ' ' + (k.tail || '') + '?')) return;
+          errBox.style.display = 'none';
+          api('POST', '/api/molds/ocr-key', { removeKeyId: k.id }).then(function () {
+            toast('Đã xóa API key.'); ov.remove(); openMoldOcrCfgDialog(onSaved);
+          }, showErr);
+        }, 'danger') : null
+      ]);
+    }) : [h('div', { class: 'hint', text: 'Chưa có API key.' })];
+    if (cfg.isAdmin) {
+      var labelInp = h('input', { type: 'text', placeholder: 'Tên key (VD: Key 2)', maxlength: 40, style: 'width:140px' });
+      var newKeyInp = h('input', { type: 'password', placeholder: 'Dán API key mới', autocomplete: 'off', style: 'flex:1;min-width:140px' });
+      var addBtn = btn('Thêm key', function () {
+        var kv = newKeyInp.value.trim();
+        if (!kv) return;
+        addBtn.disabled = true; errBox.style.display = 'none';
+        api('POST', '/api/molds/ocr-key', { addKey: kv, keyLabel: labelInp.value.trim() }).then(function () {
+          toast('Đã thêm API key.'); ov.remove(); openMoldOcrCfgDialog(onSaved);
+        }, function (e) { addBtn.disabled = false; showErr(e); });
+      }, 'primary');
+      keyItems.push(h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;align-items:center' }, [labelInp, newKeyInp, addBtn]));
+    }
+    if (usage) keyItems.push(h('div', { class: 'hint', text: 'Hạn mức: ' + usage.limit + ' lượt/ngày mỗi key × model · chuyển khi còn ' + usage.reserve + ' · tính lại lúc ' + usage.resetAt }));
     var saveBtn = btn('Lưu cài đặt OCR', function () {
       saveBtn.disabled = true; errBox.style.display = 'none';
-      api('POST', '/api/molds/ocr-key', {
-        engine: engSel.value,
-        model: modelInp.value.trim(),
-        endpoint: epInp.value.trim(),
-        apiKey: keyInp.value.trim(),
-        clearKey: clrChk.checked
-      }).then(function (res) {
+      api('POST', '/api/molds/ocr-key', { engine: engSel.value, model: modelInp.value.trim(), endpoint: epInp.value.trim() }).then(function (res) {
         toast('Đã lưu cài đặt OCR tag khuôn.');
         ov.remove();
         if (onSaved) onSaved(res);
-      }, function (e) {
-        saveBtn.disabled = false;
-        errBox.textContent = e.message || String(e); errBox.style.display = 'block';
-      });
+      }, function (e) { saveBtn.disabled = false; showErr(e); });
     }, 'primary');
     ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) ov.remove(); } },
       h('div', { class: 'dialog ocrdlg' }, [
@@ -5416,8 +5437,7 @@ function openMoldOcrCfgDialog(onSaved) {
           h('div', { class: 'row' }, [h('label', { text: 'Bộ OCR' }), engSel]),
           h('div', { class: 'row' }, [h('label', { text: 'Model' }), modelInp]),
           h('div', { class: 'row' }, [h('label', { text: 'Địa chỉ API / lệnh nội bộ' }), epInp]),
-          h('div', { class: 'row' }, [h('label', null, [h('span', { text: 'API Key ' }), keySt]), keyInp]),
-          cfg.hasKey ? h('label', { class: 'row checkrow' }, [clrChk, h('span', { text: 'Xóa API Key đang lưu' })]) : null,
+          h('div', { class: 'row' }, [h('label', { text: 'API key' }), h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, keyItems)]),
           errBox
         ]),
         h('div', { class: 'foot' }, [btn('Đóng', function () { ov.remove(); }), saveBtn])
@@ -6445,10 +6465,10 @@ function pageSysCfg(page, params) {
         items.push({
           grp: g, el: ocrRow,
           isChanged: function () { return false; },
-          searchText: function () { return g + ' Khóa API OCR Gemini Ollama offline tag khuôn dpapi key'; }
+          searchText: function () { return g + ' Khóa API OCR Gemini Ollama offline tag khuôn dpapi key nhiều api key hạn mức'; }
         });
         api('GET', '/api/molds/ocr-config').then(function (cfg) {
-          ocrBadge.textContent = cfg.hasKey ? 'Đã lưu Key (DPAPI)' : 'Chưa có Key';
+          ocrBadge.textContent = cfg.keys && cfg.keys.length ? cfg.keys.length + ' API key' : (cfg.hasKey ? 'Đã lưu Key (DPAPI)' : 'Chưa có Key');
         }, function () { ocrBadge.textContent = 'Web'; });
       }
 
