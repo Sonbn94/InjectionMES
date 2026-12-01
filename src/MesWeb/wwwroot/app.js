@@ -2317,7 +2317,11 @@ function progressDay(box, go) {
       });
       cols.push({
         key: '_tt_' + s.id, label: 'TT ' + s.name, num: true,
-        fmt: function (v, r) { var sc = r.S[s.id]; return sc ? num(sc.prod) : '–'; }
+        fmt: function (v, r) {
+          var sc = r.S[s.id];
+          if (!sc) return '–';
+          return sc.est ? h('span', { text: '≈ ' + num(sc.prod), title: 'Chia ước tính theo KH (chưa khai báo mã đang chạy)' }) : num(sc.prod);
+        }
       });
     });
     cols.push(
@@ -2337,6 +2341,12 @@ function progressDay(box, go) {
       {
         key: 'MoldCount', label: 'Ghép khuôn',
         fmt: function (v, r) {
+          if (r.MoldCount > 0 && r.Shared && canEdit('progress')) {
+            return h('span', null, [
+              r.MoldCount + ' khuôn ',
+              btn('Mã chạy', function (e) { if (e) e.stopPropagation(); runItemDialog({ itemCode: r.ItemCode, onDone: load }); }, 'rbtn', 'list-check')
+            ]);
+          }
           return r.MoldCount ? r.MoldCount + ' khuôn' : (r.NoMold ? 'Không đúc' : btn('Ghép', function (e) { if (e) e.stopPropagation(); go('match', r.ItemCode); }, 'rbtn need', 'arrows-diff'));
         }
       }
@@ -2360,7 +2370,8 @@ function progressDay(box, go) {
       b.appendChild(grid(rows, buildCols(), {
         sortId: 'progress-day',
         mobile: function (r) {
-          return mline(r.ItemCode + ' · ' + (r.Item || ''), num(r.Prod) + ' / ' + num(r.Plan) + ' · ' + num(r._pct * 100, 0) + '%' + (r.Run ? ' · ' + r.Run : ''), null);
+          return mline(r.ItemCode + ' · ' + (r.Item || ''), num(r.Prod) + ' / ' + num(r.Plan) + ' · ' + num(r._pct * 100, 0) + '%' + (r.Run ? ' · ' + r.Run : ''),
+            r.MoldCount > 0 && r.Shared && canEdit('progress') ? btn('Mã chạy', function (e) { if (e) e.stopPropagation(); runItemDialog({ itemCode: r.ItemCode, onDone: load }); }, 'rbtn', 'list-check') : null);
         }
       }));
     }
@@ -2387,7 +2398,7 @@ function progressDay(box, go) {
           r = {
             ItemCode: x.ItemCode, Vendor: x.Vendor || '', Model: x.Model || '',
             Item: x.Item || '', Color: x.Color || '', DayCapacity: x.DayCapacity,
-            MoldCount: x.MoldCount || 0, NoMold: !!x.NoMold,
+            MoldCount: x.MoldCount || 0, NoMold: !!x.NoMold, Shared: !!x.SharedMold,
             S: {}, Plan: 0, Prod: 0, _runs: {}, Run: '', _pct: 0
           };
           byCode[x.ItemCode] = r;
@@ -2395,10 +2406,12 @@ function progressDay(box, go) {
         }
         if ((x.MoldCount || 0) > r.MoldCount) r.MoldCount = x.MoldCount;
         if (x.NoMold) r.NoMold = true;
-        var sc = r.S[sid] || (r.S[sid] = { name: x.ShiftName, plan: 0, machines: 0, prod: 0 });
+        if (x.SharedMold) r.Shared = true;
+        var sc = r.S[sid] || (r.S[sid] = { name: x.ShiftName, plan: 0, machines: 0, prod: 0, est: false });
         sc.plan += (x.PlanQty || 0);
         sc.machines += (x.Machines || 0);
         sc.prod += (x.Produced || 0);
+        sc.est = sc.est || !!x.Estimated;
         r['_kh_' + sid] = sc.plan;
         r['_tt_' + sid] = sc.prod;
         r.Plan += (x.PlanQty || 0);
@@ -2428,6 +2441,69 @@ function progressDay(box, go) {
   load();
   timer = setInterval(function () { if (document.body.contains(box)) load(); }, 60000);
   return function () { clearInterval(timer); };
+}
+function runItemDialog(o) {
+  o = o || {};
+  function openFor(machineId) {
+    api('GET', '/api/runitem?' + qs({ machineId: machineId, t: o.t })).then(function (r) {
+      var m = r && r.machines && r.machines[0];
+      if (!m) { toast('Không tìm thấy máy hoặc máy chưa lắp khuôn.', true); return; }
+      var items = (r && r.items) || [], cur = r.current || null, hist = (r && r.history) || [];
+      var planned = items.filter(function (x) { return x.Planned; })[0];
+      var defCode = (cur && cur.ItemCode) || o.itemCode || (planned && planned.ItemCode) || (items[0] && items[0].ItemCode) || '';
+      var opts = items.map(function (it) {
+        return {
+          id: it.ItemCode,
+          name: it.ItemCode + ' · ' + (it.Item || '') + ' · ' + (it.Color || '') + (it.Planned ? ' · có KH ca này' : '')
+        };
+      });
+      var note = 'Khuôn ' + (m.MoldName || '') + (cur ? ' · đang khai: ' + cur.ItemCode + ' từ ' + fmtDT(cur.StartTime) : ' · chưa khai báo – đang chia ước tính theo KH');
+      var fields = [
+        { name: 'itemCode', label: 'Mã hàng', type: 'select', options: opts, value: defCode },
+        { name: 'startTime', label: 'Từ lúc', type: 'datetime-local', value: o.t ? String(o.t).slice(0, 16) : localInput(new Date()) }
+      ];
+      var ret = dialog('Mã đang chạy · ' + m.Machine, fields, function (v) {
+        if (!v.itemCode) throw new Error('Chọn mã hàng.');
+        if (!v.startTime) throw new Error('Chọn thời gian bắt đầu.');
+        return api('POST', '/api/runitem', { machineId: m.MachineId, itemCode: v.itemCode, startTime: v.startTime }).then(function () {
+          toast('Đã ghi mã đang chạy.');
+          if (o.onDone) o.onDone();
+        });
+      }, { note: note });
+      if (hist.length) {
+        var bodyEl = ret.inputs.itemCode.closest('.body');
+        if (bodyEl) {
+          var list = h('div', { style: 'margin-top:10px;border-top:1px solid var(--border);padding-top:8px;display:flex;flex-direction:column;gap:4px' });
+          hist.forEach(function (x) {
+            var row = h('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px' }, [
+              h('span', { text: fmtDT(x.StartTime) + ' → ' + x.ItemCode + ' (' + (x.CreatedBy || '') + ')' }),
+              btn('Xóa', function () {
+                if (!confirmBox('Xóa khai báo mã đang chạy ' + x.ItemCode + ' lúc ' + fmtDT(x.StartTime) + '?')) return;
+                api('DELETE', '/api/runitem/' + encodeURIComponent(x.Id)).then(function () {
+                  row.remove();
+                  toast('Đã xóa.');
+                  if (o.onDone) o.onDone();
+                }, fail);
+              }, 'danger', 'trash')
+            ]);
+            list.appendChild(row);
+          });
+          bodyEl.appendChild(list);
+        }
+      }
+    }, fail);
+  }
+  if (o.machineId) { openFor(o.machineId); return; }
+  api('GET', '/api/runitem?' + qs({ itemCode: o.itemCode, t: o.t })).then(function (r) {
+    var ms = (r && r.machines) || [];
+    if (!ms.length) { toast('Không máy nào đang lắp khuôn của mã ' + o.itemCode + '.', true); return; }
+    if (ms.length === 1) { openFor(ms[0].MachineId); return; }
+    dialog('Chọn máy', [{
+      name: 'm', label: 'Máy', type: 'select',
+      options: ms.map(function (m) { return { id: m.MachineId, name: m.Machine + ' · ' + m.MoldName }; }),
+      value: ms[0].MachineId
+    }], function (v) { openFor(v.m); });
+  }, fail);
 }
 function progressMatch(box, q0) {
   var ST = {
@@ -3118,6 +3194,11 @@ function pageMolds(page, params) {
       return api('POST', '/api/moldchanges', body).then(function (r) {
         toast((un ? 'Đã ghi tháo khuôn.' : 'Đã ghi nhận lắp khuôn.') + (r && r.pending ? ' Số đếm lệch – chờ trưởng ca xác nhận (trang Shot khuôn).' : ''));
         note.value = ''; oldBox.clear(); newBox.clear(); qrPicked = null; tTouched = false; refresh(); reload(); loadExpect();
+        if (!un) {
+          api('GET', '/api/runitem?' + qs({ machineId: body.machineId, t: body.startTime })).then(function (x) {
+            if (x && x.items && x.items.length >= 2) runItemDialog({ machineId: body.machineId, t: body.startTime });
+          }, function () { });
+        }
       });
     }).catch(function (e) { if (e) fail(e); }).then(function () { saveBtn.disabled = false; });
   }, 'primary');

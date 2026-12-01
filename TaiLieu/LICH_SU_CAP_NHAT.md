@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-01 (c) – 1 khuôn chạy nhiều mã / nhiều màu: khai báo mã đang chạy, chia sản lượng không đếm trùng (gói `2026-12-01c_ma_dang_chay_khuon_nhieu_ma`)
+**Lý do**: khuôn ghép nhiều mã (vd khuôn 207, 209: cùng item, màu GRAY / GREEN) thì shot bị cộng cho mọi mã ở Tiến độ sản xuất. Anh Sơn chọn **cách C** + duyệt schema: có khai báo mã đang chạy thì tính theo khai báo, chưa khai báo thì chia theo tỉ lệ KH các mã trong ca (dấu ≈); khai báo ở cả tab Theo ngày và sau khi ghi lắp khuôn; quyền Tổ trưởng trở lên.
+**Nội dung**: `Database\59_MaDangChay.sql` (bảng `dbo.MachineItemRun`, `fn_PlanShiftProgress` thêm cột `Estimated`, `SharedMold`); `PlanRun.cs` API `/api/runitem`; `app.js` nút **Mã chạy** (cả điện thoại), dấu ≈, hỏi mã sau khi lắp khuôn ghép nhiều mã; `huongdan.html` mục 14.
+**Kiểm tra (MES_THU)**: khuôn không dùng chung – kết quả cũ/mới trùng khớp 30/30 dòng; khuôn dùng chung chưa khai báo 3689 + 923 = 4612 (chia theo KH 6063 : 1516); có khai báo → đúng mã, tổng vẫn 4612, Estimated = 0; SQL 59 chạy 2 lần không lỗi; `99_SelfTest` TẤT CẢ ĐỀU ĐÚNG; 31 trang × 3 cỡ 0 lỗi; bấm thử Mã chạy → Lưu → mở lại thấy khai báo → Xóa. Lần cài đầu lỗi vì file SQL có 2 BOM (chưa thay gì), đã sửa. **ĐÃ CÀI 01/12 09:48, THÀNH CÔNG**. Quay lại: `Backup\2026-12-01a_ma_dang_chay_khuon_nhieu_ma_20261201_094831\Web` (hàm SQL cũ ở `58_KeHoachTheoCa.sql`).
+
 ## 2026-12-01 (b) – Cài đặt hệ thống: số tem sau mã tài sản trên QR khuôn (gói `2026-12-01b_cai_dat_so_tem_qr_khuon`)
 **Nội dung**: `SysSettings` thêm `qrMoldSuffix` (nhóm Khuôn & điều kiện đúc, mặc định `01,02,…,09`, ghi `0` = tắt); `Qr.cs` FindMold đọc danh sách này thay cho "01…09" cố định. **Kiểm tra**: máy chủ thử J3668802 → MAIN#1, J3668810 không khớp, `/api/system/settings` có khoá mới; 31 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 01/12**. Quay lại: cài lại `MesWeb.exe` gói 12-01a.
 
@@ -1694,3 +1699,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01a_qr_khuon_so_tem** lúc 2026-12-01 07:46:27 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01a_qr_khuon_so_tem_20261201_074618`
 
 > **Đã cài gói 2026-12-01b_cai_dat_so_tem_qr_khuon** lúc 2026-12-01 08:05:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01b_cai_dat_so_tem_qr_khuon_20261201_080506`
+
+> **Đã cài gói 2026-12-01a_ma_dang_chay_khuon_nhieu_ma** lúc 2026-12-01 09:48:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01a_ma_dang_chay_khuon_nhieu_ma_20261201_094831`

@@ -1,0 +1,8 @@
+﻿Ngày: 01/12/2026
+Lý do: 1 khuôn chạy nhiều mã hàng / nhiều màu (vd khuôn 207, 209) bị cộng trùng sản lượng cho mọi mã ở trang Tiến độ sản xuất. Anh Sơn chọn cách C: có khai báo mã đang chạy thì tính theo khai báo, chưa khai báo thì chia theo tỉ lệ KH (đánh dấu ước tính).
+Thay đổi:
+- Database\59_MaDangChay.sql: bảng dbo.MachineItemRun (máy, mã hàng, giờ bắt đầu), sửa dbo.fn_PlanShiftProgress (chia sản lượng, thêm cột Estimated, SharedMold) + GRANT. Không đổi MoldChange / Shot.
+- Web\MesWeb.exe: PlanRun.cs – API /api/runitem (GET Viewer, POST/DELETE Tổ trưởng).
+- Web\wwwroot\app.js: nút Mã chạy ở tab Theo ngày (cả điện thoại), dấu ≈ ở số ước tính, hỏi mã đang chạy sau khi ghi lắp khuôn ghép nhiều mã.
+- Web\wwwroot\huongdan.html: mục 14 thêm phần 1 khuôn nhiều mã.
+Không dừng InjectionCollector.

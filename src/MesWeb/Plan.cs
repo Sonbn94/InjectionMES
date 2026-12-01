@@ -25,6 +25,7 @@ namespace MesWeb
             w.Map("POST", "/api/plan/delete", Role.Supervisor, Delete);
             w.Map("POST", "/api/plan/reload", Role.Supervisor, Reload);
             PlanMatch.Register(w);   // KHSX theo ca (Lệnh SX) + ghép mã hàng ↔ khuôn (30/11/2026)
+            PlanRun.Register(w);     // khai báo máy đang chạy mã nào – 1 khuôn nhiều mã / nhiều màu (01/12/2026)
         }
 
         static object Progress(Ctx c)
