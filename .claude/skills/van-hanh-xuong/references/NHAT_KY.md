@@ -5,3 +5,5 @@
 | 02/12/2026 | Tạo skill van-hanh-xuong | anh Sơn |
 | 02/12/2026 | Xác nhận: kỹ thuật 3 loại (đúc / khuôn / nhựa), ai cũng nhập liệu được → giữ Engineer; công nhân dùng điện thoại cá nhân; NG ghi giấy tại máy; dữ liệu Admin là thử nghiệm / đào tạo | anh Sơn |
 | 02/12/2026 | Xác nhận: kỹ thuật nhập lý do dừng tại máy; check sheet chính thức vẫn giấy (MES đang thử); trưởng ca + kỹ thuật phụ trách quyết định khi dừng lâu / NG nhiều; quản lý xem TV Andon + báo cáo tuần/tháng, chưa thường xuyên | anh Sơn |
+| 02/12/2026 | Xác nhận: kỹ thuật khuôn thay + ghi thay khuôn; shot khuôn ai cũng nhập theo số đỏ; phòng kế hoạch cập nhật KHSX hằng ngày; khó khăn: nhập nhiều bước, chưa quen | anh Sơn |
+| 02/12/2026 | Xác nhận: chỉ kỹ thuật đúc sửa điều kiện đúc/setpoint; muốn ghi lý do đổi setpoint trên MES; giao ca qua KakaoTalk/Zalo, muốn cải tiến; hay bỏ sót lý do dừng + shot khuôn. Thêm danh sách ý tưởng cải tiến vào HIEN_TRANG | anh Sơn |

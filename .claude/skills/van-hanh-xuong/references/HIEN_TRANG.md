@@ -28,3 +28,13 @@ Thao tác ghi 7 ngày theo Role: Admin – thay khuôn 18, ghi shot 28, xác nh�
 6. **Thao tác của Admin là thử nghiệm / đào tạo** (xác nhận 02/12) → khi đo mức dùng thật, chỉ tính Engineer / Viewer / hệ thống; check sheet thật hiện gần như chưa dùng (Engineer 2 ô / 7 ngày).
 7. **Báo lỗi trên web không ai dùng** trong 30 ngày.
 8. 10 / 37 máy không có shot 24 h (có thể không có kế hoạch / đang dừng) – đối chiếu KHSX.
+
+## 3. Ý tưởng cải tiến rút ra từ trả lời (chưa duyệt làm – hỏi anh Sơn trước khi đặc tả)
+| # | Ý tưởng | Căn cứ (02/12/2026) |
+|---|---|---|
+| 1 | **Ghi lý do khi đổi setpoint**: tại `#changes`, kỹ thuật bấm vào thay đổi để chọn / ghi lý do; số đỏ nhắc thay đổi chưa có lý do | Anh muốn ghi lý do trên MES; MES đã bắt được thay đổi |
+| 2 | **Giao ca trên MES** thay KakaoTalk / Zalo: tóm tắt ca tự động (máy dừng, NG, khuôn thay, việc tồn) + ghi chú trưởng ca, ca sau xác nhận đã đọc | Giao ca đang qua chat |
+| 3 | **Giới hạn sửa điều kiện đúc cho kỹ thuật đúc** (nhóm kỹ thuật trong tài khoản hoặc quyền riêng tài khoản ở `#access`) | Chỉ kỹ thuật đúc được sửa; MES cho mọi Engineer |
+| 4 | **Rút bước nhập lý do dừng / shot khuôn** (gợi ý lý do hay dùng, nhập nhanh từ thông báo) | 2 việc hay bỏ sót nhất; phàn nàn "nhiều bước" |
+| 5 | **Nhập NG trên điện thoại** thay giấy (màn `#rejects` tối ưu 1 tay) | NG ghi giấy; công nhân dùng điện thoại cá nhân |
+| 6 | Hướng dẫn ngắn / đào tạo theo vai trò | "Chưa quen, cần đào tạo" |

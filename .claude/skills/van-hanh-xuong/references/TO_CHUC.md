@@ -38,3 +38,11 @@ Nguồn đối chiếu: `src/MesWeb/Access.cs`, `TaiLieu/TINH_NANG.md`, `.claude
 | 02/12/2026 | **Check sheet chính thức vẫn ghi giấy**, check sheet trên MES đang thử. |
 | 02/12/2026 | **Máy dừng lâu / NG nhiều: trưởng ca + kỹ thuật phụ trách (đúc / khuôn / nhựa theo loại sự cố) quyết định xử lý.** Có vai trò trưởng ca (chưa có Role riêng trên MES). |
 | 02/12/2026 | **Quản lý dùng số liệu**: theo dõi trực tiếp trên TV Andon + báo cáo tuần / tháng; nhìn chung chưa dùng thường xuyên. |
+| 02/12/2026 | **Thay khuôn: kỹ thuật khuôn thay và tự ghi nhận trên MES** (`#molds`). |
+| 02/12/2026 | **Số shot khuôn: kỹ thuật nào cũng nhập, theo nhắc số đỏ trên menu** (`#moldshot`) → số đỏ là cơ chế điều phối chính, phải luôn đúng. |
+| 02/12/2026 | **KHSX Excel: phòng kế hoạch lập và cập nhật hằng ngày** → có vai trò "phòng kế hoạch" (chưa có tài khoản riêng?). |
+| 02/12/2026 | **Khó khăn chính khi dùng MES: nhập mất thời gian / nhiều bước; chưa quen, cần đào tạo thêm** → ưu tiên rút bớt bước nhập, mặc định thông minh, hướng dẫn ngắn. |
+| 02/12/2026 | **Chỉ kỹ thuật đúc được đặt điều kiện đúc chuẩn và sửa setpoint.** (MES hiện cho mọi Engineer sửa `#cond` – lệch quy định, xem HIEN_TRANG mục 3.) |
+| 02/12/2026 | **Sửa setpoint phải có lý do – anh Sơn muốn ghi lý do trên MES** (MES đã tự bắt thay đổi setpoint ở `#changes`). |
+| 02/12/2026 | **Giao ca: trưởng ca đang gửi qua KakaoTalk và Zalo**, muốn cải tiến tốt hơn. |
+| 02/12/2026 | **Nhập liệu hay bỏ sót / trễ nhất: lý do dừng và số shot khuôn.** |
