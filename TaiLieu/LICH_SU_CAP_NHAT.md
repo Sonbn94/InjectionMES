@@ -7,6 +7,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-02 (x) – In tem QR máy in nhãn 36 mm qua iPrint&Label (gói `2026-12-02x_tem_qr_bang_nhan`)
+**Lý do**: In tem QR Danh mục (Khuôn / Máy) thêm chế độ "Máy in nhãn 36 mm (iPrint&Label)": tạo ảnh tem ngang (QR trái, chữ phải) rồi mở Chia sẻ của điện thoại sang app Brother iPrint&Label (máy PT-E850TKW); không chia sẻ được thì tải ảnh PNG về. Mặc định chế độ này khi màn hình ≤ 900px; máy tính vẫn in A4 như cũ.
+**Nội dung**: `app.js` – hàm mới `tapeLabel`, `shareTape`, `downloadFiles`; hộp `printQr` thêm ô "Máy in".
+**Kiểm tra**: MES_THU `KichBan/TemQr_BangNhan.mjs` 295/295 tem jsQR đọc lại đúng; catalog 3 cỡ 0 lỗi JS. **ĐÃ CÀI 02/12 23:24** – sao lưu `C:\InjectionMES\Backup\2026-12-02x_tem_qr_bang_nhan_20261202_232432`.
+**Còn lại**: chưa thử in thật trên điện thoại + iPrint&Label (nhận ảnh qua Chia sẻ, nhiều tem cùng lúc, vừa băng 36 mm). Web Share file cần HTTPS – trang http://IP sẽ rơi về tải ảnh.
+
 
 ## 2026-12-02 (w) – Hộp Đọc kiểm tra / Ghi PM khuôn: chụp bộ đếm trước, không bật bàn phím (gói `2026-12-02w_hop_chup_bo_dem`)
 **Lý do**: anh Sơn yêu cầu – trên điện thoại mở hộp là bàn phím số bật che màn hình, nút chụp bộ đếm nhỏ nằm dưới; thao tác thật là chụp trước, số tự điền.
