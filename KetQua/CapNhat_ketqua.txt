@@ -1,21 +1,26 @@
-﻿CẬP NHẬT – 2026-12-02 13:12:27
-Gói: 2026-12-02g_so_do_shot_khuon
+﻿CẬP NHẬT – 2026-12-02 14:15:19
+Gói: 2026-12-02h_chuan_hoa_mau
 Lý do / nội dung:
-   Số đỏ Shot khuôn giống Lý do dừng: menu / thanh dưới = khuôn chờ nhập số shot + số đếm chờ xác nhận; tab Nhập liệu / Danh sách có số riêng; tự làm mới 2 phút và ngay sau khi ghi / xác nhận / xóa. API /api/moldcounter/summary đếm số khuôn chờ nhập (không đếm số lần lắp/tháo).
+   Ngày: 02/12/2026
+   Lý do: anh Sơn duyệt chuẩn hóa màu CSS (gói A) – đưa mã màu viết thẳng về biến, giao diện giữ nguyên.
+   Thay đổi:
+   - app.css: thêm 32 biến màu vào :root (tổng 43), thay ~360 mã màu viết thẳng bằng var(--…); gộp màu hiếm về biến gần nhất. Giữ nguyên màn hình mô phỏng máy Fanuc/Sumitomo, camera QR, chữ ký, @media print.
+   - app.js: màu trạng thái / giao diện → var(--…); canvas biểu đồ đọc màu qua cssv('--…'); sửa var(--border)/var(--muted) chưa khai báo (huy hiệu Nghỉ xưởng / Miễn phí mất nền).
+   Không dừng InjectionCollector.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02g_so_do_shot_khuon_20261202_131227\Web
-   + MesWeb.exe
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02h_chuan_hoa_mau_20261202_141519\Web
+   + wwwroot\app.css
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261202.log:
-     2026-12-02 13:11:48 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-02 13:12:27 === MesWeb đã dừng ===
-     2026-12-02 13:12:35 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-02 13:12:35 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-12-02 13:12:36 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 18/10–01/01, PO tuần 29 mã, bỏ 100 mã không Injection
+     2026-12-02 14:15:30 Ảnh: không đọc được CsPhoto.FileName để chuyển thư mục: A network-related or instance-specific error occurred while establishing a connection to SQL Server. The server was not found or was not accessible. Verify that the instance name is correct and that SQL Server is configured to allow remote connections. (provider: TCP Provider, error: 0 - The wait operation timed out.)
+     2026-12-02 14:15:30 Ảnh: không đọc được CsPhoto.FileName để chuyển thư mục: A network-related or instance-specific error occurred while establishing a connection to SQL Server. The server was not found or was not accessible. Verify that the instance name is correct and that SQL Server is configured to allow remote connections. (provider: TCP Provider, error: 0 - The wait operation timed out.)
+     2026-12-02 14:15:30 Ảnh: không đọc được Reject.PhotoFile để chuyển thư mục: A network-related or instance-specific error occurred while establishing a connection to SQL Server. The server was not found or was not accessible. Verify that the instance name is correct and that SQL Server is configured to allow remote connections. (provider: TCP Provider, error: 0 - The wait operation timed out.)
+     2026-12-02 14:15:45 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-02 14:15:45 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02g_so_do_shot_khuon_20261202_131227\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02h_chuan_hoa_mau_20261202_141519\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
