@@ -1,0 +1,6 @@
+﻿Ngày: 02/12/2026
+Lý do: anh Sơn duyệt chuẩn hóa màu CSS (gói A) – đưa mã màu viết thẳng về biến, giao diện giữ nguyên.
+Thay đổi:
+- app.css: thêm 32 biến màu vào :root (tổng 43), thay ~360 mã màu viết thẳng bằng var(--…); gộp màu hiếm về biến gần nhất. Giữ nguyên màn hình mô phỏng máy Fanuc/Sumitomo, camera QR, chữ ký, @media print.
+- app.js: màu trạng thái / giao diện → var(--…); canvas biểu đồ đọc màu qua cssv('--…'); sửa var(--border)/var(--muted) chưa khai báo (huy hiệu Nghỉ xưởng / Miễn phí mất nền).
+Không dừng InjectionCollector.

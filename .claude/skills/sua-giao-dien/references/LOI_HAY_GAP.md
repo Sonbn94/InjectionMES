@@ -4,6 +4,7 @@ Tổng hợp các bài học thực tế từ [LICH_SU_CAP_NHAT.md](file:///C:/I
 
 | Gói (ngày) | Triệu chứng | Nguyên nhân | Cách đúng / luật rút ra |
 |---|---|---|---|
+| `2026-12-02 (chuẩn hóa màu)` | (bắt kịp khi review) helper đọc biến CSS tên `cv()` sẽ làm hỏng biểu đồ | Hàm vẽ biểu đồ có biến cục bộ `var cv = canvas` che tên hàm toàn cục → `cv is not a function` | Tên helper toàn cục phải không trùng biến cục bộ hay dùng (`cv`, `g`, `c`, `h`…): grep `bvar <tên>b` trước khi thêm; đã đặt `cssv()` |
 | `2026-12-02 (g)` | Số đỏ menu `Shot khuôn` lệch với số khuôn chờ trên Tổng quan | API summary đếm số lần thiếu thay vì đếm số khuôn (`Missing`); sửa xong không cập nhật lại badge | Đồng bộ nguồn đếm theo số khuôn chờ; cập nhật badge menu ngay sau khi ghi, xác nhận hoặc xóa |
 | `2026-12-02 (f)` | Bấm chip chọn nhanh ngày kích tải dữ liệu 2 lần; chip ngày bị xuống hàng trên điện thoại | Chip tự kích sự kiện `change` của 2 ô ngày liên tiếp; `.datechips` thiếu cuộn ngang trên mobile | Chip tự điền 2 ô và gọi `load()` đúng **1 lần**; mobile dùng 1 hàng `overflow-x: auto` vuốt ngang |
 | `2026-12-02 (e)` | Tem QR có mã dài bị trắng ảnh tem | Trong `'use strict'`, vòng lặp alignment ở `QRGEN.make` thiếu `var dx, dy` gây `ReferenceError` với QR >= v2 (> ~14 byte) và bị `try/catch` nuốt | Luôn khai báo `var` cho mọi biến vòng lặp và test cả mã dài kích hoạt QR v2 trở lên |
