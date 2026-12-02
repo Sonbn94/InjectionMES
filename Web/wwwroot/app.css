@@ -1359,3 +1359,9 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
   .datechips::-webkit-scrollbar { display: none; }
   .dchip { min-height: 32px; padding: 4px 11px; font-size: 13px; }
 }
+
+/* Hộp Đọc kiểm tra / Ghi PM khuôn (02/12/2026): nút chụp to trên đầu, ảnh xem trước ngay dưới */
+.cpick-hero { margin: 8px 0; }
+.cpick-hero .cpick { display: flex; flex-direction: column; align-items: stretch; width: 100%; gap: 8px; }
+.cpick-hero .cpick > .btn { width: 100%; min-height: 56px; font-size: 16px; font-weight: 600; }
+.cpick-hero .cpick > .cphoto { align-self: center; height: auto; max-height: 140px; max-width: 100%; }

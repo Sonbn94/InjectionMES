@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (w) – Hộp Đọc kiểm tra / Ghi PM khuôn: chụp bộ đếm trước, không bật bàn phím (gói `2026-12-02w_hop_chup_bo_dem`)
+**Lý do**: anh Sơn yêu cầu – trên điện thoại mở hộp là bàn phím số bật che màn hình, nút chụp bộ đếm nhỏ nằm dưới; thao tác thật là chụp trước, số tự điền.
+**Nội dung**: app.js – `dialog()` thêm tùy chọn `noFocus` (mặc định giữ nguyên); hộp trong `pageMoldShot` (addReading): không tự focus, thứ tự mới Chụp bộ đếm → Số đếm shot → Quét QR khuôn → Lúc / Bộ đếm về 0 / Ghi chú; khuôn không bộ đếm giữ bố cục cũ. app.css – `.cpick-hero` (nút chụp rộng hết hộp, cao 56 px). Không SQL / Collector.
+**Kiểm tra**: MES_THU kịch bản `KichBan/ShotKhuon_HopChup.mjs` (375×812 + 1366×768: không ô nào được focus, nút chụp trên ô số, cao 56 px, 0 lỗi JS); ChayKiemTra 5 trang liên quan × 2 cỡ 0 lỗi; anh Sơn duyệt ảnh. **ĐÃ CÀI 02/12 22:49**. Quay lại: `Backup\2026-12-02w_hop_chup_bo_dem_20261202_224852\Web`. Máy đang mở cần F5.
+
 ## 2026-12-02 (v) – Trang Người dùng thu gọn trên điện thoại (gói `2026-12-02v_thu_gon_nguoi_dung`)
 **Lý do**: anh Sơn yêu cầu trang Người dùng trên điện thoại hiển thị thu gọn như tab Lịch sử thay khuôn, chạm vào mới hiện chi tiết.
 **Nội dung**: `app.js` – `pageUsers` `draw`: màn ≤ 760 px gọi `grid(..., { mobile })` không `onRow` + cột cuối nút `Sửa` (chỉ hiện khi mở chi tiết); `mline` = họ tên / tên đăng nhập · vai trò · VPN · đăng nhập gần nhất, badge `Đã khóa` (`--alarm`) / `Chờ đổi MK` (`--idle`). Máy tính giữ nguyên (bấm dòng mở hộp sửa). Không sửa `grid()`. Kịch bản mới `CongCu/MayChuThu/KichBan/NguoiDung_ThuGon.mjs`.
@@ -2021,3 +2026,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02u_chip_ngay_shot_gio** lúc 2026-12-02 21:56:17 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02u_chip_ngay_shot_gio_20261202_215606`
 
 > **Đã cài gói 2026-12-02v_thu_gon_nguoi_dung** lúc 2026-12-02 22:32:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02v_thu_gon_nguoi_dung_20261202_223203`
+
+> **Đã cài gói 2026-12-02w_hop_chup_bo_dem** lúc 2026-12-02 22:49:00 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02w_hop_chup_bo_dem_20261202_224852`

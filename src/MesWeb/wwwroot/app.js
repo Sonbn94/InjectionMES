@@ -598,7 +598,7 @@ function dialog(title, fields, onOk, opts) {
   });
   var ov = h('div', { class: opts.inline ? 'loginwrap' : 'overlay' }, dlg);
   (opts.parent || document.body).appendChild(ov);
-  var first = dlg.querySelector('input:not([disabled]),select,textarea'); if (first) first.focus();
+  var first = dlg.querySelector('input:not([disabled]),select,textarea'); if (first && !(opts && opts.noFocus)) first.focus();
   return { close: close, inputs: inputs };
 }
 function confirmBox(text) { return window.confirm(text); }
@@ -4493,7 +4493,7 @@ function pageMoldShot(page, params) {
     }
     function addReading(kind) {
       var pick = photoPicker(
-        function () { if (d && !m.NoCounter && !d.inputs.value.value) setTimeout(function () { d.inputs.value.focus(); }, 300); },
+        function () { if (d && !m.NoCounter && !d.inputs.value.value) setTimeout(function () { if (d && d.inputs && d.inputs.value && !d.inputs.value.value) d.inputs.value.focus(); }, 300); },
         function () { return m.AssetCode; },
         function (v) { if (d && !m.NoCounter && d.inputs && d.inputs.value) { d.inputs.value.value = String(v); d.inputs.value.dispatchEvent(new Event('input')); } },
         function () { return m.MoldId; }
@@ -4504,14 +4504,21 @@ function pageMoldShot(page, params) {
           if (!m.NoCounter && !pick.get()) throw new Error('Chụp ảnh bộ đếm.');
           return api('POST', '/api/moldshot/reading', ocrBody({ moldId: m.MoldId, kind: kind, value: v.value, readAt: v.readAt, reset: v.reset, note: v.note, photo: pick.get(), qr: qv.get() }, pick.get() ? pick.ocr() : null, ''))
             .then(function (r) { toast(r.status === 'Pending' ? 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ xác nhận.' : 'Đã ghi.'); reload(); load(); refreshMsBadge(); });
-        }, { note: m.NoCounter ? 'Khuôn không có bộ đếm: không cần số / ảnh.' : null });
-      var bd = d.inputs.value.closest('.body');
-      if (m.NoCounter) [d.inputs.value, d.inputs.reset].forEach(function (x) { x.closest('.row').style.display = 'none'; });
-      bd.appendChild(h('div', { class: 'row' }, [h('label', { text: 'Ảnh bộ đếm' }), pick.el]));
-      var vRow = d.inputs.value.closest('.row');   // 01/12/2026: ảnh vùng số OCR ngay trên ô nhập – không bị bàn phím điện thoại che
-      vRow.parentNode.insertBefore(pick.anaEl, vRow);
+        }, { note: m.NoCounter ? 'Khuôn không có bộ đếm: không cần số / ảnh.' : null, noFocus: true });
+      var bd = d.inputs.value.closest('.body'), vRow = d.inputs.value.closest('.row');
+      var qrRow = h('div', { class: 'row' }, [h('label', { text: 'Xác nhận khuôn' }), qv.el]);
+      if (m.NoCounter) {
+        [d.inputs.value, d.inputs.reset].forEach(function (x) { x.closest('.row').style.display = 'none'; });
+        bd.appendChild(h('div', { class: 'row' }, [h('label', { text: 'Ảnh bộ đếm' }), pick.el]));
+        vRow.parentNode.insertBefore(pick.anaEl, vRow);
+        bd.appendChild(qrRow);
+      } else {
+        var pb = pick.el.querySelector('button'); if (pb) pb.classList.add('primary');
+        bd.insertBefore(h('div', { class: 'cpick-hero' }, pick.el), vRow);
+        bd.insertBefore(pick.anaEl, vRow);
+        bd.insertBefore(qrRow, vRow.nextSibling);
+      }
       d.inputs.value.addEventListener('focus', function () { setTimeout(function () { if (pick.anaEl.style.display !== 'none') pick.anaEl.scrollIntoView({ block: 'start' }); }, 350); });
-      bd.appendChild(h('div', { class: 'row' }, [h('label', { text: 'Xác nhận khuôn' }), qv.el]));
       qv.setMold({ id: m.MoldId, name: moldLabel(m), asset: m.AssetCode });
     }
     function setQr() {
