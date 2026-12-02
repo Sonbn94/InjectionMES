@@ -1,0 +1,6 @@
+﻿Ngày: 02/12/2026
+Lý do: anh Sơn duyệt sửa 3 lỗi chắc chắn về shot khuôn (từ bảng thống kê logic shot).
+Thay đổi:
+- MesWeb.exe (MoldShot.cs): A1 – kiểm tra trùng dòng "Thiếu số" ca đêm dùng CHARINDEX thay LIKE '%[NIGHT@…]%' ([...] bị SQL hiểu là ký tự đại diện → 02/12 chỉ tạo 3/17 dòng). A3 – lắp / tháo khuôn có số đọc (hoặc Khuôn tháo shot / Shot hỏng) tự đóng dòng "Thiếu số" (hàm chung CloseMissing). A2 – /api/moldcounter/summary thêm PendingMolds, NeedRead, EntryMolds, ActionMolds (đếm theo khuôn, không trùng).
+- app.js: số đỏ menu "Shot khuôn" = số khuôn cần xử lý (cần nhập / chụp shot + chờ xác nhận), tab Nhập liệu / Lịch sử đếm theo khuôn; ô "Shot chờ duyệt" đếm theo khuôn; Tổng quan cập nhật số đỏ menu ngay từ summary (applyMsBadge).
+Không dừng InjectionCollector. Không đổi DB.

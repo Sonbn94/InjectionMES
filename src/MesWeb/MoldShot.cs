@@ -33,9 +33,7 @@ namespace MesWeb
             // dùng chung với trang Thay khuôn / Tổng quan (không gắn chức năng)
             w.Map("GET", "/api/moldcounter/expect", Role.Viewer, Expect);
             w.Map("GET", "/api/moldcounter/photo/{id}", Role.Viewer, Photo);
-            w.Map("GET", "/api/moldcounter/summary", Role.Viewer, c => Safe(() => Sql.Query(
-                "SELECT SUM(CASE WHEN MaintLevel = 1 THEN 1 ELSE 0 END) AS Due, SUM(CASE WHEN MaintLevel = 2 THEN 1 ELSE 0 END) AS Overdue, " +
-                "SUM(PendingCount) AS Pending, SUM(CASE WHEN MissingCount > 0 THEN 1 ELSE 0 END) AS Missing FROM dbo.vw_MoldShotStatus WHERE Active = 1")));
+            w.Map("GET", "/api/moldcounter/summary", Role.Viewer, Summary);
             w.Map("GET", "/api/moldcounter/needread", Role.Viewer, NeedRead);
         }
 
@@ -300,7 +298,21 @@ namespace MesWeb
             {
                 if (p.Kind == "Mount") p.IntervalId = changeId;
                 Insert(p, changeId, user);
+                // 02/12/2026: lắp/tháo có số đọc hoặc bỏ qua hợp lệ cũng tự đóng dòng Missing của khuôn
+                if (p.Value.HasValue)
+                    CloseMissing(p.MoldId, p.ReadAt, "Tự đóng: đã nhập số đọc " + (p.Kind == "Mount" ? "lắp" : "tháo") + " lúc " + p.ReadAt.ToString("dd/MM/yyyy HH:mm"), user);
+                else if (p.Reason == "Khuôn tháo shot" || p.Reason == "Shot hỏng")
+                    CloseMissing(p.MoldId, p.ReadAt, "Tự đóng: " + p.Reason + " lúc " + p.ReadAt.ToString("dd/MM/yyyy HH:mm"), user);
             }
+        }
+
+        // 02/12/2026: tự đóng dòng Missing trước hoặc tại thời điểm t khi đã có số đọc / lý do bỏ qua
+        static int CloseMissing(int moldId, DateTime t, string note, string user)
+        {
+            return Sql.Exec(
+                "UPDATE dbo.MoldCounter SET Status = 'Confirmed', ConfirmedBy = @u, ConfirmedAt = SYSDATETIME(), " +
+                "ConfirmNote = @n WHERE MoldId = @k AND Status = 'Missing' AND ReadAt <= @t",
+                "@u", user, "@n", note, "@k", moldId, "@t", t);
         }
 
         /// <summary>Ghi lỗi giữa chừng: xóa ảnh đã lưu.</summary>
@@ -465,8 +477,9 @@ namespace MesWeb
                 try
                 {
                     string tag = "[NIGHT@" + day + "]";
-                    if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.MoldCounter WHERE MoldId = @k AND Kind = 'Check' AND Status IN ('Missing', 'Confirmed') AND Note LIKE @n",
-                                                   "@k", i.Id, "@n", "%" + tag + "%")) == 0)
+                    // 02/12/2026: CHARINDEX thay LIKE vì [NIGHT@...] trong T-SQL bị hiểu nhầm là lớp ký tự [...]
+                    if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.MoldCounter WHERE MoldId = @k AND Kind = 'Check' AND Status IN ('Missing', 'Confirmed') AND CHARINDEX(@n, Note) > 0",
+                                                   "@k", i.Id, "@n", tag)) == 0)
                         Sql.Exec("INSERT dbo.MoldCounter (MoldId, Kind, MachineId, ReadAt, CounterValue, Status, Reason, Note, CreatedBy) " +
                                  "VALUES (@k, 'Check', @m, @t, NULL, 'Missing', N'Ca đêm không cập nhật', @n, N'Hệ thống')",
                                  "@k", i.Id, "@m", i.MachineId.Value, "@t", ws,
@@ -531,70 +544,118 @@ namespace MesWeb
             public bool Night;
         }
 
-        /// <summary>GET /api/moldcounter/needread: khuôn chưa cập nhật shot (theo ngưỡng shot hoặc thiếu ảnh chốt ca đêm) để cảnh báo trên Tổng quan.</summary>
-        static object NeedRead(Ctx c)
+        /// <summary>Danh sách khuôn cần nhập / chụp shot (dùng chung cho /needread và /summary).</summary>
+        static List<NeedReadItem> NeedReadItems()
         {
-            return Safe(() =>
+            if (!Installed()) return new List<NeedReadItem>();
+            var rules = NotifyApi.Load().Rules;
+            DateTime now = DateTime.Now, ws, dl;
+            var byMold = new Dictionary<int, NeedReadItem>();
+            int limit = SysSettings.Int("moldReadLimitShots");
+            NotifyApi.Rule rDay, rNight;
+            double dayThr = rules != null && rules.TryGetValue("MOLD_DAY", out rDay) ? rDay.Thr : 0;
+            if (limit > 0 && dayThr > 0)
             {
-                var res = new List<object>();
-                if (!Installed()) return res;
-                var rules = NotifyApi.Load().Rules;
-                DateTime now = DateTime.Now, ws, dl;
-                var byMold = new Dictionary<int, NeedReadItem>();
-                int limit = SysSettings.Int("moldReadLimitShots");
-                NotifyApi.Rule rDay, rNight;
-                double dayThr = rules != null && rules.TryGetValue("MOLD_DAY", out rDay) ? rDay.Thr : 0;
-                if (limit > 0 && dayThr > 0)
+                DataTable tDay = ReadDueMolds(dayThr, limit, now);
+                foreach (DataRow r in tDay.Rows)
                 {
-                    DataTable tDay = ReadDueMolds(dayThr, limit, now);
-                    foreach (DataRow r in tDay.Rows)
+                    int id = Convert.ToInt32(r["MoldId"]);
+                    long shots = Convert.ToInt64(r["Shots"]);
+                    byMold[id] = new NeedReadItem
+                    {
+                        MoldId = id,
+                        MachineId = Convert.ToInt32(r["MountedMachineId"]),
+                        Machine = Convert.ToString(r["Machine"]),
+                        Name = MoldDisp(r),
+                        Kind = "shot",
+                        Shots = shots,
+                        Limit = limit,
+                        Pct = (int)Math.Round(shots * 100.0 / limit),
+                        FromAt = ((DateTime)r["FromAt"]).ToString("HH:mm dd/MM")
+                    };
+                }
+            }
+            NightWindow(now, out ws, out dl);
+            double soonMin = rules != null && rules.TryGetValue("MOLD_NIGHT_SOON", out rNight) ? rNight.Thr : 0;
+            if (now >= dl.AddMinutes(-soonMin) && now < ws.AddDays(1))
+            {
+                DataTable tNight = NightMissingMolds(ws, dl);
+                if (tNight != null)
+                {
+                    foreach (DataRow r in tNight.Rows)
                     {
                         int id = Convert.ToInt32(r["MoldId"]);
-                        long shots = Convert.ToInt64(r["Shots"]);
+                        NeedReadItem cur;
+                        if (byMold.TryGetValue(id, out cur)) { cur.Night = true; continue; }
                         byMold[id] = new NeedReadItem
                         {
                             MoldId = id,
                             MachineId = Convert.ToInt32(r["MountedMachineId"]),
                             Machine = Convert.ToString(r["Machine"]),
                             Name = MoldDisp(r),
-                            Kind = "shot",
-                            Shots = shots,
-                            Limit = limit,
-                            Pct = (int)Math.Round(shots * 100.0 / limit),
-                            FromAt = ((DateTime)r["FromAt"]).ToString("HH:mm dd/MM")
+                            Kind = "night"
                         };
                     }
                 }
-                NightWindow(now, out ws, out dl);
-                double soonMin = rules != null && rules.TryGetValue("MOLD_NIGHT_SOON", out rNight) ? rNight.Thr : 0;
-                if (now >= dl.AddMinutes(-soonMin) && now < ws.AddDays(1))
+            }
+            var items = new List<NeedReadItem>(byMold.Values);
+            items.Sort((a, b) =>
+            {
+                int cmp = string.Compare(a.Machine, b.Machine, StringComparison.OrdinalIgnoreCase);
+                return cmp != 0 ? cmp : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            });
+            return items;
+        }
+
+        /// <summary>GET /api/moldcounter/summary: giữ nguyên 4 cột cũ + thêm số khuôn duy nhất cho menu/tổng quan (02/12/2026).</summary>
+        static object Summary(Ctx c)
+        {
+            return Safe(() =>
+            {
+                DataTable dt = Sql.Query(
+                    "SELECT SUM(CASE WHEN MaintLevel = 1 THEN 1 ELSE 0 END) AS Due, SUM(CASE WHEN MaintLevel = 2 THEN 1 ELSE 0 END) AS Overdue, " +
+                    "SUM(PendingCount) AS Pending, SUM(CASE WHEN MissingCount > 0 THEN 1 ELSE 0 END) AS Missing FROM dbo.vw_MoldShotStatus WHERE Active = 1");
+                int due = 0, overdue = 0, pending = 0, missing = 0;
+                if (dt.Rows.Count > 0)
                 {
-                    DataTable tNight = NightMissingMolds(ws, dl);
-                    if (tNight != null)
-                    {
-                        foreach (DataRow r in tNight.Rows)
-                        {
-                            int id = Convert.ToInt32(r["MoldId"]);
-                            NeedReadItem cur;
-                            if (byMold.TryGetValue(id, out cur)) { cur.Night = true; continue; }
-                            byMold[id] = new NeedReadItem
-                            {
-                                MoldId = id,
-                                MachineId = Convert.ToInt32(r["MountedMachineId"]),
-                                Machine = Convert.ToString(r["Machine"]),
-                                Name = MoldDisp(r),
-                                Kind = "night"
-                            };
-                        }
-                    }
+                    DataRow r = dt.Rows[0];
+                    due = r["Due"] == DBNull.Value ? 0 : Convert.ToInt32(r["Due"]);
+                    overdue = r["Overdue"] == DBNull.Value ? 0 : Convert.ToInt32(r["Overdue"]);
+                    pending = r["Pending"] == DBNull.Value ? 0 : Convert.ToInt32(r["Pending"]);
+                    missing = r["Missing"] == DBNull.Value ? 0 : Convert.ToInt32(r["Missing"]);
                 }
-                var items = new List<NeedReadItem>(byMold.Values);
-                items.Sort((a, b) =>
+                var missingSet = new HashSet<int>();
+                var pendingSet = new HashSet<int>();
+                DataTable dm = Sql.Query("SELECT MoldId, MissingCount, PendingCount FROM dbo.vw_MoldShotStatus WHERE Active = 1 AND (MissingCount > 0 OR PendingCount > 0)");
+                foreach (DataRow r in dm.Rows)
                 {
-                    int cmp = string.Compare(a.Machine, b.Machine, StringComparison.OrdinalIgnoreCase);
-                    return cmp != 0 ? cmp : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
-                });
-                foreach (var x in items)
+                    int mid = Convert.ToInt32(r["MoldId"]);
+                    if (r["MissingCount"] != DBNull.Value && Convert.ToInt32(r["MissingCount"]) > 0) missingSet.Add(mid);
+                    if (r["PendingCount"] != DBNull.Value && Convert.ToInt32(r["PendingCount"]) > 0) pendingSet.Add(mid);
+                }
+                var needSet = new HashSet<int>();
+                try { foreach (var x in NeedReadItems()) needSet.Add(x.MoldId); }
+                catch { }
+                var entrySet = new HashSet<int>(needSet);
+                entrySet.UnionWith(missingSet);
+                var actionSet = new HashSet<int>(entrySet);
+                actionSet.UnionWith(pendingSet);
+                return new[]
+                {
+                    Json.Obj("Due", due, "Overdue", overdue, "Pending", pending, "Missing", missing,
+                             "PendingMolds", pendingSet.Count, "NeedRead", needSet.Count,
+                             "EntryMolds", entrySet.Count, "ActionMolds", actionSet.Count)
+                };
+            });
+        }
+
+        /// <summary>GET /api/moldcounter/needread: khuôn chưa cập nhật shot (theo ngưỡng shot hoặc thiếu ảnh chốt ca đêm) để cảnh báo trên Tổng quan.</summary>
+        static object NeedRead(Ctx c)
+        {
+            return Safe(() =>
+            {
+                var res = new List<object>();
+                foreach (var x in NeedReadItems())
                 {
                     res.Add(x.Night
                         ? Json.Obj("moldId", x.MoldId, "machineId", x.MachineId, "machine", x.Machine, "name", x.Name,
@@ -657,8 +718,7 @@ namespace MesWeb
             {
                 var sp = new Pending { MoldId = mold, Kind = "Check", ReadAt = t, Value = null, Status = "Confirmed", Reason = skip, Note = Trim(c.S("note"), 300) };
                 Insert(sp, null, c.Session.UserName);
-                int closedSkip = Sql.Exec("UPDATE dbo.MoldCounter SET Status = 'Confirmed', ConfirmedBy = @u, ConfirmedAt = SYSDATETIME(), ConfirmNote = @n WHERE MoldId = @k AND Status = 'Missing' AND ReadAt <= @t",
-                                          "@u", c.Session.UserName, "@n", "Tự đóng: " + skip + " lúc " + t.ToString("dd/MM/yyyy HH:mm"), "@k", mold, "@t", t);
+                int closedSkip = CloseMissing(mold, t, "Tự đóng: " + skip + " lúc " + t.ToString("dd/MM/yyyy HH:mm"), c.Session.UserName);
                 c.Audit("Đọc bộ đếm khuôn", k.Name + ": " + skip);
                 return Json.Obj("ok", true, "status", "Confirmed", "deviation", null, "expected", null, "closedMissing", closedSkip);
             }
@@ -689,10 +749,7 @@ namespace MesWeb
             // 21/11/2026: đã có số đọc mới (hoặc ghi bảo dưỡng) → các lần lắp / tháo trước đó "thiếu số" không còn chờ nhập nữa
             int closed = 0;
             if (p.Value.HasValue || kind == "Maint")
-                closed = Sql.Exec("UPDATE dbo.MoldCounter SET Status = 'Confirmed', ConfirmedBy = @u, ConfirmedAt = SYSDATETIME(), " +
-                                  "ConfirmNote = @n WHERE MoldId = @k AND Status = 'Missing' AND ReadAt <= @t",
-                                  "@u", c.Session.UserName, "@n", "Tự đóng: đã nhập số " + (kind == "Maint" ? "bảo dưỡng" : "đọc kiểm tra") + " lúc " + t.ToString("dd/MM/yyyy HH:mm"),
-                                  "@k", mold, "@t", t);
+                closed = CloseMissing(mold, t, "Tự đóng: đã nhập số " + (kind == "Maint" ? "bảo dưỡng" : "đọc kiểm tra") + " lúc " + t.ToString("dd/MM/yyyy HH:mm"), c.Session.UserName);
             c.Audit(kind == "Maint" ? "Bảo dưỡng khuôn" : "Đọc bộ đếm khuôn",
                     k.Name + ": " + (p.Value.HasValue ? p.Value.Value.ToString("N0", Vi) : "–") + (p.Status == "Pending" ? " (lệch " + p.Deviation + ")" : ""));
             return Json.Obj("ok", true, "status", p.Status, "deviation", p.Deviation, "expected", p.Expected, "closedMissing", closed);

@@ -1216,9 +1216,10 @@ function pageOverview(page) {
     }
     if (c2) { var k = (c2.actions || 0) + (c2.late || 0) + (c2.mold || 0); if (k > 0) { var b = sbox('Việc check sheet', k, 'var(--alarm)'); b.title = 'Check sheet cần xử lý: ' + (c2.actions || 0) + ' việc mở, ' + (c2.late || 0) + ' mẫu quá hạn, ' + (c2.mold || 0) + ' máy chưa kiểm sau thay khuôn'; b.onclick = function () { location.hash = '#checksheet?tab=act'; }; add(b); } }
     if (s) {
-      // 21/11/2026: bấm → mở Shot khuôn lọc sẵn đúng các khuôn đó
+      // 21/11/2026: bấm → mở Shot khuôn lọc sẵn đúng các khuôn đó; 02/12/2026: Shot chờ duyệt đếm theo khuôn
+      var pendM = s.PendingMolds != null ? s.PendingMolds : s.Pending;
       [['Quá hạn bảo dưỡng', s.Overdue, 'var(--alarm)', 'warn', 'Khuôn quá hạn bảo dưỡng'], ['Sắp bảo dưỡng', s.Due, 'var(--idle)', 'warn', 'Khuôn sắp đến hạn BD'],
-        ['Thiếu số shot', s.Missing, 'var(--idle)', 'miss', 'Khuôn chờ nhập số shot'], ['Shot chờ duyệt', s.Pending, 'var(--idle)', 'pend', 'Số đếm khuôn chờ xác nhận']]
+        ['Thiếu số shot', s.Missing, 'var(--idle)', 'miss', 'Khuôn chờ nhập số shot'], ['Shot chờ duyệt', pendM, 'var(--idle)', 'pend', 'Khuôn có số đếm chờ xác nhận']]
         .forEach(function (x) { if (x[1] > 0) { var b = sbox(x[0], x[1], x[2]); b.title = x[4] + ' · Bấm để xem danh sách khuôn'; b.onclick = function () { location.hash = '#moldshot?only=' + x[3] + '&_=' + Date.now(); }; add(b); } });
     }
   }
@@ -1292,7 +1293,7 @@ function pageOverview(page) {
       if (fetchExtras) {
         if (PAGES.some(function (p) { return p.id === 'checksheet' && canView(p); })) api('GET', '/api/checksheet/summary').then(function (c2) { xc.cs = c2; drawExtras(); }, function () { });
         if (canView({ id: 'moldshot', level: 0 })) {
-          api('GET', '/api/moldcounter/summary').then(function (s) { xc.ms = s && s[0] || {}; drawExtras(); }, function () { });
+          api('GET', '/api/moldcounter/summary').then(function (s) { xc.ms = s && s[0] || {}; drawExtras(); applyMsBadge(xc.ms); }, function () { });
           api('GET', '/api/moldcounter/needread').then(function (nr) { drawNeedRead(nr || []); }, function () { });
         }
       }
@@ -3329,15 +3330,26 @@ function refreshDtBadge() {
     setBadge('downtime', s.pending, s.pending + ' lần dừng từ ' + s.minMinutes + ' phút trong ca hiện tại chưa có lý do');
   }, function () { });
 }
-/** Số khuôn chờ nhập số shot + số đếm chờ xác nhận cạnh mục "Shot khuôn" và tab trong trang; tự cập nhật 2 phút/lần. */
+/** Số khuôn cần nhập / chụp shot + số khuôn có số đếm chờ xác nhận cạnh mục "Shot khuôn" và tab trong trang; tự cập nhật 2 phút/lần (02/12/2026). */
 function refreshMsBadge() {
   if (!state.msOn) return;
-  api('GET', '/api/moldcounter/summary').then(function (s) {
-    var r = (s && s[0]) || {}, miss = r.Missing || 0, pend = r.Pending || 0;
-    setBadge('moldshot', miss + pend, miss + ' khuôn chờ nhập số shot, ' + pend + ' số đếm chờ xác nhận');
-    setBadge('ms:entry', miss, miss + ' khuôn chờ nhập số shot');
-    setBadge('ms:hist', pend, pend + ' số đếm chờ xác nhận');
-  }, function () { });
+  api('GET', '/api/moldcounter/summary').then(function (s) { applyMsBadge((s && s[0]) || {}); }, function () { });
+}
+function applyMsBadge(r) {
+  if (!state.msOn) return;
+  {
+    if (r.ActionMolds == null) {
+      var miss = r.Missing || 0, pend = r.Pending || 0;
+      setBadge('moldshot', miss + pend, miss + ' khuôn chờ nhập số shot, ' + pend + ' số đếm chờ xác nhận');
+      setBadge('ms:entry', miss, miss + ' khuôn chờ nhập số shot');
+      setBadge('ms:hist', pend, pend + ' số đếm chờ xác nhận');
+      return;
+    }
+    var entry = r.EntryMolds || 0, pm = r.PendingMolds || 0;
+    setBadge('moldshot', r.ActionMolds || 0, entry + ' khuôn cần nhập / chụp shot, ' + pm + ' khuôn chờ xác nhận');
+    setBadge('ms:entry', entry, entry + ' khuôn cần nhập / chụp shot');
+    setBadge('ms:hist', pm, pm + ' khuôn có số đếm chờ xác nhận');
+  }
 }
 
 /** Hoạt động máy: nhắc việc check sheet đang mở / chưa kiểm sau thay khuôn của máy này. */

@@ -1,29 +1,26 @@
-﻿CẬP NHẬT – 2026-12-02 18:05:40
-Gói: 2026-12-02o_tong_quan_shot_khuon
+﻿CẬP NHẬT – 2026-12-02 18:48:32
+Gói: 2026-12-02p_sua_loi_shot_khuon
 Lý do / nội dung:
    Ngày: 02/12/2026
-   Lý do: anh Sơn yêu cầu – khuôn chưa cập nhật shot phải cảnh báo trên trang chủ (Tổng quan xưởng) như ô Check sheet, và có nhãn đỏ "Shot" ở góc phải dưới ô máy; các ô tóm tắt bằng nhau, tiêu đề ngắn gọn.
+   Lý do: anh Sơn duyệt sửa 3 lỗi chắc chắn về shot khuôn (từ bảng thống kê logic shot).
    Thay đổi:
-   - MesWeb.exe (MoldShot.cs): API mới GET /api/moldcounter/needread – khuôn đang lắp có shot từ lần chụp gần nhất ≥ ngưỡng MOLD_DAY (90% của 4.000) hoặc ca đêm chưa chụp (từ giờ nhắc trước chốt đến 20:00); tách truy vấn DetectMoldDay thành ReadDueMolds (hành vi thông báo không đổi).
-   - app.js, app.css: Tổng quan – ô tóm tắt "Chưa chụp shot" (đỏ, bấm mở Shot khuôn), nhãn đỏ "Shot" góc phải dưới ô máy; mọi ô tóm tắt cùng kích thước; tiêu đề rút gọn (OEE ca, Tiến độ ca, Việc check sheet, Sắp bảo dưỡng, Quá hạn bảo dưỡng, Thiếu số shot, Shot chờ duyệt), rê chuột hiện tên đầy đủ.
-   - huongdan.html: cập nhật mục Tổng quan xưởng.
+   - MesWeb.exe (MoldShot.cs): A1 – kiểm tra trùng dòng "Thiếu số" ca đêm dùng CHARINDEX thay LIKE '%[NIGHT@…]%' ([...] bị SQL hiểu là ký tự đại diện → 02/12 chỉ tạo 3/17 dòng). A3 – lắp / tháo khuôn có số đọc (hoặc Khuôn tháo shot / Shot hỏng) tự đóng dòng "Thiếu số" (hàm chung CloseMissing). A2 – /api/moldcounter/summary thêm PendingMolds, NeedRead, EntryMolds, ActionMolds (đếm theo khuôn, không trùng).
+   - app.js: số đỏ menu "Shot khuôn" = số khuôn cần xử lý (cần nhập / chụp shot + chờ xác nhận), tab Nhập liệu / Lịch sử đếm theo khuôn; ô "Shot chờ duyệt" đếm theo khuôn; Tổng quan cập nhật số đỏ menu ngay từ summary (applyMsBadge).
    Không dừng InjectionCollector. Không đổi DB.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02o_tong_quan_shot_khuon_20261202_180540\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02p_sua_loi_shot_khuon_20261202_184832\Web
    + MesWeb.exe
-   + wwwroot\app.css
    + wwwroot\app.js
-   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261202.log:
-     2026-12-02 18:05:23 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-02 18:05:40 === MesWeb đã dừng ===
-     2026-12-02 18:05:48 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-02 18:05:48 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-12-02 18:05:49 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 18/10–01/01, PO tuần 29 mã, bỏ 100 mã không Injection
+     2026-12-02 18:48:15 Lý do dừng tự động: đã gán 4 sự kiện.
+     2026-12-02 18:48:32 === MesWeb đã dừng ===
+     2026-12-02 18:48:40 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-02 18:48:40 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-02 18:48:41 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 18/10–01/01, PO tuần 29 mã, bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02o_tong_quan_shot_khuon_20261202_180540\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02p_sua_loi_shot_khuon_20261202_184832\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

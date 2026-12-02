@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (p) – Sửa 3 lỗi shot khuôn: Thiếu số ca đêm, số đỏ menu, lắp/tháo đóng Thiếu số (gói `2026-12-02p_sua_loi_shot_khuon`)
+**Lý do**: (A1) `DetectNightLate` kiểm tra trùng bằng `Note LIKE '%[NIGHT@yyyyMMdd]%'` bị T-SQL hiểu `[...]` là lớp ký tự nên bỏ sót tạo dòng `Missing`; (A2) số đỏ menu `Shot khuôn` và ô `Shot chờ duyệt` cộng lệch đơn vị (số khuôn + số dòng) và thiếu khuôn `needread`; (A3) lắp/tháo khuôn có số đọc không tự đóng dòng `Missing` trước đó của khuôn.
+**Nội dung**:
+- `src\MesWeb\MoldShot.cs`: (A1) đổi `DetectNightLate` sang `CHARINDEX(@n, Note) > 0` với `@n = tag` (đã rà toàn bộ 37 file `src\MesWeb\*.cs`, không còn chỗ nào khác dùng `LIKE` với chuỗi chứa `[`); (A2) tách `NeedReadItems()` dùng chung cho `NeedRead` và `Summary` (`GET /api/moldcounter/summary`), giữ nguyên 4 cột cũ (`Due`, `Overdue`, `Pending`, `Missing`) và bổ sung `PendingMolds`, `NeedRead`, `EntryMolds`, `ActionMolds` tính theo số khuôn duy nhất; (A3) tách helper `CloseMissing(moldId, t, note, user)` dùng chung cho `AddReading` và `Commit` (tự đóng dòng `Missing` có `ReadAt <= p.ReadAt` khi lắp/tháo có số đọc hoặc skip `Khuôn tháo shot` / `Shot hỏng`).
+- `src\MesWeb\wwwroot\app.js`: (A2) `refreshMsBadge` hiển thị `ActionMolds` / `EntryMolds` / `PendingMolds` theo đúng số khuôn (có fallback về công thức cũ khi thiếu `ActionMolds`); `drawExtras` đổi ô `Shot chờ duyệt` sang `PendingMolds` (fallback `Pending`, tooltip `Khuôn có số đếm chờ xác nhận`); `pageOverview` gọi thêm `refreshMsBadge()` sau khi nhận `/api/moldcounter/needread`.
+**Kiểm tra**: MSBuild 0 lỗi, `node --check` OK; MES_THU `/api/moldcounter/summary` 516 ms trả `ActionMolds = NeedRead = 13`, số đỏ menu Shot khuôn = 13 khớp ô "Chưa chụp shot"; kịch bản `TongQuan_ShotKhuon.mjs` + `canh_bao_shot_24h.mjs` 0 lỗi JS; ChayKiemTra 29 trang × 3 cỡ 0 lỗi. Claude tự sửa: tách `applyMsBadge(r)` để Tổng quan cập nhật số đỏ menu từ summary vừa lấy (bỏ lệnh gọi summary thừa sau needread). Bản thật: 18:49:37 tạo đủ 13 dòng "Thiếu số" cho 13 khuôn ca đêm chưa nhập (trước chỉ 3/17). Không đổi DB, không dừng InjectionCollector. **ĐÃ CÀI 02/12 18:48**. Quay lại: `Backup\2026-12-02p_sua_loi_shot_khuon_20261202_184832\Web`.
+
 ## 2026-12-02 (o) – Tổng quan: cảnh báo khuôn chưa cập nhật shot + ô tóm tắt bằng nhau (gói `2026-12-02o_tong_quan_shot_khuon`)
 **Lý do**: anh Sơn yêu cầu hiển thị trực tiếp cảnh báo khuôn chưa cập nhật shot ngay trên trang chủ `#overview` kèm nút/cờ đỏ trên từng ô máy để vận hành nhận biết và bấm mở thẳng đúng khuôn ở màn Shot khuôn.
 **Nội dung**:
@@ -1953,3 +1960,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02n_tia_thong_so_shot_cu** lúc 2026-12-02 17:19:00 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02n_tia_thong_so_shot_cu_20261202_171848`
 
 > **Đã cài gói 2026-12-02o_tong_quan_shot_khuon** lúc 2026-12-02 18:05:52 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02o_tong_quan_shot_khuon_20261202_180540`
+
+> **Đã cài gói 2026-12-02p_sua_loi_shot_khuon** lúc 2026-12-02 18:48:44 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02p_sua_loi_shot_khuon_20261202_184832`
