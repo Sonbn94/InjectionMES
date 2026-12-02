@@ -8,11 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (u) – Chip chọn nhanh ngày cho trang Shot theo giờ (gói `2026-12-02u_chip_ngay_shot_gio`)
+**Lý do**: anh Sơn yêu cầu thêm chip ngày giống trang OEE theo ca vào trang Shot theo giờ.
+**Nội dung**: `app.js` – `dateChips(from, to, onPick)` cho phép `to = null` (trang 1 ô ngày: chỉ 3 chip Hôm nay / Hôm qua / Hôm kia; so khớp `.on`, gán, nghe sự kiện chỉ trên `from`); trang 2 ô ngày giữ nguyên. `pageShotHour` thêm `dateChips(day, null, load)` cuối `.bar.anabar`, sau khi tải tự điền ngày thì phát `input` để tô chip. `CongCu/MayChuThu/KichBan/ChipNgay.mjs` thêm #shothour (3 chip, bấm Hôm qua → đúng ngày, 1 lần gọi `/api/shothour`).
+**Kiểm tra**: `node --check`; MES_THU `ChipNgay.mjs` đạt ở 1366 / 375 (các trang cũ không đổi); 29 trang × 3 cỡ 0 lỗi; ảnh trước / sau gửi anh Sơn. **ĐÃ CÀI 02/12 21:56** (phiên Claude có quyền Admin). Quay lại: `Backup\2026-12-02u_chip_ngay_shot_gio_20261202_215606\Web`. Màn hình đang mở cần F5.
+
 ## 2026-12-02 (t) – Sửa dừng ngắn tự động gán cho lần dừng dài (gói `2026-12-02t_sua_dung_ngan_dai`)
 **Lý do**: anh Sơn hỏi vì sao A-14 có "Dừng ngắn (tự động)" 363 / 637 phút. Lần dừng ngắn bị luật 4 gán `DUNGNGAN` trước khi máy chạy lại đủ `runSec`; khi máy dừng tiếp và gộp vào cùng lần dừng dài, luật 0 và `usp_InheritStopReason` chép tiếp `DUNGNGAN` cho cả đoạn dài hàng trăm phút.
 **Nội dung**:
 - `src\MesWeb\DowntimeAuto.cs` (`RunCore`): luật 4 thêm điều kiện `(now - en).TotalSeconds >= run` để chỉ gán `DUNGNGAN` khi lần dừng đã chốt; mở rộng truy vấn lấy thêm nhóm `Reasons = 1`, `ReasonCode = @short`, `StopSec >= @minSec` và đặt kiểm tra trước luật 0 để gỡ `ReasonCode = NULL` cho các đoạn `UpdatedBy LIKE N'Tự động%'` rồi `continue` (giữ nguyên đoạn người dùng tự chọn); nhóm có `DUNGNGAN` người dùng tự chọn không gỡ (`NOT EXISTS`) mà để luật 0 nối tiếp – tránh vòng gán/gỡ mỗi phút.
-**Kiểm tra**: MSBuild 0 lỗi; MES_THU (dữ liệu tới 02/12 17:08): A-14 gỡ đủ 18 đoạn từ 02:41, gọi lại sau 60 s không gán lại; toàn bộ 789 đoạn / 27 máy (18/11–02/12) được gỡ, không đụng DUNGNGAN người dùng chọn; danh sách nhắc ca hiện tại +2 lần dừng; OEE không đổi. 29 trang × 3 cỡ 0 lỗi. **CHỜ CÀI** – gói chỉ Web, cần chạy `CAP_NHAT.bat nogit` Run as administrator (phiên Claude không có quyền Admin).
+**Kiểm tra**: MSBuild 0 lỗi; MES_THU (dữ liệu tới 02/12 17:08): A-14 gỡ đủ 18 đoạn từ 02:41, gọi lại sau 60 s không gán lại; toàn bộ 789 đoạn / 27 máy (18/11–02/12) được gỡ, không đụng DUNGNGAN người dùng chọn; danh sách nhắc ca hiện tại +2 lần dừng; OEE không đổi. 29 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 02/12 21:27** (anh Sơn chạy `CAP_NHAT.bat`). Bản thật: 21:27:48 gỡ dừng ngắn sai ở 800 đoạn, A-14 từ 02:40 không còn `DUNGNGAN`.
 
 ---
 
@@ -2005,3 +2010,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02r_nhac_bat_thong_bao** lúc 2026-12-02 20:14:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02r_nhac_bat_thong_bao_20261202_201356`
 
 > **Đã cài gói 2026-12-02s_pm_khuon_may_chu** lúc 2026-12-02 20:15:35 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02s_pm_khuon_may_chu_20261202_201527`
+
+> **Đã cài gói 2026-12-02t_sua_dung_ngan_dai** lúc 2026-12-02 21:27:26 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02t_sua_dung_ngan_dai_20261202_212714`
+
+> **Đã cài gói 2026-12-02u_chip_ngay_shot_gio** lúc 2026-12-02 21:56:17 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02u_chip_ngay_shot_gio_20261202_215606`
