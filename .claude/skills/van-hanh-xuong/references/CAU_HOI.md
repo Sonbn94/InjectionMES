@@ -26,19 +26,19 @@
 - [x] (A) Ai thay khuôn (đội riêng hay công nhân + kỹ thuật)? Ai bấm ghi nhận thay khuôn trên MES? → kỹ thuật khuôn thay + tự ghi (02/12, TO_CHUC.md)
 - [~] (A) Ai chụp / nhập số shot khuôn (bộ đếm cơ khí), bao lâu một lần? Ai xác nhận số lệch? → kỹ thuật nào cũng nhập, theo số đỏ menu (02/12); còn hỏi: ai xác nhận số lệch
 - [x] (A) Ai được đặt điều kiện đúc chuẩn và sửa setpoint trên máy? Có quy định phải ghi chú khi đổi thông số không? → chỉ kỹ thuật đúc; muốn ghi lý do trên MES (02/12, TO_CHUC.md)
-- [~] (B) Bảo dưỡng khuôn (BD) theo shot: ai lên lịch, ai làm, ghi ở đâu ngoài MES? → VP thống kê Excel + nhóm chat; ảnh PM gửi khách xác nhận (02/12); còn hỏi: "rút shot chờ PM" nghĩa là gì, ai làm PM
+- [x] (B) Bảo dưỡng khuôn (BD) theo shot: ai lên lịch, ai làm, ghi ở đâu ngoài MES? → VP thống kê Excel + nhóm chat; ảnh PM gửi khách xác nhận (02/12); PM 30k shot, cảnh báo 80%, KT khuôn làm, VP gửi ảnh (02/12, TO_CHUC.md)
 - [ ] (C) Bảo trì máy (không phải khuôn): ai phụ trách, có muốn ghi trên MES không?
 
 ## 5. Kế hoạch – kho – QC
 - [~] (A) Ai lập file Excel KHSX, cập nhật lúc nào, để ở đâu? Có đổi kế hoạch giữa ca không? → phòng kế hoạch, hằng ngày (02/12); còn hỏi: đổi giữa ca
-- [ ] (B) QC kiểm tra ở đâu (tại máy / khu QC)? NG do QC phát hiện có nhập MES không?
+- [~] (B) QC kiểm tra ở đâu (tại máy / khu QC)? NG do QC phát hiện có nhập MES không? → QC riêng, kiểm tại máy (02/12); NG ghi giấy
 - [ ] (B) Báo cáo shot cho khách hàng: ai làm, gửi khách nào, bao lâu một lần?
 - [ ] (C) Kho nguyên liệu / thành phẩm có liên quan MES không (sấy hạt, xuất kho theo lệnh)?
 
 ## 6. Quản lý & sử dụng số liệu
 - [x] (A) Quản lý xem MES / Grafana lúc nào, chỉ số nào quan trọng nhất (OEE, sản lượng, NG, dừng máy)? → TV Andon + báo cáo tuần/tháng; OEE + sản lượng so KH (02/12)
 - [x] (A) Có họp giao ban hằng ngày / tuần dùng số liệu MES không? Cần báo cáo dạng gì? → chưa họp bằng số liệu MES (02/12)
-- [ ] (B) Thông báo (chuông / điện thoại): ai cần nhận loại thông báo nào?
+- [x] (B) Thông báo (chuông / điện thoại): ai cần nhận loại thông báo nào? → 4 loại theo vai trò (02/12, TO_CHUC.md)
 - [ ] (B) Ai duyệt báo lỗi / góp ý trên web?
 
 ## 7. Hiện trạng & khó khăn

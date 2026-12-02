@@ -53,3 +53,8 @@ Nguồn đối chiếu: `src/MesWeb/Access.cs`, `TaiLieu/TINH_NANG.md`, `.claude
 | 02/12/2026 | **Chưa họp giao ban bằng số liệu MES.** |
 | 02/12/2026 | **Bảo dưỡng khuôn (PM): nhân viên văn phòng thống kê shot bằng Excel**, cảnh báo trên nhóm chat các khuôn cần PM / sắp tới kỳ PM; khuôn cần sản xuất gấp thì báo kỹ thuật "rút shot chờ PM" (nguyên văn anh Sơn – cần hỏi lại nghĩa). **Khuôn PM xong phải chụp ảnh gửi khách hàng xác nhận trước khi đưa lại vào sản xuất.** → có vai trò "nhân viên văn phòng thống kê shot / PM". |
 | 02/12/2026 | **Mục tiêu 3–6 tháng: bỏ giấy (NG, check sheet, giao ca); nâng OEE / sản lượng theo KH; báo cáo tự động cho khách hàng / ban giám đốc.** |
+| 02/12/2026 | **Quy định PM khuôn: 30.000 shot / lần PM; đạt 80 % (24.000 shot) phải cảnh báo PM; mỗi ngày không chạy quá 4.000 shot sản xuất** (cần hỏi lại: 4.000 shot / khuôn / ngày?). |
+| 02/12/2026 | **"Rút shot chờ PM" = tháo bộ đếm (counter) để chạy hàng gấp, chạy xong hạ khuôn đi PM** → khi đó bộ đếm cơ khí không đếm, số shot thật lấy từ máy (MES). |
+| 02/12/2026 | **PM: kỹ thuật khuôn làm, nhân viên văn phòng gửi ảnh cho khách xác nhận.** |
+| 02/12/2026 | **Có QC riêng, kiểm tra tại máy.** |
+| 02/12/2026 | **Thông báo điện thoại mong muốn:** kỹ thuật – máy dừng / lỗi lâu; KT khuôn + văn phòng – khuôn sắp / quá kỳ PM; trưởng ca – sản lượng chậm so KH; quản lý – tóm tắt cuối ca. |

@@ -42,3 +42,12 @@ Thao tác ghi 7 ngày theo Role: Admin – thay khuôn 18, ghi shot 28, xác nh�
 | 8 | **Tóm tắt ca / giao ban 1 trang** (OEE, sản lượng so KH, dừng chính, NG) dùng chung cho giao ca (#2) và báo cáo tự động cho khách / ban giám đốc | Mục tiêu 3–6 tháng; chưa họp bằng số liệu MES |
 
 **Mục tiêu 3–6 tháng (anh Sơn, 02/12/2026):** bỏ giấy (NG, check sheet, giao ca) · nâng OEE / sản lượng theo KH · báo cáo tự động cho khách hàng / ban giám đốc.
+
+## 4. Lệch giữa quy định và cấu hình MES (đo 02/12/2026)
+| Quy định (anh Sơn) | MES hiện tại | Đề xuất |
+|---|---|---|
+| PM 30.000 shot / lần | 233 khuôn đặt `Mold.MaintIntervalShots = 30000`; **25 khuôn để trống → dùng mặc định `moldDefaultMaint` = 50.000** | Đổi mặc định thành 30.000 (Hệ thống → Cài đặt, nhóm Khuôn) hoặc điền 25 khuôn – hỏi anh trước |
+| Cảnh báo ở 80 % | Ngưỡng Sắp hạn / Quá hạn chỉnh ở Hệ thống → Thông báo (chưa đối chiếu giá trị) | Kiểm tra quy tắc thông báo PM = 80 % |
+| ≤ 4.000 shot / ngày | Chưa có cảnh báo | Ý tưởng: cảnh báo khuôn vượt 4.000 shot / ngày |
+| Thông báo theo vai trò (4 loại) | Có quy tắc STOP_LONG cho Supervisor + Engineer; chưa đối chiếu loại khác | Rà `#notify` theo danh sách TO_CHUC 02/12 |
+| Chỉ kỹ thuật đúc sửa điều kiện đúc | Mọi Engineer sửa được `#cond` | Ý tưởng #3 |
