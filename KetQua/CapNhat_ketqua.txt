@@ -1,26 +1,29 @@
-﻿CẬP NHẬT – 2026-12-02 14:15:19
-Gói: 2026-12-02h_chuan_hoa_mau
+﻿CẬP NHẬT – 2026-12-02 18:05:40
+Gói: 2026-12-02o_tong_quan_shot_khuon
 Lý do / nội dung:
    Ngày: 02/12/2026
-   Lý do: anh Sơn duyệt chuẩn hóa màu CSS (gói A) – đưa mã màu viết thẳng về biến, giao diện giữ nguyên.
+   Lý do: anh Sơn yêu cầu – khuôn chưa cập nhật shot phải cảnh báo trên trang chủ (Tổng quan xưởng) như ô Check sheet, và có nhãn đỏ "Shot" ở góc phải dưới ô máy; các ô tóm tắt bằng nhau, tiêu đề ngắn gọn.
    Thay đổi:
-   - app.css: thêm 32 biến màu vào :root (tổng 43), thay ~360 mã màu viết thẳng bằng var(--…); gộp màu hiếm về biến gần nhất. Giữ nguyên màn hình mô phỏng máy Fanuc/Sumitomo, camera QR, chữ ký, @media print.
-   - app.js: màu trạng thái / giao diện → var(--…); canvas biểu đồ đọc màu qua cssv('--…'); sửa var(--border)/var(--muted) chưa khai báo (huy hiệu Nghỉ xưởng / Miễn phí mất nền).
-   Không dừng InjectionCollector.
+   - MesWeb.exe (MoldShot.cs): API mới GET /api/moldcounter/needread – khuôn đang lắp có shot từ lần chụp gần nhất ≥ ngưỡng MOLD_DAY (90% của 4.000) hoặc ca đêm chưa chụp (từ giờ nhắc trước chốt đến 20:00); tách truy vấn DetectMoldDay thành ReadDueMolds (hành vi thông báo không đổi).
+   - app.js, app.css: Tổng quan – ô tóm tắt "Chưa chụp shot" (đỏ, bấm mở Shot khuôn), nhãn đỏ "Shot" góc phải dưới ô máy; mọi ô tóm tắt cùng kích thước; tiêu đề rút gọn (OEE ca, Tiến độ ca, Việc check sheet, Sắp bảo dưỡng, Quá hạn bảo dưỡng, Thiếu số shot, Shot chờ duyệt), rê chuột hiện tên đầy đủ.
+   - huongdan.html: cập nhật mục Tổng quan xưởng.
+   Không dừng InjectionCollector. Không đổi DB.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02h_chuan_hoa_mau_20261202_141519\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02o_tong_quan_shot_khuon_20261202_180540\Web
+   + MesWeb.exe
    + wwwroot\app.css
    + wwwroot\app.js
+   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261202.log:
-     2026-12-02 14:15:30 Ảnh: không đọc được CsPhoto.FileName để chuyển thư mục: A network-related or instance-specific error occurred while establishing a connection to SQL Server. The server was not found or was not accessible. Verify that the instance name is correct and that SQL Server is configured to allow remote connections. (provider: TCP Provider, error: 0 - The wait operation timed out.)
-     2026-12-02 14:15:30 Ảnh: không đọc được CsPhoto.FileName để chuyển thư mục: A network-related or instance-specific error occurred while establishing a connection to SQL Server. The server was not found or was not accessible. Verify that the instance name is correct and that SQL Server is configured to allow remote connections. (provider: TCP Provider, error: 0 - The wait operation timed out.)
-     2026-12-02 14:15:30 Ảnh: không đọc được Reject.PhotoFile để chuyển thư mục: A network-related or instance-specific error occurred while establishing a connection to SQL Server. The server was not found or was not accessible. Verify that the instance name is correct and that SQL Server is configured to allow remote connections. (provider: TCP Provider, error: 0 - The wait operation timed out.)
-     2026-12-02 14:15:45 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-02 14:15:45 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-02 18:05:23 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-02 18:05:40 === MesWeb đã dừng ===
+     2026-12-02 18:05:48 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-02 18:05:48 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-02 18:05:49 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 18/10–01/01, PO tuần 29 mã, bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02h_chuan_hoa_mau_20261202_141519\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02o_tong_quan_shot_khuon_20261202_180540\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

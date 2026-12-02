@@ -8,13 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-12-02 (n) – Tổng quan: cảnh báo khuôn chưa cập nhật shot (gói `2026-12-02n_tong_quan_shot_khuon`)
+## 2026-12-02 (o) – Tổng quan: cảnh báo khuôn chưa cập nhật shot + ô tóm tắt bằng nhau (gói `2026-12-02o_tong_quan_shot_khuon`)
 **Lý do**: anh Sơn yêu cầu hiển thị trực tiếp cảnh báo khuôn chưa cập nhật shot ngay trên trang chủ `#overview` kèm nút/cờ đỏ trên từng ô máy để vận hành nhận biết và bấm mở thẳng đúng khuôn ở màn Shot khuôn.
 **Nội dung**:
 - `src\MesWeb\MoldShot.cs`: tách truy vấn của `DetectMoldDay` thành helper `ReadDueMolds(thrPct, limit, now)` (giữ nguyên hành vi `DetectMoldDay`), thêm API `GET /api/moldcounter/needread` (`Role.Viewer`, dùng chung `ReadDueMolds` và `NightMissingMolds` trong cửa sổ nhắc ca đêm, gộp khuôn trùng thành `kind = "shot"` + `night: true`, không phụ thuộc `rule.On`).
-- `src\MesWeb\wwwroot\app.js`, `src\MesWeb\wwwroot\app.css`: `pageOverview` gọi `/api/moldcounter/needread` cùng chu kỳ làm mới summary, vẽ banner `.msban` đầu trang (tự ẩn khi rỗng) và gắn cờ đỏ `"📷 Chụp shot"` (`.csflag.bad.msflag`) lên từng ô máy `.tile[data-mid]`; thêm CSS cuộn gọn danh sách và chống tràn trên mobile 375×812.
-- `src\MesWeb\wwwroot\huongdan.html`, `CongCu\MayChuThu\KichBan\TongQuan_ShotKhuon.mjs`: cập nhật mục Tổng quan xưởng trong hướng dẫn và tạo kịch bản kiểm thử 3 cỡ màn hình với dữ liệu mẫu dài nhất.
-**Kiểm tra**: *(chờ kiểm thử)*.
+- `src\MesWeb\wwwroot\app.js`, `src\MesWeb\wwwroot\app.css` (`pageOverview`): gọi `/api/moldcounter/needread` cùng chu kỳ làm mới summary; ô tóm tắt `.sbox.xbox` "Chưa chụp shot" (đỏ, đứng đầu các ô phụ, 1 khuôn → `#moldshot?mold=<id>`, nhiều → `#moldshot`, `title` = danh sách khuôn); nhãn `.msflag` "Shot" nền `--alarm` tuyệt đối góc phải dưới `.tile` (không đổi chiều cao ô, `hasms` chừa chỗ cho `.csflags`, MutationObserver vẽ lại khi ô dựng lại). Theo góp ý anh Sơn sau khi xem ảnh: bỏ banner đầu trang; mọi `.sbox` cùng kích thước (lưới `auto-fill, minmax(150px, 1fr)`); tiêu đề rút gọn: OEE ca, Tiến độ ca, Chưa chụp shot, Việc check sheet, Sắp bảo dưỡng, Quá hạn bảo dưỡng, Thiếu số shot, Shot chờ duyệt (`sbox(..., tip)` → tooltip tên đầy đủ cũ).
+- `src\MesWeb\wwwroot\huongdan.html`, `CongCu\MayChuThu\KichBan\TongQuan_ShotKhuon.mjs`: cập nhật mục Tổng quan xưởng; kịch bản 3 cỡ màn hình gán 3 khuôn giả, đo ô "Chưa chụp shot", nhãn trong ô, chiều cao ô, ô tóm tắt bằng nhau (`ev()` của ThuTay chỉ nhận CHUỖI → bọc hàm `'(' + fn + ')()'`).
+**Kiểm tra**: MSBuild 0 lỗi, `node --check` OK; `/api/moldcounter/needread` trên MES_THU ~350 ms; kịch bản `TongQuan_ShotKhuon.mjs` 1366/1280/375: ô tóm tắt bằng nhau, 3 nhãn trong ô, chiều cao ô không đổi, không tràn / cuộn ngang, 0 lỗi JS; ChayKiemTra 29 trang × 3 cỡ 0 lỗi; anh Sơn duyệt ảnh. Claude tự sửa: `h()` nhận con dạng mảng (banner lượt 1), kịch bản `ev()`. Không đổi DB, không dừng InjectionCollector. **ĐÃ CÀI 02/12 18:05**. Quay lại: `Backup\2026-12-02o_tong_quan_shot_khuon_20261202_180540\Web`.
 
 ## 2026-12-02 (n) – Tỉa thông số shot cũ còn 1/30 + giữ mẫu mỗi phút 90 ngày (gói `2026-12-02n_tia_thong_so_shot_cu`)
 **Lý do**: `dbo.Shot.Params` (đặc biệt máy Sumitomo ~1,5 KB/shot, ~15 MB/ngày, chiếm ~92% dung lượng `Params`) và `dbo.Sample` tăng nhanh khiến DB lớn (~12 GB ước tính); cần tỉa thông số shot cũ hơn 90 ngày còn 1/30 và giảm giữ mẫu mỗi phút từ 180 → 90 ngày để DB ổn định (~4,5 GB ước tính) mà vẫn giữ nguyên dòng `Shot`, bộ đếm khuôn, `OeeShift` và `ShotHour`.
@@ -1951,3 +1951,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02m_shot_tu_lan_chup** lúc 2026-12-02 17:06:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02m_shot_tu_lan_chup_20261202_170610`
 
 > **Đã cài gói 2026-12-02n_tia_thong_so_shot_cu** lúc 2026-12-02 17:19:00 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02n_tia_thong_so_shot_cu_20261202_171848`
+
+> **Đã cài gói 2026-12-02o_tong_quan_shot_khuon** lúc 2026-12-02 18:05:52 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02o_tong_quan_shot_khuon_20261202_180540`

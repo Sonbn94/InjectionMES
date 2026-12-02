@@ -36,6 +36,7 @@ namespace MesWeb
             w.Map("GET", "/api/moldcounter/summary", Role.Viewer, c => Safe(() => Sql.Query(
                 "SELECT SUM(CASE WHEN MaintLevel = 1 THEN 1 ELSE 0 END) AS Due, SUM(CASE WHEN MaintLevel = 2 THEN 1 ELSE 0 END) AS Overdue, " +
                 "SUM(PendingCount) AS Pending, SUM(CASE WHEN MissingCount > 0 THEN 1 ELSE 0 END) AS Missing FROM dbo.vw_MoldShotStatus WHERE Active = 1")));
+            w.Map("GET", "/api/moldcounter/needread", Role.Viewer, NeedRead);
         }
 
         static object Safe(Func<object> f)
@@ -492,19 +493,17 @@ namespace MesWeb
         }
 
         // ================================================================== khuôn sắp vượt shot chưa chụp (02/12/2026)
-        /// <summary>
-        /// Cộng tổng ShotDelta của mỗi khuôn đang lắp (Active = 1, NoCounter = 0) trên mọi máy đã lắp từ lần đọc bộ đếm có số + ảnh gần nhất
-        /// (hoặc lúc lắp MountedSince nếu chưa có số đọc) đến hiện tại; đạt ≥ rule.Thr % của moldReadLimitShots → báo sự cố MOLD_DAY, tự đóng khi có số đọc mới.
-        /// </summary>
-        internal static List<NotifyApi.Incident> DetectMoldDay(NotifyApi.Rule rule)
+        static string MoldDisp(DataRow r)
         {
-            var list = new List<NotifyApi.Incident>();
-            int limit = SysSettings.Int("moldReadLimitShots");
-            if (!Installed() || limit <= 0 || rule.Thr <= 0) return list;
-            DateTime now = DateTime.Now;
-            string limStr = NotifyApi.Num(limit);
+            return r["Model"] is DBNull && r["Item"] is DBNull ? Convert.ToString(r["Code"])
+                 : r["Model"] + " / " + r["Item"] + (r["MoldNo"] is DBNull ? "" : " #" + r["MoldNo"]);
+        }
+
+        /// <summary>Đọc danh sách khuôn đang lắp đạt ngưỡng phần trăm giới hạn shot kể từ lần chụp có số gần nhất.</summary>
+        internal static DataTable ReadDueMolds(double thrPct, int limit, DateTime now)
+        {
             // 02/12/2026: viết i.EndTime IS NOT NULL AND i.EndTime < @t để tránh ISNULL làm tròn @t về datetime2(0) khi ms < 500
-            var t = Sql.Query(
+            return Sql.Query(
                 "SELECT st.MoldId, st.Code, st.Model, st.Item, st.MoldNo, st.MountedMachineId, m.Code AS Machine, " +
                 "f.FromAt, ISNULL(sh.Shots, 0) AS Shots " +
                 "FROM dbo.vw_MoldShotStatus st " +
@@ -520,15 +519,112 @@ namespace MesWeb
                 "WHERE i.MoldId = st.MoldId AND i.StartTime < @t AND (i.EndTime IS NULL OR i.EndTime > f.FromAt) AND f.FromAt < @t) sh " +
                 "WHERE st.Active = 1 AND st.NoCounter = 0 AND st.MountedMachineId IS NOT NULL AND f.FromAt IS NOT NULL " +
                 "AND ISNULL(sh.Shots, 0) * 100.0 >= @thr * @lim",
-                "@t", now, "@thr", rule.Thr, "@lim", limit);
+                "@t", now, "@thr", thrPct, "@lim", limit);
+        }
+
+        class NeedReadItem
+        {
+            public int MoldId, MachineId;
+            public string Machine, Name, Kind, FromAt;
+            public long? Shots;
+            public int? Limit, Pct;
+            public bool Night;
+        }
+
+        /// <summary>GET /api/moldcounter/needread: khuôn chưa cập nhật shot (theo ngưỡng shot hoặc thiếu ảnh chốt ca đêm) để cảnh báo trên Tổng quan.</summary>
+        static object NeedRead(Ctx c)
+        {
+            return Safe(() =>
+            {
+                var res = new List<object>();
+                if (!Installed()) return res;
+                var rules = NotifyApi.Load().Rules;
+                DateTime now = DateTime.Now, ws, dl;
+                var byMold = new Dictionary<int, NeedReadItem>();
+                int limit = SysSettings.Int("moldReadLimitShots");
+                NotifyApi.Rule rDay, rNight;
+                double dayThr = rules != null && rules.TryGetValue("MOLD_DAY", out rDay) ? rDay.Thr : 0;
+                if (limit > 0 && dayThr > 0)
+                {
+                    DataTable tDay = ReadDueMolds(dayThr, limit, now);
+                    foreach (DataRow r in tDay.Rows)
+                    {
+                        int id = Convert.ToInt32(r["MoldId"]);
+                        long shots = Convert.ToInt64(r["Shots"]);
+                        byMold[id] = new NeedReadItem
+                        {
+                            MoldId = id,
+                            MachineId = Convert.ToInt32(r["MountedMachineId"]),
+                            Machine = Convert.ToString(r["Machine"]),
+                            Name = MoldDisp(r),
+                            Kind = "shot",
+                            Shots = shots,
+                            Limit = limit,
+                            Pct = (int)Math.Round(shots * 100.0 / limit),
+                            FromAt = ((DateTime)r["FromAt"]).ToString("HH:mm dd/MM")
+                        };
+                    }
+                }
+                NightWindow(now, out ws, out dl);
+                double soonMin = rules != null && rules.TryGetValue("MOLD_NIGHT_SOON", out rNight) ? rNight.Thr : 0;
+                if (now >= dl.AddMinutes(-soonMin) && now < ws.AddDays(1))
+                {
+                    DataTable tNight = NightMissingMolds(ws, dl);
+                    if (tNight != null)
+                    {
+                        foreach (DataRow r in tNight.Rows)
+                        {
+                            int id = Convert.ToInt32(r["MoldId"]);
+                            NeedReadItem cur;
+                            if (byMold.TryGetValue(id, out cur)) { cur.Night = true; continue; }
+                            byMold[id] = new NeedReadItem
+                            {
+                                MoldId = id,
+                                MachineId = Convert.ToInt32(r["MountedMachineId"]),
+                                Machine = Convert.ToString(r["Machine"]),
+                                Name = MoldDisp(r),
+                                Kind = "night"
+                            };
+                        }
+                    }
+                }
+                var items = new List<NeedReadItem>(byMold.Values);
+                items.Sort((a, b) =>
+                {
+                    int cmp = string.Compare(a.Machine, b.Machine, StringComparison.OrdinalIgnoreCase);
+                    return cmp != 0 ? cmp : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+                });
+                foreach (var x in items)
+                {
+                    res.Add(x.Night
+                        ? Json.Obj("moldId", x.MoldId, "machineId", x.MachineId, "machine", x.Machine, "name", x.Name,
+                                   "kind", x.Kind, "shots", x.Shots, "limit", x.Limit, "pct", x.Pct, "fromAt", x.FromAt, "night", true)
+                        : Json.Obj("moldId", x.MoldId, "machineId", x.MachineId, "machine", x.Machine, "name", x.Name,
+                                   "kind", x.Kind, "shots", x.Shots, "limit", x.Limit, "pct", x.Pct, "fromAt", x.FromAt));
+                }
+                return res;
+            });
+        }
+
+        /// <summary>
+        /// Cộng tổng ShotDelta của mỗi khuôn đang lắp (Active = 1, NoCounter = 0) trên mọi máy đã lắp từ lần đọc bộ đếm có số + ảnh gần nhất
+        /// (hoặc lúc lắp MountedSince nếu chưa có số đọc) đến hiện tại; đạt ≥ rule.Thr % của moldReadLimitShots → báo sự cố MOLD_DAY, tự đóng khi có số đọc mới.
+        /// </summary>
+        internal static List<NotifyApi.Incident> DetectMoldDay(NotifyApi.Rule rule)
+        {
+            var list = new List<NotifyApi.Incident>();
+            int limit = SysSettings.Int("moldReadLimitShots");
+            if (!Installed() || limit <= 0 || rule.Thr <= 0) return list;
+            DateTime now = DateTime.Now;
+            string limStr = NotifyApi.Num(limit);
+            DataTable t = ReadDueMolds(rule.Thr, limit, now);
             foreach (DataRow r in t.Rows)
             {
                 int id = Convert.ToInt32(r["MoldId"]), machineId = Convert.ToInt32(r["MountedMachineId"]);
                 if (rule.Machines != null && rule.Machines.Count > 0 && !rule.Machines.Contains(machineId)) continue;
                 DateTime fromAt = (DateTime)r["FromAt"];
                 long shots = Convert.ToInt64(r["Shots"]);
-                string name = r["Model"] is DBNull && r["Item"] is DBNull ? Convert.ToString(r["Code"])
-                            : r["Model"] + " / " + r["Item"] + (r["MoldNo"] is DBNull ? "" : " #" + r["MoldNo"]);
+                string name = MoldDisp(r);
                 string mc = Convert.ToString(r["Machine"]);
                 var i = new NotifyApi.Incident { Id = id, MachineId = machineId, Key = "MR@" + id + "@" + fromAt.ToString("yyyyMMddHHmmss") };
                 i.Vars["khuon"] = name;

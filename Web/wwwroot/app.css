@@ -72,11 +72,14 @@ table.grid tr.click { cursor: pointer; }
 
 /* ---------- tổng quan ---------- */
 .summary { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.summary.ovsum { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.summary.ovsum .sbox { min-width: 0; }
+.summary.ovsum .sbox .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sbox { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--dim); padding: 6px 14px 8px; min-width: 150px; border-radius: 3px; }
 .sbox .t { color: var(--dim); font-size: 13px; }
 .sbox .v { font-size: 27px; font-weight: 700; line-height: 1.15; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 12px; }
-.tile { background: var(--surface); border: 1px solid var(--line); cursor: pointer; border-radius: 4px; overflow: hidden; }
+.tile { position: relative; background: var(--surface); border: 1px solid var(--line); cursor: pointer; border-radius: 4px; overflow: hidden; }
 .tile:hover { outline: 2px solid var(--accent); }
 .tile .top { color: var(--surface); padding: 6px 9px; display: flex; justify-content: space-between; align-items: flex-start; }
 .tile .code { font-size: 21px; font-weight: 700; }
@@ -89,6 +92,8 @@ table.grid tr.click { cursor: pointer; }
 .tile .cells small { white-space: nowrap; } .tile .cells .cplan { flex: 1.6; } .tile .cells .cplan b { white-space: nowrap; font-size: 15px; } .tile .cells .cplan small i { font-style: normal; font-weight: 700; }   /* SX / KH ca cùng cỡ chữ + % – 01/12/2026 */
 .tile .line { padding: 2px 9px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .line.dim { color: var(--dim); padding-bottom: 8px; }
+.msflag { position: absolute; right: 6px; bottom: 6px; background: var(--alarm); color: var(--surface); font-size: 11px; font-weight: 700; line-height: 1; padding: 3px 7px; border-radius: 10px; text-decoration: none; z-index: 1; }
+.tile.hasms .csflags { padding-right: 52px; }
 
 /* ---------- tra cứu thông số ---------- */
 .lookup { display: flex; gap: 10px; flex: 1; min-height: 0; }
@@ -1162,7 +1167,7 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
 
 /* ---- Màn hình chính trên điện thoại: thu gọn để thấy nhiều máy cùng lúc (27/11/2026) */
 @media (max-width: 700px) {
-  .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
+  .summary, .summary.ovsum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
   .summary .sbox { min-width: 0; flex: none; padding: 2px 6px 3px; border-left-width: 4px; }
   .summary .sbox .t { font-size: 10.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .summary .sbox .v { font-size: 18px; line-height: 1.15; }
