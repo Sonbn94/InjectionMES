@@ -65,3 +65,7 @@ Nguồn đối chiếu: `src/MesWeb/Access.cs`, `TaiLieu/TINH_NANG.md`, `.claude
 | 02/12/2026 | **Báo cáo shot cho khách hàng: hằng ngày, đầu buổi sáng, theo form khách yêu cầu** (`#shotreport`; người làm chưa nói rõ – nhiều khả năng văn phòng). |
 | 02/12/2026 | **Wi-Fi ổn định toàn xưởng.** |
 | 02/12/2026 | **KHSX hay đổi giữa ca; file ở `D:\MES_KHSX`** (đúng thư mục MES đang đọc). |
+| 02/12/2026 | **Nhân viên văn phòng CHƯA có tài khoản MES** → cần tạo (anh Sơn tạo ở `#users`, Role ≥ Supervisor để xác nhận shot lệch + `#shotreport`). |
+| 02/12/2026 | **Bảo trì máy: có đội bảo trì riêng, muốn ghi trên MES** (MES chưa có chức năng bảo trì máy). |
+| 02/12/2026 | **Công nhân không cần xem KHSX trên điện thoại** – trưởng ca phân công miệng. |
+| 02/12/2026 | **Báo lỗi / góp ý trên web: anh Sơn duyệt.** |

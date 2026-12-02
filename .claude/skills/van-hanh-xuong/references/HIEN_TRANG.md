@@ -40,6 +40,7 @@ Thao tác ghi 7 ngày theo Role: Admin – thay khuôn 18, ghi shot 28, xác nh�
 | 6 | Hướng dẫn ngắn / đào tạo theo vai trò | "Chưa quen, cần đào tạo" |
 | 7 | **Quy trình PM khuôn trên MES**: MES đã có shot khuôn → tự cảnh báo khuôn sắp / quá kỳ PM (thay Excel + nhóm chat của văn phòng); bước PM có chụp ảnh, gửi / lưu xác nhận của khách trước khi cho khuôn chạy lại | VP thống kê PM bằng Excel; khách phải xác nhận ảnh PM (02/12) |
 | 8 | **Tóm tắt ca / giao ban 1 trang** (OEE, sản lượng so KH, dừng chính, NG) dùng chung cho giao ca (#2) và báo cáo tự động cho khách / ban giám đốc | Mục tiêu 3–6 tháng; chưa họp bằng số liệu MES |
+| 9 | **Bảo trì máy trên MES**: đội bảo trì ghi sự cố / bảo trì định kỳ theo máy, nối với lý do dừng | Đội bảo trì riêng muốn ghi MES (02/12) |
 
 **Mục tiêu 3–6 tháng (anh Sơn, 02/12/2026):** bỏ giấy (NG, check sheet, giao ca) · nâng OEE / sản lượng theo KH · báo cáo tự động cho khách hàng / ban giám đốc.
 
@@ -53,3 +54,5 @@ Thao tác ghi 7 ngày theo Role: Admin – thay khuôn 18, ghi shot 28, xác nh�
 | Chỉ kỹ thuật đúc sửa điều kiện đúc | Mọi Engineer sửa được `#cond` | Ý tưởng #3 |
 | Nhân viên văn phòng xác nhận số shot lệch + làm báo cáo shot khách hằng ngày | Xác nhận shot cần Role ≥ Supervisor; chưa rõ VP có tài khoản riêng | Kiểm tra / tạo tài khoản VP (Supervisor) – hỏi anh |
 | KHSX hay đổi giữa ca | MES đọc `D:\MES_KHSX` định kỳ | Kiểm tra chu kỳ đọc lại KHSX đủ nhanh khi đổi giữa ca |
+| Văn phòng thống kê PM / xác nhận shot / báo cáo khách | **Chưa có tài khoản MES** (02/12) | Anh Sơn tạo tài khoản VP (Supervisor), thêm vào quy tắc thông báo MOLD_DUE / MOLD_OVER |
+| Đội bảo trì máy muốn ghi trên MES | Chưa có chức năng bảo trì máy | Ý tưởng #9 |

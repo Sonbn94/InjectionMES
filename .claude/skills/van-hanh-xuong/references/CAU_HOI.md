@@ -14,7 +14,7 @@
 - [x] (A) Có đeo găng khi thao tác màn hình không? Đọc tiếng Việt có dấu tốt không, có cần chữ to / biểu tượng hơn? → tháo găng khi bấm, chữ ổn (02/12)
 - [~] (A) Ai nhập lý do dừng máy: công nhân tại máy hay tổ trưởng cuối ca? Thường nhập trễ bao lâu? → kỹ thuật nhập tại máy (02/12); còn hỏi: độ trễ
 - [~] (A) Ai đếm và nhập hàng NG, lúc nào (từng lần hay cuối ca)? → hiện ghi giấy tại máy (02/12); còn hỏi: ai ghi, bao lâu tổng hợp, có muốn chuyển sang MES
-- [ ] (B) Công nhân có cần xem kế hoạch / tiến độ ca trên MES không?
+- [x] (B) Công nhân có cần xem kế hoạch / tiến độ ca trên MES không? → không, trưởng ca phân công miệng (02/12)
 
 ## 3. Tổ trưởng / trưởng ca
 - [x] (A) Đầu ca và cuối ca tổ trưởng làm gì trên MES (check sheet, xác nhận, giao ca)? → chưa có việc cố định (02/12)
@@ -27,7 +27,7 @@
 - [x] (A) Ai chụp / nhập số shot khuôn (bộ đếm cơ khí), bao lâu một lần? Ai xác nhận số lệch? → kỹ thuật nào cũng nhập, theo số đỏ menu (02/12); VP xác nhận số lệch (02/12)
 - [x] (A) Ai được đặt điều kiện đúc chuẩn và sửa setpoint trên máy? Có quy định phải ghi chú khi đổi thông số không? → chỉ kỹ thuật đúc; muốn ghi lý do trên MES (02/12, TO_CHUC.md)
 - [x] (B) Bảo dưỡng khuôn (BD) theo shot: ai lên lịch, ai làm, ghi ở đâu ngoài MES? → VP thống kê Excel + nhóm chat; ảnh PM gửi khách xác nhận (02/12); PM 30k shot, cảnh báo 80%, KT khuôn làm, VP gửi ảnh (02/12, TO_CHUC.md)
-- [ ] (C) Bảo trì máy (không phải khuôn): ai phụ trách, có muốn ghi trên MES không?
+- [x] (C) Bảo trì máy (không phải khuôn): ai phụ trách, có muốn ghi trên MES không? → đội bảo trì riêng, muốn ghi MES (02/12, ý tưởng #9)
 
 ## 5. Kế hoạch – kho – QC
 - [x] (A) Ai lập file Excel KHSX, cập nhật lúc nào, để ở đâu? Có đổi kế hoạch giữa ca không? → phòng kế hoạch, hằng ngày (02/12); hay đổi giữa ca, file D:MES_KHSX (02/12)
@@ -39,7 +39,7 @@
 - [x] (A) Quản lý xem MES / Grafana lúc nào, chỉ số nào quan trọng nhất (OEE, sản lượng, NG, dừng máy)? → TV Andon + báo cáo tuần/tháng; OEE + sản lượng so KH (02/12)
 - [x] (A) Có họp giao ban hằng ngày / tuần dùng số liệu MES không? Cần báo cáo dạng gì? → chưa họp bằng số liệu MES (02/12)
 - [x] (B) Thông báo (chuông / điện thoại): ai cần nhận loại thông báo nào? → 4 loại theo vai trò (02/12, TO_CHUC.md)
-- [ ] (B) Ai duyệt báo lỗi / góp ý trên web?
+- [x] (B) Ai duyệt báo lỗi / góp ý trên web? → anh Sơn (02/12)
 
 ## 7. Hiện trạng & khó khăn
 - [ ] (A) Bộ phận / ca nào dùng MES tốt, chỗ nào còn ghi giấy song song?

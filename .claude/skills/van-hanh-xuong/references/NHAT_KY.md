@@ -13,3 +13,4 @@
 | 02/12/2026 | Xác nhận: 4.000 shot/khuôn/24h (quá thì tháo counter); đảo ca 2 tuần, nghỉ Chủ nhật; công nhân linh hoạt theo KHSX. Đính chính: moldDefaultMaint trong DB đã = 30000; lệch thật là MOLD_DUE 90% (quy định 80%) | anh Sơn + đo DB |
 | 02/12/2026 | Đổi ngưỡng thông báo Sắp hạn PM `MOLD_DUE` 90% → 80% theo quy định (WebSetting Notify); 2 khuôn chuyển sang Sắp hạn | anh Sơn duyệt |
 | 02/12/2026 | Xác nhận: VP xác nhận số shot lệch; báo cáo shot khách hằng ngày đầu buổi sáng theo form khách; Wi-Fi ổn; KHSX hay đổi giữa ca, file ở D:\MES_KHSX | anh Sơn |
+| 02/12/2026 | Xác nhận: VP chưa có tài khoản MES (cần tạo); đội bảo trì máy riêng muốn ghi MES; công nhân không cần xem KHSX; anh Sơn duyệt báo lỗi | anh Sơn |
