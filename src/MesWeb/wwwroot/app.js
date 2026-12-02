@@ -839,7 +839,7 @@ var PAGES = [
   { id: 'oee', title: 'OEE theo ca', short: 'OEE', icon: 'chart-pie', level: 0, render: pageOee },
   { id: 'shothour', title: 'Shot theo giờ', short: 'Shot/giờ', icon: 'clock-hour-4', level: 0, render: pageShotHour },   // shot + OEE theo giờ (25/11/2026)
   { id: 'analysis', title: 'Phân tích sản xuất', short: 'Phân tích', icon: 'chart-line', level: 0, render: pageAnalysis },   // lỗi đúc, dừng máy, theo khuôn, thay khuôn (24/11/2026)
-  { id: 'progress', title: 'Tiến độ sản xuất', short: 'Tiến độ', icon: 'list-check', level: 0, render: pageProgress },   // so với KHSX (30/11/2026)
+  { id: 'progress', title: 'Tiến độ sản xuất', short: 'Tiến độ', icon: 'list-check', level: 0, hidden: true, render: function () { location.hash = '#analysis?tab=prog'; } },   // chuyển sang Phân tích sản xuất -> tab Tiến độ (02/12/2026)
   { id: 'downtime', title: 'Lý do dừng', short: 'Lý do dừng', icon: 'player-pause', level: 1, render: pageDowntime },
   { id: 'dtshift', title: 'Chưa gán lý do theo ca', short: 'Chưa gán LD', icon: 'alert-circle', level: 1, hidden: true, render: function () { location.hash = '#downtime?tab=shift'; } },
   { id: 'molds', title: 'Thay khuôn', short: 'Thay khuôn', icon: 'replace', level: 1, render: pageMolds },
@@ -873,7 +873,7 @@ var HUBS = [
   { id: 'h_param', title: 'Thông số máy', icon: 'gauge', pages: ['lookup', 'changes', 'cond', 'alarms'] },
   { id: 'h_entry', title: 'Nhập liệu sản xuất', icon: 'pencil', pages: ['downtime', 'molds', 'moldshot', 'rejects'] },
   { id: 'checksheet', title: 'Check sheet', icon: 'clipboard-check', pages: ['checksheet'] },
-  { id: 'h_perf', title: 'Hiệu suất & báo cáo', icon: 'chart-bar', pages: ['oee', 'progress', 'shothour', 'analysis', 'shotreport'] },
+  { id: 'h_perf', title: 'Hiệu suất & báo cáo', icon: 'chart-bar', pages: ['oee', 'shothour', 'analysis', 'shotreport'] },
   { id: 'catalog', title: 'Danh mục', icon: 'list-details', pages: ['catalog'] },
   { id: 'h_sys', title: 'Hệ thống', icon: 'settings', pages: ['syshome', 'users', 'access', 'syscfg', 'menucfg', 'vpn', 'notify', 'checksheetcfg', 'comm', 'backup', 'audit', 'upload'] },
   { id: 'h_help', title: 'Trợ giúp', icon: 'help-circle', pages: ['guide', 'bugs', 'install'] }
@@ -2324,42 +2324,7 @@ function pageOee(page) {
     } });
 }
 
-/** Tiến độ sản xuất so với KHSX (30/11/2026): KHSX từ file Excel (tự đọc 10 giây) hoặc nhập trên web; đã chạy = shot × cavity khi lắp khuôn khớp mã hàng. */
-var PLAN_GRP = { late: ['Chậm tiến độ', 'alert-triangle', 'var(--alarm)'], ok: ['Đúng tiến độ', 'circle-check', 'var(--run)'], wait: ['Chưa chạy', 'clock', '#9ca3af'], hold: ['Tạm dừng', 'player-pause', 'var(--idle)'], done: ['Đã xong', 'flag', 'var(--accent)'] };
-function planCalc(r) {   // gắn r._pct, r._grp, r._rate (sp/giờ), r._eta (Date|null), r._due (bool hạn hôm nay)
-  var today = new Date(); today.setHours(0, 0, 0, 0);
-  var d = function (s) { if (!s) return null; var x = new Date(s.slice(0, 10) + 'T00:00:00'); return isNaN(x) ? null : x; };
-  var st = d(r.StartDate), due = d(r.DueDate), p = r.PlanQty > 0 ? (r.Produced || 0) / r.PlanQty : 0;
-  r._pct = p; r._rate = (r.Parts2h || 0) / 2; r._due = !!due && due.getTime() === today.getTime();
-  var rem = Math.max(0, r.PlanQty - (r.Produced || 0)); r._rem = rem;
-  r._eta = rem > 0 && r._rate > 0 ? new Date(Date.now() + rem / r._rate * 3600000) : null;
-  if (r.Status === 'Done' || p >= 1) r._grp = 'done';
-  else if (r.Status === 'Hold') r._grp = 'hold';
-  else if (!(r.Produced > 0)) r._grp = due && today > due ? 'late' : 'wait';
-  else if (due && st) { var tot = (due - st) / 86400000 + 1, gone = (today - st) / 86400000 + 1, exp = Math.max(0, Math.min(1, gone / tot)); r._grp = (today > due || p + 0.05 < exp) ? 'late' : 'ok'; }
-  else r._grp = 'ok';
-  return r;
-}
-function planBar(r) { var g = PLAN_GRP[r._grp]; return h('div', { class: 'pbar', title: num(r.Produced || 0) + ' / ' + num(r.PlanQty) }, [h('i', { style: 'width:' + Math.min(100, Math.round(r._pct * 100)) + '%;background:' + g[2] }), h('span', { text: num(r._pct * 100, 1) + '%' })]); }
-function pageProgress(page) {
-  var tabs = h('div', { class: 'tabs' }), box = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }), stop = null;
-  function show(id, arg) {
-    if (stop) stop();
-    stop = null;
-    clear(box);
-    Array.prototype.forEach.call(tabs.children, function (b) {
-      b.classList.toggle('on', b.getAttribute('data-id') === id);
-    });
-    stop = id === 'day' ? progressDay(box, show) : id === 'match' ? progressMatch(box, arg) : progressList(box);
-  }
-  [['day', 'Theo ngày'], ['match', 'Ghép khuôn'], ['list', 'Danh sách KHSX']].forEach(function (t) {
-    tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], onclick: function () { show(t[0]); } }));
-  });
-  page.appendChild(tabs);
-  page.appendChild(box);
-  show('day');
-  return function () { if (stop) stop(); };
-}
+/** Tiến độ sản xuất so với KHSX: KHSX đọc định kỳ từ file Excel; đã chạy = shot × cavity khi lắp khuôn khớp mã hàng. */
 function progressDay(box, go) {
   var day = h('input', { type: 'date', value: dateInput(new Date()) }), info = h('span', { class: 'hint' }), timer, shifts = [], curPlan = null;
   var GRP = [['under', 'Chưa đạt', 'alert-triangle'], ['ok', 'Đạt ≥ 90%', 'check'], ['nomap', 'Chưa ghép khuôn', 'arrows-diff'], ['nomold', 'Không phải hàng đúc', 'circle-x']];
@@ -2437,7 +2402,7 @@ function progressDay(box, go) {
           return h('div', { class: 'pgday-po' }, [
             h('div', { text: num(wp) + ' / ' + num(r.PoWeek) }),
             (r.PoShort !== null && r.PoShort !== undefined && r.PoShort > 0)
-              ? h('div', { class: 'pgday-sub', style: 'color:var(--alarm)', text: 'thiếu ' + num(r.PoShort) })
+              ? h('div', { class: 'pgday-sub', style: 'color:var(--alarm);white-space:nowrap', title: 'Còn thiếu', text: num(r.PoShort) })
               : null
           ]);
         },
@@ -2773,76 +2738,6 @@ function progressMatch(box, q0) {
   });
   function load() { api('GET', '/api/plan/match').then(function (rows) { F.setRows(rows); }, fail); }
   load();
-}
-function progressList(page) {
-  var edit = canEdit('progress'), info = h('span', { class: 'hint' }), timer = null;
-  var cols = [
-    { key: 'PlanCode', label: 'Lệnh' }, { key: 'ItemCode', label: 'Mã hàng' }, { key: 'ItemName', label: 'Tên hàng', wrap: true },
-    { key: 'MachineCode', label: 'Máy', fmt: function (v, r) { return v || r.Machines || '–'; } },
-    { key: 'MachinesRunning', label: 'Đang lắp khuôn', fmt: function (v) { return v || ''; } },
-    { key: 'PlanQty', label: 'Kế hoạch', num: true, fmt: function (v) { return num(v); } },
-    { key: 'Produced', label: 'Đã chạy', num: true, fmt: function (v) { return num(v || 0); } },
-    { key: '_pct', label: 'Tiến độ', num: true, fmt: function (v, r) { return planBar(r); }, csv: function (v) { return Math.round(v * 1000) / 10; } },
-    { key: '_rem', label: 'Còn lại', num: true, fmt: function (v) { return num(v); } },
-    { key: '_rate', label: 'SP/giờ', num: true, fmt: function (v) { return v > 0 ? num(v, 0) : '–'; } },
-    { key: '_eta', label: 'Dự kiến xong', fmt: function (v) { return v ? fmtDT(v.toISOString ? new Date(v.getTime() - v.getTimezoneOffset() * 60000).toISOString() : v).slice(0, 16) : '–'; } },
-    { key: 'DueDate', label: 'Hạn giao', fmt: function (v, r) { return v ? h('span', { class: r._grp === 'late' ? 'bad' : '', text: fmtD(v) }) : '–'; } },
-    { key: '_grp', label: 'Trạng thái', fmt: function (v) { return h('span', { class: 'badge', style: 'background:' + PLAN_GRP[v][2], text: PLAN_GRP[v][0] }); } },
-    { key: 'Source', label: 'Nguồn', fmt: function (v) { return v === 'excel' ? 'Excel' : 'Web'; } }];
-  var F = navSearchPage(page, { placeholder: 'Tìm lệnh, mã hàng, tên hàng, máy, khách hàng…', unit: 'lệnh',
-    tools: [edit ? btn('Thêm KHSX', function () { planEdit(null, load); }, 'primary', 'plus') : null,
-      edit ? btn('Đọc lại Excel', function () { api('POST', '/api/plan/reload', {}).then(function (s) { showInfo(s); load(); toast(s.message || 'Đã đọc lại.'); }, fail); }, '', 'refresh') : null,
-      btn('Form Excel', planTemplate, '', 'file-spreadsheet'), info],
-    chips: ['Chậm', 'Hôm nay', 'Excel', 'Web'],
-    groups: function () { return ['late', 'ok', 'wait', 'hold', 'done'].map(function (k) { return { id: k, label: PLAN_GRP[k][0], icon: PLAN_GRP[k][1] }; }); },
-    groupOf: function (r) { return r._grp; },
-    text: function (r) { return [r.PlanCode, r.ItemCode, r.ItemName, r.MachineCode, r.Machines, r.MachinesRunning, r.Customer, r.Note, PLAN_GRP[r._grp][0], r._grp === 'late' ? 'chậm' : '', r._due ? 'hôm nay' : '', r.Source === 'excel' ? 'excel' : 'web'].join(' '); },
-    draw: function (rows, b) { b.appendChild(grid(rows, cols, { onRow: function (r) { planEdit(r, load); }, sortId: 'progress',
-      mobile: function (r) { return mline(r.PlanCode + ' · ' + r.ItemCode, (r.MachineCode || r.Machines || '–') + ' · ' + num(r.Produced || 0) + ' / ' + num(r.PlanQty) + (r.DueDate ? ' · hạn ' + fmtD(r.DueDate).slice(0, 5) : ''), planBar(r)); } })); } });
-  function showInfo(s) { info.textContent = s && s.file ? (s.message || '') + (s.errors && s.errors.length ? ' · ' + s.errors.length + ' lỗi' : '') : ''; info.title = s && s.errors ? s.errors.join('\n') : ''; }
-  function load() { api('GET', '/api/plan/progress').then(function (rows) { F.setRows(rows.map(planCalc)); }, fail); api('GET', '/api/plan/import').then(showInfo, function () { }); }
-  load(); timer = setInterval(function () { if (document.body.contains(page)) load(); }, 60000);
-  return function () { clearInterval(timer); };
-}
-function planEdit(r, done) {
-  if (!canEdit('progress')) return;
-  var isExcel = r && r.Source === 'excel', d10 = function (s) { return s ? String(s).slice(0, 10) : ''; };
-  var stOpts = [{ id: 'Active', name: 'Đang thực hiện' }, { id: 'Hold', name: 'Tạm dừng' }, { id: 'Done', name: 'Đã xong' }];
-  if (isExcel) {
-    dialog('KHSX ' + r.PlanCode + ' (từ file Excel)', [
-      { name: 'info', label: 'Mã hàng / số lượng', value: r.ItemCode + ' · ' + num(r.PlanQty), readonly: true },
-      { name: 'status', label: 'Trạng thái', type: 'select', options: stOpts, value: r.Status }],
-      function (v) { return api('POST', '/api/plan/save', { planId: r.PlanId, status: v.status }).then(function () { toast('Đã lưu.'); if (done) done(); }); },
-      { note: 'Nội dung KHSX lấy từ file Excel – sửa trong file Excel; ở đây chỉ đổi trạng thái.' });
-    return;
-  }
-  var today = new Date(), iso = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  var f = [
-    { name: 'planCode', label: 'Mã lệnh', value: r ? r.PlanCode : '' },
-    { name: 'itemCode', label: 'Mã hàng', value: r ? r.ItemCode : '', note: 'Khớp Item / Mã linh kiện / Mã khuôn / Model của khuôn để tự tính số đã chạy.' },
-    { name: 'itemName', label: 'Tên hàng', value: r ? r.ItemName : '' },
-    { name: 'machine', label: 'Máy (để trống = mọi máy)', value: r ? (r.MachineCode || '') : '' },
-    { name: 'planQty', label: 'Số lượng kế hoạch', type: 'int', value: r ? r.PlanQty : '' },
-    { name: 'startDate', label: 'Ngày bắt đầu', type: 'date', value: r ? d10(r.StartDate) : iso },
-    { name: 'dueDate', label: 'Hạn giao', type: 'date', value: r ? d10(r.DueDate) : '' },
-    { name: 'customer', label: 'Khách hàng', value: r ? r.Customer : '' },
-    { name: 'note', label: 'Ghi chú', value: r ? r.Note : '' },
-    { name: 'status', label: 'Trạng thái', type: 'select', options: stOpts, value: r ? r.Status : 'Active' }];
-  if (r) f.push({ name: 'del', label: 'Xóa KHSX này', type: 'bool', check: true, value: false });
-  dialog(r ? 'Sửa KHSX ' + r.PlanCode : 'Thêm KHSX', f, function (v) {
-    if (r && v.del) {
-      if (!confirmBox('Xóa KHSX ' + r.PlanCode + '?')) return true;
-      return api('POST', '/api/plan/delete', { planId: r.PlanId }).then(function () { toast('Đã xóa.'); if (done) done(); });
-    }
-    var body = { planId: r ? r.PlanId : 0, planCode: v.planCode, itemCode: v.itemCode, itemName: v.itemName, machine: v.machine, planQty: v.planQty, startDate: v.startDate, dueDate: v.dueDate, customer: v.customer, note: v.note, status: v.status };
-    return api('POST', '/api/plan/save', body).then(function () { toast('Đã lưu.'); if (done) done(); });
-  });
-}
-function planTemplate() {
-  var head = ['Mã lệnh', 'Mã hàng', 'Tên hàng', 'Máy', 'Khuôn', 'Số lượng', 'Ngày bắt đầu', 'Hạn giao', 'Khách hàng', 'Ghi chú', 'Trạng thái'];
-  var ex = ['LSX-001', 'BRACKET_FRONT', 'Bracket front', 'A-01', '', 20000, '01/12/2026', '05/12/2026', '', '', 'Đang làm'];
-  var rows = [head.map(function (x) { return { v: x, s: 4 }; }), ex.map(function (x) { return { v: x, s: 6 }; })];
-  download(makeXlsx('KHSX', rows, [14, 20, 26, 8, 12, 12, 14, 12, 18, 24, 12], { plain: true, stylesXml: CS_XLS_STYLES }), 'Form_KHSX.xlsx');
 }
 
 /* Shot theo giờ (25/11/2026): bảng máy × giờ trong 1 ngày sản xuất (từ giờ vào ca đầu), mỗi ô = số shot, màu theo A×P của giờ đó;
@@ -4684,9 +4579,11 @@ function ppm(rej, parts) { return parts > 0 ? Math.round(rej * 1e6 / parts) : nu
 function mins(v) { return v === null || v === undefined ? '' : num(v, 1); }
 
 function pageAnalysis(page, params) {
-  var L = state.lookups, tab = params && params.tab || lsGet('mes.anaTab') || 'def', cur = null;
+  var L = state.lookups, cur = null, stopProg = null;
   var machine = sel(L.machines, params && params.machine || null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(24 * 6)) }), to = h('input', { type: 'date', value: dateInput(new Date()) });
-  var TABS = [['def', 'Lỗi đúc', 'circle-x'], ['stop', 'Dừng máy', 'player-pause'], ['mold', 'Theo khuôn', 'tool'], ['co', 'Thay khuôn', 'replace']];
+  var TABS = (canView(pageById('progress')) ? [['prog', 'Tiến độ', 'list-check']] : []).concat([['def', 'Lỗi đúc', 'circle-x'], ['stop', 'Dừng máy', 'player-pause'], ['mold', 'Theo khuôn', 'tool'], ['co', 'Thay khuôn', 'replace']]);
+  var tab = (params && params.tab) || lsGet('mes.anaTab') || TABS[0][0];
+  if (!TABS.some(function (t) { return t[0] === tab; })) tab = TABS[0][0];
   var tabs = h('div', { class: 'tabs anatabs' }), out = h('div', { class: 'anaout' }), info = h('div', { class: 'info' });
   TABS.forEach(function (t) { tabs.appendChild(h('button', { 'data-id': t[0], onclick: function () { tab = t[0]; lsSet('mes.anaTab', tab); load(); } }, [tiIcon(t[2]), h('span', { text: t[1] })])); });
   // điện thoại (26/11/2026): bộ lọc gọn – Từ / Đến 1 dòng, Máy + QR 1 dòng, nút 1 dòng (CSS .anabar)
@@ -4695,10 +4592,24 @@ function pageAnalysis(page, params) {
   [from, to, machine].forEach(function (e) { e.addEventListener('change', function () { load(); }); });
   page.appendChild(tabs); page.appendChild(bar); page.appendChild(out); page.appendChild(info);
 
+  function stop() { if (stopProg) { stopProg(); stopProg = null; } }
+  function goFn(id, arg) {
+    if (id === 'match') location.hash = '#catalog?tab=planmatch' + (arg ? '&q=' + encodeURIComponent(arg) : '');
+  }
   function q() { return qs({ from: from.value, to: to.value, machine: machine.value }); }
   function h4(t) { out.appendChild(h('h4', { text: t })); }
   function load() {
+    stop();
     Array.prototype.forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.getAttribute('data-id') === tab); });
+    var isProg = tab === 'prog';
+    bar.style.display = isProg ? 'none' : '';
+    info.style.display = isProg ? 'none' : '';
+    out.classList.toggle('anaprog', isProg);
+    if (isProg) {
+      clear(out); info.textContent = ''; cur = null;
+      stopProg = progressDay(out, goFn) || null;
+      return;
+    }
     clear(out).appendChild(h('div', { class: 'empty', text: 'Đang tải…' })); info.textContent = ''; cur = null;
     var t = tab;
     var done = function (r) { if (t !== tab) return; clear(out); cur = { tab: t, r: r }; ({ def: showDef, stop: showStop, mold: showMold, co: showCo })[t](r); };
@@ -4828,6 +4739,7 @@ function pageAnalysis(page, params) {
     download(makeXlsx('Phân tích', rows, [34, 18, 18, 16, 16, 16, 16, 14, 14, 14, 12, 14, 16], { plain: true, stylesXml: CS_XLS_STYLES }), 'PhanTich_' + name + '_' + from.value + '_' + to.value + '.xlsx');
   }
   load();
+  return stop;
 }
 
 // ------------------------------------------------------------ Danh mục
@@ -5217,9 +5129,12 @@ function tagEditor(ta) {
   draw();
 }
 
-function pageCatalog(page) {
+function pageCatalog(page, params) {
   var TABLES = [['machine', 'Máy'], ['machinetemplate', 'Mẫu cấu hình máy'], ['mold', 'Khuôn'], ['shift', 'Ca'], ['shiftbreak', 'Giờ nghỉ'], ['workcalendar', 'Lịch sản xuất'], ['stopreason', 'Lý do dừng'], ['defecttype', 'Loại lỗi đúc'],
-    ['shotreason', 'Lý do lệch số đếm'], ['dtnote', 'Ghi chú nhanh (dừng máy)'], ['paramlabel', 'Tên thông số'], ['paramgroup', 'Nhóm thông số'], ['rejectkind', 'Loại phế']], cur = 'machine';   // workcalendar: SQL 53 (29/11/2026)
+    ['shotreason', 'Lý do lệch số đếm'], ['dtnote', 'Ghi chú nhanh (dừng máy)'], ['paramlabel', 'Tên thông số'], ['paramgroup', 'Nhóm thông số'], ['rejectkind', 'Loại phế']];   // workcalendar: SQL 53 (29/11/2026)
+  if (canView(pageById('progress'))) TABLES.push(['planmatch', 'Ghép khuôn']);
+  var cur = (params && params.tab && TABLES.some(function (t) { return t[0] === params.tab; })) ? params.tab : 'machine';
+  var matchQ = params && params.q ? String(params.q) : '', tabStop = null;
   var tabs = h('div', { class: 'tabs' }), body = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });
   TABLES.forEach(function (t) { tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], onclick: function () { if (cur !== t[0]) catQ.value = ''; cur = t[0]; load(); } })); });
   // ô tìm (19/11/2026): lọc theo mọi cột, nhiều từ, không dấu – vd. "seowon pogo" ra khuôn của khách SEOWON có chữ POGO
@@ -5477,7 +5392,9 @@ function pageCatalog(page) {
     })();
   }
 
+  function stopTab() { if (tabStop) { tabStop(); tabStop = null; } }
   function load() {
+    stopTab();
     var tabChanged = lastTab !== cur; lastTab = cur;
     if (tabChanged) { selKeys.clear(); flashKeys.clear(); }
     // nhớ vị trí cuộn (bảng trên máy tính, cả trang trên điện thoại) để tải lại không nhảy về đầu
@@ -5485,6 +5402,12 @@ function pageCatalog(page) {
     var pos = tabChanged ? null : { t: oldWrap ? oldWrap.scrollTop : 0, l: oldWrap ? oldWrap.scrollLeft : 0, p: pageEl ? pageEl.scrollTop : 0, w: window.scrollY };
     var oldKeys = state._catMeta && !tabChanged ? new Set(state._catMeta.rows.map(function (r) { return String(r[state._catMeta.key]); })) : null;
     tabs.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-id') === cur); });
+    if (cur === 'planmatch') {
+      clear(body);
+      var q0 = matchQ; matchQ = '';
+      tabStop = progressMatch(body, q0) || null;
+      return;
+    }
     api('GET', '/api/catalog/' + cur).then(function (meta) {
       state._catMeta = meta;
       if (oldKeys) meta.rows.forEach(function (r) { var k = keyOf(meta, r); if (!oldKeys.has(k)) flashKeys.add(k); });   // dòng vừa thêm
@@ -5578,6 +5501,7 @@ function pageCatalog(page) {
     }, fail);
   }
   load();
+  return stopTab;
 }
 
 // ------------------------------------------------------------ Tổng quan hệ thống (30/11/2026 – Quản trị)

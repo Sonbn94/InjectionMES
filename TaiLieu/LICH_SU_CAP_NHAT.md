@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (b) – Tiến độ vào Phân tích sản xuất, Ghép khuôn vào Danh mục, bỏ Danh sách KHSX (gói `2026-12-02b_tien_do_vao_phan_tich`)
+**Lý do**: anh Sơn: cho mục Tiến độ SX vào Phân tích sản xuất, tab Ghép khuôn vào Danh mục, bỏ tab KHSX vì đã đọc file định kỳ; cột PO tuần bỏ chữ "thiếu" cho ô còn 3 dòng.
+**Nội dung** (`app.js`, `app.css`, `huongdan.html`; Hydrogen viết, Claude sửa 1 dòng): `pageAnalysis` thêm tab đầu **Tiến độ** (`progressDay`, ẩn thanh lọc chung, dừng timer khi đổi tab; chỉ hiện khi có quyền trang progress). `pageCatalog(page, params)` thêm tab cuối **Ghép khuôn** (`progressMatch`, `?tab=planmatch&q=`). Trang `progress` ẩn khỏi menu, `#progress` → `#analysis?tab=prog`. Xóa `pageProgress`, `progressList`, `planEdit`, `planTemplate`. Quyền giữ nguyên theo trang progress (không đổi C#). CSS `.anaout.anaprog`. Cột PO tuần: số thiếu màu đỏ không chữ (title "Còn thiếu").
+**Kiểm tra**: kịch bản `KichBan\TienDo_Menu.mjs` 1366 / 1280 / 375 – không cuộn ngang trang, chuyển tab đúng, `#progress` chuyển hướng đúng, không lỗi JS; 29 trang × 3 cỡ 0 lỗi; anh Sơn duyệt ảnh. **ĐÃ CÀI 02/12 07:15**. Quay lại: `Backup\2026-12-02b_tien_do_vao_phan_tich_20261202_071529\Web`.
+
 ## 2026-12-02 (a) – Shot khuôn: tab Danh sách dạng thẻ chip (gói `2026-12-02a_shot_khuon_danh_sach`)
 **Lý do**: anh Sơn: sửa tab "Danh sách & lịch sử" theo mẫu trang lịch sử, đổi tên thành "Danh sách"; giữ ô tìm khuôn như cũ; chữ trong nút thanh công cụ chưa thẳng hàng.
 **Nội dung** (`app.js`, `app.css`; Hydrogen viết 2 lượt + review `GiaoViec hoi`, Claude sửa ≤ 5 dòng): tab đổi tên **Danh sách**, dùng `navSearchPage`: chip Quá hạn BD / Sắp đến hạn / Chờ nhập số / Chờ xác nhận / Đang lắp / Chưa có QR (từ khóa ẩn Chờ xử lý / Cần bảo dưỡng cho link Tổng quan `?only=wait|warn`), nhóm trái theo mức bảo dưỡng, bảng 13 cột → 5; điện thoại 2 dòng / khuôn. `navSearchPage` thêm `afterQ` (nút QR cùng hàng ô tìm, bọc `.sysqwrap`). Nút Dataset OCR đổi sang `btn()`; CSS `.sysbar .btn` inline-flex căn giữa, không xuống dòng.
@@ -1830,3 +1835,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-01t_lich_su_kieu_chip** lúc 2026-12-01 22:45:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-01t_lich_su_kieu_chip_20261201_224525`
 
 > **Đã cài gói 2026-12-02a_shot_khuon_danh_sach** lúc 2026-12-02 06:53:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02a_shot_khuon_danh_sach_20261202_065316`
+
+> **Đã cài gói 2026-12-02b_tien_do_vao_phan_tich** lúc 2026-12-02 07:15:36 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02b_tien_do_vao_phan_tich_20261202_071529`

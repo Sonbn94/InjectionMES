@@ -1,0 +1,1 @@
+﻿Tiến độ sản xuất chuyển vào Phân tích sản xuất (tab Tiến độ); Ghép khuôn chuyển vào Danh mục (tab Ghép khuôn); bỏ tab Danh sách KHSX (KHSX đọc định kỳ từ file Excel). Cột PO tuần bỏ chữ "thiếu" (số thiếu màu đỏ) để ô còn 3 dòng.
