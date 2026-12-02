@@ -11,7 +11,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 ## 2026-12-02 (i) – Giảm log đóng/mở cổng 8504/8505 Sumitomo (gói `2026-12-02i_giam_log_sumitomo`)
 **Lý do**: anh Sơn hỏi vì sao log Collector toàn "đóng kết nối" – ~40.000 dòng/ngày (65% log) là máy Sumitomo tự đóng/mở lại kênh điều kiện ép 8504/8505 mỗi 30 s (vô hại, shot đi 8501, sự kiện đi 8502).
 **Nội dung**: `SumitomoDriver.cs` – `Session()`: 8504/8505 "máy đóng kết nối" không ghi từng lần, không gán `LastError`, đếm theo `Station.DtpCloseCount` và ghi 1 dòng tóm tắt / máy / 60 phút; `DtpIn()`: "đã kết nối cổng yêu cầu 8505" chỉ ghi lần đầu. Lỗi khác (8501/8502, gửi danh sách mã cột, lỗi socket) ghi như cũ. `TaiLieu/Sumitomo_iii.md` mục 12 thêm ghi chú.
-**Kiểm tra**: MSBuild Release|x86 0 lỗi; MES_THU 29 trang × 3 cỡ 0 lỗi (máy chủ thử không có máy Sumitomo – xác nhận bằng log sau khi cài). **CHỜ CÀI** – cần chạy `CAP_NHAT.bat nogit` Run as administrator (dừng InjectionCollector vài giây, anh Sơn đã duyệt).
+**Kiểm tra**: MSBuild Release|x86 0 lỗi; MES_THU 29 trang × 3 cỡ 0 lỗi (máy chủ thử không có máy Sumitomo – xác nhận bằng log sau khi cài). **ĐÃ CÀI 02/12 14:51** (anh Sơn chạy `CAP_NHAT.bat` Run as administrator). Sau cài 4 phút: 0 dòng đóng kết nối 8504/8505 (trước ~28 dòng/phút); 8501 chỉ 2 lần ngắt ngay sau khởi động lại, tự nối lại. Quay lại: `Backup\2026-12-02i_giam_log_sumitomo_20261202_145141\Collector`.
 
 ## 2026-12-02 (h) – Chuẩn hóa màu CSS – gói A web MES (gói `2026-12-02h_chuan_hoa_mau`)
 **Lý do**: anh Sơn duyệt chuẩn hóa màu (skill `sua-giao-dien`): 448 mã màu viết thẳng / 93 màu khác nhau trong app.css + 57 trong app.js làm màu lệch dần, đổi màu không hết chỗ.
@@ -1885,3 +1885,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02g_so_do_shot_khuon** lúc 2026-12-02 13:12:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02g_so_do_shot_khuon_20261202_131227`
 
 > **Đã cài gói 2026-12-02h_chuan_hoa_mau** lúc 2026-12-02 14:15:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02h_chuan_hoa_mau_20261202_141519`
+
+> **Đã cài gói 2026-12-02i_giam_log_sumitomo** lúc 2026-12-02 14:51:48 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02i_giam_log_sumitomo_20261202_145141`
