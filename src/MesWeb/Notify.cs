@@ -53,10 +53,16 @@ namespace MesWeb
                 Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 60, RepeatMax = 2,
                 Title = "Khuôn {khuon} chưa cập nhật shot ca đêm", Body = "{may}: chưa có số đọc bộ đếm từ {tu_gio} hôm trước đến {han}. Bấm để nhập.", Url = "#moldshot?mold={id}",
                 Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "may", "máy đang lắp" }, new[] { "tu_gio", "giờ bắt đầu ca đêm (HH:mm)" }, new[] { "han", "giờ chốt (HH:mm)" } } },
-            new Def { Code = "MOLD_DAY", Name = "Khuôn vượt shot / 24 giờ", Group = "Khuôn", ThrLabel = "Ngưỡng shot / 24 giờ", Unit = "shot", Thr = 4000,
-                Roles = new[] { "Engineer", "Admin" }, RepeatMin = 0, RepeatMax = 0,
-                Title = "Khuôn {khuon} vượt {nguong} shot / 24 giờ", Body = "Đã chạy {shot_24h} shot trong 24 giờ qua{tren_may}. Tháo bộ đếm theo quy định.", Url = "#moldshot?mold={id}",
-                Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "shot_24h", "tổng shot trong 24 giờ qua" }, new[] { "nguong", "ngưỡng shot / 24 giờ" },
+            // 02/12/2026: nhắc trước giờ chốt shot ca đêm + đổi MOLD_DAY sang đếm shot từ lần chụp gần nhất
+            new Def { Code = "MOLD_NIGHT_SOON", Name = "Sắp đến giờ chốt shot ca đêm", Group = "Khuôn", ThrLabel = "Nhắc trước giờ chốt", Unit = "phút", Thr = 60,
+                Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "Khuôn {khuon} chưa chụp shot ca đêm", Body = "{may}: chưa có số đọc bộ đếm từ {tu_gio}, hạn {han}. Bấm để nhập.", Url = "#moldshot?mold={id}",
+                Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "may", "máy đang lắp" }, new[] { "tu_gio", "giờ bắt đầu ca đêm (HH:mm)" }, new[] { "han", "giờ chốt (HH:mm)" } } },
+            new Def { Code = "MOLD_DAY", Name = "Khuôn sắp vượt shot chưa chụp", Group = "Khuôn", ThrLabel = "Từ", Unit = "% giới hạn", Thr = 90,
+                Roles = new[] { "Supervisor", "Engineer", "Admin" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "Khuôn {khuon} đã chạy {shot} shot chưa chụp bộ đếm", Body = "{shot} / {gioi_han} shot ({pt}%) từ lần chụp {tu_luc}{tren_may}. Chụp bộ đếm shot ngay.", Url = "#moldshot?mold={id}",
+                Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "shot", "shot từ lần chụp gần nhất" }, new[] { "gioi_han", "giới hạn shot giữa 2 lần chụp" },
+                               new[] { "pt", "% giới hạn" }, new[] { "tu_luc", "thời điểm lần chụp gần nhất (HH:mm dd/MM)" },
                                new[] { "may", "máy đang lắp" }, new[] { "tren_may", "\" – đang lắp A-05\" (trống nếu không lắp)" } } },
             new Def { Code = "SYSTEM", Name = "Sự cố hệ thống MES", Group = "Hệ thống", ThrLabel = "Collector ngừng ghi từ", Unit = "phút", Thr = 5, Urgent = true,
                 Roles = new[] { "Admin" }, RepeatMin = 0, RepeatMax = 0,
@@ -320,6 +326,7 @@ namespace MesWeb
             {
                 var d = DefOf(kv.Key); var r = kv.Value;
                 if (r.Thr < 0 || (r.Thr == 0 && d.Thr > 0) || r.Thr > 100000) throw new ApiException(400, d.Name + ": ngưỡng không hợp lệ.");   // loại có ngưỡng mặc định 0 (CHECK_LATE) được để 0 – 24/11/2026
+                if (d.Code == "MOLD_DAY" && (r.Thr < 1 || r.Thr > 100)) throw new ApiException(400, d.Name + ": ngưỡng % phải từ 1 đến 100.");   // 02/12/2026
                 if (r.RepeatMin < 0 || r.RepeatMin > 1440 || r.RepeatMax < 0 || r.RepeatMax > 20) throw new ApiException(400, d.Name + ": nhắc lại 0–1440 phút, tối đa 0–20 lần.");
                 if (string.IsNullOrWhiteSpace(r.Title) || r.Title.Length > 150 || (r.Body ?? "").Length > 500) throw new ApiException(400, d.Name + ": tiêu đề bắt buộc (≤150 ký tự), nội dung ≤500 ký tự.");
             }
@@ -574,6 +581,7 @@ namespace MesWeb
                         break;
                     }
                 case "MOLD_NIGHT": list = MoldShotApi.DetectNightLate(rule); break;
+                case "MOLD_NIGHT_SOON": list = MoldShotApi.DetectNightSoon(rule); break;
                 case "MOLD_DAY": list = MoldShotApi.DetectMoldDay(rule); break;
                 case "CHECK_NG": list = CheckSheetApi.DetectNg(rule); break;
                 case "CHECK_LATE": list = CheckSheetApi.DetectLate(rule); break;

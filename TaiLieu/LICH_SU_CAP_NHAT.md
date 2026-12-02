@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (m) – Cảnh báo shot khuôn từ lần chụp gần nhất + nhắc trước giờ chốt ca đêm (gói `2026-12-02m_shot_tu_lan_chup`)
+**Lý do**: anh Sơn chốt nghiệp vụ mới: giữa 2 lần chụp bộ đếm khuôn không vượt quá giới hạn shot (mặc định 4.000, nhắc từ 90% = 3.600) tính từ lần chụp có số + ảnh gần nhất (không giới hạn 24 giờ); đồng thời nhắc trước giờ chốt shot ca đêm và sửa lỗi làm tròn `datetime2(0)` trong `ISNULL(i.EndTime, @t)` ở `DetectMoldDay` khi phần ms của `@t` < 500 làm sự cố tự đóng rồi mở lại (gửi lặp).
+**Nội dung**:
+- `src\InjectionCollector\Core\SysSettings.cs`: thêm `moldReadLimitShots` (nhóm `Khuôn & điều kiện đúc`, mặc định `4000`, min `100`, max `1000000`).
+- `src\MesWeb\Notify.cs`, `src\MesWeb\MoldShot.cs`: đổi `MOLD_DAY` ("Khuôn sắp vượt shot chưa chụp", `Thr = 90` `% giới hạn`, validate `1–100`, gửi `Supervisor` + `Engineer` + `Admin`, `RepeatMin = 0`); `DetectMoldDay` tính tổng `ShotDelta` qua `dbo.vw_MoldInterval` từ lần đọc có số + ảnh gần nhất (`Status <> 'Missing'`, hoặc `MountedSince`), sửa so sánh `i.EndTime IS NOT NULL AND i.EndTime < @t`, `EventKey = "MR@" + moldId + "@" + yyyyMMddHHmmss`; thêm `MOLD_NIGHT_SOON` ("Sắp đến giờ chốt shot ca đêm", `Thr = 60` phút trước giờ chốt, `DetectNightSoon` dùng chung `NightWindow` / `NightMissingMolds` với `DetectNightLate`, không ghi dòng `Missing`, `EventKey = "NS" + moldId + "@" + yyyyMMdd`).
+- `src\MesWeb\wwwroot\huongdan.html`, `CongCu\MayChuThu\KichBan\canh_bao_shot_24h.mjs`: cập nhật mục Thông báo khuôn trong hướng dẫn và kịch bản kiểm tra 2 quy tắc trên `#notify`.
+**Kiểm tra**: MSBuild Release|x86 0 lỗi, `node --check` OK; SQL mới chạy thử chỉ đọc trên MES ~100 ms (9 khuôn ≥ 90%, X526 #9 = 5.537 shot từ lúc lắp 01/12 09:26); MES_THU kịch bản `canh_bao_shot_24h.mjs` 0 lỗi JS, ChayKiemTra 29 trang × 3 cỡ 0 lỗi. Claude tự sửa 1 dòng `app.js` (`NOTI_SAMPLE` thêm `gioi_han`, `tu_luc`, `tu_gio`). Không đổi schema DB, không dừng InjectionCollector. **ĐÃ CÀI 02/12 17:06**. Quay lại: `Backup\2026-12-02m_shot_tu_lan_chup_20261202_170610\Web`.
+
 ## 2026-12-02 – Grafana: màu trạng thái theo MES + bố cục TV Andon giữa xưởng (không đóng gói – Grafana tự nạp file)
 **Lý do**: anh Sơn duyệt đợt 1 (#11 sắp lắp TV giữa xưởng, xem xa 5–15 m) + gói B thống nhất màu Grafana ↔ MES Web.
 **Nội dung**:
@@ -1924,3 +1932,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02k_chan_tinh_lai_ngay_da_don** lúc 2026-12-02 16:31:28 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02k_chan_tinh_lai_ngay_da_don_20261202_163127`
 
 > **Đã cài gói 2026-12-02l_canh_bao_shot_24h** lúc 2026-12-02 16:33:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02l_canh_bao_shot_24h_20261202_163303`
+
+> **Đã cài gói 2026-12-02m_shot_tu_lan_chup** lúc 2026-12-02 17:06:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02m_shot_tu_lan_chup_20261202_170610`

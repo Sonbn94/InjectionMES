@@ -1,0 +1,9 @@
+﻿Ngày: 02/12/2026
+Lý do: anh Sơn yêu cầu – cảnh báo MOLD_DAY gửi lặp (khuôn X526 #9 báo 3 lần / 7 phút do ISNULL làm tròn @t về datetime2(0)); đổi sang đếm shot từ lần chụp bộ đếm gần nhất (≥ 90% của 4.000) và nhắc chụp shot ca đêm trước giờ chốt.
+Thay đổi:
+- MesWeb.exe (MoldShot.cs): DetectMoldDay viết lại – cộng ShotDelta từ lần đọc có số + ảnh gần nhất (hoặc lúc lắp), qua mọi máy; key MR@khuôn@mốc chụp; sửa lỗi làm tròn thời gian. Thêm DetectNightSoon, tách hàm dùng chung với DetectNightLate.
+- MesWeb.exe (Notify.cs): MOLD_DAY đổi tên "Khuôn sắp vượt shot chưa chụp" (90 % giới hạn, gửi Tổ trưởng + Kỹ thuật + Quản trị); quy tắc mới MOLD_NIGHT_SOON "Sắp đến giờ chốt shot ca đêm" (60 phút trước giờ chốt).
+- MesWeb.exe (SysSettings.cs): cài đặt mới moldReadLimitShots = 4000.
+- app.js: giá trị mẫu xem trước {gioi_han} {tu_luc} {tu_gio}.
+- huongdan.html: cập nhật mục thông báo khuôn.
+Không dừng InjectionCollector. Không đổi DB.

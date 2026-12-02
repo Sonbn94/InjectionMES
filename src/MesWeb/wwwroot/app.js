@@ -7233,7 +7233,7 @@ var NOTI = { me: null };
 var NOTI_SAMPLE = { may: 'A-05', phut: '25', gio: '08:15', so_lan: '4', loi: 'EMERGENCY', khuon: 'SM-X236B / BRACKET_MAIN CAM #1', shot: '45.120', chu_ky_bd: '50.000',
   pt: '90', tren_may: ' – đang lắp A-05', van_de: 'Collector ngừng ghi dữ liệu', noi_dung: 'Không có dữ liệu máy mới từ 08:00 20/11.',
   mau: '3D5S', doi_tuong: 'A-05', hang_muc: 'Nhiệt độ bracket', gia_tri: '155 °C', cot: 'Ca ngày, 9h', so_cot: '2', nguoi: 'Nguyễn Văn A', han: '09:00', ngay: '23/11',
-  shot_24h: '4.250', nguong: '4.000' };
+  shot_24h: '4.250', nguong: '4.000', gioi_han: '4.000', tu_luc: '06:30 02/12', tu_gio: '20:00' };
 function notiFill(t, v) { return String(t || '').replace(/\{(\w+)\}/g, function (m, k) { return v[k] !== undefined ? v[k] : m; }); }
 function b64uToBytes(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
 function bytesToB64u(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }

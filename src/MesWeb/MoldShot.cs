@@ -411,6 +411,35 @@ namespace MesWeb
         }
 
         // ================================================================== ca đêm: chốt cập nhật shot khuôn trước giờ chốt (28/11/2026)
+        static void NightWindow(DateTime now, out DateTime ws, out DateTime dl)
+        {
+            dl = now.Date.AddHours(SysSettings.Int("moldNightDeadlineHour"));
+            ws = now.Date.AddHours(SysSettings.Int("moldNightFromHour"));
+            if (ws >= dl) ws = ws.AddDays(-1);                             // ca đêm bắt đầu hôm trước
+        }
+
+        static DataTable NightMissingMolds(DateTime ws, DateTime dl)
+        {
+            if (SysSettings.Bool("holidaySkipNotify") && !WorkCalendar.IsWorkingAt(ws.AddMinutes(1))) return null;   // ca đêm nghỉ xưởng (vd. đêm Chủ nhật / Lễ)
+            return Sql.Query(
+                "SELECT s.MoldId, s.Code, s.Model, s.Item, s.MoldNo, s.MountedMachineId, m.Code AS Machine " +
+                "FROM dbo.vw_MoldShotStatus s JOIN dbo.Machine m ON m.MachineId = s.MountedMachineId " +
+                "WHERE s.NoCounter = 0 AND (s.MountedSince IS NULL OR s.MountedSince < @dl) " +
+                "AND NOT EXISTS (SELECT 1 FROM dbo.MoldCounter c WHERE c.MoldId = s.MoldId AND (c.CounterValue IS NOT NULL OR c.Reason IN (N'Khuôn tháo shot', N'Shot hỏng')) AND c.ReadAt >= @ws) " +
+                "ORDER BY m.Code", "@dl", dl, "@ws", ws);
+        }
+
+        static NotifyApi.Incident NightIncident(DataRow r, string prefix, string day, DateTime ws, DateTime dl)
+        {
+            int id = Convert.ToInt32(r["MoldId"]), machine = Convert.ToInt32(r["MountedMachineId"]);
+            string name = r["Model"] is DBNull && r["Item"] is DBNull ? Convert.ToString(r["Code"])
+                        : r["Model"] + " / " + r["Item"] + (r["MoldNo"] is DBNull ? "" : " #" + r["MoldNo"]);
+            var i = new NotifyApi.Incident { Id = id, MachineId = machine, Key = prefix + id + "@" + day };
+            i.Vars["khuon"] = name; i.Vars["may"] = Convert.ToString(r["Machine"]);
+            i.Vars["tu_gio"] = ws.ToString("HH:mm"); i.Vars["han"] = dl.ToString("HH:mm");
+            return i;
+        }
+
         /// <summary>
         /// Mỗi khuôn đang lắp trên máy (có bộ đếm) cần có ít nhất 1 số đọc (Lắp / Tháo / Kiểm tra / Bảo dưỡng) trong ca đêm:
         /// từ "Ca đêm bắt đầu" hôm trước đến "giờ chốt" (mặc định 20:00 → 08:00). Quá giờ chốt (+ phút thêm của quy tắc) mà chưa có →
@@ -420,86 +449,93 @@ namespace MesWeb
         {
             var list = new List<NotifyApi.Incident>();
             if (!Installed()) return list;
-            DateTime now = DateTime.Now;
-            DateTime dl = now.Date.AddHours(SysSettings.Int("moldNightDeadlineHour"));
-            DateTime ws = now.Date.AddHours(SysSettings.Int("moldNightFromHour"));
-            if (ws >= dl) ws = ws.AddDays(-1);                             // ca đêm bắt đầu hôm trước
+            DateTime now = DateTime.Now, ws, dl;
+            NightWindow(now, out ws, out dl);
             if (now < dl.AddMinutes(rule.Thr) || now >= ws.AddDays(1)) return list;   // chưa quá giờ chốt / đã sang ca đêm mới
-            if (SysSettings.Bool("holidaySkipNotify") && !WorkCalendar.IsWorkingAt(ws.AddMinutes(1))) return list;   // ca đêm nghỉ xưởng (vd. đêm Chủ nhật / Lễ)
-            var t = Sql.Query(
-                "SELECT s.MoldId, s.Code, s.Model, s.Item, s.MoldNo, s.MountedMachineId, m.Code AS Machine " +
-                "FROM dbo.vw_MoldShotStatus s JOIN dbo.Machine m ON m.MachineId = s.MountedMachineId " +
-                "WHERE s.NoCounter = 0 AND (s.MountedSince IS NULL OR s.MountedSince < @dl) " +
-                "AND NOT EXISTS (SELECT 1 FROM dbo.MoldCounter c WHERE c.MoldId = s.MoldId AND (c.CounterValue IS NOT NULL OR c.Reason IN (N'Khuôn tháo shot', N'Shot hỏng')) AND c.ReadAt >= @ws) " +
-                "ORDER BY m.Code", "@dl", dl, "@ws", ws);
+            var t = NightMissingMolds(ws, dl);
+            if (t == null) return list;
             bool mark = SysSettings.Bool("moldNightMissing");
             string day = dl.ToString("yyyyMMdd");
             foreach (DataRow r in t.Rows)
             {
-                int id = Convert.ToInt32(r["MoldId"]), machine = Convert.ToInt32(r["MountedMachineId"]);
-                string name = r["Model"] is DBNull && r["Item"] is DBNull ? Convert.ToString(r["Code"])
-                            : r["Model"] + " / " + r["Item"] + (r["MoldNo"] is DBNull ? "" : " #" + r["MoldNo"]);
-                var i = new NotifyApi.Incident { Id = id, MachineId = machine, Key = "N" + id + "@" + day };
-                i.Vars["khuon"] = name; i.Vars["may"] = Convert.ToString(r["Machine"]);
-                i.Vars["tu_gio"] = ws.ToString("HH:mm"); i.Vars["han"] = dl.ToString("HH:mm");
+                var i = NightIncident(r, "N", day, ws, dl);
                 list.Add(i);
                 if (!mark) continue;
                 try
                 {
                     string tag = "[NIGHT@" + day + "]";
                     if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.MoldCounter WHERE MoldId = @k AND Kind = 'Check' AND Status IN ('Missing', 'Confirmed') AND Note LIKE @n",
-                                                   "@k", id, "@n", "%" + tag + "%")) == 0)
+                                                   "@k", i.Id, "@n", "%" + tag + "%")) == 0)
                         Sql.Exec("INSERT dbo.MoldCounter (MoldId, Kind, MachineId, ReadAt, CounterValue, Status, Reason, Note, CreatedBy) " +
                                  "VALUES (@k, 'Check', @m, @t, NULL, 'Missing', N'Ca đêm không cập nhật', @n, N'Hệ thống')",
-                                 "@k", id, "@m", machine, "@t", ws,
+                                 "@k", i.Id, "@m", i.MachineId.Value, "@t", ws,
                                  "@n", "Ca đêm " + ws.ToString("dd/MM") + "–" + dl.ToString("dd/MM") + ": chưa cập nhật shot trước " + dl.ToString("HH:mm") + " " + tag);
                 }
-                catch (Exception ex) { Program.Log("Shot khuôn: không tạo được dòng Thiếu số ca đêm cho khuôn " + id + " – " + ex.Message); }
+                catch (Exception ex) { Program.Log("Shot khuôn: không tạo được dòng Thiếu số ca đêm cho khuôn " + i.Id + " – " + ex.Message); }
             }
             return list;
         }
 
-        // ================================================================== khuôn vượt shot / 24 giờ (02/12/2026)
+        /// <summary>Nhắc trước giờ chốt shot ca đêm MOLD_NIGHT_SOON (02/12/2026): chỉ báo trong [dl - Thr, dl), không tạo dòng Thiếu số.</summary>
+        internal static List<NotifyApi.Incident> DetectNightSoon(NotifyApi.Rule rule)
+        {
+            var list = new List<NotifyApi.Incident>();
+            if (!Installed() || rule.Thr <= 0) return list;
+            DateTime now = DateTime.Now, ws, dl;
+            NightWindow(now, out ws, out dl);
+            if (now < dl.AddMinutes(-rule.Thr) || now >= dl) return list;   // ngoài khung nhắc trước giờ chốt
+            var t = NightMissingMolds(ws, dl);
+            if (t == null) return list;
+            string day = dl.ToString("yyyyMMdd");
+            foreach (DataRow r in t.Rows) list.Add(NightIncident(r, "NS", day, ws, dl));
+            return list;
+        }
+
+        // ================================================================== khuôn sắp vượt shot chưa chụp (02/12/2026)
         /// <summary>
-        /// Cộng tổng ShotDelta của mỗi khuôn (Active = 1, có bộ đếm) trên mọi máy đã lắp trong 24 giờ gần nhất (cửa sổ trượt);
-        /// vượt ngưỡng quy định → báo sự cố MOLD_DAY một lần mỗi ngày sản xuất để tháo bộ đếm, tự đóng khi tổng ≤ ngưỡng.
+        /// Cộng tổng ShotDelta của mỗi khuôn đang lắp (Active = 1, NoCounter = 0) trên mọi máy đã lắp từ lần đọc bộ đếm có số + ảnh gần nhất
+        /// (hoặc lúc lắp MountedSince nếu chưa có số đọc) đến hiện tại; đạt ≥ rule.Thr % của moldReadLimitShots → báo sự cố MOLD_DAY, tự đóng khi có số đọc mới.
         /// </summary>
         internal static List<NotifyApi.Incident> DetectMoldDay(NotifyApi.Rule rule)
         {
             var list = new List<NotifyApi.Incident>();
-            if (!Installed()) return list;
-            DateTime now = DateTime.Now, w = now.AddHours(-24), shiftDate;
-            int shiftId;
-            WorkCalendar.ShiftOf(now, out shiftDate, out shiftId);
-            string day = shiftDate.ToString("yyyyMMdd");
-            string nguong = NotifyApi.Num(rule.Thr);
+            int limit = SysSettings.Int("moldReadLimitShots");
+            if (!Installed() || limit <= 0 || rule.Thr <= 0) return list;
+            DateTime now = DateTime.Now;
+            string limStr = NotifyApi.Num(limit);
+            // 02/12/2026: viết i.EndTime IS NOT NULL AND i.EndTime < @t để tránh ISNULL làm tròn @t về datetime2(0) khi ms < 500
             var t = Sql.Query(
-                "SELECT md.MoldId, md.Code, md.Model, md.Item, md.MoldNo, " +
-                "SUM(CAST(s.ShotDelta AS bigint)) AS Shots24h, st.MountedMachineId, m.Code AS Machine " +
-                "FROM dbo.vw_MoldInterval i " +
-                "JOIN dbo.Mold md ON md.MoldId = i.MoldId " +
-                "JOIN dbo.Shot s ON s.MachineId = i.MachineId " +
-                "AND s.Ts >= CASE WHEN i.StartTime > @w THEN i.StartTime ELSE @w END " +
-                "AND s.Ts < CASE WHEN ISNULL(i.EndTime, @t) < @t THEN i.EndTime ELSE @t END " +
-                "LEFT JOIN dbo.vw_MoldShotStatus st ON st.MoldId = md.MoldId " +
-                "LEFT JOIN dbo.Machine m ON m.MachineId = st.MountedMachineId " +
-                "WHERE md.Active = 1 AND md.NoCounter = 0 " +
-                "AND i.StartTime < @t AND ISNULL(i.EndTime, '99991231') > @w " +
-                "GROUP BY md.MoldId, md.Code, md.Model, md.Item, md.MoldNo, st.MountedMachineId, m.Code " +
-                "HAVING SUM(CAST(s.ShotDelta AS bigint)) > @thr",
-                "@w", w, "@t", now, "@thr", rule.Thr);
+                "SELECT st.MoldId, st.Code, st.Model, st.Item, st.MoldNo, st.MountedMachineId, m.Code AS Machine, " +
+                "f.FromAt, ISNULL(sh.Shots, 0) AS Shots " +
+                "FROM dbo.vw_MoldShotStatus st " +
+                "JOIN dbo.Machine m ON m.MachineId = st.MountedMachineId " +
+                "OUTER APPLY (SELECT MAX(c.ReadAt) AS LastReadAt FROM dbo.MoldCounter c " +
+                "WHERE c.MoldId = st.MoldId AND c.CounterValue IS NOT NULL AND c.PhotoFile IS NOT NULL AND c.Status <> 'Missing') lr " +
+                "CROSS APPLY (SELECT ISNULL(lr.LastReadAt, st.MountedSince) AS FromAt) f " +
+                "OUTER APPLY (SELECT SUM(n.Shots) AS Shots FROM dbo.vw_MoldInterval i " +
+                "CROSS APPLY (SELECT SUM(CAST(s.ShotDelta AS bigint)) AS Shots FROM dbo.Shot s " +
+                "WHERE s.MachineId = i.MachineId " +
+                "AND s.Ts >= CASE WHEN i.StartTime > f.FromAt THEN i.StartTime ELSE f.FromAt END " +
+                "AND s.Ts < CASE WHEN i.EndTime IS NOT NULL AND i.EndTime < @t THEN i.EndTime ELSE @t END) n " +
+                "WHERE i.MoldId = st.MoldId AND i.StartTime < @t AND (i.EndTime IS NULL OR i.EndTime > f.FromAt) AND f.FromAt < @t) sh " +
+                "WHERE st.Active = 1 AND st.NoCounter = 0 AND st.MountedMachineId IS NOT NULL AND f.FromAt IS NOT NULL " +
+                "AND ISNULL(sh.Shots, 0) * 100.0 >= @thr * @lim",
+                "@t", now, "@thr", rule.Thr, "@lim", limit);
             foreach (DataRow r in t.Rows)
             {
-                int id = Convert.ToInt32(r["MoldId"]);
-                int? machineId = r["MountedMachineId"] is DBNull ? (int?)null : Convert.ToInt32(r["MountedMachineId"]);
-                if (rule.Machines != null && rule.Machines.Count > 0 && (!machineId.HasValue || !rule.Machines.Contains(machineId.Value))) continue;
+                int id = Convert.ToInt32(r["MoldId"]), machineId = Convert.ToInt32(r["MountedMachineId"]);
+                if (rule.Machines != null && rule.Machines.Count > 0 && !rule.Machines.Contains(machineId)) continue;
+                DateTime fromAt = (DateTime)r["FromAt"];
+                long shots = Convert.ToInt64(r["Shots"]);
                 string name = r["Model"] is DBNull && r["Item"] is DBNull ? Convert.ToString(r["Code"])
                             : r["Model"] + " / " + r["Item"] + (r["MoldNo"] is DBNull ? "" : " #" + r["MoldNo"]);
-                string mc = r["Machine"] as string ?? "";
-                var i = new NotifyApi.Incident { Id = id, MachineId = machineId, Key = "M24H@" + id + "@" + day };
+                string mc = Convert.ToString(r["Machine"]);
+                var i = new NotifyApi.Incident { Id = id, MachineId = machineId, Key = "MR@" + id + "@" + fromAt.ToString("yyyyMMddHHmmss") };
                 i.Vars["khuon"] = name;
-                i.Vars["shot_24h"] = NotifyApi.Num(Convert.ToDouble(r["Shots24h"]));
-                i.Vars["nguong"] = nguong;
+                i.Vars["shot"] = NotifyApi.Num(shots);
+                i.Vars["gioi_han"] = limStr;
+                i.Vars["pt"] = Math.Round(shots * 100.0 / limit).ToString("0");
+                i.Vars["tu_luc"] = fromAt.ToString("HH:mm dd/MM");
                 i.Vars["may"] = mc;
                 i.Vars["tren_may"] = string.IsNullOrEmpty(mc) ? "" : " – đang lắp " + mc;
                 list.Add(i);
