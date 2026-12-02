@@ -1,0 +1,8 @@
+﻿Ngày: 02/12/2026
+Lý do: anh Sơn chọn "ước tính theo chu kỳ" cho máy chưa kết nối (A-17, A-15/16/18, A-24, B-11…B-14 không có số shot → cảnh báo Chưa chụp shot không bao giờ báo); và 2 ô "Chưa chụp shot" / "Thiếu số shot" trên Tổng quan đang trùng nhau.
+Thay đổi:
+- MesWeb.exe (MoldShot.cs): ReadDueMolds – khoảng lắp trên máy chưa từng gửi ShotCount tính shot ước tính = thời gian ÷ StdCycleSec của khuôn (cột EstShots); máy đã kết nối giữ nguyên shot thật. needread thêm est / missing; gộp khuôn đang lắp còn dòng Thiếu số vào danh sách.
+- MesWeb.exe (Notify.cs): MOLD_DAY thêm biến {uoc_tinh} " (ước tính – máy chưa kết nối)".
+- app.js: bỏ ô "Thiếu số shot"; ô "Chưa chụp shot" = số khuôn cần nhập / chụp (EntryMolds), nhãn ghi "– ước tính" / "chưa nhập số ca đêm".
+- huongdan.html: cập nhật.
+Không dừng InjectionCollector. Không đổi DB.

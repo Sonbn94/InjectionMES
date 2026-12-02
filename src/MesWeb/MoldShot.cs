@@ -516,19 +516,25 @@ namespace MesWeb
         internal static DataTable ReadDueMolds(double thrPct, int limit, DateTime now)
         {
             // 02/12/2026: viết i.EndTime IS NOT NULL AND i.EndTime < @t để tránh ISNULL làm tròn @t về datetime2(0) khi ms < 500
+            // Máy chưa từng gửi ShotCount (MachineLive.ShotCount IS NULL) → ước tính shot theo StdCycleSec
             return Sql.Query(
                 "SELECT st.MoldId, st.Code, st.Model, st.Item, st.MoldNo, st.MountedMachineId, m.Code AS Machine, " +
-                "f.FromAt, ISNULL(sh.Shots, 0) AS Shots " +
+                "f.FromAt, ISNULL(sh.Shots, 0) AS Shots, ISNULL(sh.EstShots, 0) AS EstShots " +
                 "FROM dbo.vw_MoldShotStatus st " +
                 "JOIN dbo.Machine m ON m.MachineId = st.MountedMachineId " +
+                "LEFT JOIN dbo.Mold md ON md.MoldId = st.MoldId " +
                 "OUTER APPLY (SELECT MAX(c.ReadAt) AS LastReadAt FROM dbo.MoldCounter c " +
                 "WHERE c.MoldId = st.MoldId AND c.CounterValue IS NOT NULL AND c.PhotoFile IS NOT NULL AND c.Status <> 'Missing') lr " +
                 "CROSS APPLY (SELECT ISNULL(lr.LastReadAt, st.MountedSince) AS FromAt) f " +
-                "OUTER APPLY (SELECT SUM(n.Shots) AS Shots FROM dbo.vw_MoldInterval i " +
-                "CROSS APPLY (SELECT SUM(CAST(s.ShotDelta AS bigint)) AS Shots FROM dbo.Shot s " +
-                "WHERE s.MachineId = i.MachineId " +
-                "AND s.Ts >= CASE WHEN i.StartTime > f.FromAt THEN i.StartTime ELSE f.FromAt END " +
-                "AND s.Ts < CASE WHEN i.EndTime IS NOT NULL AND i.EndTime < @t THEN i.EndTime ELSE @t END) n " +
+                "OUTER APPLY (SELECT SUM(n.RealShots + n.EstShots) AS Shots, SUM(n.EstShots) AS EstShots FROM dbo.vw_MoldInterval i " +
+                "CROSS APPLY (SELECT CASE WHEN i.StartTime > f.FromAt THEN i.StartTime ELSE f.FromAt END AS SegStart, " +
+                "CASE WHEN i.EndTime IS NOT NULL AND i.EndTime < @t THEN i.EndTime ELSE @t END AS SegEnd) seg " +
+                "CROSS APPLY (SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MachineLive ml WHERE ml.MachineId = i.MachineId AND ml.ShotCount IS NOT NULL) THEN 1 ELSE 0 END AS HasShot) mch " +
+                "CROSS APPLY (SELECT " +
+                "CASE WHEN mch.HasShot = 1 THEN ISNULL((SELECT SUM(CAST(s.ShotDelta AS bigint)) FROM dbo.Shot s " +
+                "WHERE s.MachineId = i.MachineId AND s.Ts >= seg.SegStart AND s.Ts < seg.SegEnd), 0) ELSE CAST(0 AS bigint) END AS RealShots, " +
+                "CASE WHEN mch.HasShot = 0 AND md.StdCycleSec IS NOT NULL AND md.StdCycleSec > 0 AND seg.SegEnd > seg.SegStart " +
+                "THEN CAST(FLOOR(CAST(DATEDIFF(second, seg.SegStart, seg.SegEnd) AS decimal(18,0)) / md.StdCycleSec) AS bigint) ELSE CAST(0 AS bigint) END AS EstShots) n " +
                 "WHERE i.MoldId = st.MoldId AND i.StartTime < @t AND (i.EndTime IS NULL OR i.EndTime > f.FromAt) AND f.FromAt < @t) sh " +
                 "WHERE st.Active = 1 AND st.NoCounter = 0 AND st.MountedMachineId IS NOT NULL AND f.FromAt IS NOT NULL " +
                 "AND ISNULL(sh.Shots, 0) * 100.0 >= @thr * @lim",
@@ -541,7 +547,7 @@ namespace MesWeb
             public string Machine, Name, Kind, FromAt;
             public long? Shots;
             public int? Limit, Pct;
-            public bool Night;
+            public bool Night, Est, Missing;
         }
 
         /// <summary>Danh sách khuôn cần nhập / chụp shot (dùng chung cho /needread và /summary).</summary>
@@ -571,7 +577,8 @@ namespace MesWeb
                         Shots = shots,
                         Limit = limit,
                         Pct = (int)Math.Round(shots * 100.0 / limit),
-                        FromAt = ((DateTime)r["FromAt"]).ToString("HH:mm dd/MM")
+                        FromAt = ((DateTime)r["FromAt"]).ToString("HH:mm dd/MM"),
+                        Est = Convert.ToInt64(r["EstShots"]) > 0
                     };
                 }
             }
@@ -596,6 +603,28 @@ namespace MesWeb
                             Kind = "night"
                         };
                     }
+                }
+            }
+            DataTable tMiss = Sql.Query(
+                "SELECT s.MoldId, s.Code, s.Model, s.Item, s.MoldNo, s.MountedMachineId, m.Code AS Machine " +
+                "FROM dbo.vw_MoldShotStatus s JOIN dbo.Machine m ON m.MachineId = s.MountedMachineId " +
+                "WHERE s.Active = 1 AND s.NoCounter = 0 AND s.MountedMachineId IS NOT NULL AND s.MissingCount > 0");
+            if (tMiss != null)
+            {
+                foreach (DataRow r in tMiss.Rows)
+                {
+                    int id = Convert.ToInt32(r["MoldId"]);
+                    NeedReadItem cur;
+                    if (byMold.TryGetValue(id, out cur)) { cur.Missing = true; continue; }
+                    byMold[id] = new NeedReadItem
+                    {
+                        MoldId = id,
+                        MachineId = Convert.ToInt32(r["MountedMachineId"]),
+                        Machine = Convert.ToString(r["Machine"]),
+                        Name = MoldDisp(r),
+                        Kind = "night",
+                        Missing = true
+                    };
                 }
             }
             var items = new List<NeedReadItem>(byMold.Values);
@@ -657,11 +686,15 @@ namespace MesWeb
                 var res = new List<object>();
                 foreach (var x in NeedReadItems())
                 {
-                    res.Add(x.Night
-                        ? Json.Obj("moldId", x.MoldId, "machineId", x.MachineId, "machine", x.Machine, "name", x.Name,
-                                   "kind", x.Kind, "shots", x.Shots, "limit", x.Limit, "pct", x.Pct, "fromAt", x.FromAt, "night", true)
-                        : Json.Obj("moldId", x.MoldId, "machineId", x.MachineId, "machine", x.Machine, "name", x.Name,
-                                   "kind", x.Kind, "shots", x.Shots, "limit", x.Limit, "pct", x.Pct, "fromAt", x.FromAt));
+                    var pairs = new List<object>
+                    {
+                        "moldId", x.MoldId, "machineId", x.MachineId, "machine", x.Machine, "name", x.Name,
+                        "kind", x.Kind, "shots", x.Shots, "limit", x.Limit, "pct", x.Pct, "fromAt", x.FromAt
+                    };
+                    if (x.Night) { pairs.Add("night"); pairs.Add(true); }
+                    if (x.Est) { pairs.Add("est"); pairs.Add(true); }
+                    if (x.Missing) { pairs.Add("missing"); pairs.Add(true); }
+                    res.Add(Json.Obj(pairs.ToArray()));
                 }
                 return res;
             });
@@ -685,6 +718,7 @@ namespace MesWeb
                 if (rule.Machines != null && rule.Machines.Count > 0 && !rule.Machines.Contains(machineId)) continue;
                 DateTime fromAt = (DateTime)r["FromAt"];
                 long shots = Convert.ToInt64(r["Shots"]);
+                bool est = Convert.ToInt64(r["EstShots"]) > 0;
                 string name = MoldDisp(r);
                 string mc = Convert.ToString(r["Machine"]);
                 var i = new NotifyApi.Incident { Id = id, MachineId = machineId, Key = "MR@" + id + "@" + fromAt.ToString("yyyyMMddHHmmss") };
@@ -692,6 +726,7 @@ namespace MesWeb
                 i.Vars["shot"] = NotifyApi.Num(shots);
                 i.Vars["gioi_han"] = limStr;
                 i.Vars["pt"] = Math.Round(shots * 100.0 / limit).ToString("0");
+                i.Vars["uoc_tinh"] = est ? " (ước tính – máy chưa kết nối)" : "";
                 i.Vars["tu_luc"] = fromAt.ToString("HH:mm dd/MM");
                 i.Vars["may"] = mc;
                 i.Vars["tren_may"] = string.IsNullOrEmpty(mc) ? "" : " – đang lắp " + mc;

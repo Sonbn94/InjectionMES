@@ -1175,7 +1175,7 @@ function pageOverview(page) {
   // Ô cảnh báo thêm (check sheet, shot khuôn): giữ kết quả lần trước trong xc → vẽ lại ngay cùng ô tổng quan, không biến mất rồi hiện lại khi làm mới
   var xc = { cs: null, ms: null, nr: null }, nrBusy = false;
   function nrLabel(x) {
-    return x.machine + ' · ' + x.name + ' · ' + (x.kind === 'night' ? 'chưa chụp ca đêm' : num(x.shots, 0) + '/' + num(x.limit, 0) + ' (' + num(x.pct, 0) + '%)');
+    return x.machine + ' · ' + x.name + ' · ' + (x.kind === 'night' ? (x.missing ? 'chưa nhập số ca đêm' : 'chưa chụp ca đêm') : num(x.shots, 0) + '/' + num(x.limit, 0) + ' (' + num(x.pct, 0) + '%)' + (x.est ? ' – ước tính' : ''));
   }
   function drawNrFlags() {
     Array.prototype.slice.call(tiles.querySelectorAll('.msflag')).forEach(function (e) {
@@ -1208,10 +1208,17 @@ function pageOverview(page) {
     Array.prototype.slice.call(summary.querySelectorAll('.xbox')).forEach(function (e) { e.parentNode.removeChild(e); });
     function add(b) { b.classList.add('xbox'); b.style.cursor = 'pointer'; summary.appendChild(b); }
     var c2 = xc.cs, s = xc.ms, nr = xc.nr;
-    if (nr && nr.length) {
-      var b0 = sbox('Chưa chụp shot', nr.length, 'var(--alarm)');
-      b0.title = nr.map(nrLabel).join('\n');
-      b0.onclick = function () { location.hash = nr.length === 1 ? '#moldshot?mold=' + nr[0].moldId : '#moldshot'; };
+    var nrN = s && s.EntryMolds != null ? s.EntryMolds : (nr ? nr.length : 0);
+    if (nrN > 0) {
+      var b0 = sbox('Chưa chụp shot', nrN, 'var(--alarm)');
+      var tips = (nr || []).map(nrLabel);
+      if (s && s.Missing > 0) tips.unshift(s.Missing + ' khuôn có dòng Thiếu số');
+      b0.title = tips.join('\n');
+      b0.onclick = function () {
+        if (nr && nr.length === 1 && nrN <= 1) location.hash = '#moldshot?mold=' + nr[0].moldId;
+        else if (s && s.Missing > 0) location.hash = '#moldshot?only=miss&_=' + Date.now();
+        else location.hash = '#moldshot';
+      };
       add(b0);
     }
     if (c2) { var k = (c2.actions || 0) + (c2.late || 0) + (c2.mold || 0); if (k > 0) { var b = sbox('Việc check sheet', k, 'var(--alarm)'); b.title = 'Check sheet cần xử lý: ' + (c2.actions || 0) + ' việc mở, ' + (c2.late || 0) + ' mẫu quá hạn, ' + (c2.mold || 0) + ' máy chưa kiểm sau thay khuôn'; b.onclick = function () { location.hash = '#checksheet?tab=act'; }; add(b); } }
@@ -1219,7 +1226,7 @@ function pageOverview(page) {
       // 21/11/2026: bấm → mở Shot khuôn lọc sẵn đúng các khuôn đó; 02/12/2026: Shot chờ duyệt đếm theo khuôn
       var pendM = s.PendingMolds != null ? s.PendingMolds : s.Pending;
       [['Quá hạn bảo dưỡng', s.Overdue, 'var(--alarm)', 'warn', 'Khuôn quá hạn bảo dưỡng'], ['Sắp bảo dưỡng', s.Due, 'var(--idle)', 'warn', 'Khuôn sắp đến hạn BD'],
-        ['Thiếu số shot', s.Missing, 'var(--idle)', 'miss', 'Khuôn chờ nhập số shot'], ['Shot chờ duyệt', pendM, 'var(--idle)', 'pend', 'Khuôn có số đếm chờ xác nhận']]
+        ['Shot chờ duyệt', pendM, 'var(--idle)', 'pend', 'Khuôn có số đếm chờ xác nhận']]
         .forEach(function (x) { if (x[1] > 0) { var b = sbox(x[0], x[1], x[2]); b.title = x[4] + ' · Bấm để xem danh sách khuôn'; b.onclick = function () { location.hash = '#moldshot?only=' + x[3] + '&_=' + Date.now(); }; add(b); } });
     }
   }

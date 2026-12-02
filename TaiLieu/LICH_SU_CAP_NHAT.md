@@ -8,6 +8,18 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (q) – Ước tính shot cho máy chưa kết nối + gộp ô Thiếu số vào Chưa chụp shot (gói `2026-12-02q_uoc_tinh_shot_gop_o`)
+**Lý do**: Các máy chưa kết nối MES (`dbo.MachineLive.ShotCount IS NULL`, không có dòng `dbo.Shot`) không bao giờ kích hoạt cảnh báo "Chưa chụp shot" (`MOLD_DAY`, `/api/moldcounter/needread`, `summary`).
+**Nội dung**:
+- `src\MesWeb\MoldShot.cs`: `ReadDueMolds` tách máy chưa kết nối (`NOT EXISTS (SELECT 1 FROM dbo.MachineLive ml WHERE ml.MachineId = i.MachineId AND ml.ShotCount IS NOT NULL)`) để ước tính shot theo `FLOOR(DATEDIFF(second, đầu, cuối) / md.StdCycleSec)` (làm tròn xuống, `StdCycleSec` NULL hoặc `<= 0` → 0), bổ sung cột `EstShots`; `NeedReadItem` / `NeedReadItems` / `NeedRead` thêm `est: true` khi `EstShots > 0`; `DetectMoldDay` thêm biến `{uoc_tinh}`.
+- `src\MesWeb\Notify.cs`: cập nhật `Defs` mã `MOLD_DAY` thêm biến `{uoc_tinh}` và `Body` mặc định chứa `{uoc_tinh}`.
+- `src\MesWeb\wwwroot\app.js`: `pageOverview` → `nrLabel(x)` nối ` – ước tính` sau phần trăm với mục `kind !== 'night'` có `x.est`.
+- `src\MesWeb\wwwroot\huongdan.html`: bổ sung 1 câu giải thích cơ chế ước tính shot cho máy chưa kết nối MES tại mục Thông báo shot khuôn.
+- Gộp ô "Thiếu số shot" vào "Chưa chụp shot" trên Tổng quan: `MoldShot.cs` (`NeedReadItem`/`NeedReadItems`/`NeedRead`) bổ sung khuôn đang lắp có `MissingCount > 0` với `Kind = "night"` và `missing: true`; `app.js` (`pageOverview` → `drawExtras`, `nrLabel`) bỏ ô "Thiếu số shot", dùng `s.EntryMolds` cho ô "Chưa chụp shot", thêm dòng tooltip số khuôn Thiếu số và điều hướng `?only=miss` khi cần; cập nhật `huongdan.html`.
+**Kiểm tra**: MSBuild 0 lỗi, `node --check` OK; SQL `ReadDueMolds` mới chạy chỉ đọc trên MES 113 ms – khuôn 275 trên A-17 (lắp 14:54, chu kỳ 26 s) = 568 shot ước tính (đúng 14.760 s ÷ 26), máy đã kết nối `EstShots = 0`; MES_THU summary 532 ms, Tổng quan chỉ còn ô "Chưa chụp shot", `VD_TongQuan.mjs` 3 cỡ 0 tràn; ChayKiemTra 29 trang × 3 cỡ 0 lỗi. Không đổi DB, không dừng InjectionCollector. **ĐÃ CÀI 02/12 19:10**. Quay lại: `Backup\2026-12-02q_uoc_tinh_shot_gop_o_20261202_191010\Web`.
+
+---
+
 ## 2026-12-02 (p) – Sửa 3 lỗi shot khuôn: Thiếu số ca đêm, số đỏ menu, lắp/tháo đóng Thiếu số (gói `2026-12-02p_sua_loi_shot_khuon`)
 **Lý do**: (A1) `DetectNightLate` kiểm tra trùng bằng `Note LIKE '%[NIGHT@yyyyMMdd]%'` bị T-SQL hiểu `[...]` là lớp ký tự nên bỏ sót tạo dòng `Missing`; (A2) số đỏ menu `Shot khuôn` và ô `Shot chờ duyệt` cộng lệch đơn vị (số khuôn + số dòng) và thiếu khuôn `needread`; (A3) lắp/tháo khuôn có số đọc không tự đóng dòng `Missing` trước đó của khuôn.
 **Nội dung**:
@@ -1962,3 +1974,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02o_tong_quan_shot_khuon** lúc 2026-12-02 18:05:52 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02o_tong_quan_shot_khuon_20261202_180540`
 
 > **Đã cài gói 2026-12-02p_sua_loi_shot_khuon** lúc 2026-12-02 18:48:44 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02p_sua_loi_shot_khuon_20261202_184832`
+
+> **Đã cài gói 2026-12-02q_uoc_tinh_shot_gop_o** lúc 2026-12-02 19:10:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02q_uoc_tinh_shot_gop_o_20261202_191010`
