@@ -1,0 +1,1 @@
+﻿Chip chọn nhanh khoảng ngày (Hôm nay / Hôm qua / Hôm kia / 7 ngày / 30 ngày / Tháng này) dưới các khung lọc Từ ngày - Đến ngày. Sửa lỗi ảnh tem QR khuôn không tạo được với mã tài sản dài (xuất Excel danh sách khuôn, In tem QR).

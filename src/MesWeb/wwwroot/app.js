@@ -372,6 +372,43 @@ function sel(items, value, withAll) {
   return s;
 }
 function field(label, input) { return [h('label', { text: label }), input]; }
+/** Hàng chip chọn nhanh khoảng ngày cho cặp input[type=date] Từ ngày / Đến ngày (02/12/2026). */
+function dateChips(from, to, onPick) {
+  var defs = [
+    ['Hôm nay', function () { var t = dateInput(new Date()); return [t, t]; }],
+    ['Hôm qua', function () { var d = new Date(); d.setDate(d.getDate() - 1); var s = dateInput(d); return [s, s]; }],
+    ['Hôm kia', function () { var d = new Date(); d.setDate(d.getDate() - 2); var s = dateInput(d); return [s, s]; }],
+    ['7 ngày', function () { var n = new Date(), a = new Date(n); a.setDate(a.getDate() - 6); return [dateInput(a), dateInput(n)]; }],
+    ['30 ngày', function () { var n = new Date(), a = new Date(n); a.setDate(a.getDate() - 29); return [dateInput(a), dateInput(n)]; }],
+    ['Tháng này', function () { var n = new Date(); return [dateInput(new Date(n.getFullYear(), n.getMonth(), 1)), dateInput(n)]; }]
+  ];
+  var btns = [];
+  function sync() {
+    var fv = from.value, tv = to.value;
+    btns.forEach(function (x) {
+      var r = x.range();
+      x.el.classList.toggle('on', fv === r[0] && tv === r[1]);
+    });
+  }
+  var bar = h('div', { class: 'datechips' }, defs.map(function (d) {
+    var b = h('button', { type: 'button', class: 'dchip', text: d[0], onclick: function () {
+      var r = d[1]();
+      from.value = r[0];
+      to.value = r[1];
+      sync();
+      if (onPick) onPick();
+      else to.dispatchEvent(new Event('change', { bubbles: true }));
+    } });
+    btns.push({ el: b, range: d[1] });
+    return b;
+  }));
+  from.addEventListener('change', sync);
+  from.addEventListener('input', sync);
+  to.addEventListener('change', sync);
+  to.addEventListener('input', sync);
+  sync();
+  return bar;
+}
 
 /** Bảng dữ liệu. cols: [{key, label, num, fmt(v,row), cls(v,row), wrap}]. opts: {select, onRow, rowClass, limit} */
 var SORTS = {};      // cột đang sắp xếp của từng loại bảng (nhớ khi tải lại dữ liệu)
@@ -1704,7 +1741,7 @@ function pageChanges(page) {
       }, fail);
     }
     body.appendChild(h('div', { class: 'bar' }, [].concat(mfield(machine), field('Từ ngày', from), field('Đến ngày', to), field('Thông số chứa', q),
-      [btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ThayDoiThongSo', rows, cols); })])));
+      [btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ThayDoiThongSo', rows, cols); }), dateChips(from, to, load)])));
     body.appendChild(out); body.appendChild(info);
     load();
   }
@@ -1993,7 +2030,7 @@ function pageCond(page, params) {
       }, fail);
     }
     body.appendChild(h('div', { class: 'bar' }, [].concat(field('Tìm khuôn', mq), [qrFindBtn(mq, 'mold', function (r) { moldSel.value = String(r.id); })], field('Khuôn', moldSel), mfield(machine), field('Từ ngày', from), field('Đến ngày', to), field('Thông số chứa', q),
-      [btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ThayDoiThongSo_TheoKhuon', rows, cols); })])));
+      [btn('Tải', load, 'primary'), btn('Xuất CSV', function () { exportCsv('ThayDoiThongSo_TheoKhuon', rows, cols); }), dateChips(from, to, function () { if (moldSel.value || machine.value) load(); })])));
     body.appendChild(out); body.appendChild(info);
     api('GET', '/api/cond/molds').then(function (r) { cmolds = r; fillCm(); }, fail);
   }
@@ -2021,7 +2058,7 @@ function listPage(page, o) {
     }, fail);
   }
   var bar = h('div', { class: 'bar' + (o.barClass ? ' ' + o.barClass : '') }, (o.filters || []).concat([btn('Tải', load, 'primary', o.barClass ? 'refresh' : null),
-    o.cols ? btn(o.barClass ? 'CSV' : 'Xuất CSV', function () { exportCsv(o.csvName, rows, o.cols); }, '', o.barClass ? 'file-spreadsheet' : null) : null]));
+    o.cols ? btn(o.barClass ? 'CSV' : 'Xuất CSV', function () { exportCsv(o.csvName, rows, o.cols); }, '', o.barClass ? 'file-spreadsheet' : null) : null], o.barTail || []));
   bar.addEventListener('qrpick', function () { load(); });          // quét QR máy trong bộ lọc → tải luôn
   page.appendChild(bar); page.appendChild(out); page.appendChild(info);
   if (!o.lazy) load();
@@ -2058,7 +2095,8 @@ function pageAlarms(page) {
   var L = state.lookups, machine = sel(L.machines, null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(168)) }), to = h('input', { type: 'date', value: dateInput(new Date()) });
   var cols = [{ key: 'Machine', label: 'Máy' }, { key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT }, { key: 'EndTime', label: 'Kết thúc', fmt: function (v) { return v ? fmtDT(v) : 'Đang có'; } },
     { key: 'Minutes', label: 'Số phút', num: true }, { key: 'AlarmNo', label: 'Mã' }, { key: 'Message', label: 'Nội dung', wrap: true }];
-  listPage(page, { csvName: 'CanhBaoMay', cols: cols, filters: [].concat(mfield(machine), field('Từ ngày', from), field('Đến ngày', to)),
+  var reload = listPage(page, { csvName: 'CanhBaoMay', cols: cols, filters: [].concat(mfield(machine), field('Từ ngày', from), field('Đến ngày', to)),
+    barTail: [dateChips(from, to, function () { reload(); })],
     url: function () { return '/api/alarms?' + qs({ machine: machine.value, from: from.value + 'T00:00', to: to.value + 'T23:59:59' }); },
     render: function (rows, out) {
       var by = {}; rows.forEach(function (x) { var k = (x.AlarmNo === null ? '' : x.AlarmNo + ' ') + x.Message, b = by[k] || (by[k] = { name: k, n: 0, min: 0 }); b.n++; b.min += x.Minutes || 0; });
@@ -2298,8 +2336,9 @@ function pageOee(page) {
       (r.PlannedStopSec > 0 ? ' · KH dừng ' + num(r.PlannedStopSec / 3600, 1) + 'h' : '') +
       ' · A ' + p0(r.Availability) + ' P ' + p0(r.Performance) + ' Q ' + p0(r.Quality), oeeBadge(r.OEE));
   } };
-  listPage(page, { csvName: 'OEE', cols: cols, barClass: 'anabar',
+  var reload = listPage(page, { csvName: 'OEE', cols: cols, barClass: 'anabar',
     filters: [h('div', { class: 'af afm' }, mfield(machine)), h('div', { class: 'af' }, field('Từ ngày', from)), h('div', { class: 'af' }, field('Đến ngày', to))],
+    barTail: [dateChips(from, to, function () { reload(); })],
     url: function () { return '/api/oee?' + qs({ machine: machine.value, from: from.value + 'T00:00', to: to.value + 'T23:59:59' }); },
     render: function (rows, out) {
       var sumRows = groupOeeByShift(rows), inSum = true, curEl;
@@ -2901,6 +2940,7 @@ function dtShiftTab(box) {
     cols: detCols,
     barClass: 'anabar',
     filters: [h('div', { class: 'af afm' }, mfield(machine)), h('div', { class: 'af' }, field('Từ ngày', from)), h('div', { class: 'af' }, field('Đến ngày', to))],
+    barTail: [dateChips(from, to, function () { reload(); })],
     url: function () { return '/api/downtime/unassigned?' + qs({ machine: machine.value, from: from.value, to: to.value }); },
     render: function (rows, out) {
       var map = Object.create(null), sumRows = [];
@@ -4622,6 +4662,7 @@ function pageRejects(page, params) {
   et.entry.appendChild(grid_);
   et.entry.appendChild(h('div', { class: 'bar rjfoot' }, [note, shoot, thumb, unphoto, save]));
   var reload = listPage(et.hist, { lazy: true, csvName: 'SanPhamLoi', cols: cols, filters: [].concat(field('Từ ngày', from), field('Đến ngày', to), mfield(hm)),
+    barTail: [dateChips(from, to, function () { reload(); })],
     url: function () { return '/api/rejects?' + qs({ from: from.value, to: to.value, machine: hm.value }); } });
   et.onHist(reload);
 }
@@ -4652,7 +4693,8 @@ function pageAnalysis(page, params) {
   TABS.forEach(function (t) { tabs.appendChild(h('button', { 'data-id': t[0], onclick: function () { tab = t[0]; lsSet('mes.anaTab', tab); load(); } }, [tiIcon(t[2]), h('span', { text: t[1] })])); });
   // điện thoại (26/11/2026): bộ lọc gọn – Từ / Đến 1 dòng, Máy + QR 1 dòng, nút 1 dòng (CSS .anabar)
   var bar = h('div', { class: 'bar anabar' }, [h('div', { class: 'af' }, field('Từ ngày', from)), h('div', { class: 'af' }, field('Đến ngày', to)),
-    h('div', { class: 'af afm' }, mfield(machine)), h('div', { class: 'afb' }, [btn('Tải', function () { load(); }, 'primary', 'refresh'), btn('Excel', function () { xlsx(); }, '', 'file-spreadsheet')])]);
+    h('div', { class: 'af afm' }, mfield(machine)), h('div', { class: 'afb' }, [btn('Tải', function () { load(); }, 'primary', 'refresh'), btn('Excel', function () { xlsx(); }, '', 'file-spreadsheet')]),
+    dateChips(from, to)]);
   [from, to, machine].forEach(function (e) { e.addEventListener('change', function () { load(); }); });
   page.appendChild(tabs); page.appendChild(bar); page.appendChild(out); page.appendChild(info);
 
@@ -7702,7 +7744,7 @@ function csReport(box, S) {
   var tpl = sel([{ id: '', name: 'Tất cả mẫu' }].concat(S.tpls.map(function (t) { return { id: t.id, name: t.name }; })), '');
   var fi = h('input', { type: 'date', value: from }), ti = h('input', { type: 'date', value: to });
   var item = h('select', { class: 'csitemsel' });
-  var bar = h('div', { class: 'bar csbar' }, [tsel, tpl, item, h('label', { text: 'Từ' }), fi, h('label', { text: 'đến' }), ti, btn('Xuất Excel', function () { if (cur) csReportXlsx(cur); })]);
+  var bar = h('div', { class: 'bar csbar' }, [tsel, tpl, item, h('label', { text: 'Từ' }), fi, h('label', { text: 'đến' }), ti, btn('Xuất Excel', function () { if (cur) csReportXlsx(cur); }), dateChips(fi, ti)]);
   box.appendChild(bar); box.appendChild(out);
   function curTpl() { return S.tpl; }
   function fillItems() {
@@ -7823,7 +7865,7 @@ function csPhotosView(box, S) {
   var now = new Date(), to = localInput(now).slice(0, 10), from = localInput(new Date(now.getTime() - 30 * 864e5)).slice(0, 10), list = [];
   var tpl = sel([{ id: '', name: 'Tất cả mẫu' }].concat(S.tpls.map(function (t) { return { id: t.id, name: t.name }; })), ''), tg = h('select'), kind = sel([{ id: '', name: 'Chỉ ảnh mục NG' }, { id: '1', name: 'Tất cả ảnh' }], '');
   var fi = h('input', { type: 'date', value: from }), ti = h('input', { type: 'date', value: to }), grid2 = h('div', { class: 'csgal' });
-  var bar = h('div', { class: 'bar csbar' }, [kind, tpl, tg, h('label', { text: 'Từ' }), fi, h('label', { text: 'đến' }), ti, btn('Xuất Excel', function () { if (list.length) exportList(); })]);
+  var bar = h('div', { class: 'bar csbar' }, [kind, tpl, tg, h('label', { text: 'Từ' }), fi, h('label', { text: 'đến' }), ti, btn('Xuất Excel', function () { if (list.length) exportList(); }), dateChips(fi, ti)]);
   box.appendChild(bar); box.appendChild(grid2);
   function fillTargets() {
     clear(tg); tg.appendChild(h('option', { value: '', text: 'Tất cả đối tượng' }));

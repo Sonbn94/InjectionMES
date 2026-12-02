@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (f) – Chip chọn nhanh khoảng ngày (gói `2026-12-02f_chip_ngay_qr_khuon`)
+**Lý do**: anh Sơn (ảnh Phân tích sản xuất → Theo khuôn): khung lọc Từ ngày / Đến ngày thêm chip tìm nhanh hôm kia, hôm qua, hôm nay, 7 ngày…
+**Nội dung** (`app.js`, `app.css`; Hydrogen viết): helper `dateChips(from, to, onPick)` – chip Hôm nay · Hôm qua · Hôm kia · 7 ngày · 30 ngày · Tháng này; bấm → điền 2 ô ngày + tải lại 1 lần (`onPick` hoặc 1 sự kiện change trên ô Đến ngày); chip khớp khoảng ngày hiện tại sáng `on`. `listPage` thêm `barTail`. Gắn ở: Thay đổi thông số (theo máy, theo khuôn), Cảnh báo máy, OEE theo ca, Chưa gán lý do theo ca, Sản phẩm lỗi, Phân tích sản xuất, Báo cáo check sheet, Ảnh check sheet. Trang chỉ có Từ ngày: không gắn. CSS `.datechips` / `.dchip`, điện thoại 1 hàng vuốt ngang. Gói này mang lại cả bản sửa tem QR của gói (e) (đã cài trước).
+**Kiểm tra**: kịch bản `KichBan\ChipNgay.mjs` 1366 / 375 – chip điền đúng ngày, số lần gọi API khi bấm chip bằng nút Tải, không cuộn ngang trang, không lỗi JS; 29 trang × 3 cỡ 0 lỗi; anh Sơn duyệt ảnh. **ĐÃ CÀI 02/12 12:27**. Quay lại: `Backup\2026-12-02f_chip_ngay_qr_khuon_20261202_122714\Web`.
+
 ## 2026-12-02 (e) – Sửa tem QR khuôn mã dài không ra ảnh (gói `2026-12-02e_sua_tem_qr_ma_dai`)
 **Lý do**: anh Sơn: xuất Excel danh sách khuôn – các khuôn mới thêm không có ảnh mã QR.
 **Chẩn đoán**: `QRGEN.make` (app.js) dùng biến `dx`/`dy` chưa khai báo ở vòng vẽ mẫu căn chỉnh (alignment) – chỉ chạy khi QR phiên bản ≥ 2 (nội dung > ~14 byte). Chế độ `'use strict'` → lỗi "dy is not defined", hàm xuất Excel nuốt lỗi → ô trống. Bị 13 / 258 khuôn: khuôn để trống mã tài sản lúc thêm (hệ thống tự lấy mã khuôn dài, vd `SM-A166-KEY RUBBER MOIL#1`) và vài mã dạng `302LV-09351/302SB09072`. Nút In tem QR cũng lỗi y như vậy.
@@ -1859,3 +1864,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02d_shot_gio_tong_ngay** lúc 2026-12-02 11:14:52 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02d_shot_gio_tong_ngay_20261202_111441`
 
 > **Đã cài gói 2026-12-02e_sua_tem_qr_ma_dai** lúc 2026-12-02 11:42:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02e_sua_tem_qr_ma_dai_20261202_114156`
+
+> **Đã cài gói 2026-12-02f_chip_ngay_qr_khuon** lúc 2026-12-02 12:27:26 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02f_chip_ngay_qr_khuon_20261202_122714`

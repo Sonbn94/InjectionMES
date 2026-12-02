@@ -1335,3 +1335,15 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: #f3f4f6; border-
   .mform-q > .mform-cnt { flex: none; }
   .mform-r2 .mfld > select, .mform-r2 .mfld > input { font-size: 15px; padding-left: 8px; padding-right: 6px; }
 }
+
+/* Chip chọn nhanh khoảng ngày (02/12/2026) */
+.datechips { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; min-width: 0; }
+.bar.anabar .datechips { grid-column: 1 / -1; }
+.dchip { border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8; border-radius: 999px; padding: 3px 10px; font-size: 12px; line-height: 1.4; cursor: pointer; white-space: nowrap; flex: none; }
+.dchip:hover { background: #dbeafe; }
+.dchip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+@media (max-width: 760px) {
+  .datechips { flex: 0 0 auto; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  .datechips::-webkit-scrollbar { display: none; }
+  .dchip { min-height: 32px; padding: 4px 11px; font-size: 13px; }
+}
