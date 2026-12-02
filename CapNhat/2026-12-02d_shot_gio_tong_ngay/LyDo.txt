@@ -1,0 +1,1 @@
+﻿Shot theo giờ: bảng Chi tiết từng giờ của máy thêm dòng Tổng ngày ở dưới (shot, sản phẩm, chu kỳ TB, phút chạy/dừng/lỗi/mất KN, A, P, A×P), ghim ở đáy bảng.

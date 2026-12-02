@@ -441,22 +441,29 @@ function grid(rows, cols, opts) {
       return st.d * r;
     });
   }
+  function appendCells(tr, r, isFoot) {
+    if (opts.select) tr.appendChild(h('td', { class: 'selc' }, isFoot ? null : h('input', { type: 'checkbox', checked: selected.has(r), onchange: function (e) {
+      if (e.target.checked) selected.add(r); else selected.delete(r);
+      tr.classList.toggle('sel', e.target.checked);
+      changed();
+    } })));
+    if (opts.mobile) {
+      var m = opts.mobile(r);
+      if (isFoot && m && m.classList) m.classList.add('gridfoot');
+      tr.appendChild(h('td', { class: 'mrow' }, m));
+    }
+    cols.forEach(function (c) {
+      var v = r[c.key], t = c.fmt ? c.fmt(v, r) : (c.num ? (c.pv ? pnum(c.pn || r.ParamName || r.tag || r.name, v) : num(v)) : (v === null || v === undefined ? '' : v));
+      var td = h('td', { class: (c.num ? 'num ' : '') + (c.wrap ? 'wrap ' : '') + (c.cls ? c.cls(v, r) : ''), 'data-label': c.label || null });
+      if (t && typeof t === 'object') td.appendChild(t); else td.textContent = t;
+      tr.appendChild(td);
+    });
+  }
   function fillBody() {
     clear(body);
     rows.slice(0, limit).forEach(function (r) {
       var tr = h('tr', { class: (opts.rowClass ? opts.rowClass(r) : '') + (opts.onRow ? ' click' : '') + (selected.has(r) ? ' sel' : '') });
-      if (opts.select) tr.appendChild(h('td', { class: 'selc' }, h('input', { type: 'checkbox', checked: selected.has(r), onchange: function (e) {
-        if (e.target.checked) selected.add(r); else selected.delete(r);
-        tr.classList.toggle('sel', e.target.checked);
-        changed();
-      } })));
-      if (opts.mobile) tr.appendChild(h('td', { class: 'mrow' }, opts.mobile(r)));
-      cols.forEach(function (c) {
-        var v = r[c.key], t = c.fmt ? c.fmt(v, r) : (c.num ? (c.pv ? pnum(c.pn || r.ParamName || r.tag || r.name, v) : num(v)) : (v === null || v === undefined ? '' : v));
-        var td = h('td', { class: (c.num ? 'num ' : '') + (c.wrap ? 'wrap ' : '') + (c.cls ? c.cls(v, r) : ''), 'data-label': c.label || null });
-        if (t && typeof t === 'object') td.appendChild(t); else td.textContent = t;
-        tr.appendChild(td);
-      });
+      appendCells(tr, r, false);
       if (opts.mobile && !opts.onRow && !opts.select) tr.addEventListener('click', function (e) { if (!e.target.closest('input,button,a,select')) tr.classList.toggle('open'); });
       if (opts.onRow) tr.addEventListener('click', function (e) { if (!e.target.closest('input,button,a,select')) opts.onRow(r); });
       else if (opts.select) tr.addEventListener('click', function (e) {          // bấm vào dòng (thẻ trên điện thoại) = đánh dấu
@@ -468,6 +475,12 @@ function grid(rows, cols, opts) {
   }
   applySort(); fillBody();
   table.appendChild(body);
+  if (opts.foot) {
+    var ftr = h('tr', { class: 'gridfoot' });
+    appendCells(ftr, opts.foot, true);
+    if (opts.mobile) ftr.addEventListener('click', function (e) { if (!e.target.closest('input,button,a,select')) ftr.classList.toggle('open'); });
+    table.appendChild(h('tfoot', null, ftr));
+  }
   var wrap = h('div', { class: 'tablewrap' }, rows.length ? table : h('div', { class: 'empty', text: opts.empty || 'Không có dữ liệu.' }));
   wrap.selected = function () { return Array.from(selected); };
   wrap.clearSel = function () { selected.clear(); table.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.checked = false; }); table.querySelectorAll('tr.sel').forEach(function (t) { t.classList.remove('sel'); }); changed(); };
@@ -2748,7 +2761,7 @@ function pageShotHour(page) {
   var mins = function (v) { return v ? num(v / 60, 0) : ''; };
   var ap = function (r) { return r.Availability === null || r.Performance === null ? null : r.Availability * r.Performance; };
   var apBadge = function (v) { return v === null || v === undefined ? '' : h('span', { class: 'badge', style: 'background:' + (['var(--alarm)', 'var(--idle)', 'var(--run)'][oeeLvl(v)]), text: pct(v) }); };
-  var cols = [{ key: 'HourStart', label: 'Giờ', fmt: function (v) { return v.slice(11, 13) + ':00 ' + v.slice(8, 10) + '/' + v.slice(5, 7); } },
+  var cols = [{ key: 'HourStart', label: 'Giờ', fmt: function (v, r) { return r && r._foot ? 'Tổng ngày' : v.slice(11, 13) + ':00 ' + v.slice(8, 10) + '/' + v.slice(5, 7); } },
     { key: 'MachineCode', label: 'Máy' }, { key: 'Mold', label: 'Khuôn' }, { key: 'Customer', label: 'Khách hàng' },
     { key: 'Shots', label: 'Shot', num: true }, { key: 'Parts', label: 'Sản phẩm', num: true },
     { key: 'AvgCycleSec', label: 'Chu kỳ TB (giây)', num: true, fmt: function (v) { return v === null ? '' : num(v, 1); } },
@@ -2817,9 +2830,33 @@ function pageShotHour(page) {
   function showDetail(code) {
     clear(det);
     var rows = last.rows.filter(function (r) { return r.MachineCode === code; });
+    var shots = 0, parts = 0, run = 0, idle = 0, alarm = 0, off = 0, pl = 0, stdP = 0, runP = 0, cycW = 0, cycS = 0;
+    var molds = [], stdVal, stdDiff = false;
+    rows.forEach(function (r) {
+      shots += r.Shots || 0; parts += r.Parts || 0;
+      run += r.RunSec || 0; idle += r.IdleSec || 0; alarm += r.AlarmSec || 0; off += r.OfflineSec || 0;
+      pl += r.PlannedSec || 0;
+      if (r.Performance !== null && r.Performance !== undefined) { stdP += r.Performance * (r.RunSec || 0); runP += r.RunSec || 0; }
+      if (r.AvgCycleSec !== null && r.AvgCycleSec !== undefined && (r.Shots || 0) > 0) { cycW += r.AvgCycleSec * r.Shots; cycS += r.Shots; }
+      if (r.Mold && molds.indexOf(r.Mold) < 0) molds.push(r.Mold);
+      if (r.StdCycleSec !== null && r.StdCycleSec !== undefined && r.StdCycleSec !== '') {
+        if (stdVal === undefined) stdVal = r.StdCycleSec;
+        else if (stdVal !== r.StdCycleSec) stdDiff = true;
+      }
+    });
+    var A = pl > 0 ? Math.min(1, run / pl) : null, P = runP > 0 ? stdP / runP : null;
+    var foot = {
+      _foot: true, HourStart: 'Tổng ngày', MachineCode: code,
+      Mold: molds.length > 1 ? molds.length + ' khuôn' : '', Customer: '',
+      Shots: shots, Parts: parts,
+      AvgCycleSec: cycS > 0 ? cycW / cycS : null,
+      StdCycleSec: stdDiff || stdVal === undefined ? null : stdVal,
+      RunSec: run, IdleSec: idle, AlarmSec: alarm, OfflineSec: off,
+      Availability: A, Performance: P, AP: A !== null && P !== null ? A * P : null
+    };
     det.appendChild(h('h3', { class: 'subhead', text: 'Chi tiết từng giờ – ' + code }));
-    det.appendChild(grid(rows, cols, { sortId: 'shothour', mobile: function (r) {
-      return mline(r.HourStart.slice(11, 13) + ':00 · ' + num(r.Shots) + ' shot', (r.AvgCycleSec !== null ? 'chu kỳ ' + num(r.AvgCycleSec, 1) + (r.StdCycleSec ? '/' + num(r.StdCycleSec) : '') + ' s · ' : '') +
+    det.appendChild(grid(rows, cols, { sortId: 'shothour', foot: foot, mobile: function (r) {
+      return mline((r._foot ? 'Tổng ngày' : r.HourStart.slice(11, 13) + ':00') + ' · ' + num(r.Shots) + ' shot', (r.AvgCycleSec !== null ? 'chu kỳ ' + num(r.AvgCycleSec, 1) + (r.StdCycleSec ? '/' + num(r.StdCycleSec) : '') + ' s · ' : '') +
         'chạy ' + (mins(r.RunSec) || 0) + ' · dừng ' + (mins(r.IdleSec) || 0) + ' · lỗi ' + (mins(r.AlarmSec) || 0) + ' ph', apBadge(r.AP) || null);
     } }));
     det.scrollIntoView({ behavior: 'smooth', block: 'start' });
