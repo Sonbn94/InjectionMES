@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (i) – Giảm log đóng/mở cổng 8504/8505 Sumitomo (gói `2026-12-02i_giam_log_sumitomo`)
+**Lý do**: anh Sơn hỏi vì sao log Collector toàn "đóng kết nối" – ~40.000 dòng/ngày (65% log) là máy Sumitomo tự đóng/mở lại kênh điều kiện ép 8504/8505 mỗi 30 s (vô hại, shot đi 8501, sự kiện đi 8502).
+**Nội dung**: `SumitomoDriver.cs` – `Session()`: 8504/8505 "máy đóng kết nối" không ghi từng lần, không gán `LastError`, đếm theo `Station.DtpCloseCount` và ghi 1 dòng tóm tắt / máy / 60 phút; `DtpIn()`: "đã kết nối cổng yêu cầu 8505" chỉ ghi lần đầu. Lỗi khác (8501/8502, gửi danh sách mã cột, lỗi socket) ghi như cũ. `TaiLieu/Sumitomo_iii.md` mục 12 thêm ghi chú.
+**Kiểm tra**: MSBuild Release|x86 0 lỗi; MES_THU 29 trang × 3 cỡ 0 lỗi (máy chủ thử không có máy Sumitomo – xác nhận bằng log sau khi cài). **CHỜ CÀI** – cần chạy `CAP_NHAT.bat nogit` Run as administrator (dừng InjectionCollector vài giây, anh Sơn đã duyệt).
+
 ## 2026-12-02 (h) – Chuẩn hóa màu CSS – gói A web MES (gói `2026-12-02h_chuan_hoa_mau`)
 **Lý do**: anh Sơn duyệt chuẩn hóa màu (skill `sua-giao-dien`): 448 mã màu viết thẳng / 93 màu khác nhau trong app.css + 57 trong app.js làm màu lệch dần, đổi màu không hết chỗ.
 **Nội dung**: `app.css` – `:root` từ 11 lên 43 biến (`--surface --head --hover --line-soft --faint --ink-2/3 --accent-* --warn-* --err-* --ok-* --orange-* --nomold --shadow`), ~360 chỗ thành `var(--…)`, màu hiếm gộp về biến gần nhất; giữ nguyên `.fanuc` / `.sumi`, camera QR, chữ ký, `@media print`. `app.js` – màu trạng thái / style → `var(--…)`, canvas biểu đồ dùng helper mới `cssv('--…')` (không đặt tên `cv` – trùng biến canvas), bảng màu series biểu đồ giữ mã; sửa `var(--border)` / `var(--muted)` chưa khai báo (huy hiệu Nghỉ xưởng / Miễn phí mất nền). Công cụ thử mới: `CongCu/MayChuThu/KichBan/MauDump.mjs` + `SoSanhMau.mjs` (so màu computed từng phần tử, 78 trang/tab).

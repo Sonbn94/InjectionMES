@@ -191,6 +191,7 @@ namespace InjectionCollector.Drivers
             public DateTime PushNext = DateTime.MinValue;   // lỗi → chờ tới lúc này mới gửi lại
             public DateTime PushSentAt;                  // lúc máy trả OK (máy gửi lại record loại 5 sau đó vài trăm ms)
             bool _pushMismatchLogged;
+            public int DtpCloseCount; public DateTime DtpCloseSince, DtpSummaryNext; public bool DtpInLogged;
 
             /// <summary>Gọi mỗi lần đọc khi máy bật "PushItemList". desired[0] = "C300" (ô 0 máy giữ cố định), desired[1..] = mã muốn máy gửi.
             /// Danh sách trên máy (record loại 5) đã giống → thôi; khác → xếp hàng gửi 1 lần (lỗi: 60 phút sau thử lại).</summary>
@@ -398,8 +399,31 @@ namespace InjectionCollector.Drivers
             }
             catch (Exception ex)
             {
-                lock (st) st.LastError = "cổng " + port + ": " + ex.Message;
-                Log.Info(tag + ": đóng kết nối – " + ex.Message);
+                if ((port == _dtpOutPort || port == _dtpInPort) && ex.Message == "máy đóng kết nối")
+                {
+                    int n = 0, phut = 0;
+                    lock (st)
+                    {
+                        DateTime now = DateTime.Now;
+                        if (st.DtpCloseCount == 0) st.DtpCloseSince = now;
+                        if (st.DtpSummaryNext == DateTime.MinValue) st.DtpSummaryNext = now.AddMinutes(60);
+                        st.DtpCloseCount++;
+                        if (now >= st.DtpSummaryNext)
+                        {
+                            n = st.DtpCloseCount;
+                            phut = (int)Math.Round((now - st.DtpCloseSince).TotalMinutes);
+                            st.DtpCloseCount = 0;
+                            st.DtpSummaryNext = now.AddMinutes(60);
+                        }
+                    }
+                    if (n > 0)
+                        Log.Info((st.Code ?? st.Ip) + ": Sumitomo 8504/8505 – máy tự đóng/mở lại kênh điều kiện ép " + n + " lần trong " + phut + " phút (bình thường khi kênh rảnh ~30 s, không ảnh hưởng dữ liệu)");
+                }
+                else
+                {
+                    lock (st) st.LastError = "cổng " + port + ": " + ex.Message;
+                    Log.Info(tag + ": đóng kết nối – " + ex.Message);
+                }
             }
             finally
             {
@@ -518,7 +542,9 @@ namespace InjectionCollector.Drivers
         static void DtpIn(Socket s, Station st)
         {
             Send(s, Ack(0, CH_DTP, 0));
-            Log.Info((st.Code ?? st.Ip) + ": Sumitomo đã kết nối cổng yêu cầu 8505");
+            bool first;
+            lock (st) { first = !st.DtpInLogged; st.DtpInLogged = true; }
+            if (first) Log.Info((st.Code ?? st.Ip) + ": Sumitomo đã kết nối cổng yêu cầu 8505");
             byte seq = 0;
             while (true)
             {
