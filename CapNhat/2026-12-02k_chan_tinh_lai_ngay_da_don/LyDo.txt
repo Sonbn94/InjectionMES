@@ -1,0 +1,5 @@
+﻿Ngày: 02/12/2026
+Lý do: anh Sơn yêu cầu sửa lỗi tiềm ẩn – usp_CalcShotHour / usp_CalcOee tính lại ngày đã bị usp_PurgeOldData dọn dữ liệu chi tiết sẽ ghi đè số tổng hợp ShotHour / OeeShift (thử trên MES_THU: 17.449 shot tụt còn 6.039).
+Thay đổi:
+- SQL 63_ChanTinhLaiNgayDaDon.sql: usp_CalcOee và usp_CalcShotHour (chép từ bản 53) thêm chặn – không tính lại trước ngày đầu tiên còn đủ dữ liệu theo keepShotDays / keepEventDays (WebSetting System, mặc định 730).
+Không dừng InjectionCollector, không thay MesWeb.exe.

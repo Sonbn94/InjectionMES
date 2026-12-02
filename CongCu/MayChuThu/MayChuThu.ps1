@@ -30,6 +30,7 @@ $Url = "http://localhost:$Port/"
 $Sql = '.\SQLEXPRESS01'
 $Db = 'MES_THU'
 $BakDir = 'D:\MES_Backup'
+$ThuDbDir = 'D:\MES_THU_Data'
 $TaiKhoan = 'claude_thu'
 $FileTK = "$Thu\TAI_KHOAN_THU.txt"
 $PidFile = "$Thu\mesweb_thu.pid"
@@ -64,13 +65,32 @@ function Test-DbThu {
 function Restore-DbThu {
     # 30/11/2026: lấy bản sao lưu TỨC THỜI COPY_ONLY của MES (chỉ đọc, không ảnh hưởng chuỗi sao lưu / tác vụ 02:00) để MES_THU
     # luôn khớp schema + dữ liệu bản thật (bản 02:00 có thể thiếu cột của gói cài trong ngày). Lỗi → dùng bản .bak mới nhất ở $BakDir.
-    $bak = $null
+    # 02/12/2026: chuyển dữ liệu MES_THU và file sao lưu tạm sang ổ D: ($ThuDbDir) để tránh đầy ổ C:.
+    if (-not (Test-Path $ThuDbDir)) {
+        New-Item -ItemType Directory -Path $ThuDbDir -Force | Out-Null
+    }
     try {
-        $bkRows = Invoke-SqlThu "SET NOCOUNT ON; SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(300))"
-        $bkDir = $bkRows[0].Trim(); if (-not $bkDir.EndsWith('\')) { $bkDir += '\' }
-        $tmpBak = $bkDir + 'MES_THU_copy_tmp.bak'
+        $prevErr = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $aclOut = & icacls $ThuDbDir /grant 'NT Service\MSSQL$SQLEXPRESS01:(OI)(CI)M' 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host ("Cảnh báo icacls cho $ThuDbDir (mã $LASTEXITCODE): " + (($aclOut | ForEach-Object { $_.ToString() }) -join ' ')) -ForegroundColor Yellow
+            }
+        } finally {
+            $ErrorActionPreference = $prevErr
+        }
+    } catch {
+        Write-Host ("Cảnh báo icacls cho ${ThuDbDir}: " + $_.Exception.Message) -ForegroundColor Yellow
+    }
+
+    $bak = $null
+    $isTmpBak = $false
+    $tmpBak = "$ThuDbDir\MES_THU_copy_tmp.bak"
+    try {
         Invoke-SqlThu ("BACKUP DATABASE [MES] TO DISK = N'" + $tmpBak.Replace("'", "''") + "' WITH COPY_ONLY, INIT, FORMAT") | Out-Null
         $bak = New-Object PSObject -Property @{ FullName = $tmpBak; Name = 'MES (COPY_ONLY tức thời)' }
+        $isTmpBak = $true
     } catch {
         Write-Host ("Không sao lưu tức thời được (" + $_.Exception.Message + ") – dùng bản .bak mới nhất.") -ForegroundColor Yellow
     }
@@ -80,14 +100,7 @@ function Restore-DbThu {
         if ($null -eq $bak) { throw "Không tìm thấy file backup nào khớp $BakDir\MES_*.bak" }
     }
 
-    $dataRows = Invoke-SqlThu "SET NOCOUNT ON; SELECT CAST(SERVERPROPERTY('InstanceDefaultDataPath') AS nvarchar(300))"
-    if ($dataRows.Count -eq 0 -or [string]::IsNullOrWhiteSpace($dataRows[0])) {
-        throw 'Không lấy được InstanceDefaultDataPath từ SQL Server.'
-    }
-    $dataDir = $dataRows[0].Trim()
-    if (-not $dataDir.EndsWith('\')) {
-        $dataDir += '\'
-    }
+    $dataDir = "$ThuDbDir\"
 
     if (Test-DbThu) {
         if ($Db -ceq 'MES_THU') {
@@ -103,6 +116,14 @@ function Restore-DbThu {
 
     $sqlRestore = "RESTORE DATABASE [MES_THU] FROM DISK = N'$bakSql' WITH MOVE 'MES' TO N'$mdfSql', MOVE 'MES_log' TO N'$ldfSql', REPLACE, RECOVERY"
     Invoke-SqlThu $sqlRestore | Out-Null
+
+    if ($isTmpBak) {
+        try {
+            Invoke-SqlThu ("EXEC master.sys.xp_delete_file 0, N'" + $tmpBak.Replace("'", "''") + "'") | Out-Null
+        } catch {
+            Write-Host ("Cảnh báo: không xóa được file sao lưu tạm ${tmpBak}: " + $_.Exception.Message) -ForegroundColor Yellow
+        }
+    }
 
     Write-Host "Đã phục hồi $Db từ file backup: $($bak.Name)"
 }

@@ -5,6 +5,7 @@ Bộ công cụ dùng để chạy **bản web thử** song song với bản th�
 | Thành phần | Giá trị |
 | --- | --- |
 | DB thử | `MES_THU` (khôi phục từ bản `D:\MES_Backup\MES_*.bak` mới nhất) |
+| Dữ liệu DB thử | Dữ liệu `MES_THU` + bản sao lưu tạm ở `D:\MES_THU_Data` (từ 02/12/2026) |
 | Web thử | `C:\InjectionMES\bin\ThuWeb\MesWeb.exe /console /nojobs`, địa chỉ `http://localhost:8099/` |
 | Ảnh / báo cáo thử | `C:\InjectionMES\bin\ThuData\` |
 | Tài khoản thử | `claude_thu` (Quản trị), **chỉ có trong `MES_THU`**; thông tin trong `bin\ThuWeb\TAI_KHOAN_THU.txt` (không commit) |
