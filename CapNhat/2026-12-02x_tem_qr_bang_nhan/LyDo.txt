@@ -1,0 +1,1 @@
+﻿In tem QR Danh mục (Khuôn / Máy) thêm chế độ "Máy in nhãn 36 mm (iPrint&Label)": tạo ảnh tem ngang (QR trái, chữ phải) rồi mở Chia sẻ của điện thoại sang app Brother iPrint&Label (máy PT-E850TKW); không chia sẻ được thì tải ảnh PNG về. Mặc định chế độ này khi màn hình ≤ 900px; máy tính vẫn in A4 như cũ.
