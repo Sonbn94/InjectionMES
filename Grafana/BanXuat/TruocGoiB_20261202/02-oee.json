@@ -1,0 +1,426 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "graphTooltip": 1,
+  "id": 4217412320825344,
+  "links": [
+    {
+      "asDropdown": true,
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [
+        "InjectionMES"
+      ],
+      "title": "Dashboard InjectionMES",
+      "type": "dashboards"
+    }
+  ],
+  "panels": [
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "text",
+            "mode": "fixed"
+          },
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*%"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 60
+                    },
+                    {
+                      "color": "green",
+                      "value": 85
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "Shot|Sản phẩm|Lỗi"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH s AS (\n  SELECT SUM(CAST(RunSec AS float)) AS R, SUM(CAST(PlannedSec AS float)) AS Pl,\n         SUM(StdRunSec) AS SR, SUM(CASE WHEN StdRunSec IS NOT NULL THEN CAST(RunSec AS float) END) AS RP,\n         SUM(CAST(TotalParts AS float)) AS Pt, SUM(CAST(RejectParts AS float)) AS Rj,\n         SUM(CAST(Shots AS bigint)) AS Shots, SUM(CAST(TotalParts AS bigint)) AS Parts, SUM(CAST(RejectParts AS bigint)) AS Rej\n  FROM dbo.OeeShift WHERE ShiftStart >= dbo.fn_ToLocal($__timeFrom()) AND ShiftStart < dbo.fn_ToLocal($__timeTo()) AND MachineId IN ($machine)\n), k AS (\n  SELECT CASE WHEN Pl > 0 THEN CASE WHEN R / Pl > 1 THEN 1.0 ELSE R / Pl END END AS A,\n         CASE WHEN RP > 0 THEN CASE WHEN SR / RP > 1 THEN 1.0 ELSE SR / RP END END AS P,\n         CASE WHEN Pt > 0 THEN CASE WHEN Rj >= Pt THEN 0.0 ELSE (Pt - Rj) / Pt END END AS Q,\n         R, Pl, Shots, Parts, Rej FROM s\n)\nSELECT CAST(100.0 * A AS decimal(5,1)) AS [A %],\n       CAST(100.0 * P AS decimal(5,1)) AS [P %],\n       CAST(100.0 * Q AS decimal(5,1)) AS [Q %],\n       CAST(CASE WHEN Pl IS NULL OR Pl <= 0 THEN NULL WHEN R <= 0 THEN 0.0 ELSE 100.0 * A * ISNULL(P, 1.0) * ISNULL(Q, 1.0) END AS decimal(5,1)) AS [OEE %],\n       Shots AS [Shot], Parts AS [Sản phẩm], Rej AS [Lỗi]\nFROM k",
+          "refId": "A"
+        }
+      ],
+      "title": "OEE trong khoảng thời gian chọn",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "pointSize": 6,
+            "showPoints": "always",
+            "spanNulls": true
+          },
+          "max": 100,
+          "min": 0,
+          "unit": "percent"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "OEE %"
+            },
+            "properties": [
+              {
+                "id": "custom.lineWidth",
+                "value": 4
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "id": 2,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH s AS (\n  SELECT ShiftDate, SUM(CAST(RunSec AS float)) AS R, SUM(CAST(PlannedSec AS float)) AS Pl,\n         SUM(StdRunSec) AS SR, SUM(CASE WHEN StdRunSec IS NOT NULL THEN CAST(RunSec AS float) END) AS RP,\n         SUM(CAST(TotalParts AS float)) AS Pt, SUM(CAST(RejectParts AS float)) AS Rj\n  FROM dbo.OeeShift WHERE ShiftStart >= dbo.fn_ToLocal($__timeFrom()) AND ShiftStart < dbo.fn_ToLocal($__timeTo()) AND MachineId IN ($machine)\n  GROUP BY ShiftDate\n), k AS (\n  SELECT ShiftDate, R, Pl,\n         CASE WHEN Pl > 0 THEN CASE WHEN R / Pl > 1 THEN 1.0 ELSE R / Pl END END AS A,\n         CASE WHEN RP > 0 THEN CASE WHEN SR / RP > 1 THEN 1.0 ELSE SR / RP END END AS P,\n         CASE WHEN Pt > 0 THEN CASE WHEN Rj >= Pt THEN 0.0 ELSE (Pt - Rj) / Pt END END AS Q\n  FROM s\n)\nSELECT dbo.fn_ToUtc(CAST(ShiftDate AS datetime2(3))) AS time,\n       CAST(100.0 * A AS decimal(5,1)) AS [A %],\n       CAST(100.0 * P AS decimal(5,1)) AS [P %],\n       CAST(100.0 * Q AS decimal(5,1)) AS [Q %],\n       CAST(CASE WHEN Pl IS NULL OR Pl <= 0 THEN NULL WHEN R <= 0 THEN 0.0 ELSE 100.0 * A * ISNULL(P, 1.0) * ISNULL(Q, 1.0) END AS decimal(5,1)) AS [OEE %]\nFROM k ORDER BY ShiftDate",
+          "refId": "A"
+        }
+      ],
+      "title": "OEE theo ngày (%)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 1,
+          "max": 100,
+          "min": 0,
+          "unit": "percent"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "OEE %"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 14,
+        "x": 0,
+        "y": 14
+      },
+      "id": 3,
+      "options": {
+        "barWidth": 0.8,
+        "groupWidth": 0.75,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "orientation": "auto",
+        "showValue": "never",
+        "tooltip": {
+          "mode": "multi"
+        },
+        "xField": "Máy"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH s AS (\n  SELECT m.Code, m.SortOrder, SUM(CAST(o.RunSec AS float)) AS R, SUM(CAST(o.PlannedSec AS float)) AS Pl,\n         SUM(o.StdRunSec) AS SR, SUM(CASE WHEN o.StdRunSec IS NOT NULL THEN CAST(o.RunSec AS float) END) AS RP,\n         SUM(CAST(o.TotalParts AS float)) AS Pt, SUM(CAST(o.RejectParts AS float)) AS Rj\n  FROM dbo.OeeShift o JOIN dbo.Machine m ON m.MachineId = o.MachineId\n  WHERE o.ShiftStart >= dbo.fn_ToLocal($__timeFrom()) AND o.ShiftStart < dbo.fn_ToLocal($__timeTo()) AND o.MachineId IN ($machine)\n  GROUP BY m.Code, m.SortOrder\n), k AS (\n  SELECT Code, SortOrder, R, Pl,\n         CASE WHEN Pl > 0 THEN CASE WHEN R / Pl > 1 THEN 1.0 ELSE R / Pl END END AS A,\n         CASE WHEN RP > 0 THEN CASE WHEN SR / RP > 1 THEN 1.0 ELSE SR / RP END END AS P,\n         CASE WHEN Pt > 0 THEN CASE WHEN Rj >= Pt THEN 0.0 ELSE (Pt - Rj) / Pt END END AS Q\n  FROM s\n)\nSELECT Code AS [Máy],\n       CAST(100.0 * A AS decimal(5,1)) AS [A %],\n       CAST(100.0 * P AS decimal(5,1)) AS [P %],\n       CAST(100.0 * Q AS decimal(5,1)) AS [Q %],\n       CAST(CASE WHEN Pl IS NULL OR Pl <= 0 THEN NULL WHEN R <= 0 THEN 0.0 ELSE 100.0 * A * ISNULL(P, 1.0) * ISNULL(Q, 1.0) END AS decimal(5,1)) AS [OEE %]\nFROM k ORDER BY SortOrder, Code",
+          "refId": "A"
+        }
+      ],
+      "title": "OEE theo máy (%)",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "description": "Tính từ các lần Dừng/Lỗi bắt đầu trong khoảng thời gian chọn. Nhập lý do bằng MesAdmin.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "orange",
+            "mode": "fixed"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 10,
+        "x": 14,
+        "y": 14
+      },
+      "id": 4,
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "orientation": "horizontal",
+        "showValue": "always",
+        "tooltip": {
+          "mode": "single"
+        },
+        "xField": "Lý do"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ReasonName AS [Lý do], CAST(SUM(DurationSec) / 3600.0 AS decimal(9,1)) AS [Giờ]\nFROM dbo.vw_Downtime\nWHERE StartTime >= dbo.fn_ToLocal($__timeFrom()) AND StartTime < dbo.fn_ToLocal($__timeTo()) AND MachineId IN ($machine)\nGROUP BY ReasonName ORDER BY SUM(DurationSec) DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Thời gian dừng theo lý do (giờ)",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "OEE %"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 60
+                    },
+                    {
+                      "color": "green",
+                      "value": 85
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "id": 5,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ShiftDate AS [Ngày], ShiftName AS [Ca], MachineCode AS [Máy], Shots AS [Shot], TotalParts AS [SP], RejectParts AS [Lỗi],\n       CAST(PlannedSec / 3600.0 AS decimal(6,2)) AS [KH (h)], CAST(PlannedStopSec / 3600.0 AS decimal(6,2)) AS [Dừng KH (h)], CAST(RunSec / 3600.0 AS decimal(6,2)) AS [Chạy (h)],\n       CAST(IdleSec / 3600.0 AS decimal(6,2)) AS [Dừng (h)], CAST(AlarmSec / 3600.0 AS decimal(6,2)) AS [Lỗi (h)],\n       CAST(OfflineSec / 3600.0 AS decimal(6,2)) AS [Mất KN (h)],\n       CAST(Availability * 100 AS decimal(5,1)) AS [A %], CAST(Performance * 100 AS decimal(5,1)) AS [P %],\n       CAST(Quality * 100 AS decimal(5,1)) AS [Q %], CAST(OEE * 100 AS decimal(5,1)) AS [OEE %]\nFROM dbo.vw_OeeShift WHERE ShiftStart >= dbo.fn_ToLocal($__timeFrom()) AND ShiftStart < dbo.fn_ToLocal($__timeTo()) AND MachineId IN ($machine)\nORDER BY ShiftStart DESC, MachineCode",
+          "refId": "A"
+        }
+      ],
+      "title": "OEE từng ca",
+      "type": "table"
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": [
+    "InjectionMES"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "datasource": {
+          "type": "mssql",
+          "uid": "mes-mssql"
+        },
+        "definition": "SELECT Code AS __text, MachineId AS __value FROM dbo.Machine WHERE Enabled = 1 ORDER BY SortOrder, Code",
+        "includeAll": true,
+        "label": "Máy",
+        "multi": true,
+        "name": "machine",
+        "options": [],
+        "query": "SELECT Code AS __text, MachineId AS __value FROM dbo.Machine WHERE Enabled = 1 ORDER BY SortOrder, Code",
+        "refresh": 1,
+        "sort": 0,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "2. OEE",
+  "uid": "mes-oee",
+  "version": 2
+}

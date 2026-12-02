@@ -1,0 +1,596 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "graphTooltip": 1,
+  "id": 4217412232744960,
+  "links": [
+    {
+      "asDropdown": true,
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [
+        "InjectionMES"
+      ],
+      "title": "Dashboard InjectionMES",
+      "type": "dashboards"
+    }
+  ],
+  "panels": [
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "text",
+            "mode": "fixed"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Chạy"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dừng"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "yellow",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lỗi"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Mất kết nối"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#8e8e8e",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT SUM(CASE WHEN Status = 1 THEN 1 ELSE 0 END) AS [Chạy],\n       SUM(CASE WHEN Status = 2 THEN 1 ELSE 0 END) AS [Dừng],\n       SUM(CASE WHEN Status = 3 THEN 1 ELSE 0 END) AS [Lỗi],\n       SUM(CASE WHEN Status = 0 THEN 1 ELSE 0 END) AS [Mất kết nối]\nFROM dbo.vw_MachineOverview",
+          "refId": "A"
+        }
+      ],
+      "title": "Số máy theo trạng thái",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1,
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 60
+              },
+              {
+                "color": "green",
+                "value": 85
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 5,
+        "x": 8,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH s AS (\n  SELECT SUM(CAST(RunSec AS float)) AS R, SUM(CAST(PlannedSec AS float)) AS Pl,\n         SUM(StdRunSec) AS SR, SUM(CASE WHEN StdRunSec IS NOT NULL THEN CAST(RunSec AS float) END) AS RP,\n         SUM(CAST(TotalParts AS float)) AS Pt, SUM(CAST(RejectParts AS float)) AS Rj\n  FROM dbo.OeeShift o\n  WHERE o.ShiftStart = (SELECT MAX(ShiftStart) FROM dbo.OeeShift WHERE ShiftStart <= SYSDATETIME())\n), k AS (\n  SELECT CASE WHEN Pl > 0 THEN CASE WHEN R / Pl > 1 THEN 1.0 ELSE R / Pl END END AS A,\n         CASE WHEN RP > 0 THEN CASE WHEN SR / RP > 1 THEN 1.0 ELSE SR / RP END END AS P,\n         CASE WHEN Pt > 0 THEN CASE WHEN Rj >= Pt THEN 0.0 ELSE (Pt - Rj) / Pt END END AS Q,\n         R, Pl FROM s\n)\nSELECT CAST(CASE WHEN Pl IS NULL OR Pl <= 0 THEN NULL WHEN R <= 0 THEN 0.0 ELSE 100.0 * A * ISNULL(P, 1.0) * ISNULL(Q, 1.0) END AS decimal(5,1)) AS [OEE %]\nFROM k",
+          "refId": "A"
+        }
+      ],
+      "title": "OEE xưởng – ca hiện tại",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 5,
+        "x": 13,
+        "y": 0
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT SUM(ShiftShots) AS [Shot], SUM(ShiftParts) AS [Sản phẩm] FROM dbo.vw_MachineOverview",
+          "refId": "A"
+        }
+      ],
+      "title": "Shot ca hiện tại",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "description": "Nhập lý do dừng bằng MesAdmin → tab Lý do dừng.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS [Lần dừng chưa có lý do]\nFROM dbo.vw_StatusInterval\nWHERE Status IN (2, 3) AND ReasonCode IS NULL AND StartTime >= DATEADD(hour, -24, SYSDATETIME())\n  AND DATEDIFF(second, StartTime, EndTime) >= 300",
+          "refId": "A"
+        }
+      ],
+      "title": "Máy chưa nhập lý do dừng (24h, ≥ 5 phút)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#8e8e8e",
+            "mode": "fixed"
+          },
+          "displayName": "${__data.fields.MachineCode}",
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "#8e8e8e",
+                  "index": 0,
+                  "text": "Mất kết nối"
+                },
+                "1": {
+                  "color": "green",
+                  "index": 1,
+                  "text": "Chạy"
+                },
+                "2": {
+                  "color": "yellow",
+                  "index": 2,
+                  "text": "Dừng"
+                },
+                "3": {
+                  "color": "red",
+                  "index": 3,
+                  "text": "Lỗi"
+                }
+              },
+              "type": "value"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "id": 5,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [],
+          "fields": "/^Status$/",
+          "values": true
+        },
+        "text": {
+          "titleSize": 14,
+          "valueSize": 16
+        },
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT MachineCode, Status FROM dbo.vw_MachineOverview ORDER BY SortOrder, MachineCode",
+          "refId": "A"
+        }
+      ],
+      "title": "Trạng thái từng máy",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1,
+          "displayName": "${__data.fields.MachineCode}",
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 60
+              },
+              {
+                "color": "green",
+                "value": 85
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 9,
+        "x": 0,
+        "y": 13
+      },
+      "id": 6,
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [],
+          "fields": "/^OEE$/",
+          "values": true
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT MachineCode, CAST(OEE * 100 AS decimal(5,1)) AS OEE\nFROM dbo.vw_MachineOverview ORDER BY SortOrder, MachineCode",
+          "refId": "A"
+        }
+      ],
+      "title": "OEE ca hiện tại theo máy (%)",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trạng thái"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#8e8e8e",
+                        "index": 0,
+                        "text": "Mất kết nối"
+                      },
+                      "1": {
+                        "color": "green",
+                        "index": 1,
+                        "text": "Chạy"
+                      },
+                      "2": {
+                        "color": "yellow",
+                        "index": 2,
+                        "text": "Dừng"
+                      },
+                      "3": {
+                        "color": "red",
+                        "index": 3,
+                        "text": "Lỗi"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "OEE %"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 60
+                    },
+                    {
+                      "color": "green",
+                      "value": 85
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 15,
+        "x": 9,
+        "y": 13
+      },
+      "id": 7,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT MachineCode AS [Máy], Status AS [Trạng thái], StatusMinutes AS [Phút], ShiftShots AS [Shot ca],\n       LastCycleSec AS [Chu kỳ s], StdCycleSec AS [Chuẩn s], MoldCode AS [Khuôn],\n       CAST(Availability * 100 AS decimal(5,1)) AS [A %], CAST(Performance * 100 AS decimal(5,1)) AS [P %],\n       CAST(Quality * 100 AS decimal(5,1)) AS [Q %], CAST(OEE * 100 AS decimal(5,1)) AS [OEE %],\n       ISNULL(AlarmText, LastError) AS [Ghi chú]\nFROM dbo.vw_MachineOverview ORDER BY SortOrder, MachineCode",
+          "refId": "A"
+        }
+      ],
+      "title": "Chi tiết máy",
+      "type": "table"
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": [
+    "InjectionMES"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-12h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "1. Tổng quan xưởng",
+  "uid": "mes-overview",
+  "version": 2
+}

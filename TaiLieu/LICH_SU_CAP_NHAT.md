@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 – Grafana: màu trạng thái theo MES + bố cục TV Andon giữa xưởng (không đóng gói – Grafana tự nạp file)
+**Lý do**: anh Sơn duyệt đợt 1 (#11 sắp lắp TV giữa xưởng, xem xa 5–15 m) + gói B thống nhất màu Grafana ↔ MES Web.
+**Nội dung**:
+- `Grafana/dashboards/03-chi-tiet-may.json`: trước khi sửa, thay bằng bản đang chạy (anh chỉnh tay trên Grafana 25/11) để không mất chỉnh sửa.
+- `00-so-do-xuong.json`, `01-tong-quan-xuong.json`, `03-chi-tiet-may.json`: màu trạng thái máy Chạy `#16a34a` · Dừng `#d97706` · Lỗi `#dc2626` · Mất kết nối `#6b7280` (thay `#1F9D3A`/`green`, `#F2A91B`/`yellow`, `#E02F44`/`red`, `#7A7A7A`/`#8e8e8e`). Màu OEE / ngưỡng khác giữ nguyên. Chữ `ALARM` ở sơ đồ là dữ liệu từ SQL (`vw_FloorStatus`) – chưa đổi.
+- `CongCu/TaoDashboardAndon.ps1` (+ tham số `-Out`) → `05-andon-tv.json`: còn 8 panel – 4 ô trạng thái to (h 8), OEE ca / Shot ca / Khuôn quá hạn BD (h 6, xanh khi 0, đỏ khi > 0), bảng Máy cần chú ý toàn chiều ngang (h 13); bỏ Sản lượng theo giờ, Check sheet (2 panel), NG 24 h, Khuôn chờ nhập shot; `editable: false`, bỏ menu liên kết.
+- Skill `sua-giao-dien`: `CHUAN_THI_GIAC.md` mục 4, `GRAFANA.md`.
+**Kiểm tra**: JSON hợp lệ; script sinh ra trùng file; Grafana tự nạp sau ≤ 60 s (API thấy màu mới 16:39, TV 16:5x); chụp kiosk 1920×1080 TV + Sơ đồ xưởng đúng màu. Sao lưu bản đang chạy trước khi sửa: `Grafana/BanXuat/TruocGoiB_20261202/` (7 file, xuất từ API). Quay lại: `git checkout <commit trước> -- Grafana/dashboards/<file>` (Grafana tự nạp lại).
+
 ## 2026-12-02 (l) – Cảnh báo khuôn vượt shot / 24 giờ (gói `2026-12-02l_canh_bao_shot_24h`)
 **Lý do**: quy định xưởng giới hạn mỗi khuôn tối đa 4.000 shot / 24 giờ, vượt ngưỡng phải tháo bộ đếm; cần MES tự nhắc kỹ thuật khuôn theo cửa sổ trượt 24 giờ gần nhất.
 **Nội dung**:

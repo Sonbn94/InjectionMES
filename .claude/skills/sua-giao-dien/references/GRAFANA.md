@@ -23,8 +23,10 @@
 | [02-oee.json](file:///C:/InjectionMES/Grafana/dashboards/02-oee.json) | `mes-oee` | `2. OEE` | `1m` | 5 | 1 `stat`, 1 `timeseries`, 2 `barchart`, 1 `table` | Sửa JSON tay | `/d/mes-oee?kiosk` | `dbo.OeeShift`, `dbo.Machine`, `dbo.vw_Downtime`, `dbo.vw_OeeShift`, `dbo.fn_ToLocal`, `dbo.fn_ToUtc` |
 | [03-chi-tiet-may.json](file:///C:/InjectionMES/Grafana/dashboards/03-chi-tiet-may.json) | `mes-machine` | `3. Chi tiết máy` | `30s` | 9 | 1 `state-timeline`, 2 `stat`, 3 `timeseries`, 3 `table` | Sửa JSON tay | `/d/mes-machine?kiosk` | `dbo.vw_StatusInterval`, `dbo.OeeShift`, `dbo.vw_MachineOverview`, `dbo.Shot`, `dbo.ParamChange`, `dbo.AlarmLog`, `dbo.Machine`, `dbo.fn_ToLocal`, `dbo.fn_ToUtc` |
 | [04-check-sheet.json](file:///C:/InjectionMES/Grafana/dashboards/04-check-sheet.json) | `mes-checksheet` | `4. Check sheet` | `1m` | 9 | 4 `stat`, 1 `timeseries`, 2 `barchart`, 2 `table` | [CongCu/TaoDashboardCheckSheet.ps1](file:///C:/InjectionMES/CongCu/TaoDashboardCheckSheet.ps1) | `/d/mes-checksheet?kiosk` | `dbo.vw_CsResultFlat`, `dbo.vw_CsActionFlat`, `dbo.vw_CsSlotFlat` |
-| [05-andon-tv.json](file:///C:/InjectionMES/Grafana/dashboards/05-andon-tv.json) | `mes-andon` | `5. Andon TV` | `10s` | 13 | 10 `stat`, 3 `table` | [CongCu/TaoDashboardAndon.ps1](file:///C:/InjectionMES/CongCu/TaoDashboardAndon.ps1) | `/d/mes-andon?kiosk` | `dbo.vw_MachineOverview`, `dbo.vw_CsActionFlat`, `dbo.vw_CsResultFlat`, `dbo.vw_MoldShotStatus`, `dbo.Machine`, `dbo.vw_ShotHour` |
+| [05-andon-tv.json](file:///C:/InjectionMES/Grafana/dashboards/05-andon-tv.json) | `mes-andon` | `5. Andon TV` | `10s` | 8 | 7 `stat`, 1 `table` | [CongCu/TaoDashboardAndon.ps1](file:///C:/InjectionMES/CongCu/TaoDashboardAndon.ps1) | `/d/mes-andon?kiosk` | `dbo.vw_MachineOverview`, `dbo.vw_MoldShotStatus` |
 | [06-truyen-thong.json](file:///C:/InjectionMES/Grafana/dashboards/06-truyen-thong.json) | `mes-comm` | `6. Truyền thông` | `1m` | 12 | 4 `stat`, 7 `timeseries`, 1 `table` | [CongCu/TaoDashboardTruyenThong.ps1](file:///C:/InjectionMES/CongCu/TaoDashboardTruyenThong.ps1) | `/d/mes-comm?kiosk` | `dbo.vw_MachineOverview`, `dbo.vw_CommOutage`, `dbo.vw_CommStatFlat`, `dbo.vw_SysStatFlat` |
+
+- **Bố cục TV Andon 02/12/2026 (`05-andon-tv.json`)**: Tối ưu cho TV 1920×1080 giữa xưởng (đọc xa 5–15 m, không cuộn, tổng `h = 22`, `editable: false`, bỏ `links`): hàng 1 gồm 4 stat trạng thái (`w=6, h=7`, `valueSize 130`, `titleSize 36`, màu `#16a34a`/`#d97706`/`#dc2626`/`#6b7280`), hàng 2 gồm OEE · Shot ca · Khuôn quá hạn (`w=8, h=5`, `valueSize 100`, `titleSize 32`), hàng 3 bảng `MÁY CẦN CHÚ Ý` full width (`w=24, h=10`, bỏ cột ghi chú dài).
 
 ---
 
@@ -33,7 +35,7 @@
 | Script | Tham số đầu vào | File đầu ra | Ghi ra thư mục thử (scratchpad) |
 |---|---|---|---|
 | [CongCu/TaoDashboardCheckSheet.ps1](file:///C:/InjectionMES/CongCu/TaoDashboardCheckSheet.ps1) | *(không có tham số)* | `Grafana\dashboards\04-check-sheet.json` (`:31`) | **Chưa hỗ trợ, cần thêm tham số `-Out`** (hiện ghi thẳng vào production) |
-| [CongCu/TaoDashboardAndon.ps1](file:///C:/InjectionMES/CongCu/TaoDashboardAndon.ps1) | *(không có tham số)* | `Grafana\dashboards\05-andon-tv.json` (`:94`) | **Chưa hỗ trợ, cần thêm tham số `-Out`** |
+| [CongCu/TaoDashboardAndon.ps1](file:///C:/InjectionMES/CongCu/TaoDashboardAndon.ps1) | `[string]$Out` *(mặc định `Grafana\dashboards\05-andon-tv.json`)* | `Grafana\dashboards\05-andon-tv.json` | **Đã hỗ trợ `-Out <đường dẫn tạm>`** để sinh thử trước khi ghi đè production |
 | [CongCu/TaoDashboardTruyenThong.ps1](file:///C:/InjectionMES/CongCu/TaoDashboardTruyenThong.ps1) | *(không có tham số)* | `Grafana\dashboards\06-truyen-thong.json` (`:33`) | **Chưa hỗ trợ, cần thêm tham số `-Out`** |
 | [Scripts/CaiSoDoXuong.ps1](file:///C:/InjectionMES/Scripts/CaiSoDoXuong.ps1) | `-SqlServer '.\SQLEXPRESS01'` | Chạy `Database\07_FloorMap.sql`, ghi `custom.ini` đặt `00-so-do-xuong.json` làm trang chủ, khởi động lại dịch vụ `Grafana` | Chỉ chạy khi triển khai/cấu hình server; **không** chạy thử trên máy thật nếu chưa được phép dừng dịch vụ |
 | [Scripts/CaiGrafana.ps1](file:///C:/InjectionMES/Scripts/CaiGrafana.ps1) | *(không có tham số; đọc mật khẩu khi cài)* | Cài Grafana, ghi `mes-mssql.yaml` (thay `__MK_GRAFANA__`), `injectionmes.yaml`, `custom.ini`, mở tường lửa cổng `3000` | Script cài đặt máy chủ mới; không dùng để sinh JSON |
@@ -88,5 +90,6 @@ powershell -ExecutionPolicy Bypass -File C:\InjectionMES\CongCu\TaoDashboardAndo
 
 ## 7. Đối chiếu Grafana đang chạy ↔ repo (đo 02/12/2026, API ẩn danh, chỉ đọc)
 - `GET http://localhost:3000/api/dashboards/uid/<uid>` đọc được không cần đăng nhập. API trả `meta.provisioned=false` cho cả 7 dashboard dù log báo "finished to provision dashboards" → **chưa chắc ghi file JSON có tự đè bản đang chạy** (cần kiểm chứng khi làm gói B: đổi 1 giá trị vô hại, chờ 60 s, đọc lại API).
+- **ĐÃ KIỂM CHỨNG 02/12/2026 (gói B):** ghi file JSON → Grafana tự nạp đè bản đang chạy trong ≤ 60 s (version tăng, kể cả dashboard đã chỉnh tay trên UI – chỉnh tay sẽ MẤT nếu file đổi). Bản trước gói B: `Grafana/BanXuat/TruocGoiB_20261202/`. 03 trong repo nay = bản đang chạy.
 - Bố cục (title / type / gridPos) cả 7 dashboard **giống file repo**. Nội dung panel giống hệt ở 00, 01, 02, 04, 05, 06.
 - **`03-chi-tiet-may` (mes-machine, v3, sửa 25/11 17:10) khác repo**: 1 panel đổi `color.mode`, `fixedColor`, `thresholds`, `colorMode`, `textMode` + các mặc định Grafana tự thêm → **phải xuất bản đang chạy vào `Grafana/BanXuat/` và gộp vào repo TRƯỚC khi sửa 03**.

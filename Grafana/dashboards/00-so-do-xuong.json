@@ -71,7 +71,7 @@
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "#1F9D3A",
+                  "fixedColor": "#16a34a",
                   "mode": "fixed"
                 }
               }
@@ -86,7 +86,7 @@
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "#F2A91B",
+                  "fixedColor": "#d97706",
                   "mode": "fixed"
                 }
               }
@@ -101,7 +101,7 @@
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "#E02F44",
+                  "fixedColor": "#dc2626",
                   "mode": "fixed"
                 }
               }
@@ -116,7 +116,7 @@
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "#7A7A7A",
+                  "fixedColor": "#6b7280",
                   "mode": "fixed"
                 }
               }
@@ -349,7 +349,7 @@
               "options": {
                 "pattern": "^CHẠY.*",
                 "result": {
-                  "color": "#1F9D3A",
+                  "color": "#16a34a",
                   "index": 0
                 }
               },
@@ -359,7 +359,7 @@
               "options": {
                 "pattern": "^DỪNG.*",
                 "result": {
-                  "color": "#F2A91B",
+                  "color": "#d97706",
                   "index": 1
                 }
               },
@@ -369,7 +369,7 @@
               "options": {
                 "pattern": "^ALARM.*",
                 "result": {
-                  "color": "#E02F44",
+                  "color": "#dc2626",
                   "index": 2
                 }
               },
@@ -379,7 +379,7 @@
               "options": {
                 "pattern": "^MẤT KẾT NỐI.*",
                 "result": {
-                  "color": "#7A7A7A",
+                  "color": "#6b7280",
                   "index": 3
                 }
               },
@@ -503,7 +503,7 @@
               "options": {
                 "pattern": "^CHẠY.*",
                 "result": {
-                  "color": "#1F9D3A",
+                  "color": "#16a34a",
                   "index": 0
                 }
               },
@@ -513,7 +513,7 @@
               "options": {
                 "pattern": "^DỪNG.*",
                 "result": {
-                  "color": "#F2A91B",
+                  "color": "#d97706",
                   "index": 1
                 }
               },
@@ -523,7 +523,7 @@
               "options": {
                 "pattern": "^ALARM.*",
                 "result": {
-                  "color": "#E02F44",
+                  "color": "#dc2626",
                   "index": 2
                 }
               },
@@ -533,7 +533,7 @@
               "options": {
                 "pattern": "^MẤT KẾT NỐI.*",
                 "result": {
-                  "color": "#7A7A7A",
+                  "color": "#6b7280",
                   "index": 3
                 }
               },
@@ -674,7 +674,7 @@
               "options": {
                 "pattern": "^CHẠY.*",
                 "result": {
-                  "color": "#1F9D3A",
+                  "color": "#16a34a",
                   "index": 0
                 }
               },
@@ -684,7 +684,7 @@
               "options": {
                 "pattern": "^DỪNG.*",
                 "result": {
-                  "color": "#F2A91B",
+                  "color": "#d97706",
                   "index": 1
                 }
               },
@@ -694,7 +694,7 @@
               "options": {
                 "pattern": "^ALARM.*",
                 "result": {
-                  "color": "#E02F44",
+                  "color": "#dc2626",
                   "index": 2
                 }
               },
@@ -704,7 +704,7 @@
               "options": {
                 "pattern": "^MẤT KẾT NỐI.*",
                 "result": {
-                  "color": "#7A7A7A",
+                  "color": "#6b7280",
                   "index": 3
                 }
               },
@@ -822,7 +822,7 @@
               "options": {
                 "pattern": "^CHẠY.*",
                 "result": {
-                  "color": "#1F9D3A",
+                  "color": "#16a34a",
                   "index": 0
                 }
               },
@@ -832,7 +832,7 @@
               "options": {
                 "pattern": "^DỪNG.*",
                 "result": {
-                  "color": "#F2A91B",
+                  "color": "#d97706",
                   "index": 1
                 }
               },
@@ -842,7 +842,7 @@
               "options": {
                 "pattern": "^ALARM.*",
                 "result": {
-                  "color": "#E02F44",
+                  "color": "#dc2626",
                   "index": 2
                 }
               },
@@ -852,7 +852,7 @@
               "options": {
                 "pattern": "^MẤT KẾT NỐI.*",
                 "result": {
-                  "color": "#7A7A7A",
+                  "color": "#6b7280",
                   "index": 3
                 }
               },
@@ -960,7 +960,7 @@
               "options": {
                 "pattern": "^CHẠY.*",
                 "result": {
-                  "color": "#1F9D3A",
+                  "color": "#16a34a",
                   "index": 0
                 }
               },
@@ -970,7 +970,7 @@
               "options": {
                 "pattern": "^DỪNG.*",
                 "result": {
-                  "color": "#F2A91B",
+                  "color": "#d97706",
                   "index": 1
                 }
               },
@@ -980,7 +980,7 @@
               "options": {
                 "pattern": "^ALARM.*",
                 "result": {
-                  "color": "#E02F44",
+                  "color": "#dc2626",
                   "index": 2
                 }
               },
@@ -990,7 +990,7 @@
               "options": {
                 "pattern": "^MẤT KẾT NỐI$",
                 "result": {
-                  "color": "#7A7A7A",
+                  "color": "#6b7280",
                   "index": 3
                 }
               },
@@ -1120,7 +1120,7 @@
               "options": {
                 "pattern": "^CHẠY.*",
                 "result": {
-                  "color": "#1F9D3A",
+                  "color": "#16a34a",
                   "index": 0
                 }
               },
@@ -1130,7 +1130,7 @@
               "options": {
                 "pattern": "^DỪNG.*",
                 "result": {
-                  "color": "#F2A91B",
+                  "color": "#d97706",
                   "index": 1
                 }
               },
@@ -1140,7 +1140,7 @@
               "options": {
                 "pattern": "^ALARM.*",
                 "result": {
-                  "color": "#E02F44",
+                  "color": "#dc2626",
                   "index": 2
                 }
               },
@@ -1150,7 +1150,7 @@
               "options": {
                 "pattern": "^MẤT KẾT NỐI.*",
                 "result": {
-                  "color": "#7A7A7A",
+                  "color": "#6b7280",
                   "index": 3
                 }
               },
@@ -1296,7 +1296,7 @@
               "options": {
                 "pattern": "^CHẠY.*",
                 "result": {
-                  "color": "#1F9D3A",
+                  "color": "#16a34a",
                   "index": 0
                 }
               },
@@ -1306,7 +1306,7 @@
               "options": {
                 "pattern": "^DỪNG.*",
                 "result": {
-                  "color": "#F2A91B",
+                  "color": "#d97706",
                   "index": 1
                 }
               },
@@ -1316,7 +1316,7 @@
               "options": {
                 "pattern": "^ALARM.*",
                 "result": {
-                  "color": "#E02F44",
+                  "color": "#dc2626",
                   "index": 2
                 }
               },
@@ -1326,7 +1326,7 @@
               "options": {
                 "pattern": "^MẤT KẾT NỐI.*",
                 "result": {
-                  "color": "#7A7A7A",
+                  "color": "#6b7280",
                   "index": 3
                 }
               },

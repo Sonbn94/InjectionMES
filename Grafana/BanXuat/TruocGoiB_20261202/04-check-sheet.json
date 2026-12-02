@@ -1,0 +1,341 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "graphTooltip": 0,
+  "id": 4217412513763328,
+  "links": [
+    {
+      "asDropdown": true,
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [
+        "InjectionMES"
+      ],
+      "title": "Dashboard InjectionMES",
+      "type": "dashboards"
+    }
+  ],
+  "panels": [
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {},
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS [Mục NG] FROM dbo.vw_CsResultFlat WHERE Status = 'NG' AND $__timeFilter(FilledAt)",
+          "refId": "A"
+        }
+      ],
+      "title": "Mục NG trong khoảng đã chọn",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "id": 2,
+      "options": {},
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS [Đang mở] FROM dbo.vw_CsActionFlat WHERE Status IN ('New','Doing')",
+          "refId": "A"
+        }
+      ],
+      "title": "Việc cần xử lý đang mở",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "id": 3,
+      "options": {},
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT CAST(100.0 * SUM(CASE WHEN OnTime = 1 THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN NotApplicable = 0 THEN 1 ELSE 0 END), 0) AS decimal(5,1)) AS [Đúng hạn %] FROM dbo.vw_CsSlotFlat WHERE $__timeFilter(FilledAt)",
+          "refId": "A"
+        }
+      ],
+      "title": "Điền đúng hạn %",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "id": 4,
+      "options": {},
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT CAST(AVG(HoursOpen) AS decimal(9,1)) AS [Giờ] FROM dbo.vw_CsActionFlat WHERE Status = 'Done' AND $__timeFilter(DoneAt)",
+          "refId": "A"
+        }
+      ],
+      "title": "Thời gian xử lý trung bình (giờ)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      },
+      "id": 5,
+      "options": {},
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT CAST(WorkDate AS datetime) AS time, COUNT(*) AS [NG] FROM dbo.vw_CsResultFlat WHERE Status = 'NG' AND $__timeFilter(FilledAt) GROUP BY WorkDate ORDER BY WorkDate",
+          "refId": "A"
+        }
+      ],
+      "title": "Số mục NG theo ngày",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 4
+      },
+      "id": 6,
+      "options": {
+        "orientation": "horizontal",
+        "xField": "Hạng mục"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT TOP 10 LEFT(Item, 50) AS [Hạng mục], COUNT(*) AS [NG] FROM dbo.vw_CsResultFlat WHERE Status = 'NG' AND $__timeFilter(FilledAt) GROUP BY Item ORDER BY COUNT(*) DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Hạng mục hay NG nhất",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 12
+      },
+      "id": 7,
+      "options": {
+        "orientation": "horizontal",
+        "xField": "Đối tượng"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT TOP 10 Target AS [Đối tượng], COUNT(*) AS [NG] FROM dbo.vw_CsResultFlat WHERE Status = 'NG' AND $__timeFilter(FilledAt) GROUP BY Target ORDER BY COUNT(*) DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Máy / đối tượng hay NG nhất",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "id": 8,
+      "options": {},
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT FilledBy AS [Người điền], COUNT(*) AS [Đã điền], SUM(CASE WHEN OnTime = 1 THEN 1 ELSE 0 END) AS [Đúng hạn], SUM(CASE WHEN OnTime = 0 THEN 1 ELSE 0 END) AS [Điền bù] FROM dbo.vw_CsSlotFlat WHERE NotApplicable = 0 AND $__timeFilter(FilledAt) GROUP BY FilledBy ORDER BY COUNT(*) DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Điền đúng hạn theo người",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      },
+      "id": 9,
+      "options": {},
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT Id, CreatedAt AS [Phát hiện], Target AS [Đối tượng], Title AS [Nội dung], Status AS [Trạng thái], AssignedTo AS [Người nhận], HoursOpen AS [Giờ đã mở] FROM dbo.vw_CsActionFlat WHERE Status IN ('New','Doing') ORDER BY CreatedAt",
+          "refId": "A"
+        }
+      ],
+      "title": "Việc cần xử lý đang mở",
+      "type": "table"
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 41,
+  "tags": [
+    "InjectionMES"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "4. Check sheet",
+  "uid": "mes-checksheet",
+  "version": 1
+}

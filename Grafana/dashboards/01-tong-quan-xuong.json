@@ -60,7 +60,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "green"
+                  "fixedColor": "#16a34a"
                 }
               }
             ]
@@ -75,7 +75,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "yellow"
+                  "fixedColor": "#d97706"
                 }
               }
             ]
@@ -90,7 +90,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#dc2626"
                 }
               }
             ]
@@ -105,7 +105,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#8e8e8e"
+                  "fixedColor": "#6b7280"
                 }
               }
             ]
@@ -336,22 +336,22 @@
               "options": {
                 "0": {
                   "text": "Mất kết nối",
-                  "color": "#8e8e8e",
+                  "color": "#6b7280",
                   "index": 0
                 },
                 "1": {
                   "text": "Chạy",
-                  "color": "green",
+                  "color": "#16a34a",
                   "index": 1
                 },
                 "2": {
                   "text": "Dừng",
-                  "color": "yellow",
+                  "color": "#d97706",
                   "index": 2
                 },
                 "3": {
                   "text": "Lỗi",
-                  "color": "red",
+                  "color": "#dc2626",
                   "index": 3
                 }
               }
@@ -360,7 +360,7 @@
           "displayName": "${__data.fields.MachineCode}",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#8e8e8e"
+            "fixedColor": "#6b7280"
           }
         },
         "overrides": []
@@ -502,22 +502,22 @@
                     "options": {
                       "0": {
                         "text": "Mất kết nối",
-                        "color": "#8e8e8e",
+                        "color": "#6b7280",
                         "index": 0
                       },
                       "1": {
                         "text": "Chạy",
-                        "color": "green",
+                        "color": "#16a34a",
                         "index": 1
                       },
                       "2": {
                         "text": "Dừng",
-                        "color": "yellow",
+                        "color": "#d97706",
                         "index": 2
                       },
                       "3": {
                         "text": "Lỗi",
-                        "color": "red",
+                        "color": "#dc2626",
                         "index": 3
                       }
                     }

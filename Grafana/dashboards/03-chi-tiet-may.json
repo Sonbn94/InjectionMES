@@ -1,134 +1,161 @@
 {
-  "uid": "mes-machine",
-  "title": "3. Chi tiết máy",
-  "tags": [
-    "InjectionMES"
-  ],
-  "timezone": "browser",
-  "refresh": "30s",
-  "schemaVersion": 39,
-  "version": 1,
-  "editable": true,
-  "graphTooltip": 1,
-  "time": {
-    "from": "now-24h",
-    "to": "now"
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
   },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [
+    {
+      "asDropdown": true,
+      "icon": "",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [
+        "InjectionMES"
+      ],
+      "targetBlank": false,
+      "title": "Dashboard InjectionMES",
+      "tooltip": "",
+      "type": "dashboards"
+    }
+  ],
+  "liveNow": false,
   "panels": [
     {
-      "id": 1,
-      "type": "state-timeline",
-      "title": "Trạng thái máy",
       "datasource": {
         "type": "mssql",
         "uid": "mes-mssql"
       },
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 24,
-        "h": 5
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "mes-mssql"
-          },
-          "format": "table",
-          "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT dbo.fn_ToUtc(CASE WHEN StartTime < dbo.fn_ToLocal($__timeFrom()) THEN dbo.fn_ToLocal($__timeFrom()) ELSE StartTime END) AS time,\n       StatusName AS [Trạng thái]\nFROM dbo.vw_StatusInterval\nWHERE MachineId = $machine AND EndTime > dbo.fn_ToLocal($__timeFrom()) AND StartTime < dbo.fn_ToLocal($__timeTo())\nORDER BY StartTime"
-        }
-      ],
       "fieldConfig": {
         "defaults": {
+          "color": {
+            "fixedColor": "#6b7280",
+            "mode": "fixed"
+          },
+          "custom": {
+            "axisPlacement": "auto",
+            "fillOpacity": 85,
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
           "mappings": [
             {
-              "type": "value",
               "options": {
-                "Mất kết nối": {
-                  "color": "#8e8e8e",
-                  "index": 0
-                },
                 "Chạy": {
-                  "color": "green",
+                  "color": "#16a34a",
                   "index": 1
                 },
                 "Dừng": {
-                  "color": "yellow",
+                  "color": "#d97706",
                   "index": 2
                 },
                 "Lỗi": {
-                  "color": "red",
+                  "color": "#dc2626",
                   "index": 3
+                },
+                "Mất kết nối": {
+                  "color": "#6b7280",
+                  "index": 0
                 }
-              }
+              },
+              "type": "value"
             }
           ],
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#8e8e8e"
-          },
-          "custom": {
-            "fillOpacity": 85,
-            "lineWidth": 0
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
           }
-        },
-        "overrides": []
-      },
-      "options": {
-        "showValue": "never",
-        "mergeValues": true,
-        "rowHeight": 0.9,
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "single"
         }
-      }
-    },
-    {
-      "id": 2,
-      "type": "stat",
-      "title": "OEE ca gần nhất",
-      "datasource": {
-        "type": "mssql",
-        "uid": "mes-mssql"
       },
       "gridPos": {
+        "h": 5,
+        "w": 24,
         "x": 0,
-        "y": 5,
-        "w": 8,
-        "h": 5
+        "y": 0
       },
+      "id": 1,
+      "options": {
+        "alignValue": "left",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "mergeValues": true,
+        "rowHeight": 0.9,
+        "showValue": "never",
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "13.3.1",
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "mssql",
             "uid": "mes-mssql"
           },
+          "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT TOP (1) CAST(Availability * 100 AS decimal(5,1)) AS [A %], CAST(Performance * 100 AS decimal(5,1)) AS [P %],\n       CAST(Quality * 100 AS decimal(5,1)) AS [Q %], CAST(OEE * 100 AS decimal(5,1)) AS [OEE %]\nFROM dbo.OeeShift WHERE MachineId = $machine AND ShiftStart <= SYSDATETIME() ORDER BY ShiftStart DESC"
+          "rawSql": "SELECT dbo.fn_ToUtc(CASE WHEN StartTime < dbo.fn_ToLocal($__timeFrom()) THEN dbo.fn_ToLocal($__timeFrom()) ELSE StartTime END) AS time,\n       StatusName AS [Trạng thái]\nFROM dbo.vw_StatusInterval\nWHERE MachineId = $machine AND EndTime > dbo.fn_ToLocal($__timeFrom()) AND StartTime < dbo.fn_ToLocal($__timeTo())\nORDER BY StartTime",
+          "refId": "A"
         }
       ],
+      "title": "Trạng thái máy",
+      "type": "state-timeline"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
+          "color": {
+            "mode": "thresholds"
+          },
           "decimals": 1,
+          "max": 100,
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
                 "color": "red",
-                "value": null
+                "value": 0
               },
               {
                 "color": "orange",
@@ -140,80 +167,96 @@
               }
             ]
           },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
+          "unit": "percent"
+        }
       },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 0,
+        "y": 5
+      },
+      "id": 2,
       "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
         "reduceOptions": {
-          "values": false,
           "calcs": [
             "lastNotNull"
           ],
-          "fields": ""
+          "fields": "",
+          "values": false
         },
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value_and_name"
-      }
-    },
-    {
-      "id": 3,
-      "type": "stat",
-      "title": "Hiện tại",
-      "datasource": {
-        "type": "mssql",
-        "uid": "mes-mssql"
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
       },
-      "gridPos": {
-        "x": 8,
-        "y": 5,
-        "w": 16,
-        "h": 5
-      },
+      "pluginVersion": "13.3.1",
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "mssql",
             "uid": "mes-mssql"
           },
+          "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT StatusName AS [Trạng thái], ShotCount AS [Bộ đếm shot], ShiftShots AS [Shot ca này], LastCycleSec AS [Chu kỳ s],\n       StdCycleSec AS [Chuẩn s], MoldCode AS [Khuôn]\nFROM dbo.vw_MachineOverview WHERE MachineId = $machine"
+          "rawSql": "SELECT TOP (1) CAST(Availability * 100 AS decimal(5,1)) AS [A %], CAST(Performance * 100 AS decimal(5,1)) AS [P %],\n       CAST(Quality * 100 AS decimal(5,1)) AS [Q %], CAST(OEE * 100 AS decimal(5,1)) AS [OEE %]\nFROM dbo.OeeShift WHERE MachineId = $machine AND ShiftStart <= SYSDATETIME() ORDER BY ShiftStart DESC",
+          "refId": "A"
         }
       ],
+      "title": "OEE ca gần nhất",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
       "fieldConfig": {
         "defaults": {
+          "color": {
+            "fixedColor": "#ad46ff",
+            "mode": "thresholds"
+          },
           "mappings": [
             {
-              "type": "value",
               "options": {
-                "Mất kết nối": {
-                  "color": "#8e8e8e",
-                  "index": 0
-                },
                 "Chạy": {
-                  "color": "green",
+                  "color": "#16a34a",
                   "index": 1
                 },
                 "Dừng": {
-                  "color": "yellow",
+                  "color": "#d97706",
                   "index": 2
                 },
                 "Lỗi": {
-                  "color": "red",
+                  "color": "#dc2626",
                   "index": 3
+                },
+                "Mất kết nối": {
+                  "color": "#6b7280",
+                  "index": 0
                 }
-              }
+              },
+              "type": "value"
             }
           ],
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "text"
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
           }
         },
         "overrides": [
@@ -226,214 +269,401 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#8e8e8e"
+                  "fixedColor": "#6b7280",
+                  "mode": "fixed"
                 }
               }
             ]
           }
         ]
       },
+      "gridPos": {
+        "h": 5,
+        "w": 16,
+        "x": 8,
+        "y": 5
+      },
+      "id": 3,
       "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "inverted",
         "reduceOptions": {
-          "values": false,
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "/.*/"
+          "fields": "/.*/",
+          "values": false
         },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value_and_name"
-      }
-    },
-    {
-      "id": 4,
-      "type": "timeseries",
-      "title": "Số shot mỗi giờ",
-      "datasource": {
-        "type": "mssql",
-        "uid": "mes-mssql"
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 20
+        },
+        "textMode": "auto",
+        "wideLayout": true
       },
-      "gridPos": {
-        "x": 0,
-        "y": 10,
-        "w": 12,
-        "h": 8
-      },
+      "pluginVersion": "13.3.1",
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "mssql",
             "uid": "mes-mssql"
           },
-          "format": "time_series",
-          "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT dbo.fn_ToUtc(DATEADD(hour, DATEDIFF(hour, '20000101', Ts), CAST('20000101' AS datetime2(3)))) AS time, SUM(ShotDelta) AS [Shot]\nFROM dbo.Shot\nWHERE MachineId = $machine AND Ts >= dbo.fn_ToLocal($__timeFrom()) AND Ts < dbo.fn_ToLocal($__timeTo())\nGROUP BY DATEADD(hour, DATEDIFF(hour, '20000101', Ts), CAST('20000101' AS datetime2(3))) ORDER BY 1"
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT StatusName AS [Trạng thái], ShotCount AS [Bộ đếm shot], ShiftShots AS [Shot ca này], LastCycleSec AS [Chu kỳ s],\n       StdCycleSec AS [Chuẩn s], MoldCode AS [Khuôn]\nFROM dbo.vw_MachineOverview WHERE MachineId = $machine",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
         }
       ],
+      "title": "Hiện tại",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
       "fieldConfig": {
         "defaults": {
+          "color": {
+            "fixedColor": "green",
+            "mode": "fixed"
+          },
           "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
             "drawStyle": "bars",
             "fillOpacity": 80,
-            "lineWidth": 1
-          },
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "green"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "showLegend": false
-        },
-        "tooltip": {
-          "mode": "single"
-        }
-      }
-    },
-    {
-      "id": 5,
-      "type": "timeseries",
-      "title": "Chu kỳ từng shot (giây)",
-      "datasource": {
-        "type": "mssql",
-        "uid": "mes-mssql"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 10,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "mes-mssql"
-          },
-          "format": "time_series",
-          "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT dbo.fn_ToUtc(Ts) AS time, CycleTimeSec AS [Chu kỳ s]\nFROM dbo.Shot\nWHERE MachineId = $machine AND Ts >= dbo.fn_ToLocal($__timeFrom()) AND Ts < dbo.fn_ToLocal($__timeTo()) AND CycleTimeSec IS NOT NULL\nORDER BY Ts"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "drawStyle": "points",
-            "pointSize": 4,
-            "showPoints": "always"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "showLegend": false
-        },
-        "tooltip": {
-          "mode": "single"
-        }
-      }
-    },
-    {
-      "id": 6,
-      "type": "timeseries",
-      "title": "Thông số quá trình theo shot",
-      "datasource": {
-        "type": "mssql",
-        "uid": "mes-mssql"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 18,
-        "w": 24,
-        "h": 10
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "mssql",
-            "uid": "mes-mssql"
-          },
-          "format": "time_series",
-          "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT dbo.fn_ToUtc(s.Ts) AS time, j.[key] AS metric, TRY_CAST(j.[value] AS float) AS value\nFROM dbo.Shot s CROSS APPLY OPENJSON(s.Params) j\nWHERE s.MachineId = $machine AND s.Ts >= dbo.fn_ToLocal($__timeFrom()) AND s.Ts < dbo.fn_ToLocal($__timeTo())\n  AND s.Params IS NOT NULL AND ISJSON(s.Params) = 1\nORDER BY s.Ts"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "drawStyle": "line",
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": true
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
           }
-        },
-        "overrides": []
+        }
       },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 10
+      },
+      "id": 4,
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "showLegend": true,
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT dbo.fn_ToUtc(DATEADD(hour, DATEDIFF(hour, '20000101', Ts), CAST('20000101' AS datetime2(3)))) AS time, SUM(ShotDelta) AS [Shot]\nFROM dbo.Shot\nWHERE MachineId = $machine AND Ts >= dbo.fn_ToLocal($__timeFrom()) AND Ts < dbo.fn_ToLocal($__timeTo())\nGROUP BY DATEADD(hour, DATEDIFF(hour, '20000101', Ts), CAST('20000101' AS datetime2(3))) ORDER BY 1",
+          "refId": "A"
+        }
+      ],
+      "title": "Số shot mỗi giờ",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "points",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 4,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "always",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "s"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 10
+      },
+      "id": 5,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT dbo.fn_ToUtc(Ts) AS time, CycleTimeSec AS [Chu kỳ s]\nFROM dbo.Shot\nWHERE MachineId = $machine AND Ts >= dbo.fn_ToLocal($__timeFrom()) AND Ts < dbo.fn_ToLocal($__timeTo()) AND CycleTimeSec IS NOT NULL\nORDER BY Ts",
+          "refId": "A"
+        }
+      ],
+      "title": "Chu kỳ từng shot (giây)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "description": "Mọi tag trong ConfigJson của máy (đơn vị khác nhau – bấm vào tên trong chú thích để xem riêng từng thông số).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": true,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        }
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      },
+      "id": 6,
+      "options": {
+        "legend": {
           "calcs": [
             "min",
             "mean",
             "max",
             "lastNotNull"
-          ]
+          ],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
         },
         "tooltip": {
-          "mode": "multi"
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
         }
       },
-      "description": "Mọi tag trong ConfigJson của máy (đơn vị khác nhau – bấm vào tên trong chú thích để xem riêng từng thông số)."
-    },
-    {
-      "id": 7,
-      "type": "table",
-      "title": "Các lần dừng / lỗi",
-      "datasource": {
-        "type": "mssql",
-        "uid": "mes-mssql"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 28,
-        "w": 24,
-        "h": 9
-      },
+      "pluginVersion": "13.3.1",
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "mssql",
             "uid": "mes-mssql"
           },
-          "format": "table",
-          "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT StartTime AS [Bắt đầu], EndTime AS [Kết thúc], CAST(DurationSec / 60.0 AS decimal(9,1)) AS [Phút],\n       StatusName AS [Trạng thái], ReasonName AS [Lý do], AlarmText AS [Lỗi máy]\nFROM dbo.vw_Downtime\nWHERE MachineId = $machine AND StartTime >= dbo.fn_ToLocal($__timeFrom()) AND StartTime < dbo.fn_ToLocal($__timeTo())\nORDER BY StartTime DESC"
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT dbo.fn_ToUtc(s.Ts) AS time, j.[key] AS metric, TRY_CAST(j.[value] AS float) AS value\nFROM dbo.Shot s CROSS APPLY OPENJSON(s.Params) j\nWHERE s.MachineId = $machine AND s.Ts >= dbo.fn_ToLocal($__timeFrom()) AND s.Ts < dbo.fn_ToLocal($__timeTo())\n  AND s.Params IS NOT NULL AND ISJSON(s.Params) = 1\nORDER BY s.Ts",
+          "refId": "A"
         }
       ],
+      "title": "Thông số quá trình theo shot",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
+      },
+      "description": "Giờ hiển thị theo giờ địa phương (giờ lưu trong database).",
       "fieldConfig": {
         "defaults": {
           "custom": {
             "align": "auto",
             "cellOptions": {
               "type": "auto"
-            }
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
           }
         },
         "overrides": [
@@ -447,25 +677,25 @@
                 "id": "mappings",
                 "value": [
                   {
-                    "type": "value",
                     "options": {
-                      "Mất kết nối": {
-                        "color": "#8e8e8e",
-                        "index": 0
-                      },
                       "Chạy": {
-                        "color": "green",
+                        "color": "#16a34a",
                         "index": 1
                       },
                       "Dừng": {
-                        "color": "yellow",
+                        "color": "#d97706",
                         "index": 2
                       },
                       "Lỗi": {
-                        "color": "red",
+                        "color": "#dc2626",
                         "index": 3
+                      },
+                      "Mất kết nối": {
+                        "color": "#6b7280",
+                        "index": 0
                       }
-                    }
+                    },
+                    "type": "value"
                   }
                 ]
               },
@@ -479,120 +709,214 @@
           }
         ]
       },
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm"
-      },
-      "description": "Giờ hiển thị theo giờ địa phương (giờ lưu trong database)."
-    },
-    {
-      "id": 8,
-      "type": "table",
-      "title": "Thay đổi thông số cài đặt",
-      "datasource": {
-        "type": "mssql",
-        "uid": "mes-mssql"
-      },
       "gridPos": {
+        "h": 9,
+        "w": 24,
         "x": 0,
-        "y": 37,
-        "w": 12,
-        "h": 9
+        "y": 28
       },
+      "id": 7,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.1",
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "mssql",
             "uid": "mes-mssql"
           },
+          "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT Ts AS [Thời gian], ParamName AS [Thông số], OldValue AS [Giá trị cũ], NewValue AS [Giá trị mới]\nFROM dbo.ParamChange\nWHERE MachineId = $machine AND Ts >= dbo.fn_ToLocal($__timeFrom()) AND Ts < dbo.fn_ToLocal($__timeTo())\nORDER BY Ts DESC"
+          "rawSql": "SELECT StartTime AS [Bắt đầu], EndTime AS [Kết thúc], CAST(DurationSec / 60.0 AS decimal(9,1)) AS [Phút],\n       StatusName AS [Trạng thái], ReasonName AS [Lý do], AlarmText AS [Lỗi máy]\nFROM dbo.vw_Downtime\nWHERE MachineId = $machine AND StartTime >= dbo.fn_ToLocal($__timeFrom()) AND StartTime < dbo.fn_ToLocal($__timeTo())\nORDER BY StartTime DESC",
+          "refId": "A"
         }
       ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm"
-      },
-      "description": "Chỉ các thông số khai báo Kind = Setpoint. Giờ địa phương."
+      "title": "Các lần dừng / lỗi",
+      "type": "table"
     },
     {
-      "id": 9,
-      "type": "table",
-      "title": "Cảnh báo của máy",
       "datasource": {
         "type": "mssql",
         "uid": "mes-mssql"
       },
-      "gridPos": {
-        "x": 12,
-        "y": 37,
-        "w": 12,
-        "h": 9
+      "description": "Chỉ các thông số khai báo Kind = Setpoint. Giờ địa phương.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        }
       },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 37
+      },
+      "id": 8,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.1",
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "mssql",
             "uid": "mes-mssql"
           },
+          "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT StartTime AS [Bắt đầu], EndTime AS [Kết thúc],\n       CAST(DATEDIFF(second, StartTime, ISNULL(EndTime, SYSDATETIME())) / 60.0 AS decimal(9,1)) AS [Phút],\n       AlarmNo AS [Mã], Message AS [Nội dung]\nFROM dbo.AlarmLog\nWHERE MachineId = $machine AND StartTime >= dbo.fn_ToLocal($__timeFrom()) AND StartTime < dbo.fn_ToLocal($__timeTo())\nORDER BY StartTime DESC"
+          "rawSql": "SELECT Ts AS [Thời gian], ParamName AS [Thông số], OldValue AS [Giá trị cũ], NewValue AS [Giá trị mới]\nFROM dbo.ParamChange\nWHERE MachineId = $machine AND Ts >= dbo.fn_ToLocal($__timeFrom()) AND Ts < dbo.fn_ToLocal($__timeTo())\nORDER BY Ts DESC",
+          "refId": "A"
         }
       ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
+      "title": "Thay đổi thông số cài đặt",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "mssql",
+        "uid": "mes-mssql"
       },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        }
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 37
+      },
+      "id": 9,
       "options": {
+        "cellHeight": "sm",
         "showHeader": true,
-        "cellHeight": "sm"
-      }
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "mssql",
+            "uid": "mes-mssql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT StartTime AS [Bắt đầu], EndTime AS [Kết thúc],\n       CAST(DATEDIFF(second, StartTime, ISNULL(EndTime, SYSDATETIME())) / 60.0 AS decimal(9,1)) AS [Phút],\n       AlarmNo AS [Mã], Message AS [Nội dung]\nFROM dbo.AlarmLog\nWHERE MachineId = $machine AND StartTime >= dbo.fn_ToLocal($__timeFrom()) AND StartTime < dbo.fn_ToLocal($__timeTo())\nORDER BY StartTime DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Cảnh báo của máy",
+      "type": "table"
     }
+  ],
+  "preload": false,
+  "refresh": "30s",
+  "schemaVersion": 42,
+  "tags": [
+    "InjectionMES"
   ],
   "templating": {
     "list": [
       {
-        "name": "machine",
-        "label": "Máy",
-        "type": "query",
+        "allowCustomValue": true,
+        "current": {
+          "text": "",
+          "value": ""
+        },
         "datasource": {
           "type": "mssql",
           "uid": "mes-mssql"
         },
-        "query": "SELECT Code AS __text, MachineId AS __value FROM dbo.Machine WHERE Enabled = 1 ORDER BY SortOrder, Code",
         "definition": "SELECT Code AS __text, MachineId AS __value FROM dbo.Machine WHERE Enabled = 1 ORDER BY SortOrder, Code",
-        "refresh": 1,
-        "multi": false,
+        "hide": 0,
         "includeAll": false,
-        "current": {},
+        "label": "Máy",
+        "multi": false,
+        "name": "machine",
         "options": [],
-        "sort": 0
+        "query": "SELECT Code AS __text, MachineId AS __value FROM dbo.Machine WHERE Enabled = 1 ORDER BY SortOrder, Code",
+        "refresh": 1,
+        "regex": "",
+        "regexApplyTo": "value",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
       }
     ]
   },
-  "annotations": {
-    "list": []
+  "time": {
+    "from": "now-24h",
+    "to": "now"
   },
-  "links": [
-    {
-      "title": "Dashboard InjectionMES",
-      "type": "dashboards",
-      "tags": [
-        "InjectionMES"
-      ],
-      "asDropdown": true,
-      "includeVars": false,
-      "keepTime": true
-    }
-  ]
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m",
+      "15m",
+      "30m",
+      "1h",
+      "2h",
+      "1d"
+    ]
+  },
+  "timezone": "browser",
+  "title": "3. Chi tiết máy",
+  "uid": "mes-machine",
+  "version": 3
 }

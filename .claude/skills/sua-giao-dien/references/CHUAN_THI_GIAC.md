@@ -113,22 +113,23 @@ Tài liệu tham chiếu các giá trị màu sắc, kích thước, khoảng c�
 
 ---
 
-## 4. Đối chiếu màu trạng thái máy: MES Web ↔ Grafana
+## 4. Đối chiếu màu trạng thái máy: MES Web ↔ Grafana — **đã thống nhất 02/12/2026**
+
+*(Anh Sơn duyệt 02/12/2026 cho MES Web và các dashboard `00`, `01`, `03`, `05`.)*
 
 | Trạng thái | MES Web (`app.css:3`, `app.js:192-194, 1223`) | `00-so-do-xuong.json` | `01-tong-quan-xuong.json` & `03-chi-tiet-may.json` | `05-andon-tv.json` (`CongCu/TaoDashboardAndon.ps1`) | `04-check-sheet` & `06-truyen-thong` |
 |---|---|---|---|---|---|
-| **Chạy** | `--run`: `#16a34a` | `#1F9D3A` | `green` (tên chuẩn Grafana) | `green` (`:13`, `:19`) | *(chưa cấu hình màu trạng thái máy)* |
+| **Chạy** | `--run`: `#16a34a` | `#16a34a` | `#16a34a` | `#16a34a` | *(chưa cấu hình màu trạng thái máy)* |
 | **Chạy chưa gán khuôn** | `--nomold`: `#7c3aed` (`app.js:1226`) | *(chưa phân biệt)* | *(chưa phân biệt)* | *(chưa phân biệt)* | *(chưa cấu hình)* |
-| **Dừng** | `--idle`: `#d97706` (cam đất) | `#F2A91B` (vàng cam) | `yellow` (vàng tươi) | `orange` (`:13`, `:19`) | *(chưa cấu hình)* |
-| **Lỗi** | `--alarm`: `#dc2626` | `#E02F44` *(nhãn ghi `ALARM`)* | `red` | `red` (`:13`, `:19`) | *(chưa cấu hình)* |
-| **Mất kết nối** | `--off`: `#6b7280` | `#7A7A7A` | `#8e8e8e` | `dark-gray` (`:13`, `:19`) | *(chưa cấu hình)* |
+| **Dừng** | `--idle`: `#d97706` | `#d97706` | `#d97706` | `#d97706` | *(chưa cấu hình)* |
+| **Lỗi** | `--alarm`: `#dc2626` | `#dc2626` | `#dc2626` | `#dc2626` | *(chưa cấu hình)* |
+| **Mất kết nối** | `--off`: `#6b7280` | `#6b7280` | `#6b7280` | `#6b7280` | *(chưa cấu hình)* |
 | **Tắt / Trống** | *(không hiển thị màu riêng)* | Tắt: `#3A3A3A` · Trống: `#1C1C1C` | *(không có)* | *(không có)* | *(chưa cấu hình)* |
 
-### Các chỗ đang lệch nhau cần lưu ý
-1. **Trạng thái Dừng dùng 4 mã khác nhau**: Web `#d97706`, Sơ đồ `#F2A91B`, Tổng quan/Chi tiết `yellow`, Andon TV `orange`.
-2. **Mất kết nối dùng 4 mã khác nhau**: Web `#6b7280`, Sơ đồ `#7A7A7A`, Tổng quan/Chi tiết `#8e8e8e`, Andon TV `dark-gray`.
-3. **Trạng thái Lỗi**: Web dùng `#dc2626` + chữ `Lỗi`, Sơ đồ dùng `#E02F44` + chữ `ALARM` (chưa Việt hóa đồng nhất như màn khác), các dashboard khác dùng tên màu `red`.
-4. **Chạy chưa gán khuôn**: Web có màu tím `#7c3aed` để nhắc gán khuôn ngay; Grafana chưa tách màu trạng thái này.
+### Ghi chú sau thống nhất (02/12/2026)
+1. **Đã đồng bộ mã màu 4 trạng thái** (`#16a34a`, `#d97706`, `#dc2626`, `#6b7280`) giữa MES Web và `00`, `01`, `03`, `05`.
+2. **`05-andon-tv.json`**: đã đồng bộ mã màu trên cho cả 4 stat hàng 1 và value mapping bảng `MÁY CẦN CHÚ Ý` trong `CongCu/TaoDashboardAndon.ps1`.
+3. **Chạy chưa gán khuôn**: Web có màu tím `#7c3aed` để nhắc gán khuôn ngay; Grafana chưa tách màu trạng thái này.
 
 ---
 

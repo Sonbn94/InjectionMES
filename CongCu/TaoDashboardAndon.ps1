@@ -1,19 +1,20 @@
 ﻿# TẠO DASHBOARD GRAFANA "ANDON TV" (24/11/2026) -> Grafana\dashboards\05-andon-tv.json
-# Màn hình TV xưởng: số máy theo trạng thái, OEE, shot ca, việc check sheet đang mở, NG 24 giờ, khuôn chờ nhập số / quá hạn BD, bảng máy cần chú ý.
-# 25/11/2026: thêm bảng SẢN LƯỢNG THEO GIỜ (ca hiện tại, sản phẩm = shot × cavity, từ vw_ShotHour); targets bọc @() để luôn là mảng
-#   (PowerShell bung mảng 1 phần tử khi hàm trả về -> Grafana không chạy truy vấn nào).
-# Bố cục theo bản anh Sơn sắp trên Grafana 25/11/2026 17:14: bảng sản lượng bên phải, 2 bảng nhỏ chồng bên trái.
+# Bố cục 02/12/2026: TV 1920x1080 giữa xưởng (đọc xa 5-15m), 8 panel / 3 hàng (h=27 không cuộn), màu trạng thái khớp app.css.
 # Chữ lớn, làm mới 10 giây. Mở bằng: http://<server>:3000/d/mes-andon?kiosk  (xem không cần đăng nhập; kiosk = ẩn thanh menu)
+param(
+  [string]$Out = ''
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($Out)) { $Out = Join-Path $root 'Grafana\dashboards\05-andon-tv.json' }
 $ds = @{ type = 'mssql'; uid = 'mes-mssql' }
 $script:id = 0
 function Target($sql) { @(@{ refId = 'A'; datasource = $ds; format = 'table'; rawQuery = $true; editorMode = 'code'; rawSql = $sql }) }
-function Stat($title, $x, $y, $w, $h, $sql, $color, $unit = '', $decimals = 0) {
+function Stat($title, $x, $y, $w, $h, $sql, $color, $unit = '', $decimals = 0, $titleSize = 36, $valueSize = 130) {
   $script:id++
   [ordered]@{ id = $script:id; type = 'stat'; title = $title; gridPos = @{ x = $x; y = $y; w = $w; h = $h }; datasource = $ds; targets = @(Target $sql)
     fieldConfig = @{ defaults = @{ color = @{ mode = 'fixed'; fixedColor = $color }; unit = $unit; decimals = $decimals; noValue = '0' }; overrides = @() }
-    options = @{ colorMode = 'background'; graphMode = 'none'; justifyMode = 'center'; textMode = 'value'; reduceOptions = @{ calcs = @('lastNotNull'); fields = ''; values = $false }; text = @{ titleSize = 28; valueSize = 84 } } }
+    options = @{ colorMode = 'background'; graphMode = 'none'; justifyMode = 'center'; textMode = 'value'; reduceOptions = @{ calcs = @('lastNotNull'); fields = ''; values = $false }; text = @{ titleSize = $titleSize; valueSize = $valueSize } } }
 }
 function Table($title, $x, $y, $w, $h, $sql, $overrides = @()) {
   $script:id++
@@ -22,7 +23,7 @@ function Table($title, $x, $y, $w, $h, $sql, $overrides = @()) {
     options = @{ showHeader = $true; cellHeight = 'lg'; footer = @{ show = $false } } }
 }
 $colorByText = @(@{ matcher = @{ id = 'byName'; options = 'Trạng thái' }
-    properties = @(@{ id = 'mappings'; value = @(@{ type = 'value'; options = @{ 'Dừng' = @{ color = 'orange'; index = 0 }; 'Lỗi' = @{ color = 'red'; index = 1 }; 'Mất kết nối' = @{ color = 'dark-gray'; index = 2 } } }) },
+    properties = @(@{ id = 'mappings'; value = @(@{ type = 'value'; options = @{ 'Chạy' = @{ color = '#16a34a'; index = 0 }; 'Dừng' = @{ color = '#d97706'; index = 1 }; 'Lỗi' = @{ color = '#dc2626'; index = 2 }; 'Mất kết nối' = @{ color = '#6b7280'; index = 3 } } }) },
                    @{ id = 'custom.cellOptions'; value = @{ type = 'color-background' } }) })
 # Sản lượng theo giờ: SQL trả dạng dài (Máy, Giờ, SP), Grafana xoay thành bảng Máy × Giờ (groupingToMatrix). 12 giờ gần nhất tính đến giờ hiện tại (cuốn chiếu).
 $sqlGio = @'
@@ -71,26 +72,39 @@ $gd.custom.align = 'center'; $gd.custom.minWidth = 50; $gd.custom.cellOptions = 
 $gd.mappings = $mauGio
 $gd.color = @{ mode = 'thresholds' }; $gd.thresholds = @{ mode = 'absolute'; steps = @(@{ color = 'transparent'; value = $null }) }
 $gio.options.cellHeight = 'sm'
-$panels = @(
-  (Stat 'ĐANG CHẠY' 0 0 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 1' 'green'),
-  (Stat 'DỪNG' 4 0 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 2' 'orange'),
-  (Stat 'LỖI' 8 0 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 3' 'red'),
-  (Stat 'MẤT KẾT NỐI' 12 0 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 0' 'dark-gray'),
-  (Stat 'OEE CA HIỆN TẠI' 16 0 4 4 'SELECT CAST(AVG(OEE) * 100 AS decimal(5,1)) AS v FROM dbo.vw_MachineOverview WHERE OEE IS NOT NULL' 'blue' 'percent' 1),
-  (Stat 'SHOT CA HIỆN TẠI' 20 0 4 4 'SELECT ISNULL(SUM(ShiftShots), 0) AS v FROM dbo.vw_MachineOverview' 'dark-blue'),
-  (Stat 'VIỆC CHECK SHEET ĐANG MỞ' 0 4 6 4 "SELECT COUNT(*) AS v FROM dbo.vw_CsActionFlat WHERE Status IN ('New','Doing')" 'red'),
-  (Stat 'MỤC NG (24 GIỜ)' 6 4 6 4 "SELECT COUNT(*) AS v FROM dbo.vw_CsResultFlat WHERE Status = 'NG' AND FilledAt >= DATEADD(hour, -24, SYSDATETIME())" 'orange'),
-  (Stat 'KHUÔN CHỜ NHẬP SỐ SHOT' 12 4 6 4 'SELECT ISNULL(SUM(MissingCount), 0) AS v FROM dbo.vw_MoldShotStatus WHERE Active = 1' 'yellow'),
-  (Stat 'KHUÔN QUÁ HẠN BẢO DƯỠNG' 18 4 6 4 'SELECT COUNT(*) AS v FROM dbo.vw_MoldShotStatus WHERE Active = 1 AND MaintLevel = 2' 'red'),
-  (Table 'MÁY CẦN CHÚ Ý (dừng / lỗi / mất kết nối)' 0 8 9 7 "SELECT MachineCode AS [Máy], CASE Status WHEN 2 THEN N'Dừng' WHEN 3 THEN N'Lỗi' ELSE N'Mất kết nối' END AS [Trạng thái], StatusMinutes AS [Phút], COALESCE(AlarmText, LastError, N'') AS [Ghi chú] FROM dbo.vw_MachineOverview WHERE Status <> 1 ORDER BY Status DESC, StatusMinutes DESC" $colorByText),
-  (Table 'VIỆC CHECK SHEET ĐANG MỞ' 0 15 9 7 "SELECT Target AS [Đối tượng], Title AS [Nội dung], Status AS [Trạng thái], ISNULL(AssignedTo, N'-') AS [Người nhận], HoursOpen AS [Giờ mở] FROM dbo.vw_CsActionFlat WHERE Status IN ('New','Doing') ORDER BY CreatedAt"),
-  $gio
+$sqlOee = @'
+WITH s AS (
+  SELECT SUM(CAST(RunSec AS float)) AS R, SUM(CAST(PlannedSec AS float)) AS Pl,
+         SUM(StdRunSec) AS SR, SUM(CASE WHEN StdRunSec IS NOT NULL THEN CAST(RunSec AS float) END) AS RP,
+         SUM(CAST(ShiftParts AS float)) AS Pt, SUM(CAST(RejectParts AS float)) AS Rj
+  FROM dbo.vw_MachineOverview
+), k AS (
+  SELECT CASE WHEN Pl > 0 THEN CASE WHEN R / Pl > 1 THEN 1.0 ELSE R / Pl END END AS A,
+         CASE WHEN RP > 0 THEN CASE WHEN SR / RP > 1 THEN 1.0 ELSE SR / RP END END AS P,
+         CASE WHEN Pt > 0 THEN CASE WHEN Rj >= Pt THEN 0.0 ELSE (Pt - Rj) / Pt END END AS Q,
+         R, Pl FROM s
 )
-$dash = [ordered]@{ uid = 'mes-andon'; title = '5. Andon TV'; tags = @('InjectionMES', 'TV'); timezone = 'browser'; refresh = '10s'; schemaVersion = 41; version = 1; editable = $true; graphTooltip = 0
+SELECT CAST(CASE WHEN Pl IS NULL OR Pl <= 0 THEN NULL WHEN R <= 0 THEN 0.0 ELSE 100.0 * A * ISNULL(P, 1.0) * ISNULL(Q, 1.0) END AS decimal(5,1)) AS v FROM k
+'@
+$script:id = 0
+$khuon = Stat 'KHUÔN QUÁ HẠN BẢO DƯỠNG' 16 8 8 6 'SELECT COUNT(*) AS v FROM dbo.vw_MoldShotStatus WHERE Active = 1 AND MaintLevel = 2' '#16a34a' '' 0 32 100
+$khuon.fieldConfig.defaults.color = @{ mode = 'thresholds' }
+$khuon.fieldConfig.defaults.thresholds = @{ mode = 'absolute'; steps = @(@{ color = '#16a34a'; value = $null }, @{ color = '#dc2626'; value = 1 }) }
+$panels = @(
+  (Stat 'ĐANG CHẠY' 0 0 6 8 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 1' '#16a34a' '' 0 36 130),
+  (Stat 'DỪNG' 6 0 6 8 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 2' '#d97706' '' 0 36 130),
+  (Stat 'LỖI' 12 0 6 8 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 3' '#dc2626' '' 0 36 130),
+  (Stat 'MẤT KẾT NỐI' 18 0 6 8 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 0' '#6b7280' '' 0 36 130),
+  (Stat 'OEE CA HIỆN TẠI' 0 8 8 6 $sqlOee 'blue' 'percent' 1 32 100),
+  (Stat 'SHOT CA HIỆN TẠI' 8 8 8 6 'SELECT ISNULL(SUM(ShiftShots), 0) AS v FROM dbo.vw_MachineOverview' 'dark-blue' '' 0 32 100),
+  $khuon,
+  (Table 'MÁY CẦN CHÚ Ý (dừng / lỗi / mất kết nối)' 0 14 24 13 "SELECT MachineCode AS [Máy], CASE Status WHEN 2 THEN N'Dừng' WHEN 3 THEN N'Lỗi' ELSE N'Mất kết nối' END AS [Trạng thái], StatusMinutes AS [Phút] FROM dbo.vw_MachineOverview WHERE Status <> 1 ORDER BY Status DESC, StatusMinutes DESC" $colorByText)
+)
+$dash = [ordered]@{ uid = 'mes-andon'; title = '5. Andon TV'; tags = @('InjectionMES', 'TV'); timezone = 'browser'; refresh = '10s'; schemaVersion = 41; version = 1; editable = $false; graphTooltip = 0
   time = @{ from = 'now-1h'; to = 'now' }; timepicker = @{ hidden = $true }; templating = @{ list = @() }; annotations = @{ list = @() }
-  links = @(@{ title = 'Dashboard InjectionMES'; type = 'dashboards'; tags = @('InjectionMES'); asDropdown = $true; includeVars = $false; keepTime = $true })
   panels = $panels }
 $json = $dash | ConvertTo-Json -Depth 20
-$out = Join-Path $root 'Grafana\dashboards\05-andon-tv.json'
-[IO.File]::WriteAllText($out, $json, (New-Object Text.UTF8Encoding($false)))
-"Đã ghi $out ($($panels.Count) panel)"
+$outDir = Split-Path -Parent $Out
+if ($outDir -and -not (Test-Path $outDir)) { New-Item -ItemType Directory -Path $outDir -Force | Out-Null }
+[IO.File]::WriteAllText($Out, $json, (New-Object Text.UTF8Encoding($false)))
+"Đã ghi $Out ($($panels.Count) panel)"
