@@ -1,0 +1,1 @@
+﻿In tem QR máy in nhãn: iPrint&Label không nhận ảnh từ bảng Chia sẻ nên thêm lựa chọn "tải ảnh PNG" trực tiếp (mở ảnh trong app).

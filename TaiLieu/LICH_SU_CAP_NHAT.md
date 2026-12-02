@@ -7,6 +7,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-02 (y) – Tem QR: thêm lựa chọn tải ảnh PNG (gói `2026-12-02y_tem_qr_tai_png`)
+**Lý do**: iPrint&Label không có trong bảng Chia sẻ của điện thoại (app không nhận ảnh qua Share).
+**Nội dung**: `app.js` – hộp In tem QR thêm máy in "Máy in nhãn 36 mm – tải ảnh PNG" (tải thẳng ảnh, không mở Chia sẻ); mở ảnh từ trong iPrint&Label.
+**Kiểm tra**: MES_THU catalog 3 cỡ 0 lỗi, TemQr_BangNhan đạt. **ĐÃ CÀI 02/12 23:34.**
+**Còn lại**: chưa thử in thật trên điện thoại.
+
 ## 2026-12-02 (x) – In tem QR máy in nhãn 36 mm qua iPrint&Label (gói `2026-12-02x_tem_qr_bang_nhan`)
 **Lý do**: In tem QR Danh mục (Khuôn / Máy) thêm chế độ "Máy in nhãn 36 mm (iPrint&Label)": tạo ảnh tem ngang (QR trái, chữ phải) rồi mở Chia sẻ của điện thoại sang app Brother iPrint&Label (máy PT-E850TKW); không chia sẻ được thì tải ảnh PNG về. Mặc định chế độ này khi màn hình ≤ 900px; máy tính vẫn in A4 như cũ.
 **Nội dung**: `app.js` – hàm mới `tapeLabel`, `shareTape`, `downloadFiles`; hộp `printQr` thêm ô "Máy in".
@@ -2036,3 +2042,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02w_hop_chup_bo_dem** lúc 2026-12-02 22:49:00 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02w_hop_chup_bo_dem_20261202_224852`
 
 > **Đã cài gói 2026-12-02x_tem_qr_bang_nhan** lúc 2026-12-02 23:24:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02x_tem_qr_bang_nhan_20261202_232432`
+
+> **Đã cài gói 2026-12-02y_tem_qr_tai_png** lúc 2026-12-02 23:34:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02y_tem_qr_tai_png_20261202_233438`

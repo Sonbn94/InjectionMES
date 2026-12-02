@@ -1,20 +1,21 @@
-﻿CẬP NHẬT – 2026-12-02 23:24:32
-Gói: 2026-12-02x_tem_qr_bang_nhan
+﻿CẬP NHẬT – 2026-12-02 23:34:38
+Gói: 2026-12-02y_tem_qr_tai_png
 Lý do / nội dung:
-   In tem QR Danh mục (Khuôn / Máy) thêm chế độ "Máy in nhãn 36 mm (iPrint&Label)": tạo ảnh tem ngang (QR trái, chữ phải) rồi mở Chia sẻ của điện thoại sang app Brother iPrint&Label (máy PT-E850TKW); không chia sẻ được thì tải ảnh PNG về. Mặc định chế độ này khi màn hình ≤ 900px; máy tính vẫn in A4 như cũ.
+   In tem QR máy in nhãn: iPrint&Label không nhận ảnh từ bảng Chia sẻ nên thêm lựa chọn "tải ảnh PNG" trực tiếp (mở ảnh trong app).
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02x_tem_qr_bang_nhan_20261202_232432\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02y_tem_qr_tai_png_20261202_233438\Web
+   + MesWeb.exe
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261202.log:
-     2026-12-02 23:22:25 Điều kiện đúc: tự lưu B-10 #492 CHANGE (3 thông số đổi)
-     2026-12-02 23:22:26 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-02 23:24:32 === MesWeb đã dừng ===
-     2026-12-02 23:24:35 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-02 23:24:35 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-02 23:33:31 OCR bộ đếm: 1978 ms · gemini-3-flash-preview · Key 1 (dự phòng) · 830+50 tok
+     2026-12-02 23:33:31 OCR bộ đếm: khuôn #183 AI đọc 286911 – nghi sai: lệch -5.874 so với ước tính 292.785
+     2026-12-02 23:34:38 === MesWeb đã dừng ===
+     2026-12-02 23:34:42 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-02 23:34:42 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02x_tem_qr_bang_nhan_20261202_232432\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02y_tem_qr_tai_png_20261202_233438\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

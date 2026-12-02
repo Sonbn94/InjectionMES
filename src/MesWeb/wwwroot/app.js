@@ -5466,7 +5466,7 @@ function pageCatalog(page, params) {
     files.forEach(function (f, i) { setTimeout(function () { download(f, f.name); }, i * 300); });
     toast('Đã tải ' + files.length + ' ảnh tem – mở iPrint&Label, chọn ảnh để in (băng 36 mm).');
   }
-  function shareTape(sp, list) {
+  function shareTape(sp, list, dlOnly) {
     var files = [];
     list.forEach(function (r) {
       try {
@@ -5476,7 +5476,7 @@ function pageCatalog(page, params) {
       } catch (e) { }
     });
     if (!files.length) { toast('Không tạo được tem.', true); return; }
-    if (navigator.canShare && navigator.canShare({ files: files })) {
+    if (!dlOnly && navigator.canShare && navigator.canShare({ files: files })) {
       return navigator.share({ files: files, title: 'Tem QR' }).then(function () {
         toast('Đã gửi ' + files.length + ' tem sang ứng dụng in.');
       }, function (e) {
@@ -5492,11 +5492,12 @@ function pageCatalog(page, params) {
     if (!ok.length) { toast('Không có ' + sp.what + ' nào có mã QR' + (cur === 'mold' ? ' (mã tài sản)' : '') + '.', true); return; }
     var defMode = window.matchMedia && matchMedia('(max-width: 900px)').matches ? 'tape' : 'a4';
     dialog('In tem QR ' + sp.what + ' (' + ok.length + ' ' + sp.what + ')', [
-      { name: 'mode', label: 'Máy in', type: 'select', options: [{ id: 'tape', name: 'Máy in nhãn 36 mm (iPrint&Label)' }, { id: 'a4', name: 'Máy in thường (A4)' }], value: defMode },
+      { name: 'mode', label: 'Máy in', type: 'select', options: [{ id: 'tape', name: 'Máy in nhãn 36 mm (iPrint&Label) – chia sẻ' }, { id: 'tapedl', name: 'Máy in nhãn 36 mm – tải ảnh PNG' }, { id: 'a4', name: 'Máy in thường (A4)' }], value: defMode },
       { name: 'size', label: 'Cỡ tem', type: 'select', options: [{ id: '30', name: '3 cm' }, { id: '40', name: '4 cm' }, { id: '50', name: '5 cm' }, { id: '60', name: '6 cm' }, { id: '80', name: '8 cm' }], value: cur === 'mold' ? '40' : '50' },
       { name: 'copies', label: 'Số tem mỗi ' + sp.what, type: 'select', options: [1, 2, 3, 4].map(function (n) { return { id: String(n), name: String(n) }; }), value: '1' }],
       function (v) {
         if (v.mode === 'tape') return shareTape(sp, ok);
+        if (v.mode === 'tapedl') return shareTape(sp, ok, true);
         var sheet = h('div', { class: 'printsheet' }), mm = Number(v.size);
         ok.forEach(function (r) {
           var src = qrLabel(sp, r, 10).toDataURL('image/png');
