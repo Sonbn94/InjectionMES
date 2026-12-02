@@ -39,7 +39,7 @@ Câu hỏi mẫu: "Trang `#<hash>`: hàm render (file:dòng + neo), selector CSS
 1. Review diff bằng `hoi` (hoặc agent `mes-reviewer`): soát thêm `innerHTML` với dữ liệu, `type="number"`, mã màu `#xxxxxx` mới, chữ hướng dẫn trên màn hình.
 2. `DongBo` → chạy kịch bản: 1366×768, 1280×768, 375×812 (+ 375×420 nếu có ô nhập). Đạt khi: không cuộn ngang, `DO_TRAN` = 0, nhãn không xuống dòng, chiều cao thẻ ổn định, không lỗi JS, gán tạm dữ liệu dài nhất vẫn đạt, trang dùng chung hàm bị sửa cũng đạt.
 3. **Gửi ảnh trước / sau cho anh Sơn** (SendUserFile, `display: "render"`, caption: màn hình + cỡ + dữ liệu giả nếu có) → **chờ anh duyệt**.
-4. `ChayKiemTra.bat` → `0 lỗi`. Dọn Edge / `mesthu-*` / ảnh.
+4. `ChayKiemTra.bat --trang=<trang sửa + trang dùng chung hàm/CSS bị đụng>` → `0 lỗi` (chỉ chỗ liên quan, anh Sơn 02/12/2026; toàn bộ khi đụng khung chung – xem `thu-may-chu-thu` mục 5). Dọn Edge / `mesthu-*` / ảnh.
 5. `dong-goi-cai-dat`. Gói chỉ giao diện (không SQL / Collector) → được tự cài `CAP_NHAT nogit`. Màn hình đang treo ở xưởng (TV Andon, tablet máy) nhận bản mới khi tải lại trang – ghi trong báo cáo nếu cần F5.
 
 ## 6. Grafana

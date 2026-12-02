@@ -7,7 +7,7 @@ description: Đóng gói cập nhật InjectionMES (CapNhat\<ngày><chữ>_<tên
 
 **Điều kiện trước khi đóng gói** (không có → dừng, làm trước):
 1. Build xanh: `"C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe" InjectionMES.sln -p:Configuration=Release -p:Platform=x86 -t:MesWeb -v:m -nologo` (đổi `-t:` nếu sửa Collector), `node --check src\MesWeb\wwwroot\app.js`.
-2. `CongCu\MayChuThu\ChayKiemTra.bat` → `0 lỗi` (bắt buộc kể cả gói chỉ có app.js / huongdan.html) – xem skill `thu-may-chu-thu`.
+2. `CongCu\MayChuThu\ChayKiemTra.bat --trang=<trang liên quan>` → `0 lỗi` (bắt buộc kể cả gói chỉ có app.js / huongdan.html; chỉ các trang liên quan – anh Sơn 02/12/2026) – xem skill `thu-may-chu-thu` mục 5.
 3. Gói có **SQL** hoặc **Collector**: anh Sơn đã duyệt (đổi schema / dừng InjectionCollector). Gói chỉ Web (exe + wwwroot, không SQL) → được tự cài.
 
 ## 1. Đóng gói + cài: `CongCu\DongGoi.ps1`

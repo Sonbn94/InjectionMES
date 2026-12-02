@@ -27,8 +27,12 @@ Tất cả chạy từ `C:\InjectionMES`. KHÔNG thử ghi dữ liệu trên DB 
 ## 4b. Gửi ảnh sau sửa cho anh Sơn (BẮT BUỘC khi sửa giao diện – anh Sơn yêu cầu 01/12/2026)
 Chụp đúng màn hình / luồng vừa sửa ở 1366×768 và 375×812 (thêm 1280 nếu bố cục chật) → gửi bằng **SendUserFile** (`display: "render"`, caption nêu màn hình, cỡ, số giả nếu có) → **chờ anh xem / góp ý** rồi mới cài bản thật và commit. Anh thường xem qua Remote Control trên điện thoại: gửi ảnh, không chỉ mô tả bằng chữ. Xóa ảnh khỏi scratchpad sau khi anh đã xem.
 
-## 5. Kiểm tra toàn bộ (bắt buộc trước khi cài / commit)
-`cmd //c "C:\InjectionMES\CongCu\MayChuThu\ChayKiemTra.bat"` → dòng cuối phải `TỔNG: N trang × 3 cỡ – 0 lỗi` (chạy ~3–5 phút, Bash timeout 600000).
+## 5. Kiểm tra trang liên quan (bắt buộc trước khi cài / commit)
+Anh Sơn chốt 02/12/2026: **chỉ kiểm thử chỗ liên quan** để giảm thời gian.
+`cmd //c "C:\InjectionMES\CongCu\MayChuThu\ChayKiemTra.bat --trang=<a,b,c>"` (tên trang = hash không có `#`, vd `users,shothour,oee`) → dòng cuối `TỔNG: N trang × 3 cỡ – 0 lỗi`.
+- Chọn trang: trang vừa sửa + mọi trang gọi hàm / dùng lớp CSS dùng chung bị đụng (tra `sua-giao-dien/references/THANH_PHAN.md` mục "Các trang đang gọi", `BAN_DO_TRANG.md`). Sửa C# / SQL: trang hiển thị dữ liệu của API / bảng đó (vd DowntimeAuto → `downtime,machine,oee`). Kèm kịch bản riêng của trang nếu có (`KichBan/`).
+- Chạy TOÀN BỘ (không `--trang`, ~3–5 phút, Bash timeout 600000) chỉ khi sửa khung chung: `shell` / menu / `bottomnav`, `app.css` toàn cục (`:root`, `body`, `.bar`, `table.grid`, `@media` chung), hàm cốt lõi `h` / `grid` / `api` / `dialog` / `listPage` / `navSearchPage`, đăng nhập, `Access.Pages` / `RouteMap`; hoặc không xác định được phạm vi.
+- Báo cáo ghi rõ đã kiểm những trang nào và vì sao đủ.
 
 ## 6. Dọn file tạm (bắt buộc cuối việc)
 ```

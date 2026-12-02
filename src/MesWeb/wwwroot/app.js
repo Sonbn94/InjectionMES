@@ -6591,7 +6591,20 @@ function pageUsers(page, params) {
     groups: function () { return [{ id: 'Admin', label: 'Quản trị', icon: 'shield-lock' }, { id: 'Engineer', label: 'Kỹ thuật', icon: 'tool' }, { id: 'Supervisor', label: 'Tổ trưởng', icon: 'user-check' }, { id: 'Viewer', label: 'Chỉ xem', icon: 'eye' }]; },
     groupOf: function (r) { return r.Role; },
     text: function (r) { return [r.UserName, r.FullName, r.Role, ROLES[r.Role] || '', r.Active ? 'hoạt động' : 'đã khóa', r.MustChangePassword ? 'chờ đổi mật khẩu' : '', r.VpnAccess ? 'vpn được dùng' : ''].join(' ') + (r.LastLogin ? '' : ' chưa đăng nhập'); },
-    draw: function (rows, box) { box.appendChild(grid(rows, cols, { onRow: edit, sortId: 'users' })); } });
+    draw: function (rows, box) {
+      var mob = window.matchMedia && matchMedia('(max-width: 760px)').matches;
+      if (!mob) { box.appendChild(grid(rows, cols, { onRow: edit, sortId: 'users' })); return; }
+      var mcols = cols.concat([{ key: 'UserId', label: '', fmt: function (v, r) { return btn('Sửa', function () { edit(r); }, '', 'pencil'); } }]);
+      box.appendChild(grid(rows, mcols, {
+        sortId: 'users',
+        mobile: function (r) {
+          var sub = [r.UserName, ROLES[r.Role] || r.Role, r.VpnAccess ? 'VPN' : '', r.LastLogin ? fmtDT(r.LastLogin).slice(0, 16) : 'chưa đăng nhập'].filter(Boolean).join(' · ');
+          var bdg = !r.Active ? h('span', { class: 'badge', style: 'background:var(--alarm)', text: 'Đã khóa' })
+            : r.MustChangePassword ? h('span', { class: 'badge', style: 'background:var(--idle)', text: 'Chờ đổi MK' }) : null;
+          return mline(r.FullName || r.UserName, sub, bdg);
+        }
+      }));
+    } });
   function load() { api('GET', '/api/users').then(function (rows) { F.setRows(rows); }, fail); }
   load();
 }
