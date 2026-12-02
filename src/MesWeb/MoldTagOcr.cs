@@ -601,7 +601,7 @@ namespace MesWeb
             {
                 int mi;
                 if (!int.TryParse(maintS, NumberStyles.Integer, CultureInfo.InvariantCulture, out mi) || mi < 100)
-                    throw new ApiException(400, "Chu kỳ bảo dưỡng không hợp lệ.");
+                    throw new ApiException(400, "Chu kỳ PM không hợp lệ.");
                 maint = mi;
             }
             object weight = DBNull.Value;

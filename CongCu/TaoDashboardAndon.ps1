@@ -87,7 +87,7 @@ WITH s AS (
 SELECT CAST(CASE WHEN Pl IS NULL OR Pl <= 0 THEN NULL WHEN R <= 0 THEN 0.0 ELSE 100.0 * A * ISNULL(P, 1.0) * ISNULL(Q, 1.0) END AS decimal(5,1)) AS v FROM k
 '@
 $script:id = 0
-$khuon = Stat 'KHUÔN QUÁ HẠN BẢO DƯỠNG' 16 8 8 6 'SELECT COUNT(*) AS v FROM dbo.vw_MoldShotStatus WHERE Active = 1 AND MaintLevel = 2' '#16a34a' '' 0 32 100
+$khuon = Stat 'KHUÔN QUÁ HẠN PM' 16 8 8 6 'SELECT COUNT(*) AS v FROM dbo.vw_MoldShotStatus WHERE Active = 1 AND MaintLevel = 2' '#16a34a' '' 0 32 100
 $khuon.fieldConfig.defaults.color = @{ mode = 'thresholds' }
 $khuon.fieldConfig.defaults.thresholds = @{ mode = 'absolute'; steps = @(@{ color = '#16a34a'; value = $null }, @{ color = '#dc2626'; value = 1 }) }
 $panels = @(

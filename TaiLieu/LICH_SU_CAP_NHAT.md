@@ -8,10 +8,10 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-12-02 (?) – Đổi chữ "bảo dưỡng khuôn" thành "PM khuôn" trên giao diện
+## 2026-12-02 (s) – Đổi chữ "bảo dưỡng khuôn" thành "PM khuôn" trên giao diện (gói `2026-12-02s_pm_khuon_may_chu`; app.js + huongdan.html đã cài cùng gói r)
 **Lý do**: anh Sơn yêu cầu – xưởng gọi bảo dưỡng định kỳ khuôn là PM.
 **Nội dung**: chỉ đổi chữ hiển thị: app.js (trang Shot khuôn, tổng quan, cài đặt), huongdan.html mục 7, Notify.cs (tên + tiêu đề MOLD_DUE / MOLD_OVER), Api.cs / MoldTagOcr.cs (Chu kỳ PM), MoldShot.cs (nhật ký "PM khuôn"), Access.cs, SysSettings.cs. Không đổi logic, không SQL.
-**Kiểm tra**: (Claude điền)
+**Kiểm tra**: MSBuild xanh, node --check đạt; MES_THU 29 trang × 1366 + 768 0 lỗi, 5 trang liên quan × 375 0 lỗi, kịch bản `KichBan/PM_Khuon_Chu.mjs` (trang Shot khuôn không còn "bảo dưỡng"). TV Andon: ô "KHUÔN QUÁ HẠN PM" (05-andon-tv.json + TaoDashboardAndon.ps1). **ĐÃ CÀI 02/12 20:15**. Quay lại: `Backup\2026-12-02s_pm_khuon_may_chu_20261202_201527\Web`. Tiêu đề MOLD_DUE / MOLD_OVER đã lưu trong Hệ thống → Thông báo vẫn là chữ cũ (sửa tay).
 
 ---
 
@@ -1995,3 +1995,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02q_uoc_tinh_shot_gop_o** lúc 2026-12-02 19:10:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02q_uoc_tinh_shot_gop_o_20261202_191010`
 
 > **Đã cài gói 2026-12-02r_nhac_bat_thong_bao** lúc 2026-12-02 20:14:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02r_nhac_bat_thong_bao_20261202_201356`
+
+> **Đã cài gói 2026-12-02s_pm_khuon_may_chu** lúc 2026-12-02 20:15:35 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02s_pm_khuon_may_chu_20261202_201527`

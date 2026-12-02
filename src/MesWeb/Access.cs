@@ -38,7 +38,7 @@ namespace MesWeb
             P("downtime", "Lý do dừng", Role.Supervisor, Role.Supervisor, "nhập lý do dừng"),
             P("dtshift", "Chưa gán lý do theo ca", Role.Supervisor, null),
             P("molds", "Thay khuôn", Role.Supervisor, Role.Supervisor, "ghi lắp / tháo khuôn, xóa"),
-            P("moldshot", "Shot khuôn", Role.Viewer, Role.Supervisor, "đọc bộ đếm, ghi bảo dưỡng, xác nhận số lệch"),
+            P("moldshot", "Shot khuôn", Role.Viewer, Role.Supervisor, "đọc bộ đếm, ghi PM, xác nhận số lệch"),
             P("checksheet", "Check sheet", Role.Viewer, Role.Supervisor, "điền, đánh dấu không áp dụng, xác nhận phiếu"),
             P("shotreport", "Báo cáo shot khách hàng", Role.Supervisor, Role.Supervisor, "tạo báo cáo, sửa phần cộng trước bộ đếm"),
             P("rejects", "Sản phẩm lỗi", Role.Supervisor, Role.Supervisor, "nhập / xóa sản phẩm lỗi"),

@@ -1,26 +1,24 @@
-﻿CẬP NHẬT – 2026-12-02 20:13:56
-Gói: 2026-12-02r_nhac_bat_thong_bao
+﻿CẬP NHẬT – 2026-12-02 20:15:27
+Gói: 2026-12-02s_pm_khuon_may_chu
 Lý do / nội dung:
    Ngày: 02/12/2026
-   Lý do: 16/17 tài khoản Kỹ thuật chưa bật thông báo đẩy trên điện thoại (chỉ bật được qua chuông 🔔). Anh Sơn yêu cầu tự đăng ký + nhắc bật 1 chạm.
-   Thay đổi:
-   - app.js: pushSubscribe(silent); syncPushSub tự đăng ký im lặng khi máy đã cho phép mà chưa có đăng ký / khác khóa VAPID; pushNudge mở hộp "Bật thông báo MES" khi mở app (không nhắc tài khoản Viewer, máy tính đã có thiết bị khác, đang hoãn); nút "Để sau" hoãn 20 giờ.
-   - huongdan.html: cập nhật mục bật thông báo.
-   Không dừng InjectionCollector. Không đổi DB.
+   Lý do: anh Sơn yêu cầu đổi chữ "bảo dưỡng khuôn" thành "PM khuôn" trên giao diện (xưởng gọi bảo dưỡng định kỳ khuôn là PM). Phần app.js + huongdan.html đã cài cùng gói 2026-12-02r; gói này là phần máy chủ.
+   Thay đổi (chỉ đổi chữ, không đổi logic, không SQL):
+   - MesWeb.exe: Notify.cs (tên + tiêu đề mặc định MOLD_DUE / MOLD_OVER: "PM"), MoldShot.cs (nhật ký "PM khuôn"), Api.cs + MoldTagOcr.cs ("Chu kỳ PM"), Access.cs (mô tả trang Shot khuôn), SysSettings.cs ("Chu kỳ PM khi khuôn chưa khai").
+   Không dừng InjectionCollector.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02r_nhac_bat_thong_bao_20261202_201356\Web
-   + wwwroot\app.js
-   + wwwroot\huongdan.html
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02s_pm_khuon_may_chu_20261202_201527\Web
+   + MesWeb.exe
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261202.log:
-     2026-12-02 20:13:45 Lý do dừng tự động: đã gán 4 sự kiện.
-     2026-12-02 20:13:56 === MesWeb đã dừng ===
-     2026-12-02 20:14:00 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-02 20:14:00 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
      2026-12-02 20:14:04 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 18/10–01/01, PO tuần 29 mã, bỏ 100 mã không Injection
+     2026-12-02 20:14:27 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-12-02 20:15:27 === MesWeb đã dừng ===
+     2026-12-02 20:15:30 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-02 20:15:30 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02r_nhac_bat_thong_bao_20261202_201356\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02s_pm_khuon_may_chu_20261202_201527\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

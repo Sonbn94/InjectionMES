@@ -819,7 +819,7 @@ namespace MesWeb
                 C("Model", "text", "Model", true), C("Item", "text", "Item", true), C("MoldNo", "text", "Số # khuôn", true),
                 C("Code", "text", "Mã khuôn").H("để trống = tự tạo Model-Item#Số", "Mã khuôn (trống = tự tạo Model-Item#Số)"), C("ProductName", "text", "Khách hàng").H("tên khách hàng, vd. SAMKWANG", "Sản phẩm", "Customer"), C("Cavity", "int", "Số cavity", true),
                 C("StdCycleSec", "num", "Chu kỳ chuẩn", true).H("giây / shot", "Chu kỳ chuẩn (s)"), C("Active", "bool", "Đang dùng"),
-                C("NoCounter", "bool", "Không có bộ đếm shot").H("1 = khuôn không gắn bộ đếm, 0 = có"), C("MaintIntervalShots", "int", "Chu kỳ bảo dưỡng").H("số shot, để trống = theo Cài đặt hệ thống (mặc định 50 000)", "Chu kỳ bảo dưỡng (shot, trống = mặc định)"),
+                C("NoCounter", "bool", "Không có bộ đếm shot").H("1 = khuôn không gắn bộ đếm, 0 = có"), C("MaintIntervalShots", "int", "Chu kỳ PM").H("số shot, để trống = theo Cài đặt hệ thống (mặc định 50 000)", "Chu kỳ PM (shot, trống = mặc định)"),
                 C("AssetCode", "text", "Mã tài sản").H("số trên tem QR của khuôn, để trống = dùng mã khuôn", "Mã tài sản (tem QR trên khuôn, trống = chưa có)"),
                 // SQL 54–55 (30/11/2026): thuộc tính cần thiết theo tem/tag khuôn
                 C("MadeDate", "text", "Ngày chế tạo (Y/M)").H("năm/tháng trên tem, vd. 2026/11"),

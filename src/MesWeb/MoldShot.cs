@@ -784,8 +784,8 @@ namespace MesWeb
             // 21/11/2026: đã có số đọc mới (hoặc ghi bảo dưỡng) → các lần lắp / tháo trước đó "thiếu số" không còn chờ nhập nữa
             int closed = 0;
             if (p.Value.HasValue || kind == "Maint")
-                closed = CloseMissing(mold, t, "Tự đóng: đã nhập số " + (kind == "Maint" ? "bảo dưỡng" : "đọc kiểm tra") + " lúc " + t.ToString("dd/MM/yyyy HH:mm"), c.Session.UserName);
-            c.Audit(kind == "Maint" ? "Bảo dưỡng khuôn" : "Đọc bộ đếm khuôn",
+                closed = CloseMissing(mold, t, "Tự đóng: đã nhập số " + (kind == "Maint" ? "PM" : "đọc kiểm tra") + " lúc " + t.ToString("dd/MM/yyyy HH:mm"), c.Session.UserName);
+            c.Audit(kind == "Maint" ? "PM khuôn" : "Đọc bộ đếm khuôn",
                     k.Name + ": " + (p.Value.HasValue ? p.Value.Value.ToString("N0", Vi) : "–") + (p.Status == "Pending" ? " (lệch " + p.Deviation + ")" : ""));
             return Json.Obj("ok", true, "status", p.Status, "deviation", p.Deviation, "expected", p.Expected, "closedMissing", closed);
         }

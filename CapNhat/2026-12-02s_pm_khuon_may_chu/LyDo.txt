@@ -1,0 +1,5 @@
+﻿Ngày: 02/12/2026
+Lý do: anh Sơn yêu cầu đổi chữ "bảo dưỡng khuôn" thành "PM khuôn" trên giao diện (xưởng gọi bảo dưỡng định kỳ khuôn là PM). Phần app.js + huongdan.html đã cài cùng gói 2026-12-02r; gói này là phần máy chủ.
+Thay đổi (chỉ đổi chữ, không đổi logic, không SQL):
+- MesWeb.exe: Notify.cs (tên + tiêu đề mặc định MOLD_DUE / MOLD_OVER: "PM"), MoldShot.cs (nhật ký "PM khuôn"), Api.cs + MoldTagOcr.cs ("Chu kỳ PM"), Access.cs (mô tả trang Shot khuôn), SysSettings.cs ("Chu kỳ PM khi khuôn chưa khai").
+Không dừng InjectionCollector.
