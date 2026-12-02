@@ -24,6 +24,16 @@ Lệnh này đồng bộ code mới nhất sang bản thử (tự bật máy ch�
 CongCu\MayChuThu\ChayKiemTra.bat --trang=oee,users --co=375x812 --anh
 ```
 
+## ChuTrinh.ps1 – 1 lệnh thử + đóng gói
+
+Gộp build C#, `node --check app.js`, đồng bộ/bật máy chủ thử, kịch bản `ThuTay.mjs`, `KiemTra.mjs`, đóng gói `DongGoi.ps1` và kiểm tra dịch vụ sau cài; log đầy đủ ghi tại `%TEMP%\chutrinh_<thời điểm>\`, màn hình chỉ in 1 dòng mỗi bước.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File CongCu/ChuTrinh.ps1 -Trang users -KichBan NguoiDung_ThuGon.mjs
+powershell -NoProfile -ExecutionPolicy Bypass -File CongCu/ChuTrinh.ps1 -Build MesWeb -TatCa -Anh bin\ThuData\AnhThu
+powershell -NoProfile -ExecutionPolicy Bypass -File CongCu/ChuTrinh.ps1 -Build MesWeb -Trang oee -Ten sua_oee -LyDoFile C:\temp\lydo.txt -Web -Js -Cai
+```
+
 ## Từng lệnh
 
 | Lệnh | Việc làm |

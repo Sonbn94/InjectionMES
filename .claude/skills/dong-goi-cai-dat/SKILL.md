@@ -10,6 +10,8 @@ description: Đóng gói cập nhật InjectionMES (CapNhat\<ngày><chữ>_<tên
 2. `CongCu\MayChuThu\ChayKiemTra.bat --trang=<trang liên quan>` → `0 lỗi` (bắt buộc kể cả gói chỉ có app.js / huongdan.html; chỉ các trang liên quan – anh Sơn 02/12/2026) – xem skill `thu-may-chu-thu` mục 5.
 3. Gói có **SQL** hoặc **Collector**: anh Sơn đã duyệt (đổi schema / dừng InjectionCollector). Gói chỉ Web (exe + wwwroot, không SQL) → được tự cài.
 
+**Ưu tiên (02/12/2026):** giao agent `mes-dong-goi` (Sonnet) hoặc chạy `CongCu\ChuTrinh.ps1 ... -Ten <ten> -LyDoFile <file> <cờ> -Cai` (thử + đóng gói + cài + kiểm web trong 1 lệnh, chỉ in dòng ĐẠT/LỖI).
+
 ## 1. Đóng gói + cài: `CongCu\DongGoi.ps1`
 ```
 powershell -NoProfile -File CongCu\DongGoi.ps1 -Ten <ten_khong_dau> [-Web] [-Js] [-Css] [-Hdsd] [-Collector] [-Sql 61_X.sql,62_Y.sql] -LyDo "<nội dung>" -Cai

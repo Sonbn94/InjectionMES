@@ -27,6 +27,13 @@ Chạy bằng Bash `run_in_background`: `cmd //c "C:\\InjectionMES\\CongCu\\Hydr
 
 **Cấm trong cả hai**: nhắc tên file mật khẩu (GiaoViec từ chối cả lượt). JSON viết bằng Write tool (heredoc bash làm hỏng `\\`).
 
+## Tăng tốc (đo 02/12/2026 – thời gian gần hết nằm ở agy dò code, build / kiểm tra 0–1 s)
+- Câu hỏi hẹp (1 file + tên hàm) 21–24 s; câu rộng (cả thư mục) 116–146 s; model high ≈ medium; `--effort` xung đột với model có hậu tố → không dùng.
+- **Bỏ `hoi`** khi Claude tìm được vị trí bằng 1–2 lệnh `grep -n` (tên hàm, chuỗi hiển thị, mã lý do…). Chỉ `hoi` khi chưa biết code nằm đâu / cần hiểu luồng nhiều file.
+- **Đặc tả có neo**: file:dòng (~), tên hàm, dòng code neo nguyên văn → Hydrogen sửa thẳng, không dò. `files` / `context_files` chỉ file cần, KHÔNG đưa thư mục.
+- **Song song**: trong lúc `giao` chạy → chụp ảnh trước, DongBo, viết LyDo, chuẩn bị kịch bản.
+- Không nhắc tên file mật khẩu trong đặc tả / lệnh (GiaoViec + hook chặn cả lượt) – viết "file bí mật".
+
 ## Quy trình mỗi yêu cầu
 1. **Khảo sát = `hoi`** (thay cho Claude grep/sed đọc code): "chức năng X nằm ở đâu, dữ liệu từ API/bảng nào, muốn làm Y thì sửa những chỗ nào (file:dòng + neo), rủi ro / edge-case gì". Nhiều câu độc lập → nhiều `hoi` chạy song song. Claude chỉ tự `grep -n` 1 lần khi cần xác minh 1 neo.
 2. **Đặc tả** (`scratchpad/<viec>_spec.md`, ngắn): yêu cầu nghiệp vụ + quyết định của anh Sơn + vị trí lấy từ câu trả lời `hoi` + ràng buộc (C# 7.3 / .NET 4.8 / 0 NuGet; SQL tham số hóa; JS `h()`/`numInput`/`min-height:0`/không chữ hướng dẫn) + edge-case + **giao luôn phần tài liệu**: HDSD `huongdan.html`, mục mới đầu `TaiLieu/LICH_SU_CAP_NHAT.md` (theo mẫu skill `dong-goi-cai-dat`), kịch bản thử `CongCu/MayChuThu/KichBan/<viec>.mjs` cho `ThuTay.mjs`. SQL mới: số kế tiếp, `USE MES;`, idempotent, GRANT, dòng trong `THU_TU_CAI_DAT.txt`.

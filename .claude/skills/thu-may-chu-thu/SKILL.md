@@ -27,6 +27,9 @@ Tất cả chạy từ `C:\InjectionMES`. KHÔNG thử ghi dữ liệu trên DB 
 ## 4b. Gửi ảnh sau sửa cho anh Sơn (BẮT BUỘC khi sửa giao diện – anh Sơn yêu cầu 01/12/2026)
 Chụp đúng màn hình / luồng vừa sửa ở 1366×768 và 375×812 (thêm 1280 nếu bố cục chật) → gửi bằng **SendUserFile** (`display: "render"`, caption nêu màn hình, cỡ, số giả nếu có) → **chờ anh xem / góp ý** rồi mới cài bản thật và commit. Anh thường xem qua Remote Control trên điện thoại: gửi ảnh, không chỉ mô tả bằng chữ. Xóa ảnh khỏi scratchpad sau khi anh đã xem.
 
+## 4b. Một lệnh cho cả chu trình (02/12/2026 – ưu tiên dùng)
+`powershell -NoProfile -ExecutionPolicy Bypass -File CongCu/ChuTrinh.ps1 [-Build MesWeb|Collector|Ca2] -Trang <a,b> [-KichBan X.mjs,Y.mjs] [-Anh <thư mục>]` → build → node --check → DongBo → kịch bản → KiemTra trang; mỗi bước 1 dòng `[ĐẠT]/[LỖI]`, log đủ ở `%TEMP%\chutrinh_*`. Đo: build + 1 kịch bản + 1 trang × 3 cỡ = 48 s. Chỉ mở log khi LỖI (exit 1).
+
 ## 5. Kiểm tra trang liên quan (bắt buộc trước khi cài / commit)
 Anh Sơn chốt 02/12/2026: **chỉ kiểm thử chỗ liên quan** để giảm thời gian.
 `cmd //c "C:\InjectionMES\CongCu\MayChuThu\ChayKiemTra.bat --trang=<a,b,c>"` (tên trang = hash không có `#`, vd `users,shothour,oee`) → dòng cuối `TỔNG: N trang × 3 cỡ – 0 lỗi`.
