@@ -1,0 +1,6 @@
+﻿Ngày: 02/12/2026
+Lý do: 16/17 tài khoản Kỹ thuật chưa bật thông báo đẩy trên điện thoại (chỉ bật được qua chuông 🔔). Anh Sơn yêu cầu tự đăng ký + nhắc bật 1 chạm.
+Thay đổi:
+- app.js: pushSubscribe(silent); syncPushSub tự đăng ký im lặng khi máy đã cho phép mà chưa có đăng ký / khác khóa VAPID; pushNudge mở hộp "Bật thông báo MES" khi mở app (không nhắc tài khoản Viewer, máy tính đã có thiết bị khác, đang hoãn); nút "Để sau" hoãn 20 giờ.
+- huongdan.html: cập nhật mục bật thông báo.
+Không dừng InjectionCollector. Không đổi DB.

@@ -8,6 +8,23 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (?) – Đổi chữ "bảo dưỡng khuôn" thành "PM khuôn" trên giao diện
+**Lý do**: anh Sơn yêu cầu – xưởng gọi bảo dưỡng định kỳ khuôn là PM.
+**Nội dung**: chỉ đổi chữ hiển thị: app.js (trang Shot khuôn, tổng quan, cài đặt), huongdan.html mục 7, Notify.cs (tên + tiêu đề MOLD_DUE / MOLD_OVER), Api.cs / MoldTagOcr.cs (Chu kỳ PM), MoldShot.cs (nhật ký "PM khuôn"), Access.cs, SysSettings.cs. Không đổi logic, không SQL.
+**Kiểm tra**: (Claude điền)
+
+---
+
+## 2026-12-02 (r) – Tự đăng ký + nhắc bật thông báo 1 chạm (gói `2026-12-02r_nhac_bat_thong_bao`)
+**Lý do**: 16/17 tài khoản Kỹ thuật chưa bật thông báo trên điện thoại do chỉ bật được qua 🔔 → "Bật / tắt trên máy này". Cần tự đăng ký khi máy đã cho phép và tự mở hộp nhắc bật 1 chạm khi mở app.
+**Nội dung**:
+- `src\MesWeb\wwwroot\app.js`: tách `pushSubscribe(silent)` từ `enablePush()`; `syncPushSub()` trả về Promise, tự gọi `pushSubscribe(true)` + `refreshBell()` khi máy đã cho phép nhưng chưa có subscription hoặc khác khóa VAPID; `shell()` nối `refreshBell().then(syncPushSub).then(pushNudge)` (bắt lỗi im lặng); thêm `pushNudge()` kiểm tra `state.user`, `role !== 'Viewer'`, `NOTI.me.installed && NOTI.me.push`, chưa có subscription, bỏ qua máy tính khi `subs > 0`, tôn trọng hoãn `mes.pushNudgeUntil`, không chồng `.overlay`, mở sau ~1,5 s; cập nhật `noticeDialog(opt)` hỗ trợ `opt.nudge` (tiêu đề `🔔 Bật thông báo MES`, nút `Để sau` hoãn 20 giờ, bật xong tự đóng + toast).
+- `src\MesWeb\wwwroot\huongdan.html`: bổ sung hướng dẫn tự nhắc bật thông báo và tự đăng ký tại mục Bật thông báo trên điện thoại.
+- `CongCu\MayChuThu\KichBan\ThongBao_NhacBat.mjs`: kịch bản kiểm tra ở 1366×768 và 375×812.
+**Kiểm tra**: MES_THU kịch bản `ThongBao_NhacBat.mjs` 1366×768 + 375×812 đạt (hiện hộp, "Để sau" hoãn 20 giờ, tải lại không hiện); 29 trang × 3 cỡ 0 lỗi. Chưa thử bấm "Cho phép" trên điện thoại thật. **ĐÃ CÀI 02/12 20:14**. Quay lại: `Backup\2026-12-02r_nhac_bat_thong_bao_20261202_201356\Web`.
+
+---
+
 ## 2026-12-02 (q) – Ước tính shot cho máy chưa kết nối + gộp ô Thiếu số vào Chưa chụp shot (gói `2026-12-02q_uoc_tinh_shot_gop_o`)
 **Lý do**: Các máy chưa kết nối MES (`dbo.MachineLive.ShotCount IS NULL`, không có dòng `dbo.Shot`) không bao giờ kích hoạt cảnh báo "Chưa chụp shot" (`MOLD_DAY`, `/api/moldcounter/needread`, `summary`).
 **Nội dung**:
@@ -1976,3 +1993,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02p_sua_loi_shot_khuon** lúc 2026-12-02 18:48:44 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02p_sua_loi_shot_khuon_20261202_184832`
 
 > **Đã cài gói 2026-12-02q_uoc_tinh_shot_gop_o** lúc 2026-12-02 19:10:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02q_uoc_tinh_shot_gop_o_20261202_191010`
+
+> **Đã cài gói 2026-12-02r_nhac_bat_thong_bao** lúc 2026-12-02 20:14:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02r_nhac_bat_thong_bao_20261202_201356`

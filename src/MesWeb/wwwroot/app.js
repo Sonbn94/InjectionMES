@@ -1078,7 +1078,7 @@ function shellBuild() {
     state.csOn = true; refreshCsBadge(); state.csTimer = setInterval(function () { if (!state.user) { clearInterval(state.csTimer); return; } refreshCsBadge(); }, 120000);
   }
   clearInterval(state.bellTimer); state.bell = bell;                // chuông 🔔 thông báo (19/11/2026): 60 giây/lần
-  refreshBell().then(syncPushSub);
+  refreshBell().then(syncPushSub).then(pushNudge).catch(function () { });
   state.bellTimer = setInterval(function () { if (!state.user) { clearInterval(state.bellTimer); return; } refreshBell(); }, 60000);
 
   function route() {
@@ -1225,7 +1225,7 @@ function pageOverview(page) {
     if (s) {
       // 21/11/2026: bấm → mở Shot khuôn lọc sẵn đúng các khuôn đó; 02/12/2026: Shot chờ duyệt đếm theo khuôn
       var pendM = s.PendingMolds != null ? s.PendingMolds : s.Pending;
-      [['Quá hạn bảo dưỡng', s.Overdue, 'var(--alarm)', 'warn', 'Khuôn quá hạn bảo dưỡng'], ['Sắp bảo dưỡng', s.Due, 'var(--idle)', 'warn', 'Khuôn sắp đến hạn BD'],
+      [['Quá hạn PM', s.Overdue, 'var(--alarm)', 'warn', 'Khuôn quá hạn PM'], ['Sắp đến hạn PM', s.Due, 'var(--idle)', 'warn', 'Khuôn sắp đến hạn PM'],
         ['Shot chờ duyệt', pendM, 'var(--idle)', 'pend', 'Khuôn có số đếm chờ xác nhận']]
         .forEach(function (x) { if (x[1] > 0) { var b = sbox(x[0], x[1], x[2]); b.title = x[4] + ' · Bấm để xem danh sách khuôn'; b.onclick = function () { location.hash = '#moldshot?only=' + x[3] + '&_=' + Date.now(); }; add(b); } });
     }
@@ -4225,13 +4225,13 @@ function askReasons(list) {
 }
 
 var MS_LEVEL = [['Bình thường', ''], ['Sắp đến hạn', 'warn'], ['Quá hạn', 'bad']];
-var MS_KIND = { Mount: 'Lắp khuôn', Unmount: 'Tháo khuôn', Check: 'Đọc kiểm tra', Maint: 'Bảo dưỡng' };
+var MS_KIND = { Mount: 'Lắp khuôn', Unmount: 'Tháo khuôn', Check: 'Đọc kiểm tra', Maint: 'PM khuôn' };
 var MS_STATUS = { OK: 'OK', Pending: 'Chờ xác nhận', Confirmed: 'Đã xác nhận', Missing: 'Thiếu số' };
 function moldLabel(r) { return r.Model || r.Item ? (r.Model || '') + ' / ' + (r.Item || '') + (r.MoldNo ? ' #' + r.MoldNo : '') : r.Code; }
 
 function pageMoldShot(page, params) {
   var all = [], shown = [], seq = 0, edit = canEdit('moldshot');
-  var ONLY_Q0 = { warn: 'Cần bảo dưỡng', miss: 'Chờ nhập số', pend: 'Chờ xác nhận', wait: 'Chờ xử lý', mounted: 'Đang lắp', noqr: 'Chưa có QR' };
+  var ONLY_Q0 = { warn: 'Cần PM', miss: 'Chờ nhập số', pend: 'Chờ xác nhận', wait: 'Chờ xử lý', mounted: 'Đang lắp', noqr: 'Chưa có QR' };
   var initQ0 = params && params.only ? (ONLY_Q0[params.only] || '') : '';
   var cols = [
     { key: 'Model', label: 'Khuôn', wrap: true, sortBy: function (v, r) { return moldLabel(r); },
@@ -4260,15 +4260,15 @@ function pageMoldShot(page, params) {
         var sub = [!r.NoCounter && r.LastReadAt ? fmtD(r.LastReadAt) : '', r.EstValue !== null && r.EstValue !== undefined ? 'ước tính ' + num(r.EstValue) : ''].filter(Boolean).join(' · ');
         return sub ? main + ' (' + sub + ')' : main;
       } },
-    { key: 'MaintPct', label: 'Bảo dưỡng', num: true, wrap: true,
+    { key: 'MaintPct', label: 'PM', num: true, wrap: true,
       fmt: function (v, r) {
         var pctVal = v || 0, p = Math.min(100, pctVal * 100), c = r.MaintLevel === 2 ? 'var(--alarm)' : r.MaintLevel === 1 ? 'var(--idle)' : 'var(--run)';
         var bar = h('span', { class: 'pbar', title: num(pctVal * 100, 1) + '%' }, [h('i', { style: 'width:' + p + '%;background:' + c }), h('em', { text: num(pctVal * 100, 0) + '%' })]);
-        var sub = num(r.ShotsSinceMaint) + (r.NoMaintBase ? ' *' : '') + ' / ' + num(r.MaintIntervalShots) + (r.MaintAt ? ' · BD ' + fmtD(r.MaintAt) : '');
+        var sub = num(r.ShotsSinceMaint) + (r.NoMaintBase ? ' *' : '') + ' / ' + num(r.MaintIntervalShots) + (r.MaintAt ? ' · PM ' + fmtD(r.MaintAt) : '');
         return h('div', null, [bar, h('div', { style: 'color:var(--dim);font-size:12px', text: sub })]);
       },
       csv: function (v, r) {
-        var sub = num(r.ShotsSinceMaint) + (r.NoMaintBase ? ' *' : '') + ' / ' + num(r.MaintIntervalShots) + (r.MaintAt ? ' · BD ' + fmtD(r.MaintAt) : '');
+        var sub = num(r.ShotsSinceMaint) + (r.NoMaintBase ? ' *' : '') + ' / ' + num(r.MaintIntervalShots) + (r.MaintAt ? ' · PM ' + fmtD(r.MaintAt) : '');
         return num((v || 0) * 100, 1) + '% (' + sub + ')';
       } },
     { key: 'MaintLevel', label: 'Trạng thái', wrap: true,
@@ -4327,7 +4327,7 @@ function pageMoldShot(page, params) {
   // 19/11/2026: 2 tab – "Nhập liệu" (chọn khuôn → ghi số đếm + ảnh) và "Danh sách" (bảng khuôn, bấm 1 khuôn xem lịch sử)
   var et = entryTabs(page, edit, 'Danh sách', [{ id: 'log', title: '🕘 Lịch sử nhập' }], { 'in': 'ms:entry', 'hist': 'ms:hist' });
   var eq = h('input', { type: 'search', placeholder: MOLD_Q, style: 'width:260px' }), emold = h('select', { style: 'min-width:240px;max-width:420px' }), en = h('span', { class: 'hint' });
-  var kind = sel([{ id: 'Check', name: 'Đọc kiểm tra bộ đếm' }, { id: 'Maint', name: 'Ghi bảo dưỡng (shot BD tính lại từ 0)' }]);
+  var kind = sel([{ id: 'Check', name: 'Đọc kiểm tra bộ đếm' }, { id: 'Maint', name: 'Ghi PM khuôn (shot PM tính lại từ 0)' }]);
   var minfo = h('div', { class: 'note', style: 'display:none' }), box = counterBox('Khuôn', true), enote = h('input', { type: 'text', placeholder: 'Ghi chú (không bắt buộc)' }), em = null;
   var histBtn = btn('☰ Lịch sử khuôn này', function () { if (em) history(em); });
   function fillE() {
@@ -4350,7 +4350,7 @@ function pageMoldShot(page, params) {
     kind.options[0].disabled = !!m.NoCounter; if (m.NoCounter) kind.value = 'Maint';
     minfo.textContent = (m.ProductName || '') + (m.Machine ? ' · đang lắp ' + m.Machine : ' · không lắp trên máy nào') +
       ' · số đọc gần nhất ' + (m.LastValue === null ? '–' : num(m.LastValue) + ' (' + fmtD(m.LastReadAt) + ')') + ' · ước tính ' + (m.EstValue === null ? '–' : num(m.EstValue)) +
-      ' · shot từ lần BD ' + num(m.ShotsSinceMaint) + ' / ' + num(m.MaintIntervalShots);
+      ' · shot từ lần PM ' + num(m.ShotsSinceMaint) + ' / ' + num(m.MaintIntervalShots);
     box.info({ moldId: m.MoldId, name: moldLabel(m), asset: m.AssetCode, noCounter: m.NoCounter },
       m.NoCounter ? 'Khuôn không có bộ đếm – không cần số / ảnh.' : '', !m.NoCounter);
   }
@@ -4371,7 +4371,7 @@ function pageMoldShot(page, params) {
     esave.disabled = true;
     api('POST', '/api/moldshot/reading', ocrBody({ moldId: m.MoldId, kind: kind.value, value: box.value(), readAt: localInput(new Date()), reset: box.reset(), note: enote.value,
       photo: box.photo(), qr: box.qr() }, box.photo() ? box.ocr() : null, '')).then(function (r) {
-      toast((r.status === 'Pending' ? 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ trưởng ca xác nhận.' : 'Đã ghi ' + (kind.value === 'Maint' ? 'bảo dưỡng' : 'số đếm') + ' khuôn ' + moldLabel(m) + '.') +
+      toast((r.status === 'Pending' ? 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ trưởng ca xác nhận.' : 'Đã ghi ' + (kind.value === 'Maint' ? 'PM' : 'số đếm') + ' khuôn ' + moldLabel(m) + '.') +
         (r.closedMissing ? ' Khuôn không còn trong danh sách chờ nhập số shot.' : ''));
       box.clear(); enote.value = ''; refreshMsBadge(); return load().then(function () { fillE(); fillWait(); });
     }, fail).then(function () { esave.disabled = false; });
@@ -4394,10 +4394,10 @@ function pageMoldShot(page, params) {
       }) : null
     ],
     afterQ: [qrFind],
-    chips: ['Quá hạn BD', 'Sắp đến hạn', 'Chờ nhập số', 'Chờ xác nhận', 'Đang lắp', 'Chưa có QR'],
+    chips: ['Quá hạn PM', 'Sắp đến hạn', 'Chờ nhập số', 'Chờ xác nhận', 'Đang lắp', 'Chưa có QR'],
     groups: function () {
       return [
-        { id: '2', label: 'Quá hạn BD', icon: 'alert-octagon' },
+        { id: '2', label: 'Quá hạn PM', icon: 'alert-octagon' },
         { id: '1', label: 'Sắp đến hạn', icon: 'alert-triangle' },
         { id: '0', label: MS_LEVEL[0][0], icon: 'check' }
       ];
@@ -4408,8 +4408,8 @@ function pageMoldShot(page, params) {
         moldLabel(r),
         r.Code, r.Model, r.Item, r.MoldNo ? '#' + r.MoldNo : '',
         r.AssetCode, r.ProductName, r.Machine,
-        r.MaintLevel === 2 ? 'Quá hạn BD' : r.MaintLevel === 1 ? 'Sắp đến hạn' : '',
-        r.MaintLevel > 0 ? 'Cần bảo dưỡng' : '',
+        r.MaintLevel === 2 ? 'Quá hạn PM' : r.MaintLevel === 1 ? 'Sắp đến hạn' : '',
+        r.MaintLevel > 0 ? 'Cần PM' : '',
         r.MissingCount > 0 ? 'Chờ nhập số' : '',
         r.PendingCount > 0 ? 'Chờ xác nhận' : '',
         (r.PendingCount + r.MissingCount > 0) ? 'Chờ xử lý' : '',
@@ -4434,7 +4434,7 @@ function pageMoldShot(page, params) {
           var pendTxt = [r.PendingCount ? 'chờ XN ' + r.PendingCount : '', r.MissingCount ? 'chờ nhập số' : ''].filter(Boolean).join(', ');
           var lvCol = r.MaintLevel === 2 ? 'var(--alarm)' : r.MaintLevel === 1 ? 'var(--idle)' : 'var(--run)';
           var bdg = h('span', { class: 'badge', style: 'background:' + lvCol, text: stTxt });
-          return mline(moldLabel(r), [r.Machine ? 'Lắp ' + r.Machine : 'Chưa lắp', shotTxt, num((r.MaintPct || 0) * 100, 0) + '% BD', bdg ? '' : stTxt, pendTxt].filter(Boolean).join(' · '), bdg);
+          return mline(moldLabel(r), [r.Machine ? 'Lắp ' + r.Machine : 'Chưa lắp', shotTxt, num((r.MaintPct || 0) * 100, 0) + '% PM', bdg ? '' : stTxt, pendTxt].filter(Boolean).join(' · '), bdg);
         }
       }));
     }
@@ -4463,7 +4463,7 @@ function pageMoldShot(page, params) {
       api('GET', '/api/moldshot/' + m.MoldId + '/history').then(function (d) {
         clear(body);
         sub.textContent = (m.ProductName || '') + ' · số đọc gần nhất ' + (m.LastValue === null ? '–' : num(m.LastValue)) +
-          ' · ước tính ' + (m.EstValue === null ? '–' : num(m.EstValue)) + ' · shot từ lần BD ' + num(m.ShotsSinceMaint) + ' / ' + num(m.MaintIntervalShots);
+          ' · ước tính ' + (m.EstValue === null ? '–' : num(m.EstValue)) + ' · shot từ lần PM ' + num(m.ShotsSinceMaint) + ' / ' + num(m.MaintIntervalShots);
         body.appendChild(h('h4', { text: 'Các lần đọc bộ đếm' }));
         body.appendChild(grid(d.readings, [
           { key: 'ReadAt', label: 'Lúc', fmt: fmtDT }, { key: 'Kind', label: 'Loại', fmt: function (v) { return MS_KIND[v] || v; } }, { key: 'Machine', label: 'Máy' },
@@ -4485,7 +4485,7 @@ function pageMoldShot(page, params) {
         body.appendChild(h('h4', { text: 'Các lần lắp khuôn' }));
         body.appendChild(grid(d.intervals, [{ key: 'Machine', label: 'Máy' }, { key: 'StartTime', label: 'Từ', fmt: fmtDT }, { key: 'EndTime', label: 'Đến', fmt: function (v) { return v ? fmtDT(v) : 'đang lắp'; } },
           { key: 'MountValue', label: 'Đếm lúc lắp', num: true }, { key: 'UnmountValue', label: 'Đếm lúc tháo', num: true }, { key: 'CounterShots', label: 'Chênh số đếm', num: true },
-          { key: 'MachineShots', label: 'Shot máy', num: true }, { key: 'UsedShots', label: 'Tính BD', num: true }], { sortId: 'moldshot-int', empty: 'Chưa lắp lần nào.' }));
+          { key: 'MachineShots', label: 'Shot máy', num: true }, { key: 'UsedShots', label: 'Tính PM', num: true }], { sortId: 'moldshot-int', empty: 'Chưa lắp lần nào.' }));
       }, fail);
     }
     function addReading(kind) {
@@ -4494,7 +4494,7 @@ function pageMoldShot(page, params) {
         function () { return m.AssetCode; },
         function (v) { if (d && !m.NoCounter && d.inputs && d.inputs.value) { d.inputs.value.value = String(v); d.inputs.value.dispatchEvent(new Event('input')); } },
         function () { return m.MoldId; }
-      ), qv = qrVerifier(), d = dialog((kind === 'Maint' ? 'Ghi bảo dưỡng – ' : 'Đọc kiểm tra bộ đếm – ') + moldLabel(m), [
+      ), qv = qrVerifier(), d = dialog((kind === 'Maint' ? 'Ghi PM khuôn – ' : 'Đọc kiểm tra bộ đếm – ') + moldLabel(m), [
         { name: 'value', label: 'Số đếm shot', type: 'count', value: '' }, { name: 'readAt', label: 'Lúc', type: 'datetime-local', value: localInput(new Date()) },
         { name: 'reset', label: 'Bộ đếm đã thay / về 0', type: 'bool' }, { name: 'note', label: 'Ghi chú', value: '' }],
         function (v) {
@@ -4529,7 +4529,7 @@ function pageMoldShot(page, params) {
     }
     var dlg = h('div', { class: 'dialog wide xwide' }, [title, sub, body,
       h('div', { class: 'foot' }, [edit && canEdit('molds') ? qrIcon(m.AssetCode ? 'Đổi mã QR' : 'Gán mã QR', setQr) : null,
-        edit && !m.NoCounter ? btn('Đọc kiểm tra', function () { addReading('Check'); }) : null, edit ? btn('Ghi bảo dưỡng', function () { addReading('Maint'); }) : null, btn('Đóng', close, 'primary')])]);
+        edit && !m.NoCounter ? btn('Đọc kiểm tra', function () { addReading('Check'); }) : null, edit ? btn('Ghi PM', function () { addReading('Maint'); }) : null, btn('Đóng', close, 'primary')])]);
     ov = h('div', { class: 'overlay' }, dlg);
     document.body.appendChild(ov);
     reload();
@@ -5702,7 +5702,7 @@ var SYS_HUB_CARDS = {
     links: [['OEE & hiệu suất', 'OEE & hiệu suất'], ['Lịch nghỉ Chủ nhật', 'Lịch sản xuất & ngày nghỉ'], ['Thu thập máy', 'Thu thập dữ liệu máy'], ['Lưu trữ', 'Lưu trữ dữ liệu'], ['Bảo mật', 'Đăng nhập & bảo mật']] },
   menucfg: { sec: 'Cấu hình vận hành & giao diện', desc: 'Đổi tên, biểu tượng, thứ tự các trang và sắp xếp lại các nhóm menu theo thói quen sử dụng của xưởng.', kw: 'menu tiêu đề icon nhóm giao diện sắp xếp' },
   checksheetcfg: { sec: 'Cấu hình vận hành & giao diện', desc: 'Tạo và chỉnh sửa mẫu check sheet điện tử (theo máy, khuôn, line), nhập/xuất form Excel và xem trước bản in A4/điện thoại.', kw: 'check sheet mẫu phiên bản form excel a4' },
-  notify: { sec: 'Giám sát, cảnh báo & dữ liệu', desc: 'Bật/tắt thông báo đẩy, cài đặt ngưỡng cảnh báo dừng lâu, mất kết nối, lỗi máy, khuôn đến hạn bảo dưỡng và giờ yên lặng.', kw: 'push thông báo chuông cảnh báo dừng lâu offline bảo dưỡng khuôn giờ yên lặng' },
+  notify: { sec: 'Giám sát, cảnh báo & dữ liệu', desc: 'Bật/tắt thông báo đẩy, cài đặt ngưỡng cảnh báo dừng lâu, mất kết nối, lỗi máy, khuôn đến hạn PM và giờ yên lặng.', kw: 'push thông báo chuông cảnh báo dừng lâu offline bảo dưỡng khuôn PM giờ yên lặng' },
   comm: { sec: 'Giám sát, cảnh báo & dữ liệu', desc: 'Theo dõi tình trạng kết nối PLC/ping từng máy đúc 24h/7 ngày và sức khỏe máy chủ (CPU, RAM, ổ đĩa, SQL, Web, Collector).', kw: 'truyền thông ping cpu ram ổ đĩa sql collector máy chủ sức khỏe' },
   backup: { sec: 'Giám sát, cảnh báo & dữ liệu', desc: 'Đặt lịch sao lưu DB và ảnh tự động, mã hóa 7z AES-256, đẩy lên NAS / Drive iNET / Email, xem lịch sử và khôi phục thử.', kw: 'sao lưu backup restore khôi phục 7z drive nas email' },
   audit: { sec: 'Giám sát, cảnh báo & dữ liệu', desc: 'Tra cứu toàn bộ lịch sử thao tác người dùng: ai đăng nhập, sửa danh mục, gán lý do dừng, đổi cài đặt lúc nào, từ máy nào.', kw: 'nhật ký log lịch sử thao tác ai làm gì máy tính' },
@@ -6185,7 +6185,7 @@ function openMoldTagDialog(opts) {
           fCell('Trọng lượng (kg)', F.WeightKg),
           fCell('Kích thước (mm)', F.SizeMm),
           fCell('Code No.', F.PartCode),
-          fCell('Chu kỳ bảo dưỡng (shot)', F.MaintIntervalShots),
+          fCell('Chu kỳ PM (shot)', F.MaintIntervalShots),
           h('div', { class: 'tagchks' }, [
             h('label', { class: 'chk' }, [F.Active, h('span', { text: 'Đang dùng' })]),
             h('label', { class: 'chk' }, [F.NoCounter, h('span', { text: 'Không có bộ đếm shot' })])
@@ -6913,13 +6913,13 @@ var SYS_KEY_ALIAS = {
   dtIncludeOffline: 'tắt máy mất kết nối không khsx khongkh',
   moldChangeWarnMin: 'smed thay khuôn vàng',
   moldChangeBadMin: 'smed thay khuôn đỏ',
-  moldDefaultMaint: 'bảo dưỡng định kỳ shot khuôn',
+  moldDefaultMaint: 'PM bảo dưỡng định kỳ shot khuôn',
   moldNightDeadlineHour: 'chốt số ca đêm thiếu số',
   sessionHours: 'hết phiên đăng xuất tự động',
   rememberDays: 'cookie tự đăng nhập',
   vpnRestrict: '4g tailscale ngoài mạng công ty'
 };
-var SYS_QUICK_CHIPS = ['Chủ nhật', 'OEE', 'OCR', 'Mất kết nối', 'Bảo dưỡng', 'Sao lưu', 'VPN', 'Mật khẩu', 'Ổ đĩa'];
+var SYS_QUICK_CHIPS = ['Chủ nhật', 'OEE', 'OCR', 'Mất kết nối', 'PM', 'Sao lưu', 'VPN', 'Mật khẩu', 'Ổ đĩa'];
 function pageSysCfg(page, params) {
   var top = h('div', { class: 'bar sysbar' }), chipsBar = h('div', { class: 'sysqchips' }), layout = h('div', { class: 'syslayout' });
   var nav = h('div', { class: 'sysnav' }), box = h('div', { class: 'bkbox syscfg' });
@@ -7311,29 +7311,43 @@ function refreshBell() {
     el.title = r.unread ? r.unread + ' thông báo chưa đọc' : 'Thông báo';
   }, function () { });
 }
-/** Mở app: máy này đã bật thông báo thì gửi lại đăng ký cho máy chủ (máy chủ xóa / đổi khóa vẫn tự khớp lại). */
+/** Mở app: máy này đã bật thông báo thì gửi lại đăng ký cho máy chủ (chưa có subscription hoặc đổi khóa thì tự đăng ký lại im lặng). */
 function syncPushSub() {
-  if (!NOTI.me || !NOTI.me.installed || !pushSupport() || Notification.permission !== 'granted') return;
-  currentSub().then(function (s) {
-    if (!s) return;
-    var k = s.options && s.options.applicationServerKey;
-    if (k && bytesToB64u(k) !== NOTI.me.vapid) return;                    // khóa máy chủ đã đổi → người dùng bật lại
-    var j = s.toJSON(); api('POST', '/api/notify/subscribe', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, silent: true }).then(function () { }, function () { });
-  });
+  if (!NOTI.me || !NOTI.me.installed || !pushSupport() || Notification.permission !== 'granted') return Promise.resolve();
+  return currentSub().then(function (s) {
+    var k = s && s.options && s.options.applicationServerKey;
+    if (!s || (k && bytesToB64u(k) !== NOTI.me.vapid)) return pushSubscribe(true).then(refreshBell, function () { });
+    var j = s.toJSON();
+    return api('POST', '/api/notify/subscribe', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, silent: true }).then(function () { }, function () { });
+  }).catch(function () { });
 }
-function enablePush() {
-  var ask = Notification.requestPermission();                              // phải gọi ngay trong lúc bấm nút (iPhone)
-  return Promise.resolve(ask).then(function (p) {
-    if (p !== 'granted') throw new Error(p === 'denied' ? 'Máy đang CHẶN thông báo của app MES – mở Cài đặt điện thoại (hoặc biểu tượng ổ khóa trên thanh địa chỉ) cho phép lại.' : 'Chưa cho phép thông báo.');
-    return swReady();
-  }).then(function (reg) {
+function pushSubscribe(silent) {
+  return swReady().then(function (reg) {
     return reg.pushManager.getSubscription().then(function (old) {
       var k = old && old.options && old.options.applicationServerKey;
       if (old && k && bytesToB64u(k) !== NOTI.me.vapid) return old.unsubscribe().then(function () { return null; });
       return old;
     }).then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(NOTI.me.vapid) }); });
   }).then(function (s) {
-    var j = s.toJSON(); return api('POST', '/api/notify/subscribe', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+    var j = s.toJSON(), body = { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth };
+    if (silent) body.silent = true;
+    return api('POST', '/api/notify/subscribe', body);
+  });
+}
+function enablePush() {
+  var ask = Notification.requestPermission();                              // phải gọi ngay trong lúc bấm nút (iPhone)
+  return Promise.resolve(ask).then(function (p) {
+    if (p !== 'granted') throw new Error(p === 'denied' ? 'Máy đang CHẶN thông báo của app MES – mở Cài đặt điện thoại (hoặc biểu tượng ổ khóa trên thanh địa chỉ) cho phép lại.' : 'Chưa cho phép thông báo.');
+    return pushSubscribe(false);
+  });
+}
+function pushNudge() {
+  if (!state.user || state.user.role === 'Viewer' || !NOTI.me || !NOTI.me.installed || !NOTI.me.push) return;
+  if (!(window.matchMedia && matchMedia('(pointer: coarse)').matches) && (NOTI.me.subs || 0) > 0) return;
+  if (Number(lsGet('mes.pushNudgeUntil') || 0) > Date.now()) return;
+  currentSub().then(function (s) {
+    if (s) return;
+    setTimeout(function () { if (state.user && !document.querySelector('.overlay')) noticeDialog({ nudge: true }); }, 1500);
   });
 }
 function disablePush() {
@@ -7369,9 +7383,10 @@ function bellDialog() {
   refreshBell().then(draw);
 }
 
-function noticeDialog() {
-  var body = h('div', { class: 'body' }), ov;
+function noticeDialog(opt) {
+  var nudge = !!(opt && opt.nudge), body = h('div', { class: 'body' }), ov;
   function close() { ov.remove(); }
+  function snooze() { lsSet('mes.pushNudgeUntil', String(Date.now() + 20 * 3600000)); close(); }
   function line(k, v, cls) { return h('div', { class: 'row' }, [h('label', { text: k }), h('span', { class: cls || '', text: v })]); }
   function draw() {
     clear(body);
@@ -7393,7 +7408,11 @@ function noticeDialog() {
       v.textContent = s ? 'Đã bật thông báo' : perm === 'denied' ? 'Đang CHẶN thông báo' : 'Chưa bật'; v.className = s ? 'good' : 'warn';
       clear(acts);
       if (!s) acts.appendChild(btn('🔔 Bật thông báo trên máy này', function () {
-        enablePush().then(function () { toast('Đã bật thông báo trên máy này.'); return refreshBell(); }).then(draw, fail);
+        enablePush().then(function () {
+          toast('Đã bật thông báo trên máy này.');
+          if (nudge) { close(); return refreshBell(); }
+          return refreshBell().then(draw);
+        }, fail);
       }, 'primary'));
       else acts.appendChild(btn('Tắt trên máy này', function () { disablePush().then(function () { toast('Đã tắt thông báo trên máy này.'); return refreshBell(); }).then(draw, fail); }));
       acts.appendChild(btn('Gửi thử cho tôi', function () {
@@ -7405,7 +7424,7 @@ function noticeDialog() {
       if (perm === 'denied') body.appendChild(h('div', { class: 'note', text: 'Máy đang chặn thông báo của app MES: mở Cài đặt điện thoại → Thông báo → InjectionMES (Android: giữ biểu tượng app → Thông tin ứng dụng → Thông báo) để cho phép lại.' }));
     });
   }
-  var dlg = h('div', { class: 'dialog' }, [h('h3', { text: 'Thông báo trên máy này' }), body, h('div', { class: 'foot' }, [btn('Đóng', close, 'primary')])]);
+  var dlg = h('div', { class: 'dialog' }, [h('h3', { text: nudge ? '🔔 Bật thông báo MES' : 'Thông báo trên máy này' }), body, h('div', { class: 'foot' }, [nudge ? btn('Để sau', snooze) : btn('Đóng', close, 'primary')])]);
   ov = h('div', { class: 'overlay' }, dlg);
   document.body.appendChild(ov);
   draw(); refreshBell().then(draw);
