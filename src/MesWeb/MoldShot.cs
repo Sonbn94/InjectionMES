@@ -459,6 +459,54 @@ namespace MesWeb
             return list;
         }
 
+        // ================================================================== khuôn vượt shot / 24 giờ (02/12/2026)
+        /// <summary>
+        /// Cộng tổng ShotDelta của mỗi khuôn (Active = 1, có bộ đếm) trên mọi máy đã lắp trong 24 giờ gần nhất (cửa sổ trượt);
+        /// vượt ngưỡng quy định → báo sự cố MOLD_DAY một lần mỗi ngày sản xuất để tháo bộ đếm, tự đóng khi tổng ≤ ngưỡng.
+        /// </summary>
+        internal static List<NotifyApi.Incident> DetectMoldDay(NotifyApi.Rule rule)
+        {
+            var list = new List<NotifyApi.Incident>();
+            if (!Installed()) return list;
+            DateTime now = DateTime.Now, w = now.AddHours(-24), shiftDate;
+            int shiftId;
+            WorkCalendar.ShiftOf(now, out shiftDate, out shiftId);
+            string day = shiftDate.ToString("yyyyMMdd");
+            string nguong = NotifyApi.Num(rule.Thr);
+            var t = Sql.Query(
+                "SELECT md.MoldId, md.Code, md.Model, md.Item, md.MoldNo, " +
+                "SUM(CAST(s.ShotDelta AS bigint)) AS Shots24h, st.MountedMachineId, m.Code AS Machine " +
+                "FROM dbo.vw_MoldInterval i " +
+                "JOIN dbo.Mold md ON md.MoldId = i.MoldId " +
+                "JOIN dbo.Shot s ON s.MachineId = i.MachineId " +
+                "AND s.Ts >= CASE WHEN i.StartTime > @w THEN i.StartTime ELSE @w END " +
+                "AND s.Ts < CASE WHEN ISNULL(i.EndTime, @t) < @t THEN i.EndTime ELSE @t END " +
+                "LEFT JOIN dbo.vw_MoldShotStatus st ON st.MoldId = md.MoldId " +
+                "LEFT JOIN dbo.Machine m ON m.MachineId = st.MountedMachineId " +
+                "WHERE md.Active = 1 AND md.NoCounter = 0 " +
+                "AND i.StartTime < @t AND ISNULL(i.EndTime, '99991231') > @w " +
+                "GROUP BY md.MoldId, md.Code, md.Model, md.Item, md.MoldNo, st.MountedMachineId, m.Code " +
+                "HAVING SUM(CAST(s.ShotDelta AS bigint)) > @thr",
+                "@w", w, "@t", now, "@thr", rule.Thr);
+            foreach (DataRow r in t.Rows)
+            {
+                int id = Convert.ToInt32(r["MoldId"]);
+                int? machineId = r["MountedMachineId"] is DBNull ? (int?)null : Convert.ToInt32(r["MountedMachineId"]);
+                if (rule.Machines != null && rule.Machines.Count > 0 && (!machineId.HasValue || !rule.Machines.Contains(machineId.Value))) continue;
+                string name = r["Model"] is DBNull && r["Item"] is DBNull ? Convert.ToString(r["Code"])
+                            : r["Model"] + " / " + r["Item"] + (r["MoldNo"] is DBNull ? "" : " #" + r["MoldNo"]);
+                string mc = r["Machine"] as string ?? "";
+                var i = new NotifyApi.Incident { Id = id, MachineId = machineId, Key = "M24H@" + id + "@" + day };
+                i.Vars["khuon"] = name;
+                i.Vars["shot_24h"] = NotifyApi.Num(Convert.ToDouble(r["Shots24h"]));
+                i.Vars["nguong"] = nguong;
+                i.Vars["may"] = mc;
+                i.Vars["tren_may"] = string.IsNullOrEmpty(mc) ? "" : " – đang lắp " + mc;
+                list.Add(i);
+            }
+            return list;
+        }
+
         // ================================================================== đọc kiểm tra / bảo dưỡng / xác nhận
         /// <summary>POST /api/moldshot/reading { moldId, kind: Check|Maint, value, photo, reset, reason, note, readAt }</summary>
         static object AddReading(Ctx c)

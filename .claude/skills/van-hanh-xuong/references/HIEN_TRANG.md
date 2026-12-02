@@ -49,6 +49,12 @@ Thao tác ghi 7 ngày theo Role: Admin – thay khuôn 18, ghi shot 28, xác nh�
 
 **Mục tiêu 3–6 tháng (anh Sơn, 02/12/2026):** bỏ giấy (NG, check sheet, giao ca) · nâng OEE / sản lượng theo KH · báo cáo tự động cho khách hàng / ban giám đốc.
 
+**Thứ tự ưu tiên (anh Sơn duyệt 02/12/2026, bắt đầu đợt 1):**
+- Đợt 1 (nhỏ): #11 bố cục TV (gộp gói B Grafana) · #14 cảnh báo khuôn > 4.000 shot / 24 h · #3 quyền sửa điều kiện đúc · #13 (chờ anh gửi mẫu sổ) · #7a tài khoản VP nhận MOLD_DUE / MOLD_OVER (chờ anh tạo tài khoản)
+- Đợt 2 (bỏ giấy): #12 sản lượng ca → #4 rút bước nhập → #8 tóm tắt ca
+- Đợt 3: #7b PM khuôn có ảnh + xác nhận khách · #1 lý do đổi setpoint · #2 giao ca
+- Để sau: #10 Ecount API · #9 bảo trì máy · #6 đào tạo kèm mỗi đợt · **#5 bỏ** (NG đã nhập Ecount, dùng #10 thay)
+
 ## 4. Lệch giữa quy định và cấu hình MES (đo 02/12/2026)
 | Quy định (anh Sơn) | MES hiện tại | Đề xuất |
 |---|---|---|

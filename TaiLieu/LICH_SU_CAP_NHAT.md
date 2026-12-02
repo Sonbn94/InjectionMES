@@ -8,13 +8,20 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (l) – Cảnh báo khuôn vượt shot / 24 giờ (gói `2026-12-02l_canh_bao_shot_24h`)
+**Lý do**: quy định xưởng giới hạn mỗi khuôn tối đa 4.000 shot / 24 giờ, vượt ngưỡng phải tháo bộ đếm; cần MES tự nhắc kỹ thuật khuôn theo cửa sổ trượt 24 giờ gần nhất.
+**Nội dung**:
+- `src\MesWeb\Notify.cs`, `src\MesWeb\MoldShot.cs`: thêm quy tắc `MOLD_DAY` ("Khuôn vượt shot / 24 giờ", nhóm `Khuôn`, ngưỡng mặc định `4000` shot, gửi `Engineer` + `Admin`, `RepeatMin = 0`) và hàm `DetectMoldDay` cộng `ShotDelta` qua `dbo.vw_MoldInterval` trên mọi máy trong 24 giờ gần nhất (`Active = 1`, `NoCounter = 0`, `HAVING > @thr`), `EventKey = "M24H@" + moldId + "@" + yyyyMMdd` theo ngày sản xuất, lọc `rule.Machines` nếu có chọn máy.
+- `src\MesWeb\wwwroot\app.js`, `src\MesWeb\wwwroot\huongdan.html`: thêm `shot_24h: '4.250'`, `nguong: '4.000'` vào `NOTI_SAMPLE` để xem trước tin và bổ sung mô tả ở mục Thông báo trong `huongdan.html`.
+- `CongCu\MayChuThu\KichBan\canh_bao_shot_24h.mjs`: kịch bản kiểm tra trang `#notify` trên máy chủ thử.
+**Kiểm tra**: MSBuild 0 lỗi; Hydrogen review đạt; MES_THU hộp cài đặt + xem trước tin đúng, 29 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 02/12 16:33** – 16:34 tạo ngay cảnh báo khuôn ID 184 (4.242 shot / 24 h, đang lắp A-01). Quay lại: `Backup\2026-12-02l_canh_bao_shot_24h_20261202_163303\Web` (không đổi DB).
+
 ## 2026-12-02 (k) – Chặn tính lại OEE / shot theo giờ cho ngày đã dọn dữ liệu (gói `2026-12-02k_chan_tinh_lai_ngay_da_don`)
 **Lý do**: `dbo.usp_PurgeOldData` xóa dữ liệu chi tiết (`Shot` / `StatusEvent`) cũ hơn `keepShotDays` / `keepEventDays` (mặc định 730, tối thiểu 30 ngày), nên nếu người dùng hoặc hệ thống gọi `usp_CalcShotHour` / `usp_CalcOee` tính lại ngày cũ hơn hạn giữ thì số tổng hợp đúng trong `ShotHour` / `OeeShift` bị ghi đè bằng 0; đồng thời chuyển dữ liệu và file sao lưu tạm của `MES_THU` sang ổ `D:` để tránh đầy ổ `C:`.
 **Nội dung**:
 - `Database\63_ChanTinhLaiNgayDaDon.sql`, `Database\THU_TU_CAI_DAT.txt`: cập nhật `dbo.usp_CalcOee` và `dbo.usp_CalcShotHour` đọc `keepShotDays` / `keepEventDays` từ `WebSetting 'System'` (mặc định 730, tối thiểu 30), chặn và cắt cận dưới trước `@keepFrom = DATEADD(day, 1 - @keepDays, CAST(@now AS date))`.
 - `CongCu\MayChuThu\MayChuThu.ps1`, `CongCu\MayChuThu\README.md`: dùng `$ThuDbDir = 'D:\MES_THU_Data'` cho file dữ liệu `MES_THU.mdf` / `MES_THU_log.ldf` và bản sao lưu tạm `MES_THU_copy_tmp.bak`, cấp quyền `icacls` cho `NT Service\MSSQL$SQLEXPRESS01` và xóa file tạm bằng `master.sys.xp_delete_file` sau khi `RESTORE` thành công.
 **Kiểm tra**: MES_THU – tái hiện lỗi trước khi sửa (xóa Shot/StatusEvent 25/11 rồi tính lại: 17.449 → 6.039 shot); sau SQL 63 với hạn giữ 30 ngày: dòng tổng hợp giả 10/10 (ngoài hạn) giữ nguyên 999, tính lại 25/11 (trong hạn) giữ đúng 17.449, gọi mặc định chạy bình thường; MES_THU đã khôi phục lại trên `D:\MES_THU_Data` (file cũ trên C: + bản tạm 297 MB đã xóa); ChayKiemTra 29 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 02/12 16:31** (chỉ SQL, không thay exe, không dừng Collector).
-
 
 ## 2026-12-02 (j) – Giảm dung lượng sao lưu (gói `2026-12-02j_giam_dung_luong_sao_luu`)
 **Lý do**: thư mục sao lưu `D:\MES_Backup` mỗi ngày giữ cả `.bak` (275 MB, SQL Express không hỗ trợ nén) và `.7z` (21,5 MB, nhỏ hơn ~13 lần) trong 30 ngày, tăng ~50 MB/ngày.
@@ -1904,3 +1911,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02i_giam_log_sumitomo** lúc 2026-12-02 14:51:48 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02i_giam_log_sumitomo_20261202_145141`
 
 > **Đã cài gói 2026-12-02j_giam_dung_luong_sao_luu** lúc 2026-12-02 15:58:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02j_giam_dung_luong_sao_luu_20261202_155827`
+
+> **Đã cài gói 2026-12-02k_chan_tinh_lai_ngay_da_don** lúc 2026-12-02 16:31:28 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02k_chan_tinh_lai_ngay_da_don_20261202_163127`
+
+> **Đã cài gói 2026-12-02l_canh_bao_shot_24h** lúc 2026-12-02 16:33:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02l_canh_bao_shot_24h_20261202_163303`

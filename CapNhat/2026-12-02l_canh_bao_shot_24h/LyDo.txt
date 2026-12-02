@@ -1,0 +1,7 @@
+﻿Ngày: 02/12/2026
+Lý do: anh Sơn duyệt đợt 1 cải tiến – quy định xưởng mỗi khuôn tối đa 4.000 shot / 24 giờ, vượt phải tháo bộ đếm; MES tự nhắc kỹ thuật khuôn.
+Thay đổi:
+- src\MesWeb\Notify.cs, MoldShot.cs: quy tắc thông báo mới MOLD_DAY "Khuôn vượt shot / 24 giờ" (ngưỡng 4000, gửi Kỹ thuật + Quản trị, 1 lần / khuôn / ngày sản xuất, mở trang Shot khuôn).
+- app.js: biến xem trước {shot_24h} {nguong}.
+- huongdan.html: mô tả quy tắc mới ở mục Thông báo.
+Không SQL, không dừng InjectionCollector.

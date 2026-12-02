@@ -53,6 +53,11 @@ namespace MesWeb
                 Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 60, RepeatMax = 2,
                 Title = "Khuôn {khuon} chưa cập nhật shot ca đêm", Body = "{may}: chưa có số đọc bộ đếm từ {tu_gio} hôm trước đến {han}. Bấm để nhập.", Url = "#moldshot?mold={id}",
                 Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "may", "máy đang lắp" }, new[] { "tu_gio", "giờ bắt đầu ca đêm (HH:mm)" }, new[] { "han", "giờ chốt (HH:mm)" } } },
+            new Def { Code = "MOLD_DAY", Name = "Khuôn vượt shot / 24 giờ", Group = "Khuôn", ThrLabel = "Ngưỡng shot / 24 giờ", Unit = "shot", Thr = 4000,
+                Roles = new[] { "Engineer", "Admin" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "Khuôn {khuon} vượt {nguong} shot / 24 giờ", Body = "Đã chạy {shot_24h} shot trong 24 giờ qua{tren_may}. Tháo bộ đếm theo quy định.", Url = "#moldshot?mold={id}",
+                Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "shot_24h", "tổng shot trong 24 giờ qua" }, new[] { "nguong", "ngưỡng shot / 24 giờ" },
+                               new[] { "may", "máy đang lắp" }, new[] { "tren_may", "\" – đang lắp A-05\" (trống nếu không lắp)" } } },
             new Def { Code = "SYSTEM", Name = "Sự cố hệ thống MES", Group = "Hệ thống", ThrLabel = "Collector ngừng ghi từ", Unit = "phút", Thr = 5, Urgent = true,
                 Roles = new[] { "Admin" }, RepeatMin = 0, RepeatMax = 0,
                 Title = "MES: {van_de}", Body = "{noi_dung}", Url = "#overview",
@@ -471,7 +476,7 @@ namespace MesWeb
 
         // ------------------------------------------------------------------ dò sự cố từng loại
         static string Min(double sec) { return Math.Round(sec / 60).ToString("0", CultureInfo.InvariantCulture); }
-        static string Num(double v) { return v.ToString("#,0", CultureInfo.InvariantCulture).Replace(",", "."); }
+        internal static string Num(double v) { return v.ToString("#,0", CultureInfo.InvariantCulture).Replace(",", "."); }
 
         internal static List<Incident> Detect(Def d, Rule rule)
         {
@@ -569,6 +574,7 @@ namespace MesWeb
                         break;
                     }
                 case "MOLD_NIGHT": list = MoldShotApi.DetectNightLate(rule); break;
+                case "MOLD_DAY": list = MoldShotApi.DetectMoldDay(rule); break;
                 case "CHECK_NG": list = CheckSheetApi.DetectNg(rule); break;
                 case "CHECK_LATE": list = CheckSheetApi.DetectLate(rule); break;
                 case "CHECK_DUE": list = CheckSheetApi.DetectDue(rule); break;
