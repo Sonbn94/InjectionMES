@@ -35,21 +35,32 @@ namespace MesWeb
               "(SELECT ISNULL(SUM(CAST(sh.ShotDelta AS bigint)), 0) FROM dbo.Shot sh WHERE sh.MachineId = a.MachineId AND sh.Ts > pr.StartTime AND sh.Ts < a.StartTime) AS ShotsSincePrev " +
               "FROM a OUTER APPLY (SELECT TOP 1 se.ReasonCode, se.StartTime FROM dbo.StatusEvent se WHERE se.MachineId = a.MachineId AND se.StartTime < a.StartTime " +
               "  AND se.StartTime >= DATEADD(day, -@dmax, a.StartTime) AND se.ReasonCode IS NOT NULL AND se.Status IN (0, 2, 3) ORDER BY se.StartTime DESC) pr " +
-              "WHERE a.EndTime >= @f AND a.NoReason > 0 AND a.Reasons <= 1 ORDER BY a.MachineId, a.StartTime",   // lần dừng có 2 lý do trở lên: để người dùng tự chọn – không gán đè lý do khác
-              "@f", DateTime.Now.AddDays(-days), "@m", DBNull.Value, "@run", run, "@incOff", Api.DtIncludeOffline() ? 1 : 0, "@h", noShotH, "@dmax", Math.Max(days, SysSettings.Int("dtInheritMaxDays")));
+              "WHERE a.EndTime >= @f AND ((a.NoReason > 0 AND a.Reasons <= 1) OR (@short <> N'' AND a.Reasons = 1 AND a.ReasonCode = @short AND a.StopSec >= @minSec)) ORDER BY a.MachineId, a.StartTime",   // lần dừng có 2 lý do trở lên: để người dùng tự chọn – không gán đè lý do khác
+              "@f", DateTime.Now.AddDays(-days), "@m", DBNull.Value, "@run", run, "@incOff", Api.DtIncludeOffline() ? 1 : 0, "@h", noShotH, "@dmax", Math.Max(days, SysSettings.Int("dtInheritMaxDays")), "@short", shortCode, "@minSec", minM * 60);
             int total = 0; DateTime? recalcFrom = null, recalcTo = null; var now = DateTime.Now;
             foreach (DataRow r in t.Rows)
             {
                 DateTime st = (DateTime)r["StartTime"], en = (DateTime)r["EndTime"]; long sec = Convert.ToInt64(r["StopSec"]); bool ongoing = Convert.ToInt32(r["Ongoing"]) == 1;
+                int reasons = Convert.ToInt32(r["Reasons"]); string grpReason = r["GrpReason"] is DBNull ? null : (string)r["GrpReason"];
+                // Gỡ dừng ngắn do hệ thống tự gán khi lần dừng đã nối dài >= ngưỡng hỏi (02/12/2026)
+                if (shortCode != "" && reasons == 1 && string.Equals(grpReason, shortCode, StringComparison.OrdinalIgnoreCase) && sec >= minM * 60)
+                {
+                    int cleared = Sql.Exec(
+                        "UPDATE dbo.StatusEvent SET ReasonCode = NULL, UpdatedBy = N'Tự động: bỏ dừng ngắn (dừng dài)' " +
+                        "WHERE ReasonCode = @r AND UpdatedBy LIKE N'Tự động%' AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ',')) " +
+                        "AND NOT EXISTS (SELECT 1 FROM dbo.StatusEvent x WHERE x.ReasonCode = @r AND ISNULL(x.UpdatedBy, N'') NOT LIKE N'Tự động%' AND x.Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ',')))",   // người dùng tự chọn dừng ngắn → giữ, để luật 0 nối tiếp
+                        "@r", grpReason, "@ids", (string)r["Ids"]);
+                    if (cleared > 0) { Program.Log("Lý do dừng tự động: bỏ dừng ngắn ở " + cleared + " sự kiện (dừng dài)"); continue; }
+                }
                 string prev = r["PrevReason"] is DBNull ? null : ((string)r["PrevReason"]).ToUpperInvariant(); long sincePrev = r["ShotsSincePrev"] is DBNull ? long.MaxValue : Convert.ToInt64(r["ShotsSincePrev"]);
                 string code = null, why = null;
-                if (Convert.ToInt32(r["Reasons"]) == 1 && !(r["GrpReason"] is DBNull)) { code = (string)r["GrpReason"]; why = "cùng lần dừng"; }   // 0. lần dừng đã có 1 lý do → đoạn còn trống nhận cùng lý do
+                if (reasons == 1 && grpReason != null) { code = grpReason; why = "cùng lần dừng"; }   // 0. lần dừng đã có 1 lý do → đoạn còn trống nhận cùng lý do
                 else if (prev != null && sticky.Contains(prev) && sincePrev < stickyMin) { code = prev; why = "kéo dài"; }                                   // 1. lý do kéo dài tới khi có shot
                 else if (cal && !ongoing && sec >= minM * 60 && WorkCalendar.WorkingSeconds(st, en) <= 0) { code = "KHONGKH"; why = "lịch nghỉ"; }   // 2. trọn trong ngày/ca nghỉ
                 else if (longH > 0 && sec >= longH * 3600L) { code = "KHONGKH"; why = "dừng quá " + longH + " giờ"; }   // 2b. dừng liên tục ≥ N giờ (anh Sơn duyệt 30/11: chấp nhận gán nhầm khi máy hỏng, người dùng sửa lại)
                 else if (noShotH > 0 && !(r["ShotsAround"] is DBNull) && Convert.ToInt64(r["ShotsAround"]) == 0 && sec >= minM * 60
                          && (ongoing ? (now - st).TotalHours >= noShotH : (now - en).TotalHours >= noShotH)) { code = "KHONGKH"; why = "không có shot"; }   // 3. không shot ±N giờ
-                else if (shortCode != "" && !ongoing && sec >= 60 && sec < minM * 60) { code = shortCode; why = "dừng ngắn"; }                    // 4. dừng ngắn dưới ngưỡng hỏi
+                else if (shortCode != "" && !ongoing && (now - en).TotalSeconds >= run && sec >= 60 && sec < minM * 60) { code = shortCode; why = "dừng ngắn"; }   // 4. dừng ngắn dưới ngưỡng hỏi (chờ chạy lại >= runSec mới chốt)
                 if (code == null) continue;
                 DowntimeLog.Write((string)r["Ids"], code, null, "Tự động: " + why, "auto", true);
                 int n = Sql.Exec("UPDATE dbo.StatusEvent SET ReasonCode = @r, UpdatedBy = @u WHERE ReasonCode IS NULL AND Status IN (0, 2, 3) AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",

@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (t) – Sửa dừng ngắn tự động gán cho lần dừng dài (gói `2026-12-02t_sua_dung_ngan_dai`)
+**Lý do**: anh Sơn hỏi vì sao A-14 có "Dừng ngắn (tự động)" 363 / 637 phút. Lần dừng ngắn bị luật 4 gán `DUNGNGAN` trước khi máy chạy lại đủ `runSec`; khi máy dừng tiếp và gộp vào cùng lần dừng dài, luật 0 và `usp_InheritStopReason` chép tiếp `DUNGNGAN` cho cả đoạn dài hàng trăm phút.
+**Nội dung**:
+- `src\MesWeb\DowntimeAuto.cs` (`RunCore`): luật 4 thêm điều kiện `(now - en).TotalSeconds >= run` để chỉ gán `DUNGNGAN` khi lần dừng đã chốt; mở rộng truy vấn lấy thêm nhóm `Reasons = 1`, `ReasonCode = @short`, `StopSec >= @minSec` và đặt kiểm tra trước luật 0 để gỡ `ReasonCode = NULL` cho các đoạn `UpdatedBy LIKE N'Tự động%'` rồi `continue` (giữ nguyên đoạn người dùng tự chọn); nhóm có `DUNGNGAN` người dùng tự chọn không gỡ (`NOT EXISTS`) mà để luật 0 nối tiếp – tránh vòng gán/gỡ mỗi phút.
+**Kiểm tra**: MSBuild 0 lỗi; MES_THU (dữ liệu tới 02/12 17:08): A-14 gỡ đủ 18 đoạn từ 02:41, gọi lại sau 60 s không gán lại; toàn bộ 789 đoạn / 27 máy (18/11–02/12) được gỡ, không đụng DUNGNGAN người dùng chọn; danh sách nhắc ca hiện tại +2 lần dừng; OEE không đổi. 29 trang × 3 cỡ 0 lỗi. **CHỜ CÀI** – gói chỉ Web, cần chạy `CAP_NHAT.bat nogit` Run as administrator (phiên Claude không có quyền Admin).
+
+---
+
 ## 2026-12-02 (s) – Đổi chữ "bảo dưỡng khuôn" thành "PM khuôn" trên giao diện (gói `2026-12-02s_pm_khuon_may_chu`; app.js + huongdan.html đã cài cùng gói r)
 **Lý do**: anh Sơn yêu cầu – xưởng gọi bảo dưỡng định kỳ khuôn là PM.
 **Nội dung**: chỉ đổi chữ hiển thị: app.js (trang Shot khuôn, tổng quan, cài đặt), huongdan.html mục 7, Notify.cs (tên + tiêu đề MOLD_DUE / MOLD_OVER), Api.cs / MoldTagOcr.cs (Chu kỳ PM), MoldShot.cs (nhật ký "PM khuôn"), Access.cs, SysSettings.cs. Không đổi logic, không SQL.
