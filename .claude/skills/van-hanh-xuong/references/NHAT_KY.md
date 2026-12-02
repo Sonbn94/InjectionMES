@@ -7,3 +7,4 @@
 | 02/12/2026 | Xác nhận: kỹ thuật nhập lý do dừng tại máy; check sheet chính thức vẫn giấy (MES đang thử); trưởng ca + kỹ thuật phụ trách quyết định khi dừng lâu / NG nhiều; quản lý xem TV Andon + báo cáo tuần/tháng, chưa thường xuyên | anh Sơn |
 | 02/12/2026 | Xác nhận: kỹ thuật khuôn thay + ghi thay khuôn; shot khuôn ai cũng nhập theo số đỏ; phòng kế hoạch cập nhật KHSX hằng ngày; khó khăn: nhập nhiều bước, chưa quen | anh Sơn |
 | 02/12/2026 | Xác nhận: chỉ kỹ thuật đúc sửa điều kiện đúc/setpoint; muốn ghi lý do đổi setpoint trên MES; giao ca qua KakaoTalk/Zalo, muốn cải tiến; hay bỏ sót lý do dừng + shot khuôn. Thêm danh sách ý tưởng cải tiến vào HIEN_TRANG | anh Sơn |
+| 02/12/2026 | Xác nhận: tháo găng khi bấm, chữ ổn; chỉ số quan trọng OEE + sản lượng so KH; mỗi ca 5–8 kỹ thuật, 20–40 công nhân | anh Sơn |

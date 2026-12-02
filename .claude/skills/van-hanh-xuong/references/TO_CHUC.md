@@ -46,3 +46,6 @@ Nguồn đối chiếu: `src/MesWeb/Access.cs`, `TaiLieu/TINH_NANG.md`, `.claude
 | 02/12/2026 | **Sửa setpoint phải có lý do – anh Sơn muốn ghi lý do trên MES** (MES đã tự bắt thay đổi setpoint ở `#changes`). |
 | 02/12/2026 | **Giao ca: trưởng ca đang gửi qua KakaoTalk và Zalo**, muốn cải tiến tốt hơn. |
 | 02/12/2026 | **Nhập liệu hay bỏ sót / trễ nhất: lý do dừng và số shot khuôn.** |
+| 02/12/2026 | **Thao tác điện thoại: tháo găng khi bấm, cỡ chữ hiện tại ổn** → giữ chuẩn nút ≥ 44 px, không cần phóng chữ. |
+| 02/12/2026 | **Chỉ số quản lý quan tâm nhất: OEE và sản lượng so kế hoạch.** |
+| 02/12/2026 | **Mỗi ca khoảng 5–8 kỹ thuật, 20–40 công nhân.** |

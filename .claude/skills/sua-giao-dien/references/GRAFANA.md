@@ -85,3 +85,8 @@ powershell -ExecutionPolicy Bypass -File C:\InjectionMES\CongCu\TaoDashboardAndo
    - Ghi `custom.ini` bằng **ASCII** và luôn sao lưu `custom.ini.bak_<timestamp>` trước khi sửa (`CaiGrafana.ps1:78`, `CaiSoDoXuong.ps1:31`).
 4. **Giữ danh sách tắt plugin tiết kiệm RAM** ([CaiGrafana.ps1:50](file:///C:/InjectionMES/Scripts/CaiGrafana.ps1#L50), [CaiSoDoXuong.ps1:24,50](file:///C:/InjectionMES/Scripts/CaiSoDoXuong.ps1#L24)):
    - `[plugins] disable_plugins = ...` tắt 17 datasource/app thừa đi kèm Grafana 13.3.1 giúp giảm ~283 MB RAM; khi cập nhật `custom.ini` phải giữ lại phần này (tránh ghi đè mất).
+
+## 7. Đối chiếu Grafana đang chạy ↔ repo (đo 02/12/2026, API ẩn danh, chỉ đọc)
+- `GET http://localhost:3000/api/dashboards/uid/<uid>` đọc được không cần đăng nhập. API trả `meta.provisioned=false` cho cả 7 dashboard dù log báo "finished to provision dashboards" → **chưa chắc ghi file JSON có tự đè bản đang chạy** (cần kiểm chứng khi làm gói B: đổi 1 giá trị vô hại, chờ 60 s, đọc lại API).
+- Bố cục (title / type / gridPos) cả 7 dashboard **giống file repo**. Nội dung panel giống hệt ở 00, 01, 02, 04, 05, 06.
+- **`03-chi-tiet-may` (mes-machine, v3, sửa 25/11 17:10) khác repo**: 1 panel đổi `color.mode`, `fixedColor`, `thresholds`, `colorMode`, `textMode` + các mặc định Grafana tự thêm → **phải xuất bản đang chạy vào `Grafana/BanXuat/` và gộp vào repo TRƯỚC khi sửa 03**.
