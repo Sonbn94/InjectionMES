@@ -1,0 +1,5 @@
+﻿Ngày: 02/12/2026
+Lý do: anh Sơn yêu cầu thêm chip chọn nhanh ngày (như trang OEE theo ca) vào trang Shot theo giờ.
+Thay đổi:
+- app.js: dateChips(from, to, onPick) cho phép to = null (trang 1 ô ngày: chỉ Hôm nay / Hôm qua / Hôm kia); trang 2 ô ngày giữ nguyên. pageShotHour thêm hàng chip dưới thanh lọc.
+Không dừng InjectionCollector. Không có SQL. Màn hình đang mở cần tải lại (F5).

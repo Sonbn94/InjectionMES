@@ -1,0 +1,6 @@
+﻿Ngày: 02/12/2026
+Lý do: anh Sơn hỏi vì sao máy A-14 có "Dừng ngắn (tự động)" dài 363 / 637 phút – lý do dừng ngắn bị gán khi lần dừng chưa chốt rồi bị nối sang các đoạn dừng dài sau đó.
+Thay đổi:
+- MesWeb.exe (DowntimeAuto.cs): chỉ gán "Dừng ngắn" khi máy đã chạy lại liên tục >= runSec; lần dừng mang "Dừng ngắn" tự động mà tổng thời gian >= ngưỡng hỏi lý do thì tự gỡ (giữ nguyên "Dừng ngắn" người dùng tự chọn).
+- Sau khi cài: khoảng 789 đoạn dừng / 27 máy (18/11 – 02/12) được gỡ "Dừng ngắn" sai → thành chưa có lý do hoặc tự gán "Không có KHSX". OEE không đổi.
+Không dừng InjectionCollector. Không có SQL.

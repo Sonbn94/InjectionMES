@@ -1,0 +1,5 @@
+﻿Ngày: 02/12/2026
+Lý do: anh Sơn yêu cầu trang Người dùng trên điện thoại hiển thị thu gọn như Lịch sử thay khuôn, chạm vào mới hiện chi tiết.
+Thay đổi:
+- app.js (pageUsers): màn ≤ 760 px mỗi người 1 dòng (họ tên; tên đăng nhập · vai trò · VPN · đăng nhập gần nhất; nhãn Đã khóa / Chờ đổi MK), chạm dòng mở chi tiết + nút Sửa. Máy tính giữ nguyên.
+Không dừng InjectionCollector. Không có SQL. Màn hình đang mở cần tải lại (F5).
