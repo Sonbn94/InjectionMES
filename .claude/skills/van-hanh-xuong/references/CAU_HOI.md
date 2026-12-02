@@ -17,7 +17,7 @@
 - [ ] (B) Công nhân có cần xem kế hoạch / tiến độ ca trên MES không?
 
 ## 3. Tổ trưởng / trưởng ca
-- [ ] (A) Đầu ca và cuối ca tổ trưởng làm gì trên MES (check sheet, xác nhận, giao ca)?
+- [x] (A) Đầu ca và cuối ca tổ trưởng làm gì trên MES (check sheet, xác nhận, giao ca)? → chưa có việc cố định (02/12)
 - [~] (A) Check sheet: ai điền, ai ký xác nhận, ai xử lý hạng mục NG? → chính thức vẫn giấy, MES đang thử (02/12); còn hỏi: ai điền / ký trên giấy
 - [x] (B) Giao ca giữa 2 ca có biên bản giấy không? Có muốn đưa vào MES không? → gửi qua KakaoTalk / Zalo, muốn cải tiến (02/12, HIEN_TRANG mục 3)
 - [ ] (B) Tổ trưởng có dùng màn hình TV Andon để điều phối không?
@@ -26,7 +26,7 @@
 - [x] (A) Ai thay khuôn (đội riêng hay công nhân + kỹ thuật)? Ai bấm ghi nhận thay khuôn trên MES? → kỹ thuật khuôn thay + tự ghi (02/12, TO_CHUC.md)
 - [~] (A) Ai chụp / nhập số shot khuôn (bộ đếm cơ khí), bao lâu một lần? Ai xác nhận số lệch? → kỹ thuật nào cũng nhập, theo số đỏ menu (02/12); còn hỏi: ai xác nhận số lệch
 - [x] (A) Ai được đặt điều kiện đúc chuẩn và sửa setpoint trên máy? Có quy định phải ghi chú khi đổi thông số không? → chỉ kỹ thuật đúc; muốn ghi lý do trên MES (02/12, TO_CHUC.md)
-- [ ] (B) Bảo dưỡng khuôn (BD) theo shot: ai lên lịch, ai làm, ghi ở đâu ngoài MES?
+- [~] (B) Bảo dưỡng khuôn (BD) theo shot: ai lên lịch, ai làm, ghi ở đâu ngoài MES? → VP thống kê Excel + nhóm chat; ảnh PM gửi khách xác nhận (02/12); còn hỏi: "rút shot chờ PM" nghĩa là gì, ai làm PM
 - [ ] (C) Bảo trì máy (không phải khuôn): ai phụ trách, có muốn ghi trên MES không?
 
 ## 5. Kế hoạch – kho – QC
@@ -37,7 +37,7 @@
 
 ## 6. Quản lý & sử dụng số liệu
 - [x] (A) Quản lý xem MES / Grafana lúc nào, chỉ số nào quan trọng nhất (OEE, sản lượng, NG, dừng máy)? → TV Andon + báo cáo tuần/tháng; OEE + sản lượng so KH (02/12)
-- [ ] (A) Có họp giao ban hằng ngày / tuần dùng số liệu MES không? Cần báo cáo dạng gì?
+- [x] (A) Có họp giao ban hằng ngày / tuần dùng số liệu MES không? Cần báo cáo dạng gì? → chưa họp bằng số liệu MES (02/12)
 - [ ] (B) Thông báo (chuông / điện thoại): ai cần nhận loại thông báo nào?
 - [ ] (B) Ai duyệt báo lỗi / góp ý trên web?
 
@@ -46,4 +46,4 @@
 - [x] (A) 3 việc nhập liệu bị bỏ sót / trễ nhiều nhất hiện nay? → lý do dừng, số shot khuôn (02/12)
 - [x] (A) Phàn nàn thường gặp của công nhân / tổ trưởng về MES? → nhập mất thời gian / nhiều bước; chưa quen, cần đào tạo (02/12, TO_CHUC.md)
 - [ ] (B) Wi-Fi xưởng có chỗ nào yếu / mất sóng không (ảnh hưởng điện thoại, tablet)?
-- [ ] (C) Mục tiêu 3–6 tháng tới với MES (giấy → 0, OEE mục tiêu, mở rộng máy…)?
+- [x] (C) Mục tiêu 3–6 tháng tới với MES (giấy → 0, OEE mục tiêu, mở rộng máy…)? → bỏ giấy, nâng OEE/sản lượng, báo cáo tự động (02/12, HIEN_TRANG)

@@ -38,3 +38,7 @@ Thao tác ghi 7 ngày theo Role: Admin – thay khuôn 18, ghi shot 28, xác nh�
 | 4 | **Rút bước nhập lý do dừng / shot khuôn** (gợi ý lý do hay dùng, nhập nhanh từ thông báo) | 2 việc hay bỏ sót nhất; phàn nàn "nhiều bước" |
 | 5 | **Nhập NG trên điện thoại** thay giấy (màn `#rejects` tối ưu 1 tay) | NG ghi giấy; công nhân dùng điện thoại cá nhân |
 | 6 | Hướng dẫn ngắn / đào tạo theo vai trò | "Chưa quen, cần đào tạo" |
+| 7 | **Quy trình PM khuôn trên MES**: MES đã có shot khuôn → tự cảnh báo khuôn sắp / quá kỳ PM (thay Excel + nhóm chat của văn phòng); bước PM có chụp ảnh, gửi / lưu xác nhận của khách trước khi cho khuôn chạy lại | VP thống kê PM bằng Excel; khách phải xác nhận ảnh PM (02/12) |
+| 8 | **Tóm tắt ca / giao ban 1 trang** (OEE, sản lượng so KH, dừng chính, NG) dùng chung cho giao ca (#2) và báo cáo tự động cho khách / ban giám đốc | Mục tiêu 3–6 tháng; chưa họp bằng số liệu MES |
+
+**Mục tiêu 3–6 tháng (anh Sơn, 02/12/2026):** bỏ giấy (NG, check sheet, giao ca) · nâng OEE / sản lượng theo KH · báo cáo tự động cho khách hàng / ban giám đốc.

@@ -49,3 +49,7 @@ Nguồn đối chiếu: `src/MesWeb/Access.cs`, `TaiLieu/TINH_NANG.md`, `.claude
 | 02/12/2026 | **Thao tác điện thoại: tháo găng khi bấm, cỡ chữ hiện tại ổn** → giữ chuẩn nút ≥ 44 px, không cần phóng chữ. |
 | 02/12/2026 | **Chỉ số quản lý quan tâm nhất: OEE và sản lượng so kế hoạch.** |
 | 02/12/2026 | **Mỗi ca khoảng 5–8 kỹ thuật, 20–40 công nhân.** |
+| 02/12/2026 | **Đầu / cuối ca: trưởng ca và kỹ thuật chưa có việc cố định trên MES.** |
+| 02/12/2026 | **Chưa họp giao ban bằng số liệu MES.** |
+| 02/12/2026 | **Bảo dưỡng khuôn (PM): nhân viên văn phòng thống kê shot bằng Excel**, cảnh báo trên nhóm chat các khuôn cần PM / sắp tới kỳ PM; khuôn cần sản xuất gấp thì báo kỹ thuật "rút shot chờ PM" (nguyên văn anh Sơn – cần hỏi lại nghĩa). **Khuôn PM xong phải chụp ảnh gửi khách hàng xác nhận trước khi đưa lại vào sản xuất.** → có vai trò "nhân viên văn phòng thống kê shot / PM". |
+| 02/12/2026 | **Mục tiêu 3–6 tháng: bỏ giấy (NG, check sheet, giao ca); nâng OEE / sản lượng theo KH; báo cáo tự động cho khách hàng / ban giám đốc.** |
