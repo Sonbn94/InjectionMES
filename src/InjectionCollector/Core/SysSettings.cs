@@ -121,7 +121,9 @@ namespace InjectionCollector.Core
 
             // ---- Lưu trữ dữ liệu (usp_PurgeOldData chạy 02:00; ảnh / giám sát / log do MesWeb – Collector tự dọn)
             I(GKeep, "keepShotDays", "Giữ dữ liệu shot", 730, 30, 3650, "ngày", "Dọn dữ liệu chi tiết từng shot cũ hơn số ngày này lúc 02:00 (dữ liệu tổng hợp OeeShift và ShotHour vẫn giữ).", false, "SQL"),
-            I(GKeep, "keepSampleDays", "Giữ mẫu thông số mỗi phút", 180, 7, 3650, "ngày", "Dọn mẫu thông số đọc định kỳ mỗi phút cũ hơn số ngày này lúc 02:00 để tiết kiệm dung lượng DB.", false, "SQL"),
+            I(GKeep, "keepShotParamsDays", "Giữ đủ thông số đo từng shot", 90, 7, 3650, "ngày", "Shot cũ hơn số ngày này chỉ giữ thông số đo (áp suất, đệm, nhiệt độ…) của 1 shot trong mỗi nhóm shot (xem mục dưới); dòng shot, bộ đếm khuôn, OEE vẫn giữ đủ. Dọn lúc 02:00.", false, "SQL"),
+            I(GKeep, "shotParamsEvery", "Thông số shot cũ: giữ 1 shot trong mỗi", 30, 1, 1000, "shot", "Sau thời hạn trên, mỗi nhóm N shot liên tiếp của 1 máy chỉ giữ thông số của shot đầu nhóm. 1 = giữ đủ mọi shot (không tỉa).", false, "SQL"),
+            I(GKeep, "keepSampleDays", "Giữ mẫu thông số mỗi phút", 90, 7, 3650, "ngày", "Dọn mẫu thông số đọc định kỳ mỗi phút cũ hơn số ngày này lúc 02:00 để tiết kiệm dung lượng DB.", false, "SQL"),
             I(GKeep, "keepEventDays", "Giữ trạng thái máy, cảnh báo, nhật ký thao tác", 730, 30, 3650, "ngày", "Dọn lịch sử StatusEvent, AlarmLog và AuditLog cũ hơn số ngày này lúc 02:00.", false, "SQL"),
             I(GKeep, "keepNotifyDays", "Giữ thông báo đã hết sự cố", 90, 7, 3650, "ngày", "Dọn các thông báo đẩy đã kết thúc sự cố cũ hơn số ngày này lúc 02:00.", false, "SQL"),
             I(GKeep, "keepCollectorLogDays", "Giữ nhật ký Collector trong DB", 90, 7, 3650, "ngày", "Dọn log hoạt động nội bộ của dịch vụ Collector trong DB cũ hơn số ngày này lúc 02:00.", false, "SQL"),

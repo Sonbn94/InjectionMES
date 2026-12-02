@@ -61,3 +61,4 @@
 61_NhatKyLyDoDung.sql       *
 62_NenDuLieuBangLon.sql     *
 63_ChanTinhLaiNgayDaDon.sql *
+64_TiaThongSoShotCu.sql     *

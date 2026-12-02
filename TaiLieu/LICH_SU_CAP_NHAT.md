@@ -8,6 +8,21 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (n) – Tổng quan: cảnh báo khuôn chưa cập nhật shot (gói `2026-12-02n_tong_quan_shot_khuon`)
+**Lý do**: anh Sơn yêu cầu hiển thị trực tiếp cảnh báo khuôn chưa cập nhật shot ngay trên trang chủ `#overview` kèm nút/cờ đỏ trên từng ô máy để vận hành nhận biết và bấm mở thẳng đúng khuôn ở màn Shot khuôn.
+**Nội dung**:
+- `src\MesWeb\MoldShot.cs`: tách truy vấn của `DetectMoldDay` thành helper `ReadDueMolds(thrPct, limit, now)` (giữ nguyên hành vi `DetectMoldDay`), thêm API `GET /api/moldcounter/needread` (`Role.Viewer`, dùng chung `ReadDueMolds` và `NightMissingMolds` trong cửa sổ nhắc ca đêm, gộp khuôn trùng thành `kind = "shot"` + `night: true`, không phụ thuộc `rule.On`).
+- `src\MesWeb\wwwroot\app.js`, `src\MesWeb\wwwroot\app.css`: `pageOverview` gọi `/api/moldcounter/needread` cùng chu kỳ làm mới summary, vẽ banner `.msban` đầu trang (tự ẩn khi rỗng) và gắn cờ đỏ `"📷 Chụp shot"` (`.csflag.bad.msflag`) lên từng ô máy `.tile[data-mid]`; thêm CSS cuộn gọn danh sách và chống tràn trên mobile 375×812.
+- `src\MesWeb\wwwroot\huongdan.html`, `CongCu\MayChuThu\KichBan\TongQuan_ShotKhuon.mjs`: cập nhật mục Tổng quan xưởng trong hướng dẫn và tạo kịch bản kiểm thử 3 cỡ màn hình với dữ liệu mẫu dài nhất.
+**Kiểm tra**: *(chờ kiểm thử)*.
+
+## 2026-12-02 (n) – Tỉa thông số shot cũ còn 1/30 + giữ mẫu mỗi phút 90 ngày (gói `2026-12-02n_tia_thong_so_shot_cu`)
+**Lý do**: `dbo.Shot.Params` (đặc biệt máy Sumitomo ~1,5 KB/shot, ~15 MB/ngày, chiếm ~92% dung lượng `Params`) và `dbo.Sample` tăng nhanh khiến DB lớn (~12 GB ước tính); cần tỉa thông số shot cũ hơn 90 ngày còn 1/30 và giảm giữ mẫu mỗi phút từ 180 → 90 ngày để DB ổn định (~4,5 GB ước tính) mà vẫn giữ nguyên dòng `Shot`, bộ đếm khuôn, `OeeShift` và `ShotHour`.
+**Nội dung**:
+- `src\InjectionCollector\Core\SysSettings.cs` (nhóm `GKeep`): giảm mặc định `keepSampleDays` `180` → `90` ngày; thêm `keepShotParamsDays` (mặc định `90`, min `7`, max `3650` ngày) và `shotParamsEvery` (mặc định `30`, min `1`, max `1000` shot).
+- `Database\64_TiaThongSoShotCu.sql`, `Database\THU_TU_CAI_DAT.txt`: cập nhật `dbo.usp_PurgeOldData` mặc định `keepSampleDays = 90`, thêm bước đặt `Params = NULL` cho shot cũ hơn `keepShotParamsDays` (cửa sổ 30 ngày, phân nhóm theo `ShotCount / @ParamEvery` từng máy, bỏ qua dòng `DATALENGTH(Params) <= 200` của FANUC, không xóa dòng `Shot`), và mỗi Chủ nhật chạy `ALTER INDEX ALL ON dbo.Shot REORGANIZE` trong `TRY/CATCH`.
+**Kiểm tra**: MES_THU (lùi thời gian shot Sumitomo 20 ngày, hạn giữ đủ thông số 7 ngày): 43.681 shot có thông số lớn → giữ 1.463 (1/30), số dòng shot (276.969) và tổng ShotDelta (277.645) không đổi, bảng Shot sau REORGANIZE còn 23 MB (trước 86 MB), chạy lần 2 không tỉa thêm; Hydrogen rà mọi chỗ đọc Shot.Params – không lỗi với NULL, biểu đồ > 90 ngày chỉ thưa 1/30; ChayKiemTra 29 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 02/12 17:18** (thủ tục mới trong MES, web 200, Collector ghi shot bình thường). Lần tỉa thật đầu tiên khi có shot cũ hơn 90 ngày (~15/02/2027). Quay lại: `Backup\2026-12-02n_tia_thong_so_shot_cu_20261202_171848\Web`.
+
 ## 2026-12-02 (m) – Cảnh báo shot khuôn từ lần chụp gần nhất + nhắc trước giờ chốt ca đêm (gói `2026-12-02m_shot_tu_lan_chup`)
 **Lý do**: anh Sơn chốt nghiệp vụ mới: giữa 2 lần chụp bộ đếm khuôn không vượt quá giới hạn shot (mặc định 4.000, nhắc từ 90% = 3.600) tính từ lần chụp có số + ảnh gần nhất (không giới hạn 24 giờ); đồng thời nhắc trước giờ chốt shot ca đêm và sửa lỗi làm tròn `datetime2(0)` trong `ISNULL(i.EndTime, @t)` ở `DetectMoldDay` khi phần ms của `@t` < 500 làm sự cố tự đóng rồi mở lại (gửi lặp).
 **Nội dung**:
@@ -1934,3 +1949,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02l_canh_bao_shot_24h** lúc 2026-12-02 16:33:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02l_canh_bao_shot_24h_20261202_163303`
 
 > **Đã cài gói 2026-12-02m_shot_tu_lan_chup** lúc 2026-12-02 17:06:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02m_shot_tu_lan_chup_20261202_170610`
+
+> **Đã cài gói 2026-12-02n_tia_thong_so_shot_cu** lúc 2026-12-02 17:19:00 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02n_tia_thong_so_shot_cu_20261202_171848`

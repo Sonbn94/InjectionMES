@@ -1,0 +1,6 @@
+﻿Ngày: 02/12/2026
+Lý do: anh Sơn duyệt C' + B – giảm dung lượng DB lâu dài (dự báo ổn định ~12 GB → ~4,5 GB): thông số đo từng shot (Sumitomo ~1,5 KB/shot) sau 90 ngày chỉ giữ 1/30; mẫu thông số mỗi phút giữ 90 ngày thay vì 180.
+Thay đổi:
+- SQL 64_TiaThongSoShotCu.sql: dbo.usp_PurgeOldData (từ bản 42) – tỉa Shot.Params cũ hơn keepShotParamsDays (90) còn 1 shot / shotParamsEvery (30) theo máy, không xóa dòng shot (bộ đếm khuôn, OEE, ShotHour giữ đủ); mặc định keepSampleDays 90; Chủ nhật REORGANIZE bảng Shot (online).
+- MesWeb.exe (SysSettings): 2 cài đặt mới keepShotParamsDays, shotParamsEvery (Lưu trữ dữ liệu); keepSampleDays mặc định 90.
+Không dừng InjectionCollector.
