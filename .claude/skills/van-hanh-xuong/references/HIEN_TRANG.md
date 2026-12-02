@@ -46,8 +46,8 @@ Thao tác ghi 7 ngày theo Role: Admin – thay khuôn 18, ghi shot 28, xác nh�
 ## 4. Lệch giữa quy định và cấu hình MES (đo 02/12/2026)
 | Quy định (anh Sơn) | MES hiện tại | Đề xuất |
 |---|---|---|
-| PM 30.000 shot / lần | 233 khuôn đặt `Mold.MaintIntervalShots = 30000`; **25 khuôn để trống → dùng mặc định `moldDefaultMaint` = 50.000** | Đổi mặc định thành 30.000 (Hệ thống → Cài đặt, nhóm Khuôn) hoặc điền 25 khuôn – hỏi anh trước |
-| Cảnh báo ở 80 % | Ngưỡng Sắp hạn / Quá hạn chỉnh ở Hệ thống → Thông báo (chưa đối chiếu giá trị) | Kiểm tra quy tắc thông báo PM = 80 % |
-| ≤ 4.000 shot / ngày | Chưa có cảnh báo | Ý tưởng: cảnh báo khuôn vượt 4.000 shot / ngày |
-| Thông báo theo vai trò (4 loại) | Có quy tắc STOP_LONG cho Supervisor + Engineer; chưa đối chiếu loại khác | Rà `#notify` theo danh sách TO_CHUC 02/12 |
+| PM 30.000 shot / lần | 233 khuôn đặt `Mold.MaintIntervalShots = 30000`; 25 khuôn để trống → dùng `WebSetting System.moldDefaultMaint` = **30000** (đã cài 01/12; 50000 chỉ là mặc định trong code) | ĐÚNG – không cần sửa (anh Sơn chọn mặc định 30.000, đã đúng sẵn) |
+| Cảnh báo ở 80 % | Quy tắc thông báo `MOLD_DUE` ngưỡng **90 %**, chỉ gửi Role Engineer; `MOLD_OVER` 100 % → Engineer + Admin. `vw_MoldShotStatus` (Sắp hạn) dùng cùng ngưỡng | **ĐÃ SỬA 02/12/2026** (anh Sơn duyệt): `MOLD_DUE` 90 → 80 % (SQL `JSON_MODIFY` WebSetting Notify; khôi phục = đặt lại 90). Kiểm tra: `vw_MoldShotStatus` 2 khuôn Sắp hạn (83–91 %). Văn phòng (người thống kê PM) chưa có tài khoản / Role riêng để nhận |
+| Mỗi khuôn ≤ 4.000 shot / 24 h (quá thì phải tháo counter) | Chưa có cảnh báo | Ý tưởng: cảnh báo khuôn > 4.000 shot / 24 h (nhắc tháo counter) |
+| Thông báo theo vai trò (4 loại) | Có: STOP_LONG 15 phút (Supervisor + Engineer), ALARM 5, OFFLINE 10 (Admin), MOLD_DUE / MOLD_OVER, SYSTEM. Chưa có: sản lượng chậm so KH (trưởng ca), tóm tắt cuối ca (quản lý) | Ý tưởng #8 + quy tắc mới |
 | Chỉ kỹ thuật đúc sửa điều kiện đúc | Mọi Engineer sửa được `#cond` | Ý tưởng #3 |

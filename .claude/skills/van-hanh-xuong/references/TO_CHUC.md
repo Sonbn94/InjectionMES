@@ -58,3 +58,6 @@ Nguồn đối chiếu: `src/MesWeb/Access.cs`, `TaiLieu/TINH_NANG.md`, `.claude
 | 02/12/2026 | **PM: kỹ thuật khuôn làm, nhân viên văn phòng gửi ảnh cho khách xác nhận.** |
 | 02/12/2026 | **Có QC riêng, kiểm tra tại máy.** |
 | 02/12/2026 | **Thông báo điện thoại mong muốn:** kỹ thuật – máy dừng / lỗi lâu; KT khuôn + văn phòng – khuôn sắp / quá kỳ PM; trưởng ca – sản lượng chậm so KH; quản lý – tóm tắt cuối ca. |
+| 02/12/2026 | **4.000 shot = mỗi khuôn trong 24 giờ chỉ được ghi nhận tối đa 4.000 shot; cần chạy gấp quá 4.000 thì phải tháo shot counter.** |
+| 02/12/2026 | **Ca: đảo ca 2 tuần một lần** (mỗi ca làm 2 tuần rồi đổi), **nghỉ Chủ nhật**. |
+| 02/12/2026 | **Công nhân đứng máy linh hoạt theo KHSX từng ca**, không cố định máy / dãy. |

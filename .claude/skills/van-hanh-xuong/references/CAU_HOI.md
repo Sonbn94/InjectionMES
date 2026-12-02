@@ -6,8 +6,8 @@
 ## 1. Tổ chức chung
 - [~] (A) Xưởng có những vai trò nào? → kỹ thuật = 3 loại đúc / khuôn / nhựa, đều Engineer (02/12); mỗi ca 5–8 kỹ thuật, 20–40 công nhân; còn hỏi các vai trò khác (QC, kho, bảo trì). (quản lý xưởng, trưởng ca, tổ trưởng, kỹ thuật khuôn, kỹ thuật máy / điều kiện đúc, công nhân đứng máy, QC, kho, kế hoạch, bảo trì…) Mỗi vai trò mấy người, mỗi ca mấy người?
 - [~] (A) Ai báo cáo cho ai (sơ đồ tổ chức)? Ai là người quyết định khi máy dừng lâu / hàng NG nhiều? → trưởng ca + kỹ thuật phụ trách quyết định (02/12); còn hỏi: sơ đồ tổ chức
-- [ ] (B) Ca ngày 08–20, ca đêm 20–08 có đúng cho mọi bộ phận không? Có đảo ca theo tuần không? Ngày nghỉ của xưởng?
-- [ ] (B) Một công nhân đứng mấy máy? Có khu vực / dãy máy cố định theo người không?
+- [~] (B) Ca ngày 08–20, ca đêm 20–08 có đúng cho mọi bộ phận không? Có đảo ca theo tuần không? Ngày nghỉ của xưởng? → đảo ca 2 tuần, nghỉ Chủ nhật (02/12); còn hỏi: văn phòng / QC có theo ca không
+- [x] (B) Một công nhân đứng mấy máy? Có khu vực / dãy máy cố định theo người không? → linh hoạt theo KHSX từng ca (02/12)
 
 ## 2. Công nhân đứng máy
 - [x] (A) Công nhân dùng MES bằng gì: điện thoại cá nhân, tablet gắn máy, hay không dùng (tổ trưởng nhập hộ)? → điện thoại cá nhân (02/12, TO_CHUC.md)

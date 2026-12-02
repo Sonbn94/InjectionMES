@@ -10,3 +10,5 @@
 | 02/12/2026 | Xác nhận: tháo găng khi bấm, chữ ổn; chỉ số quan trọng OEE + sản lượng so KH; mỗi ca 5–8 kỹ thuật, 20–40 công nhân | anh Sơn |
 | 02/12/2026 | Xác nhận: đầu/cuối ca chưa có việc cố định trên MES; chưa giao ban bằng số liệu MES; PM khuôn do VP thống kê Excel + nhóm chat, khuôn PM phải chụp ảnh cho khách xác nhận; mục tiêu 3–6 tháng: bỏ giấy, nâng OEE/sản lượng, báo cáo tự động | anh Sơn |
 | 02/12/2026 | Xác nhận: PM 30k shot, cảnh báo 80%, ≤ 4.000 shot/ngày; "rút shot" = tháo counter chạy gấp rồi hạ khuôn PM; KT khuôn làm PM, VP gửi ảnh khách; QC riêng kiểm tại máy; 4 loại thông báo theo vai trò. Thêm bảng lệch quy định ↔ MES vào HIEN_TRANG | anh Sơn |
+| 02/12/2026 | Xác nhận: 4.000 shot/khuôn/24h (quá thì tháo counter); đảo ca 2 tuần, nghỉ Chủ nhật; công nhân linh hoạt theo KHSX. Đính chính: moldDefaultMaint trong DB đã = 30000; lệch thật là MOLD_DUE 90% (quy định 80%) | anh Sơn + đo DB |
+| 02/12/2026 | Đổi ngưỡng thông báo Sắp hạn PM `MOLD_DUE` 90% → 80% theo quy định (WebSetting Notify); 2 khuôn chuyển sang Sắp hạn | anh Sơn duyệt |
