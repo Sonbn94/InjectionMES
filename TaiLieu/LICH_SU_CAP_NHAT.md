@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (c) – Form thay khuôn gọn, số shot to ở lịch sử nhập, lý do Khác bắt buộc ghi chú (gói `2026-12-02c_form_thay_khuon_gon`)
+**Lý do**: anh Sơn (ảnh điện thoại 07:11–07:12): lịch sử nhập shot bị cắt mất số shot, không so được với ảnh; form Nhập liệu thay khuôn dài – Máy và Khuôn cùng 1 dòng, 1 nút QR chung; lý do dừng Khác phải bắt buộc ghi chú.
+**Nội dung** (`app.js`, `app.css`, `Api.cs`; Hydrogen viết, Claude sửa ≤ 5 dòng): `pageMolds` Nhập liệu: hàng `[Máy][Khuôn][QR]` (`.mform-r1`), ô tìm khuôn + số khuôn ngay dưới, hàng Thao tác + Từ lúc; 1 nút QR – mã máy → chọn máy, mã khuôn → chọn khuôn (đang Tháo khuôn: chọn máy đang lắp khuôn đó). `pageMoldShot` Lịch sử nhập: dòng điện thoại `.mslog` – số shot 18px đậm đầu dòng, "OCR n" nếu lệch, tên khuôn cắt "…". `dtAssign` + `Api.SetReason`: mã `KHAC` không ghi chú → báo lỗi 400 "Lý do Khác: bắt buộc nhập ghi chú.".
+**Kiểm tra**: kịch bản `KichBan\ThayKhuon_Form.mjs` 1366 / 1280 / 375 – Máy + Khuôn + QR cùng hàng, không cuộn ngang, không lỗi JS; API KHAC không ghi chú → 400, có ghi chú → ok; 29 trang × 3 cỡ 0 lỗi; anh Sơn duyệt ảnh. **ĐÃ CÀI 02/12 07:44**. Quay lại: `Backup\2026-12-02c_form_thay_khuon_gon_20261202_074444\Web`.
+
 ## 2026-12-02 (b) – Tiến độ vào Phân tích sản xuất, Ghép khuôn vào Danh mục, bỏ Danh sách KHSX (gói `2026-12-02b_tien_do_vao_phan_tich`)
 **Lý do**: anh Sơn: cho mục Tiến độ SX vào Phân tích sản xuất, tab Ghép khuôn vào Danh mục, bỏ tab KHSX vì đã đọc file định kỳ; cột PO tuần bỏ chữ "thiếu" cho ô còn 3 dòng.
 **Nội dung** (`app.js`, `app.css`, `huongdan.html`; Hydrogen viết, Claude sửa 1 dòng): `pageAnalysis` thêm tab đầu **Tiến độ** (`progressDay`, ẩn thanh lọc chung, dừng timer khi đổi tab; chỉ hiện khi có quyền trang progress). `pageCatalog(page, params)` thêm tab cuối **Ghép khuôn** (`progressMatch`, `?tab=planmatch&q=`). Trang `progress` ẩn khỏi menu, `#progress` → `#analysis?tab=prog`. Xóa `pageProgress`, `progressList`, `planEdit`, `planTemplate`. Quyền giữ nguyên theo trang progress (không đổi C#). CSS `.anaout.anaprog`. Cột PO tuần: số thiếu màu đỏ không chữ (title "Còn thiếu").
@@ -1837,3 +1842,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02a_shot_khuon_danh_sach** lúc 2026-12-02 06:53:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02a_shot_khuon_danh_sach_20261202_065316`
 
 > **Đã cài gói 2026-12-02b_tien_do_vao_phan_tich** lúc 2026-12-02 07:15:36 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02b_tien_do_vao_phan_tich_20261202_071529`
+
+> **Đã cài gói 2026-12-02c_form_thay_khuon_gon** lúc 2026-12-02 07:44:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02c_form_thay_khuon_gon_20261202_074444`

@@ -1,0 +1,1 @@
+﻿Thay khuôn: form Nhập liệu gọn (Máy + Khuôn + 1 nút QR chung cùng hàng, Thao tác + Từ lúc cùng hàng). Lịch sử nhập shot: số shot to rõ không bị cắt để so với ảnh. Lý do dừng Khác bắt buộc ghi chú (web + API).

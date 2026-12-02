@@ -3161,6 +3161,7 @@ function dtNoteBox() {
 }
 /** Gán lý do cho các dòng (lần dừng gộp hoặc từng sự kiện); ghi nhớ lý do / ghi chú hay dùng. */
 function dtAssign(rows, grouped, code, note) {
+  if (code === 'KHAC' && !String(note || '').trim()) { toast('Lý do Khác: bắt buộc nhập ghi chú.', true); return Promise.reject(new Error('Lý do Khác: bắt buộc nhập ghi chú.')); }   // 02/12/2026
   var ids = [];
   rows.forEach(function (r) { if (r.Ids) String(r.Ids).split(',').forEach(function (x) { ids.push(+x); }); else ids.push(r.Id); });
   return api('POST', '/api/downtime/reason', { ids: ids, reason: code, note: note || '', groups: grouped ? rows.length : '' }).then(function () {
@@ -3226,7 +3227,7 @@ function pageMolds(page, params) {
     mold = sel([]), t = h('input', { type: 'datetime-local', value: localInput(new Date()) }), note = h('input', { type: 'text', placeholder: 'Ghi chú' });   // không chọn sẵn khuôn nào (tránh ghi nhầm khuôn đầu danh sách)
   var cur = h('div', { class: 'hint', style: 'width:100%' }), mounted = [];
   // tìm khuôn nhanh: gõ vài chữ (không cần dấu, nhiều từ = phải có đủ các từ) → danh sách chỉ còn khuôn khớp, tự chọn khuôn đầu tiên
-  var moldQ = h('input', { type: 'search', placeholder: MOLD_Q, style: 'width:260px' }), moldN = h('span', { class: 'hint' });
+  var moldQ = h('input', { type: 'search', placeholder: MOLD_Q }), moldN = h('span', { class: 'hint mform-cnt' });
   // quét QR (18/11/2026): tem trên máy = mã máy (A-01…), tem trên khuôn = mã tài sản (R2679BD8…). Không có tem: chọn tay như cũ.
   var qrPicked = null;                                              // khuôn vừa chọn bằng QR → khung "Khuôn lắp vào" tự xác nhận
   function pickMachine(id, name) {
@@ -3241,27 +3242,38 @@ function pageMolds(page, params) {
     mold.dispatchEvent(new Event('change'));
     toast('Đã chọn khuôn ' + r.name + (r.mounted ? ' (đang lắp ' + r.mounted + ')' : '') + '.');
   }
-  var machineQr = qrIcon('QR máy', function () {
-    scanQr('machine', 'Quét tem QR trên máy đúc').then(function (r) {
-      if (r.kind === 'machine') {
-        pickMachine(r.id, r.name);
-        if (act.value === 'mount' && !mold.value) setTimeout(function () { moldQr.click(); }, 400);   // quét máy xong mở luôn camera quét tem khuôn (Hủy = chọn khuôn bằng tay)
+  var qrBtn = qrIcon('QR', function () {
+    scanQr('mold', 'Quét tem QR trên máy hoặc khuôn').then(function (r) {
+      if (r.kind === 'machine') { pickMachine(r.id, r.name); return; }
+      if (r.kind === 'mold') {
+        if (act.value === 'unmount') {
+          var mnt = mounted.filter(function (x) { return String(x.MoldId) === String(r.id); })[0];
+          if (mnt) { pickMachine(mnt.MachineId, mnt.Machine); return; }
+          if (r.mounted) {
+            var mc = (L.machines || []).filter(function (x) { return x.name === r.mounted; })[0];
+            if (mc) { pickMachine(mc.id, mc.name); return; }
+          }
+          toast(!r.active ? 'Khuôn ' + r.name + ' đang ngừng sử dụng (Danh mục → Khuôn).' : 'Khuôn ' + r.name + ' hiện không lắp trên máy nào.', true);
+          return;
+        }
+        pickMold(r); return;
       }
-      else if (r.kind === 'mold') toast('Đây là QR khuôn ' + r.name + ' – quét tem QR trên máy đúc (hoặc bấm "QR khuôn").', true);
-      else toast('QR "' + r.text + '" không khớp mã máy nào (Danh mục → Máy). Chọn máy trong danh sách.', true);
-    }).catch(function (e) { if (e) fail(e); });
-  });
-  var moldQr = qrIcon('QR khuôn', function () {
-    scanQr('mold', 'Quét tem QR trên khuôn').then(function (r) {
-      if (r.kind === 'mold') { pickMold(r); return; }
-      if (r.kind === 'machine') { pickMachine(r.id, r.name); toast('Đây là QR máy – đã chọn máy ' + r.name + '. Quét tiếp tem trên khuôn.'); return; }
       if (r.installed === false) { toast('Chưa cài Database\\21_MaTaiSan.sql – chưa dùng được QR khuôn.', true); return; }
+      if (act.value === 'unmount') { toast('QR "' + r.text + '" không khớp mã máy nào (Danh mục → Máy).', true); return; }
       if (!mold.value) { toast('QR "' + r.text + '" chưa gán cho khuôn nào. Chọn khuôn trong danh sách rồi quét lại để gán mã (hoặc khai báo ở Danh mục → Khuôn).', true); return; }
       var name = mold.options[mold.selectedIndex].text.split('  [')[0];
       return assignQr(r, mold.value, name, null).then(function (okd) { if (okd) { qrPicked = { id: Number(mold.value), text: r.text }; loadExpect(); } });
     }).catch(function (e) { if (e) fail(e); });
   });
-  var moldLab = [h('label', { text: 'Khuôn' }), moldQ, moldQr, mold, moldN];
+  note.className = 'mform-note';
+  var moldWrap = h('div', { class: 'mfld mfld-k' }, field('Khuôn', mold));
+  var moldQRow = h('div', { class: 'mform-q' }, [moldQ, moldN]);
+  var formBar = h('div', { class: 'bar mform' }, [
+    h('div', { class: 'mform-r1' }, [h('div', { class: 'mfld mfld-m' }, field('Máy', machine)), moldWrap, qrBtn]),
+    moldQRow,
+    h('div', { class: 'mform-r2' }, [h('div', { class: 'mfld' }, field('Thao tác', act)), h('div', { class: 'mfld' }, field('Từ lúc', t))]),
+    note, cur
+  ]);
   function fillMolds() {
     var ws = words(moldQ.value), keep = mold.value, byMold = {}, n = 0, all = L.molds || [];
     mounted.forEach(function (x) { byMold[x.MoldId] = x; });
@@ -3322,7 +3334,9 @@ function pageMolds(page, params) {
   function showState() {
     var un = act.value === 'unmount';
     nowT();
-    moldLab.forEach(function (e) { e.style.display = un ? 'none' : ''; });
+    formBar.classList.toggle('unmount', un);
+    moldWrap.style.display = un ? 'none' : '';
+    moldQRow.style.display = un ? 'none' : '';
     saveBtn.textContent = un ? 'Ghi tháo khuôn' : 'Ghi lắp khuôn';
     fillMolds();                                                    // đánh dấu khuôn đang lắp ở máy nào
     var m = mounted.filter(function (x) { return String(x.MachineId) === machine.value; })[0];
@@ -3336,7 +3350,7 @@ function pageMolds(page, params) {
   t.addEventListener('input', function () { tTouched = true; });
   function nowT() { if (!tTouched) t.value = localInput(new Date()); }
   var et = entryTabs(page, canEdit('molds'), 'Lịch sử thay khuôn');
-  et.entry.appendChild(h('div', { class: 'bar' }, [].concat(field('Máy', machine), [machineQr], field('Thao tác', act), moldLab, field('Từ lúc', t), [note, cur])));
+  et.entry.appendChild(formBar);
 
   // ---- số đếm shot trên khuôn + ảnh bộ đếm (18/11/2026): khuôn tháo ra (bắt buộc) và khuôn lắp vào (khuyến khích)
   var oldBox = counterBox('Khuôn tháo ra', true), newBox = counterBox('Khuôn lắp vào', false), exp = null, expSeq = 0;
@@ -4407,7 +4421,7 @@ function pageMoldShot(page, params) {
       { key: 'CounterValue', label: 'Số shot', num: true,
         fmt: function (v, r) {
           var main = (v === null ? '–' : num(v)) + (r.IsReset ? ' (reset)' : '');
-          return h('div', null, [h('div', { text: main }), h('div', { style: 'color:var(--dim);font-size:12px', text: srcText(r) })]);
+          return h('div', { class: 'mslog-cell' }, [h('div', { class: 'mslog-cval', text: main }), h('div', { style: 'color:var(--dim);font-size:12px', text: srcText(r) })]);
         },
         csv: function (v, r) { return ((v === null ? '–' : num(v)) + (r.IsReset ? ' (reset)' : '')) + ' · ' + srcText(r); } },
       { key: 'Status', label: 'Trạng thái', wrap: true,
@@ -4449,8 +4463,21 @@ function pageMoldShot(page, params) {
         b.appendChild(grid(rows, cols, {
           sortId: 'moldshot-log', empty: 'Chưa có lần nhập nào trong khoảng này.',
           mobile: function (r) {
-            return mline(r.MoldName + ' · ' + (r.CounterValue === null ? '–' : num(r.CounterValue)),
-              fmtDT(r.ReadAt).slice(0, 16) + ' · ' + srcText(r) + ' · ' + (r.CreatedBy || ''), thumb(r));
+            var shotTxt = (r.CounterValue === null || r.CounterValue === undefined ? '–' : num(r.CounterValue)) + (r.IsReset ? ' (reset)' : '');
+            var ocrDiff = r.OcrValue !== null && r.OcrValue !== undefined && (r.CounterValue === null || Number(r.OcrValue) !== Number(r.CounterValue));
+            var subTxt = [fmtDT(r.ReadAt).slice(0, 16), srcText(r), r.CreatedBy].filter(Boolean).join(' · ');
+            var th = thumb(r);
+            return h('div', { class: 'mline mslog' }, [
+              h('div', { class: 'mmain' }, [
+                h('div', { class: 'mslog-top' }, [
+                  h('span', { class: 'mslog-shot', text: shotTxt }),
+                  ocrDiff ? h('span', { class: 'mslog-ocr', text: 'OCR ' + num(r.OcrValue) }) : null
+                ]),
+                h('b', { class: 'mslog-mold', text: r.MoldName || '' }),
+                subTxt ? h('small', { class: 'mslog-sub', text: subTxt }) : null
+              ]),
+              th ? h('div', { class: 'mright' }, th) : null
+            ]);
           }
         }));
       }

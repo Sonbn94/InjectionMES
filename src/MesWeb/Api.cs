@@ -613,6 +613,7 @@ namespace MesWeb
             if (ids == null || ids.Count == 0) throw new ApiException(400, "Chưa chọn dòng nào.");
             if (ids.Count > 20000) throw new ApiException(400, "Chọn quá nhiều – tối đa 20 000 lần dừng mỗi lần gán.");   // 1 lần dừng gộp có thể gồm hàng trăm sự kiện (19/11)
             string note = c.S("note", "");
+            if (reason == "KHAC" && note.Trim() == "") throw new ApiException(400, "Lý do Khác: bắt buộc nhập ghi chú.");   // anh Sơn 02/12/2026
             var list = new List<long>();
             foreach (var o in ids) list.Add(Convert.ToInt64(o));
             DowntimeLog.Write(string.Join(",", list), reason, note.Trim() == "" ? null : note.Trim(), c.Session.UserName, "manual", false);

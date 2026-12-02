@@ -1,22 +1,22 @@
-﻿CẬP NHẬT – 2026-12-02 07:15:28
-Gói: 2026-12-02b_tien_do_vao_phan_tich
+﻿CẬP NHẬT – 2026-12-02 07:44:44
+Gói: 2026-12-02c_form_thay_khuon_gon
 Lý do / nội dung:
-   Tiến độ sản xuất chuyển vào Phân tích sản xuất (tab Tiến độ); Ghép khuôn chuyển vào Danh mục (tab Ghép khuôn); bỏ tab Danh sách KHSX (KHSX đọc định kỳ từ file Excel). Cột PO tuần bỏ chữ "thiếu" (số thiếu màu đỏ) để ô còn 3 dòng.
+   Thay khuôn: form Nhập liệu gọn (Máy + Khuôn + 1 nút QR chung cùng hàng, Thao tác + Từ lúc cùng hàng). Lịch sử nhập shot: số shot to rõ không bị cắt để so với ảnh. Lý do dừng Khác bắt buộc ghi chú (web + API).
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02b_tien_do_vao_phan_tich_20261202_071529\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02c_form_thay_khuon_gon_20261202_074444\Web
+   + MesWeb.exe
    + wwwroot\app.css
    + wwwroot\app.js
-   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261202.log:
-     2026-12-02 07:05:24 OCR bộ đếm: 2806 ms · gemini-3-flash-preview · Key 1 (dự phòng) · 830+67 tok
-     2026-12-02 07:06:51 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-02 07:15:29 === MesWeb đã dừng ===
-     2026-12-02 07:15:31 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-02 07:15:31 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-02 07:34:32 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-02 07:44:44 === MesWeb đã dừng ===
+     2026-12-02 07:44:51 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-02 07:44:51 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-02 07:44:52 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 18/10–01/01, PO tuần 29 mã, bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02b_tien_do_vao_phan_tich_20261202_071529\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02c_form_thay_khuon_gon_20261202_074444\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
