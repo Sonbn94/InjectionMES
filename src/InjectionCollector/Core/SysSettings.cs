@@ -126,6 +126,7 @@ namespace InjectionCollector.Core
             I(GKeep, "keepCollectorLogDays", "Giữ nhật ký Collector trong DB", 90, 7, 3650, "ngày", "Dọn log hoạt động nội bộ của dịch vụ Collector trong DB cũ hơn số ngày này lúc 02:00.", false, "SQL"),
             N(GKeep, "photoKeepYears", "Giữ ảnh (bộ đếm, check sheet, lỗi đúc)", 3, 0.5, 20, "năm", "Ảnh chụp cũ hơn số năm này sẽ tự xóa định kỳ; riêng ảnh vùng số phục vụ OCR (_so.jpg) luôn giữ vĩnh viễn.", false, "Web"),
             I(GKeep, "commKeepDays", "Giữ số liệu giám sát truyền thông / máy chủ", 45, 7, 730, "ngày", "Dọn dữ liệu thống kê truyền thông máy đúc (CommStat) và sức khỏe máy chủ (SysStat) cũ hơn số ngày này.", false, "Web"),
+            I(GKeep, "backupKeepBak", "Giữ bản sao lưu gốc (.bak)", 2, 1, 30, "bản", "Số bản .bak (chưa nén) mới nhất giữ trên server; bản .bak cũ hơn sẽ bị xóa khi đã có bản .7z cùng tên kiểm tra đạt. Bản .7z vẫn giữ theo số ngày ở trang Sao lưu.", false, "Web"),
             I(GKeep, "logFileDays", "Giữ file nhật ký (web, Collector)", 30, 3, 365, "ngày", "Xóa file log văn bản trong thư mục logs của Web và Collector cũ hơn số ngày này.", false, "Web"),
             I(GKeep, "shotReportKeepDays", "Giữ file báo cáo shot khách hàng", 90, 7, 3650, "ngày", "Xóa file Excel báo cáo shot khách hàng cũ hơn số ngày này; luôn giữ lại bản mới nhất của mỗi khách.", false, "Web"),
 

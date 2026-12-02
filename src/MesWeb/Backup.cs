@@ -19,7 +19,7 @@ namespace MesWeb
     /// <summary>
     /// Trang "Sao lưu dữ liệu" (26/11/2026 – TaiLieu\PHUONG_AN_SAO_LUU_CLOUD.md), chỉ Quản trị.
     /// Mỗi lần: BACKUP DATABASE (COMPRESSION, CHECKSUM) → RESTORE VERIFYONLY → nén + mã hóa 7z (AES-256, mã hóa cả tên file)
-    /// → chép sang thư mục thứ 2 → tải lên nơi lưu ngoài (ICloudTarget) → xóa bản cũ → ghi dbo.BackupRun.
+    /// → kiểm tra .7z (7z t) → chép sang thư mục thứ 2 → tải lên nơi lưu ngoài (ICloudTarget) → xóa bản cũ → xóa .bak cũ (giữ N bản mới nhất, Cài đặt hệ thống backupKeepBak) → ghi dbo.BackupRun.
     /// BACKUP / RESTORE chạy bằng tài khoản Windows của dịch vụ MesWeb (SYSTEM – sysadmin trên SQL), KHÔNG dùng mes_app.
     /// Mật khẩu (nơi lưu ngoài, mã hóa file) lưu trong WebSetting 'Backup' đã mã hóa DPAPI (LocalMachine) – không bao giờ gửi về trình duyệt.
     /// Tác vụ Windows 'InjectionMES Backup' (02:00, backup_database.bat) vẫn chạy làm dự phòng; lịch tự động trên web dùng lại
@@ -296,6 +296,9 @@ namespace MesWeb
                     }
                 string o; int code = Run(z7, "a -t7z -mx=5 -mhe=on -y -p" + Q(zipPass) + " " + Q(zip) + " " + string.Join(" ", items), 60, out o);
                 if (code != 0 || !File.Exists(zip)) throw new BackupException("7-Zip lỗi (mã " + code + "): " + Cut(o, 300));
+                Step("kiểm tra file .7z");
+                code = Run(z7, "t -y -p" + Q(zipPass) + " " + Q(zip), 60, out o);
+                if (code != 0) throw new BackupException("7-Zip kiểm tra file .7z lỗi (mã " + code + "): " + Cut(o, 300));
                 r["ZipFile"] = zip; r["ZipMB"] = Math.Round(new FileInfo(zip).Length / 1048576m, 1); r["PasswordNo"] = s.ZipPassNo;
             }
             else if (s.CloudOn) throw new BackupException("Chưa đặt mật khẩu mã hóa – không gửi bản sao lưu ra ngoài khi chưa mã hóa.");
@@ -343,11 +346,24 @@ namespace MesWeb
         }
         static string QuoteName(string n) { return "[" + n.Replace("]", "]]") + "]"; }
 
-        /// <summary>Xóa MES_*.bak / .7z cũ hơn keepDays (luôn giữ 3 bản mới nhất).</summary>
+        /// <summary>Xóa MES_*.bak / .7z cũ hơn keepDays (luôn giữ 3 bản mới nhất) và xóa .bak cũ hơn backupKeepBak bản khi đã có .7z cùng tên.</summary>
         static void Clean(string dir, int keepDays)
         {
             var files = new DirectoryInfo(dir).GetFiles("MES_2*.*").Where(f => f.Extension == ".bak" || f.Extension == ".7z").OrderByDescending(f => f.LastWriteTime).ToList();
             foreach (var f in files.Skip(3)) if (f.LastWriteTime < DateTime.Now.AddDays(-keepDays)) try { f.Delete(); } catch { }
+
+            int keepBak = 2;
+            try { keepBak = Math.Max(1, SysSettings.Int("backupKeepBak")); } catch { keepBak = 2; }
+            var baks = new DirectoryInfo(dir).GetFiles("MES_2*.bak").Where(f => f.Extension.Equals(".bak", StringComparison.OrdinalIgnoreCase)).OrderByDescending(f => f.LastWriteTime).ToList();
+            foreach (var bak in baks.Skip(keepBak))
+            {
+                try
+                {
+                    var zip = new FileInfo(Path.ChangeExtension(bak.FullName, ".7z"));
+                    if (zip.Exists && zip.Length > 0 && zip.LastWriteTime >= bak.LastWriteTime) bak.Delete();
+                }
+                catch { }
+            }
         }
 
         static int MirrorPhotos(string dest)

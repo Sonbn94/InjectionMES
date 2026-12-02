@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (j) – Giảm dung lượng sao lưu (gói `2026-12-02j_giam_dung_luong_sao_luu`)
+**Lý do**: thư mục sao lưu `D:\MES_Backup` mỗi ngày giữ cả `.bak` (275 MB, SQL Express không hỗ trợ nén) và `.7z` (21,5 MB, nhỏ hơn ~13 lần) trong 30 ngày, tăng ~50 MB/ngày.
+**Nội dung**:
+- **PA1** (`src\InjectionCollector\Core\SysSettings.cs`, `src\MesWeb\Backup.cs`): thêm cài đặt hệ thống `backupKeepBak` (nhóm Lưu trữ dữ liệu, mặc định `2`, min `1`, max `30` bản); `BackupApi.DoBackup()` kiểm tra file `.7z` bằng `7z t -y -p...` sau khi nén; `BackupApi.Clean()` giữ `backupKeepBak` file `MES_2*.bak` mới nhất và chỉ xóa `.bak` cũ hơn khi đã có `.7z` cùng tên hợp lệ (`Length > 0`, `LastWriteTime >= .bak`). Giữ nguyên luật cũ 30 ngày và `Database\backup_database.bat`.
+- **PA2** (`Database\62_NenDuLieuBangLon.sql`, `Database\THU_TU_CAI_DAT.txt`): nén dữ liệu `DATA_COMPRESSION = PAGE` (idempotent, dynamic SQL với `QUOTENAME`, in MB trước/sau) cho các bảng `Shot`, `Sample`, `CommStat`, `SysStat`.
+**Kiểm tra**: build 0 lỗi; `Clean()` thử 8/8 trường hợp đúng (thư mục tạm); `7z t` đúng mật khẩu mã 0, sai mã 2; SQL 62 trên MES_THU 2 lần (lần 2 bỏ qua), bản sao lưu MES_THU 297 → 218 MB (−27%); ChayKiemTra 29 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 02/12 15:58** (bản thật: Shot 113 → 85 MB, Sample 76 → 51 MB, CommStat 38 → 8 MB, SysStat 0,7 → 0,3 MB; Collector ghi shot bình thường sau cài). Quay lại: `Backup\2026-12-02j_giam_dung_luong_sao_luu_20261202_155827\Web` (nén PAGE không cần quay lại – muốn bỏ: `ALTER INDEX ALL … REBUILD WITH (DATA_COMPRESSION = NONE)`).
+
 ## 2026-12-02 (i) – Giảm log đóng/mở cổng 8504/8505 Sumitomo (gói `2026-12-02i_giam_log_sumitomo`)
 **Lý do**: anh Sơn hỏi vì sao log Collector toàn "đóng kết nối" – ~40.000 dòng/ngày (65% log) là máy Sumitomo tự đóng/mở lại kênh điều kiện ép 8504/8505 mỗi 30 s (vô hại, shot đi 8501, sự kiện đi 8502).
 **Nội dung**: `SumitomoDriver.cs` – `Session()`: 8504/8505 "máy đóng kết nối" không ghi từng lần, không gán `LastError`, đếm theo `Station.DtpCloseCount` và ghi 1 dòng tóm tắt / máy / 60 phút; `DtpIn()`: "đã kết nối cổng yêu cầu 8505" chỉ ghi lần đầu. Lỗi khác (8501/8502, gửi danh sách mã cột, lỗi socket) ghi như cũ. `TaiLieu/Sumitomo_iii.md` mục 12 thêm ghi chú.
@@ -1887,3 +1894,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02h_chuan_hoa_mau** lúc 2026-12-02 14:15:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02h_chuan_hoa_mau_20261202_141519`
 
 > **Đã cài gói 2026-12-02i_giam_log_sumitomo** lúc 2026-12-02 14:51:48 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02i_giam_log_sumitomo_20261202_145141`
+
+> **Đã cài gói 2026-12-02j_giam_dung_luong_sao_luu** lúc 2026-12-02 15:58:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02j_giam_dung_luong_sao_luu_20261202_155827`

@@ -1,0 +1,7 @@
+﻿Ngày: 02/12/2026
+Lý do: anh Sơn duyệt PA1 + PA2 giảm dung lượng sao lưu DB (D:\MES_Backup giữ cả .bak không nén 275 MB và .7z 21,5 MB mỗi ngày, tăng ~50 MB/ngày).
+Thay đổi:
+- MesWeb.exe (Backup.cs): kiểm tra file .7z bằng 7z t sau khi nén; chỉ giữ backupKeepBak (mặc định 2) file .bak mới nhất, .bak cũ hơn chỉ xóa khi có .7z cùng tên hợp lệ. Luật 30 ngày giữ nguyên.
+- SysSettings: cài đặt mới backupKeepBak (Cài đặt hệ thống → Lưu trữ dữ liệu).
+- SQL 62_NenDuLieuBangLon.sql: nén DATA_COMPRESSION = PAGE cho Shot, Sample, CommStat, SysStat (idempotent; rebuild khóa bảng vài giây).
+Không dừng InjectionCollector.
