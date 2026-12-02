@@ -51,3 +51,5 @@ Thao tác ghi 7 ngày theo Role: Admin – thay khuôn 18, ghi shot 28, xác nh�
 | Mỗi khuôn ≤ 4.000 shot / 24 h (quá thì phải tháo counter) | Chưa có cảnh báo | Ý tưởng: cảnh báo khuôn > 4.000 shot / 24 h (nhắc tháo counter) |
 | Thông báo theo vai trò (4 loại) | Có: STOP_LONG 15 phút (Supervisor + Engineer), ALARM 5, OFFLINE 10 (Admin), MOLD_DUE / MOLD_OVER, SYSTEM. Chưa có: sản lượng chậm so KH (trưởng ca), tóm tắt cuối ca (quản lý) | Ý tưởng #8 + quy tắc mới |
 | Chỉ kỹ thuật đúc sửa điều kiện đúc | Mọi Engineer sửa được `#cond` | Ý tưởng #3 |
+| Nhân viên văn phòng xác nhận số shot lệch + làm báo cáo shot khách hằng ngày | Xác nhận shot cần Role ≥ Supervisor; chưa rõ VP có tài khoản riêng | Kiểm tra / tạo tài khoản VP (Supervisor) – hỏi anh |
+| KHSX hay đổi giữa ca | MES đọc `D:\MES_KHSX` định kỳ | Kiểm tra chu kỳ đọc lại KHSX đủ nhanh khi đổi giữa ca |

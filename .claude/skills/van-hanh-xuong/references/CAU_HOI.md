@@ -24,15 +24,15 @@
 
 ## 4. Khuôn & kỹ thuật
 - [x] (A) Ai thay khuôn (đội riêng hay công nhân + kỹ thuật)? Ai bấm ghi nhận thay khuôn trên MES? → kỹ thuật khuôn thay + tự ghi (02/12, TO_CHUC.md)
-- [~] (A) Ai chụp / nhập số shot khuôn (bộ đếm cơ khí), bao lâu một lần? Ai xác nhận số lệch? → kỹ thuật nào cũng nhập, theo số đỏ menu (02/12); còn hỏi: ai xác nhận số lệch
+- [x] (A) Ai chụp / nhập số shot khuôn (bộ đếm cơ khí), bao lâu một lần? Ai xác nhận số lệch? → kỹ thuật nào cũng nhập, theo số đỏ menu (02/12); VP xác nhận số lệch (02/12)
 - [x] (A) Ai được đặt điều kiện đúc chuẩn và sửa setpoint trên máy? Có quy định phải ghi chú khi đổi thông số không? → chỉ kỹ thuật đúc; muốn ghi lý do trên MES (02/12, TO_CHUC.md)
 - [x] (B) Bảo dưỡng khuôn (BD) theo shot: ai lên lịch, ai làm, ghi ở đâu ngoài MES? → VP thống kê Excel + nhóm chat; ảnh PM gửi khách xác nhận (02/12); PM 30k shot, cảnh báo 80%, KT khuôn làm, VP gửi ảnh (02/12, TO_CHUC.md)
 - [ ] (C) Bảo trì máy (không phải khuôn): ai phụ trách, có muốn ghi trên MES không?
 
 ## 5. Kế hoạch – kho – QC
-- [~] (A) Ai lập file Excel KHSX, cập nhật lúc nào, để ở đâu? Có đổi kế hoạch giữa ca không? → phòng kế hoạch, hằng ngày (02/12); còn hỏi: đổi giữa ca
+- [x] (A) Ai lập file Excel KHSX, cập nhật lúc nào, để ở đâu? Có đổi kế hoạch giữa ca không? → phòng kế hoạch, hằng ngày (02/12); hay đổi giữa ca, file D:MES_KHSX (02/12)
 - [~] (B) QC kiểm tra ở đâu (tại máy / khu QC)? NG do QC phát hiện có nhập MES không? → QC riêng, kiểm tại máy (02/12); NG ghi giấy
-- [ ] (B) Báo cáo shot cho khách hàng: ai làm, gửi khách nào, bao lâu một lần?
+- [~] (B) Báo cáo shot cho khách hàng: ai làm, gửi khách nào, bao lâu một lần? → hằng ngày đầu buổi sáng theo form khách (02/12); còn hỏi: ai làm, khách nào
 - [ ] (C) Kho nguyên liệu / thành phẩm có liên quan MES không (sấy hạt, xuất kho theo lệnh)?
 
 ## 6. Quản lý & sử dụng số liệu
@@ -45,5 +45,5 @@
 - [ ] (A) Bộ phận / ca nào dùng MES tốt, chỗ nào còn ghi giấy song song?
 - [x] (A) 3 việc nhập liệu bị bỏ sót / trễ nhiều nhất hiện nay? → lý do dừng, số shot khuôn (02/12)
 - [x] (A) Phàn nàn thường gặp của công nhân / tổ trưởng về MES? → nhập mất thời gian / nhiều bước; chưa quen, cần đào tạo (02/12, TO_CHUC.md)
-- [ ] (B) Wi-Fi xưởng có chỗ nào yếu / mất sóng không (ảnh hưởng điện thoại, tablet)?
+- [x] (B) Wi-Fi xưởng có chỗ nào yếu / mất sóng không (ảnh hưởng điện thoại, tablet)? → ổn định toàn xưởng (02/12)
 - [x] (C) Mục tiêu 3–6 tháng tới với MES (giấy → 0, OEE mục tiêu, mở rộng máy…)? → bỏ giấy, nâng OEE/sản lượng, báo cáo tự động (02/12, HIEN_TRANG)

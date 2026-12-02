@@ -61,3 +61,7 @@ Nguồn đối chiếu: `src/MesWeb/Access.cs`, `TaiLieu/TINH_NANG.md`, `.claude
 | 02/12/2026 | **4.000 shot = mỗi khuôn trong 24 giờ chỉ được ghi nhận tối đa 4.000 shot; cần chạy gấp quá 4.000 thì phải tháo shot counter.** |
 | 02/12/2026 | **Ca: đảo ca 2 tuần một lần** (mỗi ca làm 2 tuần rồi đổi), **nghỉ Chủ nhật**. |
 | 02/12/2026 | **Công nhân đứng máy linh hoạt theo KHSX từng ca**, không cố định máy / dãy. |
+| 02/12/2026 | **Xác nhận số shot khuôn bị lệch: nhân viên văn phòng (người thống kê PM).** → nhân viên VP cần tài khoản MES có quyền xác nhận ở `#moldshot` (≥ Supervisor) – chưa rõ đã có chưa. |
+| 02/12/2026 | **Báo cáo shot cho khách hàng: hằng ngày, đầu buổi sáng, theo form khách yêu cầu** (`#shotreport`; người làm chưa nói rõ – nhiều khả năng văn phòng). |
+| 02/12/2026 | **Wi-Fi ổn định toàn xưởng.** |
+| 02/12/2026 | **KHSX hay đổi giữa ca; file ở `D:\MES_KHSX`** (đúng thư mục MES đang đọc). |
