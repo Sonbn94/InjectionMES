@@ -1,0 +1,1 @@
+﻿Số đỏ Shot khuôn giống Lý do dừng: menu / thanh dưới = khuôn chờ nhập số shot + số đếm chờ xác nhận; tab Nhập liệu / Danh sách có số riêng; tự làm mới 2 phút và ngay sau khi ghi / xác nhận / xóa. API /api/moldcounter/summary đếm số khuôn chờ nhập (không đếm số lần lắp/tháo).

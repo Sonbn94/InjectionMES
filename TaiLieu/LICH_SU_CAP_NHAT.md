@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (g) – Số đỏ Shot khuôn (gói `2026-12-02g_so_do_shot_khuon`)
+**Lý do**: anh Sơn (ảnh điện thoại 12:50): có khuôn chờ nhập số shot nhưng không có số đỏ như Lý do dừng.
+**Nội dung** (`app.js` Hydrogen viết; `MoldShot.cs` Claude sửa 1 dòng): `refreshMsBadge()` gọi `/api/moldcounter/summary` → `setBadge('moldshot', chờ nhập + chờ xác nhận)`, tab trong trang `ms:entry` (Nhập liệu) / `ms:hist` (Danh sách); timer 2 phút như Lý do dừng (chỉ khi có quyền sửa Shot khuôn); gọi lại ngay sau ghi / xác nhận / xóa lần đọc. `entryTabs(…, badges)` thêm tham số gắn số đỏ vào tab. API summary: `Missing` = số KHUÔN chờ nhập (trước là tổng số lần lắp/tháo thiếu số – 1 khuôn có thể tính 2), khớp khung "Khuôn chờ nhập số shot (N)" và ô Tổng quan. Thay khuôn: chưa có số đỏ (cần API mới).
+**Kiểm tra**: kịch bản `KichBan\SoDo_ShotKhuon.mjs` (MES_THU sao từ MES 02/12 sáng): số đỏ 3 = khung 3 khuôn, 1366 / 375 không lỗi JS; 29 trang × 3 cỡ 0 lỗi; anh Sơn duyệt ảnh. **ĐÃ CÀI 02/12 13:12**. Quay lại: `Backup\2026-12-02g_so_do_shot_khuon_20261202_131227\Web`.
+
 ## 2026-12-02 (f) – Chip chọn nhanh khoảng ngày (gói `2026-12-02f_chip_ngay_qr_khuon`)
 **Lý do**: anh Sơn (ảnh Phân tích sản xuất → Theo khuôn): khung lọc Từ ngày / Đến ngày thêm chip tìm nhanh hôm kia, hôm qua, hôm nay, 7 ngày…
 **Nội dung** (`app.js`, `app.css`; Hydrogen viết): helper `dateChips(from, to, onPick)` – chip Hôm nay · Hôm qua · Hôm kia · 7 ngày · 30 ngày · Tháng này; bấm → điền 2 ô ngày + tải lại 1 lần (`onPick` hoặc 1 sự kiện change trên ô Đến ngày); chip khớp khoảng ngày hiện tại sáng `on`. `listPage` thêm `barTail`. Gắn ở: Thay đổi thông số (theo máy, theo khuôn), Cảnh báo máy, OEE theo ca, Chưa gán lý do theo ca, Sản phẩm lỗi, Phân tích sản xuất, Báo cáo check sheet, Ảnh check sheet. Trang chỉ có Từ ngày: không gắn. CSS `.datechips` / `.dchip`, điện thoại 1 hàng vuốt ngang. Gói này mang lại cả bản sửa tem QR của gói (e) (đã cài trước).
@@ -1866,3 +1871,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02e_sua_tem_qr_ma_dai** lúc 2026-12-02 11:42:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02e_sua_tem_qr_ma_dai_20261202_114156`
 
 > **Đã cài gói 2026-12-02f_chip_ngay_qr_khuon** lúc 2026-12-02 12:27:26 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02f_chip_ngay_qr_khuon_20261202_122714`
+
+> **Đã cài gói 2026-12-02g_so_do_shot_khuon** lúc 2026-12-02 13:12:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02g_so_do_shot_khuon_20261202_131227`

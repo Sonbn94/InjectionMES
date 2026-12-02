@@ -35,7 +35,7 @@ namespace MesWeb
             w.Map("GET", "/api/moldcounter/photo/{id}", Role.Viewer, Photo);
             w.Map("GET", "/api/moldcounter/summary", Role.Viewer, c => Safe(() => Sql.Query(
                 "SELECT SUM(CASE WHEN MaintLevel = 1 THEN 1 ELSE 0 END) AS Due, SUM(CASE WHEN MaintLevel = 2 THEN 1 ELSE 0 END) AS Overdue, " +
-                "SUM(PendingCount) AS Pending, SUM(MissingCount) AS Missing FROM dbo.vw_MoldShotStatus WHERE Active = 1")));
+                "SUM(PendingCount) AS Pending, SUM(CASE WHEN MissingCount > 0 THEN 1 ELSE 0 END) AS Missing FROM dbo.vw_MoldShotStatus WHERE Active = 1")));
         }
 
         static object Safe(Func<object> f)

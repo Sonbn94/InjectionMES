@@ -1051,6 +1051,7 @@ function shellBuild() {
     sheet.addEventListener('touchend', function () { if (y0 === null) return; y0 = null; if (dy > 70) toggleSheet(false); else sheet.style.transform = ''; });
   })();
   function logout() {
+    clearInterval(state.msTimer); state.msOn = false;
     api('POST', '/api/logout').then(function () { }, function () { }).then(function () { state.user = null; stopPage(); window.onhashchange = null; location.hash = ''; loginForm(); });
   }
   var shellEl = h('div', { class: 'shell' }, [side, h('div', { class: 'scrim', onclick: function () { shellEl.classList.remove('open'); toggleSheet(false); } }),
@@ -1065,6 +1066,11 @@ function shellBuild() {
   clearInterval(state.dtTimer); state.dtOn = false;                 // số lần dừng chưa có lý do (19/11/2026)
   if (canView(pageById('downtime')) && canEdit('downtime')) {
     state.dtOn = true; refreshDtBadge(); state.dtTimer = setInterval(function () { if (!state.user) { clearInterval(state.dtTimer); return; } refreshDtBadge(); }, 120000);
+  }
+  clearInterval(state.msTimer); state.msOn = false;                 // khuôn chờ nhập số shot + số đếm chờ xác nhận (02/12/2026)
+  setBadge('moldshot', 0); setBadge('ms:entry', 0); setBadge('ms:hist', 0);
+  if (canView(pageById('moldshot')) && canEdit('moldshot')) {
+    state.msOn = true; refreshMsBadge(); state.msTimer = setInterval(function () { if (!state.user) { clearInterval(state.msTimer); return; } refreshMsBadge(); }, 120000);
   }
   clearInterval(state.csTimer); state.csOn = false;                 // việc check sheet cần chú ý (24/11/2026)
   if (links.checksheet) {
@@ -2066,7 +2072,7 @@ function listPage(page, o) {
 }
 /** Trang nhập liệu (19/11/2026): tab "Nhập liệu" chỉ có các ô cần nhập; tra lịch sử ở tab riêng (tải khi mở tab lần đầu).
     Người chỉ có quyền xem: không có tab, chỉ hiện lịch sử. Trả {entry, hist, onHist(fn)}. */
-function entryTabs(page, canIn, histTitle, extra) {
+function entryTabs(page, canIn, histTitle, extra, badges) {
   var entry = h('div'), hist = h('div', { style: 'flex:1;display:none;flex-direction:column;min-height:0' }), tabs = h('div', { class: 'tabs' }), loaded = false, loader = null;
   var xDivs = {}, xLoad = {}, xDone = {}, list = extra || [];
   list.forEach(function (x) { xDivs[x.id] = h('div', { style: 'flex:1;display:none;flex-direction:column;min-height:0' }); });
@@ -2077,9 +2083,14 @@ function entryTabs(page, canIn, histTitle, extra) {
     if (t === 'hist' && !loaded && loader) { loaded = true; loader(); }
     if (xLoad[t] && !xDone[t]) { xDone[t] = true; xLoad[t](); }
   }
-  if (canIn) tabs.appendChild(h('button', { text: '✎ Nhập liệu', 'data-id': 'in', onclick: function () { show('in'); } }));
-  tabs.appendChild(h('button', { text: '☰ ' + (histTitle || 'Lịch sử'), 'data-id': 'hist', onclick: function () { show('hist'); } }));
-  list.forEach(function (x) { tabs.appendChild(h('button', { text: x.title, 'data-id': x.id, onclick: function () { show(x.id); } })); });
+  function tabBtn(id, title) {
+    var bId = badges && badges[id];
+    return h('button', { 'data-id': id, onclick: function () { show(id); } },
+      bId ? [h('span', { text: title }), badgeEl(bId)] : title);
+  }
+  if (canIn) tabs.appendChild(tabBtn('in', '✎ Nhập liệu'));
+  tabs.appendChild(tabBtn('hist', '☰ ' + (histTitle || 'Lịch sử')));
+  list.forEach(function (x) { tabs.appendChild(tabBtn(x.id, x.title)); });
   if (canIn || list.length) page.appendChild(tabs);
   if (canIn) page.appendChild(entry);
   page.appendChild(hist);
@@ -3275,6 +3286,16 @@ function refreshDtBadge() {
     setBadge('downtime', s.pending, s.pending + ' lần dừng từ ' + s.minMinutes + ' phút trong ca hiện tại chưa có lý do');
   }, function () { });
 }
+/** Số khuôn chờ nhập số shot + số đếm chờ xác nhận cạnh mục "Shot khuôn" và tab trong trang; tự cập nhật 2 phút/lần. */
+function refreshMsBadge() {
+  if (!state.msOn) return;
+  api('GET', '/api/moldcounter/summary').then(function (s) {
+    var r = (s && s[0]) || {}, miss = r.Missing || 0, pend = r.Pending || 0;
+    setBadge('moldshot', miss + pend, miss + ' khuôn chờ nhập số shot, ' + pend + ' số đếm chờ xác nhận');
+    setBadge('ms:entry', miss, miss + ' khuôn chờ nhập số shot');
+    setBadge('ms:hist', pend, pend + ' số đếm chờ xác nhận');
+  }, function () { });
+}
 
 /** Hoạt động máy: nhắc việc check sheet đang mở / chưa kiểm sau thay khuôn của máy này. */
 function csMachineBanner(out, id) {
@@ -4242,7 +4263,7 @@ function pageMoldShot(page, params) {
     }).catch(function (e) { if (e) fail(e); });
   });
   // 19/11/2026: 2 tab – "Nhập liệu" (chọn khuôn → ghi số đếm + ảnh) và "Danh sách" (bảng khuôn, bấm 1 khuôn xem lịch sử)
-  var et = entryTabs(page, edit, 'Danh sách', [{ id: 'log', title: '🕘 Lịch sử nhập' }]);
+  var et = entryTabs(page, edit, 'Danh sách', [{ id: 'log', title: '🕘 Lịch sử nhập' }], { 'in': 'ms:entry', 'hist': 'ms:hist' });
   var eq = h('input', { type: 'search', placeholder: MOLD_Q, style: 'width:260px' }), emold = h('select', { style: 'min-width:240px;max-width:420px' }), en = h('span', { class: 'hint' });
   var kind = sel([{ id: 'Check', name: 'Đọc kiểm tra bộ đếm' }, { id: 'Maint', name: 'Ghi bảo dưỡng (shot BD tính lại từ 0)' }]);
   var minfo = h('div', { class: 'note', style: 'display:none' }), box = counterBox('Khuôn', true), enote = h('input', { type: 'text', placeholder: 'Ghi chú (không bắt buộc)' }), em = null;
@@ -4280,7 +4301,7 @@ function pageMoldShot(page, params) {
       esave.disabled = true;
       api('POST', '/api/moldshot/reading', { moldId: m.MoldId, kind: 'Check', skip: sv, readAt: localInput(new Date()), note: enote.value }).then(function (r) {
         toast('Đã ghi "' + (sv === 'tháo' ? 'Khuôn tháo shot' : 'Shot hỏng') + '" cho khuôn ' + moldLabel(m) + '.' + (r.closedMissing ? ' Khuôn không còn trong danh sách chờ nhập số shot.' : ''));
-        box.clear(); enote.value = ''; return load().then(function () { fillE(); fillWait(); });
+        box.clear(); enote.value = ''; refreshMsBadge(); return load().then(function () { fillE(); fillWait(); });
       }, fail).then(function () { esave.disabled = false; });
       return;
     }
@@ -4290,7 +4311,7 @@ function pageMoldShot(page, params) {
       photo: box.photo(), qr: box.qr() }, box.photo() ? box.ocr() : null, '')).then(function (r) {
       toast((r.status === 'Pending' ? 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ trưởng ca xác nhận.' : 'Đã ghi ' + (kind.value === 'Maint' ? 'bảo dưỡng' : 'số đếm') + ' khuôn ' + moldLabel(m) + '.') +
         (r.closedMissing ? ' Khuôn không còn trong danh sách chờ nhập số shot.' : ''));
-      box.clear(); enote.value = ''; return load().then(function () { fillE(); fillWait(); });
+      box.clear(); enote.value = ''; refreshMsBadge(); return load().then(function () { fillE(); fillWait(); });
     }, fail).then(function () { esave.disabled = false; });
   }, 'primary');
   et.entry.appendChild(wait);
@@ -4397,7 +4418,7 @@ function pageMoldShot(page, params) {
             if (!edit) return '';
             var x = h('span');
             if (r.Status === 'Pending' || r.Status === 'Missing') x.appendChild(btn('Xác nhận', function () { confirmReading(r); }, 'primary'));
-            x.appendChild(btn('Xóa', function () { if (confirmBox('Xóa lần đọc ' + (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + '?')) api('DELETE', '/api/moldshot/reading/' + v).then(function () { reload(); load(); }, fail); }, 'danger'));
+            x.appendChild(btn('Xóa', function () { if (confirmBox('Xóa lần đọc ' + (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + '?')) api('DELETE', '/api/moldshot/reading/' + v).then(function () { reload(); load(); refreshMsBadge(); }, fail); }, 'danger'));
             return x; } }], { sortId: 'moldshot-hist', empty: 'Chưa có lần đọc nào.' }));
         body.appendChild(h('h4', { text: 'Các lần lắp khuôn' }));
         body.appendChild(grid(d.intervals, [{ key: 'Machine', label: 'Máy' }, { key: 'StartTime', label: 'Từ', fmt: fmtDT }, { key: 'EndTime', label: 'Đến', fmt: function (v) { return v ? fmtDT(v) : 'đang lắp'; } },
@@ -4417,7 +4438,7 @@ function pageMoldShot(page, params) {
         function (v) {
           if (!m.NoCounter && !pick.get()) throw new Error('Chụp ảnh bộ đếm.');
           return api('POST', '/api/moldshot/reading', ocrBody({ moldId: m.MoldId, kind: kind, value: v.value, readAt: v.readAt, reset: v.reset, note: v.note, photo: pick.get(), qr: qv.get() }, pick.get() ? pick.ocr() : null, ''))
-            .then(function (r) { toast(r.status === 'Pending' ? 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ xác nhận.' : 'Đã ghi.'); reload(); load(); });
+            .then(function (r) { toast(r.status === 'Pending' ? 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ xác nhận.' : 'Đã ghi.'); reload(); load(); refreshMsBadge(); });
         }, { note: m.NoCounter ? 'Khuôn không có bộ đếm: không cần số / ảnh.' : null });
       var bd = d.inputs.value.closest('.body');
       if (m.NoCounter) [d.inputs.value, d.inputs.reset].forEach(function (x) { x.closest('.row').style.display = 'none'; });
@@ -4441,7 +4462,7 @@ function pageMoldShot(page, params) {
     function confirmReading(r) {
       dialog('Trưởng ca xác nhận số đếm', [{ name: 'reason', label: 'Lý do', type: 'select', options: shotReasons().map(function (s) { return { id: s, name: s }; }), value: r.Reason && shotReasons().indexOf(r.Reason.split(':')[0]) >= 0 ? r.Reason.split(':')[0] : shotReasons()[0] },
         { name: 'note', label: 'Ghi chú xác nhận', value: '' }],
-        function (v) { return api('POST', '/api/moldshot/confirm/' + r.Id, { reason: r.Reason ? null : v.reason, note: v.note }).then(function () { toast('Đã xác nhận.'); reload(); load(); }); },
+        function (v) { return api('POST', '/api/moldshot/confirm/' + r.Id, { reason: r.Reason ? null : v.reason, note: v.note }).then(function () { toast('Đã xác nhận.'); reload(); load(); refreshMsBadge(); }); },
         { note: (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + ': số đọc ' + (r.CounterValue === null ? '–' : num(r.CounterValue)) + (r.ExpectedValue !== null ? ', dự kiến ' + num(r.ExpectedValue) : '') + (r.Reason ? ' · lý do: ' + r.Reason : ''), okText: 'Xác nhận' });
     }
     var dlg = h('div', { class: 'dialog wide xwide' }, [title, sub, body,
@@ -4513,7 +4534,7 @@ function pageMoldShot(page, params) {
         return btn('Xóa', function (e) {
           if (e && e.stopPropagation) e.stopPropagation();
           if (confirmBox('Xóa lần đọc ' + (MS_KIND[r.Kind] || r.Kind) + ' khuôn ' + r.MoldName + ' lúc ' + fmtDT(r.ReadAt) + '?'))
-            api('DELETE', '/api/moldshot/reading/' + r.Id).then(function () { toast('Đã xóa.'); reload(); load(); }, fail);
+            api('DELETE', '/api/moldshot/reading/' + r.Id).then(function () { toast('Đã xóa.'); reload(); load(); refreshMsBadge(); }, fail);
         }, 'danger');
       } }
     ];
