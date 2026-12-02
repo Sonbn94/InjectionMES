@@ -73,3 +73,7 @@ Nguồn đối chiếu: `src/MesWeb/Access.cs`, `TaiLieu/TINH_NANG.md`, `.claude
 | 02/12/2026 | **NG: leader line, QC, công nhân nhập lên ERP Ecount** (không chỉ giấy). Ecount có API – anh Sơn muốn kết nối MES ↔ Ecount sau này. |
 | 02/12/2026 | **Check sheet: công nhân ghi giấy; tổ trưởng / leader line nhập lên hệ thống.** |
 | 02/12/2026 | **TV Andon: trưởng ca hiện chưa xem; sắp lắp TV giữa xưởng để ai cũng xem được.** |
+| 02/12/2026 | **Sơ đồ báo cáo sản xuất: công nhân → leader line → tổ trưởng → trưởng ca → quản lý xưởng**; kỹ thuật, QC, bảo trì báo cáo trưởng bộ phận riêng. |
+| 02/12/2026 | **Văn phòng làm giờ hành chính; QC chia ca ngày / đêm như sản xuất.** |
+| 02/12/2026 | **Kỹ thuật nhập lý do dừng ngay / dưới 15 phút** sau khi máy dừng (theo anh Sơn; có thể đo lại từ DB). |
+| 02/12/2026 | **Báo cáo shot hằng ngày cho khách: văn phòng làm.** |

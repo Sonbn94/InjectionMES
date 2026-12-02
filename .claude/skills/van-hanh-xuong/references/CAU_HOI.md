@@ -5,14 +5,14 @@
 
 ## 1. Tổ chức chung
 - [x] (A) Xưởng có những vai trò nào? → kỹ thuật = 3 loại đúc / khuôn / nhựa, đều Engineer (02/12); mỗi ca 5–8 kỹ thuật, 20–40 công nhân; + leader line, tổ trưởng, QC, văn phòng, bảo trì, kế hoạch; không còn vai trò khác (02/12) (quản lý xưởng, trưởng ca, tổ trưởng, kỹ thuật khuôn, kỹ thuật máy / điều kiện đúc, công nhân đứng máy, QC, kho, kế hoạch, bảo trì…) Mỗi vai trò mấy người, mỗi ca mấy người?
-- [~] (A) Ai báo cáo cho ai (sơ đồ tổ chức)? Ai là người quyết định khi máy dừng lâu / hàng NG nhiều? → trưởng ca + kỹ thuật phụ trách quyết định (02/12); còn hỏi: sơ đồ tổ chức
-- [~] (B) Ca ngày 08–20, ca đêm 20–08 có đúng cho mọi bộ phận không? Có đảo ca theo tuần không? Ngày nghỉ của xưởng? → đảo ca 2 tuần, nghỉ Chủ nhật (02/12); còn hỏi: văn phòng / QC có theo ca không
+- [x] (A) Ai báo cáo cho ai (sơ đồ tổ chức)? Ai là người quyết định khi máy dừng lâu / hàng NG nhiều? → trưởng ca + kỹ thuật phụ trách quyết định (02/12); CN → leader line → tổ trưởng → trưởng ca → quản lý xưởng (02/12)
+- [x] (B) Ca ngày 08–20, ca đêm 20–08 có đúng cho mọi bộ phận không? Có đảo ca theo tuần không? Ngày nghỉ của xưởng? → đảo ca 2 tuần, nghỉ Chủ nhật (02/12); VP hành chính, QC theo ca (02/12)
 - [x] (B) Một công nhân đứng mấy máy? Có khu vực / dãy máy cố định theo người không? → linh hoạt theo KHSX từng ca (02/12)
 
 ## 2. Công nhân đứng máy
 - [x] (A) Công nhân dùng MES bằng gì: điện thoại cá nhân, tablet gắn máy, hay không dùng (tổ trưởng nhập hộ)? → điện thoại cá nhân (02/12, TO_CHUC.md)
 - [x] (A) Có đeo găng khi thao tác màn hình không? Đọc tiếng Việt có dấu tốt không, có cần chữ to / biểu tượng hơn? → tháo găng khi bấm, chữ ổn (02/12)
-- [~] (A) Ai nhập lý do dừng máy: công nhân tại máy hay tổ trưởng cuối ca? Thường nhập trễ bao lâu? → kỹ thuật nhập tại máy (02/12); còn hỏi: độ trễ
+- [x] (A) Ai nhập lý do dừng máy: công nhân tại máy hay tổ trưởng cuối ca? Thường nhập trễ bao lâu? → kỹ thuật nhập tại máy (02/12); ngay / dưới 15 phút (02/12)
 - [x] (A) Ai đếm và nhập hàng NG, lúc nào (từng lần hay cuối ca)? → hiện ghi giấy tại máy (02/12); leader line / QC / công nhân nhập ERP Ecount; muốn kết nối API sau (02/12)
 - [x] (B) Công nhân có cần xem kế hoạch / tiến độ ca trên MES không? → không, trưởng ca phân công miệng (02/12)
 
@@ -32,7 +32,7 @@
 ## 5. Kế hoạch – kho – QC
 - [x] (A) Ai lập file Excel KHSX, cập nhật lúc nào, để ở đâu? Có đổi kế hoạch giữa ca không? → phòng kế hoạch, hằng ngày (02/12); hay đổi giữa ca, file D:MES_KHSX (02/12)
 - [x] (B) QC kiểm tra ở đâu (tại máy / khu QC)? NG do QC phát hiện có nhập MES không? → QC riêng, kiểm tại máy (02/12); NG ghi giấy rồi nhập ERP Ecount, không nhập MES (02/12)
-- [~] (B) Báo cáo shot cho khách hàng: ai làm, gửi khách nào, bao lâu một lần? → hằng ngày đầu buổi sáng theo form khách (02/12); còn hỏi: ai làm, khách nào
+- [x] (B) Báo cáo shot cho khách hàng: ai làm, gửi khách nào, bao lâu một lần? → hằng ngày đầu buổi sáng theo form khách (02/12); văn phòng làm (02/12)
 - [x] (C) Kho nguyên liệu / thành phẩm có liên quan MES không (sấy hạt, xuất kho theo lệnh)? → không (02/12)
 
 ## 6. Quản lý & sử dụng số liệu
