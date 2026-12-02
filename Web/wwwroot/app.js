@@ -383,30 +383,33 @@ function dateChips(from, to, onPick) {
     ['30 ngày', function () { var n = new Date(), a = new Date(n); a.setDate(a.getDate() - 29); return [dateInput(a), dateInput(n)]; }],
     ['Tháng này', function () { var n = new Date(); return [dateInput(new Date(n.getFullYear(), n.getMonth(), 1)), dateInput(n)]; }]
   ];
+  if (!to) defs = defs.slice(0, 3);
   var btns = [];
   function sync() {
-    var fv = from.value, tv = to.value;
+    var fv = from.value, tv = to ? to.value : '';
     btns.forEach(function (x) {
       var r = x.range();
-      x.el.classList.toggle('on', fv === r[0] && tv === r[1]);
+      x.el.classList.toggle('on', fv === r[0] && (!to || tv === r[1]));
     });
   }
   var bar = h('div', { class: 'datechips' }, defs.map(function (d) {
     var b = h('button', { type: 'button', class: 'dchip', text: d[0], onclick: function () {
       var r = d[1]();
       from.value = r[0];
-      to.value = r[1];
+      if (to) to.value = r[1];
       sync();
       if (onPick) onPick();
-      else to.dispatchEvent(new Event('change', { bubbles: true }));
+      else (to || from).dispatchEvent(new Event('change', { bubbles: true }));
     } });
     btns.push({ el: b, range: d[1] });
     return b;
   }));
   from.addEventListener('change', sync);
   from.addEventListener('input', sync);
-  to.addEventListener('change', sync);
-  to.addEventListener('input', sync);
+  if (to) {
+    to.addEventListener('change', sync);
+    to.addEventListener('input', sync);
+  }
   sync();
   return bar;
 }
@@ -2873,7 +2876,7 @@ function pageShotHour(page) {
     { key: 'Performance', label: 'P', num: true, fmt: pct, hint: 'Shot × chu kỳ chuẩn / thời gian chạy' },
     { key: 'AP', label: 'A×P', num: true, fmt: apBadge, csv: function (v) { return v === null ? '' : v; }, hint: 'OEE của giờ chưa trừ sản phẩm lỗi (lỗi nhập theo ca)' }];
   page.appendChild(h('div', { class: 'bar anabar' }, [h('div', { class: 'af afm' }, mfield(machine)), h('div', { class: 'af afd' }, field('Ngày sản xuất', day)),
-    btn('Xem', load, 'primary', 'refresh'), btn('CSV', function () { if (last) exportCsv('ShotTheoGio_' + last.date, last.rows, cols); }, '', 'file-spreadsheet')]));
+    btn('Xem', load, 'primary', 'refresh'), btn('CSV', function () { if (last) exportCsv('ShotTheoGio_' + last.date, last.rows, cols); }, '', 'file-spreadsheet'), dateChips(day, null, load)]));
   // chú giải màu (gọn hơn dòng chữ dài, 26/11/2026)
   var legend = h('div', { class: 'shleg' }, [['var(--ok-mid)', 'A×P ≥ 85%'], ['var(--warn-line)', '≥ 60%'], ['var(--err-line)', '< 60%'], ['var(--head)', 'mất KN / không KH']].map(function (x) {
     return h('span', null, [h('i', { style: 'background:' + x[0] }), x[1]]); }).concat([h('span', { class: 'shtip', text: 'Bấm tên máy để xem từng giờ.' })]));
@@ -2894,7 +2897,7 @@ function pageShotHour(page) {
     info.textContent = 'Đang tải…';
     api('GET', '/api/shothour?' + qs({ date: day.value, machine: machine.value })).then(function (d) {
       d.rows.forEach(function (r) { r.AP = ap(r); });
-      last = d; if (!day.value) day.value = d.date;
+      last = d; if (!day.value) { day.value = d.date; day.dispatchEvent(new Event('input')); }
       var hours = [], t = new Date(d.from.slice(0, 19)), end = new Date(d.to.slice(0, 19));
       for (; t < end; t = new Date(t.getTime() + 3600000)) hours.push(pad(t.getHours()));
       var by = {}, order = [];
@@ -6588,7 +6591,20 @@ function pageUsers(page, params) {
     groups: function () { return [{ id: 'Admin', label: 'Quản trị', icon: 'shield-lock' }, { id: 'Engineer', label: 'Kỹ thuật', icon: 'tool' }, { id: 'Supervisor', label: 'Tổ trưởng', icon: 'user-check' }, { id: 'Viewer', label: 'Chỉ xem', icon: 'eye' }]; },
     groupOf: function (r) { return r.Role; },
     text: function (r) { return [r.UserName, r.FullName, r.Role, ROLES[r.Role] || '', r.Active ? 'hoạt động' : 'đã khóa', r.MustChangePassword ? 'chờ đổi mật khẩu' : '', r.VpnAccess ? 'vpn được dùng' : ''].join(' ') + (r.LastLogin ? '' : ' chưa đăng nhập'); },
-    draw: function (rows, box) { box.appendChild(grid(rows, cols, { onRow: edit, sortId: 'users' })); } });
+    draw: function (rows, box) {
+      var mob = window.matchMedia && matchMedia('(max-width: 760px)').matches;
+      if (!mob) { box.appendChild(grid(rows, cols, { onRow: edit, sortId: 'users' })); return; }
+      var mcols = cols.concat([{ key: 'UserId', label: '', fmt: function (v, r) { return btn('Sửa', function () { edit(r); }, '', 'pencil'); } }]);
+      box.appendChild(grid(rows, mcols, {
+        sortId: 'users',
+        mobile: function (r) {
+          var sub = [r.UserName, ROLES[r.Role] || r.Role, r.VpnAccess ? 'VPN' : '', r.LastLogin ? fmtDT(r.LastLogin).slice(0, 16) : 'chưa đăng nhập'].filter(Boolean).join(' · ');
+          var bdg = !r.Active ? h('span', { class: 'badge', style: 'background:var(--alarm)', text: 'Đã khóa' })
+            : r.MustChangePassword ? h('span', { class: 'badge', style: 'background:var(--idle)', text: 'Chờ đổi MK' }) : null;
+          return mline(r.FullName || r.UserName, sub, bdg);
+        }
+      }));
+    } });
   function load() { api('GET', '/api/users').then(function (rows) { F.setRows(rows); }, fail); }
   load();
 }

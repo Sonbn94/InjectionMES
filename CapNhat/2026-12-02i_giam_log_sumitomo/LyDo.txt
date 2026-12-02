@@ -1,0 +1,5 @@
+﻿Ngày: 02/12/2026
+Lý do: anh Sơn yêu cầu – log Collector ~40.000 dòng/ngày "máy đóng kết nối" cổng 8504/8505 Sumitomo (máy tự đóng/mở lại kênh điều kiện ép mỗi 30 s, vô hại).
+Thay đổi:
+- InjectionCollector.exe (SumitomoDriver.cs): 8504/8505 "máy đóng kết nối" không ghi từng lần, không gán LastError; ghi 1 dòng tóm tắt / máy / 60 phút. "đã kết nối cổng yêu cầu 8505" chỉ ghi lần đầu. Lỗi khác ghi như cũ.
+Khởi động lại InjectionCollector (anh Sơn đã duyệt).
