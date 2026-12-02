@@ -4838,7 +4838,7 @@ var QRGEN = (function () {
     function finder(cx, cy) { for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) { var X = cx + dx, Y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (X >= 0 && X < size && Y >= 0 && Y < size) set(X, Y, d !== 2 && d !== 4); } }
     for (i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
     finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
-    if (ver >= 2) { var a = ALIGN[ver]; for (dy = -2; dy <= 2; dy++) for (dx = -2; dx <= 2; dx++) set(a + dx, a + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+    if (ver >= 2) { var a = ALIGN[ver]; for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) set(a + dx, a + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
     function format(mask) {
       var d = (0 << 3) | mask, r = d; for (var k = 0; k < 10; k++) r = (r << 1) ^ ((r >>> 9) * 0x537);
       var f = ((d << 10) | r) ^ 0x5412; function bit(i) { return ((f >>> i) & 1) === 1; }

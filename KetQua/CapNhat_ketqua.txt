@@ -1,21 +1,20 @@
-﻿CẬP NHẬT – 2026-12-02 11:14:41
-Gói: 2026-12-02d_shot_gio_tong_ngay
+﻿CẬP NHẬT – 2026-12-02 11:41:56
+Gói: 2026-12-02e_sua_tem_qr_ma_dai
 Lý do / nội dung:
-   Shot theo giờ: bảng Chi tiết từng giờ của máy thêm dòng Tổng ngày ở dưới (shot, sản phẩm, chu kỳ TB, phút chạy/dừng/lỗi/mất KN, A, P, A×P), ghim ở đáy bảng.
+   Sửa lỗi tem QR khuôn: mã tài sản dài (từ ~15 ký tự, gồm khuôn mới thêm dùng mã khuôn làm mã tài sản) không ra ảnh QR khi xuất Excel Danh mục khuôn / In tem QR (lỗi JS "dy is not defined" ở bộ tạo QR phiên bản 2–6).
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02d_shot_gio_tong_ngay_20261202_111441\Web
-   + wwwroot\app.css
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02e_sua_tem_qr_ma_dai_20261202_114156\Web
    + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261202.log:
-     2026-12-02 11:09:19 Điều kiện đúc: tự lưu A-09 #461 MOUNT
-     2026-12-02 11:14:41 === MesWeb đã dừng ===
-     2026-12-02 11:14:48 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-02 11:14:48 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-12-02 11:14:48 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 18/10–01/01, PO tuần 29 mã, bỏ 100 mã không Injection
+     2026-12-02 11:33:07 OCR tag khuôn: 2438 ms · gemini-3-flash-preview · Key 1 (dự phòng) · 1010+153 tok
+     2026-12-02 11:41:56 === MesWeb đã dừng ===
+     2026-12-02 11:42:03 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-02 11:42:03 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-02 11:42:04 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 18/10–01/01, PO tuần 29 mã, bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02d_shot_gio_tong_ngay_20261202_111441\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02e_sua_tem_qr_ma_dai_20261202_114156\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

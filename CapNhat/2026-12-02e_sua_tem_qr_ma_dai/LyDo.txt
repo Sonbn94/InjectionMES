@@ -1,0 +1,1 @@
+﻿Sửa lỗi tem QR khuôn: mã tài sản dài (từ ~15 ký tự, gồm khuôn mới thêm dùng mã khuôn làm mã tài sản) không ra ảnh QR khi xuất Excel Danh mục khuôn / In tem QR (lỗi JS "dy is not defined" ở bộ tạo QR phiên bản 2–6).

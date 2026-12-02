@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-02 (e) – Sửa tem QR khuôn mã dài không ra ảnh (gói `2026-12-02e_sua_tem_qr_ma_dai`)
+**Lý do**: anh Sơn: xuất Excel danh sách khuôn – các khuôn mới thêm không có ảnh mã QR.
+**Chẩn đoán**: `QRGEN.make` (app.js) dùng biến `dx`/`dy` chưa khai báo ở vòng vẽ mẫu căn chỉnh (alignment) – chỉ chạy khi QR phiên bản ≥ 2 (nội dung > ~14 byte). Chế độ `'use strict'` → lỗi "dy is not defined", hàm xuất Excel nuốt lỗi → ô trống. Bị 13 / 258 khuôn: khuôn để trống mã tài sản lúc thêm (hệ thống tự lấy mã khuôn dài, vd `SM-A166-KEY RUBBER MOIL#1`) và vài mã dạng `302LV-09351/302SB09072`. Nút In tem QR cũng lỗi y như vậy.
+**Nội dung** (Claude sửa 1 dòng): khai báo `var dy`, `var dx` trong vòng alignment.
+**Kiểm tra**: kịch bản `KichBan\QrKhuon_Excel.mjs` (MES_THU sao lại từ MES 02/12): 258 / 258 khuôn tạo được ảnh (trước 245); `KichBan\QrKhuon_Doc.mjs` đọc lại bằng jsQR 258 / 258 đúng mã; 29 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 02/12 11:41**. Quay lại: `Backup\2026-12-02e_sua_tem_qr_ma_dai_20261202_114156\Web`.
+
 ## 2026-12-02 (d) – Shot theo giờ: dòng Tổng ngày dưới bảng chi tiết (gói `2026-12-02d_shot_gio_tong_ngay`)
 **Lý do**: anh Sơn: bảng shot theo giờ chi tiết của máy thêm 1 dòng total cả ngày ở dưới.
 **Nội dung** (`app.js`, `app.css`; Hydrogen viết, Claude sửa 1 dòng CSS): `grid()` thêm tùy chọn chung `opts.foot` → `<tfoot><tr class="gridfoot">` (không bị sắp xếp; điện thoại thêm mline cuối). `pageShotHour.showDetail`: dòng **Tổng ngày** – Σ shot, sản phẩm, phút chạy / dừng / lỗi / mất KN; chu kỳ TB có trọng số theo shot; chu kỳ chuẩn nếu các giờ giống nhau; "N khuôn" nếu nhiều khuôn; A = ΣRun/ΣPlanned, P trọng số theo RunSec, A×P. CSS: dòng tổng đậm, nền xám, `position: sticky; bottom: 0` (luôn thấy ở đáy bảng).
@@ -1851,3 +1857,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02c_form_thay_khuon_gon** lúc 2026-12-02 07:44:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02c_form_thay_khuon_gon_20261202_074444`
 
 > **Đã cài gói 2026-12-02d_shot_gio_tong_ngay** lúc 2026-12-02 11:14:52 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02d_shot_gio_tong_ngay_20261202_111441`
+
+> **Đã cài gói 2026-12-02e_sua_tem_qr_ma_dai** lúc 2026-12-02 11:42:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02e_sua_tem_qr_ma_dai_20261202_114156`
