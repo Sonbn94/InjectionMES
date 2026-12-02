@@ -23,7 +23,7 @@ Chạy bằng Bash `run_in_background`: `cmd //c "C:\\InjectionMES\\CongCu\\Hydr
 
 `giao.json`: `{ "task_spec_file": "…_spec.md", "target_files": [...], "context_files": [".claude/skills/giao-hydrogen/references/QUY_TAC_GON.md", ...], "model": "gemini-4-hydrogen-high|medium" }`.
 
-**Quy tắc sửa gọn (THỬ từ 02/12/2026, anh Sơn duyệt):** mỗi lượt `giao` luôn đính `references/QUY_TAC_GON.md` (thang chọn cách làm, không bao giờ cắt, kiểm tra kèm, 3 dòng cuối báo cáo). Sau mỗi lượt ghi 1 dòng vào `references/DO_GON.md`; đủ 3 việc → tổng kết, báo anh Sơn giữ / chỉnh / bỏ.
+**Quy tắc sửa gọn (anh Sơn duyệt giữ 02/12/2026):** mỗi lượt `giao` luôn đính `references/QUY_TAC_GON.md` (thang chọn cách làm, không bao giờ cắt, kiểm tra kèm, 3 dòng cuối báo cáo). Kết quả thử: `references/DO_GON.md`.
 
 **Cấm trong cả hai**: nhắc tên file mật khẩu (GiaoViec từ chối cả lượt). JSON viết bằng Write tool (heredoc bash làm hỏng `\\`).
 

@@ -1,6 +1,6 @@
 ﻿# Quy tắc "sửa gọn" cho Hydrogen – InjectionMES
 
-> Phỏng theo ý tưởng của ponytail (DietrichGebert/ponytail, MIT), viết lại cho dự án này. Đang THỬ (từ 02/12/2026) – kết quả đo ở `DO_GON.md`.
+> Phỏng theo ý tưởng của ponytail (DietrichGebert/ponytail, MIT), viết lại cho dự án này. Đã thử 3 việc 02/12/2026 (`DO_GON.md`), anh Sơn duyệt GIỮ.
 > Luôn đính file này vào `context_files` của mỗi lượt `giao`.
 
 ## 1. Trước khi sửa
