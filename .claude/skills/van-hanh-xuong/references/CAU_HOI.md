@@ -1,0 +1,49 @@
+# Bảng câu hỏi vận hành – hỏi dần anh Sơn (3–5 câu / lần)
+
+Đánh `[x]` khi đã trả lời + ghi file đã cập nhật (vd `→ TO_CHUC.md`). Câu có tên người → trả lời ghi vào `RiengTu\NHAN_SU.md`.
+Ưu tiên: **A** = ảnh hưởng thiết kế MES ngay · **B** = nên biết · **C** = bổ sung.
+
+## 1. Tổ chức chung
+- [ ] (A) Xưởng có những vai trò nào? (quản lý xưởng, trưởng ca, tổ trưởng, kỹ thuật khuôn, kỹ thuật máy / điều kiện đúc, công nhân đứng máy, QC, kho, kế hoạch, bảo trì…) Mỗi vai trò mấy người, mỗi ca mấy người?
+- [ ] (A) Ai báo cáo cho ai (sơ đồ tổ chức)? Ai là người quyết định khi máy dừng lâu / hàng NG nhiều?
+- [ ] (B) Ca ngày 08–20, ca đêm 20–08 có đúng cho mọi bộ phận không? Có đảo ca theo tuần không? Ngày nghỉ của xưởng?
+- [ ] (B) Một công nhân đứng mấy máy? Có khu vực / dãy máy cố định theo người không?
+
+## 2. Công nhân đứng máy
+- [ ] (A) Công nhân dùng MES bằng gì: điện thoại cá nhân, tablet gắn máy, hay không dùng (tổ trưởng nhập hộ)?
+- [ ] (A) Có đeo găng khi thao tác màn hình không? Đọc tiếng Việt có dấu tốt không, có cần chữ to / biểu tượng hơn?
+- [ ] (A) Ai nhập lý do dừng máy: công nhân tại máy hay tổ trưởng cuối ca? Thường nhập trễ bao lâu?
+- [ ] (A) Ai đếm và nhập hàng NG, lúc nào (từng lần hay cuối ca)?
+- [ ] (B) Công nhân có cần xem kế hoạch / tiến độ ca trên MES không?
+
+## 3. Tổ trưởng / trưởng ca
+- [ ] (A) Đầu ca và cuối ca tổ trưởng làm gì trên MES (check sheet, xác nhận, giao ca)?
+- [ ] (A) Check sheet: ai điền, ai ký xác nhận, ai xử lý hạng mục NG?
+- [ ] (B) Giao ca giữa 2 ca có biên bản giấy không? Có muốn đưa vào MES không?
+- [ ] (B) Tổ trưởng có dùng màn hình TV Andon để điều phối không?
+
+## 4. Khuôn & kỹ thuật
+- [ ] (A) Ai thay khuôn (đội riêng hay công nhân + kỹ thuật)? Ai bấm ghi nhận thay khuôn trên MES?
+- [ ] (A) Ai chụp / nhập số shot khuôn (bộ đếm cơ khí), bao lâu một lần? Ai xác nhận số lệch?
+- [ ] (A) Ai được đặt điều kiện đúc chuẩn và sửa setpoint trên máy? Có quy định phải ghi chú khi đổi thông số không?
+- [ ] (B) Bảo dưỡng khuôn (BD) theo shot: ai lên lịch, ai làm, ghi ở đâu ngoài MES?
+- [ ] (C) Bảo trì máy (không phải khuôn): ai phụ trách, có muốn ghi trên MES không?
+
+## 5. Kế hoạch – kho – QC
+- [ ] (A) Ai lập file Excel KHSX, cập nhật lúc nào, để ở đâu? Có đổi kế hoạch giữa ca không?
+- [ ] (B) QC kiểm tra ở đâu (tại máy / khu QC)? NG do QC phát hiện có nhập MES không?
+- [ ] (B) Báo cáo shot cho khách hàng: ai làm, gửi khách nào, bao lâu một lần?
+- [ ] (C) Kho nguyên liệu / thành phẩm có liên quan MES không (sấy hạt, xuất kho theo lệnh)?
+
+## 6. Quản lý & sử dụng số liệu
+- [ ] (A) Quản lý xem MES / Grafana lúc nào, chỉ số nào quan trọng nhất (OEE, sản lượng, NG, dừng máy)?
+- [ ] (A) Có họp giao ban hằng ngày / tuần dùng số liệu MES không? Cần báo cáo dạng gì?
+- [ ] (B) Thông báo (chuông / điện thoại): ai cần nhận loại thông báo nào?
+- [ ] (B) Ai duyệt báo lỗi / góp ý trên web?
+
+## 7. Hiện trạng & khó khăn
+- [ ] (A) Bộ phận / ca nào dùng MES tốt, chỗ nào còn ghi giấy song song?
+- [ ] (A) 3 việc nhập liệu bị bỏ sót / trễ nhiều nhất hiện nay?
+- [ ] (A) Phàn nàn thường gặp của công nhân / tổ trưởng về MES?
+- [ ] (B) Wi-Fi xưởng có chỗ nào yếu / mất sóng không (ảnh hưởng điện thoại, tablet)?
+- [ ] (C) Mục tiêu 3–6 tháng tới với MES (giấy → 0, OEE mục tiêu, mở rộng máy…)?
