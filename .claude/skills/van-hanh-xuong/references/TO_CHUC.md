@@ -27,3 +27,14 @@ Nguồn đối chiếu: `src/MesWeb/Access.cs`, `TaiLieu/TINH_NANG.md`, `.claude
 | QC | Kiểm tra chất lượng, đối chiếu điều kiện đúc chuẩn, theo dõi Pareto lỗi đúc, điền/xác nhận check sheet chất lượng & xử lý việc NG; nhập sản phẩm lỗi (nếu bật) | `#overview`, `#cond`, `#checksheet`, `#rejects`, `#analysis`, `#oee`, `#bugs` | `(chưa rõ – hỏi anh Sơn)` *(tối thiểu `Viewer`; nếu nhập lỗi hoặc điền/xác nhận check sheet cần `Supervisor`/`Engineer` hoặc cấp riêng ở `#access`)* | Tablet / Điện thoại PWA / PC | (chưa xác nhận) |
 | Kho / Kế hoạch | Đưa/cập nhật file KHSX Excel, kiểm tra tiến độ ca & PO tuần, ghép khuôn với mã hàng, xuất báo cáo shot gửi khách hàng | `#analysis?tab=prog`, `#progress`, `#shotreport`, `#catalog` (tab *Ghép khuôn* / *Khuôn*), `#oee` | `(chưa rõ – hỏi anh Sơn)` *(xem & tạo báo cáo/sửa KHSX cần `Supervisor`; ghép khuôn ở `#catalog` cần `Engineer` hoặc cấp riêng ở `#access`)* | PC văn phòng | (chưa xác nhận) |
 | Admin IT | Quản trị tài khoản, phân quyền, cài đặt hệ thống, mẫu check sheet, thông báo đẩy, sao lưu/khôi phục thử, VPN, giám sát máy chủ, xử lý báo lỗi | `#syshome`, `#users`, `#access`, `#syscfg`, `#notify`, `#backup`, `#vpn`, `#comm`, `#audit`, `#upload`, `#menucfg`, `#checksheetcfg`, `#bugs` | `Admin` | PC văn phòng / Điện thoại PWA | (chưa xác nhận) |
+
+## 3. Đã xác nhận với anh Sơn
+| Ngày | Nội dung |
+| --- | --- |
+| 02/12/2026 | **Kỹ thuật chia 3 loại theo nhiệm vụ: kỹ thuật đúc, kỹ thuật khuôn, kỹ thuật nhựa.** Việc nhập liệu (lý do dừng, thay khuôn, shot khuôn, check sheet…) **kỹ thuật nào cũng được nhập** → giữ Role `Engineer` cho mọi kỹ thuật, KHÔNG tách Supervisor. |
+| 02/12/2026 | **Công nhân đứng máy dùng MES bằng điện thoại cá nhân** (PWA) → thiết kế màn công nhân ưu tiên 375 px, nút ≥ 44 px, dùng được 1 tay; phụ thuộc Wi-Fi xưởng. |
+| 02/12/2026 | **Hàng NG đang ghi giấy tại máy**, chưa nhập MES (`#rejects` 0 bản ghi). |
+| 02/12/2026 | **Lý do dừng: kỹ thuật nhập tại máy** khi xử lý (ngoài phần hệ thống tự gán). |
+| 02/12/2026 | **Check sheet chính thức vẫn ghi giấy**, check sheet trên MES đang thử. |
+| 02/12/2026 | **Máy dừng lâu / NG nhiều: trưởng ca + kỹ thuật phụ trách (đúc / khuôn / nhựa theo loại sự cố) quyết định xử lý.** Có vai trò trưởng ca (chưa có Role riêng trên MES). |
+| 02/12/2026 | **Quản lý dùng số liệu**: theo dõi trực tiếp trên TV Andon + báo cáo tuần / tháng; nhìn chung chưa dùng thường xuyên. |

@@ -20,11 +20,11 @@
 Thao tác ghi 7 ngày theo Role: Admin – thay khuôn 18, ghi shot 28, xác nhận shot 22, điều kiện đúc tay 31, check sheet 18 ô; Engineer – lý do dừng 47, thay khuôn 20, ghi shot 93, xác nhận shot 32, check sheet 2 ô; hệ thống tự ghi shot 29.
 
 ## 2. Nhận định (02/12/2026)
-1. **Lý do dừng dùng tốt**: 97 % thời gian dừng đã có lý do trong 7 ngày (tăng từ 94 % / 30 ngày) – phần lớn do tự gán; chỉ 47 lần gán tay. (cần anh Sơn xác nhận ai gán tay)
+1. **Lý do dừng dùng tốt**: 97 % thời gian dừng đã có lý do trong 7 ngày (tăng từ 94 % / 30 ngày) – phần lớn do tự gán; chỉ 47 lần gán tay. Gán tay do kỹ thuật nhập tại máy (xác nhận 02/12).
 2. **Shot khuôn và thay khuôn đang chạy thật**: 149 lần nhập shot / 7 ngày, chủ yếu do tài khoản Engineer; chỉ 2 khuôn chờ nhập.
-3. **Hàng NG chưa dùng**: 0 bản ghi trong 30 ngày → NG đang ghi giấy hoặc nơi khác. (cần anh Sơn xác nhận)
-4. **Check sheet mới bắt đầu**: 17 phiếu, chưa có cột nào được xác nhận; ô điền phần lớn do tài khoản Admin.
-5. **Không dùng Role Supervisor (Tổ trưởng)**: mọi người dùng nghiệp vụ đều là Engineer → quyền rộng hơn cần (sửa điều kiện đúc, danh mục). (cần anh Sơn quyết định có tách Supervisor không)
-6. **Admin làm nhiều thao tác nhập liệu** (thay khuôn, shot, điều kiện đúc, check sheet) → có thể anh Sơn đang nhập hộ. (cần anh Sơn xác nhận)
+3. **Hàng NG chưa dùng**: 0 bản ghi trong 30 ngày → **đã xác nhận 02/12: NG ghi giấy tại máy**.
+4. **Check sheet trên MES đang thử** (xác nhận 02/12: chính thức vẫn ghi giấy): 17 phiếu, chưa cột nào xác nhận.
+5. **Không dùng Role Supervisor**: đã xác nhận 02/12 – kỹ thuật chia 3 loại (đúc / khuôn / nhựa), ai cũng được nhập liệu → giữ Engineer có chủ đích.
+6. **Thao tác của Admin là thử nghiệm / đào tạo** (xác nhận 02/12) → khi đo mức dùng thật, chỉ tính Engineer / Viewer / hệ thống; check sheet thật hiện gần như chưa dùng (Engineer 2 ô / 7 ngày).
 7. **Báo lỗi trên web không ai dùng** trong 30 ngày.
 8. 10 / 37 máy không có shot 24 h (có thể không có kế hoạch / đang dừng) – đối chiếu KHSX.
