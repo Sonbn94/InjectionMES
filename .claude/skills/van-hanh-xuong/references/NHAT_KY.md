@@ -14,3 +14,4 @@
 | 02/12/2026 | Đổi ngưỡng thông báo Sắp hạn PM `MOLD_DUE` 90% → 80% theo quy định (WebSetting Notify); 2 khuôn chuyển sang Sắp hạn | anh Sơn duyệt |
 | 02/12/2026 | Xác nhận: VP xác nhận số shot lệch; báo cáo shot khách hằng ngày đầu buổi sáng theo form khách; Wi-Fi ổn; KHSX hay đổi giữa ca, file ở D:\MES_KHSX | anh Sơn |
 | 02/12/2026 | Xác nhận: VP chưa có tài khoản MES (cần tạo); đội bảo trì máy riêng muốn ghi MES; công nhân không cần xem KHSX; anh Sơn duyệt báo lỗi | anh Sơn |
+| 02/12/2026 | Xác nhận: có leader line + tổ trưởng; NG nhập ERP Ecount (có API, muốn kết nối); check sheet CN ghi giấy, tổ trưởng/leader line nhập hệ thống; sắp lắp TV giữa xưởng; không còn vai trò khác | anh Sơn |

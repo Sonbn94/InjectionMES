@@ -4,7 +4,7 @@
 Ưu tiên: **A** = ảnh hưởng thiết kế MES ngay · **B** = nên biết · **C** = bổ sung.
 
 ## 1. Tổ chức chung
-- [~] (A) Xưởng có những vai trò nào? → kỹ thuật = 3 loại đúc / khuôn / nhựa, đều Engineer (02/12); mỗi ca 5–8 kỹ thuật, 20–40 công nhân; còn hỏi các vai trò khác (QC, kho, bảo trì). (quản lý xưởng, trưởng ca, tổ trưởng, kỹ thuật khuôn, kỹ thuật máy / điều kiện đúc, công nhân đứng máy, QC, kho, kế hoạch, bảo trì…) Mỗi vai trò mấy người, mỗi ca mấy người?
+- [x] (A) Xưởng có những vai trò nào? → kỹ thuật = 3 loại đúc / khuôn / nhựa, đều Engineer (02/12); mỗi ca 5–8 kỹ thuật, 20–40 công nhân; + leader line, tổ trưởng, QC, văn phòng, bảo trì, kế hoạch; không còn vai trò khác (02/12) (quản lý xưởng, trưởng ca, tổ trưởng, kỹ thuật khuôn, kỹ thuật máy / điều kiện đúc, công nhân đứng máy, QC, kho, kế hoạch, bảo trì…) Mỗi vai trò mấy người, mỗi ca mấy người?
 - [~] (A) Ai báo cáo cho ai (sơ đồ tổ chức)? Ai là người quyết định khi máy dừng lâu / hàng NG nhiều? → trưởng ca + kỹ thuật phụ trách quyết định (02/12); còn hỏi: sơ đồ tổ chức
 - [~] (B) Ca ngày 08–20, ca đêm 20–08 có đúng cho mọi bộ phận không? Có đảo ca theo tuần không? Ngày nghỉ của xưởng? → đảo ca 2 tuần, nghỉ Chủ nhật (02/12); còn hỏi: văn phòng / QC có theo ca không
 - [x] (B) Một công nhân đứng mấy máy? Có khu vực / dãy máy cố định theo người không? → linh hoạt theo KHSX từng ca (02/12)
@@ -13,14 +13,14 @@
 - [x] (A) Công nhân dùng MES bằng gì: điện thoại cá nhân, tablet gắn máy, hay không dùng (tổ trưởng nhập hộ)? → điện thoại cá nhân (02/12, TO_CHUC.md)
 - [x] (A) Có đeo găng khi thao tác màn hình không? Đọc tiếng Việt có dấu tốt không, có cần chữ to / biểu tượng hơn? → tháo găng khi bấm, chữ ổn (02/12)
 - [~] (A) Ai nhập lý do dừng máy: công nhân tại máy hay tổ trưởng cuối ca? Thường nhập trễ bao lâu? → kỹ thuật nhập tại máy (02/12); còn hỏi: độ trễ
-- [~] (A) Ai đếm và nhập hàng NG, lúc nào (từng lần hay cuối ca)? → hiện ghi giấy tại máy (02/12); còn hỏi: ai ghi, bao lâu tổng hợp, có muốn chuyển sang MES
+- [x] (A) Ai đếm và nhập hàng NG, lúc nào (từng lần hay cuối ca)? → hiện ghi giấy tại máy (02/12); leader line / QC / công nhân nhập ERP Ecount; muốn kết nối API sau (02/12)
 - [x] (B) Công nhân có cần xem kế hoạch / tiến độ ca trên MES không? → không, trưởng ca phân công miệng (02/12)
 
 ## 3. Tổ trưởng / trưởng ca
 - [x] (A) Đầu ca và cuối ca tổ trưởng làm gì trên MES (check sheet, xác nhận, giao ca)? → chưa có việc cố định (02/12)
-- [~] (A) Check sheet: ai điền, ai ký xác nhận, ai xử lý hạng mục NG? → chính thức vẫn giấy, MES đang thử (02/12); còn hỏi: ai điền / ký trên giấy
+- [x] (A) Check sheet: ai điền, ai ký xác nhận, ai xử lý hạng mục NG? → chính thức vẫn giấy, MES đang thử (02/12); công nhân ghi giấy, tổ trưởng / leader line nhập hệ thống (02/12)
 - [x] (B) Giao ca giữa 2 ca có biên bản giấy không? Có muốn đưa vào MES không? → gửi qua KakaoTalk / Zalo, muốn cải tiến (02/12, HIEN_TRANG mục 3)
-- [ ] (B) Tổ trưởng có dùng màn hình TV Andon để điều phối không?
+- [x] (B) Tổ trưởng có dùng màn hình TV Andon để điều phối không? → chưa; sắp lắp TV giữa xưởng (02/12)
 
 ## 4. Khuôn & kỹ thuật
 - [x] (A) Ai thay khuôn (đội riêng hay công nhân + kỹ thuật)? Ai bấm ghi nhận thay khuôn trên MES? → kỹ thuật khuôn thay + tự ghi (02/12, TO_CHUC.md)
@@ -31,9 +31,9 @@
 
 ## 5. Kế hoạch – kho – QC
 - [x] (A) Ai lập file Excel KHSX, cập nhật lúc nào, để ở đâu? Có đổi kế hoạch giữa ca không? → phòng kế hoạch, hằng ngày (02/12); hay đổi giữa ca, file D:MES_KHSX (02/12)
-- [~] (B) QC kiểm tra ở đâu (tại máy / khu QC)? NG do QC phát hiện có nhập MES không? → QC riêng, kiểm tại máy (02/12); NG ghi giấy
+- [x] (B) QC kiểm tra ở đâu (tại máy / khu QC)? NG do QC phát hiện có nhập MES không? → QC riêng, kiểm tại máy (02/12); NG ghi giấy rồi nhập ERP Ecount, không nhập MES (02/12)
 - [~] (B) Báo cáo shot cho khách hàng: ai làm, gửi khách nào, bao lâu một lần? → hằng ngày đầu buổi sáng theo form khách (02/12); còn hỏi: ai làm, khách nào
-- [ ] (C) Kho nguyên liệu / thành phẩm có liên quan MES không (sấy hạt, xuất kho theo lệnh)?
+- [x] (C) Kho nguyên liệu / thành phẩm có liên quan MES không (sấy hạt, xuất kho theo lệnh)? → không (02/12)
 
 ## 6. Quản lý & sử dụng số liệu
 - [x] (A) Quản lý xem MES / Grafana lúc nào, chỉ số nào quan trọng nhất (OEE, sản lượng, NG, dừng máy)? → TV Andon + báo cáo tuần/tháng; OEE + sản lượng so KH (02/12)

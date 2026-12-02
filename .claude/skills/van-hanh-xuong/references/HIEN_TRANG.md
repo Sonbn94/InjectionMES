@@ -22,7 +22,7 @@ Thao tác ghi 7 ngày theo Role: Admin – thay khuôn 18, ghi shot 28, xác nh�
 ## 2. Nhận định (02/12/2026)
 1. **Lý do dừng dùng tốt**: 97 % thời gian dừng đã có lý do trong 7 ngày (tăng từ 94 % / 30 ngày) – phần lớn do tự gán; chỉ 47 lần gán tay. Gán tay do kỹ thuật nhập tại máy (xác nhận 02/12).
 2. **Shot khuôn và thay khuôn đang chạy thật**: 149 lần nhập shot / 7 ngày, chủ yếu do tài khoản Engineer; chỉ 2 khuôn chờ nhập.
-3. **Hàng NG chưa dùng**: 0 bản ghi trong 30 ngày → **đã xác nhận 02/12: NG ghi giấy tại máy**.
+3. **Hàng NG chưa dùng trên MES**: 0 bản ghi trong 30 ngày → NG ghi giấy tại máy rồi leader line / QC / công nhân nhập lên **ERP Ecount** (xác nhận 02/12).
 4. **Check sheet trên MES đang thử** (xác nhận 02/12: chính thức vẫn ghi giấy): 17 phiếu, chưa cột nào xác nhận.
 5. **Không dùng Role Supervisor**: đã xác nhận 02/12 – kỹ thuật chia 3 loại (đúc / khuôn / nhựa), ai cũng được nhập liệu → giữ Engineer có chủ đích.
 6. **Thao tác của Admin là thử nghiệm / đào tạo** (xác nhận 02/12) → khi đo mức dùng thật, chỉ tính Engineer / Viewer / hệ thống; check sheet thật hiện gần như chưa dùng (Engineer 2 ô / 7 ngày).
@@ -41,6 +41,8 @@ Thao tác ghi 7 ngày theo Role: Admin – thay khuôn 18, ghi shot 28, xác nh�
 | 7 | **Quy trình PM khuôn trên MES**: MES đã có shot khuôn → tự cảnh báo khuôn sắp / quá kỳ PM (thay Excel + nhóm chat của văn phòng); bước PM có chụp ảnh, gửi / lưu xác nhận của khách trước khi cho khuôn chạy lại | VP thống kê PM bằng Excel; khách phải xác nhận ảnh PM (02/12) |
 | 8 | **Tóm tắt ca / giao ban 1 trang** (OEE, sản lượng so KH, dừng chính, NG) dùng chung cho giao ca (#2) và báo cáo tự động cho khách / ban giám đốc | Mục tiêu 3–6 tháng; chưa họp bằng số liệu MES |
 | 9 | **Bảo trì máy trên MES**: đội bảo trì ghi sự cố / bảo trì định kỳ theo máy, nối với lý do dừng | Đội bảo trì riêng muốn ghi MES (02/12) |
+| 10 | **Kết nối ERP Ecount (API)**: lấy NG (và có thể sản lượng / lệnh SX) từ Ecount về MES thay vì nhập 2 lần; tính OEE chất lượng | NG đang nhập Ecount, Ecount có API, anh muốn kết nối sau này (02/12) |
+| 11 | **TV giữa xưởng**: dùng Andon TV (Grafana `mes-andon` kiosk) – rà bố cục cho xem từ xa trước khi lắp | Sắp lắp TV giữa xưởng (02/12) |
 
 **Mục tiêu 3–6 tháng (anh Sơn, 02/12/2026):** bỏ giấy (NG, check sheet, giao ca) · nâng OEE / sản lượng theo KH · báo cáo tự động cho khách hàng / ban giám đốc.
 

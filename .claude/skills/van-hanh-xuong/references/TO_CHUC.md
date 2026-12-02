@@ -69,3 +69,7 @@ Nguồn đối chiếu: `src/MesWeb/Access.cs`, `TaiLieu/TINH_NANG.md`, `.claude
 | 02/12/2026 | **Bảo trì máy: có đội bảo trì riêng, muốn ghi trên MES** (MES chưa có chức năng bảo trì máy). |
 | 02/12/2026 | **Công nhân không cần xem KHSX trên điện thoại** – trưởng ca phân công miệng. |
 | 02/12/2026 | **Báo lỗi / góp ý trên web: anh Sơn duyệt.** |
+| 02/12/2026 | **Có thêm vai trò "leader line" và "tổ trưởng"** (ngoài kỹ thuật, công nhân, QC, văn phòng, bảo trì, kế hoạch – không còn vai trò nào khác liên quan MES). |
+| 02/12/2026 | **NG: leader line, QC, công nhân nhập lên ERP Ecount** (không chỉ giấy). Ecount có API – anh Sơn muốn kết nối MES ↔ Ecount sau này. |
+| 02/12/2026 | **Check sheet: công nhân ghi giấy; tổ trưởng / leader line nhập lên hệ thống.** |
+| 02/12/2026 | **TV Andon: trưởng ca hiện chưa xem; sắp lắp TV giữa xưởng để ai cũng xem được.** |
