@@ -16,3 +16,4 @@
 | 02/12/2026 | Xác nhận: VP chưa có tài khoản MES (cần tạo); đội bảo trì máy riêng muốn ghi MES; công nhân không cần xem KHSX; anh Sơn duyệt báo lỗi | anh Sơn |
 | 02/12/2026 | Xác nhận: có leader line + tổ trưởng; NG nhập ERP Ecount (có API, muốn kết nối); check sheet CN ghi giấy, tổ trưởng/leader line nhập hệ thống; sắp lắp TV giữa xưởng; không còn vai trò khác | anh Sơn |
 | 02/12/2026 | Xác nhận: sơ đồ CN → leader line → tổ trưởng → trưởng ca → quản lý; VP hành chính, QC theo ca; lý do dừng nhập < 15 phút; VP làm báo cáo shot khách | anh Sơn |
+| 02/12/2026 | Xác nhận: 2 ca dùng MES như nhau; còn ghi song song thay khuôn/shot khuôn + phiếu sản lượng ca (ý tưởng #12, #13); bảng câu hỏi đã trả lời hết | anh Sơn |

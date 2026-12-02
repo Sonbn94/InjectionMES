@@ -42,7 +42,7 @@
 - [x] (B) Ai duyệt báo lỗi / góp ý trên web? → anh Sơn (02/12)
 
 ## 7. Hiện trạng & khó khăn
-- [ ] (A) Bộ phận / ca nào dùng MES tốt, chỗ nào còn ghi giấy song song?
+- [x] (A) Bộ phận / ca nào dùng MES tốt, chỗ nào còn ghi giấy song song? → 2 ca như nhau; song song: thay khuôn / shot khuôn, sản lượng ca (02/12)
 - [x] (A) 3 việc nhập liệu bị bỏ sót / trễ nhiều nhất hiện nay? → lý do dừng, số shot khuôn (02/12)
 - [x] (A) Phàn nàn thường gặp của công nhân / tổ trưởng về MES? → nhập mất thời gian / nhiều bước; chưa quen, cần đào tạo (02/12, TO_CHUC.md)
 - [x] (B) Wi-Fi xưởng có chỗ nào yếu / mất sóng không (ảnh hưởng điện thoại, tablet)? → ổn định toàn xưởng (02/12)

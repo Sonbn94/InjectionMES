@@ -28,6 +28,7 @@ Thao tác ghi 7 ngày theo Role: Admin – thay khuôn 18, ghi shot 28, xác nh�
 6. **Thao tác của Admin là thử nghiệm / đào tạo** (xác nhận 02/12) → khi đo mức dùng thật, chỉ tính Engineer / Viewer / hệ thống; check sheet thật hiện gần như chưa dùng (Engineer 2 ô / 7 ngày).
 7. **Báo lỗi trên web không ai dùng** trong 30 ngày.
 8. 10 / 37 máy không có shot 24 h (có thể không có kế hoạch / đang dừng) – đối chiếu KHSX.
+9. **Hai ca dùng MES như nhau** (02/12). Còn ghi giấy / Excel song song: thay khuôn + shot khuôn, phiếu sản lượng ca → nhập 2 lần (ý tưởng #12, #13).
 
 ## 3. Ý tưởng cải tiến rút ra từ trả lời (chưa duyệt làm – hỏi anh Sơn trước khi đặc tả)
 | # | Ý tưởng | Căn cứ (02/12/2026) |
@@ -43,6 +44,8 @@ Thao tác ghi 7 ngày theo Role: Admin – thay khuôn 18, ghi shot 28, xác nh�
 | 9 | **Bảo trì máy trên MES**: đội bảo trì ghi sự cố / bảo trì định kỳ theo máy, nối với lý do dừng | Đội bảo trì riêng muốn ghi MES (02/12) |
 | 10 | **Kết nối ERP Ecount (API)**: lấy NG (và có thể sản lượng / lệnh SX) từ Ecount về MES thay vì nhập 2 lần; tính OEE chất lượng | NG đang nhập Ecount, Ecount có API, anh muốn kết nối sau này (02/12) |
 | 11 | **TV giữa xưởng**: dùng Andon TV (Grafana `mes-andon` kiosk) – rà bố cục cho xem từ xa trước khi lắp | Sắp lắp TV giữa xưởng (02/12) |
+| 12 | **Bỏ phiếu sản lượng ca giấy**: MES đã đếm shot × cavity theo máy / ca → màn / bản in sản lượng ca để tổ trưởng xác nhận thay phiếu giấy | Sản lượng ca còn ghi giấy song song (02/12) |
+| 13 | **Bỏ sổ thay khuôn / shot khuôn song song**: rà xem sổ giấy / Excel còn cột nào MES chưa có, bổ sung để bỏ sổ | Thay khuôn + shot khuôn còn ghi song song (02/12) |
 
 **Mục tiêu 3–6 tháng (anh Sơn, 02/12/2026):** bỏ giấy (NG, check sheet, giao ca) · nâng OEE / sản lượng theo KH · báo cáo tự động cho khách hàng / ban giám đốc.
 

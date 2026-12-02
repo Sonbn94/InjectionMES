@@ -77,3 +77,4 @@ Nguồn đối chiếu: `src/MesWeb/Access.cs`, `TaiLieu/TINH_NANG.md`, `.claude
 | 02/12/2026 | **Văn phòng làm giờ hành chính; QC chia ca ngày / đêm như sản xuất.** |
 | 02/12/2026 | **Kỹ thuật nhập lý do dừng ngay / dưới 15 phút** sau khi máy dừng (theo anh Sơn; có thể đo lại từ DB). |
 | 02/12/2026 | **Báo cáo shot hằng ngày cho khách: văn phòng làm.** |
+| 02/12/2026 | **Hai ca dùng MES như nhau.** Còn ghi giấy / Excel song song với MES: **thay khuôn + shot khuôn**, **phiếu sản lượng ca** (ngoài NG và check sheet chỉ ghi giấy). |
