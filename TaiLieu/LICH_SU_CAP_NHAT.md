@@ -7,6 +7,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (b) – Cài Collector: giờ chốt ca đêm mặc định 05:00 (gói `2026-12-03b_collector_giochot_5h`)
+**Lý do**: gói 2026-12-03a đã cài Web + SQL nhưng chưa cài Collector nên mặc định `moldNightDeadlineHour` 08 -> 05 (SysSettings.cs) chưa có hiệu lực.
+**Nội dung**: chỉ `InjectionCollector.exe` build mới (không Web, không SQL).
+**Kiểm tra**: build Release x86 đạt; dịch vụ InjectionCollector + MesWeb Running; có shot mới sau khởi động. **ĐÃ CÀI 03/12 07:08** (anh Sơn duyệt dừng Collector, ~10 s) – sao lưu `C:\InjectionMES\Backup\2026-12-03b_collector_giochot_5h_20261203_070845`.
+**Còn lại**: không.
+
 ## 2026-12-03 (a) – Khuôn tháo shot / Shot hỏng không cộng shot; giờ chốt ca đêm 05:00 (gói `2026-12-03a_thaoshot_khongcong`)
 **Lý do**: khuôn có dòng MoldCounter 'Khuôn tháo shot' / 'Shot hỏng' coi như bộ đếm không tăng.
 **Nội dung**: `MoldShot.cs` (AddReading, PlanUnmount, ReadDueMolds không cộng 'dự kiến' / không báo 'Chưa chụp shot' tới khi có số đọc thật hoặc lắp lại khuôn); SQL `65_ThaoShotKhongCong.sql` (vw_MoldShotStatus.EstValue); `moldNightDeadlineHour` mặc định 08 -> 05 (chỉnh ở Hệ thống → Cài đặt → Khuôn); HDSD.
@@ -2052,3 +2058,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02y_tem_qr_tai_png** lúc 2026-12-02 23:34:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02y_tem_qr_tai_png_20261202_233438`
 
 > **Đã cài gói 2026-12-03a_thaoshot_khongcong** lúc 2026-12-03 07:07:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03a_thaoshot_khongcong_20261203_070657`
+
+> **Đã cài gói 2026-12-03b_collector_giochot_5h** lúc 2026-12-03 07:08:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03b_collector_giochot_5h_20261203_070845`

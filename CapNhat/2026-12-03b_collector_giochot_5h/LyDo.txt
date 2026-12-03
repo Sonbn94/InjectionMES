@@ -1,0 +1,1 @@
+﻿Gói 2026-12-03a đã cài Web + SQL nhưng chưa cài Collector; cài Collector build mới để mặc định moldNightDeadlineHour 08 -> 05 (SysSettings.cs) có hiệu lực.
