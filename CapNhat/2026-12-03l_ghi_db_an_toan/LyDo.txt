@@ -1,0 +1,1 @@
+﻿Collector an toàn ghi DB: 1 lệnh lỗi không còn làm ngừng ghi DB cả xưởng; NaN/Infinity ghi NULL; MachineLive không đánh bật Shot/Status khi hàng đợi đầy; dừng dịch vụ lúc SQL lỗi cố ghi nốt 20 s; xin thêm 60 s khi dừng (tránh 1053); nạp lại cấu hình không cắt đôi cảnh báo; không mất CommStat phút cuối.

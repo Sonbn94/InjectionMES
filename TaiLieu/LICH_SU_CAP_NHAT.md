@@ -7,6 +7,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (n) – Collector: an toàn ghi DB (gói `2026-12-03l_ghi_db_an_toan`)
+**Lý do**: rà soát Collector 03/12 (`TaiLieu/RA_SOAT_COLLECTOR_SQL_2026-12.md`, mục A1/A2).
+**Nội dung**: `Core/Db.cs` – `IsDataError`: ngoại lệ không phải SQL và không phải lỗi kết nối khi kết nối còn sống = lỗi dữ liệu, bỏ đúng lệnh đó (trước: thử lại 5 s mãi mãi); thêm 8623, 8628 vào lỗi tạm; `Num`/`NumF`: NaN/±Infinity → NULL; `EnqueueLive` `important:false`; `WriterLoop` khi dừng mà SQL lỗi thử lại 1 s tới 20 s rồi mới bỏ (log số lệnh bỏ). `CollectorHost.Stop`: dừng cả máy trong `_stopping`, Join tổng hạn 20 s, `StopWriter` 25 s. `Program.OnStop`: `RequestAdditionalTime(60000)`. `MachineRunner`: không `EnqueueAlarmEnd` khi nạp lại cấu hình (`_handedOver`); `CommFlush` khi thoát; `TrackSetpoints` bỏ Infinity. `csproj`: bỏ dòng Compile `SysSettings.cs` trùng.
+**Cách cập nhật**: gói Collector (CAP_NHAT nogit), đã cài 03/12/2026 23:20 (anh Sơn duyệt). Backup: `C:\InjectionMES\Backup\2026-12-03l_ghi_db_an_toan_20261203_231959\Collector`.
+**Kiểm tra**: MSBuild Release|x86 0 lỗi; dịch vụ InjectionCollector Running sau cài; log sau khởi động không có lỗi mới (chỉ cảnh báo mất kết nối máy sẵn có: Moxa 7 máy, A-24...); `MachineLive` 37/37 máy cập nhật trong 2 phút. CHƯA thử tình huống dừng dịch vụ khi SQL đang lỗi; theo dõi log "Bỏ 1 lệnh ghi lỗi".
+**Quay lại**: cài lại `Backup\` của gói / `git checkout <commit trước> -- 5 file src/InjectionCollector` + build.
+
 ## 2026-12-03 (m) – Collector: driver ModbusIO đọc Moxa ioLogik E2214 cho 7 máy A-15…A-18, B-12…B-14 (gói `2026-12-03k_moxa_e2214`)
 **Lý do**: 7 máy đúc cũ lắp module Moxa ioLogik E2214 (6 DI + 6 relay, Modbus TCP 502, mỗi máy 1 module, IP = IP máy trong MES) để đếm shot, biết Chạy / Dừng / Lỗi; mẫu Focas cũ của 7 máy kết nối lỗi, 0 shot.
 **Nội dung**: `Drivers/ModbusIoDriver.cs` – `ModbusTcpClient.WriteCoil` (FC05); khóa ConfigJson mới (mặc định giữ hành vi cũ): `CounterChannel` (bộ đếm FC04 tại 2n/2n+1), `AutoActiveLow`, `RunInput` (lưu thông số bơm chạy), `AlarmHoldSec` / `AutoHoldSec` (giữ tín hiệu khi đèn tháp nhấp nháy), `CheckMoxaSetup` (khi kết nối đọc holding 0x0024+n / 0x004E+n, chưa Counter / chưa Start → WARN log; lỗi mạng → ngắt kết nối sạch); `SetOutput(ch,on)` để dành điều khiển relay (chưa gọi). Sơ đồ đấu chuẩn DI0 = xung kết thúc chu kỳ (Counter) · DI1 = Tự động · DI2 = Lỗi · DI3 = bơm chạy. `TaiLieu/README.md` mục 4.3: sơ đồ đấu, bảng địa chỉ Modbus, ConfigJson mẫu, các bước cài module (IP mặc định 192.168.127.254, DI0 Counter, Filter 100, Save on power failure, Start).
@@ -2180,3 +2187,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03j_samkwang_luu_ban_cu** lúc 2026-12-03 11:48:31 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03j_samkwang_luu_ban_cu_20261203_114823`
 
 > **Đã cài gói 2026-12-03k_moxa_e2214** lúc 2026-12-03 14:36:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03k_moxa_e2214_20261203_143652`
+
+> **Đã cài gói 2026-12-03l_ghi_db_an_toan** lúc 2026-12-03 23:20:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03l_ghi_db_an_toan_20261203_231959`

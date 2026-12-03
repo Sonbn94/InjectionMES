@@ -19,6 +19,8 @@ namespace InjectionCollector.Core
         readonly BlockingCollection<Action<SqlConnection>> _queue = new BlockingCollection<Action<SqlConnection>>();
         Thread _writer;
         volatile bool _stop;
+        int _stopTick;
+        const int StopGraceMs = 20000;
         int _dropped;
 
         public Db(string connectionString) { _cs = connectionString; }
@@ -138,7 +140,7 @@ namespace InjectionCollector.Core
                     cmd.Parameters.Add("@t", SqlDbType.DateTime2).Value = ts;
                     cmd.Parameters.Add("@n", SqlDbType.BigInt).Value = (object)counter ?? DBNull.Value;
                     cmd.Parameters.Add("@d", SqlDbType.Int).Value = delta;
-                    cmd.Parameters.Add("@c", SqlDbType.Real).Value = cycle.HasValue ? (object)(float)cycle.Value : DBNull.Value;
+                    cmd.Parameters.Add("@c", SqlDbType.Real).Value = NumF(cycle);
                     cmd.Parameters.Add("@p", SqlDbType.NVarChar, -1).Value = (object)paramsJson ?? DBNull.Value;
                     cmd.ExecuteNonQuery();
                 }
@@ -202,14 +204,14 @@ namespace InjectionCollector.Core
                     cmd.Parameters.Add("@since", SqlDbType.DateTime2).Value = since;
                     cmd.Parameters.Add("@n", SqlDbType.BigInt).Value = (object)counter ?? DBNull.Value;
                     cmd.Parameters.Add("@ls", SqlDbType.DateTime2).Value = (object)lastShot ?? DBNull.Value;
-                    cmd.Parameters.Add("@lc", SqlDbType.Real).Value = lastCycle.HasValue ? (object)(float)lastCycle.Value : DBNull.Value;
+                    cmd.Parameters.Add("@lc", SqlDbType.Real).Value = NumF(lastCycle);
                     cmd.Parameters.Add("@a", SqlDbType.NVarChar, 200).Value = (object)Trunc(alarmText, 200) ?? DBNull.Value;
                     cmd.Parameters.Add("@e", SqlDbType.NVarChar, 300).Value = (object)Trunc(lastError, 300) ?? DBNull.Value;
                     cmd.Parameters.Add("@p", SqlDbType.NVarChar, -1).Value = (object)paramsJson ?? DBNull.Value;
                     cmd.Parameters.Add("@u", SqlDbType.DateTime2).Value = now;
                     cmd.ExecuteNonQuery();
                 }
-            });
+            }, important: false);   // 03/12/2026: cập nhật MachineLive 5s/lần không được đánh bật Shot/Status khi hàng đợi đầy
         }
 
         public void EnqueueParamChange(int machineId, DateTime ts, string name, double? oldValue, double newValue)
@@ -222,8 +224,8 @@ namespace InjectionCollector.Core
                     cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
                     cmd.Parameters.Add("@t", SqlDbType.DateTime2).Value = ts;
                     cmd.Parameters.Add("@n", SqlDbType.NVarChar, 100).Value = Trunc(name, 100);
-                    cmd.Parameters.Add("@o", SqlDbType.Float).Value = (object)oldValue ?? DBNull.Value;
-                    cmd.Parameters.Add("@v", SqlDbType.Float).Value = newValue;
+                    cmd.Parameters.Add("@o", SqlDbType.Float).Value = Num(oldValue);
+                    cmd.Parameters.Add("@v", SqlDbType.Float).Value = Num(newValue);
                     cmd.ExecuteNonQuery();
                 }
             });
@@ -315,6 +317,10 @@ namespace InjectionCollector.Core
             }, important: false);
         }
 
+        /// <summary>03/12/2026: NaN / ±Infinity không ghi được vào SQL (lỗi tham số làm kẹt lô) → ghi NULL.</summary>
+        static object Num(double? v) { return v.HasValue && !double.IsNaN(v.Value) && !double.IsInfinity(v.Value) ? (object)v.Value : DBNull.Value; }
+        static object NumF(double? v) { return v.HasValue && !double.IsNaN(v.Value) && !double.IsInfinity(v.Value) ? (object)(float)v.Value : DBNull.Value; }
+
         static string Trunc(string s, int n) { return s == null || s.Length <= n ? s : s.Substring(0, n); }
 
         void Enqueue(Action<SqlConnection> a, bool important = true)
@@ -340,6 +346,7 @@ namespace InjectionCollector.Core
 
         public void StopWriter(int waitMs)
         {
+            _stopTick = Environment.TickCount;    // 03/12/2026: mốc bắt đầu dừng – WriterLoop cố ghi nốt tới 20 giây
             _stop = true;
             if (_writer != null) _writer.Join(waitMs);
         }
@@ -359,7 +366,15 @@ namespace InjectionCollector.Core
         static bool IsDataError(Exception ex, SqlConnection conn)
         {
             var se = ex as SqlException;
-            if (se == null || se.Class >= 17 || conn == null || conn.State != ConnectionState.Open) return false;
+            if (se == null)
+            {
+                // 03/12/2026: lỗi không phải SQL (ví dụ NullReference, Format, InvalidCast trong lệnh) mà kết nối vẫn sống → lỗi dữ liệu của lệnh,
+                // bỏ đúng lệnh đó thay vì thử lại 5s/lần mãi mãi làm ngừng ghi DB cả xưởng. Lỗi kết nối (đóng, mạng, hết giờ) → vẫn giữ lô.
+                if (ex is InvalidOperationException || ex is System.IO.IOException || ex is System.Net.Sockets.SocketException ||
+                    ex is System.ComponentModel.Win32Exception || ex is TimeoutException) return false;
+                return conn != null && conn.State == ConnectionState.Open && Alive(conn);
+            }
+            if (se.Class >= 17 || conn == null || conn.State != ConnectionState.Open) return false;
             foreach (SqlError e in se.Errors)
                 if (Array.IndexOf(TransientSql, e.Number) >= 0) return false;
             // 26/11/2026: kết nối bị SQL Server cắt (ALTER DATABASE … WITH ROLLBACK IMMEDIATE, khởi động lại SQL) báo lỗi cấp thấp
@@ -374,7 +389,7 @@ namespace InjectionCollector.Core
             try { using (var cmd = new SqlCommand("IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION; SELECT 1", conn) { CommandTimeout = 5 }) cmd.ExecuteScalar(); return true; }
             catch { return false; }
         }
-        static readonly int[] TransientSql = { -2, 1205, 1222, 233, 64, 121, 10053, 10054, 10060, 4060, 3960, 8645, 701, 802, 1204, 17197, 18456 };
+        static readonly int[] TransientSql = { -2, 1205, 1222, 233, 64, 121, 10053, 10054, 10060, 4060, 3960, 8645, 701, 802, 1204, 17197, 18456, 8623, 8628 };
 
         /// <summary>
         /// Ghi theo LÔ: gom tối đa 200 lệnh đang chờ vào một transaction (1 lần ghi log của SQL Server thay vì 200).
@@ -439,7 +454,17 @@ namespace InjectionCollector.Core
                     }
                     try { if (conn != null) conn.Dispose(); } catch { }
                     conn = null;
-                    if (_stop) break;
+                    if (_stop)
+                    {
+                        // 03/12/2026: đang dừng dịch vụ mà SQL lỗi → thử lại mỗi 1s tới hạn 20s kể từ lúc StopWriter, rồi mới bỏ
+                        if (unchecked(Environment.TickCount - _stopTick) > StopGraceMs)
+                        {
+                            Log.Error("Dừng dịch vụ khi SQL Server lỗi – bỏ " + (_queue.Count + batch.Count) + " lệnh chưa ghi");
+                            break;
+                        }
+                        Thread.Sleep(1000);
+                        continue;
+                    }
                     Thread.Sleep(5000);
                 }
             }

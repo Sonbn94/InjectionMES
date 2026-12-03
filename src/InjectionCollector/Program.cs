@@ -23,7 +23,12 @@ namespace InjectionCollector
             _host.Start();
         }
 
-        protected override void OnStop() { if (_host != null) _host.Stop(); }
+        protected override void OnStop()
+        {
+            // 03/12/2026: dừng có thể kéo dài tới ~45s (Join máy + ghi nốt hàng đợi) → xin thêm thời gian, tránh lỗi 1053
+            try { RequestAdditionalTime(60000); } catch { }
+            if (_host != null) _host.Stop();
+        }
         protected override void OnShutdown() { OnStop(); }
     }
 

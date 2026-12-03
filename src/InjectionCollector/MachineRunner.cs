@@ -145,7 +145,7 @@ namespace InjectionCollector
             }
             catch (Exception ex) { Log.Warn(Info.Code + ": không đọc được MachineLive – " + ex.Message, Info.MachineId); }
             try { _setLast = _db.LoadSetpoints(Info.MachineId); } catch { }
-            _db.EnqueueAlarmEnd(Info.MachineId, DateTime.Now, null, null);      // đóng cảnh báo còn mở từ lần chạy trước
+            if (!_handedOver) _db.EnqueueAlarmEnd(Info.MachineId, DateTime.Now, null, null);      // đóng cảnh báo còn mở từ lần chạy trước (03/12/2026: nạp lại cấu hình thì không cắt đôi cảnh báo đang mở)
             try
             {
                 var cfg = MiniJson.Parse(string.IsNullOrWhiteSpace(Info.ConfigJson) ? "{}" : Info.ConfigJson) as Dictionary<string, object>;
@@ -214,6 +214,7 @@ namespace InjectionCollector
             }
 
             try { _driver.Dispose(); } catch { }
+            try { CommFlush(); } catch { }      // 03/12/2026: không mất CommStat phút cuối khi dừng
             if (_writeOfflineOnStop && _statusKnown && _status != MachineStatus.Offline)
             {
                 // dịch vụ dừng (cập nhật, tắt máy chủ): ghi Mất kết nối ngay, không để trạng thái cũ kéo dài tới lúc chạy lại (24/11/2026)
@@ -395,7 +396,7 @@ namespace InjectionCollector
             foreach (var name in r.Setpoints)
             {
                 double v;
-                if (!r.Values.TryGetValue(name, out v) || double.IsNaN(v)) continue;
+                if (!r.Values.TryGetValue(name, out v) || double.IsNaN(v) || double.IsInfinity(v)) continue;
                 double old;
                 if (!_setLast.TryGetValue(name, out old))
                 {

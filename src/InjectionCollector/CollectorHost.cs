@@ -57,10 +57,12 @@ namespace InjectionCollector
             _stop = true;
             if (_sup != null) _sup.Join(5000);
             List<MachineRunner> all;
-            lock (_runners) { all = _runners.Values.ToList(); _runners.Clear(); }
+            lock (_runners) { all = _runners.Values.Concat(_stopping.Values).ToList(); _runners.Clear(); _stopping.Clear(); }
             foreach (var r in all) r.RequestStop(serviceStopping: true);     // mỗi máy ghi "Mất kết nối" trước khi dừng (24/11/2026)
-            foreach (var r in all) r.Join(10000);
-            _db.StopWriter(15000);
+            // 03/12/2026: tổng hạn chung ~20 giây cho mọi máy (trước: 10s/máy cộng dồn → bị diệt khi dừng)
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var r in all) r.Join((int)Math.Max(100, 20000 - sw.ElapsedMilliseconds));
+            _db.StopWriter(25000);
             Log.Info("=== InjectionCollector đã dừng ===");
         }
 

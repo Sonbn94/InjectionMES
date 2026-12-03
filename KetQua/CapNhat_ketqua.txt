@@ -1,20 +1,20 @@
-﻿CẬP NHẬT – 2026-12-03 14:36:52
-Gói: 2026-12-03k_moxa_e2214
+﻿CẬP NHẬT – 2026-12-03 23:19:59
+Gói: 2026-12-03l_ghi_db_an_toan
 Lý do / nội dung:
-   Driver ModbusIO hỗ trợ Moxa ioLogik E2214 cho 7 máy A-15..A-18, B-12..B-14: bộ đếm 32 bit word cao trước (CounterChannel), giữ tín hiệu đèn nhấp nháy (AlarmHoldSec/AutoHoldSec), AutoActiveLow, RunInput, kiểm cấu hình Counter khi kết nối (CheckMoxaSetup), ghi relay FC05 (SetOutput, chưa dùng). Không đổi DB, máy ModbusIO cũ giữ nguyên hành vi.
+   Collector an toàn ghi DB: 1 lệnh lỗi không còn làm ngừng ghi DB cả xưởng; NaN/Infinity ghi NULL; MachineLive không đánh bật Shot/Status khi hàng đợi đầy; dừng dịch vụ lúc SQL lỗi cố ghi nốt 20 s; xin thêm 60 s khi dừng (tránh 1053); nạp lại cấu hình không cắt đôi cảnh báo; không mất CommStat phút cuối.
 2. Cập nhật Collector (dịch vụ InjectionCollector)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03k_moxa_e2214_20261203_143652\Collector
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03l_ghi_db_an_toan_20261203_231959\Collector
    + InjectionCollector.exe
    Dịch vụ InjectionCollector: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261203.log:
-     2026-12-03 14:12:59 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-03 14:27:59 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-03 14:28:58 Điều kiện đúc: tự lưu A-09 #532 CHANGE (1 thông số đổi)
-     2026-12-03 14:30:59 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-03 14:31:59 Lý do dừng tự động: đã gán 3 sự kiện.
+     2026-12-03 22:41:48 OCR bộ đếm: 3439 ms · gemini-3.1-flash-lite-preview · Key 1 · 830+61 tok
+     2026-12-03 22:42:07 OCR bộ đếm: 3661 ms · gemini-3.1-flash-lite-preview · Key 1 · 830+73 tok
+     2026-12-03 22:59:06 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-03 23:01:05 Điều kiện đúc: tự lưu A-05 #558 CHANGE (2 thông số đổi)
+     2026-12-03 23:08:06 Lý do dừng tự động: đã gán 2 sự kiện.
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03k_moxa_e2214_20261203_143652\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03l_ghi_db_an_toan_20261203_231959\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
