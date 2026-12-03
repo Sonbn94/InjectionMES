@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (r) – SQL: tăng tốc usp_CalcOee + SelfTest mở rộng (gói `2026-12-03o_sql_hieu_nang_oee`)
+**Lý do**: usp_CalcOee chậm (OUTER APPLY từng shot).
+**Nội dung**: `Database/69_HieuNangTinhOee.sql`: bảng tạm khoảng khuôn thay OUTER APPLY từng shot (~2,4 lần), OPTION (RECOMPILE) câu đọc Shot/StatusEvent; kết quả giống hệt 68 (so EXCEPT 14 ngày = 0 dòng). `99_SelfTest.sql` thêm: ShotHour = OeeShift, chặn tính lại ngày đã dọn, thay/tháo khuôn giữa ca, vw_MoldShotStatus tháo shot, fn_PlanShiftProgress khuôn chung / MachineItemRun / PoOnly.
+**Cách cập nhật**: gói SQL, cài 03/12/2026 23:47 (CapNhat nogit).
+**Kiểm tra**: MES_THU chạy 69 + 99_SelfTest = "TẤT CẢ ĐỀU ĐÚNG". Sau cài: modify_date usp_CalcOee 23:47:55.167, usp_CalcShotHour 23:47:55.177; chạy hôm nay usp_CalcOee 0,61 s, usp_CalcShotHour 0,93 s; dịch vụ InjectionCollector + MesWeb Running.
+**Quay lại**: chạy lại `Database/68_OeeThieuKhuonTangCa.sql` (bản procedure cũ); Backup gói: `C:\InjectionMES\Backup\2026-12-03o_sql_hieu_nang_oee_20261203_234755\`.
+
+---
 ## 2026-12-03 (q) – Collector: nạp lại cấu hình, Modbus/EM63/FANUC, Sumitomo (gói `2026-12-03n_collector_sumitomo_modbus`)
 **Lý do**: rà soát Collector 03/12 (`TaiLieu/RA_SOAT_COLLECTOR_SQL_2026-12.md` A2.3, A2.6, A3.1–A3.3, A3.6, A4.1–A4.8).
 **Nội dung** (`src/InjectionCollector`): TakeOver chép _emgShots/_emgSinceShot/_doorSince/_paramsJson/_alarmText/_setLast/_activeAlarms; Sync Join ngoài lock + không thêm runner khi đang dừng; FocasDriver báo "ALARM" khi EMERGENCY + alm≠0 không đọc được nội dung; _emgSinceShot hạn max(600 s, 10×chu kỳ); Modbus: máy mới tính ExtraShots, bộ đếm về 0 không Warn, đóng TcpClient khi lỗi connect, kiểm MBAP (TID/Protocol/FC/độ dài; Unit ID lệch chỉ Warn), SeedCounter 16-bit; Em63: StopCheck, STOPREP ≤ 3 s, retry File.Move, SlowRefreshed khi COLLECT.DAT đổi; Sumitomo: KeepAlive 30/5 s, Station quản lý 8504/8505, 8504 timeout 60 s, SumitomoServer.Stop()/_shutdown không ACK khi dừng, Reading.MorePending đọc shot dồn 50 ms, giờ máy (offset 0x1A) chỉ cho shot dồn hợp lệ không lùi, _pollMs cập nhật khi Configure; drainExtra giữ nguyên.
@@ -2220,3 +2228,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03m_sql_don_du_lieu_oee** lúc 2026-12-03 23:31:19 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03m_sql_don_du_lieu_oee_20261203_233118`
 
 > **Đã cài gói 2026-12-03n_collector_sumitomo_modbus** lúc 2026-12-03 23:43:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03n_collector_sumitomo_modbus_20261203_234336`
+
+> **Đã cài gói 2026-12-03o_sql_hieu_nang_oee** lúc 2026-12-03 23:47:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03o_sql_hieu_nang_oee_20261203_234755`

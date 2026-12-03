@@ -1,20 +1,18 @@
-﻿CẬP NHẬT – 2026-12-03 23:43:36
-Gói: 2026-12-03n_collector_sumitomo_modbus
+﻿CẬP NHẬT – 2026-12-03 23:47:55
+Gói: 2026-12-03o_sql_hieu_nang_oee
 Lý do / nội dung:
-   Collector: nạp lại cấu hình giữ trạng thái mở cửa / thông số / cảnh báo; Sync không khóa lâu; FANUC EMERGENCY kèm alarm thật không bị nuốt; Modbus kiểm khung MBAP + giữ bộ đếm 16-bit khi nạp lại; EM63 dừng nhanh; Sumitomo: KeepAlive, đóng socket cũ 8504/8505, dừng dịch vụ không ACK shot, đọc shot dồn nhanh, giờ máy cho shot dồn.
-2. Cập nhật Collector (dịch vụ InjectionCollector)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03n_collector_sumitomo_modbus_20261203_234336\Collector
-   + InjectionCollector.exe
-   Dịch vụ InjectionCollector: Running
+   SQL: tăng tốc usp_CalcOee (bảng tạm khoảng khuôn thay OUTER APPLY từng shot, ~2,4 lần), OPTION (RECOMPILE) câu đọc Shot/StatusEvent; kết quả giống hệt 68 (so EXCEPT 14 ngày = 0 dòng); SelfTest thêm ShotHour = OeeShift, chặn tính lại ngày đã dọn, thay/tháo khuôn giữa ca, vw_MoldShotStatus tháo shot, fn_PlanShiftProgress khuôn chung / MachineItemRun / PoOnly.
+1. Chạy 69_HieuNangTinhOee.sql ...
+   Changed database context to 'MES'.
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261203.log:
-     2026-12-03 23:01:05 Điều kiện đúc: tự lưu A-05 #558 CHANGE (2 thông số đổi)
-     2026-12-03 23:08:06 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-03 23:20:12 Lý do dừng tự động: đã gán 7 sự kiện.
      2026-12-03 23:30:05 Điều kiện đúc: tự lưu A-12 #559 MOUNT
      2026-12-03 23:34:06 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-03 23:44:11 Lý do dừng tự động: đã gán 2 sự kiện.
+     2026-12-03 23:45:29 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 03/12/2026 (file năm khác?).
+     2026-12-03 23:46:06 Lý do dừng tự động: đã gán 2 sự kiện.
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03n_collector_sumitomo_modbus_20261203_234336\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03o_sql_hieu_nang_oee_20261203_234755\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

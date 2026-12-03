@@ -356,6 +356,160 @@ PRINT N'Mốc đã tỉa: ' + ISNULL(CONVERT(varchar(23), @mark1, 121), 'NULL') 
 IF @mark1 IS NULL OR @mark2 IS NULL OR @mark2 < @mark1 OR @plC <> 60
 BEGIN SET @fail += 1; PRINT N'>>> SAI: mốc đã tỉa dbo.PurgeMark'; END
 
+/* Gói S4/S5 (03/12/2026): kiểm tính giờ / khuôn / KHSX trên máy giả __S4_*__ (ngày thường cách đây 3 ngày, 2 ca thử riêng).
+   (a) tổng vw_ShotHour trong ca = OeeShift của ca (ca ngày có nghỉ trưa, ca đêm có nghỉ vắt qua nửa đêm 23:30-00:30);
+   (b) không tính lại ngày đã dọn (usp_CalcOee / usp_CalcShotHour không ghi đè số cũ);
+   (c) thay khuôn A -> B rồi THÁO khuôn giữa ca: Shots / TotalParts / P đúng, ShotHour khớp;
+   (d) vw_MoldShotStatus: dòng xác nhận 'Khuôn tháo shot' -> không cộng shot máy tới khi lắp lại;
+   (e) fn_PlanShiftProgress: khuôn dùng chung 2 mã (chia theo kế hoạch / theo MachineItemRun) và dòng PoOnly từ PlanWeekPo. */
+DECLARE @s4e date = DATEADD(day, -3, CAST(SYSDATETIME() AS date));
+IF DATEDIFF(day, '19000107', @s4e) % 7 = 0 SET @s4e = DATEADD(day, -1, @s4e);        -- không chọn Chủ nhật
+DECLARE @s4e0 datetime2(0) = CAST(@s4e AS datetime2(0));
+DECLARE @s4d int, @s4n int, @s4mA int, @s4mB int, @s4mC int, @s4mD int, @s4mE int, @s4old date = DATEADD(day, -3000, @s4e);
+DECLARE @s4mold2 int, @s4moldB int, @s4moldD int, @s4moldS int;
+IF OBJECT_ID(N'dbo.WorkCalendar') IS NOT NULL
+    EXEC sp_executesql N'DELETE FROM dbo.WorkCalendar WHERE WorkDate IN (@a, DATEADD(day, 1, @a))', N'@a date', @a = @s4e;
+
+UPDATE dbo.Shift SET Active = 0;
+INSERT dbo.Shift (Name, StartTime, EndTime) VALUES (N'__S4D__', '08:00', '16:00');
+SET @s4d = SCOPE_IDENTITY();
+INSERT dbo.ShiftBreak (ShiftId, Name, StartTime, EndTime) VALUES (@s4d, N'nghỉ trưa', '12:00', '13:00');
+INSERT dbo.Shift (Name, StartTime, EndTime) VALUES (N'__S4N__', '20:00', '08:00');
+SET @s4n = SCOPE_IDENTITY();
+INSERT dbo.ShiftBreak (ShiftId, Name, StartTime, EndTime) VALUES (@s4n, N'nghỉ đêm', '23:30', '00:30');   -- vắt qua nửa đêm
+
+INSERT dbo.Mold (Code, ProductName, Cavity, StdCycleSec) VALUES (N'__S4A__', N'thử A', 2, 22);  SET @s4mold2 = SCOPE_IDENTITY();
+INSERT dbo.Mold (Code, ProductName, Cavity, StdCycleSec) VALUES (N'__S4B__', N'thử B', 4, 30);  SET @s4moldB = SCOPE_IDENTITY();
+INSERT dbo.Mold (Code, ProductName, Cavity, StdCycleSec) VALUES (N'__S4D__', N'thử D', 1, 20);  SET @s4moldD = SCOPE_IDENTITY();
+INSERT dbo.Mold (Code, ProductName, Cavity, StdCycleSec) VALUES (N'__S4S__', N'thử dùng chung', 2, 20);  SET @s4moldS = SCOPE_IDENTITY();
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__S4_A__', N'Máy thử ShotHour = OeeShift', 1);  SET @s4mA = SCOPE_IDENTITY();
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__S4_B__', N'Máy thử ngày đã dọn', 1);          SET @s4mB = SCOPE_IDENTITY();
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__S4_C__', N'Máy thử thay / tháo khuôn', 1);     SET @s4mC = SCOPE_IDENTITY();
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__S4_D__', N'Máy thử tháo shot', 1);            SET @s4mD = SCOPE_IDENTITY();
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__S4_E__', N'Máy thử khuôn dùng chung', 1);     SET @s4mE = SCOPE_IDENTITY();
+
+/* ---- (a) ShotHour = OeeShift; ca đêm có giờ nghỉ vắt qua nửa đêm ---- */
+INSERT dbo.MoldChange (MachineId, MoldId, StartTime) VALUES (@s4mA, @s4mold2, DATEADD(hour, 7, @s4e0));
+INSERT dbo.StatusEvent (MachineId, StartTime, Status) VALUES
+    (@s4mA, DATEADD(hour,  8, @s4e0), 1), (@s4mA, DATEADD(hour, 11, @s4e0), 2),
+    (@s4mA, DATEADD(hour, 13, @s4e0), 1), (@s4mA, DATEADD(hour, 15, @s4e0), 2),
+    (@s4mA, DATEADD(hour, 20, @s4e0), 1), (@s4mA, DATEADD(hour, 30, @s4e0), 2);       -- đêm: chạy 20:00 -> 06:00 hôm sau, rồi dừng
+INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES
+    (@s4mA, DATEADD(minute,  570, @s4e0), 100, 100, 22), (@s4mA, DATEADD(minute,  870, @s4e0), 170, 70, 22),      -- ca ngày 09:30, 14:30
+    (@s4mA, DATEADD(minute, 1320, @s4e0), 370, 200, 22), (@s4mA, DATEADD(minute, 1425, @s4e0), 420, 50, 22),      -- ca đêm 22:00, 23:45 (trong giờ nghỉ)
+    (@s4mA, DATEADD(minute, 1560, @s4e0), 720, 300, 22);                                                          -- 02:00 hôm sau
+DECLARE @s4to datetime2(0) = DATEADD(day, 2, @s4e0);
+EXEC dbo.usp_CalcOee @FromDate = @s4e, @ToDate = @s4e;
+EXEC dbo.usp_CalcShotHour @From = @s4e0, @To = @s4to;
+
+DECLARE @oDPl int, @oDRun int, @oDSh int, @oDPt int, @oNBr int, @oNPl int, @oNRun int, @oNSh int, @oNPt int,
+        @hDPl int, @hDRun int, @hDSh int, @hDPt int, @hNBr int, @hNPl int, @hNRun int, @hNSh int, @hNPt int;
+SELECT @oDPl = PlannedSec, @oDRun = RunSec, @oDSh = Shots, @oDPt = TotalParts FROM dbo.OeeShift WHERE MachineId = @s4mA AND ShiftDate = @s4e AND ShiftId = @s4d;
+SELECT @oNBr = BreakSec, @oNPl = PlannedSec, @oNRun = RunSec, @oNSh = Shots, @oNPt = TotalParts FROM dbo.OeeShift WHERE MachineId = @s4mA AND ShiftDate = @s4e AND ShiftId = @s4n;
+SELECT @hDPl = SUM(PlannedSec), @hDRun = SUM(RunSec), @hDSh = SUM(Shots), @hDPt = SUM(Parts) FROM dbo.vw_ShotHour
+WHERE MachineId = @s4mA AND HourStart >= DATEADD(hour, 8, @s4e0) AND HourStart < DATEADD(hour, 16, @s4e0);
+SELECT @hNBr = SUM(BreakSec), @hNPl = SUM(PlannedSec), @hNRun = SUM(RunSec), @hNSh = SUM(Shots), @hNPt = SUM(Parts) FROM dbo.vw_ShotHour
+WHERE MachineId = @s4mA AND HourStart >= DATEADD(hour, 20, @s4e0) AND HourStart < DATEADD(hour, 32, @s4e0);
+PRINT N'ShotHour = OeeShift, ca ngày: OEE Planned/Run/Shots/Parts = ' + CONCAT(@oDPl, '/', @oDRun, '/', @oDSh, '/', @oDPt) + N' | giờ = ' + CONCAT(@hDPl, '/', @hDRun, '/', @hDSh, '/', @hDPt) + N'   (đúng: 25200/18000/170/340)';
+PRINT N'ShotHour = OeeShift, ca đêm (nghỉ 23:30-00:30): Break OEE/giờ = ' + CONCAT(@oNBr, '/', @hNBr) + N' (3600); Planned/Run/Shots/Parts = ' + CONCAT(@oNPl, '/', @oNRun, '/', @oNSh, '/', @oNPt) + N' | giờ = ' + CONCAT(@hNPl, '/', @hNRun, '/', @hNSh, '/', @hNPt) + N'   (đúng: 39600/36000/550/1100)';
+IF ISNULL(@oDPl, -1) <> 25200 OR ISNULL(@oDRun, -1) <> 18000 OR ISNULL(@oDSh, -1) <> 170 OR ISNULL(@oDPt, -1) <> 340
+   OR ISNULL(@hDPl, -1) <> @oDPl OR ISNULL(@hDRun, -1) <> @oDRun OR ISNULL(@hDSh, -1) <> @oDSh OR ISNULL(@hDPt, -1) <> @oDPt
+BEGIN SET @fail += 1; PRINT N'>>> SAI: tổng vw_ShotHour trong ca ngày khác OeeShift'; END
+IF ISNULL(@oNBr, -1) <> 3600 OR ISNULL(@hNBr, -1) <> 3600 OR ISNULL(@oNPl, -1) <> 39600 OR ISNULL(@oNRun, -1) <> 36000 OR ISNULL(@oNSh, -1) <> 550 OR ISNULL(@oNPt, -1) <> 1100
+   OR ISNULL(@hNPl, -1) <> @oNPl OR ISNULL(@hNRun, -1) <> @oNRun OR ISNULL(@hNSh, -1) <> @oNSh OR ISNULL(@hNPt, -1) <> @oNPt
+BEGIN SET @fail += 1; PRINT N'>>> SAI: ca đêm có giờ nghỉ vắt qua nửa đêm (OeeShift / vw_ShotHour)'; END
+
+/* ---- (b) chặn tính lại ngày đã dọn: có StatusEvent + Shot cũ (nếu không chặn, tính lại sẽ ghi đè Shots = 5) ---- */
+DECLARE @s4oldS datetime2(0) = CAST(@s4old AS datetime2(0));
+INSERT dbo.StatusEvent (MachineId, StartTime, Status) VALUES (@s4mB, DATEADD(hour, 8, @s4oldS), 1);
+INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES (@s4mB, DATEADD(hour, 9, @s4oldS), 5, 5, 22);
+INSERT dbo.OeeShift (MachineId, ShiftDate, ShiftId, ShiftStart, ShiftEnd, ElapsedSec, BreakSec, PlannedStopSec, PlannedSec, RunSec, IdleSec, AlarmSec, OfflineSec, Shots, TotalParts, RejectParts, UpdatedAt)
+VALUES (@s4mB, @s4old, @s4d, DATEADD(hour, 8, @s4oldS), DATEADD(hour, 16, @s4oldS), 28800, 3600, 0, 25200, 1000, 0, 0, 0, 777, 1554, 0, SYSDATETIME());
+INSERT dbo.ShotHour (MachineId, HourStart, ElapsedSec, BreakSec, PlannedStopSec, RunSec, IdleSec, AlarmSec, OfflineSec, Shots, Parts, CycleN)
+VALUES (@s4mB, DATEADD(hour, 9, @s4oldS), 3600, 0, 0, 1000, 0, 0, 0, 777, 1554, 0);
+DECLARE @s4oldTo datetime2(0) = DATEADD(day, 1, @s4oldS);
+EXEC dbo.usp_CalcOee @FromDate = @s4old, @ToDate = @s4old;
+EXEC dbo.usp_CalcShotHour @From = @s4oldS, @To = @s4oldTo;
+DECLARE @oldOee int = (SELECT Shots FROM dbo.OeeShift WHERE MachineId = @s4mB AND ShiftDate = @s4old AND ShiftId = @s4d),
+        @oldSh int  = (SELECT Shots FROM dbo.ShotHour WHERE MachineId = @s4mB AND HourStart = DATEADD(hour, 9, @s4oldS));
+PRINT N'Ngày đã dọn (cũ hơn mức giữ): OeeShift.Shots = ' + ISNULL(CAST(@oldOee AS varchar(20)), 'NULL') + N', ShotHour.Shots = ' + ISNULL(CAST(@oldSh AS varchar(20)), 'NULL') + N'   (đúng: 777 / 777 - không bị ghi đè)';
+IF ISNULL(@oldOee, -1) <> 777 OR ISNULL(@oldSh, -1) <> 777
+BEGIN SET @fail += 1; PRINT N'>>> SAI: usp_CalcOee / usp_CalcShotHour tính lại ngày đã dọn và ghi đè số cũ'; END
+
+/* ---- (c) thay khuôn A (2 cavity, 22 s) -> B (4 cavity, 30 s) lúc 10:00, THÁO khuôn lúc 14:00; nghỉ 12-13 máy Idle ---- */
+INSERT dbo.MoldChange (MachineId, MoldId, StartTime) VALUES (@s4mC, @s4mold2, DATEADD(hour, 7, @s4e0)), (@s4mC, @s4moldB, DATEADD(hour, 10, @s4e0)), (@s4mC, NULL, DATEADD(hour, 14, @s4e0));
+INSERT dbo.StatusEvent (MachineId, StartTime, Status) VALUES
+    (@s4mC, DATEADD(hour, 8, @s4e0), 1), (@s4mC, DATEADD(hour, 12, @s4e0), 2), (@s4mC, DATEADD(hour, 13, @s4e0), 1), (@s4mC, DATEADD(hour, 16, @s4e0), 2);
+INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES
+    (@s4mC, DATEADD(minute, 540, @s4e0), 100, 100, 22),     -- 09:00 khuôn A: 200 sp, chuẩn 2200 s
+    (@s4mC, DATEADD(minute, 660, @s4e0), 150, 50, 30),      -- 11:00 khuôn B: 200 sp, chuẩn 1500 s
+    (@s4mC, DATEADD(minute, 870, @s4e0), 160, 10, 25);      -- 14:30 đã tháo khuôn: 10 sp (cavity thiếu = 1), không tính vào P
+EXEC dbo.usp_CalcOee @FromDate = @s4e, @ToDate = @s4e;
+EXEC dbo.usp_CalcShotHour @From = @s4e0, @To = @s4to;
+DECLARE @cSh int, @cPt int, @cP decimal(6,4), @cO decimal(6,4), @cA decimal(6,4), @chSh int, @chPt int;
+SELECT @cSh = Shots, @cPt = TotalParts, @cP = Performance, @cA = Availability, @cO = OEE FROM dbo.OeeShift WHERE MachineId = @s4mC AND ShiftDate = @s4e AND ShiftId = @s4d;
+SELECT @chSh = SUM(Shots), @chPt = SUM(Parts) FROM dbo.vw_ShotHour WHERE MachineId = @s4mC AND HourStart >= DATEADD(hour, 8, @s4e0) AND HourStart < DATEADD(hour, 16, @s4e0);
+PRINT N'Thay khuôn A->B + tháo khuôn giữa ca: Shots=' + ISNULL(CAST(@cSh AS varchar(20)), 'NULL') + N' (160), Parts=' + ISNULL(CAST(@cPt AS varchar(20)), 'NULL') + N' (410), P=' + ISNULL(CAST(@cP AS varchar(20)), 'NULL') + N' (0.1566), A=' + ISNULL(CAST(@cA AS varchar(20)), 'NULL') + N' (1), OEE=' + ISNULL(CAST(@cO AS varchar(20)), 'NULL') + N' (0.1566); ShotHour Shots/Parts=' + CONCAT(@chSh, '/', @chPt);
+IF ISNULL(@cSh, -1) <> 160 OR ISNULL(@cPt, -1) <> 410 OR @cP IS NULL OR ABS(@cP - 0.1566) > 0.0006 OR ISNULL(@cA, 0) <> 1 OR @cO IS NULL OR ABS(@cO - 0.1566) > 0.0006
+   OR ISNULL(@chSh, -1) <> 160 OR ISNULL(@chPt, -1) <> 410
+BEGIN SET @fail += 1; PRINT N'>>> SAI: thay khuôn / tháo khuôn giữa ca (Shots, TotalParts, P hoặc ShotHour)'; END
+
+/* ---- (d) vw_MoldShotStatus (SQL 65): xác nhận 'Khuôn tháo shot' lúc 10:00 -> không cộng shot máy tới khi lắp lại ---- */
+INSERT dbo.MoldChange (MachineId, MoldId, StartTime) VALUES (@s4mD, @s4moldD, DATEADD(hour, 8, @s4e0));
+INSERT dbo.MoldCounter (MoldId, Kind, MachineId, ReadAt, CounterValue, Status) VALUES (@s4moldD, 'Check', @s4mD, DATEADD(hour, 9, @s4e0), 1000, 'OK');
+INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES
+    (@s4mD, DATEADD(minute, 570, @s4e0), 50, 50, 20),       -- 09:30 (đếm)
+    (@s4mD, DATEADD(minute, 630, @s4e0), 120, 70, 20);      -- 10:30 (sau tháo shot: không đếm)
+DECLARE @dEst1 bigint = (SELECT EstValue FROM dbo.vw_MoldShotStatus WHERE MoldId = @s4moldD);
+INSERT dbo.MoldCounter (MoldId, Kind, MachineId, ReadAt, CounterValue, Status, Reason) VALUES (@s4moldD, 'Check', @s4mD, DATEADD(hour, 10, @s4e0), NULL, 'Confirmed', N'Khuôn tháo shot');
+DECLARE @dEst2 bigint = (SELECT EstValue FROM dbo.vw_MoldShotStatus WHERE MoldId = @s4moldD);
+INSERT dbo.MoldChange (MachineId, MoldId, StartTime) VALUES (@s4mD, @s4moldD, DATEADD(hour, 11, @s4e0));     -- lắp lại lúc 11:00
+INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES (@s4mD, DATEADD(minute, 690, @s4e0), 150, 30, 20);   -- 11:30 (đếm lại)
+DECLARE @dEst3 bigint = (SELECT EstValue FROM dbo.vw_MoldShotStatus WHERE MoldId = @s4moldD);
+PRINT N'vw_MoldShotStatus tháo shot: EstValue trước xác nhận / sau xác nhận / sau lắp lại + 30 shot = ' + CONCAT(@dEst1, ' / ', @dEst2, ' / ', @dEst3) + N'   (đúng: 1120 / 1050 / 1080)';
+IF ISNULL(@dEst1, -1) <> 1120 OR ISNULL(@dEst2, -1) <> 1050 OR ISNULL(@dEst3, -1) <> 1080
+BEGIN SET @fail += 1; PRINT N'>>> SAI: vw_MoldShotStatus cộng shot máy sau dòng xác nhận Khuôn tháo shot'; END
+
+/* ---- (e) fn_PlanShiftProgress: khuôn dùng chung 2 mã; MachineItemRun; dòng PoOnly từ PlanWeekPo ---- */
+IF OBJECT_ID(N'dbo.fn_PlanShiftProgress') IS NOT NULL AND OBJECT_ID(N'dbo.PlanWeekPo', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.MachineItemRun', N'U') IS NOT NULL
+BEGIN
+    DECLARE @s4ws date = DATEADD(day, -(DATEDIFF(day, '19000106', @s4e) % 7), @s4e);         -- Thứ 7 đầu tuần
+    DECLARE @s4oth date = CASE WHEN @s4e = @s4ws THEN DATEADD(day, 1, @s4e) ELSE @s4ws END;  -- ngày khác trong cùng tuần
+    INSERT dbo.PlanItemMold (ItemCode, MoldId, Source) VALUES (N'__ITA__', @s4moldS, 'manual'), (N'__ITB__', @s4moldS, 'manual');
+    INSERT dbo.PlanShift (ShiftDate, ShiftId, ItemCode, DayCapacity, Machines, PlanQty) VALUES
+        (@s4e, @s4d, N'__ITA__', 0, 1, 300), (@s4e, @s4d, N'__ITB__', 0, 1, 100), (@s4oth, @s4d, N'__ITD__', 0, 1, 500);
+    INSERT dbo.PlanWeekPo (WeekStart, ItemCode, PoQty) VALUES (@s4ws, N'__ITC__', 5000), (@s4ws, N'__ITD__', 800);
+    INSERT dbo.MoldChange (MachineId, MoldId, StartTime) VALUES (@s4mE, @s4moldS, DATEADD(hour, 7, @s4e0));
+    INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES
+        (@s4mE, DATEADD(hour, 9, @s4e0), 100, 100, 20), (@s4mE, DATEADD(hour, 14, @s4e0), 200, 100, 20);    -- 200 shot x 2 cavity = 400 sp
+
+    /* chưa khai báo mã đang chạy: chia 400 sp theo kế hoạch 300 : 100, đánh dấu ước tính, khuôn dùng chung */
+    DECLARE @eA1 bigint, @eB1 bigint, @eEst1 bit, @eShared bit;
+    SELECT @eA1 = Produced, @eEst1 = Estimated, @eShared = SharedMold FROM dbo.fn_PlanShiftProgress(@s4e) WHERE ItemCode = N'__ITA__' AND ShiftId = @s4d;
+    SELECT @eB1 = Produced FROM dbo.fn_PlanShiftProgress(@s4e) WHERE ItemCode = N'__ITB__' AND ShiftId = @s4d;
+    PRINT N'KHSX khuôn dùng chung, chưa khai báo: A/B = ' + CONCAT(@eA1, '/', @eB1) + N' (300/100), ước tính=' + CONCAT(@eEst1, '') + N' (1), dùng chung=' + CONCAT(@eShared, '') + N' (1)';
+    IF ISNULL(@eA1, -1) <> 300 OR ISNULL(@eB1, -1) <> 100 OR ISNULL(@eEst1, 0) <> 1 OR ISNULL(@eShared, 0) <> 1
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: fn_PlanShiftProgress khuôn dùng chung 2 mã chia theo kế hoạch'; END
+
+    /* khai báo MachineItemRun: mã A từ 08:00, mã B từ 12:00 -> A = 100 shot x 2 = 200, B = 200, không còn ước tính */
+    INSERT dbo.MachineItemRun (MachineId, ItemCode, StartTime) VALUES (@s4mE, N'__ITA__', DATEADD(hour, 8, @s4e0)), (@s4mE, N'__ITB__', DATEADD(hour, 12, @s4e0));
+    DECLARE @eA2 bigint, @eB2 bigint, @eEst2 bit;
+    SELECT @eA2 = Produced, @eEst2 = Estimated FROM dbo.fn_PlanShiftProgress(@s4e) WHERE ItemCode = N'__ITA__' AND ShiftId = @s4d;
+    SELECT @eB2 = Produced FROM dbo.fn_PlanShiftProgress(@s4e) WHERE ItemCode = N'__ITB__' AND ShiftId = @s4d;
+    PRINT N'KHSX có khai báo MachineItemRun: A/B = ' + CONCAT(@eA2, '/', @eB2) + N' (200/200), ước tính=' + CONCAT(@eEst2, '') + N' (0)';
+    IF ISNULL(@eA2, -1) <> 200 OR ISNULL(@eB2, -1) <> 200 OR ISNULL(@eEst2, 1) <> 0
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: fn_PlanShiftProgress chia sản lượng theo MachineItemRun'; END
+
+    /* PoOnly: __ITC__ chỉ có PO tuần (chưa xếp máy cả tuần) -> dòng ảo PoOnly = 1; __ITD__ có kế hoạch ngày khác trong tuần -> PoOnly = 0 */
+    DECLARE @eC_po bit, @eC_qty int, @eC_week date, @eC_poweek int, @eD_po bit, @eD_cnt int;
+    SELECT @eC_po = PoOnly, @eC_qty = PlanQty, @eC_week = WeekStart, @eC_poweek = PoWeek FROM dbo.fn_PlanShiftProgress(@s4e) WHERE ItemCode = N'__ITC__' AND ShiftId = @s4d;
+    SELECT @eD_po = PoOnly FROM dbo.fn_PlanShiftProgress(@s4e) WHERE ItemCode = N'__ITD__' AND ShiftId = @s4d;
+    SELECT @eD_cnt = COUNT(*) FROM dbo.fn_PlanShiftProgress(@s4e) WHERE ItemCode = N'__ITD__' AND ShiftId = @s4d;
+    PRINT N'PoOnly: __ITC__ PoOnly=' + CONCAT(@eC_po, '') + N' (1), PlanQty=' + CONCAT(@eC_qty, '') + N' (0), PoWeek=' + CONCAT(@eC_poweek, '') + N' (5000), tuần bắt đầu ' + CONCAT(CONVERT(varchar(10), @eC_week, 23), '') + N' | __ITD__ PoOnly=' + CONCAT(@eD_po, '') + N' (0)';
+    IF ISNULL(@eC_po, 0) <> 1 OR ISNULL(@eC_qty, -1) <> 0 OR ISNULL(@eC_poweek, -1) <> 5000 OR ISNULL(@eC_week, '19000101') <> @s4ws OR @eD_cnt <> 1 OR ISNULL(@eD_po, 1) <> 0
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: fn_PlanShiftProgress dòng PoOnly từ PlanWeekPo'; END
+END
+ELSE PRINT N'(Chưa có fn_PlanShiftProgress / PlanWeekPo / MachineItemRun – bỏ qua phần kiểm KHSX)';
 
 ROLLBACK TRANSACTION;
 PRINT N'';

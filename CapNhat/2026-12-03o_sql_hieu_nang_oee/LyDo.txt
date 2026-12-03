@@ -1,0 +1,1 @@
+﻿SQL: tăng tốc usp_CalcOee (bảng tạm khoảng khuôn thay OUTER APPLY từng shot, ~2,4 lần), OPTION (RECOMPILE) câu đọc Shot/StatusEvent; kết quả giống hệt 68 (so EXCEPT 14 ngày = 0 dòng); SelfTest thêm ShotHour = OeeShift, chặn tính lại ngày đã dọn, thay/tháo khuôn giữa ca, vw_MoldShotStatus tháo shot, fn_PlanShiftProgress khuôn chung / MachineItemRun / PoOnly.

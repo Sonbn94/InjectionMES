@@ -71,3 +71,4 @@
 66_PlanNowSnap.sql           *
 67_DonDuLieuVaTuNoi.sql     *
 68_OeeThieuKhuonTangCa.sql  *
+69_HieuNangTinhOee.sql      *
