@@ -132,11 +132,116 @@ Chưa có: `usp_CalcShotHour` + đối chiếu tổng với OeeShift; chặn tí
 | Gói | Nội dung | Rủi ro | Trạng thái |
 |---|---|---|---|
 | C1 – Collector an toàn ghi DB | A1.1, A1.2, A1.3, A1.5, A2.1, A2.2, A2.4, A2.5, trùng csproj | Thấp | ◐ Đã sửa + build 0 lỗi, Claude review đạt (03/12) – chờ duyệt cài. Chưa thử dừng dịch vụ khi SQL lỗi |
-| C2 – Sumitomo | A4.1–A4.6 | Vừa – thử trên máy Sumitomo thật | ☐ |
-| C3 – Nạp lại cấu hình + Modbus/EM63 | A2.3, A2.6, A3.2, A3.3, A4.7, A4.8 | Vừa | ☐ |
+| C2 – Sumitomo | A4.1–A4.6 | Vừa – thử trên máy Sumitomo thật | ◐ Đã sửa (A4.6 drainExtra giữ nguyên – thiếu đặc tả), đang review |
+| C3 – Nạp lại cấu hình + Modbus/EM63 | A2.3, A2.6, A3.2, A3.3, A4.7, A4.8 | Vừa | ◐ Đã sửa + build 0 lỗi, đang review |
 | S1 – SQL cài đặt + dọn dữ liệu | B1.1, B1.2, B4.1, B5.1, B5.2, B5.3, B5.5 + test | Thấp–vừa (sửa SP dọn) | ☐ |
-| S2 – Grafana múi giờ | B2.1–B2.4 | Thấp (Grafana provisioning = sửa production ngay, thử trước ở 3099) | ☐ |
+| S2 – Grafana múi giờ | B2.1–B2.4 | Thấp (Grafana provisioning = sửa production ngay, thử trước ở 3099) | ◐ B2.1, B2.2 đã lên Grafana 03/12 (06: thấy dữ liệu tới giờ hiện tại). B2.3 cần view SQL dùng chung (luật dừng nằm trong C# `DtCfg`). Đang kiểm cột giờ trong bảng +7 h |
 | S3 – Nghiệp vụ OEE | B3.1–B3.3 | Cần anh Sơn quyết | ☐ |
 | S4 – Hiệu năng | B6.1–B6.3, B5.4 | Thấp | ☐ |
 | S5 – SelfTest | B7 | Không | ☐ |
 | Sau | A1.4 chống trùng khi COMMIT, A1.6, journal đĩa, A3.5 | Cần duyệt | ☐ |
+
+---
+
+## PHẦN D – MesWeb (C# backend) – rà soát bổ sung 03/12/2026
+
+### D1. Khai báo trùng
+| Mã | Vấn đề | KT | Phương án |
+|---|---|---|---|
+| D1.1 | `MesWeb.csproj` trùng `SystemSettings.cs`, `SysSettings.cs`; `Program.cs:61-62` gọi `SystemApi.Register` 2 lần → nhân đôi route /api/system/* | ✔ | Xóa dòng trùng |
+| D1.2 | `isStandalone()` định nghĩa 2 lần trong app.js (718, 7554) | ✔ | Xóa bản sau |
+
+### D2. Phân quyền & bảo mật – ưu tiên cao
+| Mã | Vấn đề | KT | Phương án |
+|---|---|---|---|
+| D2.1 | `Access.RouteMap` sót `/api/runitem` (Tiến độ SX), `/api/moldcounter/*` (gồm `ocr` tốn tiền Gemini, `photo/{id}`), `/api/molds/ocr-config`, `/api/overview/plan` → tắt trang / phân quyền theo người không có tác dụng | ✔ Access.cs:53-75 | Thêm map: runitem→progress, moldcounter→moldshot, molds/ocr-→catalog, overview/plan→overview |
+| D2.2 | Tiền tố `StartsWith` không có `/` cuối (`/api/oee`, `/api/moldshot`, `/api/downtime`…) → route mới cùng tiền tố khớp nhầm | ✔ | Khớp theo đoạn (bằng đúng hoặc ký tự kế tiếp là `/`) |
+| D2.3 | Route thuộc trang chỉ xét bảng Phân quyền, bỏ `MinRole` – có chủ ý, nhưng thao tác quản lý trong trang (CsAction take/done…) không kiểm lại | ~ | Giữ thiết kế; thêm kiểm tay ở thao tác quản lý |
+| D2.4 | OCR `local_cmd`: Admin web sửa `moldOcrEndpoint` = lệnh `cmd.exe` chạy quyền LocalSystem | ✔ | Lệnh chỉ đọc từ file cấu hình trên máy chủ, web chỉ bật/tắt |
+| D2.5 | Lỗi 500 trả nguyên `ex.Message` (SQL, đường dẫn) ra trình duyệt | ✔ WebServer.cs:279-285 | Câu chung + mã tra log |
+| D2.6 | Đăng ký Web Push nhận mọi URL https → máy chủ POST tới địa chỉ tùy ý (SSRF mù) | ✔ Notify.cs:270 | Chỉ nhận host dịch vụ push (fcm.googleapis.com, *.push.apple.com, *.push.services.mozilla.com, *.notify.windows.com) |
+| D2.7 | `int.Parse` không kiểm → 500 thay 400 (~25 chỗ) | ? | Helper trả 400 |
+
+### D3. Toàn vẹn dữ liệu – ưu tiên cao
+| Mã | Vấn đề | KT | Phương án |
+|---|---|---|---|
+| D3.1 | Lắp khuôn: kiểm "khuôn đang ở máy khác" bằng SELECT rời ngoài transaction → bấm đúp / 2 người → 1 khuôn lắp 2 máy | ? | `sp_getapplock` theo khuôn + transaction |
+| D3.2 | Add/DeleteMoldChange ghi nhiều bảng không transaction | ? | Helper `Sql.Tx`, gói MoldChange + MoldCounter + CloseMissing |
+| D3.3 | Thêm/xóa MoldChange lùi giờ, sửa Cavity/StdCycleSec không tính lại OEE/ShotHour | ? | Tính lại nền cho khoảng ngày bị ảnh hưởng |
+| D3.4 | SetReason: ghi DowntimeReasonLog trước UPDATE StatusEvent, không transaction | ? | Gói transaction |
+| D3.5 | Nhập lỗi song song vượt sản lượng ca; Setup tạo 2 Admin; MAX(Ver)+1; KHSX đồng bộ nửa vời; MachineItemRun SELECT-rồi-INSERT | ? | `Sql.Tx` + UPDLOCK/applock từng chỗ |
+| D3.6 | Tính lại OEE trên luồng HTTP (93 ngày, timeout 60 s), nuốt lỗi, không điều phối với ShotHourApi.Tick | ? | Hàng đợi nền 1 luồng + `sp_getapplock` |
+
+### D4. Luồng / hiệu năng
+| Mã | Vấn đề | KT | Phương án |
+|---|---|---|---|
+| D4.1 | GET có tác dụng phụ nặng: `/api/shothour` chạy usp_CalcShotHour ≤ 31 ngày; `/api/downtime/groups|unassigned|pending` chạy InheritStopReason + RecalcOee + DowntimeAuto (gọi từ badge menu); `/api/checksheet/templates` dọn file | ? | GET chỉ đọc; để timer nền làm; "tính lại ngay" = nút POST |
+| D4.2 | Không giới hạn việc nặng đồng thời (OCR, Excel, tính lại) → cạn ThreadPool, đơ /api/overview | ✔ WebServer.cs:154 | `SemaphoreSlim` theo nhóm, quá hàng trả 429 "đang bận" |
+| D4.3 | Gọi SQL trong lock toàn cục (OcrQuota, Access, WorkCalendar, SysSettings); PlanApi timer dùng lock chặn | ? | Ghi ngoài lock; PlanApi dùng `Interlocked` |
+| D4.4 | Session sửa không khóa; RememberTokens.Restore song song tạo 6–8 phiên + Audit trùng | ? | Chỉ request thắng UPDATE tạo phiên |
+| D4.5 | Cache static không lock (nhiều file) | ~ | Thấp – `volatile` / thay cả đối tượng |
+| D4.6 | OnStop không dừng 10 timer + luồng Backup; `p.Kill()` không diệt tiến trình con | ? | Dispose timer; `taskkill /T /F` |
+| D4.7 | Notify: Giờ yên lặng → bản tin đầu sau 06:00 gắn "(Nhắc lại)", gửi dư 1 lần; WebPush tuần tự 15 s/thiết bị | ? | Sửa điều kiện Repeat khi SendCount = 0; gửi song song, timeout 5 s |
+| D4.8 | Nuốt lỗi: WorkCalendar mất ngày nghỉ khi câu 2 lỗi; NeedRead = 0 âm thầm; Sql.Audit im lặng | ? | Không gán snapshot thiếu; ghi log |
+| D4.9 | OCR thử key × model giữ luồng nhiều phút; WinOcr mở powershell mỗi lần | ? | Tổng hạn 90 s / lần OCR |
+
+---
+
+## PHẦN E – Giao diện web (app.js, sw.js) & công cụ kiểm thử
+
+### E1. PWA / service worker – ưu tiên cao (điện thoại Wi-Fi yếu)
+| Mã | Vấn đề | KT | Phương án |
+|---|---|---|---|
+| E1.1 | Mất mạng: mọi file tĩnh chưa cache trả về `index.html` (200) → Hướng dẫn trắng | ✔ sw.js:19 | Chỉ trả index.html khi `request.mode === 'navigate'` |
+| E1.2 | Network-first không hạn giờ → Wi-Fi yếu treo trắng 30–60 s | ✔ | Hạn 4 s rồi dùng cache, cập nhật nền |
+| E1.3 | Cache phình (huongdan.html 4 MB…) | ✔ sw.js:16 | Chỉ lưu file trong SHELL |
+| E1.4 | Lệch JS/CSS cũ–mới (không `?v=`, CACHE cố định v3) | ✔ | DongGoi tự gắn mã băm vào index.html + tên CACHE |
+| E1.5 | `openWindow('/' + go)` → `//#x` | ✔ sw.js:39 | Chuẩn hóa url |
+
+### E2. Mất dữ liệu nhập dưới xưởng – ưu tiên cao
+| Mã | Vấn đề | KT | Phương án |
+|---|---|---|---|
+| E2.1 | Ảnh Check sheet chụp lúc mất mạng (`v.local`) không được lưu nháp, dù báo "sẽ gửi khi có mạng" | ✔ app.js:8585 | Lưu `v.local` vào IndexedDB cùng nháp |
+| E2.2 | Hàng đợi gửi bù Check sheet chỉ chạy khi đang ở #checksheet | ? | Đưa lên shell, hiện số phiếu chờ gửi cạnh chuông |
+| E2.3 | Bấm Lưu treo 60–180 s rồi mới lưu ngoại tuyến | ? | Ghi hàng đợi TRƯỚC, gửi sau |
+| E2.4 | Lắp khuôn / kiểm shot / nhập lỗi không có hàng đợi ngoại tuyến | ? | Gói sau, dùng chung E2.2 |
+| E2.5 | `numInput` bôi đen hết khi chạm → sửa 1 chữ số giữa dãy 7 số bị xóa cả | ? | Cần anh Sơn quyết |
+
+### E3. Gọi API chồng / rò rỉ
+| Mã | Vấn đề | KT | Phương án |
+|---|---|---|---|
+| E3.1 | Tổng quan setInterval 10 s không chặn chồng; Wi-Fi yếu dồn request, kết quả cũ ghi đè | ? | `ctx.poll` |
+| E3.2 | Tra cứu, Shot theo giờ, Thay đổi, Điều kiện, Check sheet tháng/báo cáo: đổi lọc nhanh → kết quả cũ ghi đè | ? | `ctx.api` (AbortController) |
+| E3.3 | Đăng xuất không dừng `dtTimer/csTimer/bellTimer`, không xóa BADGE / `_csFlagsCache` (máy dùng chung) | ✔ app.js:1058 | Dọn đủ khi logout / 401 |
+| E3.4 | Rò `resize` listener, `ResizeObserver`, `state.csTodo`/draftTimer khi rời trang | ? | Dọn trong cleanup |
+| E3.5 | Overlay / camera không đóng khi đổi hash (Back Android, bấm thông báo); camera vẫn chạy | ? | stopPage đóng `.overlay/.camera`, `track.stop()` |
+| E3.6 | 8 setInterval vẫn chạy khi khóa màn hình | ? | `ctx.poll` dừng khi `document.hidden` |
+
+Hướng gốc: `PageContext` (~35 dòng) trong app.js – `ctx.api` / `ctx.poll` / `ctx.on`, tự dọn khi rời trang; chuyển dần Tổng quan, Check sheet, Tra cứu trước.
+
+### E4. Kiến trúc app.js (9.334 dòng)
+Chưa tách lớn. Làm E1.4 trước; sau cân nhắc tách `xlsx.js`/`admin.js` nạp lười như `loadJsQR()`.
+
+### E5. Công cụ kiểm thử (CongCu)
+| Mã | Vấn đề | Phương án |
+|---|---|---|
+| E5.1 | KiemTra.mjs 3 cỡ màn hình | Giữ – anh Sơn đã chốt 3 cỡ (02/12); báo cáo dựa chuẩn cũ |
+| E5.2 | KiemTra.mjs cố định cổng CDP 9333 | `--remote-debugging-port=0` như ThuTay.mjs |
+| E5.3 | KiemTraGiaoDien.js không bắt `unhandledrejection`; chờ cứng 2,5 s; cắt 6 lỗi | Bắt thêm; chờ theo fetch đang chạy |
+| E5.4 | DongGoi.ps1 không đóng được sw.js, index.html, tabler-icons.json, jsQR.js, manifest | Thêm cờ `-Shell` |
+| E5.5 | ChuTrinh: MSBuild cố định đường dẫn; không check sw.js; không chạy 99_SelfTest khi có SQL | vswhere; `node --check sw.js`; SelfTest MES_THU khi `-Sql` |
+| E5.6 | MayChuThu chạy MesWeb.exe cũ nếu quên build | Cảnh báo khi .cs mới hơn exe |
+
+---
+
+## PHẦN F – Kế hoạch gói Web / UI
+
+| Gói | Nội dung | Rủi ro | Trạng thái |
+|---|---|---|---|
+| W1 – Phân quyền & bảo mật | D1.1, D2.1, D2.2, D2.4, D2.5, D2.6 | Thấp–vừa (kiểm bảng Phân quyền) | ☐ |
+| W2 – Toàn vẹn khuôn & lý do dừng | D3.1–D3.4, D3.6 (+ `Sql.Tx`) | Vừa | ☐ |
+| W3 – GET chỉ đọc + giới hạn việc nặng | D4.1, D4.2, D4.3, D4.6, D4.7 | Vừa | ☐ |
+| U1 – PWA + chống mất dữ liệu xưởng | E1.1–E1.5, E2.1–E2.3, E3.3 | Vừa (thử điện thoại thật) | ☐ |
+| U2 – PageContext | E3.1, E3.2, E3.4–E3.6, D1.2 | Vừa (kiểm toàn bộ trang) | ☐ |
+| T1 – Công cụ | E5.2–E5.6 | Thấp | ☐ |
+| Sau | D2.7, D3.5, D4.4, D4.5, D4.8, D4.9, E2.4, E2.5, E4 | Cần duyệt | ☐ |

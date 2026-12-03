@@ -1,0 +1,1 @@
+﻿SQL: sửa tự nối lý do dừng cắt cụt đuôi; dọn dữ liệu theo máy (không quét cả bảng), tỉa Params theo mốc từng máy, dọn DowntimeReasonLog / thông báo treo, nén PAGE bảng hạng 2; OEE: shot chưa có khuôn không làm mất P cả ca, ngày nghỉ tăng ca chỉ tính giờ có chạy, lọc máy giống ShotHour; bổ sung 44–48 vào thứ tự cài.

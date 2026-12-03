@@ -61,6 +61,23 @@ IF ISNULL(@plan, -1) <> 25200 OR ISNULL(@brk, -1) <> 3600 OR ISNULL(@run, -1) <>
    OR ABS(ISNULL(@Q, 0) - 0.9800) > 0.0006 OR ABS(ISNULL(@O, 0) - 0.7700) > 0.0011
 BEGIN SET @fail += 1; PRINT N'>>> SAI: tính OEE'; END
 
+/* Gói S3 (03/12/2026) B3.1: 3 shot thiếu khuôn đầu ca + 100 shot có khuôn -> P, OEE KHÔNG NULL, P tính trên shot có khuôn.
+   Máy __TEST7__ chạy 08:00-10:00; khuôn (22 s, 2 cavity) lắp lúc 09:00; 3 shot lúc 08:10 chưa có khuôn; 100 shot lúc 09:30.
+   Đúng: Shots=103, TotalParts=3x1+100x2=203, StdRunSec quy đổi = 2200x103/100 = 2266, P = 2266/7200 = 0.3147, A = 7200/25200 = 0.2857, OEE = 0.0899 */
+DECLARE @m7 int, @p7 decimal(6,4), @o7 decimal(6,4), @sh7 int, @pt7 int;
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__TEST7__', N'Máy thử thiếu khuôn đầu ca', 1);
+SET @m7 = SCOPE_IDENTITY();
+INSERT dbo.MoldChange (MachineId, MoldId, StartTime) VALUES (@m7, @mold, DATEADD(hour, 9, @d0));
+INSERT dbo.StatusEvent (MachineId, StartTime, Status) VALUES (@m7, DATEADD(hour, 8, @d0), 1), (@m7, DATEADD(hour, 10, @d0), 2);
+INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES
+    (@m7, DATEADD(minute, 490, @d0), 1, 1, 22), (@m7, DATEADD(minute, 491, @d0), 2, 1, 22), (@m7, DATEADD(minute, 492, @d0), 3, 1, 22),
+    (@m7, DATEADD(minute, 570, @d0), 103, 100, 22);
+EXEC dbo.usp_CalcOee @FromDate = @d, @ToDate = @d;
+SELECT @p7 = Performance, @o7 = OEE, @sh7 = Shots, @pt7 = TotalParts FROM dbo.OeeShift WHERE MachineId = @m7 AND ShiftDate = @d AND ShiftId = @shift;
+PRINT N'Thiếu khuôn đầu ca: Shots=' + ISNULL(CAST(@sh7 AS varchar(20)), 'NULL') + N' (103), Parts=' + ISNULL(CAST(@pt7 AS varchar(20)), 'NULL') + N' (203), P=' + ISNULL(CAST(@p7 AS varchar(20)), 'NULL') + N' (0.3147), OEE=' + ISNULL(CAST(@o7 AS varchar(20)), 'NULL') + N' (0.0899)';
+IF ISNULL(@sh7, -1) <> 103 OR ISNULL(@pt7, -1) <> 203 OR @p7 IS NULL OR ABS(@p7 - 0.3147) > 0.0006 OR @o7 IS NULL OR ABS(@o7 - 0.0899) > 0.0006
+BEGIN SET @fail += 1; PRINT N'>>> SAI: P / OEE khi có shot thiếu khuôn đầu ca (phải tính trên shot có khuôn)'; END
+
 /* Kịch bản 2–4 (29/11/2026): dừng KHONGKH vắt qua giờ nghỉ, KHONGKH cả ca kèm Offline, tự nối > 36 giờ */
 IF NOT EXISTS (SELECT 1 FROM dbo.StopReason WHERE Code = 'KHONGKH')
     INSERT dbo.StopReason (Code, Name, Category, IsPlanned) VALUES ('KHONGKH', N'Không có kế hoạch sản xuất', N'Kế hoạch', 1);
@@ -179,10 +196,12 @@ BEGIN
         (@mSunOt, DATEADD(hour,  8, @sun0), 1),
         (@mSunOt, DATEADD(hour, 10, @sun0), 2);
     INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec)
-    VALUES (@mSunOt, DATEADD(hour, 9, @sun0), 300, 300, 22);
+    VALUES (@mSunOt, DATEADD(minute, 510, @sun0), 150, 150, 22), (@mSunOt, DATEADD(minute, 570, @sun0), 300, 150, 22);   -- 08:30 và 09:30: cả 2 giờ có shot
 
     EXEC dbo.usp_CalcOee @FromDate = @sat, @ToDate = @sun;
 
+    DECLARE @sunTo datetime2(0) = DATEADD(day, 1, @sun0);
+    EXEC dbo.usp_CalcShotHour @From = @sun0, @To = @sunTo;
     DECLARE @satPlan int, @satOee decimal(6,4),
             @sunIdlePlan int, @sunIdleOee decimal(6,4),
             @sunSpillPlan int, @sunSpillOee decimal(6,4), @sunSpillShots int,
@@ -191,17 +210,20 @@ BEGIN
     SELECT @satPlan = PlannedSec, @satOee = OEE FROM dbo.OeeShift WHERE MachineId = @mSunIdle AND ShiftDate = @sat AND ShiftId = @shNight;
     SELECT @sunIdlePlan = PlannedSec, @sunIdleOee = OEE FROM dbo.OeeShift WHERE MachineId = @mSunIdle AND ShiftDate = @sun AND ShiftId = @shDay;
     SELECT @sunSpillPlan = PlannedSec, @sunSpillOee = OEE, @sunSpillShots = Shots FROM dbo.OeeShift WHERE MachineId = @mSunSpill AND ShiftDate = @sun AND ShiftId = @shDay;
-    SELECT @sunOtPlan = PlannedSec, @sunOtOee = OEE FROM dbo.OeeShift WHERE MachineId = @mSunOt AND ShiftDate = @sun AND ShiftId = @shDay;
+    DECLARE @sunOtA decimal(6,4), @sunOtHourPlan int;
+    SELECT @sunOtPlan = PlannedSec, @sunOtOee = OEE, @sunOtA = Availability FROM dbo.OeeShift WHERE MachineId = @mSunOt AND ShiftDate = @sun AND ShiftId = @shDay;
+    SELECT @sunOtHourPlan = SUM(ElapsedSec - BreakSec - PlannedStopSec) FROM dbo.ShotHour
+    WHERE MachineId = @mSunOt AND HourStart >= DATEADD(hour, 8, @sun0) AND HourStart < DATEADD(hour, 20, @sun0);
 
     PRINT N'Ca đêm T7 (20h T7->08h CN): Planned=' + ISNULL(CAST(@satPlan AS varchar(20)), 'NULL') + N' (43200), OEE=' + ISNULL(CAST(@satOee AS varchar(20)), 'NULL');
     PRINT N'CN nghỉ mặc định (@mSunIdle): Planned=' + ISNULL(CAST(@sunIdlePlan AS varchar(20)), 'NULL') + N' (0), OEE=' + ISNULL(CAST(@sunIdleOee AS varchar(20)), 'NULL') + N' (NULL)';
     PRINT N'CN chạy lố < biên (@mSunSpill): Planned=' + ISNULL(CAST(@sunSpillPlan AS varchar(20)), 'NULL') + N' (0), OEE=' + ISNULL(CAST(@sunSpillOee AS varchar(20)), 'NULL') + N' (NULL), Shots=' + ISNULL(CAST(@sunSpillShots AS varchar(20)), 'NULL') + N' (10)';
-    PRINT N'CN tăng ca lẻ >= biên (@mSunOt): Planned=' + ISNULL(CAST(@sunOtPlan AS varchar(20)), 'NULL') + N' (43200), OEE=' + ISNULL(CAST(@sunOtOee AS varchar(20)), 'NULL');
+    PRINT N'CN tăng ca lẻ >= biên (@mSunOt): Planned=' + ISNULL(CAST(@sunOtPlan AS varchar(20)), 'NULL') + N' (7200 = tổng ShotHour ' + ISNULL(CAST(@sunOtHourPlan AS varchar(20)), 'NULL') + N'), A=' + ISNULL(CAST(@sunOtA AS varchar(20)), 'NULL') + N' (1), OEE=' + ISNULL(CAST(@sunOtOee AS varchar(20)), 'NULL');
 
     IF ISNULL(@satPlan, -1) <> 43200 OR @satOee IS NULL OR @satOee <= 0
        OR ISNULL(@sunIdlePlan, -1) <> 0 OR @sunIdleOee IS NOT NULL
        OR ISNULL(@sunSpillPlan, -1) <> 0 OR @sunSpillOee IS NOT NULL OR ISNULL(@sunSpillShots, -1) <> 10
-       OR ISNULL(@sunOtPlan, -1) <> 43200 OR @sunOtOee IS NULL OR @sunOtOee <= 0
+       OR ISNULL(@sunOtPlan, -1) <> 7200 OR ISNULL(@sunOtHourPlan, -1) <> ISNULL(@sunOtPlan, -2) OR ISNULL(@sunOtA, 0) <> 1 OR @sunOtOee IS NULL OR @sunOtOee <= 0
     BEGIN SET @fail += 1; PRINT N'>>> SAI: logic OEE Chủ nhật mặc định / chạy lố / tăng ca lẻ'; END
 
     /* Kịch bản 7: Khai báo WorkCalendar Chủ nhật có KHSX riêng Ca ngày (@shDay), Ca đêm vẫn nghỉ */
@@ -286,6 +308,54 @@ BEGIN
     BEGIN SET @fail += 1; PRINT N'>>> SAI: cập nhật ParamCurrent'; END
 END
 ELSE PRINT N'(Chưa chạy 05_Upgrade_v2.sql – bỏ qua phần kiểm tra thông số)';
+
+/* Gói S1 (03/12/2026): (i) usp_InheritStopReason với UpdatedBy dài 50 ký tự vẫn giữ đủ đuôi " (tự nối)" và không nối lại;
+   (ii) usp_PurgeOldData giữ 1 StatusEvent cuối trước mốc mỗi máy, tỉa Shot.Params không đổi COUNT(*) / SUM(ShotDelta).
+   Chỉ khẳng định trên máy giả __TEST5__ / __TEST6__ (usp_PurgeOldData chạy cả máy thật nhưng nằm trong transaction sẽ ROLLBACK). */
+DECLARE @m5 int, @m6 int, @longName nvarchar(50) = REPLICATE(N'N', 50);
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__TEST5__', N'Máy thử tự nối tên dài', 1);
+SET @m5 = SCOPE_IDENTITY();
+INSERT dbo.StatusEvent (MachineId, StartTime, Status, ReasonCode, UpdatedBy) VALUES (@m5, DATEADD(hour, -3, SYSDATETIME()), 2, 'KHONGKH', @longName);
+INSERT dbo.StatusEvent (MachineId, StartTime, Status) VALUES (@m5, DATEADD(hour, -2, SYSDATETIME()), 0);
+INSERT dbo.StatusEvent (MachineId, StartTime, Status) VALUES (@m5, DATEADD(hour, -1, SYSDATETIME()), 3);
+EXEC dbo.usp_InheritStopReason;
+DECLARE @tail int = (SELECT COUNT(*) FROM dbo.StatusEvent WHERE MachineId = @m5 AND ReasonCode = 'KHONGKH' AND UpdatedBy LIKE N'% (tự nối)' AND LEN(UpdatedBy) = 50 AND LEFT(UpdatedBy, 41) = LEFT(@longName, 41));
+DECLARE @chk1 nvarchar(max) = (SELECT STRING_AGG(UpdatedBy, N'|') WITHIN GROUP (ORDER BY StartTime) FROM dbo.StatusEvent WHERE MachineId = @m5);
+EXEC dbo.usp_InheritStopReason;
+DECLARE @chk2 nvarchar(max) = (SELECT STRING_AGG(UpdatedBy, N'|') WITHIN GROUP (ORDER BY StartTime) FROM dbo.StatusEvent WHERE MachineId = @m5);
+DECLARE @dup int = (SELECT COUNT(*) FROM dbo.StatusEvent WHERE MachineId = @m5 AND UpdatedBy LIKE N'%(tự nối)%(tự nối)%');
+PRINT N'Tự nối tên dài 50 ký tự: số dòng đủ đuôi = ' + CAST(@tail AS varchar(10)) + N' (đúng 2), lặp đuôi = ' + CAST(@dup AS varchar(10)) + N' (đúng 0)';
+IF @tail <> 2 OR @dup <> 0 OR ISNULL(@chk1, N'') <> ISNULL(@chk2, N'')
+BEGIN SET @fail += 1; PRINT N'>>> SAI: usp_InheritStopReason cắt cụt đuôi (tự nối) hoặc nối lại'; END
+
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__TEST6__', N'Máy thử dọn dữ liệu', 1);
+SET @m6 = SCOPE_IDENTITY();
+INSERT dbo.StatusEvent (MachineId, StartTime, Status) VALUES (@m6, DATEADD(day, -3002, SYSDATETIME()), 1), (@m6, DATEADD(day, -3001, SYSDATETIME()), 2),
+                                                           (@m6, DATEADD(day, -3000, SYSDATETIME()), 1), (@m6, DATEADD(day, -1, SYSDATETIME()), 1);
+;WITH n AS (SELECT TOP (60) 29 + ROW_NUMBER() OVER (ORDER BY (SELECT 1)) AS c FROM sys.all_objects)
+INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec, Params)
+SELECT @m6, DATEADD(minute, c, DATEADD(day, -400, SYSDATETIME())), c, 1, 20, N'{"x":"' + REPLICATE(CAST(N'a' AS nvarchar(max)), 300) + N'"}' FROM n;
+DECLARE @shB int = (SELECT COUNT(*) FROM dbo.Shot WHERE MachineId = @m6), @sdB bigint = (SELECT SUM(CAST(ShotDelta AS bigint)) FROM dbo.Shot WHERE MachineId = @m6),
+        @plB int = (SELECT COUNT(*) FROM dbo.Shot WHERE MachineId = @m6 AND DATALENGTH(Params) > 200);
+EXEC dbo.usp_PurgeOldData;
+DECLARE @shA int = (SELECT COUNT(*) FROM dbo.Shot WHERE MachineId = @m6), @sdA bigint = (SELECT SUM(CAST(ShotDelta AS bigint)) FROM dbo.Shot WHERE MachineId = @m6),
+        @plA int = (SELECT COUNT(*) FROM dbo.Shot WHERE MachineId = @m6 AND DATALENGTH(Params) > 200),
+        @seOld int = (SELECT COUNT(*) FROM dbo.StatusEvent WHERE MachineId = @m6 AND StartTime < DATEADD(day, -2999, SYSDATETIME())),
+        @seNew int = (SELECT COUNT(*) FROM dbo.StatusEvent WHERE MachineId = @m6 AND StartTime >= DATEADD(day, -2999, SYSDATETIME()));
+PRINT N'Dọn dữ liệu máy giả: Shot ' + CAST(@shB AS varchar(10)) + N' -> ' + CAST(@shA AS varchar(10)) + N' (không đổi), SUM(ShotDelta) ' + CAST(@sdB AS varchar(20)) + N' -> ' + CAST(@sdA AS varchar(20))
+    + N', Params dài ' + CAST(@plB AS varchar(10)) + N' -> ' + CAST(@plA AS varchar(10)) + N' (phải giảm), StatusEvent cũ giữ ' + CAST(@seOld AS varchar(10)) + N' (đúng 1), mới ' + CAST(@seNew AS varchar(10)) + N' (đúng 1)';
+IF @shA <> @shB OR @sdA <> @sdB OR @plA >= @plB OR @plA < 1 OR @seOld <> 1 OR @seNew <> 1
+BEGIN SET @fail += 1; PRINT N'>>> SAI: usp_PurgeOldData (giữ StatusEvent cuối trước mốc / tỉa Params không đổi COUNT, SUM ShotDelta)'; END
+/* mốc đã tỉa (dbo.PurgeMark): lần 1 phải ghi mốc; lần 2 không quét lại phần cũ (trả Params dài về rồi chạy lại -> vẫn còn nguyên) */
+DECLARE @mark1 datetime2(3) = (SELECT ParamsDoneTo FROM dbo.PurgeMark WHERE MachineId = @m6);
+UPDATE dbo.Shot SET Params = N'{"x":"' + REPLICATE(CAST(N'a' AS nvarchar(max)), 300) + N'"}' WHERE MachineId = @m6;
+EXEC dbo.usp_PurgeOldData;
+DECLARE @mark2 datetime2(3) = (SELECT ParamsDoneTo FROM dbo.PurgeMark WHERE MachineId = @m6),
+        @plC int = (SELECT COUNT(*) FROM dbo.Shot WHERE MachineId = @m6 AND DATALENGTH(Params) > 200);
+PRINT N'Mốc đã tỉa: ' + ISNULL(CONVERT(varchar(23), @mark1, 121), 'NULL') + N' -> ' + ISNULL(CONVERT(varchar(23), @mark2, 121), 'NULL') + N'; lần 2 Params dài còn ' + CAST(@plC AS varchar(10)) + N' (đúng 60: không quét lại phần cũ)';
+IF @mark1 IS NULL OR @mark2 IS NULL OR @mark2 < @mark1 OR @plC <> 60
+BEGIN SET @fail += 1; PRINT N'>>> SAI: mốc đã tỉa dbo.PurgeMark'; END
+
 
 ROLLBACK TRANSACTION;
 PRINT N'';

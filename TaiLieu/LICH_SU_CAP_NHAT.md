@@ -7,6 +7,17 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (o) – SQL: dọn dữ liệu an toàn + OEE thiếu khuôn / tăng ca ngày nghỉ (gói `2026-12-03m_sql_don_du_lieu_oee`)
+**Lý do**: rà soát SQL 03/12 (`TaiLieu/RA_SOAT_COLLECTOR_SQL_2026-12.md` B1, B3, B4, B5); anh Sơn quyết B3.1 = P tính trên shot có khuôn, B3.2 = ngày nghỉ tăng ca chỉ tính giờ có chạy.
+**Nội dung**:
+- `67`: `usp_InheritStopReason` dùng `LEFT(UpdatedBy,41)+' (tự nối)'`; `usp_PurgeOldData` xóa Sample/StatusEvent/AlarmLog theo từng máy, CollectorLog chia lô, tỉa `Shot.Params` theo mốc `dbo.PurgeMark` (lát 7 ngày, ≤ 120 lát/máy/đêm; muốn tỉa lại toàn bộ thì `DELETE dbo.PurgeMark`), dọn DowntimeReasonLog theo keepEventDays, Notification chưa xử lý > 2 × keepNotifyDays (NotificationUser cascade); nén PAGE 6 bảng.
+- `68`: `usp_CalcOee` / `usp_CalcShotHour` – StdRunSec quy đổi theo shot có khuôn (StdRunSec × Shots / MoldShots), P NULL chỉ khi không có shot nào có khuôn; ngày nghỉ IsActivePlan: PlannedSec = tổng giờ có chạy (khớp ShotHour); CalcOee lọc Enabled = 1 OR có dữ liệu.
+- `THU_TU_CAI_DAT.txt`: thêm 44–48, 67, 68; 50 vào ghi chú chạy riêng. `99_SelfTest.sql`: thêm test tự nối 50 ký tự, purge + mốc, thiếu khuôn, CN tăng ca (test CN cũ đổi kỳ vọng 43200 → 7200).
+**Cách cập nhật**: gói SQL, đã cài 03/12/2026 23:31 (anh Sơn duyệt). Backup: `C:\InjectionMES\Backup\2026-12-03m_sql_don_du_lieu_oee_20261203_233118`.
+**Kiểm tra**: MES_THU: 67, 68 chạy 2 lần PASS, 99_SelfTest TẤT CẢ ĐỀU ĐÚNG. MES thật: 4 SP có modify_date mới, dbo.PurgeMark có, 6 bảng nén PAGE; tính lại 14 ngày: CalcOee 6,1 s, CalcShotHour 5,3 s; ca OeeShift có Performance NULL nhưng Shots > 0: 20 → 14; MesWeb, InjectionCollector Running, log Collector 2 phút không lỗi SQL.
+**Quay lại**: chạy lại bản SP trong 63/64/52 + `DROP TABLE dbo.PurgeMark`.
+
+---
 ## 2026-12-03 (n) – Collector: an toàn ghi DB (gói `2026-12-03l_ghi_db_an_toan`)
 **Lý do**: rà soát Collector 03/12 (`TaiLieu/RA_SOAT_COLLECTOR_SQL_2026-12.md`, mục A1/A2).
 **Nội dung**: `Core/Db.cs` – `IsDataError`: ngoại lệ không phải SQL và không phải lỗi kết nối khi kết nối còn sống = lỗi dữ liệu, bỏ đúng lệnh đó (trước: thử lại 5 s mãi mãi); thêm 8623, 8628 vào lỗi tạm; `Num`/`NumF`: NaN/±Infinity → NULL; `EnqueueLive` `important:false`; `WriterLoop` khi dừng mà SQL lỗi thử lại 1 s tới 20 s rồi mới bỏ (log số lệnh bỏ). `CollectorHost.Stop`: dừng cả máy trong `_stopping`, Join tổng hạn 20 s, `StopWriter` 25 s. `Program.OnStop`: `RequestAdditionalTime(60000)`. `MachineRunner`: không `EnqueueAlarmEnd` khi nạp lại cấu hình (`_handedOver`); `CommFlush` khi thoát; `TrackSetpoints` bỏ Infinity. `csproj`: bỏ dòng Compile `SysSettings.cs` trùng.
@@ -2189,3 +2200,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03k_moxa_e2214** lúc 2026-12-03 14:36:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03k_moxa_e2214_20261203_143652`
 
 > **Đã cài gói 2026-12-03l_ghi_db_an_toan** lúc 2026-12-03 23:20:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03l_ghi_db_an_toan_20261203_231959`
+
+> **Đã cài gói 2026-12-03m_sql_don_du_lieu_oee** lúc 2026-12-03 23:31:19 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03m_sql_don_du_lieu_oee_20261203_233118`
