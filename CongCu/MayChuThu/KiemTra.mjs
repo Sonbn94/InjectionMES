@@ -14,7 +14,7 @@ const FILE_TK = GOC + '\\bin\\ThuWeb\\TAI_KHOAN_THU.txt';
 const FILE_KT = GOC + '\\CongCu\\KiemTraGiaoDien.js';
 const FILE_KQ = GOC + '\\bin\\ThuData\\KetQuaKiemTra.json';
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-const PORT_CDP = 9333;
+let PORT_CDP = 0;   // cổng Edge tự chọn (--remote-debugging-port=0), đọc từ <profile>\DevToolsActivePort
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -74,9 +74,20 @@ function parseKichThuoc(coStr) {
   return { label: `${m[1]}x${m[2]}`, width: Number(m[1]), height: Number(m[2]) };
 }
 
-async function choCdpSanSang(timeoutMs) {
+async function choCdpSanSang(timeoutMs, profile) {
   const han = Date.now() + timeoutMs;
   while (Date.now() < han) {
+    if (!PORT_CDP) {
+      try {
+        PORT_CDP = Number(fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split(/\r?\n/)[0]) || 0;
+      } catch {
+        // Edge chưa ghi file cổng
+      }
+      if (!PORT_CDP) {
+        await sleep(250);
+        continue;
+      }
+    }
     try {
       const res = await fetch(`http://127.0.0.1:${PORT_CDP}/json/version`);
       if (res.ok) return;
@@ -211,7 +222,7 @@ async function main() {
         '--disable-gpu',
         '--no-first-run',
         '--no-default-browser-check',
-        '--remote-debugging-port=' + PORT_CDP,
+        '--remote-debugging-port=0',
         '--user-data-dir=' + profile,
         'about:blank'
       ],
@@ -222,7 +233,7 @@ async function main() {
       spawnErr = e;
     });
 
-    await choCdpSanSang(15000);
+    await choCdpSanSang(20000, profile);
     if (spawnErr) throw spawnErr;
 
     // 5. Kết nối CDP tới target page

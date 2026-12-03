@@ -5,6 +5,11 @@
 // Kiểm: thanh cuộn ngang bị khuất dưới màn hình, nội dung tràn đè phần dưới, nút / ô tràn khỏi màn hình, chữ nút bị cắt, cả trang tràn ngang,
 //       lỗi JavaScript và thông báo lỗi đỏ (toast) xuất hiện khi mở trang / bấm thẻ.
 window.__jsErr = []; window.addEventListener('error', function (e) { window.__jsErr.push((e.message || '') + ' @' + (e.lineno || '')); });
+window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__jsErr.push('PROMISE: ' + ((r && (r.message || r.stack)) || String(r)).toString().slice(0, 200)); });
+// Đếm fetch đang chạy để chờ trang tải xong thay vì chờ cứng (E5.3, 03/12/2026)
+window.__pending = window.__pending || 0;
+if (!window.__fetchWrapped) { window.__fetchWrapped = true; var __f0 = window.fetch.bind(window); window.fetch = function () { window.__pending++; var p; try { p = __f0.apply(null, arguments); } catch (x) { window.__pending--; throw x; } var fin = function () { window.__pending = Math.max(0, window.__pending - 1); }; p.then(fin, fin); return p; }; }
+window.__settle = function (minMs, maxMs) { return new Promise(function (res) { var t0 = Date.now(), raf2 = function (cb) { requestAnimationFrame(function () { requestAnimationFrame(cb); }); }; (function tick() { var el = Date.now() - t0; if (el >= maxMs) return res(); if (el >= minMs && window.__pending === 0) return raf2(function () { if (window.__pending === 0) res(); else tick(); }); setTimeout(tick, 50); })(); }); };
 new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.classList && n.classList.contains('err')) window.__jsErr.push('TOAST: ' + n.textContent); }); }); })
   .observe(document.getElementById('toast'), { childList: true });
 window.__audit = function () {
@@ -29,16 +34,18 @@ window.__audit = function () {
     if (e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 3 && cs.overflow === 'hidden') issues.push('Chữ nút bị cắt: ' + path(e));
   });
   if (document.documentElement.scrollWidth > vw + 1) issues.push('Cả trang tràn ngang: ' + document.documentElement.scrollWidth + ' > ' + vw);
-  return issues.filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 6);
+  var u = issues.filter(function (x, i, a) { return a.indexOf(x) === i; });
+  if (u.length > 30) { var n = u.length; u = u.slice(0, 30); u.push('… tổng ' + n + ' lỗi, chỉ hiện 30'); }
+  return u;
 };
 window.__runAudit = async function (ids) {
   var res = {};
   for (var id of ids) {
-    window.__jsErr.length = 0; location.hash = '#' + id; await new Promise(function (r) { setTimeout(r, 2500); });
+    window.__jsErr.length = 0; location.hash = '#' + id; await __settle(300, 8000);
     var tabs = Array.from(document.querySelectorAll('.page .tabs button')).filter(function (b) { return b.offsetParent !== null; });
     var list = tabs.length ? tabs : [null];
     for (var i = 0; i < list.length && i < 12; i++) {
-      if (list[i]) { list[i].click(); await new Promise(function (r) { setTimeout(r, 1600); }); }
+      if (list[i]) { list[i].click(); await __settle(300, 8000); }
       var is = window.__audit().concat(window.__jsErr.splice(0)); if (is.length) res[id + (list[i] ? '/' + list[i].textContent.trim().slice(0, 20) : '')] = is;
     }
   }

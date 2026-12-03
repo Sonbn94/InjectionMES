@@ -99,7 +99,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT COUNT(*) AS [Lần] FROM dbo.vw_CommOutage WHERE Status = 0 AND $__timeFilter(StartTime)",
+                                           "rawSql":  "SELECT COUNT(*) AS [Lần] FROM dbo.vw_CommOutage WHERE Status = 0 AND StartTime \u003e= dbo.fn_ToLocal($__timeFrom()) AND StartTime \u003c dbo.fn_ToLocal($__timeTo())",
                                            "format":  "table"
                                        }
                                    ],
@@ -138,7 +138,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT CAST(SUM(CAST(ReadAvgMs AS bigint) * Polls) * 1.0 / NULLIF(SUM(Polls), 0) AS decimal(9,0)) AS [ms] FROM dbo.vw_CommStatFlat WHERE ReadAvgMs IS NOT NULL AND $__timeFilter(At)",
+                                           "rawSql":  "SELECT CAST(SUM(CAST(ReadAvgMs AS bigint) * Polls) * 1.0 / NULLIF(SUM(Polls), 0) AS decimal(9,0)) AS [ms] FROM dbo.vw_CommStatFlat WHERE ReadAvgMs IS NOT NULL AND At \u003e= dbo.fn_ToLocal($__timeFrom()) AND At \u003c dbo.fn_ToLocal($__timeTo())",
                                            "format":  "table"
                                        }
                                    ],
@@ -177,7 +177,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT CAST(AVG(CAST(PingLossPct AS float)) AS decimal(5,1)) AS [%] FROM dbo.vw_CommStatFlat WHERE $__timeFilter(At)",
+                                           "rawSql":  "SELECT CAST(AVG(CAST(PingLossPct AS float)) AS decimal(5,1)) AS [%] FROM dbo.vw_CommStatFlat WHERE At \u003e= dbo.fn_ToLocal($__timeFrom()) AND At \u003c dbo.fn_ToLocal($__timeTo())",
                                            "format":  "table"
                                        }
                                    ],
@@ -216,7 +216,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT At AS time, Machine AS metric, ReadAvgMs AS [ms] FROM dbo.vw_CommStatFlat WHERE ReadAvgMs IS NOT NULL AND $__timeFilter(At) ORDER BY At",
+                                           "rawSql":  "SELECT dbo.fn_ToUtc(At) AS time, Machine AS metric, ReadAvgMs AS [ms] FROM dbo.vw_CommStatFlat WHERE ReadAvgMs IS NOT NULL AND At \u003e= dbo.fn_ToLocal($__timeFrom()) AND At \u003c dbo.fn_ToLocal($__timeTo()) ORDER BY At",
                                            "format":  "time_series"
                                        }
                                    ],
@@ -262,7 +262,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT At AS time, Machine AS metric, PingMs AS [ms] FROM dbo.vw_CommStatFlat WHERE PingMs IS NOT NULL AND $__timeFilter(At) ORDER BY At",
+                                           "rawSql":  "SELECT dbo.fn_ToUtc(At) AS time, Machine AS metric, PingMs AS [ms] FROM dbo.vw_CommStatFlat WHERE PingMs IS NOT NULL AND At \u003e= dbo.fn_ToLocal($__timeFrom()) AND At \u003c dbo.fn_ToLocal($__timeTo()) ORDER BY At",
                                            "format":  "time_series"
                                        }
                                    ],
@@ -308,7 +308,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT At AS time, Machine AS metric, PingLossPct AS [%] FROM dbo.vw_CommStatFlat WHERE PingLossPct IS NOT NULL AND $__timeFilter(At) ORDER BY At",
+                                           "rawSql":  "SELECT dbo.fn_ToUtc(At) AS time, Machine AS metric, PingLossPct AS [%] FROM dbo.vw_CommStatFlat WHERE PingLossPct IS NOT NULL AND At \u003e= dbo.fn_ToLocal($__timeFrom()) AND At \u003c dbo.fn_ToLocal($__timeTo()) ORDER BY At",
                                            "format":  "time_series"
                                        }
                                    ],
@@ -354,7 +354,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT At AS time, Machine AS metric, FailPct AS [%] FROM dbo.vw_CommStatFlat WHERE FailPct IS NOT NULL AND $__timeFilter(At) ORDER BY At",
+                                           "rawSql":  "SELECT dbo.fn_ToUtc(At) AS time, Machine AS metric, FailPct AS [%] FROM dbo.vw_CommStatFlat WHERE FailPct IS NOT NULL AND At \u003e= dbo.fn_ToLocal($__timeFrom()) AND At \u003c dbo.fn_ToLocal($__timeTo()) ORDER BY At",
                                            "format":  "time_series"
                                        }
                                    ],
@@ -400,7 +400,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT At AS time, CpuPct AS [CPU %], MemPct AS [RAM %] FROM dbo.vw_SysStatFlat WHERE $__timeFilter(At) ORDER BY At",
+                                           "rawSql":  "SELECT dbo.fn_ToUtc(At) AS time, CpuPct AS [CPU %], MemPct AS [RAM %] FROM dbo.vw_SysStatFlat WHERE At \u003e= dbo.fn_ToLocal($__timeFrom()) AND At \u003c dbo.fn_ToLocal($__timeTo()) ORDER BY At",
                                            "format":  "time_series"
                                        }
                                    ],
@@ -446,7 +446,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT At AS time, SqlPingMs AS [SQL ms], WebAvgMs AS [Web ms] FROM dbo.vw_SysStatFlat WHERE $__timeFilter(At) ORDER BY At",
+                                           "rawSql":  "SELECT dbo.fn_ToUtc(At) AS time, SqlPingMs AS [SQL ms], WebAvgMs AS [Web ms] FROM dbo.vw_SysStatFlat WHERE At \u003e= dbo.fn_ToLocal($__timeFrom()) AND At \u003c dbo.fn_ToLocal($__timeTo()) ORDER BY At",
                                            "format":  "time_series"
                                        }
                                    ],
@@ -492,7 +492,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT At AS time, DiskCFreeGB AS [Ổ C], DiskEFreeGB AS [Ổ E] FROM dbo.vw_SysStatFlat WHERE $__timeFilter(At) ORDER BY At",
+                                           "rawSql":  "SELECT dbo.fn_ToUtc(At) AS time, DiskCFreeGB AS [Ổ C], DiskEFreeGB AS [Ổ E] FROM dbo.vw_SysStatFlat WHERE At \u003e= dbo.fn_ToLocal($__timeFrom()) AND At \u003c dbo.fn_ToLocal($__timeTo()) ORDER BY At",
                                            "format":  "time_series"
                                        }
                                    ],
@@ -538,7 +538,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT TOP 50 Machine AS [Máy], StartTime AS [Bắt đầu], EndTime AS [Kết thúc], CAST(Minutes AS decimal(9,1)) AS [Phút] FROM dbo.vw_CommOutage WHERE Status = 0 ORDER BY StartTime DESC",
+                                           "rawSql":  "SELECT TOP 50 Machine AS [Máy], dbo.fn_ToUtc(StartTime) AS [Bắt đầu], dbo.fn_ToUtc(EndTime) AS [Kết thúc], CAST(Minutes AS decimal(9,1)) AS [Phút] FROM dbo.vw_CommOutage WHERE Status = 0 ORDER BY StartTime DESC",
                                            "format":  "table"
                                        }
                                    ],

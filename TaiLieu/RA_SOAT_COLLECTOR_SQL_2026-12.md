@@ -131,12 +131,12 @@ Chưa có: `usp_CalcShotHour` + đối chiếu tổng với OeeShift; chặn tí
 
 | Gói | Nội dung | Rủi ro | Trạng thái |
 |---|---|---|---|
-| C1 – Collector an toàn ghi DB | A1.1, A1.2, A1.3, A1.5, A2.1, A2.2, A2.4, A2.5, trùng csproj | Thấp | ◐ Đã sửa + build 0 lỗi, Claude review đạt (03/12) – chờ duyệt cài. Chưa thử dừng dịch vụ khi SQL lỗi |
+| C1 – Collector an toàn ghi DB | A1.1, A1.2, A1.3, A1.5, A2.1, A2.2, A2.4, A2.5, trùng csproj | Thấp | ☑ Cài 03/12 23:20 (bb3d8a7) |
 | C2 – Sumitomo | A4.1–A4.6 | Vừa – thử trên máy Sumitomo thật | ◐ Đã sửa (A4.6 drainExtra giữ nguyên – thiếu đặc tả), đang review |
 | C3 – Nạp lại cấu hình + Modbus/EM63 | A2.3, A2.6, A3.2, A3.3, A4.7, A4.8 | Vừa | ◐ Đã sửa + build 0 lỗi, đang review |
-| S1 – SQL cài đặt + dọn dữ liệu | B1.1, B1.2, B4.1, B5.1, B5.2, B5.3, B5.5 + test | Thấp–vừa (sửa SP dọn) | ☐ |
-| S2 – Grafana múi giờ | B2.1–B2.4 | Thấp (Grafana provisioning = sửa production ngay, thử trước ở 3099) | ◐ B2.1, B2.2 đã lên Grafana 03/12 (06: thấy dữ liệu tới giờ hiện tại). B2.3 cần view SQL dùng chung (luật dừng nằm trong C# `DtCfg`). Đang kiểm cột giờ trong bảng +7 h |
-| S3 – Nghiệp vụ OEE | B3.1–B3.3 | Cần anh Sơn quyết | ☐ |
+| S1 – SQL cài đặt + dọn dữ liệu | B1.1, B1.2, B4.1, B5.1, B5.2, B5.3, B5.5 + test | Thấp–vừa (sửa SP dọn) | ☑ Cài 03/12 23:31 (bfc92e7), thêm mốc dbo.PurgeMark |
+| S2 – Grafana múi giờ | B2.1–B2.4 | Thấp (Grafana provisioning = sửa production ngay, thử trước ở 3099) | ☑ B2.1, B2.2 + cột giờ bảng 02/03/04/06 (03/12). B2.3 còn lại: cần view SQL dùng chung (luật dừng nằm trong C# `DtCfg`). B2.4 không cần (P NULL nay hiếm) |
+| S3 – Nghiệp vụ OEE | B3.1–B3.3 | Cần anh Sơn quyết | ☑ Cài 03/12 23:31 (bfc92e7), tính lại 14 ngày |
 | S4 – Hiệu năng | B6.1–B6.3, B5.4 | Thấp | ☐ |
 | S5 – SelfTest | B7 | Không | ☐ |
 | Sau | A1.4 chống trùng khi COMMIT, A1.6, journal đĩa, A3.5 | Cần duyệt | ☐ |
@@ -243,5 +243,5 @@ Chưa tách lớn. Làm E1.4 trước; sau cân nhắc tách `xlsx.js`/`admin.js
 | W3 – GET chỉ đọc + giới hạn việc nặng | D4.1, D4.2, D4.3, D4.6, D4.7 | Vừa | ☐ |
 | U1 – PWA + chống mất dữ liệu xưởng | E1.1–E1.5, E2.1–E2.3, E3.3 | Vừa (thử điện thoại thật) | ☐ |
 | U2 – PageContext | E3.1, E3.2, E3.4–E3.6, D1.2 | Vừa (kiểm toàn bộ trang) | ☐ |
-| T1 – Công cụ | E5.2–E5.6 | Thấp | ☐ |
+| T1 – Công cụ | E5.2–E5.6 | Thấp | ☑ 03/12 (E5.4 làm trong U1) |
 | Sau | D2.7, D3.5, D4.4, D4.5, D4.8, D4.9, E2.4, E2.5, E4 | Cần duyệt | ☐ |

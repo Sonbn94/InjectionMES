@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (p) – Grafana lệch múi giờ 7 h (06 Truyền thông, 04 Check sheet, cột giờ bảng 02/03) + công cụ kiểm thử (không gói)
+**Lý do**: rà soát 03/12 (`TaiLieu/RA_SOAT_COLLECTOR_SQL_2026-12.md` B2.1, B2.2, E5): 06/04 dùng thẳng `$__timeFilter` trên cột giờ VN → mất 7 giờ dữ liệu mới nhất; cột giờ trong bảng hiển thị lệch +7 h.
+**Nội dung**: `CongCu/TaoDashboardTruyenThong.ps1`, `TaoDashboardCheckSheet.ps1` (thêm `-Out`): lọc `fn_ToLocal($__timeFrom/To())`, trục `fn_ToUtc(..) AS time` → sinh lại `06-truyen-thong.json`, `04-check-sheet.json`. Sửa tay `03-chi-tiet-may.json` (cột Bắt đầu/Kết thúc/Thời gian qua `fn_ToUtc`), `02-oee.json` (cột Ngày dạng chuỗi). Công cụ: KiemTra.mjs cổng CDP động; KiemTraGiaoDien.js bắt `unhandledrejection`, chờ theo fetch; ChuTrinh.ps1 tìm MSBuild qua vswhere, `node --check sw.js`, chạy 99_SelfTest trên MES_THU khi `-Sql`; MayChuThu.ps1 cảnh báo exe cũ hơn mã nguồn.
+**Cách cập nhật**: Grafana provisioning tự nạp sau 60 s (đã lên 03/12 tối). Công cụ dùng trực tiếp.
+**Kiểm tra**: Grafana thử 3099: 06 "Last 6 hours" trước = dữ liệu cũ hơn 7 h, sau = điểm cuối đúng giờ hiện tại; 04 truy vấn chạy, chưa có mục NG để so. KiemTra.mjs 2 tiến trình song song 0 lỗi; ChuTrinh `-Sql` SelfTest MES_THU đạt.
+**Quay lại**: `git checkout <commit trước> -- Grafana/dashboards/0[2346]*.json CongCu/TaoDashboard{TruyenThong,CheckSheet}.ps1 CongCu/ChuTrinh.ps1 CongCu/KiemTraGiaoDien.js CongCu/MayChuThu/KiemTra.mjs CongCu/MayChuThu/MayChuThu.ps1`.
+
+---
 ## 2026-12-03 (o) – SQL: dọn dữ liệu an toàn + OEE thiếu khuôn / tăng ca ngày nghỉ (gói `2026-12-03m_sql_don_du_lieu_oee`)
 **Lý do**: rà soát SQL 03/12 (`TaiLieu/RA_SOAT_COLLECTOR_SQL_2026-12.md` B1, B3, B4, B5); anh Sơn quyết B3.1 = P tính trên shot có khuôn, B3.2 = ngày nghỉ tăng ca chỉ tính giờ có chạy.
 **Nội dung**:

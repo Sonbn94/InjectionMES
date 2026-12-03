@@ -29,7 +29,13 @@ if ($PSBoundParameters.Count -eq 0) {
 }
 
 $Root = Split-Path -Parent $PSScriptRoot
-$MsBuildExe = 'C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe'
+$MsBuildExe = 'C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe'   # dự phòng
+# E5.5: ưu tiên vswhere để tìm MSBuild (đường dẫn cũ chỉ là dự phòng)
+$vsWhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (Test-Path $vsWhere) {
+    $found = @(& $vsWhere -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' 2>$null | Where-Object { $_ -and (Test-Path $_) })
+    if ($found.Count -gt 0) { $MsBuildExe = $found[0] }
+}
 $Utf8Bom = New-Object System.Text.UTF8Encoding $true
 
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
@@ -100,19 +106,43 @@ try {
         Write-Host "[ĐẠT] Build $Build ($sec s)"
     }
 
-    # 2. Luôn kiểm tra cú pháp app.js
-    $buocSo++
-    $logFile = Join-Path $logDir ('{0:D2}_node_check.log' -f $buocSo)
-    $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    $res = Invoke-Lenh 'node' @('--check', "$Root\src\MesWeb\wwwroot\app.js")
-    $sw.Stop()
-    Write-Log $logFile $res.Lines
-    $sec = [int][Math]::Round($sw.Elapsed.TotalSeconds)
-    if ($res.Code -ne 0) {
-        Write-Host "[LỖI] node --check app.js ($sec s)"
-        Stop-Loi 'node --check' $logFile
+    # 2. Luôn kiểm tra cú pháp app.js và sw.js
+    foreach ($jsName in @('app.js', 'sw.js')) {
+        $buocSo++
+        $logFile = Join-Path $logDir ('{0:D2}_node_check_{1}.log' -f $buocSo, ($jsName -replace '\.js$', ''))
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $res = Invoke-Lenh 'node' @('--check', "$Root\src\MesWeb\wwwroot\$jsName")
+        $sw.Stop()
+        Write-Log $logFile $res.Lines
+        $sec = [int][Math]::Round($sw.Elapsed.TotalSeconds)
+        if ($res.Code -ne 0) {
+            Write-Host "[LỖI] node --check $jsName ($sec s)"
+            Stop-Loi "node --check $jsName" $logFile
+        }
+        Write-Host "[ĐẠT] node --check $jsName ($sec s)"
     }
-    Write-Host "[ĐẠT] node --check app.js ($sec s)"
+
+    # 2b. Gói có -Sql: chạy 99_SelfTest.sql trên MES_THU (ChaySqlThu.ps1 khóa cứng DB MES_THU, script tự ROLLBACK)
+    if (-not [string]::IsNullOrWhiteSpace($Sql)) {
+        $buocSo++
+        $logFile = Join-Path $logDir ('{0:D2}_selftest.log' -f $buocSo)
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $res = Invoke-Lenh 'powershell' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$Root\CongCu\MayChuThu\ChaySqlThu.ps1", '-File', 'Database\99_SelfTest.sql')
+        $sw.Stop()
+        Write-Log $logFile $res.Lines
+        $sec = [int][Math]::Round($sw.Elapsed.TotalSeconds)
+        $txt = $res.Lines -join "`n"
+        $coDung = $txt -match 'TẤT CẢ ĐỀU ĐÚNG'
+        $coSai = $txt -match '>>>'
+        if ($res.Code -ne 0 -or -not $coDung -or $coSai) {
+            Write-Host "[LỖI] SelfTest MES_THU ($sec s)"
+            $sai = @($res.Lines | Where-Object { $_ -match '>>>' } | Select-Object -First 5)
+            if ($sai.Count -eq 0) { $sai = @($res.Lines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Last 5) }
+            foreach ($t in $sai) { Write-Host "  $t" }
+            Stop-Loi 'SelfTest' $logFile
+        }
+        Write-Host "[ĐẠT] SelfTest MES_THU ($sec s)"
+    }
 
     # 3. Đồng bộ & bảo đảm máy chủ thử sẵn sàng khi có -Trang, -TatCa hoặc -KichBan
     $canMayChuThu = $TatCa -or (-not [string]::IsNullOrWhiteSpace($Trang)) -or (-not [string]::IsNullOrWhiteSpace($KichBan))

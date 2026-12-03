@@ -60,7 +60,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT COUNT(*) AS [Mục NG] FROM dbo.vw_CsResultFlat WHERE Status = \u0027NG\u0027 AND $__timeFilter(FilledAt)",
+                                           "rawSql":  "SELECT COUNT(*) AS [Mục NG] FROM dbo.vw_CsResultFlat WHERE Status = \u0027NG\u0027 AND FilledAt \u003e= dbo.fn_ToLocal($__timeFrom()) AND FilledAt \u003c dbo.fn_ToLocal($__timeTo())",
                                            "format":  "table"
                                        }
                                    ],
@@ -138,7 +138,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT CAST(100.0 * SUM(CASE WHEN OnTime = 1 THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN NotApplicable = 0 THEN 1 ELSE 0 END), 0) AS decimal(5,1)) AS [Đúng hạn %] FROM dbo.vw_CsSlotFlat WHERE $__timeFilter(FilledAt)",
+                                           "rawSql":  "SELECT CAST(100.0 * SUM(CASE WHEN OnTime = 1 THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN NotApplicable = 0 THEN 1 ELSE 0 END), 0) AS decimal(5,1)) AS [Đúng hạn %] FROM dbo.vw_CsSlotFlat WHERE FilledAt \u003e= dbo.fn_ToLocal($__timeFrom()) AND FilledAt \u003c dbo.fn_ToLocal($__timeTo())",
                                            "format":  "table"
                                        }
                                    ],
@@ -177,7 +177,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT CAST(AVG(HoursOpen) AS decimal(9,1)) AS [Giờ] FROM dbo.vw_CsActionFlat WHERE Status = \u0027Done\u0027 AND $__timeFilter(DoneAt)",
+                                           "rawSql":  "SELECT CAST(AVG(HoursOpen) AS decimal(9,1)) AS [Giờ] FROM dbo.vw_CsActionFlat WHERE Status = \u0027Done\u0027 AND DoneAt \u003e= dbo.fn_ToLocal($__timeFrom()) AND DoneAt \u003c dbo.fn_ToLocal($__timeTo())",
                                            "format":  "table"
                                        }
                                    ],
@@ -216,7 +216,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT CAST(WorkDate AS datetime) AS time, COUNT(*) AS [NG] FROM dbo.vw_CsResultFlat WHERE Status = \u0027NG\u0027 AND $__timeFilter(FilledAt) GROUP BY WorkDate ORDER BY WorkDate",
+                                           "rawSql":  "SELECT dbo.fn_ToUtc(CAST(WorkDate AS datetime2(3))) AS time, COUNT(*) AS [NG] FROM dbo.vw_CsResultFlat WHERE Status = \u0027NG\u0027 AND FilledAt \u003e= dbo.fn_ToLocal($__timeFrom()) AND FilledAt \u003c dbo.fn_ToLocal($__timeTo()) GROUP BY WorkDate ORDER BY WorkDate",
                                            "format":  "time_series"
                                        }
                                    ],
@@ -255,7 +255,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT TOP 10 LEFT(Item, 50) AS [Hạng mục], COUNT(*) AS [NG] FROM dbo.vw_CsResultFlat WHERE Status = \u0027NG\u0027 AND $__timeFilter(FilledAt) GROUP BY Item ORDER BY COUNT(*) DESC",
+                                           "rawSql":  "SELECT TOP 10 LEFT(Item, 50) AS [Hạng mục], COUNT(*) AS [NG] FROM dbo.vw_CsResultFlat WHERE Status = \u0027NG\u0027 AND FilledAt \u003e= dbo.fn_ToLocal($__timeFrom()) AND FilledAt \u003c dbo.fn_ToLocal($__timeTo()) GROUP BY Item ORDER BY COUNT(*) DESC",
                                            "format":  "table"
                                        }
                                    ],
@@ -295,7 +295,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT TOP 10 Target AS [Đối tượng], COUNT(*) AS [NG] FROM dbo.vw_CsResultFlat WHERE Status = \u0027NG\u0027 AND $__timeFilter(FilledAt) GROUP BY Target ORDER BY COUNT(*) DESC",
+                                           "rawSql":  "SELECT TOP 10 Target AS [Đối tượng], COUNT(*) AS [NG] FROM dbo.vw_CsResultFlat WHERE Status = \u0027NG\u0027 AND FilledAt \u003e= dbo.fn_ToLocal($__timeFrom()) AND FilledAt \u003c dbo.fn_ToLocal($__timeTo()) GROUP BY Target ORDER BY COUNT(*) DESC",
                                            "format":  "table"
                                        }
                                    ],
@@ -335,7 +335,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT FilledBy AS [Người điền], COUNT(*) AS [Đã điền], SUM(CASE WHEN OnTime = 1 THEN 1 ELSE 0 END) AS [Đúng hạn], SUM(CASE WHEN OnTime = 0 THEN 1 ELSE 0 END) AS [Điền bù] FROM dbo.vw_CsSlotFlat WHERE NotApplicable = 0 AND $__timeFilter(FilledAt) GROUP BY FilledBy ORDER BY COUNT(*) DESC",
+                                           "rawSql":  "SELECT FilledBy AS [Người điền], COUNT(*) AS [Đã điền], SUM(CASE WHEN OnTime = 1 THEN 1 ELSE 0 END) AS [Đúng hạn], SUM(CASE WHEN OnTime = 0 THEN 1 ELSE 0 END) AS [Điền bù] FROM dbo.vw_CsSlotFlat WHERE NotApplicable = 0 AND FilledAt \u003e= dbo.fn_ToLocal($__timeFrom()) AND FilledAt \u003c dbo.fn_ToLocal($__timeTo()) GROUP BY FilledBy ORDER BY COUNT(*) DESC",
                                            "format":  "table"
                                        }
                                    ],
@@ -374,7 +374,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "SELECT Id, CreatedAt AS [Phát hiện], Target AS [Đối tượng], Title AS [Nội dung], Status AS [Trạng thái], AssignedTo AS [Người nhận], HoursOpen AS [Giờ đã mở] FROM dbo.vw_CsActionFlat WHERE Status IN (\u0027New\u0027,\u0027Doing\u0027) ORDER BY CreatedAt",
+                                           "rawSql":  "SELECT Id, dbo.fn_ToUtc(CreatedAt) AS [Phát hiện], Target AS [Đối tượng], Title AS [Nội dung], Status AS [Trạng thái], AssignedTo AS [Người nhận], HoursOpen AS [Giờ đã mở] FROM dbo.vw_CsActionFlat WHERE Status IN (\u0027New\u0027,\u0027Doing\u0027) ORDER BY CreatedAt",
                                            "format":  "table"
                                        }
                                    ],

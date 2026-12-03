@@ -731,7 +731,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT StartTime AS [Bắt đầu], EndTime AS [Kết thúc], CAST(DurationSec / 60.0 AS decimal(9,1)) AS [Phút],\n       StatusName AS [Trạng thái], ReasonName AS [Lý do], AlarmText AS [Lỗi máy]\nFROM dbo.vw_Downtime\nWHERE MachineId = $machine AND StartTime >= dbo.fn_ToLocal($__timeFrom()) AND StartTime < dbo.fn_ToLocal($__timeTo())\nORDER BY StartTime DESC",
+          "rawSql": "SELECT dbo.fn_ToUtc(StartTime) AS [Bắt đầu], dbo.fn_ToUtc(EndTime) AS [Kết thúc], CAST(DurationSec / 60.0 AS decimal(9,1)) AS [Phút],\n       StatusName AS [Trạng thái], ReasonName AS [Lý do], AlarmText AS [Lỗi máy]\nFROM dbo.vw_Downtime\nWHERE MachineId = $machine AND StartTime >= dbo.fn_ToLocal($__timeFrom()) AND StartTime < dbo.fn_ToLocal($__timeTo())\nORDER BY StartTime DESC",
           "refId": "A"
         }
       ],
@@ -793,7 +793,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT Ts AS [Thời gian], ParamName AS [Thông số], OldValue AS [Giá trị cũ], NewValue AS [Giá trị mới]\nFROM dbo.ParamChange\nWHERE MachineId = $machine AND Ts >= dbo.fn_ToLocal($__timeFrom()) AND Ts < dbo.fn_ToLocal($__timeTo())\nORDER BY Ts DESC",
+          "rawSql": "SELECT dbo.fn_ToUtc(Ts) AS [Thời gian], ParamName AS [Thông số], OldValue AS [Giá trị cũ], NewValue AS [Giá trị mới]\nFROM dbo.ParamChange\nWHERE MachineId = $machine AND Ts >= dbo.fn_ToLocal($__timeFrom()) AND Ts < dbo.fn_ToLocal($__timeTo())\nORDER BY Ts DESC",
           "refId": "A"
         }
       ],
@@ -854,7 +854,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT StartTime AS [Bắt đầu], EndTime AS [Kết thúc],\n       CAST(DATEDIFF(second, StartTime, ISNULL(EndTime, SYSDATETIME())) / 60.0 AS decimal(9,1)) AS [Phút],\n       AlarmNo AS [Mã], Message AS [Nội dung]\nFROM dbo.AlarmLog\nWHERE MachineId = $machine AND StartTime >= dbo.fn_ToLocal($__timeFrom()) AND StartTime < dbo.fn_ToLocal($__timeTo())\nORDER BY StartTime DESC",
+          "rawSql": "SELECT dbo.fn_ToUtc(StartTime) AS [Bắt đầu], dbo.fn_ToUtc(EndTime) AS [Kết thúc],\n       CAST(DATEDIFF(second, StartTime, ISNULL(EndTime, SYSDATETIME())) / 60.0 AS decimal(9,1)) AS [Phút],\n       AlarmNo AS [Mã], Message AS [Nội dung]\nFROM dbo.AlarmLog\nWHERE MachineId = $machine AND StartTime >= dbo.fn_ToLocal($__timeFrom()) AND StartTime < dbo.fn_ToLocal($__timeTo())\nORDER BY StartTime DESC",
           "refId": "A"
         }
       ],

@@ -214,6 +214,14 @@ function Sync-WebThu {
         throw "Không tìm thấy MesWeb.exe nguồn ở $relExe hoặc $prodExe"
     }
 
+    # E5.6 (03/12/2026): cảnh báo nếu mã nguồn MesWeb (.cs) mới hơn exe được chọn → quên build, máy chủ thử sẽ chạy bản cũ
+    $srcExeTime = (Get-Item $srcExe).LastWriteTime
+    $csMoi = @(Get-ChildItem "$Goc\src\MesWeb" -Filter *.cs -Recurse -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch '\\(obj|bin)\\' -and $_.LastWriteTime -gt $srcExeTime })
+    if ($csMoi.Count -gt 0) {
+        Write-Host "CẢNH BÁO: có $($csMoi.Count) file src\MesWeb\*.cs mới hơn $srcExe (ví dụ $($csMoi[0].Name)) – chưa build MSBuild nên máy chủ thử sẽ chạy MesWeb.exe CŨ. Build trước (ChuTrinh.ps1 -Build MesWeb)." -ForegroundColor Yellow
+    }
+
     $dstExe = "$Thu\MesWeb.exe"
     if ((Test-Path $dstExe) -and (Get-FileHash $srcExe).Hash -eq (Get-FileHash $dstExe).Hash) {
         Write-Host "MesWeb.exe không đổi (nguồn: $srcExe)"
