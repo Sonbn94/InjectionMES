@@ -7,6 +7,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (a) – Khuôn tháo shot / Shot hỏng không cộng shot; giờ chốt ca đêm 05:00 (gói `2026-12-03a_thaoshot_khongcong`)
+**Lý do**: khuôn có dòng MoldCounter 'Khuôn tháo shot' / 'Shot hỏng' coi như bộ đếm không tăng.
+**Nội dung**: `MoldShot.cs` (AddReading, PlanUnmount, ReadDueMolds không cộng 'dự kiến' / không báo 'Chưa chụp shot' tới khi có số đọc thật hoặc lắp lại khuôn); SQL `65_ThaoShotKhongCong.sql` (vw_MoldShotStatus.EstValue); `moldNightDeadlineHour` mặc định 08 -> 05 (chỉnh ở Hệ thống → Cài đặt → Khuôn); HDSD.
+**Kiểm tra**: MES_THU build, node --check, trang moldshot/overview/molds 3 cỡ 0 lỗi; SQL 65 đạt. **ĐÃ CÀI 03/12 07:07** (Web + SQL + HDSD) – sao lưu `C:\InjectionMES\Backup6-12-03a_thaoshot_khongcong_20261203_070657`.
+**Còn lại**: Collector CHƯA cài (mặc định 08->05 trong SysSettings.cs chỉ hiệu lực khi cài Collector, cần anh Sơn duyệt dừng dịch vụ) – tạm chỉnh tay ở Cài đặt → Khuôn.
+
 ## 2026-12-02 (y) – Tem QR: thêm lựa chọn tải ảnh PNG (gói `2026-12-02y_tem_qr_tai_png`)
 **Lý do**: iPrint&Label không có trong bảng Chia sẻ của điện thoại (app không nhận ảnh qua Share).
 **Nội dung**: `app.js` – hộp In tem QR thêm máy in "Máy in nhãn 36 mm – tải ảnh PNG" (tải thẳng ảnh, không mở Chia sẻ); mở ảnh từ trong iPrint&Label.
