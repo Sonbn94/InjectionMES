@@ -37,15 +37,15 @@ function ThresholdOverride($regexp) {
       [ordered]@{ id = 'thresholds'; value = [ordered]@{
         mode = 'absolute'
         steps = @(
-          [ordered]@{ color = '#dc2626'; value = $null },
-          [ordered]@{ color = '#d97706'; value = 75 },
-          [ordered]@{ color = '#16a34a'; value = 90 }
+          [ordered]@{ color = '#fb923c'; value = $null },
+          [ordered]@{ color = '#facc15'; value = 75 },
+          [ordered]@{ color = '#4ade80'; value = 90 }
         )
       } }
       [ordered]@{ id = 'mappings'; value = @([ordered]@{
         type = 'value'
         options = [ordered]@{
-          '-1' = [ordered]@{ color = '#6b7280'; index = 0 }
+          '-1' = [ordered]@{ color = '#d1d5db'; index = 0 }
         }
       }) }
     )
@@ -54,28 +54,17 @@ function ThresholdOverride($regexp) {
 
 function BuildSql([string[]]$posList) {
   $inList = ($posList | ForEach-Object { "'$_'" }) -join ', '
-  $qFmt  = Fmt 'ShiftParts'
-  $prFmt = Fmt 'ShiftProduced'
-  $plFmt = Fmt 'ShiftPlan'
-  $wpFmt = Fmt 'WeekProduced'
-  $poFmt = Fmt 'PoWeek'
   $selLines = New-Object System.Collections.Generic.List[string]
   foreach ($p in $posList) {
     $selLines.Add("  ISNULL(MAX(CASE WHEN Pos='$p' THEN Kind END), -1) AS [${p}_k],")
     $selLines.Add("  N'$p' AS [${p}_n],")
     $selLines.Add("  ISNULL(MAX(CASE WHEN Pos='$p' THEN Txt END), N'CHƯA CÀI') AS [${p}_t],")
     $selLines.Add("  ISNULL(MAX(CASE WHEN Pos='$p' THEN M END), N' ') AS [${p}_m],")
-    $selLines.Add("  ISNULL(MAX(CASE WHEN Pos='$p' THEN I END), N' ') AS [${p}_i],")
     $selLines.Add("  ISNULL(MAX(CASE WHEN Pos='$p' THEN CP END), N' ') AS [${p}_cp],")
-    $selLines.Add("  ISNULL(MAX(CASE WHEN Pos='$p' THEN CS END), N' ') AS [${p}_cs],")
-    $selLines.Add("  ISNULL(MAX(CASE WHEN Pos='$p' THEN CG END), -1) AS [${p}_cg],")
-    $selLines.Add("  ISNULL(MAX(CASE WHEN Pos='$p' THEN WP END), N' ') AS [${p}_wp],")
-    $selLines.Add("  ISNULL(MAX(CASE WHEN Pos='$p' THEN WS END), N' ') AS [${p}_ws],")
-    $selLines.Add("  ISNULL(MAX(CASE WHEN Pos='$p' THEN WG END), -1) AS [${p}_wg],")
-    $selLines.Add("  ISNULL(MAX(CASE WHEN Pos='$p' THEN Pe END), N' ') AS [${p}_e]")
+    $selLines.Add("  ISNULL(MAX(CASE WHEN Pos='$p' THEN CG END), -1) AS [${p}_cg]")
   }
   # Nối dấu phẩy giữa các nhóm cột (trừ dòng cuối)
-  for ($i = 11; $i -lt $selLines.Count - 1; $i += 12) {
+  for ($i = 5; $i -lt $selLines.Count - 1; $i += 6) {
     $selLines[$i] = $selLines[$i] + ','
   }
   $cols = $selLines -join "`n"
@@ -97,31 +86,17 @@ WITH snap AS (
 ), v AS (
   SELECT Pos, Kind, Txt,
     CASE WHEN LEN(s0.m_raw) > 13 THEN LEFT(s0.m_raw, 12) + N'…' ELSE s0.m_raw END AS M,
-    CASE WHEN LEN(s0.i_raw) > 13 THEN LEFT(s0.i_raw, 12) + N'…' ELSE s0.i_raw END AS I,
     CASE WHEN Kind = 9 THEN N' '
          WHEN ISNULL(ShiftPlan, 0) <= 0 THEN N'Ca —'
          ELSE N'Ca ' + CAST(CAST(ROUND(100.0 * ShiftProduced / ShiftPlan, 0) AS int) AS nvarchar(10)) + N'%' END AS CP,
-    CASE WHEN Kind = 9 THEN N' '
-         WHEN ISNULL(ShiftPlan, 0) <= 0 THEN $qFmt + N' / —'
-         ELSE $prFmt + N'/' + $plFmt END AS CS,
     CASE WHEN Kind = 9 OR ISNULL(ShiftPlan, 0) <= 0 OR ShiftFrac IS NULL OR ShiftFrac < 0.02 THEN -1
-         ELSE 100.0 * CAST(ShiftProduced AS float) / (ShiftPlan * CASE WHEN ShiftFrac > 1 THEN 1.0 ELSE ShiftFrac END) END AS CG,
-    CASE WHEN Kind = 9 THEN N' '
-         WHEN ISNULL(PoWeek, 0) <= 0 THEN N'PO —'
-         ELSE N'PO ' + CAST(CAST(ROUND(100.0 * WeekProduced / PoWeek, 0) AS int) AS nvarchar(10)) + N'%' END AS WP,
-    CASE WHEN Kind = 9 THEN N' '
-         WHEN ISNULL(PoWeek, 0) <= 0 THEN N'—'
-         ELSE $wpFmt + N'/' + $poFmt END AS WS,
-    CASE WHEN Kind = 9 OR ISNULL(PoWeek, 0) <= 0 OR WeekFrac IS NULL OR WeekFrac < 0.005 THEN -1
-         ELSE 100.0 * CAST(WeekProduced AS float) / (PoWeek * CASE WHEN WeekFrac > 1 THEN 1.0 ELSE WeekFrac END) END AS WG,
-    CASE WHEN Kind = 9 THEN N' ' WHEN Performance IS NULL THEN N'P —' ELSE N'P ' + CAST(CAST(ROUND(Performance * 100, 0) AS int) AS nvarchar(10)) + N'%' END AS Pe
+         ELSE 100.0 * CAST(ShiftProduced AS float) / (ShiftPlan * CASE WHEN ShiftFrac > 1 THEN 1.0 ELSE ShiftFrac END) END AS CG
   FROM c
   CROSS APPLY (SELECT
     CASE WHEN Kind = 9 THEN N' '
          WHEN MoldCode IS NULL THEN N'—'
          WHEN NULLIF(LTRIM(RTRIM(MoldNo)), N'') IS NULL THEN ISNULL(MoldModel, N'')
-         ELSE ISNULL(MoldModel, N'') + N' #' + CAST(MoldNo AS nvarchar(10)) END AS m_raw,
-    CASE WHEN Kind = 9 OR MoldItem IS NULL THEN N' ' ELSE MoldItem END AS i_raw
+         ELSE ISNULL(MoldModel, N'') + N' #' + CAST(MoldNo AS nvarchar(10)) END AS m_raw
   ) s0
 )
 SELECT
@@ -158,16 +133,12 @@ function BuildCanvasPanel($khu) {
   $gap = 0.6
   $cardW = (100.0 - ($n - 1) * $gap) / $n
   $scale = if ($khu.id -eq 9) { 0.85 } elseif ($khu.id -eq 14) { 0.9 } else { 1.0 }   # 14: khu A21–A25 thẻ hẹp nhất
-  $szN = [int][Math]::Round(18 * $scale)
-  $szT = [int][Math]::Round(13 * $scale)
-  $szM = [int][Math]::Round(12 * $scale)
-  $szI = [int][Math]::Round(11 * $scale)
-  $szC = [int][Math]::Round(11 * $scale)
-  $szW = [int][Math]::Round(11 * $scale)
-  $szE = [int][Math]::Round(12 * $scale)
+  $szN = [int][Math]::Round(22 * $scale)
+  $szT = [int][Math]::Round(16 * $scale)
+  $szM = [int][Math]::Round(14 * $scale)
+  $szC = [int][Math]::Round(18 * $scale)
 
-  $chipBorder = [ordered]@{ width = 1; color = [ordered]@{ fixed = '#ffffff99' }; radius = 8 }
-  $valBorder  = [ordered]@{ width = 0; color = [ordered]@{ fixed = 'transparent' }; radius = 8 }
+  $chipBorder = [ordered]@{ width = 1; color = [ordered]@{ fixed = '#ffffff40' }; radius = 8 }
   $els = New-Object System.Collections.Generic.List[object]
   for ($i = 0; $i -lt $n; $i++) {
     $pos = $posList[$i]
@@ -175,10 +146,8 @@ function BuildCanvasPanel($khu) {
     $x1 = if ($i -eq ($n - 1)) { 100.0 } else { $x0 + $cardW }
     $cLeft = [Math]::Round($x0, 2)
     $cRight = [Math]::Round(100.0 - $x1, 2)
-    $chipLeft  = [Math]::Round($x0 + 0.02 * $cardW, 2)
-    $chipRight = [Math]::Round(100.0 - ($x0 + 0.52 * $cardW), 2)
-    $valLeft   = [Math]::Round($x0 + 0.54 * $cardW, 2)
-    $valRight  = [Math]::Round(100.0 - ($x1 - 0.02 * $cardW), 2)
+    $chipLeft  = [Math]::Round($x0 + 0.06 * $cardW, 2)
+    $chipRight = [Math]::Round(100.0 - ($x1 - 0.06 * $cardW), 2)
 
     $els.Add([ordered]@{
       name = "${pos}_bg"
@@ -189,15 +158,10 @@ function BuildCanvasPanel($khu) {
       border = [ordered]@{ width = 0; radius = 6 }
       config = [ordered]@{}
     })
-    $els.Add((TextEl "${pos}_n" "${pos}_n" 0  85 $cLeft $cRight $szN ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
-    $els.Add((TextEl "${pos}_t" "${pos}_t" 15 72 $cLeft $cRight $szT ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
-    $els.Add((TextEl "${pos}_m" "${pos}_m" 28 60 $cLeft $cRight $szM ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
-    $els.Add((TextEl "${pos}_i" "${pos}_i" 40 49 $cLeft $cRight $szI ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
-    $els.Add((TextEl "${pos}_cp" "${pos}_cp" 53 33 $chipLeft $chipRight $szC ([ordered]@{ fixed = '#ffffff' }) ([ordered]@{ field = "${pos}_cg"; fixed = '#6b7280' }) $false $chipBorder))
-    $els.Add((TextEl "${pos}_cs" "${pos}_cs" 53 33 $valLeft  $valRight  $szC ([ordered]@{ fixed = '#ffffff' }) '#00000040' $false $valBorder))
-    $els.Add((TextEl "${pos}_wp" "${pos}_wp" 69 17 $chipLeft $chipRight $szW ([ordered]@{ fixed = '#ffffff' }) ([ordered]@{ field = "${pos}_wg"; fixed = '#6b7280' }) $false $chipBorder))
-    $els.Add((TextEl "${pos}_ws" "${pos}_ws" 69 17 $valLeft  $valRight  $szW ([ordered]@{ fixed = '#ffffff' }) '#00000040' $false $valBorder))
-    $els.Add((TextEl "${pos}_e" "${pos}_e" 85 0  $cLeft $cRight $szE ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
+    $els.Add((TextEl "${pos}_n"  "${pos}_n"  0  74 $cLeft    $cRight    $szN ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
+    $els.Add((TextEl "${pos}_t"  "${pos}_t"  25 52 $cLeft    $cRight    $szT ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
+    $els.Add((TextEl "${pos}_m"  "${pos}_m"  48 31 $cLeft    $cRight    $szM ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
+    $els.Add((TextEl "${pos}_cp" "${pos}_cp" 70 4  $chipLeft $chipRight $szC ([ordered]@{ field = "${pos}_cg"; fixed = '#d1d5db' }) '#000000CC' $false $chipBorder))
   }
 
   $sql = BuildSql $posList
@@ -230,7 +194,7 @@ function BuildCanvasPanel($khu) {
             }) }
           )
         },
-        (ThresholdOverride '/_(cg|wg)$/')
+        (ThresholdOverride '/_cg$/')
       )
     }
     gridPos = $khu.gridPos
@@ -297,23 +261,23 @@ FROM a
       type = 'rectangle'
       constraint = [ordered]@{ horizontal = 'scale'; vertical = 'scale' }
       placement = [ordered]@{ top = 0; bottom = 0; left = $b.left; right = $b.right }
-      background = [ordered]@{ color = [ordered]@{ field = "${pr}_g"; fixed = '#6b7280' } }
+      background = [ordered]@{ color = [ordered]@{ fixed = '#2C3235' } }
       border = [ordered]@{ width = 0; radius = 6 }
       config = [ordered]@{}
     })
     $els.Add((TextEl "${pr}_lbl" $b.label  0  70 $b.left $b.right 15 ([ordered]@{ fixed = '#ffffff' }) 'transparent' $true))
-    $els.Add((TextEl "${pr}_p"   "${pr}_p" 28 25 $b.left $b.right 34 ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
+    $els.Add((TextEl "${pr}_p"   "${pr}_p" 28 25 $b.left $b.right 34 ([ordered]@{ field = "${pr}_g"; fixed = '#d1d5db' }) 'transparent'))
     $els.Add((TextEl "${pr}_s"   "${pr}_s" 72 0  $b.left $b.right 14 ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
   }
   [ordered]@{
     datasource = $ds
     fieldConfig = [ordered]@{
       defaults = [ordered]@{
-        color = [ordered]@{ fixedColor = '#6b7280'; mode = 'fixed' }
+        color = [ordered]@{ fixedColor = '#d1d5db'; mode = 'fixed' }
         mappings = @()
         thresholds = [ordered]@{
           mode = 'absolute'
-          steps = @([ordered]@{ color = '#6b7280'; value = $null })
+          steps = @([ordered]@{ color = '#d1d5db'; value = $null })
         }
       }
       overrides = @((ThresholdOverride '/_g$/'))
@@ -346,6 +310,101 @@ FROM a
   }
 }
 
+function BuildAttentionPanel($p) {
+  $sql = @'
+SELECT MachineCode AS [Máy],
+       CASE Kind WHEN 3 THEN N'ALARM' WHEN 2 THEN N'DỪNG' ELSE N'MẤT KẾT NỐI' END AS [Trạng thái],
+       CASE WHEN Mins < 60 THEN CAST(Mins AS nvarchar(10)) + N''''
+            WHEN Mins >= 1440 THEN CAST(Mins / 1440 AS nvarchar(10)) + N' ngày'
+            ELSE CAST(Mins / 60 AS nvarchar(10)) + N'h' + RIGHT(N'0' + CAST(Mins % 60 AS nvarchar(2)), 2) END AS [Bao lâu],
+       ISNULL(AlarmText, N'') AS [Alarm]
+FROM dbo.vw_FloorStatus
+WHERE Kind IN (0, 2, 3)
+ORDER BY CASE Kind WHEN 3 THEN 0 WHEN 2 THEN 1 ELSE 2 END, Mins DESC
+'@
+  $sql = $sql -replace "`r`n", "`n"
+  $p.title = 'Máy cần chú ý (alarm → dừng lâu nhất → mất kết nối)'
+  $p.gridPos.h = 16
+  $p.targets[0].rawSql = $sql
+  $p.fieldConfig.overrides = @(
+    [ordered]@{
+      matcher = [ordered]@{ id = 'byName'; options = 'Trạng thái' }
+      properties = @(
+        [ordered]@{ id = 'custom.cellOptions'; value = [ordered]@{ type = 'color-background' } }
+        [ordered]@{ id = 'custom.width'; value = 150 }
+      )
+    },
+    [ordered]@{
+      matcher = [ordered]@{ id = 'byName'; options = 'Máy' }
+      properties = @(
+        [ordered]@{ id = 'custom.width'; value = 70 }
+      )
+    },
+    [ordered]@{
+      matcher = [ordered]@{ id = 'byName'; options = 'Bao lâu' }
+      properties = @(
+        [ordered]@{ id = 'custom.width'; value = 80 }
+      )
+    }
+  )
+  $p.options.cellHeight = 'lg'
+  $p.options.showHeader = $true
+  $p
+}
+
+function BuildClockPanel {
+  $sql = @'
+DECLARE @n datetime2(0) = SYSDATETIME();
+DECLARE @t time(0) = CAST(@n AS time(0));
+SELECT CASE DATEDIFF(day, '19000101', CAST(@n AS date)) % 7 WHEN 0 THEN N'Thứ 2' WHEN 1 THEN N'Thứ 3' WHEN 2 THEN N'Thứ 4'
+         WHEN 3 THEN N'Thứ 5' WHEN 4 THEN N'Thứ 6' WHEN 5 THEN N'Thứ 7' ELSE N'Chủ nhật' END
+       + N' ' + FORMAT(@n, 'dd/MM') + N'   ' + FORMAT(@n, 'HH:mm') + N'   '
+       + ISNULL((SELECT TOP 1 Name FROM dbo.Shift WHERE Active = 1
+                 AND ((StartTime < EndTime AND @t >= StartTime AND @t < EndTime)
+                   OR (EndTime <= StartTime AND (@t >= StartTime OR @t < EndTime)))
+                 ORDER BY ShiftId), N'') AS [Bây giờ]
+'@
+  $sql = $sql -replace "`r`n", "`n"
+  [ordered]@{
+    datasource = $ds
+    fieldConfig = [ordered]@{
+      defaults = [ordered]@{
+        color = [ordered]@{ mode = 'fixed'; fixedColor = '#2C3235' }
+        mappings = @()
+      }
+      overrides = @()
+    }
+    gridPos = [ordered]@{ h = 4; w = 13; x = 5; y = 22 }
+    id = 17
+    options = [ordered]@{
+      colorMode = 'background'
+      graphMode = 'none'
+      justifyMode = 'center'
+      textMode = 'value'
+      orientation = 'auto'
+      wideLayout = $true
+      showPercentChange = $false
+      reduceOptions = [ordered]@{
+        calcs = @('lastNotNull')
+        fields = '/.*/'
+        values = $true
+      }
+      text = [ordered]@{ valueSize = 44 }
+    }
+    pluginVersion = '13.3.1'
+    targets = @([ordered]@{
+      datasource = $ds
+      editorMode = 'code'
+      format = 'table'
+      rawQuery = $true
+      rawSql = $sql
+      refId = 'A'
+    })
+    title = ''
+    type = 'stat'
+  }
+}
+
 $raw = [IO.File]::ReadAllText($In, [Text.Encoding]::UTF8)
 $dash = $raw | ConvertFrom-Json
 $newPanels = New-Object System.Collections.Generic.List[object]
@@ -353,12 +412,34 @@ foreach ($p in $dash.panels) {
   $panelId = [int]$p.id
   if ($panelId -eq 3) {
     $newPanels.Add((BuildTopPlanPanel))
+  } elseif ($panelId -eq 10) {
+    $newPanels.Add((BuildAttentionPanel $p))
+  } elseif ($panelId -eq 5) {
+    $p.gridPos.w = 18
+    $newPanels.Add($p)
+  } elseif ($panelId -eq 1) {
+    # Ô Alarm: 0 = nền tối, >= 1 mới tô đỏ (đỏ chỉ khi thật sự có sự cố)
+    $ov = $p.fieldConfig.overrides | Where-Object { $_.matcher.options -eq 'Alarm' }
+    if ($ov) { $ov.properties = @([ordered]@{ id = 'color'; value = [ordered]@{ mode = 'thresholds' } }, [ordered]@{ id = 'thresholds'; value = [ordered]@{ mode = 'absolute'; steps = @([ordered]@{ color = '#2C3235'; value = $null }, [ordered]@{ color = '#dc2626'; value = 1 }) } }) }
+    $newPanels.Add($p)
+  } elseif ($panelId -eq 2) {
+    $p.options.colorMode = 'value'
+    $p.fieldConfig.defaults.color = [ordered]@{ mode = 'thresholds' }
+    $p.fieldConfig.defaults.thresholds.steps = @(
+      [ordered]@{ color = '#fb923c'; value = $null },
+      [ordered]@{ color = '#facc15'; value = 60 },
+      [ordered]@{ color = '#4ade80'; value = 85 }
+    )
+    $newPanels.Add($p)
+  } elseif ($panelId -eq 17) {
+    continue
   } elseif ($khuMap.ContainsKey($panelId)) {
     $newPanels.Add((BuildCanvasPanel $khuMap[$panelId]))
   } else {
     $newPanels.Add($p)
   }
 }
+$newPanels.Add((BuildClockPanel))
 $dash.panels = @($newPanels.ToArray())
 
 $jsonOut = $dash | ConvertTo-Json -Depth 30

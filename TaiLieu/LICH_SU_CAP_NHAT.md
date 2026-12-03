@@ -7,6 +7,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (k) – Grafana "0. Sơ đồ xưởng" gọn cho TV xưởng: thẻ máy 4 dòng, đỏ chỉ cho Alarm, bảng chú ý xếp lại, ô giờ + ca (sửa `CongCu/TaoDashboardSoDo.ps1`, không gói)
+**Lý do**: góp ý TV xưởng nhìn từ 5 m: thẻ máy quá nhiều chữ, màu đỏ/cam của tiến độ làm loãng ô Alarm, bảng chú ý bị máy mất kết nối nhiều ngày chiếm hết.
+**Nội dung**: thẻ máy chỉ còn mã máy (22) · trạng thái + thời gian (16) · mã khuôn (14) · hộp `Ca %` (18) – bỏ tên SP, SL/KH ca, PO %, SL/PO, P %; hộp `Ca %` nền tối, chữ sáng theo tiến độ (cam sáng < 75 / vàng chanh 75–90 / xanh lá sáng ≥ 90, xám = chưa KH). Ô Tiến độ ca / PO tuần / OEE ca nền tối chữ màu. Ô KPI `Alarm` = 0 nền tối, ≥ 1 mới đỏ. Bảng "Máy cần chú ý" (id 10): Alarm → Dừng lâu nhất → Mất kết nối, cột `Bao lâu` (45' / 2h10 / 6 ngày) thay `Từ lúc`, cao h=16. Panel mới id 17: thứ + ngày + giờ + ca (`dbo.Shift`). Thanh "LỐI ĐI KHU B" w=18.
+**Cách cập nhật**: chạy `CongCu\TaoDashboardSoDo.ps1` → ghi `Grafana\dashboards\00-so-do-xuong.json`, Grafana tự nạp sau 60 s (TV không cần F5). Kiosk: `http://<IP>:3000/d/mes-floor?orgId=1&kiosk` + F11.
+**Kiểm tra**: xem trước Grafana thử 3099 với số liệu thật 1920×1080; script chạy lại 2 lần không trùng panel (15 panel, uid `mes-floor`); truy vấn panel < 120 ms.
+**Quay lại**: `git checkout <commit trước> -- Grafana/dashboards/00-so-do-xuong.json CongCu/TaoDashboardSoDo.ps1`.
+
 ## 2026-12-03 (j) – Báo cáo shot Samkwang lưu bản cũ vào thư mục BanCu trước mỗi lần ghi đè file tháng (gói `2026-12-03j_samkwang_luu_ban_cu`)
 **Nội dung**: `ShotReport.cs` `Generate` – nhánh Monthly: bản cũ chép sang `yyyy-MM\BanCu\KB shot Samkwang MM.yyyy (dd.MM.yyyy luc HHmm).xlsx` (dd.MM.yyyy = ngày trong `ngay.txt` của file cũ, HHmm = giờ ghi file cũ), xóa `.bak` cũ; `Clean` xóa file trong BanCu có LastWriteTime cũ hơn `shotReportKeepDays` (mặc định 90 ngày), không xóa file tháng chính. Danh sách API chỉ hiện file tháng.
 **Kiểm tra**: MSBuild Release|x86; tạo báo cáo 2 lần trên MES_THU → bản cũ vào `2026-12\BanCu`, `.bak` bị xóa; KiemTra trang shotreport 3 cỡ 0 lỗi. Chưa kiểm thật phần tự xóa (chưa có bản đủ cũ).
