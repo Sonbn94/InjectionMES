@@ -7,6 +7,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (i) – Chặn "Bộ đếm về 0" khi số không giảm; dòng về 0 chờ Quản trị xác nhận (gói `2026-12-03i_chan_ve0_admin_xacnhan`)
+**Sự cố**: sáng 03/12 hai lần đọc (J41011 08:11 = 61.601; J46657 08:08 = 16.536) bị tích nhầm "về 0" dù số tăng → báo cáo Samkwang 03/12 cộng nối 59.681 + 61.601 = 121.282. Đã sửa dữ liệu (IsReset = 0, Id 247 / 250, ghi chú Note) theo anh Sơn duyệt.
+**Nội dung**:
+- `MoldShot.cs` `Evaluate`: reset mà số ≥ lần đọc trước → 400; reset → Status Pending, Reason "Bộ đếm về 0"; AddReading không tự hạ Pending→OK khi reset; PlanChange bỏ cờ reset ở các nhánh không có số. `Confirm`: dòng IsReset chỉ Quản trị (403 nếu không).
+- `ShotReport.cs`: LoadTracks bỏ lần đọc về 0 chưa Confirmed và mọi lần đọc sau nó (giữ số cũ) + lưu ý "Bộ đếm về 0 lúc … chờ Quản trị xác nhận – giữ số cũ" (Samkwang/Seowon/UIL); Track.Cum chỉ reset khi số nhỏ hơn số thô lần trước.
+- `app.js`: kiểm trước khi gửi (đọc kiểm tra, sửa/nhập tay, thay khuôn tháo/lắp) bằng resetErrMsg; nút Xác nhận dòng về 0 chỉ Quản trị, người khác thấy "chờ Quản trị"; tiêu đề hộp "Quản trị xác nhận bộ đếm về 0"; toast "Đã ghi bộ đếm về 0, chờ Quản trị xác nhận."; `huongdan.html` cập nhật.
+**Kiểm tra**: MSBuild OK, node --check OK; MES_THU: API chặn / Pending / Quản trị xác nhận / báo cáo; ChayKiemTra moldshot,shotreport 0 lỗi (2 trang × 3 cỡ). Chưa thử: Trưởng ca bị 403 (MES_THU chỉ có tài khoản Quản trị). Không SQL, không Collector.
+**ĐÃ CÀI 03/12 11:37** – Sao lưu: `C:\InjectionMES\Backup\2026-12-03i_chan_ve0_admin_xacnhan_20261203_113709`.
+**Quay lại**: chép `Backup\...\Web` vào `C:\InjectionMES\Web` (dừng MesWeb trước).
+
 ## 2026-12-03 (i) – Grafana "5. Andon TV": bố cục FullHD tiến độ ca + PO tuần (không gói, Grafana tự nạp)
 **Lý do**: anh Sơn cần TV Andon 1920×1080 thể hiện tiến độ sản xuất theo KH ca và PO tuần.
 **Nội dung** (`CongCu/TaoDashboardAndon.ps1` → `Grafana/dashboards/05-andon-tv.json`, uid `mes-andon` giữ nguyên, tổng h = 27 không cuộn):
@@ -2137,3 +2147,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03g_sodo_po_dumaHang** lúc 2026-12-03 11:03:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03g_sodo_po_dumaHang_20261203_110351`
 
 > **Đã cài gói 2026-12-03h_samkwang_file_thang** lúc 2026-12-03 11:14:42 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03h_samkwang_file_thang_20261203_111434`
+
+> **Đã cài gói 2026-12-03i_chan_ve0_admin_xacnhan** lúc 2026-12-03 11:37:17 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03i_chan_ve0_admin_xacnhan_20261203_113709`

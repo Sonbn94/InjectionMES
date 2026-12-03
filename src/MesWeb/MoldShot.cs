@@ -608,10 +608,15 @@ namespace MesWeb
         static void Evaluate(Pending p, string what)
         {
             if (!p.Value.HasValue) { p.Status = "Missing"; return; }
+            // 03/12/2026: chặn đánh dấu về 0 khi số mới >= lần đọc trước; dòng về 0 luôn chờ Quản trị xác nhận
+            if (p.Reset && p.LastValue.HasValue && p.Value >= p.LastValue)
+                throw new ApiException(400, "Số đếm " + (what == "" ? "" : what + " ") + "(" + p.Value.Value.ToString("N0", Vi) + ") không nhỏ hơn lần đọc trước (" + p.LastValue.Value.ToString("N0", Vi) +
+                                            " lúc " + Dt(p.LastReadAt) + ") – bộ đếm không về 0, bỏ đánh dấu \"Bộ đếm đã thay / về 0\".");
+            if (p.Reset) { p.Status = "Pending"; if (string.IsNullOrWhiteSpace(p.Reason)) p.Reason = "Bộ đếm về 0"; return; }
             if (!p.Reset && p.LastValue.HasValue && p.Value < p.LastValue)
                 throw new ApiException(400, "Số đếm " + (what == "" ? "" : what + " ") + "(" + p.Value.Value.ToString("N0", Vi) + ") nhỏ hơn lần đọc trước (" + p.LastValue.Value.ToString("N0", Vi) +
                                             " lúc " + Dt(p.LastReadAt) + "). Nếu bộ đếm đã thay / về 0 thì đánh dấu \"Bộ đếm đã thay / về 0\".");
-            if (p.Reset || !p.Expected.HasValue) return;
+            if (!p.Expected.HasValue) return;
             long dev = p.Deviation.Value;
             if (p.Kind == "Unmount" ? (p.MachineShots > 0 && Deviates(dev, p.MachineShots.Value)) : Math.Abs(dev) > DevMinShots)
                 p.Status = "Pending";
@@ -648,7 +653,7 @@ namespace MesWeb
                 var p = PlanUnmount(prev, t, v, Flag(c, "oldReset"));
                 p.Reason = Trim(c.S("oldReason"), 100); p.Note = Trim(c.S("note"), 300);
                 p.QrOk = QrApi.Verify(c.S("oldQr"), prev.MoldId, prev.MoldName + " (khuôn tháo ra)");
-                if (prev.NoCounter && !v.HasValue) p.Status = "OK";
+                if (prev.NoCounter && !v.HasValue) { p.Reset = false; p.Status = "OK"; }
                 else Evaluate(p, "khuôn tháo ra");
                 p.Photo = SavePhoto(photo, prev.MoldId, t, "T", c, machine);
                 ReadOcr(c, "old", p);
@@ -661,12 +666,12 @@ namespace MesWeb
                 var p = new Pending { MoldId = newMold.Value, Kind = "Mount", MachineId = machine, ReadAt = t, Value = ParseCount(c.S("newValue"), "khuôn lắp vào"),
                                       Reset = Flag(c, "newReset"), Reason = Trim(c.S("newReason"), 100), Note = Trim(c.S("note"), 300) };
                 string skipNew = SkipText(c.S("newSkip", ""));
-                if (skipNew != null) { p.Value = null; p.Status = "Confirmed"; p.Reason = skipNew; plan.Items.Add(p); return plan; }
+                if (skipNew != null) { p.Value = null; p.Reset = false; p.Status = "Confirmed"; p.Reason = skipNew; plan.Items.Add(p); return plan; }
                 var last = LastReading(newMold.Value, t);
                 if (last != null) { p.LastValue = Convert.ToInt64(last[0]); p.LastReadAt = last[1]; p.Expected = p.LastValue; }
                 p.QrOk = QrApi.Verify(c.S("newQr"), newMold.Value, k.Name + " (khuôn lắp vào)");
                 // khuôn không có bộ đếm, không số, không ảnh: chỉ ghi khi có quét QR xác nhận
-                if (k.NoCounter && !p.Value.HasValue) { if (string.IsNullOrEmpty(c.S("newPhoto")) && p.QrOk == null) return plan; p.Status = "OK"; }
+                if (k.NoCounter && !p.Value.HasValue) { if (string.IsNullOrEmpty(c.S("newPhoto")) && p.QrOk == null) return plan; p.Reset = false; p.Status = "OK"; }
                 else Evaluate(p, "khuôn lắp vào");
                 p.Photo = SavePhoto(c.S("newPhoto"), newMold.Value, t, "L", c, machine);
                 ReadOcr(c, "new", p);
@@ -1193,8 +1198,10 @@ namespace MesWeb
                 else p.MachineShots = 0;
                 p.Expected = p.LastValue + p.MachineShots;
             }
+            if (!p.Value.HasValue) p.Reset = false;
             if (p.Value.HasValue) Evaluate(p, "");
-            if (p.Status == "Pending" && kind == "Check" && p.MachineShots > 0 && !Deviates(p.Deviation ?? 0, p.MachineShots.Value)) p.Status = "OK";
+            // 03/12/2026: dòng đánh dấu về 0 không được tự hạ về OK
+            if (p.Status == "Pending" && !p.Reset && kind == "Check" && p.MachineShots > 0 && !Deviates(p.Deviation ?? 0, p.MachineShots.Value)) p.Status = "OK";
             if (kind == "Maint" && p.Status == "Missing") p.Status = "OK";
             p.Photo = SavePhoto(c.S("photo"), mold, t, kind == "Maint" ? "B" : "K", c, null);
             ReadOcr(c, "", p);
@@ -1212,6 +1219,13 @@ namespace MesWeb
         static object Confirm(Ctx c)
         {
             int id = int.Parse(c.Route["id"]);
+            // 03/12/2026: dòng bộ đếm về 0 chỉ Quản trị mới được xác nhận
+            var dt = Sql.Query("SELECT IsReset, Status FROM dbo.MoldCounter WHERE Id = @id", "@id", id);
+            if (dt.Rows.Count == 0) throw new ApiException(404, "Không có dòng chờ xác nhận này.");
+            string st = dt.Rows[0]["Status"] as string;
+            if (st != "Pending" && st != "Missing") throw new ApiException(404, "Không có dòng chờ xác nhận này.");
+            if ((bool)dt.Rows[0]["IsReset"] && c.Session.Role < Role.Admin)
+                throw new ApiException(403, "Bộ đếm về 0 chỉ Quản trị xác nhận.");
             int n = Sql.Exec("UPDATE dbo.MoldCounter SET Status = 'Confirmed', ConfirmedBy = @u, ConfirmedAt = SYSDATETIME(), ConfirmNote = @n, " +
                              "Reason = ISNULL(@r, Reason) WHERE Id = @id AND Status IN ('Pending', 'Missing')",
                              "@u", c.Session.UserName, "@n", (object)Trim(c.S("note"), 300), "@r", (object)Trim(c.S("reason"), 100), "@id", id);

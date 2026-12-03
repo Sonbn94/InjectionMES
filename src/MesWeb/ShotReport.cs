@@ -279,6 +279,7 @@ namespace MesWeb
         internal class Track
         {
             public int MoldId; public string Code; public long? Off; public DateTime? OffAt; public bool Dirty;
+            public DateTime? PendingResetAt; public bool PendingResetWarned;
             public readonly List<Rd> R = new List<Rd>();
 
             public List<Rd> Window(DateTime a, DateTime b) { return R.Where(x => x.At > a && x.At <= b).ToList(); }
@@ -286,14 +287,15 @@ namespace MesWeb
             /// <summary>Shot cộng dồn ứng với một số đọc: phần cộng trước + số trên bộ đếm; gặp "bộ đếm đã thay / về 0" thì cộng tiếp từ số cộng dồn trước đó.</summary>
             public long Cum(Rd target)
             {
-                long off = Off ?? 0; long? prev = null;
+                long off = Off ?? 0; long? prev = null; long? prevRaw = null;
                 foreach (var x in R)
                 {
                     if (OffAt.HasValue && x.At < OffAt.Value && x != target) continue;
-                    if (x.Reset && prev.HasValue) off = prev.Value;
+                    // 03/12/2026: phòng hờ chỉ reset khi số đọc nhỏ hơn số thô của lần đọc trước
+                    if (x.Reset && prev.HasValue && prevRaw.HasValue && x.V < prevRaw.Value) off = prev.Value;
                     long c = off + x.V;
                     if (x == target) return c;
-                    prev = c;
+                    prev = c; prevRaw = x.V;
                 }
                 return off + target.V;
             }
@@ -313,12 +315,17 @@ namespace MesWeb
                 t[Norm((string)r["AssetCode"])] = k;                    // khuôn đang dùng ghi sau → ưu tiên khi trùng mã
                 byId[k.MoldId] = k;
             }
-            foreach (DataRow r in Sql.Query("SELECT r.Id, r.MoldId, r.ReadAt, r.CounterValue, r.IsReset, r.Kind, " + (crop ? "r.CropFile" : "CAST(NULL AS nvarchar(260))") + " AS CropFile " +
+            foreach (DataRow r in Sql.Query("SELECT r.Id, r.MoldId, r.ReadAt, r.CounterValue, r.IsReset, r.Status, r.Kind, " + (crop ? "r.CropFile" : "CAST(NULL AS nvarchar(260))") + " AS CropFile " +
                                             "FROM dbo.MoldCounter r WHERE r.CounterValue IS NOT NULL AND r.ReadAt <= @t ORDER BY r.MoldId, r.ReadAt, r.Id", "@t", upTo).Rows)
             {
                 Track k;
                 if (!byId.TryGetValue((int)r["MoldId"], out k)) continue;
-                k.R.Add(new Rd { Id = (int)r["Id"], At = (DateTime)r["ReadAt"], V = Convert.ToInt64(r["CounterValue"]), Reset = (bool)r["IsReset"],
+                if (k.PendingResetAt.HasValue) continue;
+                bool reset = (bool)r["IsReset"];
+                string st = r["Status"] as string;
+                // 03/12/2026: bộ đếm về 0 chưa được Quản trị xác nhận -> giữ số trước khi reset
+                if (reset && st != "Confirmed") { k.PendingResetAt = (DateTime)r["ReadAt"]; continue; }
+                k.R.Add(new Rd { Id = (int)r["Id"], At = (DateTime)r["ReadAt"], V = Convert.ToInt64(r["CounterValue"]), Reset = reset,
                                  Kind = (string)r["Kind"], Crop = r["CropFile"] as string });
             }
             return t;
@@ -479,6 +486,14 @@ namespace MesWeb
             res.InMes++;
         }
 
+        // 03/12/2026: cảnh báo 1 lần/khuôn nếu có dòng về 0 chưa được Quản trị xác nhận trong kỳ
+        static void WarnPendingReset(Result res, string asset, string item, Track t, DateTime cut)
+        {
+            if (t == null || t.PendingResetWarned || !t.PendingResetAt.HasValue || t.PendingResetAt.Value > cut) return;
+            t.PendingResetWarned = true;
+            res.Warn(asset, item, t, "Bộ đếm về 0 lúc " + t.PendingResetAt.Value.ToString("dd/MM HH:mm") + " chờ Quản trị xác nhận – giữ số cũ");
+        }
+
         // ------------------------------------------------------------ SAMKWANG: 1 sheet / ngày
         static readonly Regex DailyRx = new Regex(@"^\s*SHOT\s*(\d{1,2})\s*\((\d{1,2})\)\s*$", RegexOptions.IgnoreCase);
 
@@ -535,6 +550,7 @@ namespace MesWeb
                 string item = Cells.Text(Cells.Get(row, cItem), sst);
                 var t = Find(tracks, asset);
                 AddCommon(res, asset, item, t);
+                WarnPendingReset(res, asset, item, t, cut);
                 var cur = Cells.Get(row, cCur);
                 var yest = Cells.Ensure(row, cYest, cur == null ? null : (string)cur.Attribute("s"));
                 if (Cells.IsSharedMaster(yest) || Cells.IsSharedMaster(cur)) { res.Warn(asset, item, t, "Ô Shot hiện tại / hôm qua là công thức dùng chung – không điền tự động"); continue; }
@@ -835,6 +851,7 @@ namespace MesWeb
                 if (string.IsNullOrWhiteSpace(asset)) continue;
                 var t = Find(tracks, asset);
                 AddCommon(res, asset, item, t);
+                WarnPendingReset(res, asset, item, t, cut);
                 if (newMonth)
                 {
                     // đầu tháng: cộng dồn / shot PM đầu kỳ = số cuối tháng trước, xóa shot ngày
@@ -982,6 +999,7 @@ namespace MesWeb
                 if (string.IsNullOrWhiteSpace(asset)) continue;
                 var t = Find(tracks, asset);
                 AddCommon(res, asset, item, t);
+                WarnPendingReset(res, asset, item, t, cut);
                 if (t == null) continue;
                 var u = t.Window(prevCut, cut);
                 if (u.Count == 0) continue;

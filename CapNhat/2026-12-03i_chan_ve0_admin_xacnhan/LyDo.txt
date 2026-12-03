@@ -1,0 +1,1 @@
+﻿Chặn đánh dấu 'Bộ đếm đã thay / về 0' khi số không giảm; mọi dòng về 0 chờ Quản trị xác nhận; báo cáo shot khách giữ số cũ tới khi xác nhận (03/12 J41011 bị tích nhầm → báo cáo Samkwang cộng nối sai 121.282).
