@@ -21,7 +21,7 @@ namespace MesWeb
     ///   UIL      – 1 sheet cả năm, mỗi ngày 2 cột Day / Counter, chỉ điền các dòng Location = KB.
     /// Khuôn khớp theo Asset No = Mold.AssetCode. Số liệu ngày D = số đọc có trong khoảng (giờ chốt ngày D−1, giờ chốt ngày D];
     /// khuôn không có số đọc trong khoảng đó giữ số hôm trước. Shot cộng dồn = Mold.ShotOffset + số trên bộ đếm (Database\27_BaoCaoShotKhachHang.sql).
-    /// Thư mục (ShotReportDir, mặc định E:\MES_BaoCaoShot): &lt;KH&gt;\Goc\ (file khách nạp lên), &lt;KH&gt;\yyyy-MM\ (file tháng + ngay.txt) và &lt;KH&gt;\yyyy-MM-dd\ (file đã tạo theo ngày).
+    /// Thư mục (ShotReportDir, mặc định E:\MES_BaoCaoShot): &lt;KH&gt;\Goc\ (file khách nạp lên), &lt;KH&gt;\yyyy-MM\ (file tháng + ngay.txt), &lt;KH&gt;\yyyy-MM\BanCu\ (bản cũ trước mỗi lần ghi đè, giữ theo shotReportKeepDays) và &lt;KH&gt;\yyyy-MM-dd\ (file đã tạo theo ngày).
     /// File gốc để tạo ngày D = file mới nhất (đã tạo hoặc nạp lên) có ngày ≤ D (Samkwang ưu tiên file tháng hiện tại hoặc file mới hơn).
     /// </summary>
     internal static class ShotReportApi
@@ -464,11 +464,20 @@ namespace MesWeb
                 {
                     string tmp = outp + ".tmp";
                     p.Save(tmp);
-                    if (File.Exists(outp)) File.Copy(outp, outp + ".bak", true);
-                    if (File.Exists(outp)) File.Delete(outp);
+                    DateTime? prevD = ReadNgay(outDir);
+                    if (File.Exists(outp))
+                    {
+                        string bakDir = Path.Combine(outDir, "BanCu");
+                        Directory.CreateDirectory(bakDir);
+                        DateTime mtime = File.GetLastWriteTime(outp);
+                        DateTime oldD = prevD ?? mtime.Date;
+                        string bakName = Path.GetFileNameWithoutExtension(outp) + " (" + oldD.ToString("dd.MM.yyyy", Inv) + " luc " + mtime.ToString("HHmm", Inv) + ").xlsx";
+                        File.Copy(outp, Path.Combine(bakDir, bakName), true);
+                        File.Delete(outp);
+                    }
+                    if (File.Exists(outp + ".bak")) File.Delete(outp + ".bak");
                     File.Move(tmp, outp);
                     DateTime curMax = d;
-                    DateTime? prevD = ReadNgay(outDir);
                     if (prevD.HasValue && prevD.Value > curMax) curMax = prevD.Value;
                     File.WriteAllText(Path.Combine(outDir, "ngay.txt"), curMax.ToString("yyyy-MM-dd", Inv), new UTF8Encoding(false));
                 }
@@ -1073,16 +1082,28 @@ namespace MesWeb
 
         static void Clean()
         {
+            DateTime cutoff = DateTime.Today.AddDays(-KeepDays);
             foreach (var k in Custs)
             {
                 var outs = Files(k).Where(f => !f.Uploaded).OrderByDescending(f => f.Date).ToList();
-                foreach (var f in outs.Skip(1).Where(f => f.Date < DateTime.Today.AddDays(-KeepDays)))
+                foreach (var f in outs.Skip(1).Where(f => f.Date < cutoff))
                 {
                     string dir = Path.GetDirectoryName(f.Path);
                     DateTime tmp;
                     if (Monthly(k) && DateTime.TryParseExact(Path.GetFileName(dir), "yyyy-MM", Inv, DateTimeStyles.None, out tmp)) continue; // giữ thư mục tháng lâu dài
                     try { Directory.Delete(dir, true); } catch { }
                 }
+                if (Monthly(k) && Directory.Exists(CustDir(k)))
+                    foreach (var sub in Directory.GetDirectories(CustDir(k)))
+                    {
+                        DateTime tmp;
+                        if (!DateTime.TryParseExact(Path.GetFileName(sub), "yyyy-MM", Inv, DateTimeStyles.None, out tmp)) continue;
+                        string bakDir = Path.Combine(sub, "BanCu");
+                        if (!Directory.Exists(bakDir)) continue;
+                        foreach (var bf in Directory.GetFiles(bakDir, "*.xlsx"))
+                            if (File.GetLastWriteTime(bf) < cutoff)
+                                try { File.Delete(bf); } catch { }
+                    }
             }
         }
     }

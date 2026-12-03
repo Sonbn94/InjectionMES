@@ -1,22 +1,20 @@
-﻿CẬP NHẬT – 2026-12-03 11:37:09
-Gói: 2026-12-03i_chan_ve0_admin_xacnhan
+﻿CẬP NHẬT – 2026-12-03 11:48:23
+Gói: 2026-12-03j_samkwang_luu_ban_cu
 Lý do / nội dung:
-   Chặn đánh dấu 'Bộ đếm đã thay / về 0' khi số không giảm; mọi dòng về 0 chờ Quản trị xác nhận; báo cáo shot khách giữ số cũ tới khi xác nhận (03/12 J41011 bị tích nhầm → báo cáo Samkwang cộng nối sai 121.282).
+   Samkwang: trước mỗi lần ghi đè file tháng, chép bản cũ vào <tháng>\BanCu\ (tên kèm ngày số liệu + giờ tạo), tự xóa theo shotReportKeepDays; bỏ file .bak.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03i_chan_ve0_admin_xacnhan_20261203_113709\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03j_samkwang_luu_ban_cu_20261203_114823\Web
    + MesWeb.exe
-   + wwwroot\app.js
-   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261203.log:
-     2026-12-03 11:35:08 Lý do dừng tự động: đã gán 4 sự kiện.
-     2026-12-03 11:37:09 === MesWeb đã dừng ===
-     2026-12-03 11:37:09 Lỗi xử lý yêu cầu: The network connection was aborted by the local system
-     2026-12-03 11:37:13 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-03 11:37:13 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-03 11:40:41 Báo cáo shot Samkwang ngày 03/12/2026 (admin, gốc KB shot Samkwang 12.2026.xlsx): 12/104 khuôn có số mới.
+     2026-12-03 11:47:30 Lỗi xử lý yêu cầu: An operation was attempted on a nonexistent network connection
+     2026-12-03 11:48:23 === MesWeb đã dừng ===
+     2026-12-03 11:48:26 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-03 11:48:26 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03i_chan_ve0_admin_xacnhan_20261203_113709\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03j_samkwang_luu_ban_cu_20261203_114823\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

@@ -1,0 +1,1 @@
+﻿Samkwang: trước mỗi lần ghi đè file tháng, chép bản cũ vào <tháng>\BanCu\ (tên kèm ngày số liệu + giờ tạo), tự xóa theo shotReportKeepDays; bỏ file .bak.

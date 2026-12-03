@@ -7,6 +7,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (j) – Báo cáo shot Samkwang lưu bản cũ vào thư mục BanCu trước mỗi lần ghi đè file tháng (gói `2026-12-03j_samkwang_luu_ban_cu`)
+**Nội dung**: `ShotReport.cs` `Generate` – nhánh Monthly: bản cũ chép sang `yyyy-MM\BanCu\KB shot Samkwang MM.yyyy (dd.MM.yyyy luc HHmm).xlsx` (dd.MM.yyyy = ngày trong `ngay.txt` của file cũ, HHmm = giờ ghi file cũ), xóa `.bak` cũ; `Clean` xóa file trong BanCu có LastWriteTime cũ hơn `shotReportKeepDays` (mặc định 90 ngày), không xóa file tháng chính. Danh sách API chỉ hiện file tháng.
+**Kiểm tra**: MSBuild Release|x86; tạo báo cáo 2 lần trên MES_THU → bản cũ vào `2026-12\BanCu`, `.bak` bị xóa; KiemTra trang shotreport 3 cỡ 0 lỗi. Chưa kiểm thật phần tự xóa (chưa có bản đủ cũ).
+**ĐÃ CÀI 03/12 11:48** (chỉ MesWeb.exe, anh Sơn duyệt) – sao lưu `C:\InjectionMES\Backup\2026-12-03j_samkwang_luu_ban_cu_20261203_114823`.
+
 ## 2026-12-03 (i) – Chặn "Bộ đếm về 0" khi số không giảm; dòng về 0 chờ Quản trị xác nhận (gói `2026-12-03i_chan_ve0_admin_xacnhan`)
 **Sự cố**: sáng 03/12 hai lần đọc (J41011 08:11 = 61.601; J46657 08:08 = 16.536) bị tích nhầm "về 0" dù số tăng → báo cáo Samkwang 03/12 cộng nối 59.681 + 61.601 = 121.282. Đã sửa dữ liệu (IsReset = 0, Id 247 / 250, ghi chú Note) theo anh Sơn duyệt.
 **Nội dung**:
@@ -2149,3 +2154,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03h_samkwang_file_thang** lúc 2026-12-03 11:14:42 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03h_samkwang_file_thang_20261203_111434`
 
 > **Đã cài gói 2026-12-03i_chan_ve0_admin_xacnhan** lúc 2026-12-03 11:37:17 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03i_chan_ve0_admin_xacnhan_20261203_113709`
+
+> **Đã cài gói 2026-12-03j_samkwang_luu_ban_cu** lúc 2026-12-03 11:48:31 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03j_samkwang_luu_ban_cu_20261203_114823`
