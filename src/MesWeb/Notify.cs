@@ -49,18 +49,18 @@ namespace MesWeb
                 Title = "Khuôn {khuon} QUÁ HẠN PM", Body = "{shot} / {chu_ky_bd} shot ({pt}%){tren_may}.", Url = "#moldshot?mold={id}",
                 Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "shot", "shot từ lần PM" }, new[] { "chu_ky_bd", "chu kỳ PM" },
                                new[] { "pt", "% chu kỳ" }, new[] { "may", "máy đang lắp" }, new[] { "tren_may", "\" – đang lắp A-05\" (trống nếu không lắp)" } } },
-            new Def { Code = "MOLD_NIGHT", Name = "Khuôn chưa cập nhật shot ca đêm", Group = "Khuôn", ThrLabel = "Quá giờ chốt thêm", Unit = "phút", Thr = 0,
+            new Def { Code = "MOLD_NIGHT", Name = "Khuôn đã chạy hàng chưa chụp lại shot trước giờ chốt", Group = "Khuôn", ThrLabel = "Quá giờ chốt thêm", Unit = "phút", Thr = 0,
                 Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 60, RepeatMax = 2,
-                Title = "Khuôn {khuon} chưa cập nhật shot ca đêm", Body = "{may}: chưa có số đọc bộ đếm từ {tu_gio} hôm trước đến {han}. Bấm để nhập.", Url = "#moldshot?mold={id}",
+                Title = "Khuôn {khuon} đã chạy hàng chưa chụp lại shot ca đêm", Body = "{may}: khuôn đã chạy từ ngưỡng tối thiểu sau lần chụp gần nhất, chưa chụp lại trước {han} (ca đêm từ {tu_gio}). Bấm để nhập.", Url = "#moldshot?mold={id}",
                 Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "may", "máy đang lắp" }, new[] { "tu_gio", "giờ bắt đầu ca đêm (HH:mm)" }, new[] { "han", "giờ chốt (HH:mm)" } } },
             // 02/12/2026: nhắc trước giờ chốt shot ca đêm + đổi MOLD_DAY sang đếm shot từ lần chụp gần nhất
-            new Def { Code = "MOLD_NIGHT_SOON", Name = "Sắp đến giờ chốt shot ca đêm", Group = "Khuôn", ThrLabel = "Nhắc trước giờ chốt", Unit = "phút", Thr = 60,
+            new Def { Code = "MOLD_NIGHT_SOON", Name = "Sắp đến giờ chốt chụp lại shot ca đêm", Group = "Khuôn", ThrLabel = "Nhắc trước giờ chốt", Unit = "phút", Thr = 60,
                 Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 0, RepeatMax = 0,
-                Title = "Khuôn {khuon} chưa chụp shot ca đêm", Body = "{may}: chưa có số đọc bộ đếm từ {tu_gio}, hạn {han}. Bấm để nhập.", Url = "#moldshot?mold={id}",
+                Title = "Khuôn {khuon} sắp đến giờ chốt shot ca đêm", Body = "{may}: khuôn đã chạy đạt ngưỡng tối thiểu từ lần chụp gần nhất, cần chụp lại trước {han} (ca đêm từ {tu_gio}). Bấm để nhập.", Url = "#moldshot?mold={id}",
                 Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "may", "máy đang lắp" }, new[] { "tu_gio", "giờ bắt đầu ca đêm (HH:mm)" }, new[] { "han", "giờ chốt (HH:mm)" } } },
-            new Def { Code = "MOLD_DAY", Name = "Khuôn sắp vượt shot chưa chụp", Group = "Khuôn", ThrLabel = "Từ", Unit = "% giới hạn", Thr = 90,
+            new Def { Code = "MOLD_DAY", Name = "Khuôn sắp over shot", Group = "Khuôn", ThrLabel = "Từ", Unit = "% giới hạn", Thr = 90,
                 Roles = new[] { "Supervisor", "Engineer", "Admin" }, RepeatMin = 0, RepeatMax = 0,
-                Title = "Khuôn {khuon} đã chạy {shot} shot chưa chụp bộ đếm", Body = "{shot} / {gioi_han} shot ({pt}%){uoc_tinh} từ lần chụp {tu_luc}{tren_may}. Chụp bộ đếm shot ngay.", Url = "#moldshot?mold={id}",
+                Title = "Khuôn {khuon} sắp over shot", Body = "Khuôn {khuon} trên máy {may} sắp over shot: {shot}/{gioi_han} shot ({pt}%){uoc_tinh} từ lần chụp {tu_luc}.", Url = "#moldshot?mold={id}",
                 Vars = new[] { new[] { "khuon", "tên khuôn" }, new[] { "shot", "shot từ lần chụp gần nhất" }, new[] { "gioi_han", "giới hạn shot giữa 2 lần chụp" },
                                new[] { "pt", "% giới hạn" }, new[] { "uoc_tinh", "ghi chú ước tính khi máy chưa kết nối" }, new[] { "tu_luc", "thời điểm lần chụp gần nhất (HH:mm dd/MM)" },
                                new[] { "may", "máy đang lắp" }, new[] { "tren_may", "\" – đang lắp A-05\" (trống nếu không lắp)" } } },
@@ -132,6 +132,13 @@ namespace MesWeb
             foreach (var d in Defs) if (!c.Rules.ContainsKey(d.Code)) c.Rules[d.Code] = DefaultRule(d);
             return c;
         }
+        // 03/12/2026: bỏ chữ mặc định cũ đã lưu để dùng chữ mới (Sắp over shot / ca đêm theo số shot)
+        static readonly Dictionary<string, string[]> OldDefaults = new Dictionary<string, string[]>
+        {
+            { "MOLD_NIGHT", new[] { "Khuôn {khuon} chưa cập nhật shot ca đêm", "{may}: chưa có số đọc bộ đếm từ {tu_gio} hôm trước đến {han}. Bấm để nhập." } },
+            { "MOLD_NIGHT_SOON", new[] { "Khuôn {khuon} chưa chụp shot ca đêm", "{may}: chưa có số đọc bộ đếm từ {tu_gio}, hạn {han}. Bấm để nhập." } },
+            { "MOLD_DAY", new[] { "Khuôn {khuon} đã chạy {shot} shot chưa chụp bộ đếm", "{shot} / {gioi_han} shot ({pt}%){uoc_tinh} từ lần chụp {tu_luc}{tren_may}. Chụp bộ đếm shot ngay." } }
+        };
         /// <summary>Đọc JSON cài đặt (từ DB hoặc từ trang cài đặt) vào Cfg; thiếu trường thì giữ mặc định.</summary>
         static void Fill(Cfg c, Dictionary<string, object> j)
         {
@@ -155,8 +162,9 @@ namespace MesWeb
                     if (x.ContainsKey("roles")) r.Roles = Strs(x["roles"]);
                     if (x.ContainsKey("users")) r.Users = Ints(x["users"]);
                     if (x.ContainsKey("machines")) r.Machines = Ints(x["machines"]);
-                    var t = MiniJson.Str(x, "title", null); if (!string.IsNullOrWhiteSpace(t)) r.Title = t.Trim();
-                    var b = MiniJson.Str(x, "body", null); if (b != null) r.Body = b.Trim();
+                    string[] oldDef; OldDefaults.TryGetValue(d.Code, out oldDef);
+                    var t = MiniJson.Str(x, "title", null); if (!string.IsNullOrWhiteSpace(t)) { var tt = t.Trim(); if (oldDef == null || !string.Equals(tt, oldDef[0], StringComparison.Ordinal)) r.Title = tt; }
+                    var b = MiniJson.Str(x, "body", null); if (b != null) { var bt = b.Trim(); if (oldDef == null || !string.Equals(bt, oldDef[1], StringComparison.Ordinal)) r.Body = bt; }
                 }
                 c.Rules[d.Code] = r;
             }

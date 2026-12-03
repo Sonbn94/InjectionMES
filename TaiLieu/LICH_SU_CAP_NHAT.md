@@ -7,6 +7,18 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (c) – Sắp over shot ở Tổng quan (không bắt chụp); ca đêm chỉ bắt chụp lại khi chạy >= 100 shot; nút Lịch sử nhập shot (gói `2026-12-03c_overshot_cadem`)
+**Lý do**: Sắp over shot hiện ô riêng trên Tổng quan (không bắt chụp, vẫn đẩy điện thoại); ca đêm chỉ bắt chụp lại khi máy chạy >= `moldNightMinShots` (100) shot từ lần chụp có ảnh gần nhất; nút Lịch sử nhập shot trên thẻ máy.
+**Nội dung**:
+- Shot khuôn – "Sắp over shot": khuôn đạt >= ngưỡng % MOLD_DAY (90%) của `moldReadLimitShots` (4.000) kể từ lần chụp gần nhất KHÔNG còn bị bắt chụp bộ đếm (không vào needread / ô Chưa chụp shot / badge Shot khuôn / cờ thẻ máy); hiện ô "Sắp over shot" trên Tổng quan (API mới `GET /api/moldcounter/overshot`); thông báo MOLD_DAY vẫn đẩy, đổi chữ "Khuôn {khuon} sắp over shot".
+- Ca đêm theo số shot: `NightMissingMolds` tính shot từ lần đọc có ảnh gần nhất (hoặc Khuôn tháo shot / Shot hỏng; chưa có -> giờ lắp) đến min(giờ chốt, hiện tại); chỉ yêu cầu / tạo dòng Thiếu số khi >= `moldNightMinShots` (Cài đặt hệ thống mới, mặc định 100). Máy chưa có tín hiệu shot dùng ước tính StdCycleSec. Áp cho MOLD_NIGHT, MOLD_NIGHT_SOON, needread.
+- `Notify.cs`: chữ mặc định cũ đã lưu trong WebSetting Notify của MOLD_DAY / MOLD_NIGHT / MOLD_NIGHT_SOON tự thay bằng chữ mới (chữ người dùng tự sửa vẫn giữ).
+- Hoạt động máy: nút "Lịch sử nhập shot" (khi máy có khuôn, người có quyền sửa moldshot) -> `#moldshot?machine=<id>&hist=1` mở hộp thoại lịch sử đọc bộ đếm khuôn đang lắp.
+- Collector cài lại vì `SysSettings.cs` thêm khóa `moldNightMinShots`.
+- File: `src/MesWeb/MoldShot.cs`, `src/MesWeb/Notify.cs`, `src/InjectionCollector/Core/SysSettings.cs`, `src/MesWeb/wwwroot/app.js`, `src/MesWeb/wwwroot/huongdan.html`.
+**Kiểm tra**: MES_THU build, node --check, trang overview/machine/moldshot/notify/syscfg 3 cỡ 0 lỗi. **ĐÃ CÀI 03/12 08:01** (Web + Collector + HDSD, anh Sơn duyệt) – sao lưu `C:\InjectionMES\Backup\2026-12-03c_overshot_cadem_20261203_080131`.
+**Còn lại**: không.
+
 ## 2026-12-03 (b) – Cài Collector: giờ chốt ca đêm mặc định 05:00 (gói `2026-12-03b_collector_giochot_5h`)
 **Lý do**: gói 2026-12-03a đã cài Web + SQL nhưng chưa cài Collector nên mặc định `moldNightDeadlineHour` 08 -> 05 (SysSettings.cs) chưa có hiệu lực.
 **Nội dung**: chỉ `InjectionCollector.exe` build mới (không Web, không SQL).
@@ -2060,3 +2072,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03a_thaoshot_khongcong** lúc 2026-12-03 07:07:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03a_thaoshot_khongcong_20261203_070657`
 
 > **Đã cài gói 2026-12-03b_collector_giochot_5h** lúc 2026-12-03 07:08:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03b_collector_giochot_5h_20261203_070845`
+
+> **Đã cài gói 2026-12-03c_overshot_cadem** lúc 2026-12-03 08:01:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03c_overshot_cadem_20261203_080131`

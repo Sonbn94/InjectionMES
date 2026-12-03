@@ -1,0 +1,1 @@
+﻿Sắp over shot hiện ô riêng trên Tổng quan (không bắt chụp, vẫn đẩy điện thoại); ca đêm chỉ bắt chụp lại khi máy chạy >= moldNightMinShots (100) shot từ lần chụp có ảnh gần nhất; nút Lịch sử nhập shot trên thẻ máy.

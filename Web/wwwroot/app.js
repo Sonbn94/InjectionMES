@@ -1176,9 +1176,9 @@ function pageOverview(page) {
     api('GET', '/api/overview').then(function (all) { rowsData = all; draw(true); }, function (e) { info.textContent = 'Không tải được dữ liệu: ' + e.message; });
   }
   // Ô cảnh báo thêm (check sheet, shot khuôn): giữ kết quả lần trước trong xc → vẽ lại ngay cùng ô tổng quan, không biến mất rồi hiện lại khi làm mới
-  var xc = { cs: null, ms: null, nr: null }, nrBusy = false;
+  var xc = { cs: null, ms: null, nr: null, os: null }, nrBusy = false;
   function nrLabel(x) {
-    return x.machine + ' · ' + x.name + ' · ' + (x.kind === 'night' ? (x.missing ? 'chưa nhập số ca đêm' : 'chưa chụp ca đêm') : num(x.shots, 0) + '/' + num(x.limit, 0) + ' (' + num(x.pct, 0) + '%)' + (x.est ? ' – ước tính' : ''));
+    return x.machine + ' · ' + x.name + ' · ' + (x.kind === 'night' ? (x.missing ? 'chưa nhập số ca đêm' : 'chưa chụp ca đêm') : 'thiếu số shot');
   }
   function drawNrFlags() {
     Array.prototype.slice.call(tiles.querySelectorAll('.msflag')).forEach(function (e) {
@@ -1223,6 +1223,17 @@ function pageOverview(page) {
         else location.hash = '#moldshot';
       };
       add(b0);
+    }
+    var os = xc.os;
+    if (os && os.length > 0) {
+      var bos = sbox('Sắp over shot', os.length, 'var(--warn)');
+      bos.title = os.map(function (x) {
+        return x.machine + ' · ' + x.name + ' · ' + num(x.shots, 0) + '/' + num(x.limit, 0) + ' (' + num(x.pct, 0) + '%)' + (x.est ? ' – ước tính' : '');
+      }).join('\n');
+      bos.onclick = function () {
+        location.hash = os.length === 1 ? '#moldshot?mold=' + os[0].moldId : '#moldshot';
+      };
+      add(bos);
     }
     if (c2) { var k = (c2.actions || 0) + (c2.late || 0) + (c2.mold || 0); if (k > 0) { var b = sbox('Việc check sheet', k, 'var(--alarm)'); b.title = 'Check sheet cần xử lý: ' + (c2.actions || 0) + ' việc mở, ' + (c2.late || 0) + ' mẫu quá hạn, ' + (c2.mold || 0) + ' máy chưa kiểm sau thay khuôn'; b.onclick = function () { location.hash = '#checksheet?tab=act'; }; add(b); } }
     if (s) {
@@ -1305,6 +1316,7 @@ function pageOverview(page) {
         if (canView({ id: 'moldshot', level: 0 })) {
           api('GET', '/api/moldcounter/summary').then(function (s) { xc.ms = s && s[0] || {}; drawExtras(); applyMsBadge(xc.ms); }, function () { });
           api('GET', '/api/moldcounter/needread').then(function (nr) { drawNeedRead(nr || []); }, function () { });
+          api('GET', '/api/moldcounter/overshot').then(function (os) { xc.os = Array.isArray(os) ? os : []; drawExtras(); }, function () { });
         }
       }
       if (!rows.length) tiles.appendChild(h('div', { class: 'empty', text: 'Chưa có máy nào được bật thu thập (Danh mục → Máy → Bật thu thập).' }));
@@ -2212,6 +2224,7 @@ function pageMachine(page, params) {
         h('div', { class: 'mbtns' }, [
           canGo('molds') && canEdit('molds') ? btn('⇄ Thay khuôn', go('#molds?machine=' + m.MachineId), 'primary') : null,
           canGo('moldshot') && m.MoldCode ? btn('▤ Nhập shot khuôn', go('#moldshot?machine=' + m.MachineId + '&_=' + Date.now()), canEdit('moldshot') ? 'primary' : '') : null,
+          canGo('moldshot') && canEdit('moldshot') && m.MoldCode ? btn('Lịch sử nhập shot', go('#moldshot?machine=' + m.MachineId + '&hist=1&_=' + Date.now())) : null,
           canGo('downtime') ? btn('⏸ Lý do dừng', go('#downtime?machine=' + m.MachineId), canEdit('downtime') ? 'primary' : '') : null,
           canGo('rejects') && canEdit('rejects') ? btn('✕ SP lỗi', go('#rejects?machine=' + m.MachineId)) : null,
           btn('Tra cứu thông số', go('#lookup?machine=' + m.MachineId)),
@@ -4454,7 +4467,7 @@ function pageMoldShot(page, params) {
     var mc = params && params.machine;                             // từ Hoạt động máy: #moldshot?machine=<id> → chọn sẵn khuôn đang lắp trên máy đó
     if (mc && !id) {
       var mr = all.filter(function (x) { return String(x.MountedMachineId) === String(mc); })[0];
-      if (mr && edit) enterFor(mr); else if (mr) history(mr); else toast('Máy này đang không lắp khuôn nào – chọn khuôn để nhập shot.', true);
+      if (mr && edit && !params.hist) enterFor(mr); else if (mr) history(mr); else toast('Máy này đang không lắp khuôn nào – chọn khuôn để nhập shot.', true);
     }
     fillWait();
   });

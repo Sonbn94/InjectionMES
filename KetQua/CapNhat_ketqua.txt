@@ -1,20 +1,26 @@
-﻿CẬP NHẬT – 2026-12-03 07:08:45
-Gói: 2026-12-03b_collector_giochot_5h
+﻿CẬP NHẬT – 2026-12-03 08:01:31
+Gói: 2026-12-03c_overshot_cadem
 Lý do / nội dung:
-   Gói 2026-12-03a đã cài Web + SQL nhưng chưa cài Collector; cài Collector build mới để mặc định moldNightDeadlineHour 08 -> 05 (SysSettings.cs) có hiệu lực.
+   Sắp over shot hiện ô riêng trên Tổng quan (không bắt chụp, vẫn đẩy điện thoại); ca đêm chỉ bắt chụp lại khi máy chạy >= moldNightMinShots (100) shot từ lần chụp có ảnh gần nhất; nút Lịch sử nhập shot trên thẻ máy.
+2. Cập nhật Web (dịch vụ MesWeb)
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03c_overshot_cadem_20261203_080131\Web
+   + MesWeb.exe
+   + wwwroot\app.js
+   + wwwroot\huongdan.html
+   Dịch vụ MesWeb: Running
 2. Cập nhật Collector (dịch vụ InjectionCollector)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03b_collector_giochot_5h_20261203_070845\Collector
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03c_overshot_cadem_20261203_080131\Collector
    + InjectionCollector.exe
    Dịch vụ InjectionCollector: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261203.log:
-     2026-12-03 07:07:01 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-03 07:07:01 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-12-03 07:07:06 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 19/10–01/01, PO tuần 29 mã, bỏ 100 mã không Injection
-     2026-12-03 07:07:28 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-12-03 07:08:32 Lý do dừng tự động: đã gán 2 sự kiện.
+     2026-12-03 08:01:35 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-03 08:01:35 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-03 08:01:39 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 19/10–01/01, PO tuần 29 mã, bỏ 100 mã không Injection
+     2026-12-03 08:01:48 Lý do dừng tự động: đã gán 2 sự kiện.
+     2026-12-03 08:01:48 Lỗi xử lý yêu cầu: An operation was attempted on a nonexistent network connection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03b_collector_giochot_5h_20261203_070845\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03c_overshot_cadem_20261203_080131\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

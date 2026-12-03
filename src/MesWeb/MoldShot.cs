@@ -35,6 +35,7 @@ namespace MesWeb
             w.Map("GET", "/api/moldcounter/photo/{id}", Role.Viewer, Photo);
             w.Map("GET", "/api/moldcounter/summary", Role.Viewer, Summary);
             w.Map("GET", "/api/moldcounter/needread", Role.Viewer, NeedRead);
+            w.Map("GET", "/api/moldcounter/overshot", Role.Viewer, OverShot);
         }
 
         static object Safe(Func<object> f)
@@ -453,15 +454,40 @@ namespace MesWeb
             if (ws >= dl) ws = ws.AddDays(-1);                             // ca đêm bắt đầu hôm trước
         }
 
-        static DataTable NightMissingMolds(DateTime ws, DateTime dl)
+        // 03/12/2026: phần FROM/APPLY tính tổng shot (thật hoặc ước tính StdCycleSec) từ lần chụp có ảnh gần nhất (hoặc tháo shot/MountedSince) tới @t
+        const string MoldShotsFromSql =
+            "FROM dbo.vw_MoldShotStatus st " +
+            "JOIN dbo.Machine m ON m.MachineId = st.MountedMachineId " +
+            "LEFT JOIN dbo.Mold md ON md.MoldId = st.MoldId " +
+            "OUTER APPLY (SELECT MAX(c.ReadAt) AS LastReadAt FROM dbo.MoldCounter c " +
+            "WHERE c.MoldId = st.MoldId AND c.Status <> 'Missing' AND ((c.CounterValue IS NOT NULL AND c.PhotoFile IS NOT NULL) OR c.Reason IN (N'Khuôn tháo shot', N'Shot hỏng'))) lr " +
+            "OUTER APPLY (SELECT MAX(c.ReadAt) AS DetachAt FROM dbo.MoldCounter c WHERE c.MoldId = st.MoldId AND c.Status <> 'Missing' AND c.Reason IN (N'Khuôn tháo shot', N'Shot hỏng')) td " +
+            "CROSS APPLY (SELECT ISNULL(lr.LastReadAt, st.MountedSince) AS FromAt) f " +
+            "OUTER APPLY (SELECT SUM(n.RealShots + n.EstShots) AS Shots, SUM(n.EstShots) AS EstShots FROM dbo.vw_MoldInterval i " +
+            "CROSS APPLY (SELECT CASE WHEN i.StartTime > f.FromAt THEN i.StartTime ELSE f.FromAt END AS SegStart, " +
+            "CASE WHEN i.EndTime IS NOT NULL AND i.EndTime < @t THEN i.EndTime ELSE @t END AS SegEnd) seg " +
+            "CROSS APPLY (SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MachineLive ml WHERE ml.MachineId = i.MachineId AND ml.ShotCount IS NOT NULL) THEN 1 ELSE 0 END AS HasShot) mch " +
+            "CROSS APPLY (SELECT " +
+            "CASE WHEN mch.HasShot = 1 THEN ISNULL((SELECT SUM(CAST(s.ShotDelta AS bigint)) FROM dbo.Shot s " +
+            "WHERE s.MachineId = i.MachineId AND s.Ts >= seg.SegStart AND s.Ts < seg.SegEnd), 0) ELSE CAST(0 AS bigint) END AS RealShots, " +
+            "CASE WHEN mch.HasShot = 0 AND md.StdCycleSec IS NOT NULL AND md.StdCycleSec > 0 AND seg.SegEnd > seg.SegStart " +
+            "THEN CAST(FLOOR(CAST(DATEDIFF(second, seg.SegStart, seg.SegEnd) AS decimal(18,0)) / md.StdCycleSec) AS bigint) ELSE CAST(0 AS bigint) END AS EstShots) n " +
+            "WHERE i.MoldId = st.MoldId AND i.StartTime < @t AND (i.EndTime IS NULL OR i.EndTime > f.FromAt) AND f.FromAt < @t) sh " +
+            "WHERE st.Active = 1 AND st.NoCounter = 0 AND st.MountedMachineId IS NOT NULL AND f.FromAt IS NOT NULL " +
+            "AND NOT (td.DetachAt IS NOT NULL AND td.DetachAt = lr.LastReadAt AND td.DetachAt >= ISNULL(st.MountedSince, td.DetachAt)) ";
+
+        static DataTable NightMissingMolds(DateTime ws, DateTime dl, DateTime now)
         {
             if (SysSettings.Bool("holidaySkipNotify") && !WorkCalendar.IsWorkingAt(ws.AddMinutes(1))) return null;   // ca đêm nghỉ xưởng (vd. đêm Chủ nhật / Lễ)
+            DateTime endAt = now < dl ? now : dl;
+            int minShots = SysSettings.Int("moldNightMinShots");
             return Sql.Query(
-                "SELECT s.MoldId, s.Code, s.Model, s.Item, s.MoldNo, s.MountedMachineId, m.Code AS Machine " +
-                "FROM dbo.vw_MoldShotStatus s JOIN dbo.Machine m ON m.MachineId = s.MountedMachineId " +
-                "WHERE s.NoCounter = 0 AND (s.MountedSince IS NULL OR s.MountedSince < @dl) " +
-                "AND NOT EXISTS (SELECT 1 FROM dbo.MoldCounter c WHERE c.MoldId = s.MoldId AND (c.CounterValue IS NOT NULL OR c.Reason IN (N'Khuôn tháo shot', N'Shot hỏng')) AND c.ReadAt >= @ws) " +
-                "ORDER BY m.Code", "@dl", dl, "@ws", ws);
+                "SELECT st.MoldId, st.Code, st.Model, st.Item, st.MoldNo, st.MountedMachineId, m.Code AS Machine " +
+                MoldShotsFromSql +
+                "AND (st.MountedSince IS NULL OR st.MountedSince < @dl) " +
+                "AND ISNULL(sh.Shots, 0) >= @min " +
+                "ORDER BY m.Code",
+                "@t", endAt, "@dl", dl, "@min", minShots);
         }
 
         static NotifyApi.Incident NightIncident(DataRow r, string prefix, string day, DateTime ws, DateTime dl)
@@ -476,9 +502,9 @@ namespace MesWeb
         }
 
         /// <summary>
-        /// Mỗi khuôn đang lắp trên máy (có bộ đếm) cần có ít nhất 1 số đọc (Lắp / Tháo / Kiểm tra / Bảo dưỡng) trong ca đêm:
-        /// từ "Ca đêm bắt đầu" hôm trước đến "giờ chốt" (mặc định 20:00 → 08:00). Quá giờ chốt (+ phút thêm của quy tắc) mà chưa có →
-        /// sự cố "MOLD_NIGHT" (chuông + đẩy) đến hết 20:00 cùng ngày, tự hết khi có số đọc; đồng thời tạo 1 dòng "Thiếu số" / khuôn / ngày.
+        /// Mỗi khuôn đang lắp trên máy (có bộ đếm) đã chạy ≥ moldNightMinShots shot kể từ lần đọc có ảnh gần nhất (hoặc lúc lắp)
+        /// đến min(hiện tại, giờ chốt) thì phải chụp lại trước giờ chốt ca đêm (mặc định 05:00). Quá giờ chốt (+ phút thêm của quy tắc)
+        /// mà chưa chụp lại → sự cố "MOLD_NIGHT" (chuông + đẩy) đến hết 20:00 cùng ngày, đồng thời tạo 1 dòng "Thiếu số" / khuôn / ngày.
         /// </summary>
         internal static List<NotifyApi.Incident> DetectNightLate(NotifyApi.Rule rule)
         {
@@ -487,9 +513,10 @@ namespace MesWeb
             DateTime now = DateTime.Now, ws, dl;
             NightWindow(now, out ws, out dl);
             if (now < dl.AddMinutes(rule.Thr) || now >= ws.AddDays(1)) return list;   // chưa quá giờ chốt / đã sang ca đêm mới
-            var t = NightMissingMolds(ws, dl);
+            var t = NightMissingMolds(ws, dl, now);
             if (t == null) return list;
             bool mark = SysSettings.Bool("moldNightMissing");
+            int minShots = SysSettings.Int("moldNightMinShots");
             string day = dl.ToString("yyyyMMdd");
             foreach (DataRow r in t.Rows)
             {
@@ -505,7 +532,7 @@ namespace MesWeb
                         Sql.Exec("INSERT dbo.MoldCounter (MoldId, Kind, MachineId, ReadAt, CounterValue, Status, Reason, Note, CreatedBy) " +
                                  "VALUES (@k, 'Check', @m, @t, NULL, 'Missing', N'Ca đêm không cập nhật', @n, N'Hệ thống')",
                                  "@k", i.Id, "@m", i.MachineId.Value, "@t", ws,
-                                 "@n", "Ca đêm " + ws.ToString("dd/MM") + "–" + dl.ToString("dd/MM") + ": chưa cập nhật shot trước " + dl.ToString("HH:mm") + " " + tag);
+                                 "@n", "Ca đêm " + ws.ToString("dd/MM") + "–" + dl.ToString("dd/MM") + ": máy đã chạy ≥ " + minShots + " shot từ lần chụp gần nhất, chưa chụp lại trước " + dl.ToString("HH:mm") + " " + tag);
                 }
                 catch (Exception ex) { Program.Log("Shot khuôn: không tạo được dòng Thiếu số ca đêm cho khuôn " + i.Id + " – " + ex.Message); }
             }
@@ -520,14 +547,14 @@ namespace MesWeb
             DateTime now = DateTime.Now, ws, dl;
             NightWindow(now, out ws, out dl);
             if (now < dl.AddMinutes(-rule.Thr) || now >= dl) return list;   // ngoài khung nhắc trước giờ chốt
-            var t = NightMissingMolds(ws, dl);
+            var t = NightMissingMolds(ws, dl, now);
             if (t == null) return list;
             string day = dl.ToString("yyyyMMdd");
             foreach (DataRow r in t.Rows) list.Add(NightIncident(r, "NS", day, ws, dl));
             return list;
         }
 
-        // ================================================================== khuôn sắp vượt shot chưa chụp (02/12/2026)
+        // ================================================================== khuôn sắp over shot (02/12/2026)
         static string MoldDisp(DataRow r)
         {
             return r["Model"] is DBNull && r["Item"] is DBNull ? Convert.ToString(r["Code"])
@@ -542,25 +569,7 @@ namespace MesWeb
             return Sql.Query(
                 "SELECT st.MoldId, st.Code, st.Model, st.Item, st.MoldNo, st.MountedMachineId, m.Code AS Machine, " +
                 "f.FromAt, ISNULL(sh.Shots, 0) AS Shots, ISNULL(sh.EstShots, 0) AS EstShots " +
-                "FROM dbo.vw_MoldShotStatus st " +
-                "JOIN dbo.Machine m ON m.MachineId = st.MountedMachineId " +
-                "LEFT JOIN dbo.Mold md ON md.MoldId = st.MoldId " +
-                "OUTER APPLY (SELECT MAX(c.ReadAt) AS LastReadAt FROM dbo.MoldCounter c " +
-                "WHERE c.MoldId = st.MoldId AND c.Status <> 'Missing' AND ((c.CounterValue IS NOT NULL AND c.PhotoFile IS NOT NULL) OR c.Reason IN (N'Khuôn tháo shot', N'Shot hỏng'))) lr " +
-                "OUTER APPLY (SELECT MAX(c.ReadAt) AS DetachAt FROM dbo.MoldCounter c WHERE c.MoldId = st.MoldId AND c.Status <> 'Missing' AND c.Reason IN (N'Khuôn tháo shot', N'Shot hỏng')) td " +
-                "CROSS APPLY (SELECT ISNULL(lr.LastReadAt, st.MountedSince) AS FromAt) f " +
-                "OUTER APPLY (SELECT SUM(n.RealShots + n.EstShots) AS Shots, SUM(n.EstShots) AS EstShots FROM dbo.vw_MoldInterval i " +
-                "CROSS APPLY (SELECT CASE WHEN i.StartTime > f.FromAt THEN i.StartTime ELSE f.FromAt END AS SegStart, " +
-                "CASE WHEN i.EndTime IS NOT NULL AND i.EndTime < @t THEN i.EndTime ELSE @t END AS SegEnd) seg " +
-                "CROSS APPLY (SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.MachineLive ml WHERE ml.MachineId = i.MachineId AND ml.ShotCount IS NOT NULL) THEN 1 ELSE 0 END AS HasShot) mch " +
-                "CROSS APPLY (SELECT " +
-                "CASE WHEN mch.HasShot = 1 THEN ISNULL((SELECT SUM(CAST(s.ShotDelta AS bigint)) FROM dbo.Shot s " +
-                "WHERE s.MachineId = i.MachineId AND s.Ts >= seg.SegStart AND s.Ts < seg.SegEnd), 0) ELSE CAST(0 AS bigint) END AS RealShots, " +
-                "CASE WHEN mch.HasShot = 0 AND md.StdCycleSec IS NOT NULL AND md.StdCycleSec > 0 AND seg.SegEnd > seg.SegStart " +
-                "THEN CAST(FLOOR(CAST(DATEDIFF(second, seg.SegStart, seg.SegEnd) AS decimal(18,0)) / md.StdCycleSec) AS bigint) ELSE CAST(0 AS bigint) END AS EstShots) n " +
-                "WHERE i.MoldId = st.MoldId AND i.StartTime < @t AND (i.EndTime IS NULL OR i.EndTime > f.FromAt) AND f.FromAt < @t) sh " +
-                "WHERE st.Active = 1 AND st.NoCounter = 0 AND st.MountedMachineId IS NOT NULL AND f.FromAt IS NOT NULL " +
-                "AND NOT (td.DetachAt IS NOT NULL AND td.DetachAt = lr.LastReadAt AND td.DetachAt >= ISNULL(st.MountedSince, td.DetachAt)) " +   // đã xác nhận tháo shot: bộ đếm không tăng nữa, không cộng thêm
+                MoldShotsFromSql +
                 "AND ISNULL(sh.Shots, 0) * 100.0 >= @thr * @lim",
                 "@t", now, "@thr", thrPct, "@lim", limit);
         }
@@ -571,7 +580,7 @@ namespace MesWeb
             public string Machine, Name, Kind, FromAt;
             public long? Shots;
             public int? Limit, Pct;
-            public bool Night, Est, Missing;
+            public bool Est, Missing;
         }
 
         /// <summary>Danh sách khuôn cần nhập / chụp shot (dùng chung cho /needread và /summary).</summary>
@@ -581,43 +590,17 @@ namespace MesWeb
             var rules = NotifyApi.Load().Rules;
             DateTime now = DateTime.Now, ws, dl;
             var byMold = new Dictionary<int, NeedReadItem>();
-            int limit = SysSettings.Int("moldReadLimitShots");
-            NotifyApi.Rule rDay, rNight;
-            double dayThr = rules != null && rules.TryGetValue("MOLD_DAY", out rDay) ? rDay.Thr : 0;
-            if (limit > 0 && dayThr > 0)
-            {
-                DataTable tDay = ReadDueMolds(dayThr, limit, now);
-                foreach (DataRow r in tDay.Rows)
-                {
-                    int id = Convert.ToInt32(r["MoldId"]);
-                    long shots = Convert.ToInt64(r["Shots"]);
-                    byMold[id] = new NeedReadItem
-                    {
-                        MoldId = id,
-                        MachineId = Convert.ToInt32(r["MountedMachineId"]),
-                        Machine = Convert.ToString(r["Machine"]),
-                        Name = MoldDisp(r),
-                        Kind = "shot",
-                        Shots = shots,
-                        Limit = limit,
-                        Pct = (int)Math.Round(shots * 100.0 / limit),
-                        FromAt = ((DateTime)r["FromAt"]).ToString("HH:mm dd/MM"),
-                        Est = Convert.ToInt64(r["EstShots"]) > 0
-                    };
-                }
-            }
+            NotifyApi.Rule rNight;
             NightWindow(now, out ws, out dl);
             double soonMin = rules != null && rules.TryGetValue("MOLD_NIGHT_SOON", out rNight) ? rNight.Thr : 0;
             if (now >= dl.AddMinutes(-soonMin) && now < ws.AddDays(1))
             {
-                DataTable tNight = NightMissingMolds(ws, dl);
+                DataTable tNight = NightMissingMolds(ws, dl, now);
                 if (tNight != null)
                 {
                     foreach (DataRow r in tNight.Rows)
                     {
                         int id = Convert.ToInt32(r["MoldId"]);
-                        NeedReadItem cur;
-                        if (byMold.TryGetValue(id, out cur)) { cur.Night = true; continue; }
                         byMold[id] = new NeedReadItem
                         {
                             MoldId = id,
@@ -702,7 +685,7 @@ namespace MesWeb
             });
         }
 
-        /// <summary>GET /api/moldcounter/needread: khuôn chưa cập nhật shot (theo ngưỡng shot hoặc thiếu ảnh chốt ca đêm) để cảnh báo trên Tổng quan.</summary>
+        /// <summary>GET /api/moldcounter/needread: khuôn thiếu ảnh chốt ca đêm hoặc có dòng Thiếu số để cảnh báo trên Tổng quan.</summary>
         static object NeedRead(Ctx c)
         {
             return Safe(() =>
@@ -715,10 +698,54 @@ namespace MesWeb
                         "moldId", x.MoldId, "machineId", x.MachineId, "machine", x.Machine, "name", x.Name,
                         "kind", x.Kind, "shots", x.Shots, "limit", x.Limit, "pct", x.Pct, "fromAt", x.FromAt
                     };
-                    if (x.Night) { pairs.Add("night"); pairs.Add(true); }
                     if (x.Est) { pairs.Add("est"); pairs.Add(true); }
                     if (x.Missing) { pairs.Add("missing"); pairs.Add(true); }
                     res.Add(Json.Obj(pairs.ToArray()));
+                }
+                return res;
+            });
+        }
+
+        /// <summary>GET /api/moldcounter/overshot: khuôn sắp over shot (đạt ≥ ngưỡng % MOLD_DAY của moldReadLimitShots) để hiện trên Tổng quan.</summary>
+        static object OverShot(Ctx c)
+        {
+            return Safe(() =>
+            {
+                var res = new List<object>();
+                if (!Installed()) return res;
+                var rules = NotifyApi.Load().Rules;
+                NotifyApi.Rule rDay;
+                double thr = rules != null && rules.TryGetValue("MOLD_DAY", out rDay) ? rDay.Thr : 0;
+                int limit = SysSettings.Int("moldReadLimitShots");
+                if (limit <= 0 || thr <= 0) return res;
+                DataTable t = ReadDueMolds(thr, limit, DateTime.Now);
+                var items = new List<NeedReadItem>();
+                foreach (DataRow r in t.Rows)
+                {
+                    long shots = Convert.ToInt64(r["Shots"]);
+                    items.Add(new NeedReadItem
+                    {
+                        MoldId = Convert.ToInt32(r["MoldId"]),
+                        MachineId = Convert.ToInt32(r["MountedMachineId"]),
+                        Machine = Convert.ToString(r["Machine"]),
+                        Name = MoldDisp(r),
+                        Shots = shots,
+                        Limit = limit,
+                        Pct = (int)Math.Round(shots * 100.0 / limit),
+                        FromAt = ((DateTime)r["FromAt"]).ToString("HH:mm dd/MM"),
+                        Est = Convert.ToInt64(r["EstShots"]) > 0
+                    });
+                }
+                items.Sort((a, b) =>
+                {
+                    int k = string.Compare(a.Machine, b.Machine, StringComparison.OrdinalIgnoreCase);
+                    return k != 0 ? k : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+                });
+                foreach (var x in items)
+                {
+                    res.Add(Json.Obj(
+                        "moldId", x.MoldId, "machineId", x.MachineId, "machine", x.Machine, "name", x.Name,
+                        "shots", x.Shots, "limit", x.Limit, "pct", x.Pct, "fromAt", x.FromAt, "est", x.Est));
                 }
                 return res;
             });
