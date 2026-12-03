@@ -7,6 +7,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (e) – Shot khuôn: tab Lịch sử PM (gói `2026-12-03e_lichsu_pm_khuon`)
+**Lý do**: anh Sơn cần xem lịch sử PM khuôn riêng, cạnh Lịch sử nhập shot.
+**Nội dung**:
+- Tab mới "🔧 Lịch sử PM" trên trang Shot khuôn (`#moldshot?tab=pm`) sau tab Lịch sử nhập; API `GET /api/moldshot/pmlog?days=` và `/api/moldshot/pmlogxlsx?days=` (`MoldShot.cs` PmLog/PmLogXlsx, quyền Viewer).
+- Cột: Ngày PM, Khuôn, Máy, Số bộ đếm, Shot giữa 2 lần PM (cùng logic ShotsSinceMaint của `vw_MoldShotStatus`; lần PM đầu tính từ lần đầu có dữ liệu), % chu kỳ (đỏ ≥ 100%, vàng ≥ 90%), Người ghi, Ghi chú, Ảnh.
+- Lọc 30 ngày / 3 tháng / 1 năm / 1500 ngày (mặc định 1 năm), ô tìm, xuất Excel kèm ảnh bộ đếm. HDSD `huongdan.html` thêm 1 câu. Không đổi schema DB.
+- File: `src/MesWeb/MoldShot.cs`, `src/MesWeb/wwwroot/app.js`, `src/MesWeb/wwwroot/huongdan.html`.
+**Cách cập nhật**: CAP_NHAT nogit (gói Web/Js/Hdsd). **Kiểm tra**: MSBuild Release|x86, node --check, kịch bản `LichSu_PM.mjs` + KiemTra trang moldshot 3 cỡ màn hình 0 lỗi, API pmlog/pmlogxlsx trên MES_THU. **ĐÃ CÀI 03/12 09:32** (Web, anh Sơn duyệt) – sao lưu `C:\InjectionMES\Backup\2026-12-03e_lichsu_pm_khuon_20261203_093202`.
+**Quay lại**: cài lại gói 2026-12-03d.
+
 ## 2026-12-03 (d) – Shot khuôn: huy hiệu số trên chip lọc; Xuất Excel Lịch sử nhập (gói `2026-12-03d_shotkhuon_chip_xuatexcel`)
 **Lý do**: chip lọc tab Danh sách hiện số khuôn khớp; xuất Excel lịch sử nhập shot đủ cột + ảnh.
 **Nội dung**:
@@ -2085,3 +2095,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03c_overshot_cadem** lúc 2026-12-03 08:01:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03c_overshot_cadem_20261203_080131`
 
 > **Đã cài gói 2026-12-03d_shotkhuon_chip_xuatexcel** lúc 2026-12-03 08:56:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03d_shotkhuon_chip_xuatexcel_20261203_085645`
+
+> **Đã cài gói 2026-12-03e_lichsu_pm_khuon** lúc 2026-12-03 09:32:10 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03e_lichsu_pm_khuon_20261203_093202`

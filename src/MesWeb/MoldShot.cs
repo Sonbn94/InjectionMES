@@ -30,6 +30,8 @@ namespace MesWeb
             w.Map("GET", "/api/moldshot/{mold}/history", Role.Viewer, History);
             w.Map("GET", "/api/moldshot/log", Role.Viewer, Log);
             w.Map("GET", "/api/moldshot/logxlsx", Role.Viewer, LogXlsx);
+            w.Map("GET", "/api/moldshot/pmlog", Role.Viewer, PmLog);
+            w.Map("GET", "/api/moldshot/pmlogxlsx", Role.Viewer, PmLogXlsx);
             w.Map("POST", "/api/moldshot/reading", Role.Supervisor, AddReading);
             w.Map("POST", "/api/moldshot/confirm/{id}", Role.Supervisor, Confirm);
             w.Map("DELETE", "/api/moldshot/reading/{id}", Role.Supervisor, DeleteReading);
@@ -79,12 +81,12 @@ namespace MesWeb
                     "FROM dbo.vw_MoldShotInterval i JOIN dbo.Machine m ON m.MachineId = i.MachineId WHERE i.MoldId = @k ORDER BY i.StartTime DESC", "@k", mold)));
         }
 
-        static int LogDays(Ctx c)
+        static int LogDays(Ctx c, int def = 7, int max = 366)
         {
             int days;
-            if (!int.TryParse(c.Q("days"), out days)) days = 7;
+            if (!int.TryParse(c.Q("days"), out days)) days = def;
             if (days < 1) days = 1;
-            if (days > 366) days = 366;
+            if (days > max) days = max;
             return days;
         }
 
@@ -202,6 +204,154 @@ namespace MesWeb
                 Data = xlsxBytes,
                 ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 FileName = "LichSuNhapShot_" + DateTime.Now.ToString("yyyyMMdd_HHmm", CultureInfo.InvariantCulture) + ".xlsx"
+            };
+        }
+
+        static string BuildPmLogSql(bool ocr, string extraCols = "")
+        {
+            return
+                ";WITH pm AS (" +
+                "  SELECT TOP (3000) r.Id, r.MoldId, r.MachineId, r.ReadAt, r.CounterValue, r.IsReset, " +
+                "         r.Note, r.CreatedBy, r.CreatedAt, r.PhotoFile" + (ocr ? ", r.CropFile" : "") + " " +
+                "  FROM dbo.MoldCounter r " +
+                "  WHERE r.Kind = 'Maint' " +
+                "    AND r.ReadAt >= DATEADD(day, 1 - @d, CAST(CAST(SYSDATETIME() AS date) AS datetime2)) " +
+                "  ORDER BY r.ReadAt DESC, r.Id DESC" +
+                ") " +
+                "SELECT pm.Id, pm.MoldId, md.Code AS MoldCode, " + Api.MoldNameSqlPublic + " AS MoldName, md.ProductName, " +
+                (QrApi.Installed() ? "md.AssetCode" : "CAST(NULL AS nvarchar(30))") + " AS AssetCode, " +
+                "pm.ReadAt, pm.CounterValue, pm.IsReset, m.Code AS Machine, pm.Note, pm.CreatedBy, pm.CreatedAt, " +
+                "CASE WHEN pm.PhotoFile IS NULL THEN 0 ELSE 1 END AS HasPhoto, " +
+                (ocr ? "CASE WHEN pm.CropFile IS NULL THEN 0 ELSE 1 END" : "0") + " AS HasCrop, " +
+                "pv.PrevAt, bt.NoPrev, ISNULL(sm.Shots, 0) AS ShotsBetween, st.MaintIntervalShots, " +
+                "CASE WHEN st.MaintIntervalShots > 0 THEN CAST(ISNULL(sm.Shots, 0) * 1.0 / st.MaintIntervalShots AS decimal(12,4)) END AS Pct" +
+                (string.IsNullOrEmpty(extraCols) ? "" : ", " + extraCols) + " " +
+                "FROM pm " +
+                "JOIN dbo.Mold md ON md.MoldId = pm.MoldId " +
+                "LEFT JOIN dbo.Machine m ON m.MachineId = pm.MachineId " +
+                "LEFT JOIN dbo.vw_MoldShotStatus st ON st.MoldId = pm.MoldId " +
+                "OUTER APPLY (SELECT TOP (1) c.ReadAt AS PrevAt FROM dbo.MoldCounter c " +
+                "             WHERE c.MoldId = pm.MoldId AND c.Kind = 'Maint' " +
+                "               AND (c.ReadAt < pm.ReadAt OR (c.ReadAt = pm.ReadAt AND c.Id < pm.Id)) " +
+                "             ORDER BY c.ReadAt DESC, c.Id DESC) pv " +
+                "OUTER APPLY (SELECT MIN(t) AS FirstAt FROM (" +
+                "               SELECT MIN(c.ReadAt) AS t FROM dbo.MoldCounter c WHERE pv.PrevAt IS NULL AND c.MoldId = pm.MoldId " +
+                "               UNION ALL " +
+                "               SELECT MIN(mc.StartTime) FROM dbo.MoldChange mc WHERE pv.PrevAt IS NULL AND mc.MoldId = pm.MoldId" +
+                "             ) z) fa " +
+                "CROSS APPLY (SELECT ISNULL(pv.PrevAt, fa.FirstAt) AS BaseAt, CASE WHEN pv.PrevAt IS NULL THEN 1 ELSE 0 END AS NoPrev) bt " +
+                "OUTER APPLY (" +
+                "  SELECT SUM(v.Shots) AS Shots " +
+                "  FROM dbo.vw_MoldShotInterval si " +
+                "  OUTER APPLY (" +
+                "    SELECT SUM(CAST(sh.ShotDelta AS bigint)) AS Shots " +
+                "    FROM dbo.Shot sh " +
+                "    WHERE (si.StartTime < bt.BaseAt OR si.EndTime IS NULL OR si.EndTime > pm.ReadAt) " +
+                "      AND sh.MachineId = si.MachineId " +
+                "      AND sh.Ts >= CASE WHEN si.StartTime > bt.BaseAt THEN si.StartTime ELSE bt.BaseAt END " +
+                "      AND sh.Ts < CASE WHEN si.EndTime IS NOT NULL AND si.EndTime < pm.ReadAt THEN si.EndTime ELSE pm.ReadAt END" +
+                "  ) p " +
+                "  CROSS APPLY (" +
+                "    SELECT CASE WHEN si.StartTime >= bt.BaseAt AND si.EndTime IS NOT NULL AND si.EndTime <= pm.ReadAt " +
+                "                THEN si.UsedShots ELSE ISNULL(p.Shots, 0) END AS Shots" +
+                "  ) v " +
+                "  WHERE bt.BaseAt IS NOT NULL AND bt.BaseAt < pm.ReadAt " +
+                "    AND si.MoldId = pm.MoldId AND si.StartTime < pm.ReadAt AND ISNULL(si.EndTime, '99991231') > bt.BaseAt" +
+                ") sm " +
+                "ORDER BY pm.ReadAt DESC, pm.Id DESC";
+        }
+
+        /// <summary>GET /api/moldshot/pmlog?days=365 – lịch sử các lần ghi PM khuôn (Kind = 'Maint'), mới nhất trước, tối đa 3000 dòng.</summary>
+        static object PmLog(Ctx c)
+        {
+            int days = LogDays(c, 365, 1500);
+            string sql = BuildPmLogSql(HasOcrColumns());
+            return Safe(() => Json.Obj("days", days, "rows", Sql.Query(sql, "@d", days)));
+        }
+
+        /// <summary>GET /api/moldshot/pmlogxlsx?days=365 – xuất Excel (.xlsx) lịch sử PM khuôn kèm ảnh bộ đếm đã cắt (giới hạn tổng ảnh 80 MB).</summary>
+        static object PmLogXlsx(Ctx c)
+        {
+            const long MaxXlsxPhotoBytes = 80L * 1024 * 1024;
+            int days = LogDays(c, 365, 1500);
+            bool ocr = HasOcrColumns();
+            string extra = "pm.PhotoFile, " + (ocr ? "pm.CropFile" : "CAST(NULL AS nvarchar(260)) AS CropFile");
+            DataTable dt = (DataTable)Safe(() => (object)Sql.Query(BuildPmLogSql(ocr, extra), "@d", days));
+
+            var wb = new XlsxWriter("Lịch sử PM khuôn");
+            wb.SetFreeze(1, 1);
+            wb.EnableAutoFilter(true);
+            wb.SetColumns(17, 28, 15, 26, 12, 16, 17, 16, 13, 11, 16, 28, 25);
+            wb.AddHeader(
+                "Ngày PM", "Khuôn", "Mã tài sản", "Sản phẩm", "Máy",
+                "Số bộ đếm", "PM trước", "Shot chạy giữa 2 lần PM", "Chu kỳ PM",
+                "% chu kỳ", "Người ghi", "Ghi chú", "Ảnh"
+            );
+
+            long totalBytes = 0;
+            bool overLimit = false;
+            int photoCount = 0;
+
+            foreach (DataRow r in dt.Rows)
+            {
+                string photoMsg;
+                byte[] picBytes;
+                bool isPng;
+                int imgW, imgH;
+                bool hasPic = ReadRowPhoto(r["CropFile"], r["PhotoFile"], MaxXlsxPhotoBytes, ref totalBytes, ref overLimit, out photoMsg, out picBytes, out isPng, out imgW, out imgH);
+                if (hasPic) photoCount++;
+
+                string mold = Str(r["MoldName"]);
+                if (string.IsNullOrEmpty(mold)) mold = Str(r["MoldCode"]);
+
+                bool isReset = r["IsReset"] != DBNull.Value && Convert.ToBoolean(r["IsReset"], CultureInfo.InvariantCulture);
+                XlsxCell counterCell;
+                if (isReset)
+                {
+                    string cTxt = r["CounterValue"] == DBNull.Value
+                        ? "–"
+                        : Convert.ToInt64(r["CounterValue"], CultureInfo.InvariantCulture).ToString("#,##0", CultureInfo.InvariantCulture);
+                    counterCell = XlsxCell.Str(cTxt + " (reset)");
+                }
+                else
+                {
+                    counterCell = r["CounterValue"] == DBNull.Value ? XlsxCell.Str("–") : XlsxCell.FromValue(r["CounterValue"]);
+                }
+
+                string prevTxt = r["PrevAt"] == DBNull.Value ? "Lần đầu có dữ liệu" : CsvDt(r["PrevAt"], "dd/MM/yyyy HH:mm");
+                XlsxCell intervalCell = r["MaintIntervalShots"] == DBNull.Value ? XlsxCell.Str("–") : XlsxCell.FromValue(r["MaintIntervalShots"]);
+                string pctTxt = r["Pct"] == DBNull.Value
+                    ? "–"
+                    : Math.Round(Convert.ToDouble(r["Pct"], CultureInfo.InvariantCulture) * 100.0, 0).ToString("0", CultureInfo.InvariantCulture) + "%";
+
+                var cells = new[]
+                {
+                    XlsxCell.Str(CsvDt(r["ReadAt"], "dd/MM/yyyy HH:mm")),
+                    XlsxCell.Str(mold),
+                    XlsxCell.Str(Str(r["AssetCode"])),
+                    XlsxCell.Str(Str(r["ProductName"])),
+                    XlsxCell.Str(Str(r["Machine"])),
+                    counterCell,
+                    XlsxCell.Str(prevTxt),
+                    XlsxCell.FromValue(r["ShotsBetween"]),
+                    intervalCell,
+                    XlsxCell.Str(pctTxt),
+                    XlsxCell.Str(Str(r["CreatedBy"])),
+                    XlsxCell.Str(Str(r["Note"])),
+                    hasPic ? XlsxCell.Blank() : XlsxCell.Str(photoMsg)
+                };
+
+                int rowNum = wb.AddRow(cells, hasPic ? 62.0 : (double?)null);
+                if (hasPic) wb.AddImage(rowNum, 13, picBytes, isPng, imgW, imgH);
+            }
+
+            byte[] xlsxBytes = wb.Build();
+            c.Audit("Xuất lịch sử PM khuôn (Excel)", dt.Rows.Count + " dòng, " + photoCount + " ảnh");
+            return new RawResult
+            {
+                Data = xlsxBytes,
+                ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                FileName = "LichSuPMKhuon.xlsx"
             };
         }
 

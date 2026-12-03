@@ -1,0 +1,1 @@
+﻿Shot khuôn: thêm tab Lịch sử PM (các lần PM mọi khuôn, shot chạy giữa 2 lần PM so với chu kỳ, lọc ngày, xuất Excel kèm ảnh).
