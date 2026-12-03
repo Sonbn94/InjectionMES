@@ -1,21 +1,24 @@
-﻿CẬP NHẬT – 2026-12-02 23:34:38
-Gói: 2026-12-02y_tem_qr_tai_png
+﻿CẬP NHẬT – 2026-12-03 07:06:57
+Gói: 2026-12-03a_thaoshot_khongcong
 Lý do / nội dung:
-   In tem QR máy in nhãn: iPrint&Label không nhận ảnh từ bảng Chia sẻ nên thêm lựa chọn "tải ảnh PNG" trực tiếp (mở ảnh trong app).
+   Khuôn có dòng MoldCounter 'Khuôn tháo shot' / 'Shot hỏng' coi như bộ đếm không tăng: không cộng shot máy vào 'dự kiến' (AddReading, PlanUnmount, vw_MoldShotStatus.EstValue qua SQL 65) và không báo 'Chưa chụp shot' tới khi có số đọc thật hoặc lắp lại khuôn. Giờ chốt shot khuôn ca đêm mặc định 08:00 -> 05:00 (moldNightDeadlineHour).
+1. Chạy 65_ThaoShotKhongCong.sql ...
+   Changed database context to 'MES'.
+   65_ThaoShotKhongCong: xong
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-02y_tem_qr_tai_png_20261202_233438\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03a_thaoshot_khongcong_20261203_070657\Web
    + MesWeb.exe
-   + wwwroot\app.js
+   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
-   5 dòng cuối web_20261202.log:
-     2026-12-02 23:33:31 OCR bộ đếm: 1978 ms · gemini-3-flash-preview · Key 1 (dự phòng) · 830+50 tok
-     2026-12-02 23:33:31 OCR bộ đếm: khuôn #183 AI đọc 286911 – nghi sai: lệch -5.874 so với ước tính 292.785
-     2026-12-02 23:34:38 === MesWeb đã dừng ===
-     2026-12-02 23:34:42 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-02 23:34:42 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+   5 dòng cuối web_20261203.log:
+     2026-12-03 06:59:18 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-03 07:06:20 Lỗi xử lý yêu cầu: The specified network name is no longer available
+     2026-12-03 07:06:57 === MesWeb đã dừng ===
+     2026-12-03 07:07:01 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-03 07:07:01 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-02y_tem_qr_tai_png_20261202_233438\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03a_thaoshot_khongcong_20261203_070657\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

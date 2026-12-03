@@ -1,0 +1,1 @@
+﻿Khuôn có dòng MoldCounter 'Khuôn tháo shot' / 'Shot hỏng' coi như bộ đếm không tăng: không cộng shot máy vào 'dự kiến' (AddReading, PlanUnmount, vw_MoldShotStatus.EstValue qua SQL 65) và không báo 'Chưa chụp shot' tới khi có số đọc thật hoặc lắp lại khuôn. Giờ chốt shot khuôn ca đêm mặc định 08:00 -> 05:00 (moldNightDeadlineHour).

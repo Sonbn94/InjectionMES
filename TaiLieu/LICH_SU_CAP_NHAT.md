@@ -2044,3 +2044,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-02x_tem_qr_bang_nhan** lúc 2026-12-02 23:24:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02x_tem_qr_bang_nhan_20261202_232432`
 
 > **Đã cài gói 2026-12-02y_tem_qr_tai_png** lúc 2026-12-02 23:34:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-02y_tem_qr_tai_png_20261202_233438`
+
+> **Đã cài gói 2026-12-03a_thaoshot_khongcong** lúc 2026-12-03 07:07:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03a_thaoshot_khongcong_20261203_070657`

@@ -182,9 +182,24 @@ namespace MesWeb
 
         static object[] LastReading(int mold, DateTime before)
         {
-            var r = Sql.Query("SELECT TOP (1) CounterValue, ReadAt FROM dbo.MoldCounter WHERE MoldId = @k AND CounterValue IS NOT NULL AND ReadAt <= @t ORDER BY ReadAt DESC, Id DESC",
+            var r = Sql.Query("SELECT TOP (1) CounterValue, ReadAt, Id FROM dbo.MoldCounter WHERE MoldId = @k AND CounterValue IS NOT NULL AND ReadAt <= @t ORDER BY ReadAt DESC, Id DESC",
                               "@k", mold, "@t", before);
-            return r.Rows.Count == 0 ? null : new[] { r.Rows[0][0], r.Rows[0][1] };
+            return r.Rows.Count == 0 ? null : new[] { r.Rows[0][0], r.Rows[0][1], r.Rows[0][2] };
+        }
+
+        /// <summary>Mốc tháo shot / shot hỏng đầu tiên sau lần đọc cuối (đến @t, và >= @min nếu có).</summary>
+        static DateTime? DetachAfter(int moldId, DateTime lastAt, int lastId, DateTime to, DateTime? minAt)
+        {
+            string sql = "SELECT TOP (1) ReadAt FROM dbo.MoldCounter " +
+                "WHERE MoldId = @k AND Status <> 'Missing' AND CounterValue IS NULL " +
+                "AND Reason IN (N'Khuôn tháo shot', N'Shot hỏng') " +
+                "AND (ReadAt > @f OR (ReadAt = @f AND Id > @id)) AND ReadAt <= @t" +
+                (minAt.HasValue ? " AND ReadAt >= @min" : "") +
+                " ORDER BY ReadAt ASC, Id ASC";
+            object o = minAt.HasValue
+                ? Sql.Scalar(sql, "@k", moldId, "@f", lastAt, "@id", lastId, "@t", to, "@min", minAt.Value)
+                : Sql.Scalar(sql, "@k", moldId, "@f", lastAt, "@id", lastId, "@t", to);
+            return o == null || o is DBNull ? (DateTime?)null : (DateTime)o;
         }
 
         static long MachineShots(int machine, DateTime from, DateTime to)
@@ -204,9 +219,16 @@ namespace MesWeb
             p.MountValue = mv == null || mv is DBNull ? (long?)null : Convert.ToInt64(mv);
             p.MachineShots = MachineShots(p.MachineId.Value, prev.Start, t);
             var last = LastReading(prev.MoldId, t);
-            if (last != null) { p.LastValue = Convert.ToInt64(last[0]); p.LastReadAt = last[1]; }
-            if (p.MountValue.HasValue) p.Expected = p.MountValue + p.MachineShots;
-            else if (p.LastValue.HasValue && last[1] is DateTime && (DateTime)last[1] <= prev.Start) p.Expected = p.LastValue + p.MachineShots;
+            long expShots = p.MachineShots.Value;
+            if (last != null)
+            {
+                p.LastValue = Convert.ToInt64(last[0]); p.LastReadAt = last[1];
+                DateTime? detachAt = DetachAfter(prev.MoldId, (DateTime)last[1], Convert.ToInt32(last[2]), t, prev.Start);
+                if (detachAt.HasValue)
+                    expShots = detachAt.Value > prev.Start ? MachineShots(p.MachineId.Value, prev.Start, detachAt.Value) : 0;
+            }
+            if (p.MountValue.HasValue) p.Expected = p.MountValue + expShots;
+            else if (p.LastValue.HasValue && last[1] is DateTime && (DateTime)last[1] <= prev.Start) p.Expected = p.LastValue + expShots;
             return p;
         }
 
@@ -524,7 +546,8 @@ namespace MesWeb
                 "JOIN dbo.Machine m ON m.MachineId = st.MountedMachineId " +
                 "LEFT JOIN dbo.Mold md ON md.MoldId = st.MoldId " +
                 "OUTER APPLY (SELECT MAX(c.ReadAt) AS LastReadAt FROM dbo.MoldCounter c " +
-                "WHERE c.MoldId = st.MoldId AND c.CounterValue IS NOT NULL AND c.PhotoFile IS NOT NULL AND c.Status <> 'Missing') lr " +
+                "WHERE c.MoldId = st.MoldId AND c.Status <> 'Missing' AND ((c.CounterValue IS NOT NULL AND c.PhotoFile IS NOT NULL) OR c.Reason IN (N'Khuôn tháo shot', N'Shot hỏng'))) lr " +
+                "OUTER APPLY (SELECT MAX(c.ReadAt) AS DetachAt FROM dbo.MoldCounter c WHERE c.MoldId = st.MoldId AND c.Status <> 'Missing' AND c.Reason IN (N'Khuôn tháo shot', N'Shot hỏng')) td " +
                 "CROSS APPLY (SELECT ISNULL(lr.LastReadAt, st.MountedSince) AS FromAt) f " +
                 "OUTER APPLY (SELECT SUM(n.RealShots + n.EstShots) AS Shots, SUM(n.EstShots) AS EstShots FROM dbo.vw_MoldInterval i " +
                 "CROSS APPLY (SELECT CASE WHEN i.StartTime > f.FromAt THEN i.StartTime ELSE f.FromAt END AS SegStart, " +
@@ -537,6 +560,7 @@ namespace MesWeb
                 "THEN CAST(FLOOR(CAST(DATEDIFF(second, seg.SegStart, seg.SegEnd) AS decimal(18,0)) / md.StdCycleSec) AS bigint) ELSE CAST(0 AS bigint) END AS EstShots) n " +
                 "WHERE i.MoldId = st.MoldId AND i.StartTime < @t AND (i.EndTime IS NULL OR i.EndTime > f.FromAt) AND f.FromAt < @t) sh " +
                 "WHERE st.Active = 1 AND st.NoCounter = 0 AND st.MountedMachineId IS NOT NULL AND f.FromAt IS NOT NULL " +
+                "AND NOT (td.DetachAt IS NOT NULL AND td.DetachAt = lr.LastReadAt AND td.DetachAt >= ISNULL(st.MountedSince, td.DetachAt)) " +   // đã xác nhận tháo shot: bộ đếm không tăng nữa, không cộng thêm
                 "AND ISNULL(sh.Shots, 0) * 100.0 >= @thr * @lim",
                 "@t", now, "@thr", thrPct, "@lim", limit);
         }
@@ -766,12 +790,19 @@ namespace MesWeb
             if (last != null)
             {
                 p.LastValue = Convert.ToInt64(last[0]); p.LastReadAt = last[1];
-                // dự kiến = lần đọc trước + shot máy đếm trên khuôn này từ đó đến nay
-                object est = Sql.Scalar(
-                    "SELECT SUM(n.Shots) FROM dbo.vw_MoldInterval i CROSS APPLY (SELECT SUM(CAST(sh.ShotDelta AS bigint)) AS Shots FROM dbo.Shot sh " +
-                    "WHERE sh.MachineId = i.MachineId AND sh.Ts >= CASE WHEN i.StartTime > @f THEN i.StartTime ELSE @f END AND sh.Ts < CASE WHEN ISNULL(i.EndTime, @t) < @t THEN i.EndTime ELSE @t END) n " +
-                    "WHERE i.MoldId = @k AND i.StartTime < @t AND ISNULL(i.EndTime, '99991231') > @f", "@k", mold, "@f", (DateTime)last[1], "@t", t);
-                p.MachineShots = est == null || est is DBNull ? 0 : Convert.ToInt64(est);
+                DateTime from = (DateTime)last[1];
+                DateTime? detachAt = DetachAfter(mold, from, Convert.ToInt32(last[2]), t, null);
+                DateTime to = detachAt.HasValue ? detachAt.Value : t;
+                // dự kiến = lần đọc trước + shot máy đếm trên khuôn này từ đó đến nay (dừng ở mốc tháo/hỏng nếu có)
+                if (to > from)
+                {
+                    object est = Sql.Scalar(
+                        "SELECT SUM(n.Shots) FROM dbo.vw_MoldInterval i CROSS APPLY (SELECT SUM(CAST(sh.ShotDelta AS bigint)) AS Shots FROM dbo.Shot sh " +
+                        "WHERE sh.MachineId = i.MachineId AND sh.Ts >= CASE WHEN i.StartTime > @f THEN i.StartTime ELSE @f END AND sh.Ts < CASE WHEN ISNULL(i.EndTime, @t) < @t THEN i.EndTime ELSE @t END) n " +
+                        "WHERE i.MoldId = @k AND i.StartTime < @t AND ISNULL(i.EndTime, '99991231') > @f", "@k", mold, "@f", from, "@t", to);
+                    p.MachineShots = est == null || est is DBNull ? 0 : Convert.ToInt64(est);
+                }
+                else p.MachineShots = 0;
                 p.Expected = p.LastValue + p.MachineShots;
             }
             if (p.Value.HasValue) Evaluate(p, "");
