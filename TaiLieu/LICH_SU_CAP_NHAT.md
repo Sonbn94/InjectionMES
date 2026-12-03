@@ -7,6 +7,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (d) – Shot khuôn: huy hiệu số trên chip lọc; Xuất Excel Lịch sử nhập (gói `2026-12-03d_shotkhuon_chip_xuatexcel`)
+**Lý do**: chip lọc tab Danh sách hiện số khuôn khớp; xuất Excel lịch sử nhập shot đủ cột + ảnh.
+**Nội dung**:
+- Tab Danh sách: mỗi chip (Quá hạn PM, Sắp đến hạn, Chờ nhập số, Chờ xác nhận, Đang lắp, Chưa có QR) có huy hiệu đỏ số khuôn khớp (ẩn khi 0).
+- Tab Lịch sử nhập: nút "Xuất Excel" tải .xlsx một sheet (`GET /api/moldshot/logxlsx`, `XlsxWriter.cs` mới) 26 cột (người nhập, giờ nhập hệ thống, người xác nhận…) + ảnh đã cắt nhúng trong ô (trần 80 MB ảnh, TOP 3000 dòng).
+- File: `src/MesWeb/wwwroot/app.js`, `src/MesWeb/MoldShot.cs`, `src/MesWeb/XlsxWriter.cs`, `src/MesWeb/MesWeb.csproj`.
+**Kiểm tra**: MES_THU build, node --check, trang moldshot 3 cỡ 0 lỗi; API xlsx hợp lệ (chưa mở bằng Excel thật). **ĐÃ CÀI 03/12 08:56** (Web, anh Sơn duyệt) – sao lưu `C:\InjectionMES\Backup\2026-12-03d_shotkhuon_chip_xuatexcel_20261203_085645`.
+**Còn lại**: mở thử file xlsx bằng Excel thật.
+
 ## 2026-12-03 (c) – Sắp over shot ở Tổng quan (không bắt chụp); ca đêm chỉ bắt chụp lại khi chạy >= 100 shot; nút Lịch sử nhập shot (gói `2026-12-03c_overshot_cadem`)
 **Lý do**: Sắp over shot hiện ô riêng trên Tổng quan (không bắt chụp, vẫn đẩy điện thoại); ca đêm chỉ bắt chụp lại khi máy chạy >= `moldNightMinShots` (100) shot từ lần chụp có ảnh gần nhất; nút Lịch sử nhập shot trên thẻ máy.
 **Nội dung**:
@@ -2074,3 +2083,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03b_collector_giochot_5h** lúc 2026-12-03 07:08:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03b_collector_giochot_5h_20261203_070845`
 
 > **Đã cài gói 2026-12-03c_overshot_cadem** lúc 2026-12-03 08:01:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03c_overshot_cadem_20261203_080131`
+
+> **Đã cài gói 2026-12-03d_shotkhuon_chip_xuatexcel** lúc 2026-12-03 08:56:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03d_shotkhuon_chip_xuatexcel_20261203_085645`

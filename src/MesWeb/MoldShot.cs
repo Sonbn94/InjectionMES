@@ -4,6 +4,8 @@ using System.Configuration;
 using System.Data;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
+using System.Text;
 using System.Threading;
 using InjectionCollector.Core;
 
@@ -27,6 +29,7 @@ namespace MesWeb
             w.Map("GET", "/api/moldshot", Role.Viewer, Status);
             w.Map("GET", "/api/moldshot/{mold}/history", Role.Viewer, History);
             w.Map("GET", "/api/moldshot/log", Role.Viewer, Log);
+            w.Map("GET", "/api/moldshot/logxlsx", Role.Viewer, LogXlsx);
             w.Map("POST", "/api/moldshot/reading", Role.Supervisor, AddReading);
             w.Map("POST", "/api/moldshot/confirm/{id}", Role.Supervisor, Confirm);
             w.Map("DELETE", "/api/moldshot/reading/{id}", Role.Supervisor, DeleteReading);
@@ -76,16 +79,27 @@ namespace MesWeb
                     "FROM dbo.vw_MoldShotInterval i JOIN dbo.Machine m ON m.MachineId = i.MachineId WHERE i.MoldId = @k ORDER BY i.StartTime DESC", "@k", mold)));
         }
 
-        /// <summary>GET /api/moldshot/log?days=7 – lịch sử mọi lần nhập số đếm khuôn (mọi khuôn), mới nhất trước, tối đa 3000 dòng.
-        /// OcrValue = số AI OCR đọc (lấy từ Geo.ocrValue, chỉ có từ 30/11/2026); Source: ai = giữ nguyên số AI, ai_edit = người sửa số AI, manual = nhập tay, none = không có số.</summary>
-        static object Log(Ctx c)
+        static int LogDays(Ctx c)
         {
             int days;
             if (!int.TryParse(c.Q("days"), out days)) days = 7;
             if (days < 1) days = 1;
             if (days > 366) days = 366;
-            bool ocr = HasOcrColumns();
-            string sql =
+            return days;
+        }
+
+        static bool? _hasConfirmNote;
+        static bool HasConfirmNote()
+        {
+            if (_hasConfirmNote == true) return true;
+            try { _hasConfirmNote = Sql.Scalar("SELECT COL_LENGTH(N'dbo.MoldCounter', N'ConfirmNote')") is short; }
+            catch { _hasConfirmNote = false; }
+            return _hasConfirmNote.Value;
+        }
+
+        static string BuildLogSql(bool ocr, string extraCols = "")
+        {
+            return
                 "SELECT TOP (3000) r.Id, r.MoldId, md.Code AS MoldCode, " + Api.MoldNameSqlPublic + " AS MoldName, md.ProductName, " +
                 (QrApi.Installed() ? "md.AssetCode" : "CAST(NULL AS nvarchar(30))") + " AS AssetCode, " +
                 "r.Kind, r.ReadAt, r.CounterValue, r.IsReset, r.ExpectedValue, r.Deviation, r.Status, r.Reason, r.Note, r.CreatedBy, r.CreatedAt, r.ConfirmedBy, r.ConfirmedAt, " +
@@ -96,12 +110,209 @@ namespace MesWeb
                     : "0 AS HasCrop, CAST(NULL AS varchar(60)) AS CounterSerial, CAST(NULL AS decimal(6,4)) AS Glare, CAST(NULL AS bigint) AS OcrValue, " +
                       "CASE WHEN r.CounterValue IS NULL THEN 'none' ELSE 'manual' END AS Source, ") +
                 (QrApi.HasVerifyColumn() ? "r.QrVerified" : "CAST(NULL AS bit) AS QrVerified") + ", " +
-                "m.Code AS Machine " +
+                "m.Code AS Machine" +
+                (string.IsNullOrEmpty(extraCols) ? "" : ", " + extraCols) + " " +
                 "FROM dbo.MoldCounter r JOIN dbo.Mold md ON md.MoldId = r.MoldId LEFT JOIN dbo.Machine m ON m.MachineId = r.MachineId " +
                 (ocr ? "CROSS APPLY (SELECT CASE WHEN ISJSON(r.Geo) = 1 THEN TRY_CAST(JSON_VALUE(r.Geo, '$.ocrValue') AS bigint) END AS V) o " : "") +
                 "WHERE r.ReadAt >= DATEADD(day, 1 - @d, CAST(CAST(SYSDATETIME() AS date) AS datetime2)) " +
                 "ORDER BY r.ReadAt DESC, r.Id DESC";
+        }
+
+        /// <summary>GET /api/moldshot/log?days=7 – lịch sử mọi lần nhập số đếm khuôn (mọi khuôn), mới nhất trước, tối đa 3000 dòng.
+        /// OcrValue = số AI OCR đọc (lấy từ Geo.ocrValue, chỉ có từ 30/11/2026); Source: ai = giữ nguyên số AI, ai_edit = người sửa số AI, manual = nhập tay, none = không có số.</summary>
+        static object Log(Ctx c)
+        {
+            int days = LogDays(c);
+            string sql = BuildLogSql(HasOcrColumns());
             return Safe(() => Json.Obj("days", days, "rows", Sql.Query(sql, "@d", days)));
+        }
+
+        /// <summary>GET /api/moldshot/logxlsx?days=7 – xuất Excel (.xlsx) một sheet kèm ảnh bộ đếm đã cắt nhúng trong ô (giới hạn tổng ảnh 80 MB).</summary>
+        static object LogXlsx(Ctx c)
+        {
+            const long MaxXlsxPhotoBytes = 80L * 1024 * 1024;
+            int days = LogDays(c);
+            bool ocr = HasOcrColumns();
+            string extra = (HasConfirmNote() ? "r.ConfirmNote" : "CAST(NULL AS nvarchar(300)) AS ConfirmNote") + ", r.PhotoFile, " +
+                           (ocr ? "r.CropFile" : "CAST(NULL AS nvarchar(260)) AS CropFile");
+            DataTable dt = (DataTable)Safe(() => (object)Sql.Query(BuildLogSql(ocr, extra), "@d", days));
+
+            var wb = new XlsxWriter("Lịch sử nhập shot");
+            wb.SetFreeze(1, 1);
+            wb.EnableAutoFilter(true);
+            wb.SetColumns(9, 17, 28, 14, 15, 26, 11, 12, 13, 8, 13, 18, 13, 11, 15, 22, 28, 16, 19, 16, 19, 26, 10, 16, 10, 25);
+            wb.AddHeader(
+                "Id", "Thời điểm đọc", "Khuôn", "Mã khuôn", "Mã QR", "Sản phẩm", "Máy", "Loại",
+                "Số shot", "Reset", "Số AI OCR", "Nguồn", "Số dự kiến", "Độ lệch", "Trạng thái",
+                "Lý do", "Ghi chú", "Người nhập", "Giờ nhập hệ thống", "Người xác nhận", "Giờ xác nhận",
+                "Ghi chú xác nhận", "QR khớp", "Serial bộ đếm", "Độ chói", "Ảnh bộ đếm (đã cắt)"
+            );
+
+            long totalBytes = 0;
+            bool overLimit = false;
+            int photoCount = 0;
+
+            foreach (DataRow r in dt.Rows)
+            {
+                string photoMsg;
+                byte[] picBytes;
+                bool isPng;
+                int imgW, imgH;
+                bool hasPic = ReadRowPhoto(r["CropFile"], r["PhotoFile"], MaxXlsxPhotoBytes, ref totalBytes, ref overLimit, out photoMsg, out picBytes, out isPng, out imgW, out imgH);
+                if (hasPic) photoCount++;
+
+                var cells = new[]
+                {
+                    XlsxCell.FromValue(r["Id"]),
+                    XlsxCell.Str(CsvDt(r["ReadAt"], "dd/MM/yyyy HH:mm")),
+                    XlsxCell.Str(Str(r["MoldName"])),
+                    XlsxCell.Str(Str(r["MoldCode"])),
+                    XlsxCell.Str(Str(r["AssetCode"])),
+                    XlsxCell.Str(Str(r["ProductName"])),
+                    XlsxCell.Str(Str(r["Machine"])),
+                    XlsxCell.Str(LogKindText(r["Kind"])),
+                    XlsxCell.FromValue(r["CounterValue"]),
+                    XlsxCell.Str(CsvBool(r["IsReset"], false)),
+                    XlsxCell.FromValue(r["OcrValue"]),
+                    XlsxCell.Str(LogSourceText(r["Source"])),
+                    XlsxCell.FromValue(r["ExpectedValue"]),
+                    XlsxCell.FromValue(r["Deviation"]),
+                    XlsxCell.Str(LogStatusText(r["Status"])),
+                    XlsxCell.Str(Str(r["Reason"])),
+                    XlsxCell.Str(Str(r["Note"])),
+                    XlsxCell.Str(Str(r["CreatedBy"])),
+                    XlsxCell.Str(CsvDt(r["CreatedAt"], "dd/MM/yyyy HH:mm:ss")),
+                    XlsxCell.Str(Str(r["ConfirmedBy"])),
+                    XlsxCell.Str(CsvDt(r["ConfirmedAt"], "dd/MM/yyyy HH:mm:ss")),
+                    XlsxCell.Str(Str(r["ConfirmNote"])),
+                    XlsxCell.Str(CsvBool(r["QrVerified"], true)),
+                    XlsxCell.Str(Str(r["CounterSerial"])),
+                    XlsxCell.FromValue(r["Glare"]),
+                    hasPic ? XlsxCell.Blank() : XlsxCell.Str(photoMsg)
+                };
+
+                int rowNum = wb.AddRow(cells, hasPic ? 62.0 : (double?)null);
+                if (hasPic) wb.AddImage(rowNum, 26, picBytes, isPng, imgW, imgH);
+            }
+
+            byte[] xlsxBytes = wb.Build();
+            c.Audit("Xuất lịch sử nhập shot (Excel)", dt.Rows.Count + " dòng, " + photoCount + " ảnh");
+            return new RawResult
+            {
+                Data = xlsxBytes,
+                ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                FileName = "LichSuNhapShot_" + DateTime.Now.ToString("yyyyMMdd_HHmm", CultureInfo.InvariantCulture) + ".xlsx"
+            };
+        }
+
+        static bool ReadRowPhoto(object rawCrop, object rawPhoto, long maxBytes, ref long totalBytes, ref bool overLimit,
+            out string statusText, out byte[] bytes, out bool isPng, out int imgW, out int imgH)
+        {
+            statusText = "";
+            bytes = null;
+            isPng = false;
+            imgW = 0;
+            imgH = 0;
+
+            string cropRel = Str(rawCrop);
+            string photoRel = Str(rawPhoto);
+            string rel = !string.IsNullOrWhiteSpace(cropRel) ? cropRel : photoRel;
+            if (string.IsNullOrWhiteSpace(rel))
+            {
+                statusText = "Không có ảnh";
+                return false;
+            }
+            if (overLimit)
+            {
+                statusText = "Bỏ qua (quá lớn, chọn ít ngày hơn)";
+                return false;
+            }
+
+            string full = PhotoStore.Full(rel);
+            if (full == null)
+            {
+                statusText = "Ảnh không còn";
+                return false;
+            }
+            var fi = new FileInfo(full);
+            if (!fi.Exists)
+            {
+                statusText = "Ảnh không còn";
+                return false;
+            }
+            if (totalBytes + fi.Length > maxBytes)
+            {
+                overLimit = true;
+                statusText = "Bỏ qua (quá lớn, chọn ít ngày hơn)";
+                return false;
+            }
+
+            try { bytes = File.ReadAllBytes(full); }
+            catch
+            {
+                statusText = "Ảnh không còn";
+                return false;
+            }
+            if (totalBytes + bytes.Length > maxBytes)
+            {
+                bytes = null;
+                overLimit = true;
+                statusText = "Bỏ qua (quá lớn, chọn ít ngày hơn)";
+                return false;
+            }
+
+            if (!XlsxWriter.TryGetImageSize(bytes, out isPng, out imgW, out imgH))
+            {
+                bytes = null;
+                return false;
+            }
+
+            totalBytes += bytes.Length;
+            return true;
+        }
+
+        static string Str(object v) { return v == null || v == DBNull.Value ? "" : Convert.ToString(v, CultureInfo.InvariantCulture); }
+        static string CsvDt(object v, string fmt) { return v is DateTime ? ((DateTime)v).ToString(fmt, CultureInfo.InvariantCulture) : ""; }
+        static string CsvBool(object v, bool emptyOnNull)
+        {
+            if (v == null || v == DBNull.Value) return emptyOnNull ? "" : "Không";
+            return Convert.ToBoolean(v) ? "Có" : "Không";
+        }
+        static string LogKindText(object v)
+        {
+            string s = Str(v);
+            switch (s)
+            {
+                case "Check": return "Kiểm tra";
+                case "Maint": return "Bảo dưỡng";
+                case "Mount": return "Lắp";
+                case "Unmount": return "Tháo";
+                default: return s;
+            }
+        }
+        static string LogSourceText(object v)
+        {
+            string s = Str(v);
+            switch (s)
+            {
+                case "ai": return "AI OCR giữ nguyên";
+                case "ai_edit": return "Người sửa số AI";
+                case "manual": return "Nhập tay";
+                case "none": return "Không có số";
+                default: return s;
+            }
+        }
+        static string LogStatusText(object v)
+        {
+            string s = Str(v);
+            switch (s)
+            {
+                case "OK": return "OK";
+                case "Pending": return "Chờ xác nhận";
+                case "Confirmed": return "Đã xác nhận";
+                case "Missing": return "Thiếu số";
+                default: return s;
+            }
         }
 
         static object Photo(Ctx c)

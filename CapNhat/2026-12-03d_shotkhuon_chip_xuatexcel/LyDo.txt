@@ -1,0 +1,1 @@
+﻿Shot khuôn: chip lọc ở tab Danh sách hiện huy hiệu số khuôn; tab Lịch sử nhập có nút Xuất Excel (.xlsx 26 cột + ảnh nhúng).

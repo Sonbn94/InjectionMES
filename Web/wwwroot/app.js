@@ -4411,6 +4411,7 @@ function pageMoldShot(page, params) {
     ],
     afterQ: [qrFind],
     chips: ['Quá hạn PM', 'Sắp đến hạn', 'Chờ nhập số', 'Chờ xác nhận', 'Đang lắp', 'Chưa có QR'],
+    chipCounts: true,
     groups: function () {
       return [
         { id: '2', label: 'Quá hạn PM', icon: 'alert-octagon' },
@@ -4625,7 +4626,11 @@ function pageMoldShot(page, params) {
     ];
     var F = navSearchPage(et.x.log, {
       noSearch: true, unit: 'lần',
-      tools: [days, btn('Tải lại', reload), btn('Xuất CSV', function () { exportCsv('LichSuNhapShot', F.box.querySelector('table.grid') ? shown : [], cols); }), cap],
+      tools: [days, btn('Tải lại', reload), btn('Xuất Excel', function () {
+        if (!F.box.querySelector('table.grid')) { toast('Chưa có dữ liệu.'); return; }
+        var a = h('a', { href: '/api/moldshot/logxlsx?' + qs({ days: days.value }), download: 'LichSuNhapShot.xlsx' });
+        document.body.appendChild(a); a.click(); a.remove();
+      }), cap],
       chips: ['AI OCR', 'Nhập tay', 'Có ảnh', 'Chờ xác nhận'],
       groups: function (rows) {
         var has = {}, icons = { ai: 'robot', ai_edit: 'pencil', manual: 'hand-finger', none: 'circle-off' };
@@ -6524,11 +6529,12 @@ function navSearchPage(page, o) {
   var nav = h('div', { class: 'sysnav' }), box = h('div', { class: 'bkbox syscfg', style: 'display:flex;flex-direction:column;min-height:0' });
   page.appendChild(top); if ((o.chips || []).length) page.appendChild(chipsBar); (o.before || []).forEach(function (e) { if (e) page.appendChild(e); }); page.appendChild(h('div', { class: 'syslayout' }, [nav, box]));
   (o.chips || []).forEach(function (lbl) {
-    chipsBar.appendChild(h('button', { type: 'button', class: 'syshchip', text: lbl, onclick: function () {
+    var kids = o.chipCounts ? [h('span', { text: lbl }), h('span', { class: 'navcount syshcnt' })] : lbl;
+    chipsBar.appendChild(h('button', { type: 'button', class: 'syshchip', 'data-lbl': lbl, onclick: function () {
       q.value = fold(q.value.trim()) === fold(lbl) ? '' : lbl;
       if (q.value) activeGrp = '';
       redraw();
-    } }));
+    } }, kids));
   });
   q.addEventListener('input', function () {
     if (activeGrp && q.value.trim()) {
@@ -6561,7 +6567,17 @@ function navSearchPage(page, o) {
       nb.btn.classList.toggle('on', activeGrp === id);
       nb.btn.classList.toggle('dim', ws.length > 0 && m === 0);
     });
-    [].forEach.call(chipsBar.children, function (c) { c.classList.toggle('on', fold(q.value.trim()) === fold(c.textContent)); });
+    var rowTexts = o.chipCounts && chipsBar.children.length ? rows.map(function (r) { return fold(o.text(r)); }) : null;
+    [].forEach.call(chipsBar.children, function (c) {
+      var lbl = c.getAttribute('data-lbl') || '';
+      c.classList.toggle('on', fold(q.value.trim()) === fold(lbl));
+      if (rowTexts) {
+        var fl = fold(lbl), n = 0, i;
+        for (i = 0; i < rowTexts.length; i++) if (rowTexts[i].indexOf(fl) >= 0) n++;
+        var sp = c.querySelector('.syshcnt');
+        if (sp) { sp.textContent = n > 99 ? '99+' : String(n); sp.style.display = n ? '' : 'none'; }
+      }
+    });
     cnt.textContent = (ws.length || activeGrp) ? vis.length + ' / ' + rows.length + ' ' + (o.unit || '') : rows.length + ' ' + (o.unit || '');
     clear(box);
     if (!vis.length && rows.length) box.appendChild(h('div', { class: 'empty' }, [h('div', { text: 'Không có mục nào khớp bộ lọc hiện tại.' }), btn('Hiện tất cả', function () { q.value = ''; activeGrp = ''; redraw(); }, 'primary')]));

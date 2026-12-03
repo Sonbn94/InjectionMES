@@ -65,6 +65,7 @@
     <Compile Include="WebPush.cs" />
     <Compile Include="Notify.cs" />
     <Compile Include="Xlsx.cs" />
+    <Compile Include="XlsxWriter.cs" />
     <Compile Include="ShotReport.cs" />
     <Compile Include="Analysis.cs" />
     <Compile Include="ShotHour.cs" />

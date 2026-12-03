@@ -1,26 +1,21 @@
-﻿CẬP NHẬT – 2026-12-03 08:01:31
-Gói: 2026-12-03c_overshot_cadem
+﻿CẬP NHẬT – 2026-12-03 08:56:45
+Gói: 2026-12-03d_shotkhuon_chip_xuatexcel
 Lý do / nội dung:
-   Sắp over shot hiện ô riêng trên Tổng quan (không bắt chụp, vẫn đẩy điện thoại); ca đêm chỉ bắt chụp lại khi máy chạy >= moldNightMinShots (100) shot từ lần chụp có ảnh gần nhất; nút Lịch sử nhập shot trên thẻ máy.
+   Shot khuôn: chip lọc ở tab Danh sách hiện huy hiệu số khuôn; tab Lịch sử nhập có nút Xuất Excel (.xlsx 26 cột + ảnh nhúng).
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03c_overshot_cadem_20261203_080131\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03d_shotkhuon_chip_xuatexcel_20261203_085645\Web
    + MesWeb.exe
    + wwwroot\app.js
-   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
-2. Cập nhật Collector (dịch vụ InjectionCollector)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03c_overshot_cadem_20261203_080131\Collector
-   + InjectionCollector.exe
-   Dịch vụ InjectionCollector: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261203.log:
-     2026-12-03 08:01:35 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-03 08:01:35 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-12-03 08:01:39 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 19/10–01/01, PO tuần 29 mã, bỏ 100 mã không Injection
-     2026-12-03 08:01:48 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-03 08:01:48 Lỗi xử lý yêu cầu: An operation was attempted on a nonexistent network connection
+     2026-12-03 08:45:06 Lý do dừng tự động: đã gán 3 sự kiện.
+     2026-12-03 08:53:05 Điều kiện đúc: tự lưu A-01 #511 CHANGE (13 thông số đổi), A-11 #512 MOUNT (27 thông số đổi)
+     2026-12-03 08:56:45 === MesWeb đã dừng ===
+     2026-12-03 08:56:49 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-03 08:56:49 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03c_overshot_cadem_20261203_080131\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03d_shotkhuon_chip_xuatexcel_20261203_085645\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
