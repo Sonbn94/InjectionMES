@@ -8,6 +8,14 @@ chạy thật (**production**) tại xưởng KB Tech (chủ dự án: anh Sơn)
 > (`.agents/skills/injection-mes/SKILL.md` hoặc bản global `~/.gemini/config/skills/injection-mes/SKILL.md`),
 > đồng thời đối chiếu bản nguyên tắc nền tại `.specify/memory/constitution.md` và ngữ
 > cảnh mới nhất tại `TaiLieu/TIEP_TUC.md`.
+>
+> **Chế độ Kỹ sư trưởng trực tiếp (Hydrogen Tech Lead):** Khi anh Sơn làm việc trực tiếp
+> với **Gemini 4 Hydrogen** trong Antigravity (không qua Claude), kích hoạt thêm skill
+> **`hydrogen-tech-lead`** (`.agents/skills/hydrogen-tech-lead/SKILL.md`) để tự chủ
+> khảo sát, lập kế hoạch, gọi subagent review/kiểm thử độc lập, kiểm chứng trên `MES_THU`
+> (`CongCu\MayChuThu\ChayKiemTra.bat` / `CongCu\ChuTrinh.ps1`) và đóng gói (`CongCu\DongGoi.ps1`).
+> Quy trình phối hợp 2 vai trò với Claude ở `.agents/skills/tech-lead-coder/SKILL.md`
+> vẫn được giữ nguyên để dùng song song khi cần.
 
 ## 1. Giao tiếp & Phạm vi
 - **Giải thích tiếng Việt trước mọi thao tác sửa file/chạy lệnh:** Trước khi gọi bất kỳ 
