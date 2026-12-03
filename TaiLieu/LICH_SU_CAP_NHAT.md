@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (q) – Collector: nạp lại cấu hình, Modbus/EM63/FANUC, Sumitomo (gói `2026-12-03n_collector_sumitomo_modbus`)
+**Lý do**: rà soát Collector 03/12 (`TaiLieu/RA_SOAT_COLLECTOR_SQL_2026-12.md` A2.3, A2.6, A3.1–A3.3, A3.6, A4.1–A4.8).
+**Nội dung** (`src/InjectionCollector`): TakeOver chép _emgShots/_emgSinceShot/_doorSince/_paramsJson/_alarmText/_setLast/_activeAlarms; Sync Join ngoài lock + không thêm runner khi đang dừng; FocasDriver báo "ALARM" khi EMERGENCY + alm≠0 không đọc được nội dung; _emgSinceShot hạn max(600 s, 10×chu kỳ); Modbus: máy mới tính ExtraShots, bộ đếm về 0 không Warn, đóng TcpClient khi lỗi connect, kiểm MBAP (TID/Protocol/FC/độ dài; Unit ID lệch chỉ Warn), SeedCounter 16-bit; Em63: StopCheck, STOPREP ≤ 3 s, retry File.Move, SlowRefreshed khi COLLECT.DAT đổi; Sumitomo: KeepAlive 30/5 s, Station quản lý 8504/8505, 8504 timeout 60 s, SumitomoServer.Stop()/_shutdown không ACK khi dừng, Reading.MorePending đọc shot dồn 50 ms, giờ máy (offset 0x1A) chỉ cho shot dồn hợp lệ không lùi, _pollMs cập nhật khi Configure; drainExtra giữ nguyên.
+**Cách cập nhật**: gói Collector, cài 03/12/2026 23:43 (dừng/khởi động lại dịch vụ InjectionCollector).
+**Kiểm tra**: build Release|x86 0 lỗi; review `mes-reviewer` (không lỗi chặn). CHƯA thử trên máy Sumitomo/Moxa thật trước khi cài → theo dõi log 1–2 ngày (mục "CẦN KIỂM" của review). Sau cài: dịch vụ Running; MachineLive 37 máy, máy không lỗi 28 trước → 28 sau.
+**Quay lại**: chép `C:\InjectionMES\Backup\2026-12-03n_collector_sumitomo_modbus_20261203_234336\Collector` vào `C:\InjectionMES\Collector` (dừng dịch vụ InjectionCollector trước).
+
+---
 ## 2026-12-03 (p) – Grafana lệch múi giờ 7 h (06 Truyền thông, 04 Check sheet, cột giờ bảng 02/03) + công cụ kiểm thử (không gói)
 **Lý do**: rà soát 03/12 (`TaiLieu/RA_SOAT_COLLECTOR_SQL_2026-12.md` B2.1, B2.2, E5): 06/04 dùng thẳng `$__timeFilter` trên cột giờ VN → mất 7 giờ dữ liệu mới nhất; cột giờ trong bảng hiển thị lệch +7 h.
 **Nội dung**: `CongCu/TaoDashboardTruyenThong.ps1`, `TaoDashboardCheckSheet.ps1` (thêm `-Out`): lọc `fn_ToLocal($__timeFrom/To())`, trục `fn_ToUtc(..) AS time` → sinh lại `06-truyen-thong.json`, `04-check-sheet.json`. Sửa tay `03-chi-tiet-may.json` (cột Bắt đầu/Kết thúc/Thời gian qua `fn_ToUtc`), `02-oee.json` (cột Ngày dạng chuỗi). Công cụ: KiemTra.mjs cổng CDP động; KiemTraGiaoDien.js bắt `unhandledrejection`, chờ theo fetch; ChuTrinh.ps1 tìm MSBuild qua vswhere, `node --check sw.js`, chạy 99_SelfTest trên MES_THU khi `-Sql`; MayChuThu.ps1 cảnh báo exe cũ hơn mã nguồn.
@@ -2210,3 +2218,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03l_ghi_db_an_toan** lúc 2026-12-03 23:20:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03l_ghi_db_an_toan_20261203_231959`
 
 > **Đã cài gói 2026-12-03m_sql_don_du_lieu_oee** lúc 2026-12-03 23:31:19 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03m_sql_don_du_lieu_oee_20261203_233118`
+
+> **Đã cài gói 2026-12-03n_collector_sumitomo_modbus** lúc 2026-12-03 23:43:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03n_collector_sumitomo_modbus_20261203_234336`

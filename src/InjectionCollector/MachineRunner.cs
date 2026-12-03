@@ -45,6 +45,7 @@ namespace InjectionCollector
         // 26/11/2026: tự nhận biết máy mở cửa lấy hàng bằng tay (FANUC báo EMERGENCY khi cửa mở): lúc ra các shot có EMERGENCY xen giữa
         readonly Queue<DateTime> _emgShots = new Queue<DateTime>();
         bool _emgSinceShot;
+        DateTime _emgLastAt = DateTime.MinValue;   // lần cuối thấy EMERGENCY một mình (03/12/2026: _emgSinceShot hết hạn)
         DateTime? _doorSince;                      // lúc cửa bắt đầu mở (EMERGENCY bật) – máy mở cửa lấy hàng
         static double DoorNoStdSec { get { return SysSettings.Num("doorNoStdSec"); } }   // khuôn chưa khai báo chu kỳ chuẩn: cửa mở tối đa (mặc định 60 s) vẫn tính Chạy
         static int DoorLikeMin { get { return SysSettings.Int("doorLikeCount"); } }       // >= N lần "EMERGENCY rồi lại ra shot" trong doorLikeHours giờ → máy mở cửa lấy hàng
@@ -102,6 +103,12 @@ namespace InjectionCollector
             if (old == null || !old._statusKnown) return;
             _lastCounter = old._lastCounter; _lastCounterAt = old._lastCounterAt; _lastShot = old._lastShot;
             _status = old._status; _since = old._since; _statusKnown = true; _lastCycle = old._lastCycle;
+            // 03/12/2026: chép thêm trạng thái nhận biết mở cửa / thông số / cảnh báo đang mở (trước đây mất → báo Alarm nhầm, ParamsJson = NULL tới shot kế)
+            foreach (var t in old._emgShots) _emgShots.Enqueue(t);
+            _emgSinceShot = old._emgSinceShot; _emgLastAt = old._emgLastAt; _doorSince = old._doorSince;
+            _paramsJson = old._paramsJson; _alarmText = old._alarmText;
+            _setLast = new Dictionary<string, double>(old._setLast, StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in old._activeAlarms) _activeAlarms[kv.Key] = kv.Value;      // cảnh báo còn mở: không ghi "bắt đầu" lần nữa
             _handedOver = true;
         }
 
@@ -144,7 +151,8 @@ namespace InjectionCollector
                 }
             }
             catch (Exception ex) { Log.Warn(Info.Code + ": không đọc được MachineLive – " + ex.Message, Info.MachineId); }
-            try { _setLast = _db.LoadSetpoints(Info.MachineId); } catch { }
+            if (!_handedOver || _setLast.Count == 0)                                  // 03/12/2026: đã nhận _setLast từ bộ đọc cũ thì không nạp lại từ DB (có thể chưa kịp ghi)
+                try { _setLast = _db.LoadSetpoints(Info.MachineId); } catch { }
             if (!_handedOver) _db.EnqueueAlarmEnd(Info.MachineId, DateTime.Now, null, null);      // đóng cảnh báo còn mở từ lần chạy trước (03/12/2026: nạp lại cấu hình thì không cắt đôi cảnh báo đang mở)
             try
             {
@@ -160,6 +168,10 @@ namespace InjectionCollector
                 SetStatus(MachineStatus.Offline, null, "Cấu hình sai: " + ex.Message);
                 return;
             }
+            var em = _driver as Em63Driver;
+            if (em != null) em.StopCheck = () => _stop;                                        // 03/12/2026: ExecuteJob thoát sớm khi dịch vụ dừng
+            var mbd = _driver as ModbusIoDriver;
+            if (mbd != null && _lastCounter.HasValue) mbd.SeedCounter(_lastCounter.Value);    // 03/12/2026: bộ đếm 16 bit không mất phần quay vòng khi nạp lại cấu hình
             var fd = _driver as FocasDriver;
             if (fd != null)
                 Log.Info(Info.Code + ": trục vít " + (fd.ScrewDiameter > 0 ? "D" + fd.ScrewDiameter : "chưa khai báo (không bù)")
@@ -210,7 +222,7 @@ namespace InjectionCollector
                     Sleep(5000);
                     continue;
                 }
-                Sleep(Math.Max(200, Info.PollIntervalMs));
+                Sleep(rd != null && rd.MorePending ? 50 : Math.Max(200, Info.PollIntervalMs));      // 03/12/2026: còn shot dồn thì đọc tiếp ngay
             }
 
             try { _driver.Dispose(); } catch { }
@@ -254,7 +266,7 @@ namespace InjectionCollector
 
             // ---- bộ đếm shot
             long? counter = r.ShotCounter;
-            if (r.ExtraShots > 0) counter = (_lastCounter ?? 0) + r.ExtraShots;
+            if (r.ExtraShots > 0) counter = (_lastCounter ?? 0) + r.ExtraShots;      // máy mới (_lastCounter = null): shot đầu vẫn tính = ExtraShots (03/12/2026)
             else if (!counter.HasValue) counter = _lastCounter;
 
             if (counter.HasValue)
@@ -270,11 +282,12 @@ namespace InjectionCollector
                         // (trước đây > 500 shot bị bỏ hẳn, vd. 3 giờ × 20 s = 540 shot mất khỏi sản lượng và số shot khuôn)
                         shots = (int)d; recovered = true;
                     }
-                    else if (d < 0 && counter.Value > 0 && counter.Value <= 5) shots = (int)counter.Value;   // máy vừa đặt lại bộ đếm
+                    else if (d < 0 && counter.Value >= 0 && counter.Value <= 5) shots = (int)counter.Value;   // 03/12/2026: về đúng 0 → 0 shot, không báo Warn giả   // máy vừa đặt lại bộ đếm
                     else if (d != 0) Log.Warn(Info.Code + ": bộ đếm shot đổi từ " + _lastCounter + " thành " + counter + " – lấy làm mốc mới", Info.MachineId);
                     if (recovered)
                         Log.Warn(Info.Code + ": bù " + d + " shot máy chạy trong lúc gián đoạn từ " + _lastCounterAt.Value.ToString("dd/MM HH:mm:ss") + " (bộ đếm " + _lastCounter + " → " + counter + ")", Info.MachineId);
                 }
+                else if (r.ExtraShots > 0) shots = r.ExtraShots;               // 03/12/2026: máy mới chưa có mốc bộ đếm – xung đầu tiên vẫn là shot
                 _lastCounter = counter; _lastCounterAt = now;
 
                 if (shots > 0)
@@ -292,7 +305,8 @@ namespace InjectionCollector
                     _paramsJson = perShot.Count > 0 ? JsonOut.Object(perShot) : null;
                     _db.EnqueueShot(Info.MachineId, ts, counter, shots, cycle, _paramsJson);
                     _lastShot = ts;
-                    if (_emgSinceShot) _emgShots.Enqueue(now);          // shot này ra sau 1 lần EMERGENCY (mở cửa lấy hàng)
+                    // shot này ra sau 1 lần EMERGENCY (mở cửa lấy hàng) – 03/12/2026: chỉ tính khi shot ra trong max(600 s, 10 × chu kỳ chuẩn) kể từ lần EMERGENCY cuối
+                    if (_emgSinceShot && (now - _emgLastAt).TotalSeconds <= Math.Max(600, 10 * (_stdCycle ?? 0))) _emgShots.Enqueue(now);
                     _emgSinceShot = false;
                     wroteShot = true;
                 }
@@ -306,7 +320,7 @@ namespace InjectionCollector
             //    Máy đó: cửa mở <= 1 chu kỳ chuẩn (60 s nếu khuôn chưa có chu kỳ chuẩn) → vẫn Chạy (lấy hàng bình thường);
             //    cửa mở lâu hơn → CẢ LẦN mở cửa tính Dừng, ghi "MỞ CỬA" (tính từ lúc mở cửa) – anh Sơn chốt 26/11/2026.
             //  - Máy chưa nhận biết: còn ra shot trong cửa sổ chạy → Chạy; hết shot mà EMERGENCY → Lỗi như cũ.
-            if (emgOnly) { _emgSinceShot = true; if (!_doorSince.HasValue) _doorSince = now; } else _doorSince = null;
+            if (emgOnly) { _emgSinceShot = true; _emgLastAt = now; if (!_doorSince.HasValue) _doorSince = now; } else _doorSince = null;
             double doorHours = SysSettings.Num("doorLikeHours");
             while (_emgShots.Count > 0 && (now - _emgShots.Peek()).TotalHours > doorHours) _emgShots.Dequeue();
             bool doorLike = _emgShots.Count >= DoorLikeMin, producing = _lastShot.HasValue && (now - _lastShot.Value).TotalSeconds <= window;

@@ -374,6 +374,10 @@ namespace InjectionCollector.Drivers
             r.Alarm = emg != 0 || (alm != 0 && !batteryLow);
             if (r.Alarm == true) r.AlarmText = emg != 0 ? "EMERGENCY" : "ALARM";
             if (r.Alarm == true && _readAlarmMsg) ReadAlarmMessages(r, emg != 0);
+            // 03/12/2026: EMERGENCY kèm alarm thật mà không đọc được nội dung (máy không hỗ trợ / lỗi tạm) → báo thêm mục "ALARM" để MachineRunner
+            // không coi là "EMERGENCY một mình" (mở cửa) và nuốt mất alarm thật
+            if (emg != 0 && alm != 0 && !batteryLow && r.Alarms == null)
+                r.Alarms = new List<AlarmItem> { new AlarmItem { Message = "EMERGENCY" }, new AlarmItem { Message = "ALARM" } };
         }
 
         /// <summary>Đọc nội dung cảnh báo (nếu bộ điều khiển hỗ trợ cnc_rdalmmsg2).</summary>

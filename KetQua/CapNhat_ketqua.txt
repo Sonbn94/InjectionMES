@@ -1,27 +1,20 @@
-﻿CẬP NHẬT – 2026-12-03 23:31:18
-Gói: 2026-12-03m_sql_don_du_lieu_oee
+﻿CẬP NHẬT – 2026-12-03 23:43:36
+Gói: 2026-12-03n_collector_sumitomo_modbus
 Lý do / nội dung:
-   SQL: sửa tự nối lý do dừng cắt cụt đuôi; dọn dữ liệu theo máy (không quét cả bảng), tỉa Params theo mốc từng máy, dọn DowntimeReasonLog / thông báo treo, nén PAGE bảng hạng 2; OEE: shot chưa có khuôn không làm mất P cả ca, ngày nghỉ tăng ca chỉ tính giờ có chạy, lọc máy giống ShotHour; bổ sung 44–48 vào thứ tự cài.
-1. Chạy 67_DonDuLieuVaTuNoi.sql ...
-   Changed database context to 'MES'.
-   dbo.StatusEvent: đã nén PAGE.
-   dbo.ShotHour: đã nén PAGE.
-   dbo.Notification: đã nén PAGE.
-   dbo.NotificationUser: đã nén PAGE.
-   dbo.ParamChange: đã nén PAGE.
-   dbo.MoldConditionValue: đã nén PAGE.
-   67_DonDuLieuVaTuNoi: xong
-1. Chạy 68_OeeThieuKhuonTangCa.sql ...
-   Changed database context to 'MES'.
+   Collector: nạp lại cấu hình giữ trạng thái mở cửa / thông số / cảnh báo; Sync không khóa lâu; FANUC EMERGENCY kèm alarm thật không bị nuốt; Modbus kiểm khung MBAP + giữ bộ đếm 16-bit khi nạp lại; EM63 dừng nhanh; Sumitomo: KeepAlive, đóng socket cũ 8504/8505, dừng dịch vụ không ACK shot, đọc shot dồn nhanh, giờ máy cho shot dồn.
+2. Cập nhật Collector (dịch vụ InjectionCollector)
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03n_collector_sumitomo_modbus_20261203_234336\Collector
+   + InjectionCollector.exe
+   Dịch vụ InjectionCollector: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261203.log:
-     2026-12-03 22:59:06 Lý do dừng tự động: đã gán 1 sự kiện.
      2026-12-03 23:01:05 Điều kiện đúc: tự lưu A-05 #558 CHANGE (2 thông số đổi)
      2026-12-03 23:08:06 Lý do dừng tự động: đã gán 2 sự kiện.
      2026-12-03 23:20:12 Lý do dừng tự động: đã gán 7 sự kiện.
      2026-12-03 23:30:05 Điều kiện đúc: tự lưu A-12 #559 MOUNT
+     2026-12-03 23:34:06 Lý do dừng tự động: đã gán 1 sự kiện.
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03m_sql_don_du_lieu_oee_20261203_233118\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03n_collector_sumitomo_modbus_20261203_234336\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

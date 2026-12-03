@@ -42,6 +42,7 @@ namespace InjectionCollector.Drivers
         /// null = không gửi. Phần tử 0 = "C300" (ô 0 máy giữ cố định).</summary>
         readonly string[] _pushList;
         SumitomoServer.Station _st;
+        DateTime _lastShotTs = DateTime.MinValue;                // giờ shot đã gán lần trước (không cho giờ máy lùi thời gian)
         double? _lastCounter, _lastCycle;
         Dictionary<string, double> _lastValues = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
@@ -123,10 +124,12 @@ namespace InjectionCollector.Drivers
             if (_st == null || !_st.Alive(_offlineSec) && !_st.HasPending)
                 throw new Exception("máy " + _ip + " không gửi dữ liệu quá " + _offlineSec + " s (mất kết nối 8501/8502)");
             if (_pushList != null) _st.WantPush(_pushList);
-            var r = new Reading { Setpoints = _setpoints.Count > 0 ? _setpoints : null };
+            var r = new Reading { Setpoints = _setpoints.Count > 0 ? _setpoints : null, SlowRefreshed = false };
             string[] items; SumitomoServer.Shot shot = _st.NextShot(out items);
             if (shot != null && items != null)
             {
+                r.SlowRefreshed = true;                                  // chỉ lần đọc có shot mới mới là dữ liệu mới (03/12/2026)
+                r.MorePending = _st.HasPending;                          // còn shot dồn → đọc tiếp sau 50 ms
                 var raw = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < shot.Values.Length && i < items.Length; i++)
                 {
@@ -150,6 +153,13 @@ namespace InjectionCollector.Drivers
                 _lastCycle = vals.TryGetValue(_cycleTag, out x) && x > 0 && x < 3600 ? x : (double?)null;
                 _lastValues = vals;
                 r.ShotTime = shot.At;                                    // lúc máy chủ nhận shot (không phải lúc ghi)
+                // 03/12/2026: shot dồn / nhận trễ → dùng giờ máy ghi trong bản ghi, chỉ khi hợp lệ (không quá Now + 2 phút, không cũ hơn 7 ngày).
+                // Shot trực tiếp luôn dùng giờ nhận; giờ máy không được lùi so với shot đã ghi trước đó (nếu lùi thì dùng giờ nhận).
+                var nowT = DateTime.Now;
+                if (shot.Backlog && shot.MachineAt.HasValue && shot.MachineAt.Value <= nowT && shot.MachineAt.Value >= nowT.AddDays(-7)
+                    && shot.MachineAt.Value > _lastShotTs)
+                    r.ShotTime = shot.MachineAt.Value;
+                if (r.ShotTime.HasValue && r.ShotTime.Value > _lastShotTs) _lastShotTs = r.ShotTime.Value;
             }
             foreach (var kv in _lastValues) r.Values[kv.Key] = kv.Value;
             if (_lastCounter.HasValue) r.ShotCounter = (long)Math.Round(_lastCounter.Value);
@@ -170,8 +180,11 @@ namespace InjectionCollector.Drivers
         static readonly List<TcpListener> Listeners = new List<TcpListener>();
         static int _syncPort = 8501, _asyncPort = 8502, _dtpOutPort = 8504, _dtpInPort = 8505, _pollMs = 1000;
         static bool _started;
+        static volatile bool _shutdown;            // đặt trong Stop(): không mở lại cổng cho tới khi dịch vụ khởi động lại (ResetShutdown)
+        static volatile bool _stopping;            // dịch vụ đang dừng: luồng Sync ngừng hỏi / ACK (03/12/2026)
+        static int _gen;                           // thế hệ lắng nghe: vòng Accept cũ tự thoát sau Stop()
 
-        public class Shot { public string[] Values; public DateTime At; }
+        public class Shot { public string[] Values; public DateTime At; public DateTime? MachineAt; public bool Backlog; }
 
         /// <summary>Trạng thái của 1 máy (theo IP).</summary>
         public class Station
@@ -182,7 +195,7 @@ namespace InjectionCollector.Drivers
             public string[] Items;                       // danh sách mã cột (record loại 5)
             public readonly Queue<Shot> Shots = new Queue<Shot>();
             public readonly Dictionary<int, string> Events = new Dictionary<int, string>();   // nội dung gần nhất theo loại record 8502
-            public Socket SyncSock, AsyncSock;
+            public Socket SyncSock, AsyncSock, DtpOutSock, DtpInSock;   // 03/12/2026: quản lý cả 8504/8505 (đóng socket cũ khi máy nối lại)
             bool _warnNoItems;
 
             // ---- gửi danh sách mã cột xuống máy (27/11/2026, xem SendItemList)
@@ -252,10 +265,10 @@ namespace InjectionCollector.Drivers
         {
             lock (Lk)
             {
+                _pollMs = Math.Max(200, Math.Min(10000, (int)MiniJson.Num(cfg, "SyncPollMs", 1000)));   // 03/12/2026: cập nhật được khi nạp lại cấu hình (cổng thì không đổi lúc chạy)
                 if (_started) return;
                 _syncPort = (int)MiniJson.Num(cfg, "SyncPort", 8501); _asyncPort = (int)MiniJson.Num(cfg, "AsyncPort", 8502);
                 _dtpOutPort = (int)MiniJson.Num(cfg, "DtpOutPort", 8504); _dtpInPort = (int)MiniJson.Num(cfg, "DtpInPort", 8505);
-                _pollMs = Math.Max(200, Math.Min(10000, (int)MiniJson.Num(cfg, "SyncPollMs", 1000)));
             }
         }
 
@@ -265,8 +278,8 @@ namespace InjectionCollector.Drivers
         {
             lock (Lk)
             {
-                if (_started) return;
-                _started = true;
+                if (_started || _shutdown) return;                       // đang tắt dịch vụ: runner nối lại không được mở lại 4 cổng
+                _started = true; _stopping = false; int gen = ++_gen;
                 foreach (int port in new[] { _syncPort, _asyncPort, _dtpOutPort, _dtpInPort })
                 {
                     var l = new TcpListener(IPAddress.Any, port);
@@ -277,11 +290,37 @@ namespace InjectionCollector.Drivers
                         continue;
                     }
                     int p = port;
-                    new Thread(() => AcceptLoop(l, p)) { IsBackground = true, Name = "Sumi-" + p }.Start();
+                    new Thread(() => AcceptLoop(l, p, gen)) { IsBackground = true, Name = "Sumi-" + p }.Start();
                 }
                 Log.Info("Sumitomo iii: đang lắng nghe " + ListenInfo() + ", hỏi shot mỗi " + _pollMs + " ms");
             }
         }
+
+        /// <summary>03/12/2026: dịch vụ dừng. Ngừng hỏi máy và KHÔNG ACK nữa (máy giữ shot chưa ACK, gửi lại khi chạy lại), đóng cổng lắng nghe + mọi socket.
+        /// Không làm gì nếu chưa Start. Start lại được (EnsureStarted).</summary>
+        public static void Stop()
+        {
+            var socks = new List<Socket>(); List<TcpListener> ls;
+            lock (Lk)
+            {
+                _shutdown = true;
+                if (!_started) return;
+                _stopping = true; _started = false; _gen++;
+                ls = new List<TcpListener>(Listeners); Listeners.Clear();
+                foreach (var st in Stations.Values)
+                    lock (st)
+                    {
+                        foreach (var x in new[] { st.SyncSock, st.AsyncSock, st.DtpOutSock, st.DtpInSock }) if (x != null) socks.Add(x);
+                        st.SyncSock = st.AsyncSock = st.DtpOutSock = st.DtpInSock = null;
+                    }
+            }
+            foreach (var l in ls) try { l.Stop(); } catch { }
+            foreach (var x in socks) try { x.Close(); } catch { }
+            Log.Info("Sumitomo iii: đã dừng lắng nghe, không ACK shot mới");
+        }
+
+        /// <summary>CollectorHost.Start gọi: dịch vụ chạy lại thì cho phép mở cổng lại.</summary>
+        public static void ResetShutdown() { lock (Lk) _shutdown = false; }
 
         public static Station Register(string ip, string code)
         {
@@ -349,11 +388,13 @@ namespace InjectionCollector.Drivers
             // 15 s sau vẫn không có bộ đọc mới (máy bị tắt thu thập / xóa): đóng kết nối để máy GIỮ shot, không ACK vào bộ nhớ không ai đọc
             System.Threading.Tasks.Task.Delay(15000).ContinueWith(_ =>
             {
-                Socket a, b;
+                Socket a, b, c, d;
                 lock (Lk) { if (st.Code != null) return; }
-                lock (st) { a = st.SyncSock; b = st.AsyncSock; st.SyncSock = st.AsyncSock = null; st.Shots.Clear(); }
+                lock (st) { a = st.SyncSock; b = st.AsyncSock; c = st.DtpOutSock; d = st.DtpInSock; st.SyncSock = st.AsyncSock = st.DtpOutSock = st.DtpInSock = null; st.Shots.Clear(); }
                 if (a != null) try { a.Close(); } catch { }
                 if (b != null) try { b.Close(); } catch { }
+                if (c != null) try { c.Close(); } catch { }
+                if (d != null) try { d.Close(); } catch { }
             });
         }
 
@@ -366,13 +407,26 @@ namespace InjectionCollector.Drivers
             }
         }
 
-        static void AcceptLoop(TcpListener l, int port)
+        /// <summary>Bật TCP KeepAlive (30 s / 5 s) để socket của máy mất nguồn / rút mạng bị phát hiện, luồng thoát (03/12/2026).</summary>
+        static void KeepAlive(Socket s)
         {
-            while (true)
+            try
+            {
+                s.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+                var b = new byte[12];
+                BitConverter.GetBytes(1).CopyTo(b, 0); BitConverter.GetBytes(30000).CopyTo(b, 4); BitConverter.GetBytes(5000).CopyTo(b, 8);
+                s.IOControl(IOControlCode.KeepAliveValues, b, null);
+            }
+            catch { }
+        }
+
+        static void AcceptLoop(TcpListener l, int port, int gen)
+        {
+            while (gen == _gen)
             {
                 Socket s;
                 try { s = l.AcceptSocket(); }
-                catch { Thread.Sleep(1000); continue; }
+                catch { if (gen != _gen) return; Thread.Sleep(1000); continue; }
                 string ip = ((IPEndPoint)s.RemoteEndPoint).Address.ToString();
                 var st = Find(ip);
                 if (st == null)
@@ -383,7 +437,7 @@ namespace InjectionCollector.Drivers
                     try { s.Close(); } catch { }
                     continue;
                 }
-                s.NoDelay = true;
+                s.NoDelay = true; KeepAlive(s);
                 new Thread(() => Session(s, ip, port, st)) { IsBackground = true, Name = "Sumi-" + port + "-" + ip }.Start();
             }
         }
@@ -431,6 +485,8 @@ namespace InjectionCollector.Drivers
                 {
                     if (st.SyncSock == s) st.SyncSock = null;
                     if (st.AsyncSock == s) st.AsyncSock = null;
+                    if (st.DtpOutSock == s) st.DtpOutSock = null;
+                    if (st.DtpInSock == s) st.DtpInSock = null;
                 }
                 try { s.Close(); } catch { }
             }
@@ -454,13 +510,14 @@ namespace InjectionCollector.Drivers
             // ghi nhật ký mỗi 5 phút khi máy chưa trả shot nào, và ghi ngay khi gặp loại bản ghi lạ trên 8501.
             int polls = 0, nonEmpty = 0, shotRecs = 0; DateTime sessionAt = DateTime.Now, nextSummary = DateTime.Now.AddMinutes(5);
             var seenTypes = new Dictionary<int, int>(); var warnedTypes = new HashSet<int>();
-            while (true)
+            while (!_stopping)
             {
                 lock (st) if (st.SyncSock != s) return;               // máy đã kết nối lại bằng socket mới
                 seq = (byte)(seq == 255 ? 1 : seq + 1);
                 Send(s, Build(seq, CH_SYNC, 0, 1, new byte[] { 1, 0 }, 0));   // 01 = CS_DATA_SHOT
                 var f = ReadFrame(s, 40000);
                 if (f == null) throw new Exception("máy đóng kết nối");
+                if (_stopping) return;                                 // 03/12/2026: dịch vụ dừng – bỏ khung này, KHÔNG ACK (máy giữ lại shot)
                 var shots = new List<Shot>();
                 polls++;
                 if (f.Len > 0)
@@ -469,7 +526,7 @@ namespace InjectionCollector.Drivers
                     foreach (var rec in ParseRecords(f.Data))
                     {
                         int tc; seenTypes.TryGetValue(rec.Type, out tc); seenTypes[rec.Type] = tc + 1;
-                        if (rec.Type == 1) { shots.Add(new Shot { Values = rec.Text.Split(','), At = DateTime.Now }); shotRecs++; }
+                        if (rec.Type == 1) { shots.Add(new Shot { Values = rec.Text.Split(','), At = DateTime.Now, MachineAt = rec.MachineTime }); shotRecs++; }
                         else if (warnedTypes.Add(rec.Type))
                             Log.Warn((st.Code ?? st.Ip) + ": Sumitomo 8501 nhận bản ghi loại " + rec.Type + " (không phải shot) – nội dung \"" + (rec.Text.Length > 200 ? rec.Text.Substring(0, 200) + "…" : rec.Text) + "\" (khung mã 0x" + f.Code.ToString("X2") + ", " + f.Len + " byte)");
                     }
@@ -484,8 +541,11 @@ namespace InjectionCollector.Drivers
                 lock (st)
                 {
                     st.LastRx = DateTime.Now;
+                    bool backlog = shots.Count > 1 || st.Shots.Count > 0;        // shot dồn (máy gửi bù / runner chưa kịp lấy) – 03/12/2026
+                    foreach (var sh in shots) sh.Backlog = backlog;
                     foreach (var sh in shots) { st.Shots.Enqueue(sh); while (st.Shots.Count > MaxQueue) st.Shots.Dequeue(); }
                 }
+                if (_stopping) return;
                 Send(s, Ack(f.Seq, CH_SYNC, 0));                       // đã nhận vào bộ nhớ → máy xóa khỏi hàng đợi
                 Thread.Sleep(_pollMs);
             }
@@ -546,8 +606,9 @@ namespace InjectionCollector.Drivers
             lock (st) { first = !st.DtpInLogged; st.DtpInLogged = true; }
             if (first) Log.Info((st.Code ?? st.Ip) + ": Sumitomo đã kết nối cổng yêu cầu 8505");
             byte seq = 0;
-            while (true)
+            while (!_stopping)
             {
+                lock (st) if (st.DtpInSock != s) return;               // máy đã nối lại bằng socket mới (03/12/2026)
                 string[] req;
                 lock (st) { req = st.PushPending; if (req != null) { st.PushPending = null; st.PushNext = DateTime.Now.AddMinutes(60); } }
                 if (req != null)
@@ -598,11 +659,26 @@ namespace InjectionCollector.Drivers
         // ---- 8504 (Dtp OutSock): máy gửi yêu cầu điều kiện ép – chỉ đọc
         static void Dtp(Socket s, Station st, int port)
         {
+            // 03/12/2026: ghi nhận socket 8504/8505 của máy; máy nối lại cùng cổng thì đóng socket cũ (luồng cũ thoát do lỗi) – không rò socket + luồng
+            Socket oldSock;
+            lock (st)
+            {
+                if (port == _dtpInPort) { oldSock = st.DtpInSock; st.DtpInSock = s; } else { oldSock = st.DtpOutSock; st.DtpOutSock = s; }
+            }
+            if (oldSock != null && oldSock != s) try { oldSock.Close(); } catch { }
             if (port == _dtpInPort) { DtpIn(s, st); return; }
             Send(s, Ack(0, CH_DTP, 0));
-            while (true)
+            while (!_stopping)
             {
-                var f = ReadFrame(s, 0, true);
+                Frame f;
+                try { f = ReadFrame(s, 60000, true); }
+                catch (SocketException ex) when (ex.SocketErrorCode == SocketError.TimedOut)
+                {
+                    // kênh rảnh 60 s: còn sống (KeepAlive lo phần mất nguồn) thì chờ tiếp, đã đóng thì thoát
+                    if (s.Poll(0, SelectMode.SelectRead) && s.Available == 0) throw new Exception("máy đóng kết nối");
+                    lock (st) if (st.DtpOutSock != s) return;
+                    continue;
+                }
                 if (f == null) throw new Exception("máy đóng kết nối");
                 if (port != _dtpOutPort) continue;
                 byte[] sub = new byte[0x16];
@@ -623,7 +699,7 @@ namespace InjectionCollector.Drivers
         // ================================================================ khung truyền (little-endian)
         // Header 16 byte: [0] seq | [1] mã kênh | [2] station | [C] u16 số record / code (≠ 0 khi PC gửi) | [E] u16 độ dài data
         public class Frame { public byte Seq, Code; public ushort Num, Len; public byte[] Data; }
-        public class Record { public byte Type, B; public string Text = ""; }
+        public class Record { public byte Type, B; public string Text = ""; public DateTime? MachineTime; }
 
         public static byte[] Build(byte seq, byte code, byte b2, ushort num, byte[] data, int extraZero)
         {
@@ -677,6 +753,8 @@ namespace InjectionCollector.Drivers
             while (p + 0x24 <= d.Length)
             {
                 var r = new Record { Type = d[p], B = d[p + 1] };
+                try { r.MachineTime = new DateTime(BitConverter.ToUInt16(d, p + 0x1A), d[p + 0x1C], d[p + 0x1D], d[p + 0x1E], d[p + 0x1F], d[p + 0x20]); }   // giờ máy (năm u16 + tháng, ngày, giờ, phút, giây: u8) – 03/12/2026
+                catch { }
                 int q = p + 0x24;
                 while (q + 1 < d.Length && !(d[q] == 0 && d[q + 1] == 0)) q += 2;
                 r.Text = Encoding.Unicode.GetString(d, p + 0x24, Math.Max(0, Math.Min(q, d.Length) - (p + 0x24)));

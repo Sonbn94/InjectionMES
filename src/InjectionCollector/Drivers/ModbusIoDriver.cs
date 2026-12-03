@@ -13,13 +13,15 @@ namespace InjectionCollector.Drivers
         NetworkStream _s;
         ushort _tid;
         readonly byte _unit;
+        bool _unitWarned;
 
         public ModbusTcpClient(string ip, int port, byte unitId, int timeoutMs)
         {
             _unit = unitId;
             var ar = _tcp.BeginConnect(ip, port, null, null);
             if (!ar.AsyncWaitHandle.WaitOne(timeoutMs)) { _tcp.Close(); throw new IOException("Modbus: không kết nối được " + ip + ":" + port); }
-            _tcp.EndConnect(ar);
+            try { _tcp.EndConnect(ar); }
+            catch { try { _tcp.Close(); } catch { } throw; }          // 03/12/2026: bị từ chối kết nối thì đóng TcpClient (trước đây rò socket)
             _tcp.ReceiveTimeout = timeoutMs; _tcp.SendTimeout = timeoutMs;
             _s = _tcp.GetStream();
         }
@@ -30,10 +32,23 @@ namespace InjectionCollector.Drivers
             var req = new byte[] { (byte)(_tid >> 8), (byte)_tid, 0, 0, 0, 6, _unit, fc,
                                    (byte)(start >> 8), (byte)start, (byte)(count >> 8), (byte)count };
             _s.Write(req, 0, req.Length);
-            var head = ReadExact(9);
-            if ((head[7] & 0x80) != 0) throw new IOException("Modbus exception code " + head[8]);
+            var head = ReadHeader(fc);
             int len = head[8];
+            if (((head[4] << 8) | head[5]) != len + 3) { Dispose(); throw new IOException("Modbus: độ dài khung không khớp"); }
             return ReadExact(len);
+        }
+
+        /// <summary>Đọc 9 byte đầu (MBAP + FC + byte đầu PDU) và kiểm: Transaction ID, Protocol ID, Unit ID, mã hàm (03/12/2026).
+        /// Lệch khung → đóng kết nối, ném lỗi để lần sau nối lại; FC|0x80 → ném "Modbus exception code N".</summary>
+        byte[] ReadHeader(byte fc)
+        {
+            var head = ReadExact(9);
+            if (((head[0] << 8) | head[1]) != _tid || head[2] != 0 || head[3] != 0)
+            { Dispose(); throw new IOException("Modbus: khung trả lời lệch (TID/Protocol) – nối lại"); }
+            if (head[6] != _unit && !_unitWarned) { _unitWarned = true; Log.Warn("Modbus: Unit ID trả lời " + head[6] + " khác " + _unit + " (chỉ cảnh báo, không ngắt kết nối)"); }
+            if (head[7] == (fc | 0x80)) throw new IOException("Modbus exception code " + head[8]);
+            if (head[7] != fc) { Dispose(); throw new IOException("Modbus: mã hàm trả lời " + head[7] + " khác " + fc + " – nối lại"); }
+            return head;
         }
 
         byte[] ReadExact(int n)
@@ -70,8 +85,7 @@ namespace InjectionCollector.Drivers
             var req = new byte[] { (byte)(_tid >> 8), (byte)_tid, 0, 0, 0, 6, _unit, 5,
                                    (byte)(addr >> 8), (byte)addr, (byte)(on ? 0xFF : 0x00), 0 };
             _s.Write(req, 0, req.Length);
-            var head = ReadExact(9);
-            if ((head[7] & 0x80) != 0) throw new IOException("Modbus exception code " + head[8]);
+            ReadHeader(5);
             ReadExact(3); // FC05 echo 12 byte (exception chỉ 9 byte)
         }
 
@@ -164,6 +178,12 @@ namespace InjectionCollector.Drivers
                 }
                 catch { Disconnect(); throw; }      // lỗi mạng / timeout: bỏ kết nối (tránh lệch gói), MachineRunner tự kết nối lại
             }
+        }
+
+        /// <summary>Mốc bộ đếm cũ (MachineRunner truyền sau khi nạp lại cấu hình): chế độ 16 bit khởi tạo phần đã quay vòng để không mất / lệch shot (03/12/2026).</summary>
+        public void SeedCounter(long lastCounter)
+        {
+            if (_useCounter && !_counter32 && !_raw16.HasValue && lastCounter > 0) _wrap16 = (lastCounter / 65536) * 65536;
         }
 
         public void Disconnect()

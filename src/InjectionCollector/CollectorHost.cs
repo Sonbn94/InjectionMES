@@ -44,6 +44,7 @@ namespace InjectionCollector
         {
             Log.Info("=== InjectionCollector khởi động ===");
             Log.Info("Cấu hình: " + _pwdNote);
+            InjectionCollector.Drivers.SumitomoServer.ResetShutdown();
             Log.Important += (level, machineId, msg) => _db.EnqueueLog(level, machineId, msg);
             _db.StartWriter();
             _stop = false;
@@ -56,6 +57,7 @@ namespace InjectionCollector
             Log.Info("Đang dừng...");
             _stop = true;
             if (_sup != null) _sup.Join(5000);
+            SumitomoDriversStop();
             List<MachineRunner> all;
             lock (_runners) { all = _runners.Values.Concat(_stopping.Values).ToList(); _runners.Clear(); _stopping.Clear(); }
             foreach (var r in all) r.RequestStop(serviceStopping: true);     // mỗi máy ghi "Mất kết nối" trước khi dừng (24/11/2026)
@@ -64,6 +66,12 @@ namespace InjectionCollector
             foreach (var r in all) r.Join((int)Math.Max(100, 20000 - sw.ElapsedMilliseconds));
             _db.StopWriter(25000);
             Log.Info("=== InjectionCollector đã dừng ===");
+        }
+
+        /// <summary>03/12/2026: dừng máy chủ Sumitomo TRƯỚC khi dừng các runner – ngừng hỏi / ACK shot mới (máy giữ lại, không mất khi runner đã tắt).</summary>
+        static void SumitomoDriversStop()
+        {
+            try { InjectionCollector.Drivers.SumitomoServer.Stop(); } catch (Exception ex) { Log.Warn("Dừng máy chủ Sumitomo lỗi: " + ex.Message); }
         }
 
         void Supervise()
@@ -102,9 +110,10 @@ namespace InjectionCollector
 
         void Sync(List<MachineInfo> machines)
         {
+            var wanted = machines.ToDictionary(m => m.MachineId);
+            var removed = new List<MachineRunner>();
             lock (_runners)
             {
-                var wanted = machines.ToDictionary(m => m.MachineId);
                 // bỏ máy bị tắt / xóa / đổi cấu hình
                 foreach (var id in _runners.Keys.ToList())
                 {
@@ -113,12 +122,19 @@ namespace InjectionCollector
                     {
                         var r = _runners[id];
                         r.RequestStop();
-                        r.Join(10000);
+                        removed.Add(r);                                            // 03/12/2026: Join ngoài lock (không treo Supervisor / Stop khi 1 máy dừng chậm)
                         _runners.Remove(id);
                         _stopping[id] = r;                                         // giữ lại: trạng thái cho bộ đọc mới, chờ luồng cũ dừng hẳn
                         Log.Info(r.Info.Code + ": gỡ khỏi danh sách (tắt hoặc đổi cấu hình)");
                     }
                 }
+            }
+            // chờ luồng cũ dừng (tổng hạn 10 s) – máy mới chỉ chạy khi luồng cũ đã dừng hẳn (kiểm IsAlive bên dưới), nên thứ tự vẫn đúng
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var r in removed) r.Join((int)Math.Max(100, 10000 - sw.ElapsedMilliseconds));
+            lock (_runners)
+            {
+                if (_stop) return;                                                 // Stop() đã Clear() – không tạo runner mới
                 // thêm máy mới
                 foreach (var m in machines)
                 {

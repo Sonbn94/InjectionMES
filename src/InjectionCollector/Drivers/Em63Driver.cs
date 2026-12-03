@@ -28,8 +28,17 @@ namespace InjectionCollector.Drivers
             // Ghi file tạm rồi đổi tên => máy không đọc phải file đang ghi dở
             string tmp = Path.Combine(_dir, f + ".tmp"), dst = Path.Combine(_dir, f);
             File.WriteAllText(tmp, c, Encoding.ASCII);
-            if (File.Exists(dst)) File.Delete(dst);
-            File.Move(tmp, dst);
+            // 03/12/2026: máy / chương trình khác đang giữ file đích → thử lại 3 lần, cách 200 ms
+            for (int i = 1; ; i++)
+            {
+                try
+                {
+                    if (File.Exists(dst)) File.Delete(dst);
+                    File.Move(tmp, dst);
+                    return;
+                }
+                catch (IOException) when (i < 3) { Thread.Sleep(200); }
+            }
         }
 
         public string ReadOrNull(string f)
@@ -111,6 +120,9 @@ namespace InjectionCollector.Drivers
         readonly List<string> _params = new List<string>();
         readonly HashSet<string> _setpoints = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int _session;
+        string _lastDat;                            // nội dung COLLECT.DAT lần đọc trước (nhận biết dữ liệu shot mới – 03/12/2026)
+        /// <summary>MachineRunner đặt: trả true khi luồng đang bị yêu cầu dừng → ExecuteJob thoát sớm thay vì chờ hết ResponseTimeoutSec (03/12/2026).</summary>
+        public Func<bool> StopCheck;
 
         public bool IsConnected { get; private set; }
 
@@ -147,20 +159,22 @@ namespace InjectionCollector.Drivers
                 "REPORT " + JobName + " REWRITE \"" + MPath(JobName + ".DAT") + "\"\r\n" +
                 "  START IMMEDIATE\r\n  STOP NEVER\r\n  CYCLIC SHOT " + _shotInterval + "\r\n" +
                 "  PARAMETERS\r\n    " + string.Join(", ", _params) + ";\r\n";
-            ExecuteJob(JobName, job);
+            ExecuteJob(JobName, job, _timeout, false);
+            _lastDat = null;
             IsConnected = true;
         }
 
-        void ExecuteJob(string jobName, string jobText)
+        void ExecuteJob(string jobName, string jobText, int timeoutSec, bool ignoreStop)
         {
             _session = (_session + 1) % 10000;
             string sess = "SESS" + _session.ToString("0000");
             _tr.Delete(sess + ".RSP");
             _tr.Write(jobName + ".JOB", jobText);
             _tr.Write(sess + ".REQ", _session.ToString("00000000") + " EXECUTE \"" + MPath(jobName + ".JOB") + "\";\r\n");
-            DateTime until = DateTime.Now.AddSeconds(_timeout);
+            DateTime until = DateTime.Now.AddSeconds(timeoutSec);
             while (DateTime.Now < until)
             {
+                if (!ignoreStop && StopCheck != null && StopCheck()) throw new OperationCanceledException("EM63: dừng khi đang chờ máy trả lời");
                 string rsp = _tr.ReadOrNull(sess + ".RSP");
                 if (rsp != null)
                 {
@@ -171,15 +185,17 @@ namespace InjectionCollector.Drivers
                 }
                 Thread.Sleep(300);
             }
-            throw new TimeoutException("EM63: máy không trả lời " + sess + ".RSP sau " + _timeout + "s");
+            throw new TimeoutException("EM63: máy không trả lời " + sess + ".RSP sau " + timeoutSec + "s");
         }
 
         public Reading Read()
         {
-            var r = new Reading { Setpoints = _setpoints };
+            var r = new Reading { Setpoints = _setpoints, SlowRefreshed = false };
             string txt = _tr.ReadOrNull(JobName + ".DAT");
             if (string.IsNullOrWhiteSpace(txt)) return r;
 
+            r.SlowRefreshed = txt != _lastDat;       // chỉ coi là "đã đọc mới" khi file COLLECT.DAT đổi (có shot mới) – 03/12/2026
+            _lastDat = txt;
             var lines = txt.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
             if (lines.Length < 2) return r;
             var names = SplitCsv(lines[0]);
@@ -213,7 +229,7 @@ namespace InjectionCollector.Drivers
         public void Disconnect()
         {
             if (!IsConnected) return;
-            try { ExecuteJob("STOPREP", "JOB STOPREP RESPONSE \"" + MPath("STOPREP.LOG") + "\";\r\nABORT REPORT " + JobName + ";\r\n"); }
+            try { ExecuteJob("STOPREP", "JOB STOPREP RESPONSE \"" + MPath("STOPREP.LOG") + "\";\r\nABORT REPORT " + JobName + ";\r\n", Math.Min(_timeout, 3), true); }   // 03/12/2026: chờ tối đa 3 s
             catch { }
             IsConnected = false;
         }

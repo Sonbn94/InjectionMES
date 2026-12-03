@@ -53,6 +53,8 @@ namespace InjectionCollector.Core
         public bool SlowRefreshed = true;
         /// <summary>Thời điểm shot thật (driver nhận dữ liệu theo sự kiện, vd. Sumitomo); null = lúc đọc.</summary>
         public DateTime? ShotTime;
+        /// <summary>true = driver còn shot đã nhận chờ đọc tiếp (Sumitomo bù shot dồn) → MachineRunner đọc lại sau 50 ms thay vì PollIntervalMs (03/12/2026).</summary>
+        public bool MorePending;
     }
 
     public class AlarmItem
