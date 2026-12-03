@@ -7,6 +7,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (l) – Grafana "5. Andon TV" gọn cho TV xưởng: 2 ô trên nền tối chữ màu theo nhịp, LỖI = 0 nền tối, bảng mã hàng xếp mã có KH ca trước, cột `Bao lâu` (sửa `CongCu/TaoDashboardAndon.ps1`, không gói)
+**Lý do**: góp ý màn hình Andon từ xa: ô PO tuần nền đỏ chiếm 1/4 màn hình lấn ô LỖI; bảng tiến độ đầu toàn mã chưa gán máy 0 %; cột phút thô khó đọc.
+**Nội dung**: canvas trên (h 7→6): nền `#1f2937`, số % và viền 6 px màu theo nhịp (đỏ < 75 / cam 75–90 / xanh ≥ 90, xám = chưa đủ dữ liệu), chữ cỡ 34/88/40 tách dòng. Ô `LỖI` = 0 nền `#2C3235`, ≥ 1 đỏ (giống ô Alarm sơ đồ xưởng). Bảng "Tiến độ theo mã hàng": mã có KH ca lên trước, xếp theo nhịp ca thấp nhất; mã chỉ có PO tuần dồn cuối. Bảng "Máy cần chú ý": `TOP 11`, cột `Bao lâu` (24' / 5h05 / 6 ngày) thay `Phút`. Hai bảng y=10, h=17.
+**Cách cập nhật**: chạy `CongCu\TaoDashboardAndon.ps1` → ghi `Grafana\dashboards\05-andon-tv.json`, Grafana tự nạp sau 60 s. Kiosk: `http://<IP>:3000/d/mes-andon?orgId=1&kiosk` + F11.
+**Kiểm tra**: xem trước Grafana thử 3099 với số liệu thật 1920×1080 (anh Sơn duyệt ảnh 2 vòng); 9 panel, uid `mes-andon`; truy vấn bảng < 110 ms. Chưa thấy dạng `N ngày` trên số liệu thật (lúc thử không có máy mất kết nối trong 11 dòng đầu).
+**Quay lại**: `git checkout <commit trước> -- Grafana/dashboards/05-andon-tv.json CongCu/TaoDashboardAndon.ps1`.
+
 ## 2026-12-03 (k) – Grafana "0. Sơ đồ xưởng" gọn cho TV xưởng: thẻ máy 4 dòng, đỏ chỉ cho Alarm, bảng chú ý xếp lại, ô giờ + ca (sửa `CongCu/TaoDashboardSoDo.ps1`, không gói)
 **Lý do**: góp ý TV xưởng nhìn từ 5 m: thẻ máy quá nhiều chữ, màu đỏ/cam của tiến độ làm loãng ô Alarm, bảng chú ý bị máy mất kết nối nhiều ngày chiếm hết.
 **Nội dung**: thẻ máy chỉ còn mã máy (22) · trạng thái + thời gian (16) · mã khuôn (14) · hộp `Ca %` (18) – bỏ tên SP, SL/KH ca, PO %, SL/PO, P %; hộp `Ca %` nền tối, chữ sáng theo tiến độ (cam sáng < 75 / vàng chanh 75–90 / xanh lá sáng ≥ 90, xám = chưa KH). Ô Tiến độ ca / PO tuần / OEE ca nền tối chữ màu. Ô KPI `Alarm` = 0 nền tối, ≥ 1 mới đỏ. Bảng "Máy cần chú ý" (id 10): Alarm → Dừng lâu nhất → Mất kết nối, cột `Bao lâu` (45' / 2h10 / 6 ngày) thay `Từ lúc`, cao h=16. Panel mới id 17: thứ + ngày + giờ + ca (`dbo.Shift`). Thanh "LỐI ĐI KHU B" w=18.

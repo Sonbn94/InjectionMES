@@ -127,14 +127,14 @@ FROM a
     $pr = $b.prefix
     $els.Add([ordered]@{ name = "${pr}_bg"; type = 'rectangle'; constraint = [ordered]@{ horizontal = 'scale'; vertical = 'scale' }
       placement = [ordered]@{ top = 0; bottom = 0; left = $b.left; right = $b.right }
-      background = [ordered]@{ color = [ordered]@{ field = "${pr}_g"; fixed = '#6b7280' } }
-      border = [ordered]@{ width = 0; radius = 6 }; config = [ordered]@{} })
-    $els.Add((TextEl "${pr}_lbl" $b.label  0  72 $b.left $b.right 40  ([ordered]@{ fixed = '#ffffff' }) 'transparent' $true))
-    $els.Add((TextEl "${pr}_p"   "${pr}_p" 26 24 $b.left $b.right 110 ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
-    $els.Add((TextEl "${pr}_s"   "${pr}_s" 74 0  $b.left $b.right 48  ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
+      background = [ordered]@{ color = [ordered]@{ fixed = '#1f2937' } }
+      border = [ordered]@{ width = 6; radius = 6; color = [ordered]@{ field = "${pr}_g"; fixed = '#6b7280' } }; config = [ordered]@{} })
+    $els.Add((TextEl "${pr}_lbl" $b.label  0  74 $b.left $b.right 34  ([ordered]@{ fixed = '#ffffff' }) 'transparent' $true))
+    $els.Add((TextEl "${pr}_p"   "${pr}_p" 24 30 $b.left $b.right 88  ([ordered]@{ field = "${pr}_g"; fixed = '#ffffff' }) 'transparent'))
+    $els.Add((TextEl "${pr}_s"   "${pr}_s" 72 4  $b.left $b.right 40  ([ordered]@{ fixed = '#e5e7eb' }) 'transparent'))
   }
   [ordered]@{
-    id = $script:id; type = 'canvas'; title = ''; gridPos = [ordered]@{ x = 0; y = 0; w = 24; h = 7 }; datasource = $ds
+    id = $script:id; type = 'canvas'; title = ''; gridPos = [ordered]@{ x = 0; y = 0; w = 24; h = 6 }; datasource = $ds
     targets = @([ordered]@{ refId = 'A'; datasource = $ds; format = 'table'; rawQuery = $true; editorMode = 'code'; rawSql = $sql })
     fieldConfig = [ordered]@{
       defaults = [ordered]@{ color = [ordered]@{ fixedColor = '#6b7280'; mode = 'fixed' }; mappings = @(); thresholds = [ordered]@{ mode = 'absolute'; steps = @([ordered]@{ color = '#6b7280'; value = $null }) } }
@@ -187,8 +187,9 @@ SELECT c.ItemCode AS [Mã hàng],
                  + CASE WHEN c.gt IS NULL THEN N'' WHEN c.gt >= 90 THEN NCHAR(8203) WHEN c.gt >= 75 THEN NCHAR(8204) ELSE NCHAR(8205) END
        END AS [% tuần]
 FROM c
-ORDER BY CASE WHEN c.gc IS NULL AND c.gt IS NULL THEN 1 ELSE 0 END,
-         CASE WHEN c.gc IS NULL THEN c.gt WHEN c.gt IS NULL THEN c.gc WHEN c.gc < c.gt THEN c.gc ELSE c.gt END ASC,
+ORDER BY CASE WHEN ISNULL(c.ShiftPlan, 0) > 0 THEN 0 ELSE 1 END,
+         CASE WHEN COALESCE(c.gc, c.gt) IS NULL THEN 1 ELSE 0 END,
+         COALESCE(c.gc, c.gt) ASC,
          c.ItemCode
 '@ -replace "`r`n", "`n"
 $mauTienDo = @(
@@ -204,22 +205,24 @@ $pctProps = @(
   @{ id = 'custom.width'; value = 130 })
 $script:id = 0
 $topPlan = BuildTopPlanPanel
-$pRun  = Stat 'ĐANG CHẠY' 0 7 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 1' '#16a34a' '' 0 24 64
-$pStop = Stat 'DỪNG' 4 7 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 2' '#d97706' '' 0 24 64
-$pErr  = Stat 'LỖI' 8 7 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 3' '#dc2626' '' 0 24 64
-$pDisc = Stat 'MẤT KẾT NỐI' 12 7 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 0' '#6b7280' '' 0 24 64
-$pOee  = Stat 'OEE CA' 16 7 4 4 $sqlOee 'blue' 'percent' 1 24 64
-$khuon = Stat 'KHUÔN QUÁ HẠN PM' 20 7 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MoldShotStatus WHERE Active = 1 AND MaintLevel = 2' '#16a34a' '' 0 24 64
+$pRun  = Stat 'ĐANG CHẠY' 0 6 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 1' '#16a34a' '' 0 24 64
+$pStop = Stat 'DỪNG' 4 6 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 2' '#d97706' '' 0 24 64
+$pErr  = Stat 'LỖI' 8 6 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 3' '#dc2626' '' 0 24 64
+$pDisc = Stat 'MẤT KẾT NỐI' 12 6 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 0' '#6b7280' '' 0 24 64
+$pOee  = Stat 'OEE CA' 16 6 4 4 $sqlOee 'blue' 'percent' 1 24 64
+$khuon = Stat 'KHUÔN QUÁ HẠN PM' 20 6 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MoldShotStatus WHERE Active = 1 AND MaintLevel = 2' '#16a34a' '' 0 24 64
 $khuon.fieldConfig.defaults.color = @{ mode = 'thresholds' }
 $khuon.fieldConfig.defaults.thresholds = @{ mode = 'absolute'; steps = @(@{ color = '#16a34a'; value = $null }, @{ color = '#dc2626'; value = 1 }) }
-$tienDo = Table 'TIẾN ĐỘ THEO MÃ HÀNG' 0 11 17 16 $sqlTienDo @(
+$pErr.fieldConfig.defaults.color = @{ mode = 'thresholds' }
+$pErr.fieldConfig.defaults.thresholds = @{ mode = 'absolute'; steps = @(@{ color = '#2C3235'; value = $null }, @{ color = '#dc2626'; value = 1 }) }
+$tienDo = Table 'TIẾN ĐỘ THEO MÃ HÀNG' 0 10 17 17 $sqlTienDo @(
   @{ matcher = @{ id = 'byName'; options = 'Mã hàng' }; properties = @(@{ id = 'custom.width'; value = 220 }) },
   @{ matcher = @{ id = 'byName'; options = 'Ca SL / KH' }; properties = @(@{ id = 'custom.align'; value = 'center' }) },
   @{ matcher = @{ id = 'byName'; options = '% ca' }; properties = $pctProps },
   @{ matcher = @{ id = 'byName'; options = 'Tuần SL / PO' }; properties = @(@{ id = 'custom.align'; value = 'center' }) },
   @{ matcher = @{ id = 'byName'; options = '% tuần' }; properties = $pctProps })
 $tienDo.options.cellHeight = 'md'
-$mayChuY = Table 'MÁY CẦN CHÚ Ý' 17 11 7 16 "SELECT MachineCode AS [Máy], CASE Status WHEN 2 THEN N'Dừng' WHEN 3 THEN N'Lỗi' ELSE N'Mất kết nối' END AS [Trạng thái], StatusMinutes AS [Phút] FROM dbo.vw_MachineOverview WHERE Status <> 1 ORDER BY Status DESC, StatusMinutes DESC" $colorByText
+$mayChuY = Table 'MÁY CẦN CHÚ Ý' 17 10 7 17 "SELECT TOP 11 MachineCode AS [Máy], CASE Status WHEN 2 THEN N'Dừng' WHEN 3 THEN N'Lỗi' ELSE N'Mất kết nối' END AS [Trạng thái], CASE WHEN StatusMinutes IS NULL THEN N'—' WHEN CAST(StatusMinutes AS int) < 60 THEN CAST(CAST(StatusMinutes AS int) AS nvarchar(10)) + N'''' WHEN CAST(StatusMinutes AS int) >= 1440 THEN CAST(CAST(StatusMinutes AS int) / 1440 AS nvarchar(10)) + N' ngày' ELSE CAST(CAST(StatusMinutes AS int) / 60 AS nvarchar(10)) + N'h' + RIGHT(N'0' + CAST(CAST(StatusMinutes AS int) % 60 AS nvarchar(2)), 2) END AS [Bao lâu] FROM dbo.vw_MachineOverview WHERE Status <> 1 ORDER BY Status DESC, StatusMinutes DESC" $colorByText
 $panels = @($topPlan, $pRun, $pStop, $pErr, $pDisc, $pOee, $khuon, $tienDo, $mayChuY)
 $dash = [ordered]@{ uid = 'mes-andon'; title = '5. Andon TV'; tags = @('InjectionMES', 'TV'); timezone = 'browser'; refresh = '10s'; schemaVersion = 41; version = 1; editable = $false; graphTooltip = 0
   time = @{ from = 'now-1h'; to = 'now' }; timepicker = @{ hidden = $true }; templating = @{ list = @() }; annotations = @{ list = @() }
