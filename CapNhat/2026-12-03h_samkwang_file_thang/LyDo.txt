@@ -1,0 +1,1 @@
+﻿Báo cáo shot Samkwang lưu 1 file / tháng (KB shot Samkwang MM.yyyy.xlsx), chỉ chứa sheet SHOT của tháng; mỗi ngày thêm sheet mới vào file tháng (giữ bản .bak). File cũ tích lũy 130+ sheet ~30 MB → file tháng < 1 MB.

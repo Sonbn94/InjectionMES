@@ -7,6 +7,18 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (h) – Báo cáo shot Samkwang lưu 1 file / tháng (gói `2026-12-03h_samkwang_file_thang`)
+**Lý do**: file cũ tích lũy 130+ sheet ~30 MB; nay mỗi tháng 1 file < 1 MB.
+**Nội dung**:
+- Samkwang lưu `<ShotReportDir>\Samkwang\yyyy-MM\KB shot Samkwang MM.yyyy.xlsx` + `ngay.txt` (ngày lớn nhất đã tạo); mỗi lần tạo ngày D thêm/thay sheet `SHOT MM (DD)` trong file tháng, ghi an toàn qua .tmp, bản cũ → .bak.
+- File tháng chỉ giữ sheet SHOT của tháng (`XlsxPkg.RemoveSheets` mới trong `Xlsx.cs`: xóa sheet + rels + content types + drawing/media/printerSettings không còn tham chiếu, đánh lại localSheetId definedNames, activeTab). Ngày 1 lấy Shot hôm qua từ sheet cuối file tháng trước.
+- File gốc: ưu tiên file tháng của D; Goc nạp lên mới hơn vẫn thắng. Tạo lại ngày cũ → lưu ý "Đã có sheet các ngày sau – các sheet đó không tự tính lại".
+- Tự tạo: bỏ qua khi file tháng đã tạo sau giờ chốt và ngay.txt ≥ hôm nay. Dọn: giữ thư mục tháng lâu dài; thư mục ngày cũ vẫn xóa theo shotReportKeepDays. Seowon / UIL không đổi.
+- File: `src/MesWeb/ShotReport.cs`, `src/MesWeb/Xlsx.cs`, `src/MesWeb/wwwroot/huongdan.html`. Không SQL, không Collector.
+**Kiểm tra**: MSBuild Release|x86; KiemTra trang shotreport 3 cỡ 0 lỗi; 29,6 MB (130 sheet) → 0,54 MB (3 sheet), 16 ảnh bộ đếm đúng, Excel mở không sửa file. **ĐÃ CÀI 03/12 11:14** (Web + Hdsd, anh Sơn duyệt) – sao lưu `C:\InjectionMES\Backup\2026-12-03h_samkwang_file_thang_20261203_111434`.
+**Lưu ý**: lần tự tạo đầu tiên trên bản thật: 04/12 sau 08:05, gốc = file 2026-12-03 → file tháng 12 gồm sheet 01–04/12.
+**Quay lại**: chép `Backup\2026-12-03h_samkwang_file_thang_20261203_111434\Web` vào `Web` (dừng MesWeb trước).
+
 ## 2026-12-03 (f, g) – Grafana "0. Sơ đồ xưởng": thẻ máy hiện khuôn, item, tiến độ ca + PO tuần; ô Tiến độ ca / PO tuần (gói `2026-12-03f_sodo_kehoach_po`, `2026-12-03g_sodo_po_dumaHang`)
 **Lý do**: anh Sơn cần thấy trên TV xưởng từng máy đang chạy khuôn / item nào, tiến độ kế hoạch ca và PO tuần; bỏ ô Shot ca / Shot 60'.
 **Nội dung**:
@@ -2114,3 +2126,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03f_sodo_kehoach_po** lúc 2026-12-03 11:01:26 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03f_sodo_kehoach_po_20261203_110118`
 
 > **Đã cài gói 2026-12-03g_sodo_po_dumaHang** lúc 2026-12-03 11:03:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03g_sodo_po_dumaHang_20261203_110351`
+
+> **Đã cài gói 2026-12-03h_samkwang_file_thang** lúc 2026-12-03 11:14:42 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03h_samkwang_file_thang_20261203_111434`

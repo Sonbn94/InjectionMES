@@ -521,11 +521,11 @@
     <div class="txt">
       <ol>
         <li>Menu → <b>Báo cáo shot khách hàng</b>. <span class="n">1</span>Chọn khách hàng · <span class="n">2</span>chọn ngày.</li>
-        <li><span class="n">3</span><span class="btnlike">Tạo báo cáo</span> → <span class="n">4</span><span class="btnlike">Tải về</span> file đặt tên đúng như khách (VD <i>KB shot Samkwang 22.11.2026.xlsx</i>) để gửi.</li>
+        <li><span class="n">3</span><span class="btnlike">Tạo báo cáo</span> → <span class="n">4</span><span class="btnlike">Tải về</span> file đặt tên đúng như khách (VD <i>KB shot Samkwang 12.2026.xlsx</i>) để gửi.</li>
         <li>Mỗi ngày MES cũng <b>tự tạo</b> file sau giờ chốt (mặc định 08:00 + 5 phút); bảng phía dưới liệt kê các file đã tạo – bấm dòng để tải lại.</li>
         <li>Số của ngày D = lần đọc bộ đếm mới nhất trong khoảng <b>giờ chốt hôm trước → giờ chốt ngày D</b>. Khuôn không được đọc trong khoảng đó giữ số hôm trước.
           <ul>
-            <li><b>Samkwang</b>: thêm sheet <i>SHOT MM (DD)</i>; Shot hôm qua = Shot hiện tại hôm trước; ảnh cắt số bộ đếm chèn vào cột NOTE; có “Ghi PM” thì cập nhật Shot PM + PM Date.</li>
+            <li><b>Samkwang</b>: lưu 1 file / tháng (<i>KB shot Samkwang MM.yyyy.xlsx</i>), chỉ chứa sheet của tháng đó; mỗi ngày thêm sheet <i>SHOT MM (DD)</i>; Shot hôm qua = Shot hiện tại hôm trước; ảnh cắt số bộ đếm chèn vào cột NOTE; có “Ghi PM” thì cập nhật Shot PM + PM Date.</li>
             <li><b>Seowon</b>: ô <i>Shot ngày</i> của ngày D = số đọc − cộng dồn hôm trước; sang tháng mới tự thêm sheet tháng.</li>
             <li><b>UIL</b>: điền cột <i>Counter</i> của ngày D cho các dòng Location = KB.</li>
           </ul></li>

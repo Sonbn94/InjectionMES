@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace MesWeb
@@ -178,6 +179,151 @@ namespace MesWeb
                                         Part = rel == null ? null : Resolve("xl/workbook.xml", (string)rel.Attribute("Target")) });
             }
             return list;
+        }
+
+        static string OwnerOfRels(string relsPart)
+        {
+            if (string.Equals(relsPart, "_rels/.rels", StringComparison.OrdinalIgnoreCase)) return "";
+            int idx = relsPart.LastIndexOf("/_rels/", StringComparison.OrdinalIgnoreCase);
+            if (idx < 0) return "";
+            string file = relsPart.Substring(idx + 7);
+            if (file.EndsWith(".rels", StringComparison.OrdinalIgnoreCase)) file = file.Substring(0, file.Length - 5);
+            return relsPart.Substring(0, idx + 1) + file;
+        }
+
+        static bool RefsSheet(string expr, string sheetName)
+        {
+            if (string.IsNullOrEmpty(expr) || string.IsNullOrEmpty(sheetName)) return false;
+            string q = "'" + sheetName.Replace("'", "''") + "'!";
+            if (expr.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return Regex.IsMatch(expr, @"(^|[^A-Za-z0-9_'])" + Regex.Escape(sheetName) + "!", RegexOptions.IgnoreCase);
+        }
+
+        /// <summary>Xóa các sheet không thỏa <paramref name="keep"/>, dọn rels / content-types / drawing-media mồ côi, definedNames và activeTab.</summary>
+        public void RemoveSheets(XDocument wb, Func<SheetRef, bool> keep, string activePart = null)
+        {
+            var sheets = Sheets(wb);
+            var kept = new List<SheetRef>();
+            var dropped = new List<SheetRef>();
+            foreach (var s in sheets)
+                if (keep(s)) kept.Add(s); else dropped.Add(s);
+            if (kept.Count == 0) return;
+
+            var newIdx = new Dictionary<int, int>();
+            for (int i = 0; i < kept.Count; i++) newIdx[kept[i].Index] = i;
+
+            if (dropped.Count > 0)
+            {
+                var wbRels = Rels("xl/workbook.xml");
+                var droppedRids = new HashSet<string>(dropped.Select(s => s.RId).Where(id => id != null));
+                wbRels.Root.Elements(PR + "Relationship").Where(r => droppedRids.Contains((string)r.Attribute("Id"))).Remove();
+                SetDoc(RelsOf("xl/workbook.xml"), wbRels);
+
+                var dn = wb.Root.Element(M + "definedNames");
+                if (dn != null)
+                {
+                    foreach (var x in dn.Elements(M + "definedName").ToList())
+                    {
+                        var lsid = (string)x.Attribute("localSheetId");
+                        if (lsid != null)
+                        {
+                            int oldId, nid;
+                            if (int.TryParse(lsid, out oldId) && newIdx.TryGetValue(oldId, out nid))
+                                x.SetAttributeValue("localSheetId", nid);
+                            else x.Remove();
+                        }
+                        else if (dropped.Any(s => RefsSheet(x.Value, s.Name))) x.Remove();
+                    }
+                    if (!dn.Elements(M + "definedName").Any()) dn.Remove();
+                }
+
+                var queue = new Queue<string>();
+                var removedParts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var s in dropped)
+                {
+                    s.El.Remove();
+                    if (string.IsNullOrEmpty(s.Part)) continue;
+                    string rp = RelsOf(s.Part);
+                    if (Has(rp))
+                    {
+                        foreach (var r in Doc(rp).Root.Elements(PR + "Relationship"))
+                        {
+                            if (string.Equals((string)r.Attribute("TargetMode"), "External", StringComparison.OrdinalIgnoreCase)) continue;
+                            string tgt = (string)r.Attribute("Target");
+                            if (!string.IsNullOrEmpty(tgt) && !tgt.StartsWith("#")) queue.Enqueue(Resolve(s.Part, tgt));
+                        }
+                        Remove(rp); removedParts.Add(rp);
+                    }
+                    if (Has(s.Part)) { Remove(s.Part); removedParts.Add(s.Part); }
+                }
+
+                // Đếm tham chiếu từ mọi .rels còn lại để chỉ xóa drawing / media / printerSettings / vmlDrawing khi không còn chỗ nào dùng
+                var refCount = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                foreach (var rn in _order.Where(n => n.EndsWith(".rels", StringComparison.OrdinalIgnoreCase)).ToList())
+                {
+                    string owner = OwnerOfRels(rn);
+                    foreach (var r in Doc(rn).Root.Elements(PR + "Relationship"))
+                    {
+                        if (string.Equals((string)r.Attribute("TargetMode"), "External", StringComparison.OrdinalIgnoreCase)) continue;
+                        string tgt = (string)r.Attribute("Target");
+                        if (string.IsNullOrEmpty(tgt) || tgt.StartsWith("#")) continue;
+                        string p = Resolve(owner, tgt);
+                        int c; refCount.TryGetValue(p, out c); refCount[p] = c + 1;
+                    }
+                }
+
+                while (queue.Count > 0)
+                {
+                    string part = queue.Dequeue();
+                    int c;
+                    if (refCount.TryGetValue(part, out c) && c > 0) continue;
+                    if (!Has(part)) continue;
+                    string rp = RelsOf(part);
+                    if (Has(rp))
+                    {
+                        foreach (var r in Doc(rp).Root.Elements(PR + "Relationship"))
+                        {
+                            if (string.Equals((string)r.Attribute("TargetMode"), "External", StringComparison.OrdinalIgnoreCase)) continue;
+                            string tgt = (string)r.Attribute("Target");
+                            if (string.IsNullOrEmpty(tgt) || tgt.StartsWith("#")) continue;
+                            string child = Resolve(part, tgt);
+                            int cc; if (refCount.TryGetValue(child, out cc) && cc > 0) refCount[child] = cc - 1;
+                            queue.Enqueue(child);
+                        }
+                        Remove(rp); removedParts.Add(rp);
+                    }
+                    Remove(part); removedParts.Add(part);
+                }
+
+                if (removedParts.Count > 0 && Has("[Content_Types].xml"))
+                {
+                    var ct = Doc("[Content_Types].xml");
+                    ct.Root.Elements(CT + "Override")
+                        .Where(x => { var pn = (string)x.Attribute("PartName"); return pn != null && pn.StartsWith("/") && removedParts.Contains(pn.Substring(1)); })
+                        .Remove();
+                    SetDoc("[Content_Types].xml", ct);
+                }
+            }
+
+            int activeIdx = 0;
+            if (activePart != null)
+            {
+                int idx = kept.FindIndex(s => string.Equals(s.Part, activePart, StringComparison.OrdinalIgnoreCase));
+                if (idx >= 0) activeIdx = idx;
+                foreach (var s in kept.Where(s => s.Part != null && !string.Equals(s.Part, activePart, StringComparison.OrdinalIgnoreCase) && Has(s.Part)))
+                {
+                    string txt = Text(s.Part);
+                    int i = txt.IndexOf("<sheetView ", StringComparison.Ordinal);
+                    if (i < 0) continue;
+                    int j = txt.IndexOf('>', i);
+                    if (j < 0) continue;
+                    string tag = txt.Substring(i, j - i);
+                    if (tag.Contains(" tabSelected=\"1\"")) SetText(s.Part, txt.Substring(0, i) + tag.Replace(" tabSelected=\"1\"", "") + txt.Substring(j));
+                }
+            }
+            var bv = wb.Root.Element(M + "bookViews");
+            if (bv != null)
+                foreach (var v in bv.Elements(M + "workbookView")) { v.SetAttributeValue("activeTab", activeIdx); v.SetAttributeValue("firstSheet", 0); }
         }
 
         /// <summary>

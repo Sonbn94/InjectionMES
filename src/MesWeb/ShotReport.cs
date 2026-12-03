@@ -15,23 +15,25 @@ namespace MesWeb
     /// <summary>
     /// Báo cáo shot khuôn gửi khách hàng (21/11/2026) – điền số đọc bộ đếm (MoldCounter) vào CHÍNH file Excel của khách,
     /// giữ nguyên bố cục / định dạng / công thức / ảnh. 3 mẫu (Data\Mold Counter Form):
-    ///   SAMKWANG – mỗi ngày 1 sheet "SHOT MM (DD)" (chép sheet hôm trước, Shot hôm qua = Shot hiện tại cũ, ảnh cắt số bộ đếm vào cột NOTE);
+    ///   SAMKWANG – lưu 1 file / tháng (&lt;KH&gt;\yyyy-MM\KB shot Samkwang MM.yyyy.xlsx, chỉ giữ sheet SHOT của tháng đó),
+    ///              mỗi ngày 1 sheet "SHOT MM (DD)" (chép sheet hôm trước, Shot hôm qua = Shot hiện tại cũ, ảnh cắt số bộ đếm vào cột NOTE);
     ///   SEOWON   – mỗi tháng 1 sheet "MM.yyyy", mỗi khuôn 3 dòng, cột ngày 1..31 (ô Shot ngày = số đọc − cộng dồn hôm trước);
     ///   UIL      – 1 sheet cả năm, mỗi ngày 2 cột Day / Counter, chỉ điền các dòng Location = KB.
     /// Khuôn khớp theo Asset No = Mold.AssetCode. Số liệu ngày D = số đọc có trong khoảng (giờ chốt ngày D−1, giờ chốt ngày D];
     /// khuôn không có số đọc trong khoảng đó giữ số hôm trước. Shot cộng dồn = Mold.ShotOffset + số trên bộ đếm (Database\27_BaoCaoShotKhachHang.sql).
-    /// Thư mục (ShotReportDir, mặc định E:\MES_BaoCaoShot): &lt;KH&gt;\Goc\ (file khách nạp lên) và &lt;KH&gt;\yyyy-MM-dd\ (file đã tạo).
-    /// File gốc để tạo ngày D = file mới nhất (đã tạo hoặc nạp lên) có ngày ≤ D.
+    /// Thư mục (ShotReportDir, mặc định E:\MES_BaoCaoShot): &lt;KH&gt;\Goc\ (file khách nạp lên), &lt;KH&gt;\yyyy-MM\ (file tháng + ngay.txt) và &lt;KH&gt;\yyyy-MM-dd\ (file đã tạo theo ngày).
+    /// File gốc để tạo ngày D = file mới nhất (đã tạo hoặc nạp lên) có ngày ≤ D (Samkwang ưu tiên file tháng hiện tại hoặc file mới hơn).
     /// </summary>
     internal static class ShotReportApi
     {
-        internal class Cust { public string Id, Name, Kind, FilePattern; }
+        internal class Cust { public string Id, Name, Kind, FilePattern, MonthPattern; }
         static readonly Cust[] Custs =
         {
-            new Cust { Id = "SAMKWANG", Name = "Samkwang", Kind = "daily", FilePattern = "KB shot Samkwang {0:dd.MM.yyyy}.xlsx" },
+            new Cust { Id = "SAMKWANG", Name = "Samkwang", Kind = "daily", FilePattern = "KB shot Samkwang {0:dd.MM.yyyy}.xlsx", MonthPattern = "KB shot Samkwang {0:MM.yyyy}.xlsx" },
             new Cust { Id = "SEOWON", Name = "Seowon", Kind = "monthly", FilePattern = "KB shot Seowon {0:dd.MM.yyyy}.xlsx" },
             new Cust { Id = "UIL", Name = "UIL", Kind = "yearly", FilePattern = "UIL Deflashing_Shot_Total.xlsx" },
         };
+        static bool Monthly(Cust k) { return k.MonthPattern != null; }
         const long MaxGap = 100000;           // số đọc mới hơn số trong file tối đa bấy nhiêu shot mới tự nhận phần cộng trước
         const long MaxUpload = 200L * 1024 * 1024;
         static int KeepDays { get { return InjectionCollector.Core.SysSettings.Int("shotReportKeepDays"); } }   // giữ file đã tạo (luôn giữ bản mới nhất) – Cài đặt hệ thống
@@ -108,9 +110,21 @@ namespace MesWeb
 
         // ================================================================== thư mục / file
         static string CustDir(Cust k) { return Path.Combine(Root, k.Name); }
-        static string OutPath(Cust k, DateTime d) { return Path.Combine(CustDir(k), d.ToString("yyyy-MM-dd"), string.Format(Inv, k.FilePattern, d)); }
+        static string OutPath(Cust k, DateTime d) { return Path.Combine(CustDir(k), Monthly(k) ? d.ToString("yyyy-MM") : d.ToString("yyyy-MM-dd"), string.Format(Inv, Monthly(k) ? k.MonthPattern : k.FilePattern, d)); }
 
         internal class FileInfoX { public string Path; public DateTime Date; public bool Uploaded; public DateTime Mtime; }
+
+        static DateTime? ReadNgay(string dir)
+        {
+            string nf = Path.Combine(dir, "ngay.txt");
+            if (!File.Exists(nf)) return null;
+            try
+            {
+                DateTime d;
+                return DateTime.TryParseExact(File.ReadAllText(nf, Encoding.UTF8).Trim(), "yyyy-MM-dd", Inv, DateTimeStyles.None, out d) ? d : (DateTime?)null;
+            }
+            catch { return null; }
+        }
 
         static List<FileInfoX> Files(Cust k)
         {
@@ -121,23 +135,38 @@ namespace MesWeb
             if (Directory.Exists(goc))
                 foreach (var f in Directory.GetFiles(goc, "*.xlsx"))
                 {
+                    if (!string.Equals(Path.GetExtension(f), ".xlsx", StringComparison.OrdinalIgnoreCase)) continue;
                     DateTime d;
                     if (DateTime.TryParseExact(Path.GetFileName(f).Substring(0, Math.Min(10, Path.GetFileName(f).Length)), "yyyy-MM-dd", Inv, DateTimeStyles.None, out d))
                         list.Add(new FileInfoX { Path = f, Date = d, Uploaded = true, Mtime = File.GetLastWriteTime(f) });
                 }
             foreach (var sub in Directory.GetDirectories(dir))
             {
+                string subName = Path.GetFileName(sub);
                 DateTime d;
-                if (!DateTime.TryParseExact(Path.GetFileName(sub), "yyyy-MM-dd", Inv, DateTimeStyles.None, out d)) continue;
-                var f = Directory.GetFiles(sub, "*.xlsx").FirstOrDefault();
-                if (f != null) list.Add(new FileInfoX { Path = f, Date = d, Uploaded = false, Mtime = File.GetLastWriteTime(f) });
+                if (DateTime.TryParseExact(subName, "yyyy-MM-dd", Inv, DateTimeStyles.None, out d))
+                {
+                    var f = Directory.GetFiles(sub, "*.xlsx").FirstOrDefault(x => string.Equals(Path.GetExtension(x), ".xlsx", StringComparison.OrdinalIgnoreCase));
+                    if (f != null) list.Add(new FileInfoX { Path = f, Date = d, Uploaded = false, Mtime = File.GetLastWriteTime(f) });
+                }
+                else if (DateTime.TryParseExact(subName, "yyyy-MM", Inv, DateTimeStyles.None, out d))
+                {
+                    var f = Directory.GetFiles(sub, "*.xlsx").FirstOrDefault(x => string.Equals(Path.GetExtension(x), ".xlsx", StringComparison.OrdinalIgnoreCase));
+                    if (f == null) continue;
+                    DateTime mtime = File.GetLastWriteTime(f);
+                    DateTime? nd = ReadNgay(sub);
+                    DateTime eom = new DateTime(d.Year, d.Month, DateTime.DaysInMonth(d.Year, d.Month));
+                    list.Add(new FileInfoX { Path = f, Date = nd ?? (mtime.Date < eom ? mtime.Date : eom), Uploaded = false, Mtime = mtime });
+                }
             }
             return list;
         }
 
         static FileInfoX BaseFor(Cust k, DateTime d)
         {
-            return Files(k).Where(f => f.Date <= d).OrderByDescending(f => f.Date).ThenByDescending(f => f.Mtime).FirstOrDefault();
+            string mp = Monthly(k) ? OutPath(k, d) : null;
+            return Files(k).Where(f => f.Date <= d || (mp != null && string.Equals(f.Path, mp, StringComparison.OrdinalIgnoreCase)))
+                .OrderByDescending(f => f.Date).ThenByDescending(f => f.Mtime).FirstOrDefault();
         }
 
         static object List(Ctx c)
@@ -160,6 +189,11 @@ namespace MesWeb
             DateTime d = c.QDate("date", DateTime.Today).Date;
             bool up = c.Q("uploaded") == "1";
             var f = Files(k).Where(x => x.Date == d && x.Uploaded == up).OrderByDescending(x => x.Mtime).FirstOrDefault();
+            if (f == null && !up && Monthly(k))
+            {
+                string mp = OutPath(k, d);
+                if (File.Exists(mp)) f = new FileInfoX { Path = mp, Date = d };
+            }
             if (f == null) throw new ApiException(404, "Chưa có file " + k.Name + " ngày " + d.ToString("dd/MM/yyyy") + ".");
             string name = up ? Path.GetFileName(f.Path).Substring(Math.Min(12, Path.GetFileName(f.Path).Length)) : Path.GetFileName(f.Path);
             return new RawResult { Data = File.ReadAllBytes(f.Path), ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", FileName = name };
@@ -396,7 +430,7 @@ namespace MesWeb
             if (!DateTime.TryParse(c.Need("date"), Inv, DateTimeStyles.None, out d)) throw new ApiException(400, "Ngày không hợp lệ.");
             var res = Generate(k, d.Date, c.Session.UserName);
             c.Audit("Báo cáo shot KH: tạo", k.Name + " ngày " + d.ToString("dd/MM/yyyy") + ": " + res.Updated + " khuôn có số mới, " + res.Warnings.Count + " lưu ý");
-            return Json.Obj("ok", true, "cust", k.Id, "date", d.Date, "file", string.Format(Inv, k.FilePattern, d.Date), "sheet", res.Sheet,
+            return Json.Obj("ok", true, "cust", k.Id, "date", d.Date, "file", Path.GetFileName(OutPath(k, d.Date)), "sheet", res.Sheet,
                             "rows", res.Rows, "inMes", res.InMes, "updated", res.Updated, "warnings", res.Warnings);
         }
 
@@ -415,9 +449,23 @@ namespace MesWeb
                 else if (k.Kind == "monthly") Seowon(p, d, prevCut, cut, tracks, res);
                 else Uil(p, d, prevCut, cut, tracks, res);
                 string outp = OutPath(k, d);
-                Directory.CreateDirectory(Path.GetDirectoryName(outp));
-                foreach (var old in Directory.GetFiles(Path.GetDirectoryName(outp), "*.xlsx")) if (!string.Equals(old, outp, StringComparison.OrdinalIgnoreCase)) File.Delete(old);
-                p.Save(outp);
+                string outDir = Path.GetDirectoryName(outp);
+                Directory.CreateDirectory(outDir);
+                foreach (var old in Directory.GetFiles(outDir, "*.xlsx"))
+                    if (!string.Equals(old, outp, StringComparison.OrdinalIgnoreCase) && string.Equals(Path.GetExtension(old), ".xlsx", StringComparison.OrdinalIgnoreCase)) File.Delete(old);
+                if (Monthly(k))
+                {
+                    string tmp = outp + ".tmp";
+                    p.Save(tmp);
+                    if (File.Exists(outp)) File.Copy(outp, outp + ".bak", true);
+                    if (File.Exists(outp)) File.Delete(outp);
+                    File.Move(tmp, outp);
+                    DateTime curMax = d;
+                    DateTime? prevD = ReadNgay(outDir);
+                    if (prevD.HasValue && prevD.Value > curMax) curMax = prevD.Value;
+                    File.WriteAllText(Path.Combine(outDir, "ngay.txt"), curMax.ToString("yyyy-MM-dd", Inv), new UTF8Encoding(false));
+                }
+                else p.Save(outp);
                 SaveOffsets(tracks);
                 Program.Log("Báo cáo shot " + k.Name + " ngày " + d.ToString("dd/MM/yyyy") + " (" + user + ", gốc " + Path.GetFileName(bf.Path) + "): " + res.Updated + "/" + res.Rows + " khuôn có số mới.");
                 return res;
@@ -450,6 +498,8 @@ namespace MesWeb
             var wb = p.Doc("xl/workbook.xml");
             var sheets = p.Sheets(wb);
             var dated = sheets.Select(s => new { s, dt = DailyDate(s.Name, d) }).Where(x => x.dt.HasValue).ToList();
+            if (dated.Any(x => x.dt.Value > d && x.dt.Value.Year == d.Year && x.dt.Value.Month == d.Month))
+                res.Warn(null, null, null, "Đã có sheet các ngày sau – các sheet đó không tự tính lại");
             var prev = dated.Where(x => x.dt.Value < d).OrderByDescending(x => x.dt.Value).ThenByDescending(x => x.s.Index).FirstOrDefault();
             if (prev == null) throw new ApiException(400, "File gốc không có sheet SHOT của ngày trước " + d.ToString("dd/MM/yyyy") + ".");
             var same = dated.FirstOrDefault(x => x.dt.Value == d);
@@ -535,6 +585,7 @@ namespace MesWeb
             }
             if (pics.Count > 0) AddPictures(p, target.Part, doc, rows, cNote, pics, res);
             p.SetDoc(target.Part, doc);
+            p.RemoveSheets(wb, s => { var dt = DailyDate(s.Name, d); return !dt.HasValue || (dt.Value.Year == d.Year && dt.Value.Month == d.Month); }, target.Part);
             p.RecalcOnOpen(wb);
             p.SetDoc("xl/workbook.xml", wb);
         }
@@ -989,7 +1040,7 @@ namespace MesWeb
                     {
                         // file đã có: chỉ bỏ qua khi tạo SAU giờ chốt (tạo tay trước giờ chốt thì thiếu số đọc cuối – tạo lại 1 lần)
                         string o = OutPath(k, today);
-                        if (File.Exists(o) && File.GetLastWriteTime(o) >= cut) continue;
+                        if (File.Exists(o) && File.GetLastWriteTime(o) >= cut && (!Monthly(k) || (ReadNgay(Path.GetDirectoryName(o)) ?? DateTime.MinValue) >= today)) continue;
                         if (BaseFor(k, today) == null) continue;
                         DateTime f;                                                          // lỗi lâu dài: thử lại mỗi giờ, không phải 5 phút
                         if (_failedAt.TryGetValue(k.Name, out f) && f.Date == today && (DateTime.Now - f).TotalMinutes < 60) continue;
@@ -1008,7 +1059,12 @@ namespace MesWeb
             {
                 var outs = Files(k).Where(f => !f.Uploaded).OrderByDescending(f => f.Date).ToList();
                 foreach (var f in outs.Skip(1).Where(f => f.Date < DateTime.Today.AddDays(-KeepDays)))
-                    try { Directory.Delete(Path.GetDirectoryName(f.Path), true); } catch { }
+                {
+                    string dir = Path.GetDirectoryName(f.Path);
+                    DateTime tmp;
+                    if (Monthly(k) && DateTime.TryParseExact(Path.GetFileName(dir), "yyyy-MM", Inv, DateTimeStyles.None, out tmp)) continue; // giữ thư mục tháng lâu dài
+                    try { Directory.Delete(dir, true); } catch { }
+                }
             }
         }
     }
