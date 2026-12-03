@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (m) – Collector: driver ModbusIO đọc Moxa ioLogik E2214 cho 7 máy A-15…A-18, B-12…B-14 (gói `2026-12-03k_moxa_e2214`)
+**Lý do**: 7 máy đúc cũ lắp module Moxa ioLogik E2214 (6 DI + 6 relay, Modbus TCP 502, mỗi máy 1 module, IP = IP máy trong MES) để đếm shot, biết Chạy / Dừng / Lỗi; mẫu Focas cũ của 7 máy kết nối lỗi, 0 shot.
+**Nội dung**: `Drivers/ModbusIoDriver.cs` – `ModbusTcpClient.WriteCoil` (FC05); khóa ConfigJson mới (mặc định giữ hành vi cũ): `CounterChannel` (bộ đếm FC04 tại 2n/2n+1), `AutoActiveLow`, `RunInput` (lưu thông số bơm chạy), `AlarmHoldSec` / `AutoHoldSec` (giữ tín hiệu khi đèn tháp nhấp nháy), `CheckMoxaSetup` (khi kết nối đọc holding 0x0024+n / 0x004E+n, chưa Counter / chưa Start → WARN log; lỗi mạng → ngắt kết nối sạch); `SetOutput(ch,on)` để dành điều khiển relay (chưa gọi). Sơ đồ đấu chuẩn DI0 = xung kết thúc chu kỳ (Counter) · DI1 = Tự động · DI2 = Lỗi · DI3 = bơm chạy. `TaiLieu/README.md` mục 4.3: sơ đồ đấu, bảng địa chỉ Modbus, ConfigJson mẫu, các bước cài module (IP mặc định 192.168.127.254, DI0 Counter, Filter 100, Save on power failure, Start).
+**Cách cập nhật**: gói Collector (CAP_NHAT nogit), đã cài 03/12/2026 14:36 (anh Sơn duyệt). Backup: `C:\InjectionMES\Backup\2026-12-03k_moxa_e2214_20261203_143652\Collector`. Sau đó tạo mẫu `MOXA-E2214` (Protocol ModbusIO) và gán 7 máy.
+**Kiểm tra**: MSBuild Release|x86 0 lỗi; chạy driver thật với bộ giả lập E2214 (Python): bộ đếm > 65535 đúng thứ tự word, đèn nhấp nháy giữ ổn định, relay FC05 bật/tắt, exception Modbus không lệch gói, cảnh báo khi kênh chưa Counter. CHƯA thử với module thật (module chưa cài, đang IP xuất xưởng) – địa chỉ theo manual E2200 bản 2012, cần đối chiếu khi module đầu tiên lên mạng.
+**Quay lại**: cài lại `Backup\` của gói / `git checkout <commit trước> -- src/InjectionCollector/Drivers/ModbusIoDriver.cs` + build; đổi 7 máy về mẫu cũ (NIIGATA-TEST / HAITIAN-TEST).
+
+---
 ## 2026-12-03 (l) – Grafana "5. Andon TV" gọn cho TV xưởng: 2 ô trên nền tối chữ màu theo nhịp, LỖI = 0 nền tối, bảng mã hàng xếp mã có KH ca trước, cột `Bao lâu` (sửa `CongCu/TaoDashboardAndon.ps1`, không gói)
 **Lý do**: góp ý màn hình Andon từ xa: ô PO tuần nền đỏ chiếm 1/4 màn hình lấn ô LỖI; bảng tiến độ đầu toàn mã chưa gán máy 0 %; cột phút thô khó đọc.
 **Nội dung**: canvas trên (h 7→6): nền `#1f2937`, số % và viền 6 px màu theo nhịp (đỏ < 75 / cam 75–90 / xanh ≥ 90, xám = chưa đủ dữ liệu), chữ cỡ 34/88/40 tách dòng. Ô `LỖI` = 0 nền `#2C3235`, ≥ 1 đỏ (giống ô Alarm sơ đồ xưởng). Bảng "Tiến độ theo mã hàng": mã có KH ca lên trước, xếp theo nhịp ca thấp nhất; mã chỉ có PO tuần dồn cuối. Bảng "Máy cần chú ý": `TOP 11`, cột `Bao lâu` (24' / 5h05 / 6 ngày) thay `Phút`. Hai bảng y=10, h=17.
@@ -2170,3 +2178,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03i_chan_ve0_admin_xacnhan** lúc 2026-12-03 11:37:17 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03i_chan_ve0_admin_xacnhan_20261203_113709`
 
 > **Đã cài gói 2026-12-03j_samkwang_luu_ban_cu** lúc 2026-12-03 11:48:31 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03j_samkwang_luu_ban_cu_20261203_114823`
+
+> **Đã cài gói 2026-12-03k_moxa_e2214** lúc 2026-12-03 14:36:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03k_moxa_e2214_20261203_143652`

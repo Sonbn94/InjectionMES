@@ -1,0 +1,1 @@
+﻿Driver ModbusIO hỗ trợ Moxa ioLogik E2214 cho 7 máy A-15..A-18, B-12..B-14: bộ đếm 32 bit word cao trước (CounterChannel), giữ tín hiệu đèn nhấp nháy (AlarmHoldSec/AutoHoldSec), AutoActiveLow, RunInput, kiểm cấu hình Counter khi kết nối (CheckMoxaSetup), ghi relay FC05 (SetOutput, chưa dùng). Không đổi DB, máy ModbusIO cũ giữ nguyên hành vi.

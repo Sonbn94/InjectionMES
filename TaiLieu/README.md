@@ -163,6 +163,47 @@ Tham số có tên bắt đầu bằng `Set` (quy ước EM63, VD `SetTimCyc`) h
 
 Địa chỉ thanh ghi bộ đếm và thứ tự word xem trong tài liệu module. `ShotSource: "Edge"` + `CycleInput` = tự đếm sườn xung (chỉ dùng khi xung dài hơn chu kỳ đọc).
 
+#### Moxa ioLogik E2214 (6 DI + 6 relay DO)
+
+- **Sơ đồ đấu chuẩn:** khuyên đấu qua rơ-le trung gian 24 VDC lấy tiếp điểm khô vào DI, COM nối chung GND module.
+
+| Kênh | Tín hiệu | Ghi chú |
+|---|---|---|
+| `DI0` | Xung kết thúc chu kỳ | Đặt chế độ **Counter** trên module |
+| `DI1` | Tự động | `AutoInput` |
+| `DI2` | Lỗi (đèn tháp đỏ) | `AlarmInput` (có thể nhấp nháy → dùng `AlarmHoldSec`) |
+| `DI3` | Motor bơm chạy | `RunInput` (chỉ lưu thông số, không đổi trạng thái) |
+| `DI4`–`DI5` | Dự phòng | — |
+| `DO0`–`DO5` | Relay DO | Chưa dùng |
+
+- **Bảng địa chỉ Modbus (manual E2200 bản 2012, 0-based – kiểm lại trên module thật):**
+
+| Đối tượng | Function Code | Địa chỉ (0-based) | Ghi chú |
+|---|---|---|---|
+| Giá trị DI (`DI0`–`DI5`) | FC02 (Read Discrete Inputs) | `0x0000`–`0x0005` | 1 bit / kênh |
+| Bộ đếm DI kênh `n` | FC04 (Read Input Registers) | `2n` (word cao), `2n+1` (word thấp) | 32-bit, **word cao trước** (`CounterLowWordFirst: false`) |
+| Chế độ DI kênh `n` | FC03 (Read Holding Registers) | `0x0024 + n` | `0` = DI, `1` = Count |
+| Trạng thái chạy bộ đếm kênh `n` | FC03 (Read Holding Registers) | `0x004E + n` | `0` = Stop, `1` = Start |
+| Relay DO (`DO0`–`DO5`) | FC01 đọc / FC05 ghi | `0x0000`–`0x0005` | 1 coil / kênh |
+
+- **ConfigJson mẫu (`MOXA-E2214`):**
+
+```json
+{
+  "Port": 502, "UnitId": 1, "TimeoutMs": 2000,
+  "ShotSource": "Counter", "CounterChannel": 0, "CounterHolding": false,
+  "Counter32": true, "CounterLowWordFirst": false,
+  "AutoInput": 1, "AlarmInput": 2, "RunInput": 3,
+  "AlarmHoldSec": 5, "AutoHoldSec": 3, "CheckMoxaSetup": true
+}
+```
+
+- **Các bước cài module trên giao diện web E2214:**
+  1. Cắm LAN cấu hình: IP mặc định `192.168.127.254`, mật khẩu trống → đổi sang IP của máy đã khai báo trong MES, subnet mask `255.255.255.0`.
+  2. Cấu hình `DI0`: **Mode = Counter**, **Trigger = Lo→Hi**, **Filter = 100** (`= 50 ms`), bật **Save status on power failure**, bấm **Counter Start**.
+  3. Đổi mật khẩu quản trị của module.
+  4. Tắt **Click&Go** / **peer-to-peer**; để **Watchdog** tắt (do chưa dùng relay DO).
+
 ### 4.4 Khuôn và ca
 
 - **Khuôn (Mold)**: mã khuôn, sản phẩm, **Cavity**, **StdCycleSec** (chu kỳ chuẩn) – bắt buộc để tính Performance.

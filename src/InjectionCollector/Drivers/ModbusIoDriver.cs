@@ -6,7 +6,7 @@ using InjectionCollector.Core;
 
 namespace InjectionCollector.Drivers
 {
-    /// <summary>Modbus TCP client tối giản (FC01, FC02, FC03, FC04).</summary>
+    /// <summary>Modbus TCP client tối giản (FC01, FC02, FC03, FC04, FC05).</summary>
     public class ModbusTcpClient : IDisposable
     {
         readonly TcpClient _tcp = new TcpClient();
@@ -64,6 +64,17 @@ namespace InjectionCollector.Drivers
             return res;
         }
 
+        public void WriteCoil(ushort addr, bool on)
+        {
+            _tid++;
+            var req = new byte[] { (byte)(_tid >> 8), (byte)_tid, 0, 0, 0, 6, _unit, 5,
+                                   (byte)(addr >> 8), (byte)addr, (byte)(on ? 0xFF : 0x00), 0 };
+            _s.Write(req, 0, req.Length);
+            var head = ReadExact(9);
+            if ((head[7] & 0x80) != 0) throw new IOException("Modbus exception code " + head[8]);
+            ReadExact(3); // FC05 echo 12 byte (exception chỉ 9 byte)
+        }
+
         public void Dispose() { try { _tcp.Close(); } catch { } }
     }
 
@@ -73,22 +84,29 @@ namespace InjectionCollector.Drivers
     /// ConfigJson:
     /// { "Port":502, "UnitId":1, "TimeoutMs":2000,
     ///   "ShotSource":"Counter",            // "Counter" = đọc thanh ghi bộ đếm của module; "Edge" = tự đếm sườn lên
+    ///   "CounterChannel":-1,                // kênh DI đếm (>=0 và không khai CounterRegister -> CounterRegister = 2*CounterChannel)
     ///   "CounterRegister":0, "CounterHolding":false, "Counter32":true, "CounterLowWordFirst":true,
     ///   "CycleInput":0,                     // DI dùng cho chế độ Edge
-    ///   "AutoInput":1, "AlarmInput":2,      // -1 = không dùng
-    ///   "InputsAreCoils":false, "AlarmActiveLow":false }
+    ///   "AutoInput":1, "AlarmInput":2, "RunInput":-1, // -1 = không dùng
+    ///   "InputsAreCoils":false, "AutoActiveLow":false, "AlarmActiveLow":false,
+    ///   "AlarmHoldSec":0, "AutoHoldSec":0,  // giữ trạng thái thêm N giây để chống đèn nhấp nháy
+    ///   "CheckMoxaSetup":false }
+    /// Ví dụ Moxa ioLogik E2214:
+    /// { "Port":502,"UnitId":1,"TimeoutMs":2000,"ShotSource":"Counter","CounterChannel":0,"CounterHolding":false,"Counter32":true,"CounterLowWordFirst":false,"AutoInput":1,"AlarmInput":2,"RunInput":3,"AlarmHoldSec":5,"AutoHoldSec":3,"CheckMoxaSetup":true }
     /// Chế độ Edge chỉ chính xác khi chu kỳ đọc nhanh hơn nhiều so với độ dài xung (nên dùng Counter).
     /// </summary>
     public class ModbusIoDriver : IMachineDriver
     {
         readonly string _ip;
-        readonly int _port, _timeout, _cycleIn, _autoIn, _alarmIn;
+        readonly int _port, _timeout, _cycleIn, _autoIn, _alarmIn, _runIn, _counterCh;
         readonly byte _unit;
-        readonly bool _useCounter, _counterHolding, _counter32, _lowFirst, _coils, _alarmLow;
+        readonly bool _useCounter, _counterHolding, _counter32, _lowFirst, _coils, _autoLow, _alarmLow, _checkMoxa;
+        readonly double _alarmHoldSec, _autoHoldSec;
         long? _raw16; long _wrap16;                 // bộ đếm 16 bit: giá trị thô lần trước + phần đã quay vòng
         readonly ushort _counterReg;
         ModbusTcpClient _c;
         bool? _lastCycleBit;
+        DateTime? _alarmSeenAt, _autoSeenAt;
 
         public bool IsConnected { get { return _c != null; } }
 
@@ -100,15 +118,22 @@ namespace InjectionCollector.Drivers
             _unit = (byte)MiniJson.Num(cfg, "UnitId", 1);
             _timeout = (int)MiniJson.Num(cfg, "TimeoutMs", 2000);
             _useCounter = MiniJson.Str(cfg, "ShotSource", "Counter").Equals("Counter", StringComparison.OrdinalIgnoreCase);
-            _counterReg = (ushort)MiniJson.Num(cfg, "CounterRegister", 0);
+            _counterCh = (int)MiniJson.Num(cfg, "CounterChannel", -1);
+            int reg = (int)MiniJson.Num(cfg, "CounterRegister", -1);
+            _counterReg = (ushort)(reg >= 0 ? reg : _counterCh >= 0 ? 2 * _counterCh : 0);
             _counterHolding = Bool(cfg, "CounterHolding", false);
             _counter32 = Bool(cfg, "Counter32", true);
             _lowFirst = Bool(cfg, "CounterLowWordFirst", true);
             _cycleIn = (int)MiniJson.Num(cfg, "CycleInput", 0);
             _autoIn = (int)MiniJson.Num(cfg, "AutoInput", -1);
             _alarmIn = (int)MiniJson.Num(cfg, "AlarmInput", -1);
+            _runIn = (int)MiniJson.Num(cfg, "RunInput", -1);
             _coils = Bool(cfg, "InputsAreCoils", false);
+            _autoLow = Bool(cfg, "AutoActiveLow", false);
             _alarmLow = Bool(cfg, "AlarmActiveLow", false);
+            _alarmHoldSec = MiniJson.Num(cfg, "AlarmHoldSec", 0);
+            _autoHoldSec = MiniJson.Num(cfg, "AutoHoldSec", 0);
+            _checkMoxa = Bool(cfg, "CheckMoxaSetup", false);
         }
 
         static bool Bool(Dictionary<string, object> d, string k, bool def)
@@ -122,6 +147,23 @@ namespace InjectionCollector.Drivers
             Disconnect();
             _c = new ModbusTcpClient(_ip, _port, _unit, _timeout);
             _lastCycleBit = null;
+            _alarmSeenAt = null;
+            _autoSeenAt = null;
+            if (_checkMoxa && _counterCh >= 0)
+            {
+                try
+                {
+                    ushort mode = _c.ReadRegisters(true, (ushort)(0x0024 + _counterCh), 1)[0];
+                    ushort state = _c.ReadRegisters(true, (ushort)(0x004E + _counterCh), 1)[0];
+                    if (mode != 1 || state != 1)
+                        Log.Warn(_ip + ": kênh DI" + _counterCh + " của Moxa chưa đặt chế độ Counter / chưa Start – vào web module bật Counter + Start + Save on power failure");
+                }
+                catch (IOException ex) when (ex.Message.StartsWith("Modbus exception"))
+                {
+                    Log.Warn(_ip + ": không kiểm tra được cấu hình Moxa DI" + _counterCh + ": " + ex.Message);
+                }
+                catch { Disconnect(); throw; }      // lỗi mạng / timeout: bỏ kết nối (tránh lệch gói), MachineRunner tự kết nối lại
+            }
         }
 
         public void Disconnect()
@@ -129,21 +171,40 @@ namespace InjectionCollector.Drivers
             if (_c != null) { _c.Dispose(); _c = null; }
         }
 
+        public void SetOutput(int channel, bool on)
+        {
+            if (_c == null) throw new InvalidOperationException("Modbus chưa kết nối");
+            _c.WriteCoil((ushort)channel, on);
+        }
+
         public Reading Read()
         {
             var r = new Reading();
             try
             {
-                int maxIn = Math.Max(_cycleIn, Math.Max(_autoIn, _alarmIn));
+                int maxIn = Math.Max(Math.Max(_cycleIn, _autoIn), Math.Max(_alarmIn, _runIn));
                 if (maxIn >= 0)
                 {
                     var bits = _c.ReadBits(_coils, 0, (ushort)(maxIn + 1));
-                    if (_autoIn >= 0) { r.AutoMode = bits[_autoIn]; r.Values["AutoInput"] = bits[_autoIn] ? 1 : 0; }
+                    if (_autoIn >= 0)
+                    {
+                        bool auto = bits[_autoIn] ^ _autoLow;
+                        if (auto) _autoSeenAt = DateTime.Now;
+                        else if (_autoHoldSec > 0 && _autoSeenAt.HasValue && (DateTime.Now - _autoSeenAt.Value).TotalSeconds <= _autoHoldSec)
+                            auto = true;
+                        r.AutoMode = auto;
+                        r.Values["AutoInput"] = auto ? 1 : 0;
+                    }
                     if (_alarmIn >= 0)
                     {
                         bool a = bits[_alarmIn] ^ _alarmLow;
-                        r.Alarm = a; if (a) r.AlarmText = "Tín hiệu lỗi (DI" + _alarmIn + ")";
+                        if (a) _alarmSeenAt = DateTime.Now;
+                        else if (_alarmHoldSec > 0 && _alarmSeenAt.HasValue && (DateTime.Now - _alarmSeenAt.Value).TotalSeconds <= _alarmHoldSec)
+                            a = true;
+                        r.Alarm = a;
+                        if (a) r.AlarmText = "Tín hiệu lỗi (DI" + _alarmIn + ")";
                     }
+                    if (_runIn >= 0) r.Values["RunInput"] = bits[_runIn] ? 1 : 0;
                     if (!_useCounter && _cycleIn >= 0)
                     {
                         bool b = bits[_cycleIn];
