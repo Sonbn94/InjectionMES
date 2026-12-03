@@ -18,7 +18,7 @@
 
 | File | UID | Tiêu đề | Refresh | Số panel | Loại panel chính | Nguồn sinh / bảo trì | URL xem (kiosk) | View / Bảng SQL sử dụng |
 |---|---|---|---:|---:|---|---|---|---|
-| [00-so-do-xuong.json](file:///C:/InjectionMES/Grafana/dashboards/00-so-do-xuong.json) | `mes-floor` | `0. Sơ đồ xưởng` | `10s` | 11 | 7 `stat`, 3 `text` (HTML), 1 `table` | Sửa JSON tay *(chuyển từ bản v2 anh Sơn xuất; [CaiSoDoXuong.ps1](file:///C:/InjectionMES/Scripts/CaiSoDoXuong.ps1) chỉ nạp DB view & đặt làm trang chủ)* | `/d/mes-floor?orgId=1&kiosk` *(trang chủ Grafana)* | `dbo.vw_FloorStatus`, `dbo.Shot`, `dbo.OeeShift`, `dbo.vw_MachineOverview` |
+| [00-so-do-xuong.json](file:///C:/InjectionMES/Grafana/dashboards/00-so-do-xuong.json) | `mes-floor` | `0. Sơ đồ xưởng` | `10s` | 14 | 2 `stat`, 7 `canvas` (panel 3 tiến độ ca/PO tuần + 6 thẻ máy), 4 `text` (HTML), 1 `table` | [CongCu/TaoDashboardSoDo.ps1](file:///C:/InjectionMES/CongCu/TaoDashboardSoDo.ps1) (nguồn số KH = `dbo.PlanNowSnap`, MesWeb `PlanSnap.cs` ghi mỗi phút; [CaiSoDoXuong.ps1](file:///C:/InjectionMES/Scripts/CaiSoDoXuong.ps1) chỉ nạp DB view & đặt làm trang chủ) | `/d/mes-floor?orgId=1&kiosk` *(trang chủ Grafana)* | `dbo.vw_FloorStatus`, `dbo.vw_MachineOverview`, `dbo.OeeShift`, `dbo.Mold`, `dbo.PlanItemMold`, `dbo.PlanNowSnap` |
 | [01-tong-quan-xuong.json](file:///C:/InjectionMES/Grafana/dashboards/01-tong-quan-xuong.json) | `mes-overview` | `1. Tổng quan xưởng` | `10s` | 7 | 5 `stat`, 1 `bargauge`, 1 `table` | Sửa JSON tay | `/d/mes-overview?kiosk` | `dbo.vw_MachineOverview`, `dbo.OeeShift`, `dbo.vw_StatusInterval` |
 | [02-oee.json](file:///C:/InjectionMES/Grafana/dashboards/02-oee.json) | `mes-oee` | `2. OEE` | `1m` | 5 | 1 `stat`, 1 `timeseries`, 2 `barchart`, 1 `table` | Sửa JSON tay | `/d/mes-oee?kiosk` | `dbo.OeeShift`, `dbo.Machine`, `dbo.vw_Downtime`, `dbo.vw_OeeShift`, `dbo.fn_ToLocal`, `dbo.fn_ToUtc` |
 | [03-chi-tiet-may.json](file:///C:/InjectionMES/Grafana/dashboards/03-chi-tiet-may.json) | `mes-machine` | `3. Chi tiết máy` | `30s` | 9 | 1 `state-timeline`, 2 `stat`, 3 `timeseries`, 3 `table` | Sửa JSON tay | `/d/mes-machine?kiosk` | `dbo.vw_StatusInterval`, `dbo.OeeShift`, `dbo.vw_MachineOverview`, `dbo.Shot`, `dbo.ParamChange`, `dbo.AlarmLog`, `dbo.Machine`, `dbo.fn_ToLocal`, `dbo.fn_ToUtc` |
@@ -34,6 +34,7 @@
 
 | Script | Tham số đầu vào | File đầu ra | Ghi ra thư mục thử (scratchpad) |
 |---|---|---|---|
+| [CongCu/TaoDashboardSoDo.ps1](file:///C:/InjectionMES/CongCu/TaoDashboardSoDo.ps1) | `[string]$In`, `[string]$Out` *(mặc định `Grafana\dashboards\00-so-do-xuong.json`)* | `Grafana\dashboards\00-so-do-xuong.json` | **Đã hỗ trợ `-Out <đường dẫn tạm>`** để sinh thử trước khi ghi đè production |
 | [CongCu/TaoDashboardCheckSheet.ps1](file:///C:/InjectionMES/CongCu/TaoDashboardCheckSheet.ps1) | *(không có tham số)* | `Grafana\dashboards\04-check-sheet.json` (`:31`) | **Chưa hỗ trợ, cần thêm tham số `-Out`** (hiện ghi thẳng vào production) |
 | [CongCu/TaoDashboardAndon.ps1](file:///C:/InjectionMES/CongCu/TaoDashboardAndon.ps1) | `[string]$Out` *(mặc định `Grafana\dashboards\05-andon-tv.json`)* | `Grafana\dashboards\05-andon-tv.json` | **Đã hỗ trợ `-Out <đường dẫn tạm>`** để sinh thử trước khi ghi đè production |
 | [CongCu/TaoDashboardTruyenThong.ps1](file:///C:/InjectionMES/CongCu/TaoDashboardTruyenThong.ps1) | *(không có tham số)* | `Grafana\dashboards\06-truyen-thong.json` (`:33`) | **Chưa hỗ trợ, cần thêm tham số `-Out`** |
@@ -46,6 +47,8 @@ Cách chạy script sinh trong PowerShell (chỉ chạy khi đã sẵn sàng c�
 powershell -ExecutionPolicy Bypass -File C:\InjectionMES\CongCu\TaoDashboardAndon.ps1
 ```
 *(Nếu muốn kiểm tra JSON sinh ra trước khi đè bản production, phải bổ sung tham số `[string]$Out` vào script trước hoặc sao lưu/so sánh cẩn thận vì bản gốc ghi thẳng vào `Grafana\dashboards\`.)*
+
+- **Grafana thử cổng 3099**: [CongCu/Grafana/ThuGrafana.ps1](file:///C:/InjectionMES/CongCu/Grafana/ThuGrafana.ps1) `-Dir <thư mục JSON>`; dừng bằng `-Lenh dung` (chạy tách biệt trên `127.0.0.1:3099` với thư mục tạm `%TEMP%\cc_grafana_thu`, không đụng dịch vụ `Grafana` production).
 
 ---
 

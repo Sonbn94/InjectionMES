@@ -84,6 +84,7 @@ namespace MesWeb
             PlanApi.Start();                            // tự đọc file Excel KHSX mỗi 10 giây
             CommMonitorApi.Start();                     // ping máy + lấy mẫu máy chủ mỗi phút
             ShotHourApi.Start();                        // tính shot theo giờ mỗi 5 phút
+            PlanSnapJob.Start();                        // ghi tiến độ KH ca / PO tuần cho Grafana mỗi phút
             ShotReportApi.StartAuto();                  // tự tạo báo cáo shot khách hàng sau giờ chốt mỗi ngày
             BackupApi.Start();                          // lịch sao lưu trên web (mặc định tắt – tác vụ 02:00 cũ vẫn chạy)
             Log("=== MesWeb đang chạy tại " + prefix + " ===");

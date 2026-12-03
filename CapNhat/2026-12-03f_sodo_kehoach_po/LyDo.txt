@@ -1,0 +1,1 @@
+﻿Trang Grafana 0. So do xuong: the may hien khuon, item, tien do ca va PO tuan (chip mau), thay o Shot ca / Shot 60' bang Tien do ca + PO tuan. Them bang dbo.PlanNowSnap (SQL 66) va job MesWeb ghi moi phut cho Grafana doc.

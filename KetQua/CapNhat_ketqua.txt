@@ -1,22 +1,20 @@
-﻿CẬP NHẬT – 2026-12-03 09:32:02
-Gói: 2026-12-03e_lichsu_pm_khuon
+﻿CẬP NHẬT – 2026-12-03 11:03:51
+Gói: 2026-12-03g_sodo_po_dumaHang
 Lý do / nội dung:
-   Shot khuôn: thêm tab Lịch sử PM (các lần PM mọi khuôn, shot chạy giữa 2 lần PM so với chu kỳ, lọc ngày, xuất Excel kèm ảnh).
+   Bang PlanNowSnap: van ghi ma co PO tuan du ca nay khong co KH / chua san xuat (truoc thieu 11 ma -> the may hien PO —).
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03e_lichsu_pm_khuon_20261203_093202\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03g_sodo_po_dumaHang_20261203_110351\Web
    + MesWeb.exe
-   + wwwroot\app.js
-   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261203.log:
-     2026-12-03 09:26:20 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-03 09:29:06 OCR bộ đếm: gemini-3.8-flash (Key 1) tạm lỗi sau 5664 ms – thử cặp khác: Bộ OCR trả lỗi (The underlying connection was closed: A connection that was expected to be kept alive was closed by the server.)
-     2026-12-03 09:32:02 === MesWeb đã dừng ===
-     2026-12-03 09:32:05 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-03 09:32:05 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-03 11:01:48 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-12-03 11:03:22 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 03/12/2026 (file năm khác?).
+     2026-12-03 11:03:51 === MesWeb đã dừng ===
+     2026-12-03 11:03:55 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-03 11:03:55 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03e_lichsu_pm_khuon_20261203_093202\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03g_sodo_po_dumaHang_20261203_110351\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

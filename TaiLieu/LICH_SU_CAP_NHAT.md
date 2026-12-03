@@ -7,6 +7,19 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (f, g) – Grafana "0. Sơ đồ xưởng": thẻ máy hiện khuôn, item, tiến độ ca + PO tuần; ô Tiến độ ca / PO tuần (gói `2026-12-03f_sodo_kehoach_po`, `2026-12-03g_sodo_po_dumaHang`)
+**Lý do**: anh Sơn cần thấy trên TV xưởng từng máy đang chạy khuôn / item nào, tiến độ kế hoạch ca và PO tuần; bỏ ô Shot ca / Shot 60'.
+**Nội dung**:
+- Trang 0 (uid `mes-floor`) nay **sinh bằng script** `CongCu/TaoDashboardSoDo.ps1` (tham số `-In`, `-Out`; không sửa JSON tay, chỉnh tay trên UI Grafana sẽ mất khi chạy lại). 6 khu thẻ máy đổi từ `stat` sang `canvas`, giữ vị trí / kích thước, bỏ chữ "KHU A/B" trên đầu khu.
+- Mỗi thẻ: mã máy · trạng thái · Model #số khuôn · item (cắt 13 ký tự) · chip `Ca x%` + SL/KH ca của mã hàng · chip `PO x%` + SL tuần/PO tuần · P %. Màu chip theo tiến độ so với thời gian đã trôi (xanh ≥ 90 %, vàng 75–90 %, đỏ < 75 %, xám = không KH/PO). Bỏ Shot/h.
+- Thanh trên: ô "Shot ca / Shot 60'" thay bằng 2 ô canvas **Tiến độ ca** (Σ SL ca / Σ KH ca) và **PO tuần** (Σ min(SL tuần, PO) / Σ PO), nền màu theo tiến độ thời gian.
+- SQL `66_PlanNowSnap.sql`: bảng `dbo.PlanNowSnap` (1 dòng / mã: KH ca, SL ca, SL tuần, PO tuần, ShiftFrac, WeekFrac); GRANT `mes_app` (ghi) / `mes_grafana` (đọc). MesWeb `PlanSnap.cs` (job 60 s, `Program.cs`) tính bằng `PlanWeek.Days` (giống trang KHSX, kể cả mã chỉ có PO tự chia KH) rồi ghi đè trong 1 transaction; Grafana chỉ đọc dòng cập nhật ≤ 10 phút.
+- Gói g: vẫn ghi mã có PO tuần dù ca này không có KH / chưa sản xuất (`PlanWeek.Days` bỏ các dòng đó → trước thiếu 11 mã, thẻ hiện `PO —`).
+- Công cụ mới `CongCu/Grafana/ThuGrafana.ps1 -Dir <thư mục JSON>` – Grafana thử cổng 3099 (Windows auth, không mật khẩu, không đụng dịch vụ Grafana); `-Lenh dung` để tắt. Tài liệu `.claude/skills/sua-giao-dien/references/GRAFANA.md`.
+**Cách cập nhật**: `DongGoi.ps1 -Web -Sql 66_PlanNowSnap.sql -Cai` (gói f), `-Web -Cai` (gói g); JSON trang 0 ghi bằng `TaoDashboardSoDo.ps1` (Grafana tự nạp ≤ 60 s, version 9 → 10).
+**Kiểm tra**: MSBuild Release|x86; SQL 66 chạy 2 lần trên MES_THU; mỗi truy vấn panel < 5 ms; Grafana thử 1920×1080 + Grafana thật 1920×1080 (ảnh gửi anh Sơn); `PlanNowSnap` 29 mã, Σ PO 1.632.973 khớp `PlanWeekPo`; `mes_grafana` đọc được. **ĐÃ CÀI 03/12 11:01 + 11:03** (anh Sơn duyệt) – sao lưu `Backup\2026-12-03f_sodo_kehoach_po_20261203_110118`, `Backup\2026-12-03g_sodo_po_dumaHang_20261203_110351`; bản JSON trang 0 cũ: `git show 50d710a:Grafana/dashboards/00-so-do-xuong.json`.
+**Quay lại**: chép bản JSON cũ vào `Grafana\dashboards\00-so-do-xuong.json`; cài lại MesWeb từ thư mục sao lưu gói f (bảng `PlanNowSnap` để nguyên vô hại).
+
 ## 2026-12-03 (e) – Shot khuôn: tab Lịch sử PM (gói `2026-12-03e_lichsu_pm_khuon`)
 **Lý do**: anh Sơn cần xem lịch sử PM khuôn riêng, cạnh Lịch sử nhập shot.
 **Nội dung**:
@@ -2097,3 +2110,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03d_shotkhuon_chip_xuatexcel** lúc 2026-12-03 08:56:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03d_shotkhuon_chip_xuatexcel_20261203_085645`
 
 > **Đã cài gói 2026-12-03e_lichsu_pm_khuon** lúc 2026-12-03 09:32:10 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03e_lichsu_pm_khuon_20261203_093202`
+
+> **Đã cài gói 2026-12-03f_sodo_kehoach_po** lúc 2026-12-03 11:01:26 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03f_sodo_kehoach_po_20261203_110118`
+
+> **Đã cài gói 2026-12-03g_sodo_po_dumaHang** lúc 2026-12-03 11:03:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03g_sodo_po_dumaHang_20261203_110351`

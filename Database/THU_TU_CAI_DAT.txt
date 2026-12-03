@@ -63,3 +63,4 @@
 63_ChanTinhLaiNgayDaDon.sql *
 64_TiaThongSoShotCu.sql     *
 65_ThaoShotKhongCong.sql    *
+66_PlanNowSnap.sql           *
