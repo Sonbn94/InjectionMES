@@ -30,13 +30,373 @@
                     },
     "panels":  [
                    {
+                       "id":  1,
+                       "type":  "canvas",
+                       "title":  "",
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  0,
+                                       "w":  24,
+                                       "h":  7
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "format":  "table",
+                                           "rawQuery":  true,
+                                           "editorMode":  "code",
+                                           "rawSql":  "WITH s AS (SELECT * FROM dbo.PlanNowSnap WHERE UpdatedAt \u003e= DATEADD(minute, -10, SYSDATETIME())),\na AS (\n  SELECT SUM(CAST(ShiftProduced AS float)) AS CaSl, SUM(CAST(CASE WHEN ShiftPlan \u003e 0 THEN ShiftPlan END AS float)) AS CaKh,\n         SUM(CASE WHEN PoWeek \u003e 0 THEN CAST(CASE WHEN WeekProduced \u003e PoWeek THEN PoWeek ELSE WeekProduced END AS float) END) AS TSl,\n         SUM(CAST(CASE WHEN PoWeek \u003e 0 THEN PoWeek END AS float)) AS TPo,\n         MAX(ShiftFrac) AS Sf, MAX(WeekFrac) AS Wf\n  FROM s)\nSELECT CASE WHEN ISNULL(CaKh, 0) \u003c= 0 THEN N\u0027—\u0027 ELSE CAST(CAST(ROUND(100.0 * ISNULL(CaSl, 0) / CaKh, 0) AS int) AS nvarchar(10)) + N\u0027%\u0027 END AS [ca_p],\n       (CASE WHEN CaSl IS NULL THEN N\u00270\u0027 WHEN CaSl \u003e= 1000000 THEN FORMAT(CaSl / 1000000.0, \u00270.##\u0027, \u0027vi-VN\u0027) + N\u0027tr\u0027 WHEN CaSl \u003e= 10000 THEN FORMAT(CaSl / 1000.0, \u00270\u0027, \u0027vi-VN\u0027) + N\u0027k\u0027 WHEN CaSl \u003e= 1000 THEN FORMAT(CaSl / 1000.0, \u00270.#\u0027, \u0027vi-VN\u0027) + N\u0027k\u0027 ELSE FORMAT(CaSl, \u0027#,0\u0027, \u0027vi-VN\u0027) END) + N\u0027 / \u0027 + (CASE WHEN CaKh IS NULL THEN N\u00270\u0027 WHEN CaKh \u003e= 1000000 THEN FORMAT(CaKh / 1000000.0, \u00270.##\u0027, \u0027vi-VN\u0027) + N\u0027tr\u0027 WHEN CaKh \u003e= 10000 THEN FORMAT(CaKh / 1000.0, \u00270\u0027, \u0027vi-VN\u0027) + N\u0027k\u0027 WHEN CaKh \u003e= 1000 THEN FORMAT(CaKh / 1000.0, \u00270.#\u0027, \u0027vi-VN\u0027) + N\u0027k\u0027 ELSE FORMAT(CaKh, \u0027#,0\u0027, \u0027vi-VN\u0027) END) AS [ca_s],\n       CASE WHEN ISNULL(CaKh, 0) \u003c= 0 OR Sf IS NULL OR Sf \u003c 0.02 THEN -1\n            ELSE 100.0 * ISNULL(CaSl, 0) / (CaKh * CASE WHEN Sf \u003e 1 THEN 1.0 ELSE Sf END) END AS [ca_g],\n       CASE WHEN ISNULL(TPo, 0) \u003c= 0 THEN N\u0027—\u0027 ELSE CAST(CAST(ROUND(100.0 * ISNULL(TSl, 0) / TPo, 0) AS int) AS nvarchar(10)) + N\u0027%\u0027 END AS [t_p],\n       (CASE WHEN TSl IS NULL THEN N\u00270\u0027 WHEN TSl \u003e= 1000000 THEN FORMAT(TSl / 1000000.0, \u00270.##\u0027, \u0027vi-VN\u0027) + N\u0027tr\u0027 WHEN TSl \u003e= 10000 THEN FORMAT(TSl / 1000.0, \u00270\u0027, \u0027vi-VN\u0027) + N\u0027k\u0027 WHEN TSl \u003e= 1000 THEN FORMAT(TSl / 1000.0, \u00270.#\u0027, \u0027vi-VN\u0027) + N\u0027k\u0027 ELSE FORMAT(TSl, \u0027#,0\u0027, \u0027vi-VN\u0027) END) + N\u0027 / \u0027 + (CASE WHEN TPo IS NULL THEN N\u00270\u0027 WHEN TPo \u003e= 1000000 THEN FORMAT(TPo / 1000000.0, \u00270.##\u0027, \u0027vi-VN\u0027) + N\u0027tr\u0027 WHEN TPo \u003e= 10000 THEN FORMAT(TPo / 1000.0, \u00270\u0027, \u0027vi-VN\u0027) + N\u0027k\u0027 WHEN TPo \u003e= 1000 THEN FORMAT(TPo / 1000.0, \u00270.#\u0027, \u0027vi-VN\u0027) + N\u0027k\u0027 ELSE FORMAT(TPo, \u0027#,0\u0027, \u0027vi-VN\u0027) END) AS [t_s],\n       CASE WHEN ISNULL(TPo, 0) \u003c= 0 OR Wf IS NULL OR Wf \u003c 0.005 THEN -1\n            ELSE 100.0 * ISNULL(TSl, 0) / (TPo * CASE WHEN Wf \u003e 1 THEN 1.0 ELSE Wf END) END AS [t_g]\nFROM a"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "color":  {
+                                                                          "fixedColor":  "#6b7280",
+                                                                          "mode":  "fixed"
+                                                                      },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "#6b7280",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+                                                             {
+                                                                 "properties":  [
+                                                                                    {
+                                                                                        "id":  "color",
+                                                                                        "value":  {
+                                                                                                      "mode":  "thresholds"
+                                                                                                  }
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "thresholds",
+                                                                                        "value":  {
+                                                                                                      "mode":  "absolute",
+                                                                                                      "steps":  [
+                                                                                                                    {
+                                                                                                                        "color":  "#dc2626",
+                                                                                                                        "value":  null
+                                                                                                                    },
+                                                                                                                    {
+                                                                                                                        "color":  "#d97706",
+                                                                                                                        "value":  75
+                                                                                                                    },
+                                                                                                                    {
+                                                                                                                        "color":  "#16a34a",
+                                                                                                                        "value":  90
+                                                                                                                    }
+                                                                                                                ]
+                                                                                                  }
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "mappings",
+                                                                                        "value":  [
+                                                                                                      {
+                                                                                                          "type":  "value",
+                                                                                                          "options":  {
+                                                                                                                          "-1":  {
+                                                                                                                                     "color":  "#6b7280",
+                                                                                                                                     "index":  0
+                                                                                                                                 }
+                                                                                                                      }
+                                                                                                      }
+                                                                                                  ]
+                                                                                    }
+                                                                                ],
+                                                                 "matcher":  {
+                                                                                 "id":  "byRegexp",
+                                                                                 "options":  "/_g$/"
+                                                                             }
+                                                             }
+                                                         ]
+                                       },
+                       "options":  {
+                                       "inlineEditing":  false,
+                                       "showAdvancedTypes":  true,
+                                       "panZoom":  false,
+                                       "infinitePan":  false,
+                                       "root":  {
+                                                    "type":  "frame",
+                                                    "name":  "root",
+                                                    "background":  {
+                                                                       "color":  {
+                                                                                     "fixed":  "transparent"
+                                                                                 }
+                                                                   },
+                                                    "elements":  [
+                                                                     {
+                                                                         "name":  "ca_bg",
+                                                                         "type":  "rectangle",
+                                                                         "constraint":  {
+                                                                                            "horizontal":  "scale",
+                                                                                            "vertical":  "scale"
+                                                                                        },
+                                                                         "placement":  {
+                                                                                           "top":  0,
+                                                                                           "bottom":  0,
+                                                                                           "left":  0,
+                                                                                           "right":  50.5
+                                                                                       },
+                                                                         "background":  {
+                                                                                            "color":  {
+                                                                                                          "field":  "ca_g",
+                                                                                                          "fixed":  "#6b7280"
+                                                                                                      }
+                                                                                        },
+                                                                         "border":  {
+                                                                                        "width":  0,
+                                                                                        "radius":  6
+                                                                                    },
+                                                                         "config":  {
+
+                                                                                    }
+                                                                     },
+                                                                     {
+                                                                         "name":  "ca_lbl",
+                                                                         "type":  "metric-value",
+                                                                         "constraint":  {
+                                                                                            "horizontal":  "scale",
+                                                                                            "vertical":  "scale"
+                                                                                        },
+                                                                         "placement":  {
+                                                                                           "top":  0,
+                                                                                           "bottom":  72,
+                                                                                           "left":  0,
+                                                                                           "right":  50.5
+                                                                                       },
+                                                                         "background":  {
+                                                                                            "color":  {
+                                                                                                          "fixed":  "transparent"
+                                                                                                      }
+                                                                                        },
+                                                                         "config":  {
+                                                                                        "align":  "center",
+                                                                                        "valign":  "middle",
+                                                                                        "size":  40,
+                                                                                        "color":  {
+                                                                                                      "fixed":  "#ffffff"
+                                                                                                  },
+                                                                                        "text":  {
+                                                                                                     "mode":  "fixed",
+                                                                                                     "fixed":  "TIẾN ĐỘ CA"
+                                                                                                 }
+                                                                                    }
+                                                                     },
+                                                                     {
+                                                                         "name":  "ca_p",
+                                                                         "type":  "metric-value",
+                                                                         "constraint":  {
+                                                                                            "horizontal":  "scale",
+                                                                                            "vertical":  "scale"
+                                                                                        },
+                                                                         "placement":  {
+                                                                                           "top":  26,
+                                                                                           "bottom":  24,
+                                                                                           "left":  0,
+                                                                                           "right":  50.5
+                                                                                       },
+                                                                         "background":  {
+                                                                                            "color":  {
+                                                                                                          "fixed":  "transparent"
+                                                                                                      }
+                                                                                        },
+                                                                         "config":  {
+                                                                                        "align":  "center",
+                                                                                        "valign":  "middle",
+                                                                                        "size":  110,
+                                                                                        "color":  {
+                                                                                                      "fixed":  "#ffffff"
+                                                                                                  },
+                                                                                        "text":  {
+                                                                                                     "mode":  "field",
+                                                                                                     "field":  "ca_p",
+                                                                                                     "fixed":  ""
+                                                                                                 }
+                                                                                    }
+                                                                     },
+                                                                     {
+                                                                         "name":  "ca_s",
+                                                                         "type":  "metric-value",
+                                                                         "constraint":  {
+                                                                                            "horizontal":  "scale",
+                                                                                            "vertical":  "scale"
+                                                                                        },
+                                                                         "placement":  {
+                                                                                           "top":  74,
+                                                                                           "bottom":  0,
+                                                                                           "left":  0,
+                                                                                           "right":  50.5
+                                                                                       },
+                                                                         "background":  {
+                                                                                            "color":  {
+                                                                                                          "fixed":  "transparent"
+                                                                                                      }
+                                                                                        },
+                                                                         "config":  {
+                                                                                        "align":  "center",
+                                                                                        "valign":  "middle",
+                                                                                        "size":  48,
+                                                                                        "color":  {
+                                                                                                      "fixed":  "#ffffff"
+                                                                                                  },
+                                                                                        "text":  {
+                                                                                                     "mode":  "field",
+                                                                                                     "field":  "ca_s",
+                                                                                                     "fixed":  ""
+                                                                                                 }
+                                                                                    }
+                                                                     },
+                                                                     {
+                                                                         "name":  "t_bg",
+                                                                         "type":  "rectangle",
+                                                                         "constraint":  {
+                                                                                            "horizontal":  "scale",
+                                                                                            "vertical":  "scale"
+                                                                                        },
+                                                                         "placement":  {
+                                                                                           "top":  0,
+                                                                                           "bottom":  0,
+                                                                                           "left":  50.5,
+                                                                                           "right":  0
+                                                                                       },
+                                                                         "background":  {
+                                                                                            "color":  {
+                                                                                                          "field":  "t_g",
+                                                                                                          "fixed":  "#6b7280"
+                                                                                                      }
+                                                                                        },
+                                                                         "border":  {
+                                                                                        "width":  0,
+                                                                                        "radius":  6
+                                                                                    },
+                                                                         "config":  {
+
+                                                                                    }
+                                                                     },
+                                                                     {
+                                                                         "name":  "t_lbl",
+                                                                         "type":  "metric-value",
+                                                                         "constraint":  {
+                                                                                            "horizontal":  "scale",
+                                                                                            "vertical":  "scale"
+                                                                                        },
+                                                                         "placement":  {
+                                                                                           "top":  0,
+                                                                                           "bottom":  72,
+                                                                                           "left":  50.5,
+                                                                                           "right":  0
+                                                                                       },
+                                                                         "background":  {
+                                                                                            "color":  {
+                                                                                                          "fixed":  "transparent"
+                                                                                                      }
+                                                                                        },
+                                                                         "config":  {
+                                                                                        "align":  "center",
+                                                                                        "valign":  "middle",
+                                                                                        "size":  40,
+                                                                                        "color":  {
+                                                                                                      "fixed":  "#ffffff"
+                                                                                                  },
+                                                                                        "text":  {
+                                                                                                     "mode":  "fixed",
+                                                                                                     "fixed":  "PO TUẦN"
+                                                                                                 }
+                                                                                    }
+                                                                     },
+                                                                     {
+                                                                         "name":  "t_p",
+                                                                         "type":  "metric-value",
+                                                                         "constraint":  {
+                                                                                            "horizontal":  "scale",
+                                                                                            "vertical":  "scale"
+                                                                                        },
+                                                                         "placement":  {
+                                                                                           "top":  26,
+                                                                                           "bottom":  24,
+                                                                                           "left":  50.5,
+                                                                                           "right":  0
+                                                                                       },
+                                                                         "background":  {
+                                                                                            "color":  {
+                                                                                                          "fixed":  "transparent"
+                                                                                                      }
+                                                                                        },
+                                                                         "config":  {
+                                                                                        "align":  "center",
+                                                                                        "valign":  "middle",
+                                                                                        "size":  110,
+                                                                                        "color":  {
+                                                                                                      "fixed":  "#ffffff"
+                                                                                                  },
+                                                                                        "text":  {
+                                                                                                     "mode":  "field",
+                                                                                                     "field":  "t_p",
+                                                                                                     "fixed":  ""
+                                                                                                 }
+                                                                                    }
+                                                                     },
+                                                                     {
+                                                                         "name":  "t_s",
+                                                                         "type":  "metric-value",
+                                                                         "constraint":  {
+                                                                                            "horizontal":  "scale",
+                                                                                            "vertical":  "scale"
+                                                                                        },
+                                                                         "placement":  {
+                                                                                           "top":  74,
+                                                                                           "bottom":  0,
+                                                                                           "left":  50.5,
+                                                                                           "right":  0
+                                                                                       },
+                                                                         "background":  {
+                                                                                            "color":  {
+                                                                                                          "fixed":  "transparent"
+                                                                                                      }
+                                                                                        },
+                                                                         "config":  {
+                                                                                        "align":  "center",
+                                                                                        "valign":  "middle",
+                                                                                        "size":  48,
+                                                                                        "color":  {
+                                                                                                      "fixed":  "#ffffff"
+                                                                                                  },
+                                                                                        "text":  {
+                                                                                                     "mode":  "field",
+                                                                                                     "field":  "t_s",
+                                                                                                     "fixed":  ""
+                                                                                                 }
+                                                                                    }
+                                                                     }
+                                                                 ]
+                                                }
+                                   },
+                       "pluginVersion":  "13.3.1"
+                   },
+                   {
                        "id":  2,
                        "type":  "stat",
                        "title":  "ĐANG CHẠY",
                        "gridPos":  {
-                                       "y":  0,
-                                       "w":  6,
-                                       "h":  8,
+                                       "y":  7,
+                                       "w":  4,
+                                       "h":  4,
                                        "x":  0
                                    },
                        "datasource":  {
@@ -73,8 +433,8 @@
                        "options":  {
                                        "textMode":  "value",
                                        "text":  {
-                                                    "valueSize":  130,
-                                                    "titleSize":  36
+                                                    "valueSize":  64,
+                                                    "titleSize":  24
                                                 },
                                        "graphMode":  "none",
                                        "reduceOptions":  {
@@ -93,10 +453,10 @@
                        "type":  "stat",
                        "title":  "DỪNG",
                        "gridPos":  {
-                                       "y":  0,
-                                       "w":  6,
-                                       "h":  8,
-                                       "x":  6
+                                       "y":  7,
+                                       "w":  4,
+                                       "h":  4,
+                                       "x":  4
                                    },
                        "datasource":  {
                                           "type":  "mssql",
@@ -132,8 +492,8 @@
                        "options":  {
                                        "textMode":  "value",
                                        "text":  {
-                                                    "valueSize":  130,
-                                                    "titleSize":  36
+                                                    "valueSize":  64,
+                                                    "titleSize":  24
                                                 },
                                        "graphMode":  "none",
                                        "reduceOptions":  {
@@ -152,10 +512,10 @@
                        "type":  "stat",
                        "title":  "LỖI",
                        "gridPos":  {
-                                       "y":  0,
-                                       "w":  6,
-                                       "h":  8,
-                                       "x":  12
+                                       "y":  7,
+                                       "w":  4,
+                                       "h":  4,
+                                       "x":  8
                                    },
                        "datasource":  {
                                           "type":  "mssql",
@@ -191,8 +551,8 @@
                        "options":  {
                                        "textMode":  "value",
                                        "text":  {
-                                                    "valueSize":  130,
-                                                    "titleSize":  36
+                                                    "valueSize":  64,
+                                                    "titleSize":  24
                                                 },
                                        "graphMode":  "none",
                                        "reduceOptions":  {
@@ -211,10 +571,10 @@
                        "type":  "stat",
                        "title":  "MẤT KẾT NỐI",
                        "gridPos":  {
-                                       "y":  0,
-                                       "w":  6,
-                                       "h":  8,
-                                       "x":  18
+                                       "y":  7,
+                                       "w":  4,
+                                       "h":  4,
+                                       "x":  12
                                    },
                        "datasource":  {
                                           "type":  "mssql",
@@ -250,8 +610,8 @@
                        "options":  {
                                        "textMode":  "value",
                                        "text":  {
-                                                    "valueSize":  130,
-                                                    "titleSize":  36
+                                                    "valueSize":  64,
+                                                    "titleSize":  24
                                                 },
                                        "graphMode":  "none",
                                        "reduceOptions":  {
@@ -268,12 +628,12 @@
                    {
                        "id":  6,
                        "type":  "stat",
-                       "title":  "OEE CA HIỆN TẠI",
+                       "title":  "OEE CA",
                        "gridPos":  {
-                                       "y":  8,
-                                       "w":  8,
-                                       "h":  6,
-                                       "x":  0
+                                       "y":  7,
+                                       "w":  4,
+                                       "h":  4,
+                                       "x":  16
                                    },
                        "datasource":  {
                                           "type":  "mssql",
@@ -288,7 +648,7 @@
                                                               "uid":  "mes-mssql"
                                                           },
                                            "rawQuery":  true,
-                                           "rawSql":  "WITH s AS (\r\n  SELECT SUM(CAST(RunSec AS float)) AS R, SUM(CAST(PlannedSec AS float)) AS Pl,\r\n         SUM(StdRunSec) AS SR, SUM(CASE WHEN StdRunSec IS NOT NULL THEN CAST(RunSec AS float) END) AS RP,\r\n         SUM(CAST(ShiftParts AS float)) AS Pt, SUM(CAST(RejectParts AS float)) AS Rj\r\n  FROM dbo.vw_MachineOverview\r\n), k AS (\r\n  SELECT CASE WHEN Pl \u003e 0 THEN CASE WHEN R / Pl \u003e 1 THEN 1.0 ELSE R / Pl END END AS A,\r\n         CASE WHEN RP \u003e 0 THEN CASE WHEN SR / RP \u003e 1 THEN 1.0 ELSE SR / RP END END AS P,\r\n         CASE WHEN Pt \u003e 0 THEN CASE WHEN Rj \u003e= Pt THEN 0.0 ELSE (Pt - Rj) / Pt END END AS Q,\r\n         R, Pl FROM s\r\n)\r\nSELECT CAST(CASE WHEN Pl IS NULL OR Pl \u003c= 0 THEN NULL WHEN R \u003c= 0 THEN 0.0 ELSE 100.0 * A * ISNULL(P, 1.0) * ISNULL(Q, 1.0) END AS decimal(5,1)) AS v FROM k",
+                                           "rawSql":  "WITH s AS (\n  SELECT SUM(CAST(RunSec AS float)) AS R, SUM(CAST(PlannedSec AS float)) AS Pl,\n         SUM(StdRunSec) AS SR, SUM(CASE WHEN StdRunSec IS NOT NULL THEN CAST(RunSec AS float) END) AS RP,\n         SUM(CAST(ShiftParts AS float)) AS Pt, SUM(CAST(RejectParts AS float)) AS Rj\n  FROM dbo.vw_MachineOverview\n), k AS (\n  SELECT CASE WHEN Pl \u003e 0 THEN CASE WHEN R / Pl \u003e 1 THEN 1.0 ELSE R / Pl END END AS A,\n         CASE WHEN RP \u003e 0 THEN CASE WHEN SR / RP \u003e 1 THEN 1.0 ELSE SR / RP END END AS P,\n         CASE WHEN Pt \u003e 0 THEN CASE WHEN Rj \u003e= Pt THEN 0.0 ELSE (Pt - Rj) / Pt END END AS Q,\n         R, Pl FROM s\n)\nSELECT CAST(CASE WHEN Pl IS NULL OR Pl \u003c= 0 THEN NULL WHEN R \u003c= 0 THEN 0.0 ELSE 100.0 * A * ISNULL(P, 1.0) * ISNULL(Q, 1.0) END AS decimal(5,1)) AS v FROM k",
                                            "format":  "table"
                                        }
                                    ],
@@ -309,8 +669,8 @@
                        "options":  {
                                        "textMode":  "value",
                                        "text":  {
-                                                    "valueSize":  100,
-                                                    "titleSize":  32
+                                                    "valueSize":  64,
+                                                    "titleSize":  24
                                                 },
                                        "graphMode":  "none",
                                        "reduceOptions":  {
@@ -327,71 +687,12 @@
                    {
                        "id":  7,
                        "type":  "stat",
-                       "title":  "SHOT CA HIỆN TẠI",
-                       "gridPos":  {
-                                       "y":  8,
-                                       "w":  8,
-                                       "h":  6,
-                                       "x":  8
-                                   },
-                       "datasource":  {
-                                          "type":  "mssql",
-                                          "uid":  "mes-mssql"
-                                      },
-                       "targets":  [
-                                       {
-                                           "editorMode":  "code",
-                                           "refId":  "A",
-                                           "datasource":  {
-                                                              "type":  "mssql",
-                                                              "uid":  "mes-mssql"
-                                                          },
-                                           "rawQuery":  true,
-                                           "rawSql":  "SELECT ISNULL(SUM(ShiftShots), 0) AS v FROM dbo.vw_MachineOverview",
-                                           "format":  "table"
-                                       }
-                                   ],
-                       "fieldConfig":  {
-                                           "defaults":  {
-                                                            "noValue":  "0",
-                                                            "color":  {
-                                                                          "fixedColor":  "dark-blue",
-                                                                          "mode":  "fixed"
-                                                                      },
-                                                            "decimals":  0,
-                                                            "unit":  ""
-                                                        },
-                                           "overrides":  [
-
-                                                         ]
-                                       },
-                       "options":  {
-                                       "textMode":  "value",
-                                       "text":  {
-                                                    "valueSize":  100,
-                                                    "titleSize":  32
-                                                },
-                                       "graphMode":  "none",
-                                       "reduceOptions":  {
-                                                             "values":  false,
-                                                             "calcs":  [
-                                                                           "lastNotNull"
-                                                                       ],
-                                                             "fields":  ""
-                                                         },
-                                       "justifyMode":  "center",
-                                       "colorMode":  "background"
-                                   }
-                   },
-                   {
-                       "id":  1,
-                       "type":  "stat",
                        "title":  "KHUÔN QUÁ HẠN PM",
                        "gridPos":  {
-                                       "y":  8,
-                                       "w":  8,
-                                       "h":  6,
-                                       "x":  16
+                                       "y":  7,
+                                       "w":  4,
+                                       "h":  4,
+                                       "x":  20
                                    },
                        "datasource":  {
                                           "type":  "mssql",
@@ -439,8 +740,8 @@
                        "options":  {
                                        "textMode":  "value",
                                        "text":  {
-                                                    "valueSize":  100,
-                                                    "titleSize":  32
+                                                    "valueSize":  64,
+                                                    "titleSize":  24
                                                 },
                                        "graphMode":  "none",
                                        "reduceOptions":  {
@@ -457,12 +758,248 @@
                    {
                        "id":  8,
                        "type":  "table",
-                       "title":  "MÁY CẦN CHÚ Ý (dừng / lỗi / mất kết nối)",
+                       "title":  "TIẾN ĐỘ THEO MÃ HÀNG",
                        "gridPos":  {
-                                       "y":  14,
-                                       "w":  24,
-                                       "h":  13,
+                                       "y":  11,
+                                       "w":  17,
+                                       "h":  16,
                                        "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "mssql",
+                                          "uid":  "mes-mssql"
+                                      },
+                       "targets":  [
+                                       {
+                                           "editorMode":  "code",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "mssql",
+                                                              "uid":  "mes-mssql"
+                                                          },
+                                           "rawQuery":  true,
+                                           "rawSql":  "WITH s AS (\n  SELECT ItemCode, ShiftPlan, ShiftProduced, WeekProduced, PoWeek, ShiftFrac, WeekFrac\n  FROM dbo.PlanNowSnap\n  WHERE UpdatedAt \u003e= DATEADD(minute, -10, SYSDATETIME()) AND (ShiftPlan \u003e 0 OR PoWeek \u003e 0)\n), c AS (\n  SELECT s.*,\n         CASE WHEN ISNULL(s.ShiftPlan, 0) \u003c= 0 OR s.ShiftFrac IS NULL OR s.ShiftFrac \u003c 0.02 THEN NULL\n              ELSE 100.0 * CAST(ISNULL(s.ShiftProduced, 0) AS float) / (s.ShiftPlan * CASE WHEN s.ShiftFrac \u003e 1 THEN 1.0 ELSE s.ShiftFrac END) END AS gc,\n         CASE WHEN ISNULL(s.PoWeek, 0) \u003c= 0 OR s.WeekFrac IS NULL OR s.WeekFrac \u003c 0.005 THEN NULL\n              ELSE 100.0 * CAST(ISNULL(s.WeekProduced, 0) AS float) / (s.PoWeek * CASE WHEN s.WeekFrac \u003e 1 THEN 1.0 ELSE s.WeekFrac END) END AS gt\n  FROM s\n)\nSELECT c.ItemCode AS [Mã hàng],\n       ISNULL((\n         SELECT STRING_AGG(d.MachineCode, N\u0027, \u0027) WITHIN GROUP (ORDER BY d.MachineCode)\n         FROM (\n           SELECT DISTINCT mo.MachineCode\n           FROM dbo.vw_MachineOverview mo\n           JOIN dbo.Mold m ON m.Code = mo.MoldCode\n           JOIN dbo.PlanItemMold pim ON pim.MoldId = m.MoldId\n           WHERE pim.ItemCode = c.ItemCode AND mo.MachineCode IS NOT NULL\n         ) d\n       ), N\u0027—\u0027) AS [Máy],\n       CASE WHEN ISNULL(c.ShiftPlan, 0) \u003c= 0 THEN N\u0027—\u0027\n            ELSE FORMAT(ISNULL(c.ShiftProduced, 0), \u0027#,0\u0027, \u0027vi-VN\u0027) + N\u0027 / \u0027 + FORMAT(c.ShiftPlan, \u0027#,0\u0027, \u0027vi-VN\u0027) END AS [Ca SL / KH],\n       CASE WHEN ISNULL(c.ShiftPlan, 0) \u003c= 0 THEN N\u0027—\u0027\n            ELSE CAST(CAST(ROUND(100.0 * ISNULL(c.ShiftProduced, 0) / c.ShiftPlan, 0) AS int) AS nvarchar(10)) + N\u0027%\u0027\n                 + CASE WHEN c.gc IS NULL THEN N\u0027\u0027 WHEN c.gc \u003e= 90 THEN NCHAR(8203) WHEN c.gc \u003e= 75 THEN NCHAR(8204) ELSE NCHAR(8205) END\n       END AS [% ca],\n       CASE WHEN ISNULL(c.PoWeek, 0) \u003c= 0 THEN N\u0027—\u0027\n            ELSE FORMAT(ISNULL(c.WeekProduced, 0), \u0027#,0\u0027, \u0027vi-VN\u0027) + N\u0027 / \u0027 + FORMAT(c.PoWeek, \u0027#,0\u0027, \u0027vi-VN\u0027) END AS [Tuần SL / PO],\n       CASE WHEN ISNULL(c.PoWeek, 0) \u003c= 0 THEN N\u0027—\u0027\n            ELSE CAST(CAST(ROUND(100.0 * ISNULL(c.WeekProduced, 0) / c.PoWeek, 0) AS int) AS nvarchar(10)) + N\u0027%\u0027\n                 + CASE WHEN c.gt IS NULL THEN N\u0027\u0027 WHEN c.gt \u003e= 90 THEN NCHAR(8203) WHEN c.gt \u003e= 75 THEN NCHAR(8204) ELSE NCHAR(8205) END\n       END AS [% tuần]\nFROM c\nORDER BY CASE WHEN c.gc IS NULL AND c.gt IS NULL THEN 1 ELSE 0 END,\n         CASE WHEN c.gc IS NULL THEN c.gt WHEN c.gt IS NULL THEN c.gc WHEN c.gc \u003c c.gt THEN c.gc ELSE c.gt END ASC,\n         c.ItemCode",
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "custom":  {
+                                                                           "align":  "left",
+                                                                           "cellOptions":  {
+                                                                                               "type":  "auto"
+                                                                                           },
+                                                                           "fontSize":  "lg"
+                                                                       }
+                                                        },
+                                           "overrides":  [
+                                                             {
+                                                                 "properties":  [
+                                                                                    {
+                                                                                        "id":  "custom.width",
+                                                                                        "value":  220
+                                                                                    }
+                                                                                ],
+                                                                 "matcher":  {
+                                                                                 "id":  "byName",
+                                                                                 "options":  "Mã hàng"
+                                                                             }
+                                                             },
+                                                             {
+                                                                 "properties":  [
+                                                                                    {
+                                                                                        "id":  "custom.align",
+                                                                                        "value":  "center"
+                                                                                    }
+                                                                                ],
+                                                                 "matcher":  {
+                                                                                 "id":  "byName",
+                                                                                 "options":  "Ca SL / KH"
+                                                                             }
+                                                             },
+                                                             {
+                                                                 "properties":  [
+                                                                                    {
+                                                                                        "id":  "mappings",
+                                                                                        "value":  [
+                                                                                                      {
+                                                                                                          "options":  {
+                                                                                                                          "result":  {
+                                                                                                                                         "index":  0,
+                                                                                                                                         "color":  "#16a34a"
+                                                                                                                                     },
+                                                                                                                          "pattern":  ".*\\u200B"
+                                                                                                                      },
+                                                                                                          "type":  "regex"
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "options":  {
+                                                                                                                          "result":  {
+                                                                                                                                         "index":  1,
+                                                                                                                                         "color":  "#d97706"
+                                                                                                                                     },
+                                                                                                                          "pattern":  ".*\\u200C"
+                                                                                                                      },
+                                                                                                          "type":  "regex"
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "options":  {
+                                                                                                                          "result":  {
+                                                                                                                                         "index":  2,
+                                                                                                                                         "color":  "#dc2626"
+                                                                                                                                     },
+                                                                                                                          "pattern":  ".*\\u200D"
+                                                                                                                      },
+                                                                                                          "type":  "regex"
+                                                                                                      }
+                                                                                                  ]
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "custom.cellOptions",
+                                                                                        "value":  {
+                                                                                                      "type":  "color-background",
+                                                                                                      "mode":  "basic"
+                                                                                                  }
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "color",
+                                                                                        "value":  {
+                                                                                                      "mode":  "thresholds"
+                                                                                                  }
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "thresholds",
+                                                                                        "value":  {
+                                                                                                      "steps":  [
+                                                                                                                    {
+                                                                                                                        "value":  null,
+                                                                                                                        "color":  "transparent"
+                                                                                                                    }
+                                                                                                                ],
+                                                                                                      "mode":  "absolute"
+                                                                                                  }
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "custom.align",
+                                                                                        "value":  "center"
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "custom.width",
+                                                                                        "value":  130
+                                                                                    }
+                                                                                ],
+                                                                 "matcher":  {
+                                                                                 "id":  "byName",
+                                                                                 "options":  "% ca"
+                                                                             }
+                                                             },
+                                                             {
+                                                                 "properties":  [
+                                                                                    {
+                                                                                        "id":  "custom.align",
+                                                                                        "value":  "center"
+                                                                                    }
+                                                                                ],
+                                                                 "matcher":  {
+                                                                                 "id":  "byName",
+                                                                                 "options":  "Tuần SL / PO"
+                                                                             }
+                                                             },
+                                                             {
+                                                                 "properties":  [
+                                                                                    {
+                                                                                        "id":  "mappings",
+                                                                                        "value":  [
+                                                                                                      {
+                                                                                                          "options":  {
+                                                                                                                          "result":  {
+                                                                                                                                         "index":  0,
+                                                                                                                                         "color":  "#16a34a"
+                                                                                                                                     },
+                                                                                                                          "pattern":  ".*\\u200B"
+                                                                                                                      },
+                                                                                                          "type":  "regex"
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "options":  {
+                                                                                                                          "result":  {
+                                                                                                                                         "index":  1,
+                                                                                                                                         "color":  "#d97706"
+                                                                                                                                     },
+                                                                                                                          "pattern":  ".*\\u200C"
+                                                                                                                      },
+                                                                                                          "type":  "regex"
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "options":  {
+                                                                                                                          "result":  {
+                                                                                                                                         "index":  2,
+                                                                                                                                         "color":  "#dc2626"
+                                                                                                                                     },
+                                                                                                                          "pattern":  ".*\\u200D"
+                                                                                                                      },
+                                                                                                          "type":  "regex"
+                                                                                                      }
+                                                                                                  ]
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "custom.cellOptions",
+                                                                                        "value":  {
+                                                                                                      "type":  "color-background",
+                                                                                                      "mode":  "basic"
+                                                                                                  }
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "color",
+                                                                                        "value":  {
+                                                                                                      "mode":  "thresholds"
+                                                                                                  }
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "thresholds",
+                                                                                        "value":  {
+                                                                                                      "steps":  [
+                                                                                                                    {
+                                                                                                                        "value":  null,
+                                                                                                                        "color":  "transparent"
+                                                                                                                    }
+                                                                                                                ],
+                                                                                                      "mode":  "absolute"
+                                                                                                  }
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "custom.align",
+                                                                                        "value":  "center"
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "custom.width",
+                                                                                        "value":  130
+                                                                                    }
+                                                                                ],
+                                                                 "matcher":  {
+                                                                                 "id":  "byName",
+                                                                                 "options":  "% tuần"
+                                                                             }
+                                                             }
+                                                         ]
+                                       },
+                       "options":  {
+                                       "showHeader":  true,
+                                       "footer":  {
+                                                      "show":  false
+                                                  },
+                                       "cellHeight":  "md"
+                                   }
+                   },
+                   {
+                       "id":  9,
+                       "type":  "table",
+                       "title":  "MÁY CẦN CHÚ Ý",
+                       "gridPos":  {
+                                       "y":  11,
+                                       "w":  7,
+                                       "h":  16,
+                                       "x":  17
                                    },
                        "datasource":  {
                                           "type":  "mssql",

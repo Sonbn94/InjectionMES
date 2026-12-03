@@ -1,5 +1,5 @@
 ﻿# TẠO DASHBOARD GRAFANA "ANDON TV" (24/11/2026) -> Grafana\dashboards\05-andon-tv.json
-# Bố cục 02/12/2026: TV 1920x1080 giữa xưởng (đọc xa 5-15m), 8 panel / 3 hàng (h=27 không cuộn), màu trạng thái khớp app.css.
+# Bố cục 03/12/2026: TV 1920x1080 giữa xưởng (đọc xa 5-15m), FullHD tiến độ ca + PO tuần, 10 panel / 3 tầng (h=27 không cuộn), màu trạng thái khớp app.css.
 # Chữ lớn, làm mới 10 giây. Mở bằng: http://<server>:3000/d/mes-andon?kiosk  (xem không cần đăng nhập; kiosk = ẩn thanh menu)
 param(
   [string]$Out = ''
@@ -86,20 +86,141 @@ WITH s AS (
 )
 SELECT CAST(CASE WHEN Pl IS NULL OR Pl <= 0 THEN NULL WHEN R <= 0 THEN 0.0 ELSE 100.0 * A * ISNULL(P, 1.0) * ISNULL(Q, 1.0) END AS decimal(5,1)) AS v FROM k
 '@
+function Fmt($expr) {
+  "(CASE WHEN $expr IS NULL THEN N'0' WHEN $expr >= 1000000 THEN FORMAT($expr / 1000000.0, '0.##', 'vi-VN') + N'tr' WHEN $expr >= 10000 THEN FORMAT($expr / 1000.0, '0', 'vi-VN') + N'k' WHEN $expr >= 1000 THEN FORMAT($expr / 1000.0, '0.#', 'vi-VN') + N'k' ELSE FORMAT($expr, '#,0', 'vi-VN') END)"
+}
+function TextEl($name, $field, $top, $bottom, $left, $right, $size, $colorCfg, $bgColor, $isFixed = $false) {
+  $txt = if ($isFixed) { [ordered]@{ mode = 'fixed'; fixed = $field } } else { [ordered]@{ mode = 'field'; field = $field; fixed = '' } }
+  $bgCfg = if ($bgColor -is [string]) { [ordered]@{ fixed = $bgColor } } else { $bgColor }
+  [ordered]@{
+    name = $name; type = 'metric-value'; constraint = [ordered]@{ horizontal = 'scale'; vertical = 'scale' }
+    placement = [ordered]@{ top = $top; bottom = $bottom; left = $left; right = $right }
+    background = [ordered]@{ color = $bgCfg }
+    config = [ordered]@{ align = 'center'; valign = 'middle'; size = $size; color = $colorCfg; text = $txt }
+  }
+}
+function BuildTopPlanPanel {
+  $script:id++
+  $caSlFmt = Fmt 'CaSl'; $caKhFmt = Fmt 'CaKh'; $tSlFmt = Fmt 'TSl'; $tPoFmt = Fmt 'TPo'
+  $sql = @"
+WITH s AS (SELECT * FROM dbo.PlanNowSnap WHERE UpdatedAt >= DATEADD(minute, -10, SYSDATETIME())),
+a AS (
+  SELECT SUM(CAST(ShiftProduced AS float)) AS CaSl, SUM(CAST(CASE WHEN ShiftPlan > 0 THEN ShiftPlan END AS float)) AS CaKh,
+         SUM(CASE WHEN PoWeek > 0 THEN CAST(CASE WHEN WeekProduced > PoWeek THEN PoWeek ELSE WeekProduced END AS float) END) AS TSl,
+         SUM(CAST(CASE WHEN PoWeek > 0 THEN PoWeek END AS float)) AS TPo,
+         MAX(ShiftFrac) AS Sf, MAX(WeekFrac) AS Wf
+  FROM s)
+SELECT CASE WHEN ISNULL(CaKh, 0) <= 0 THEN N'—' ELSE CAST(CAST(ROUND(100.0 * ISNULL(CaSl, 0) / CaKh, 0) AS int) AS nvarchar(10)) + N'%' END AS [ca_p],
+       $caSlFmt + N' / ' + $caKhFmt AS [ca_s],
+       CASE WHEN ISNULL(CaKh, 0) <= 0 OR Sf IS NULL OR Sf < 0.02 THEN -1
+            ELSE 100.0 * ISNULL(CaSl, 0) / (CaKh * CASE WHEN Sf > 1 THEN 1.0 ELSE Sf END) END AS [ca_g],
+       CASE WHEN ISNULL(TPo, 0) <= 0 THEN N'—' ELSE CAST(CAST(ROUND(100.0 * ISNULL(TSl, 0) / TPo, 0) AS int) AS nvarchar(10)) + N'%' END AS [t_p],
+       $tSlFmt + N' / ' + $tPoFmt AS [t_s],
+       CASE WHEN ISNULL(TPo, 0) <= 0 OR Wf IS NULL OR Wf < 0.005 THEN -1
+            ELSE 100.0 * ISNULL(TSl, 0) / (TPo * CASE WHEN Wf > 1 THEN 1.0 ELSE Wf END) END AS [t_g]
+FROM a
+"@
+  $sql = $sql -replace "`r`n", "`n"
+  $boxes = @(@{ prefix = 'ca'; label = 'TIẾN ĐỘ CA'; left = 0; right = 50.5 }, @{ prefix = 't'; label = 'PO TUẦN'; left = 50.5; right = 0 })
+  $els = New-Object System.Collections.Generic.List[object]
+  foreach ($b in $boxes) {
+    $pr = $b.prefix
+    $els.Add([ordered]@{ name = "${pr}_bg"; type = 'rectangle'; constraint = [ordered]@{ horizontal = 'scale'; vertical = 'scale' }
+      placement = [ordered]@{ top = 0; bottom = 0; left = $b.left; right = $b.right }
+      background = [ordered]@{ color = [ordered]@{ field = "${pr}_g"; fixed = '#6b7280' } }
+      border = [ordered]@{ width = 0; radius = 6 }; config = [ordered]@{} })
+    $els.Add((TextEl "${pr}_lbl" $b.label  0  72 $b.left $b.right 40  ([ordered]@{ fixed = '#ffffff' }) 'transparent' $true))
+    $els.Add((TextEl "${pr}_p"   "${pr}_p" 26 24 $b.left $b.right 110 ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
+    $els.Add((TextEl "${pr}_s"   "${pr}_s" 74 0  $b.left $b.right 48  ([ordered]@{ fixed = '#ffffff' }) 'transparent'))
+  }
+  [ordered]@{
+    id = $script:id; type = 'canvas'; title = ''; gridPos = [ordered]@{ x = 0; y = 0; w = 24; h = 7 }; datasource = $ds
+    targets = @([ordered]@{ refId = 'A'; datasource = $ds; format = 'table'; rawQuery = $true; editorMode = 'code'; rawSql = $sql })
+    fieldConfig = [ordered]@{
+      defaults = [ordered]@{ color = [ordered]@{ fixedColor = '#6b7280'; mode = 'fixed' }; mappings = @(); thresholds = [ordered]@{ mode = 'absolute'; steps = @([ordered]@{ color = '#6b7280'; value = $null }) } }
+      overrides = @(@{ matcher = [ordered]@{ id = 'byRegexp'; options = '/_g$/' }
+        properties = @(
+          [ordered]@{ id = 'color'; value = [ordered]@{ mode = 'thresholds' } },
+          [ordered]@{ id = 'thresholds'; value = [ordered]@{ mode = 'absolute'; steps = @([ordered]@{ color = '#dc2626'; value = $null }, [ordered]@{ color = '#d97706'; value = 75 }, [ordered]@{ color = '#16a34a'; value = 90 }) } },
+          [ordered]@{ id = 'mappings'; value = @([ordered]@{ type = 'value'; options = [ordered]@{ '-1' = [ordered]@{ color = '#6b7280'; index = 0 } } }) }
+        ) })
+    }
+    options = [ordered]@{ inlineEditing = $false; showAdvancedTypes = $true; panZoom = $false; infinitePan = $false
+      root = [ordered]@{ type = 'frame'; name = 'root'; background = [ordered]@{ color = [ordered]@{ fixed = 'transparent' } }; elements = @($els.ToArray()) } }
+    pluginVersion = '13.3.1'
+  }
+}
+$sqlTienDo = @'
+WITH s AS (
+  SELECT ItemCode, ShiftPlan, ShiftProduced, WeekProduced, PoWeek, ShiftFrac, WeekFrac
+  FROM dbo.PlanNowSnap
+  WHERE UpdatedAt >= DATEADD(minute, -10, SYSDATETIME()) AND (ShiftPlan > 0 OR PoWeek > 0)
+), c AS (
+  SELECT s.*,
+         CASE WHEN ISNULL(s.ShiftPlan, 0) <= 0 OR s.ShiftFrac IS NULL OR s.ShiftFrac < 0.02 THEN NULL
+              ELSE 100.0 * CAST(ISNULL(s.ShiftProduced, 0) AS float) / (s.ShiftPlan * CASE WHEN s.ShiftFrac > 1 THEN 1.0 ELSE s.ShiftFrac END) END AS gc,
+         CASE WHEN ISNULL(s.PoWeek, 0) <= 0 OR s.WeekFrac IS NULL OR s.WeekFrac < 0.005 THEN NULL
+              ELSE 100.0 * CAST(ISNULL(s.WeekProduced, 0) AS float) / (s.PoWeek * CASE WHEN s.WeekFrac > 1 THEN 1.0 ELSE s.WeekFrac END) END AS gt
+  FROM s
+)
+SELECT c.ItemCode AS [Mã hàng],
+       ISNULL((
+         SELECT STRING_AGG(d.MachineCode, N', ') WITHIN GROUP (ORDER BY d.MachineCode)
+         FROM (
+           SELECT DISTINCT mo.MachineCode
+           FROM dbo.vw_MachineOverview mo
+           JOIN dbo.Mold m ON m.Code = mo.MoldCode
+           JOIN dbo.PlanItemMold pim ON pim.MoldId = m.MoldId
+           WHERE pim.ItemCode = c.ItemCode AND mo.MachineCode IS NOT NULL
+         ) d
+       ), N'—') AS [Máy],
+       CASE WHEN ISNULL(c.ShiftPlan, 0) <= 0 THEN N'—'
+            ELSE FORMAT(ISNULL(c.ShiftProduced, 0), '#,0', 'vi-VN') + N' / ' + FORMAT(c.ShiftPlan, '#,0', 'vi-VN') END AS [Ca SL / KH],
+       CASE WHEN ISNULL(c.ShiftPlan, 0) <= 0 THEN N'—'
+            ELSE CAST(CAST(ROUND(100.0 * ISNULL(c.ShiftProduced, 0) / c.ShiftPlan, 0) AS int) AS nvarchar(10)) + N'%'
+                 + CASE WHEN c.gc IS NULL THEN N'' WHEN c.gc >= 90 THEN NCHAR(8203) WHEN c.gc >= 75 THEN NCHAR(8204) ELSE NCHAR(8205) END
+       END AS [% ca],
+       CASE WHEN ISNULL(c.PoWeek, 0) <= 0 THEN N'—'
+            ELSE FORMAT(ISNULL(c.WeekProduced, 0), '#,0', 'vi-VN') + N' / ' + FORMAT(c.PoWeek, '#,0', 'vi-VN') END AS [Tuần SL / PO],
+       CASE WHEN ISNULL(c.PoWeek, 0) <= 0 THEN N'—'
+            ELSE CAST(CAST(ROUND(100.0 * ISNULL(c.WeekProduced, 0) / c.PoWeek, 0) AS int) AS nvarchar(10)) + N'%'
+                 + CASE WHEN c.gt IS NULL THEN N'' WHEN c.gt >= 90 THEN NCHAR(8203) WHEN c.gt >= 75 THEN NCHAR(8204) ELSE NCHAR(8205) END
+       END AS [% tuần]
+FROM c
+ORDER BY CASE WHEN c.gc IS NULL AND c.gt IS NULL THEN 1 ELSE 0 END,
+         CASE WHEN c.gc IS NULL THEN c.gt WHEN c.gt IS NULL THEN c.gc WHEN c.gc < c.gt THEN c.gc ELSE c.gt END ASC,
+         c.ItemCode
+'@ -replace "`r`n", "`n"
+$mauTienDo = @(
+  @{ type = 'regex'; options = @{ pattern = '.*\u200B'; result = @{ color = '#16a34a'; index = 0 } } },
+  @{ type = 'regex'; options = @{ pattern = '.*\u200C'; result = @{ color = '#d97706'; index = 1 } } },
+  @{ type = 'regex'; options = @{ pattern = '.*\u200D'; result = @{ color = '#dc2626'; index = 2 } } })
+$pctProps = @(
+  @{ id = 'mappings'; value = $mauTienDo },
+  @{ id = 'custom.cellOptions'; value = @{ type = 'color-background'; mode = 'basic' } },
+  @{ id = 'color'; value = @{ mode = 'thresholds' } },
+  @{ id = 'thresholds'; value = @{ mode = 'absolute'; steps = @(@{ color = 'transparent'; value = $null }) } },
+  @{ id = 'custom.align'; value = 'center' },
+  @{ id = 'custom.width'; value = 130 })
 $script:id = 0
-$khuon = Stat 'KHUÔN QUÁ HẠN PM' 16 8 8 6 'SELECT COUNT(*) AS v FROM dbo.vw_MoldShotStatus WHERE Active = 1 AND MaintLevel = 2' '#16a34a' '' 0 32 100
+$topPlan = BuildTopPlanPanel
+$pRun  = Stat 'ĐANG CHẠY' 0 7 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 1' '#16a34a' '' 0 24 64
+$pStop = Stat 'DỪNG' 4 7 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 2' '#d97706' '' 0 24 64
+$pErr  = Stat 'LỖI' 8 7 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 3' '#dc2626' '' 0 24 64
+$pDisc = Stat 'MẤT KẾT NỐI' 12 7 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 0' '#6b7280' '' 0 24 64
+$pOee  = Stat 'OEE CA' 16 7 4 4 $sqlOee 'blue' 'percent' 1 24 64
+$khuon = Stat 'KHUÔN QUÁ HẠN PM' 20 7 4 4 'SELECT COUNT(*) AS v FROM dbo.vw_MoldShotStatus WHERE Active = 1 AND MaintLevel = 2' '#16a34a' '' 0 24 64
 $khuon.fieldConfig.defaults.color = @{ mode = 'thresholds' }
 $khuon.fieldConfig.defaults.thresholds = @{ mode = 'absolute'; steps = @(@{ color = '#16a34a'; value = $null }, @{ color = '#dc2626'; value = 1 }) }
-$panels = @(
-  (Stat 'ĐANG CHẠY' 0 0 6 8 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 1' '#16a34a' '' 0 36 130),
-  (Stat 'DỪNG' 6 0 6 8 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 2' '#d97706' '' 0 36 130),
-  (Stat 'LỖI' 12 0 6 8 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 3' '#dc2626' '' 0 36 130),
-  (Stat 'MẤT KẾT NỐI' 18 0 6 8 'SELECT COUNT(*) AS v FROM dbo.vw_MachineOverview WHERE Status = 0' '#6b7280' '' 0 36 130),
-  (Stat 'OEE CA HIỆN TẠI' 0 8 8 6 $sqlOee 'blue' 'percent' 1 32 100),
-  (Stat 'SHOT CA HIỆN TẠI' 8 8 8 6 'SELECT ISNULL(SUM(ShiftShots), 0) AS v FROM dbo.vw_MachineOverview' 'dark-blue' '' 0 32 100),
-  $khuon,
-  (Table 'MÁY CẦN CHÚ Ý (dừng / lỗi / mất kết nối)' 0 14 24 13 "SELECT MachineCode AS [Máy], CASE Status WHEN 2 THEN N'Dừng' WHEN 3 THEN N'Lỗi' ELSE N'Mất kết nối' END AS [Trạng thái], StatusMinutes AS [Phút] FROM dbo.vw_MachineOverview WHERE Status <> 1 ORDER BY Status DESC, StatusMinutes DESC" $colorByText)
-)
+$tienDo = Table 'TIẾN ĐỘ THEO MÃ HÀNG' 0 11 17 16 $sqlTienDo @(
+  @{ matcher = @{ id = 'byName'; options = 'Mã hàng' }; properties = @(@{ id = 'custom.width'; value = 220 }) },
+  @{ matcher = @{ id = 'byName'; options = 'Ca SL / KH' }; properties = @(@{ id = 'custom.align'; value = 'center' }) },
+  @{ matcher = @{ id = 'byName'; options = '% ca' }; properties = $pctProps },
+  @{ matcher = @{ id = 'byName'; options = 'Tuần SL / PO' }; properties = @(@{ id = 'custom.align'; value = 'center' }) },
+  @{ matcher = @{ id = 'byName'; options = '% tuần' }; properties = $pctProps })
+$tienDo.options.cellHeight = 'md'
+$mayChuY = Table 'MÁY CẦN CHÚ Ý' 17 11 7 16 "SELECT MachineCode AS [Máy], CASE Status WHEN 2 THEN N'Dừng' WHEN 3 THEN N'Lỗi' ELSE N'Mất kết nối' END AS [Trạng thái], StatusMinutes AS [Phút] FROM dbo.vw_MachineOverview WHERE Status <> 1 ORDER BY Status DESC, StatusMinutes DESC" $colorByText
+$panels = @($topPlan, $pRun, $pStop, $pErr, $pDisc, $pOee, $khuon, $tienDo, $mayChuY)
 $dash = [ordered]@{ uid = 'mes-andon'; title = '5. Andon TV'; tags = @('InjectionMES', 'TV'); timezone = 'browser'; refresh = '10s'; schemaVersion = 41; version = 1; editable = $false; graphTooltip = 0
   time = @{ from = 'now-1h'; to = 'now' }; timepicker = @{ hidden = $true }; templating = @{ list = @() }; annotations = @{ list = @() }
   panels = $panels }

@@ -7,6 +7,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (i) – Grafana "5. Andon TV": bố cục FullHD tiến độ ca + PO tuần (không gói, Grafana tự nạp)
+**Lý do**: anh Sơn cần TV Andon 1920×1080 thể hiện tiến độ sản xuất theo KH ca và PO tuần.
+**Nội dung** (`CongCu/TaoDashboardAndon.ps1` → `Grafana/dashboards/05-andon-tv.json`, uid `mes-andon` giữ nguyên, tổng h = 27 không cuộn):
+- Tầng 1 (h=7): canvas 2 khối lớn **TIẾN ĐỘ CA** (Σ SL ca / Σ KH ca) và **PO TUẦN** (Σ min(SL tuần, PO) / Σ PO), nền màu theo nhịp so với thời gian đã trôi (xanh ≥ 90 %, vàng 75–90 %, đỏ < 75 %, xám = không có số / PlanNowSnap cũ > 10 phút) – cùng SQL với ô trên trang 0.
+- Tầng 2 (h=4): 6 ô Đang chạy · Dừng · Lỗi · Mất kết nối · OEE ca · Khuôn quá hạn PM. Bỏ ô Shot ca.
+- Tầng 3 (h=16): bảng **TIẾN ĐỘ THEO MÃ HÀNG** (mã có KH ca hoặc PO tuần: Mã hàng, Máy đang lắp khuôn, Ca SL/KH, % ca, Tuần SL/PO, % tuần; ô % tô màu theo nhịp, mã chậm nhất lên đầu) + bảng **MÁY CẦN CHÚ Ý** (giữ như cũ).
+**Kiểm tra**: JSON hợp lệ, targets là mảng; truy vấn bảng mã hàng trên MES 46 ms; xem trước Grafana thử 3099 số liệu thật, anh Sơn duyệt ảnh. **ĐÃ GHI 03/12 11:30** – Grafana tự nạp ≤ 60 s, TV không cần F5.
+**Quay lại**: `git show HEAD~1:Grafana/dashboards/05-andon-tv.json > Grafana/dashboards/05-andon-tv.json` (bản trước, commit trước lần này).
+
 ## 2026-12-03 (h) – Báo cáo shot Samkwang lưu 1 file / tháng (gói `2026-12-03h_samkwang_file_thang`)
 **Lý do**: file cũ tích lũy 130+ sheet ~30 MB; nay mỗi tháng 1 file < 1 MB.
 **Nội dung**:
