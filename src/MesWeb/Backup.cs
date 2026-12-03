@@ -138,6 +138,11 @@ namespace MesWeb
         static void Need() { if (!Installed()) throw new ApiException(503, "Chưa cài Database\\41_SaoLuuWeb.sql."); }
 
         static Timer _timer;
+        /// <summary>03/12/2026 (D4.6): dừng timer nền khi tắt dịch vụ.</summary>
+        internal static void StopTimer() { var t = _timer; _timer = null; if (t != null) t.Dispose(); }
+        static Process _curProc;
+        /// <summary>Tắt dịch vụ: dừng timer và diệt tiến trình con đang chạy (7z…) cùng cây con của nó.</summary>
+        internal static void StopAll() { StopTimer(); var p = _curProc; if (p != null) Program.KillTree(p); }
         public static void Start()
         {
             // lần chạy dở dang do dịch vụ dừng / khởi động lại (luồng sao lưu mất theo) → đánh dấu lỗi, không treo "đang chạy"
@@ -246,9 +251,14 @@ namespace MesWeb
             var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             using (var p = Process.Start(psi))
             {
-                var so = p.StandardOutput.ReadToEndAsync(); var se = p.StandardError.ReadToEndAsync();
-                if (!p.WaitForExit(timeoutMin * 60000)) { try { p.Kill(); } catch { } output = "quá " + timeoutMin + " phút"; return -1; }
-                output = (so.Result + " " + se.Result).Trim(); return p.ExitCode;
+                _curProc = p;
+                try
+                {
+                    var so = p.StandardOutput.ReadToEndAsync(); var se = p.StandardError.ReadToEndAsync();
+                    if (!p.WaitForExit(timeoutMin * 60000)) { Program.KillTree(p); output = "quá " + timeoutMin + " phút"; return -1; }     // 03/12/2026 (D4.6): diệt cả tiến trình con
+                    output = (so.Result + " " + se.Result).Trim(); return p.ExitCode;
+                }
+                finally { _curProc = null; }
             }
         }
         static string Q(string path) { return "\"" + path.Replace("\"", "") + "\""; }

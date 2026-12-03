@@ -10,7 +10,21 @@ namespace MesWeb
     internal static class DowntimeAuto
     {
         static readonly object _lock = new object(); static DateTime _lastRun = DateTime.MinValue; static System.Threading.Timer _timer;
-        internal static void Start() { _timer = new System.Threading.Timer(_ => Run(false), null, 30000, 60000); }   // mỗi 60 giây
+        static int _tickBusy;
+        internal static void StopTimer() { var t = _timer; _timer = null; if (t != null) t.Dispose(); }   // 03/12/2026 (D4.6)
+        internal static void Start() { _timer = new System.Threading.Timer(_ => Tick(), null, 30000, 60000); }   // mỗi 60 giây
+        /// <summary>03/12/2026 (D4.1): timer nền nối lý do dừng (DtInherit – trước đây chạy trong GET /api/downtime/*) rồi tự gán lý do.</summary>
+        static void Tick()
+        {
+            if (System.Threading.Interlocked.Exchange(ref _tickBusy, 1) == 1) return;
+            try
+            {
+                try { int minM, run; Api.DtCfg(out minM, out run); Api.DtInherit(run); }
+                catch (Exception ex) { Program.Log("Lý do dừng: timer nối lý do lỗi – " + ex.Message); }
+                Run(false);
+            }
+            finally { System.Threading.Interlocked.Exchange(ref _tickBusy, 0); }
+        }
         /// <summary>Chạy tối đa 1 lần / 60 giây (force = bỏ qua giới hạn). Trả số sự kiện đã gán.</summary>
         internal static int Run(bool force)
         {

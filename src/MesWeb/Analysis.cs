@@ -176,24 +176,128 @@ namespace MesWeb
             return Json.Obj("rows", items.Count, "moldId", (object)mold);
         }
 
-        /// <summary>Tính lại OEE các ngày ca bị ảnh hưởng (Collector chỉ tự tính hôm qua + hôm nay) – lỗi nhập / xóa, lý do dừng gán cho ca cũ. Lỗi thì chỉ ghi nhật ký.</summary>
+        // ================================================================== tính lại OEE / ShotHour – hàng đợi nền (03/12/2026, D3.6)
+        // Trước đây chạy ngay trên luồng HTTP (≤ 93 ngày, timeout 60 s, nuốt lỗi, không điều phối với ShotHourApi.Tick).
+        // Nay: yêu cầu chỉ xếp vào hàng đợi (gộp khoảng ngày chồng nhau), 1 luồng nền chạy lần lượt, SQL bọc sp_getapplock 'CalcOee'
+        // (dùng chung với ShotHourApi.Tick); lỗi thì ghi nhật ký + thử lại 1 lần.
+        class RecalcRange { public DateTime From, To; }
+        static readonly object _rqLock = new object();
+        static readonly List<RecalcRange> _rqOee = new List<RecalcRange>(), _rqHour = new List<RecalcRange>();
+        static readonly System.Threading.AutoResetEvent _rqEvt = new System.Threading.AutoResetEvent(false);
+        static System.Threading.Thread _rqThread;
+        static volatile bool _rqStop;
+        internal const string CalcLock = "CalcOee";
+
+        static void RqAdd(List<RecalcRange> list, DateTime from, DateTime to)
+        {
+            list.Add(new RecalcRange { From = from, To = to });
+            list.Sort((a, b) => a.From.CompareTo(b.From));
+            for (int i = 0; i + 1 < list.Count;)
+            {
+                if (list[i + 1].From <= list[i].To.AddDays(1)) { if (list[i + 1].To > list[i].To) list[i].To = list[i + 1].To; list.RemoveAt(i + 1); }
+                else i++;
+            }
+        }
+
+        static void RqStart()
+        {
+            if (_rqThread != null || _rqStop) return;
+            _rqThread = new System.Threading.Thread(RecalcLoop) { IsBackground = true, Name = "RecalcOee" };
+            _rqThread.Start();
+        }
+
+        /// <summary>Dừng luồng tính lại khi tắt dịch vụ (Program.OnStop).</summary>
+        internal static void StopRecalc() { _rqStop = true; try { _rqEvt.Set(); } catch { } }
+
+        /// <summary>Xếp yêu cầu tính lại OEE ca + Shot theo giờ cho các ngày [from, to] (trả về ngay, tính ở luồng nền). Lỗi chỉ ghi nhật ký.</summary>
         internal static void RecalcOee(DateTime from, DateTime to)
         {
             from = from.Date; to = to.Date; if (to > DateTime.Today) to = DateTime.Today;
             if (from < DateTime.Today.AddDays(-93)) from = DateTime.Today.AddDays(-93);
             if (to < from) return;
-            try { Sql.Exec("EXEC dbo.usp_CalcOee @FromDate = @f, @ToDate = @t", "@f", from.Date, "@t", to.Date); }
-            catch (Exception ex) { Program.Log("Tính lại OEE " + from.ToString("dd/MM") + "–" + to.ToString("dd/MM") + " lỗi: " + ex.Message); }
+            lock (_rqLock) { RqAdd(_rqOee, from, to); RqStart(); }
+            _rqEvt.Set();
+        }
+
+        /// <summary>Chỉ tính lại Shot theo giờ (khoảng giờ cũ chưa có dữ liệu mà người dùng mở xem) – nền, gộp khoảng trùng.</summary>
+        internal static void RecalcShotHourRange(DateTime from, DateTime to)
+        {
+            if (from < DateTime.Today.AddDays(-60)) from = DateTime.Today.AddDays(-60);
+            if (to > DateTime.Now.AddHours(1)) to = DateTime.Now.AddHours(1);
+            if (to <= from) return;
+            lock (_rqLock) { RqAdd(_rqHour, from, to); RqStart(); }
+            _rqEvt.Set();
+        }
+
+        /// <summary>Thêm / xóa 1 lần lắp-tháo khuôn lúc t trên máy: tính lại từ ngày t tới lần lắp-tháo kế tiếp (hoặc hôm nay).</summary>
+        internal static void RecalcAfterMoldChange(int machine, DateTime t)
+        {
             try
             {
-                if (ShotHourApi.Installed())
+                object nx = Sql.Scalar("SELECT TOP (1) StartTime FROM dbo.MoldChange WHERE MachineId = @m AND StartTime > @t ORDER BY StartTime", "@m", machine, "@t", t);
+                RecalcOee(t.Date.AddDays(-1), nx is DateTime ? ((DateTime)nx).Date.AddDays(1) : DateTime.Today);
+            }
+            catch (Exception ex) { Program.Log("Tính lại OEE sau đổi khuôn: không xếp được – " + ex.Message); }
+        }
+
+        /// <summary>Đổi Cavity / StdCycleSec của khuôn: tính lại mọi ngày (≤ 93) khuôn đã lắp.</summary>
+        internal static void RecalcAfterMoldSpec(int moldId)
+        {
+            try
+            {
+                object a = Sql.Scalar("SELECT MIN(StartTime) FROM dbo.vw_MoldInterval WHERE MoldId = @k AND ISNULL(EndTime, '99991231') >= DATEADD(day, -93, SYSDATETIME())", "@k", moldId);
+                if (a is DateTime) RecalcOee(((DateTime)a).Date.AddDays(-1), DateTime.Today);
+            }
+            catch (Exception ex) { Program.Log("Tính lại OEE sau đổi thông số khuôn: không xếp được – " + ex.Message); }
+        }
+
+        static void RecalcLoop()
+        {
+            while (!_rqStop)
+            {
+                _rqEvt.WaitOne();
+                while (!_rqStop)
                 {
-                    DateTime minH = DateTime.Today.AddDays(-60), hf = from < minH ? minH : from, ht = to.AddDays(2), maxH = DateTime.Now.AddHours(1);
-                    if (ht > maxH) ht = maxH;
-                    if (ht > hf) Sql.Exec("EXEC dbo.usp_CalcShotHour @From = @f, @To = @t", "@f", hf, "@t", ht);
+                    RecalcRange o = null, hr = null;
+                    lock (_rqLock)
+                    {
+                        if (_rqOee.Count > 0) { o = _rqOee[0]; _rqOee.RemoveAt(0); }
+                        else if (_rqHour.Count > 0) { hr = _rqHour[0]; _rqHour.RemoveAt(0); }
+                    }
+                    if (o == null && hr == null) break;
+                    for (int attempt = 1; attempt <= 2; attempt++)
+                    {
+                        try
+                        {
+                            if (o != null) RecalcRun(o.From, o.To); else RecalcHourRun(hr.From, hr.To);
+                            break;
+                        }
+                        catch (Exception ex)
+                        {
+                            DateTime f = o != null ? o.From : hr.From, t2 = o != null ? o.To : hr.To;
+                            Program.Log("Tính lại " + (o != null ? "OEE" : "Shot theo giờ") + " " + f.ToString("dd/MM") + "–" + t2.ToString("dd/MM") + " lỗi (lần " + attempt + "): " + ex.Message);
+                            if (attempt == 1) System.Threading.Thread.Sleep(5000);
+                        }
+                    }
                 }
             }
-            catch (Exception ex) { Program.Log("Tính lại ShotHour " + from.ToString("dd/MM") + "–" + to.ToString("dd/MM") + " lỗi: " + ex.Message); }
+        }
+
+        static void RecalcRun(DateTime from, DateTime to)
+        {
+            Sql.ExecLocked(CalcLock, 120000, 600, "EXEC dbo.usp_CalcOee @FromDate = @f, @ToDate = @t", "@f", from, "@t", to);
+            if (ShotHourApi.Installed())
+            {
+                DateTime minH = DateTime.Today.AddDays(-60), hf = from < minH ? minH : from, ht = to.AddDays(2), maxH = DateTime.Now.AddHours(1);
+                if (ht > maxH) ht = maxH;
+                if (ht > hf) RecalcHourRun(hf, ht);
+            }
+        }
+
+        static void RecalcHourRun(DateTime hf, DateTime ht)
+        {
+            if (!ShotHourApi.Installed()) return;
+            Sql.ExecLocked(CalcLock, 120000, 600, "EXEC dbo.usp_CalcShotHour @From = @f, @To = @t", "@f", hf, "@t", ht);
         }
         /// <summary>Khuôn lắp trên máy trong ca: lúc kết thúc ca (hoặc bây giờ nếu ca chưa hết).</summary>
         static int? MountedMold(int machine, int shift, DateTime date)

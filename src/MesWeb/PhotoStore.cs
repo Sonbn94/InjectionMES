@@ -87,7 +87,7 @@ namespace MesWeb
                 Directory.CreateDirectory(Path.GetDirectoryName(full));
                 File.WriteAllBytes(full, data);
             }
-            catch (Exception ex) { throw new ApiException(500, "Không lưu được ảnh vào " + Root + ": " + ex.Message); }
+            catch (Exception ex) { Program.Log("Ảnh: không lưu được vào " + Root + ": " + ex.Message); throw new ApiException(500, "Không lưu được ảnh – xem nhật ký máy chủ."); }   // 03/12/2026: không lộ đường dẫn
         }
 
         /// <summary>Đường dẫn đầy đủ (chỉ trong Root), null nếu không hợp lệ.</summary>
@@ -125,6 +125,8 @@ namespace MesWeb
 
         // ================================================================== dọn ảnh quá hạn (mọi mục)
         static System.Threading.Timer _cleanup;
+        /// <summary>03/12/2026 (D4.6): dừng timer nền khi tắt dịch vụ.</summary>
+        internal static void StopTimer() { var t = _cleanup; _cleanup = null; if (t != null) t.Dispose(); }
         public static void StartCleanup()
         {
             _cleanup = new System.Threading.Timer(_ => CleanOld(), null, TimeSpan.FromMinutes(5), TimeSpan.FromHours(24));

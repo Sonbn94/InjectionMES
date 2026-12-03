@@ -207,6 +207,23 @@ namespace MesWeb
                 "@v", enc, "@u", user ?? "");
         }
 
+        /// <summary>Lệnh OCR nội bộ (engine local_cmd): dòng đầu không rỗng, không bắt đầu bằng '#', của Config\ocr_local_cmd.txt cạnh exe. Không có file → rỗng.</summary>
+        static string LocalCmdFromFile()
+        {
+            try
+            {
+                string f = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Config", "ocr_local_cmd.txt");
+                if (!File.Exists(f)) return "";
+                foreach (var line in File.ReadAllLines(f, Encoding.UTF8))
+                {
+                    string t = line.Trim();
+                    if (t != "" && !t.StartsWith("#")) return t;
+                }
+            }
+            catch (Exception ex) { Program.Log("OCR: không đọc được Config\\ocr_local_cmd.txt: " + ex.Message); }
+            return "";
+        }
+
         static OcrOptions CurrentOptions(string overrideEngine = null)
         {
             string eng = string.IsNullOrWhiteSpace(overrideEngine) ? SysSettings.Text("moldOcrEngine") : overrideEngine.Trim();
@@ -214,6 +231,7 @@ namespace MesWeb
             string model = SysSettings.Text("moldOcrModel");
             if (string.IsNullOrWhiteSpace(model)) model = "gemini-3.1-flash-lite-preview";
             string ep = SysSettings.Text("moldOcrEndpoint") ?? "";
+            if (eng.Trim().ToLowerInvariant() == "local_cmd") ep = LocalCmdFromFile();   // 03/12/2026 (D2.4): lệnh chỉ lấy từ file trên máy chủ, không lấy từ web
             int sec = SysSettings.Int("moldOcrTimeoutSec");
             if (sec < 5 || sec > 120) sec = 30;
             return new OcrOptions
@@ -238,7 +256,7 @@ namespace MesWeb
             return Json.Obj(
                 "engine", opt.Engine,
                 "model", opt.Model,
-                "endpoint", opt.Endpoint,
+                "endpoint", opt.Engine == "local_cmd" ? "" : opt.Endpoint,
                 "timeoutSec", opt.TimeoutMs / 1000,
                 "hasKey", HasApiKey(),
                 "keys", keys,
@@ -256,6 +274,7 @@ namespace MesWeb
 
         static object SaveConfig(Ctx c)
         {
+            if (c.Session == null || c.Session.Role != Role.Admin) throw new ApiException(403, "Chỉ Quản trị được đổi cấu hình OCR / API key.");
             string apiKey = c.S("apiKey", null);
             string addKey = c.S("addKey", null);
             string keyLabel = c.S("keyLabel", null);
@@ -330,7 +349,13 @@ namespace MesWeb
                 changes.Add("engine=" + eng);
             }
             if (model != null) { sysPatch["moldOcrModel"] = model.Trim(); changes.Add("model=" + model.Trim()); }
-            if (ep != null) { sysPatch["moldOcrEndpoint"] = ep.Trim(); changes.Add("endpoint=" + (ep.Trim() == "" ? "(mặc định)" : ep.Trim())); }
+            // 03/12/2026 (D2.4): engine local_cmd (đang chọn hoặc vừa chọn) → bỏ qua endpoint gửi từ web (lệnh nằm ở Config\ocr_local_cmd.txt trên máy chủ)
+            string engNow = eng ?? CurrentOptions().Engine;
+            if (ep != null && engNow != "local_cmd")
+            {
+                if (ep.Trim().Length > 200) throw new ApiException(400, "Địa chỉ (endpoint) tối đa 200 ký tự.");
+                sysPatch["moldOcrEndpoint"] = ep.Trim(); changes.Add("endpoint=" + (ep.Trim() == "" ? "(mặc định)" : ep.Trim()));
+            }
 
             if (sysPatch.Count > 0)
             {
@@ -665,6 +690,7 @@ namespace MesWeb
                 mode = "update";
                 outId = moldId.Value;
                 string oldPhoto = Sql.Scalar("SELECT TagPhoto FROM dbo.Mold WHERE MoldId = @id", "@id", outId) as string;
+                var oldSpec = Sql.Query("SELECT Cavity, StdCycleSec FROM dbo.Mold WHERE MoldId = @id", "@id", outId);       // 03/12/2026 (D3.3)
                 string sql =
                     "UPDATE dbo.Mold SET Model=@Model, Item=@Item, MoldNo=@MoldNo, Code=@Code, ProductName=@ProductName, " +
                     "Cavity=@Cavity, StdCycleSec=@StdCycleSec, Active=@Active, NoCounter=@NoCounter, MaintIntervalShots=@Maint, " +
@@ -679,6 +705,8 @@ namespace MesWeb
                     "@Made", SNull("MadeDate"), "@W", weight, "@Sz", SNull("SizeMm"), "@Part", SNull("PartCode"),
                     "@Photo", (object)savedPhoto ?? DBNull.Value, "@User", c.Session.UserName, "@Id", outId);
                 if (n == 0) throw new ApiException(404, "Không tìm thấy khuôn cần cập nhật (#" + outId + ").");
+                if (oldSpec.Rows.Count == 1 && (Convert.ToInt32(oldSpec.Rows[0][0]) != cavity || Convert.ToDecimal(oldSpec.Rows[0][1]) != stdCycle))
+                    AnalysisApi.RecalcAfterMoldSpec(outId);
                 if (savedPhoto != null && !string.IsNullOrEmpty(oldPhoto) && oldPhoto != savedPhoto) PhotoStore.Delete(oldPhoto);
                 c.Audit("Cập nhật khuôn từ ảnh tag", code + " (#" + outId + ", Asset=" + asset + ")");
             }
@@ -808,14 +836,32 @@ namespace MesWeb
                         "day", _day, "count", cntObj, "out", outList,
                         "month", _month, "spend", spObj, "spendDay", _spendDay,
                         "tokIn", _tokIn, "tokOut", _tokOut));
-                    Sql.Exec(
-                        "IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL BEGIN " +
-                        "UPDATE dbo.WebSetting SET Value = @v, UpdatedBy = N'OcrQuota', UpdatedAt = SYSDATETIME() WHERE Name = N'OcrUsage'; " +
-                        "IF @@ROWCOUNT = 0 INSERT dbo.WebSetting (Name, Value, UpdatedBy) VALUES (N'OcrUsage', @v, N'OcrQuota'); " +
-                        "END",
-                        "@v", json);
+                    // 03/12/2026 (D4.3): chỉ chụp bản sao JSON trong lock _lock; ghi SQL ở luồng khác (không giữ lock toàn cục khi chờ SQL). seq chống ghi chồng sai thứ tự.
+                    long seq = ++_saveSeq;
+                    System.Threading.ThreadPool.QueueUserWorkItem(_ => WriteUsage(json, seq));
                 }
                 catch (Exception ex) { Program.Log("OCR quota save lỗi: " + ex.Message); }
+            }
+
+            static long _saveSeq, _writtenSeq;
+            static readonly object _writeLock = new object();
+            static void WriteUsage(string json, long seq)
+            {
+                lock (_writeLock)
+                {
+                    if (seq < _writtenSeq) return;          // đã ghi bản mới hơn
+                    _writtenSeq = seq;
+                    try
+                    {
+                        Sql.Exec(
+                            "IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL BEGIN " +
+                            "UPDATE dbo.WebSetting SET Value = @v, UpdatedBy = N'OcrQuota', UpdatedAt = SYSDATETIME() WHERE Name = N'OcrUsage'; " +
+                            "IF @@ROWCOUNT = 0 INSERT dbo.WebSetting (Name, Value, UpdatedBy) VALUES (N'OcrUsage', @v, N'OcrQuota'); " +
+                            "END",
+                            "@v", json);
+                    }
+                    catch (Exception ex) { Program.Log("OCR quota save lỗi: " + ex.Message); }
+                }
             }
 
             static void EnsureDayLocked()
@@ -1384,6 +1430,7 @@ namespace MesWeb
         /// <summary>GET /api/moldcounter/dataset – Xuất CSV (UTF-8 BOM) danh sách ảnh cắt + ảnh gốc + nhãn CounterValue để train model OCR offline.</summary>
         static object ExportCounterDataset(Ctx c)
         {
+            if (c.Session == null || c.Session.Role != Role.Admin) throw new ApiException(403, "Chỉ Quản trị được tải bộ dữ liệu.");
             if (!MoldShotApi.Installed() || !MoldShotApi.HasOcrColumns())
                 throw new ApiException(400, "Chưa có dữ liệu OCR bộ đếm trên DB.");
             var dt = Sql.Query(
@@ -1605,7 +1652,7 @@ namespace MesWeb
             public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt, string prompt)
             {
                 if (string.IsNullOrEmpty(opt.Endpoint))
-                    throw new ApiException(400, "Chưa cấu hình lệnh chạy script OCR nội bộ (moldOcrEndpoint).");
+                    throw new ApiException(400, "Chưa cấu hình lệnh chạy script OCR nội bộ (tạo file Config\\ocr_local_cmd.txt cạnh MesWeb.exe trên máy chủ).");
                 string tmp = Path.Combine(Path.GetTempPath(), "mes_tag_" + Guid.NewGuid().ToString("N") + ".jpg");
                 try
                 {
@@ -1737,7 +1784,7 @@ namespace MesWeb
                 var errTask = p.StandardError.ReadToEndAsync();
                 if (!p.WaitForExit(timeoutMs))
                 {
-                    try { p.Kill(); } catch { }
+                    Program.KillTree(p);        // 03/12/2026 (D4.6): diệt cả cây tiến trình con (cmd → python…)
                     throw new ApiException(504, "Bộ OCR chạy quá thời gian (" + (timeoutMs / 1000) + " giây).");
                 }
                 stdout = outTask.Result ?? "";

@@ -72,6 +72,14 @@ namespace MesWeb
             new[] { "W", "/api/qr/assign", "catalog" },
             new[] { "*", "/api/comm/", "comm" },
             new[] { "*", "/api/bugs", "bugs" },
+            // 03/12/2026 (D2.1): API còn sót. "a|b" = được nếu có quyền một trong các chức năng (API dùng chung nhiều trang).
+            // Không map /api/moldcounter/summary|needread|overshot|expect (Tổng quan / Thay khuôn dùng cho mọi người).
+            new[] { "*", "/api/runitem", "progress|molds" },
+            new[] { "*", "/api/moldcounter/ocr", "moldshot|molds" },
+            new[] { "*", "/api/moldcounter/photo", "moldshot|molds" },
+            // /api/moldcounter/dataset (Admin) và POST /api/molds/ocr-key (Admin) KHÔNG map: route thuộc trang bỏ qua MinRole của route.
+            new[] { "R", "/api/molds/ocr-", "catalog" },       // "R" = chỉ GET (ocr-config); POST ocr-key là của Quản trị
+            new[] { "*", "/api/overview/plan", "overview|progress" },
         };
 
         internal class Cfg
@@ -180,13 +188,28 @@ namespace MesWeb
             foreach (var m in RouteMap)
             {
                 if (m[0] == "W" && method == "GET") continue;
-                if (path.StartsWith(m[1], StringComparison.OrdinalIgnoreCase)) return m[2];
+                if (m[0] == "R" && method != "GET") continue;
+                if (PathMatch(path, m[1])) return m[2];
             }
             return null;
         }
 
+        /// <summary>Khớp tiền tố theo đoạn (03/12/2026, D2.2): mẫu kết thúc '/' hoặc '-' = khớp tiền tố; còn lại phải bằng đúng mẫu hoặc ký tự kế tiếp là '/'.</summary>
+        internal static bool PathMatch(string path, string pat)
+        {
+            if (!path.StartsWith(pat, StringComparison.OrdinalIgnoreCase)) return false;
+            char last = pat[pat.Length - 1];
+            if (last == '/' || last == '-') return true;
+            return path.Length == pat.Length || path[pat.Length] == '/';
+        }
+
         public static bool Allowed(string page, string method, Role role, string userName = null)
         {
+            if (page.IndexOf('|') >= 0)          // nhiều chức năng cùng dùng API: đủ quyền một trong số đó
+            {
+                foreach (var one in page.Split('|')) if (Allowed(one, method, role, userName)) return true;
+                return false;
+            }
             Cfg c;
             if (!Current.TryGetValue(page, out c)) return role == Role.Admin;
             if (!c.On) return false;
@@ -262,7 +285,8 @@ namespace MesWeb
             }
             catch (System.Data.SqlClient.SqlException ex)
             {
-                throw new ApiException(500, "Chưa lưu được – cần chạy Database\\19_PhanQuyen.sql (" + ex.Message + ")");
+                Program.Log("Phân quyền: không lưu được: " + ex.Message);   // 03/12/2026: không đưa lỗi SQL ra trình duyệt
+                throw new ApiException(500, "Chưa lưu được – cần chạy Database\\19_PhanQuyen.sql (xem nhật ký máy chủ).");
             }
             lock (_lock) _cache = null;
             Sql.Audit(c.Session.UserName, c.Client, "Phân quyền", json == null ? "Trả về mặc định" : json);

@@ -26,7 +26,16 @@ namespace MesWeb
 
         internal static void Write(string idsCsv, string newReason, string note, string user, string source, bool onlyEmpty)
         {
-            try
+            try { WriteTx(SqlTx.None, idsCsv, newReason, note, user, source, onlyEmpty); }
+            catch (Exception ex)
+            {
+                Program.Log("Nhật ký lý do dừng: " + ex.Message);
+            }
+        }
+
+        /// <summary>03/12/2026 (D3.4): ghi nhật ký trong giao dịch của người gọi – lỗi KHÔNG bị nuốt (để ROLLBACK cùng lần cập nhật StatusEvent).</summary>
+        internal static void WriteTx(SqlTx tx, string idsCsv, string newReason, string note, string user, string source, bool onlyEmpty)
+        {
             {
                 if (string.IsNullOrWhiteSpace(idsCsv) || string.IsNullOrWhiteSpace(newReason)) return;
                 if (!Installed()) return;
@@ -102,16 +111,12 @@ WHERE NOT (
     AND ISNULL(a.SingleNote, N'') = ISNULL(@note, N'')
 );";
 
-                Sql.Exec(sql,
+                tx.Exec(sql,
                     "@ids", idsCsv,
                     "@user", cleanUser,
                     "@src", cleanSource,
                     "@newReason", newReason.Trim(),
                     "@note", cleanNote);
-            }
-            catch (Exception ex)
-            {
-                Program.Log("Nhật ký lý do dừng: " + ex.Message);
             }
         }
 

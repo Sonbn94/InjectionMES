@@ -43,7 +43,8 @@ namespace MesWeb
         }
 
         // ---------------------------------------------------------------- lấy mẫu mỗi phút
-        static Timer _timer; static int _busy; static DateTime _cleaned = DateTime.MinValue;
+        static Timer _timer; internal static void StopTimer() { var t = _timer; _timer = null; if (t != null) t.Dispose(); }   // 03/12/2026 (D4.6)
+        static int _busy; static DateTime _cleaned = DateTime.MinValue;
         static PerformanceCounter _cpu; static DateTime _firstTick = DateTime.MinValue;
         public static void Start()
         {

@@ -180,6 +180,20 @@ namespace MesWeb
             }
         }
 
+        static readonly SemaphoreSlim SemOcr = new SemaphoreSlim(2, 2), SemExcel = new SemaphoreSlim(1, 1), SemHeavy = new SemaphoreSlim(1, 1);
+        static SemaphoreSlim HeavySem(string path)
+        {
+            string p = path.ToLowerInvariant();
+            if (p == "/api/moldcounter/ocr" || p == "/api/molds/tag-scan") return SemOcr;
+            if (p == "/api/moldshot/logxlsx" || p == "/api/moldshot/pmlogxlsx" || p == "/api/shotreport/make" ||
+                (p.StartsWith("/api/catalog/") && p.EndsWith("/import"))) return SemExcel;
+            if (p == "/api/backup/run" || p == "/api/backup/test" || p == "/api/backup/restoretest" || p == "/api/plan/reload") return SemHeavy;
+            return null;
+        }
+
+        /// <summary>Mã lỗi ngắn (6 ký tự) để người dùng báo lại và tra nhật ký web.</summary>
+        static string ErrId() { return Guid.NewGuid().ToString("N").Substring(0, 6).ToUpperInvariant(); }
+
         // ------------------------------------------------------------------ API
         void HandleApi(HttpListenerContext http, string path)
         {
@@ -269,20 +283,31 @@ namespace MesWeb
                         if (body != null) ctx.Body = body;
                     }
                 }
-                result = route.Handler(ctx) ?? Json.Obj("ok", true);
+                // 03/12/2026 (D4.2): giới hạn việc nặng chạy đồng thời (OCR 2, xuất Excel / báo cáo 1, tính lại / sao lưu thủ công 1) – tránh cạn ThreadPool làm đơ cả web
+                var sem = HeavySem(path);
+                bool got = false;
+                if (sem != null)
+                {
+                    got = sem.Wait(5000);
+                    if (!got) throw new ApiException(429, "Máy chủ đang xử lý việc khác, thử lại sau ít phút.");
+                }
+                try { result = route.Handler(ctx) ?? Json.Obj("ok", true); }
+                finally { if (got) sem.Release(); }
             }
             catch (ApiException ex) { status = ex.Status; result = Json.Obj("error", ex.Message); }
             catch (System.Data.SqlClient.SqlException ex)
             {
                 status = 500;
-                Program.Log("SQL lỗi [" + path + "]: " + ex.Message);
-                result = Json.Obj("error", "Lỗi cơ sở dữ liệu: " + ex.Message);
+                string eid = ErrId();     // 03/12/2026 (D2.5): trình duyệt chỉ nhận câu chung + mã tra nhật ký, không nhận ex.Message (SQL / đường dẫn)
+                Program.Log("SQL lỗi [" + eid + "] [" + path + "]: " + ex.Message);
+                result = Json.Obj("error", "Lỗi cơ sở dữ liệu – mã " + eid);
             }
             catch (Exception ex)
             {
                 status = 500;
-                Program.Log("Lỗi [" + path + "]: " + ex);
-                result = Json.Obj("error", "Lỗi máy chủ: " + ex.Message);
+                string eid = ErrId();
+                Program.Log("Lỗi [" + eid + "] [" + path + "]: " + ex);
+                result = Json.Obj("error", "Lỗi máy chủ – mã " + eid);
             }
 
             var res = http.Response;

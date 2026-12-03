@@ -40,6 +40,8 @@ namespace MesWeb
         static readonly object Lock = new object();
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
         static Timer _timer;
+        /// <summary>03/12/2026 (D4.6): dừng timer nền khi tắt dịch vụ.</summary>
+        internal static void StopTimer() { var t = _timer; _timer = null; if (t != null) t.Dispose(); }
         static DateTime _cleaned;
 
         static string _root;

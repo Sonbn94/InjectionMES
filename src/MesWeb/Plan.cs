@@ -251,6 +251,8 @@ namespace MesWeb
 
         // ---- Tự đọc file Excel KHSX
         static System.Threading.Timer _timer;
+        /// <summary>03/12/2026 (D4.6): dừng timer nền khi tắt dịch vụ.</summary>
+        internal static void StopTimer() { var t = _timer; _timer = null; if (t != null) t.Dispose(); }
         static readonly object _lk = new object();
         static readonly object _statLk = new object();
         static DateTime _fileTime = DateTime.MinValue;
@@ -261,10 +263,12 @@ namespace MesWeb
         static int _rows, _added, _updated, _removed;
         static List<string> _errors = new List<string>();
 
+        static int _tickBusy;      // 03/12/2026 (D4.3): timer không chồng lượt (như các timer khác) – đọc file chậm không làm đứng cả ThreadPool trên lock _lk
         internal static void Start()
         {
             _timer = new System.Threading.Timer(_ =>
             {
+                if (System.Threading.Interlocked.Exchange(ref _tickBusy, 1) == 1) return;
                 try
                 {
                     int every = SysSettings.Int("khsxReloadMin");   // đọc lại định kỳ kể cả file không đổi (01/12/2026)
@@ -272,6 +276,7 @@ namespace MesWeb
                     ImportNow(every > 0 && last.HasValue && (DateTime.Now - last.Value).TotalMinutes >= every);
                 }
                 catch (Exception ex) { Program.Log("KHSX: lỗi đọc file – " + ex.Message); }
+                finally { System.Threading.Interlocked.Exchange(ref _tickBusy, 0); }
             }, null, 5000, 10000);
         }
 

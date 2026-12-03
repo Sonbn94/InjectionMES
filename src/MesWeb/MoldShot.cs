@@ -681,24 +681,24 @@ namespace MesWeb
         }
 
         /// <summary>Gọi SAU khi đã ghi MoldChange (id = dòng vừa tạo).</summary>
-        internal static void Commit(ChangePlan plan, int changeId, string user)
+        internal static void Commit(SqlTx tx, ChangePlan plan, int changeId, string user)     // 03/12/2026: chạy trong giao dịch của AddMoldChange (SqlTx.None = không giao dịch)
         {
             foreach (var p in plan.Items)
             {
                 if (p.Kind == "Mount") p.IntervalId = changeId;
-                Insert(p, changeId, user);
+                Insert(tx, p, changeId, user);
                 // 02/12/2026: lắp/tháo có số đọc hoặc bỏ qua hợp lệ cũng tự đóng dòng Missing của khuôn
                 if (p.Value.HasValue)
-                    CloseMissing(p.MoldId, p.ReadAt, "Tự đóng: đã nhập số đọc " + (p.Kind == "Mount" ? "lắp" : "tháo") + " lúc " + p.ReadAt.ToString("dd/MM/yyyy HH:mm"), user);
+                    CloseMissing(tx, p.MoldId, p.ReadAt, "Tự đóng: đã nhập số đọc " + (p.Kind == "Mount" ? "lắp" : "tháo") + " lúc " + p.ReadAt.ToString("dd/MM/yyyy HH:mm"), user);
                 else if (p.Reason == "Khuôn tháo shot" || p.Reason == "Shot hỏng")
-                    CloseMissing(p.MoldId, p.ReadAt, "Tự đóng: " + p.Reason + " lúc " + p.ReadAt.ToString("dd/MM/yyyy HH:mm"), user);
+                    CloseMissing(tx, p.MoldId, p.ReadAt, "Tự đóng: " + p.Reason + " lúc " + p.ReadAt.ToString("dd/MM/yyyy HH:mm"), user);
             }
         }
 
         // 02/12/2026: tự đóng dòng Missing trước hoặc tại thời điểm t khi đã có số đọc / lý do bỏ qua
-        static int CloseMissing(int moldId, DateTime t, string note, string user)
+        static int CloseMissing(SqlTx tx, int moldId, DateTime t, string note, string user)
         {
-            return Sql.Exec(
+            return tx.Exec(
                 "UPDATE dbo.MoldCounter SET Status = 'Confirmed', ConfirmedBy = @u, ConfirmedAt = SYSDATETIME(), " +
                 "ConfirmNote = @n WHERE MoldId = @k AND Status = 'Missing' AND ReadAt <= @t",
                 "@u", user, "@n", note, "@k", moldId, "@t", t);
@@ -713,22 +713,22 @@ namespace MesWeb
         }
 
         /// <summary>Xóa 1 dòng MoldChange: bỏ các số đọc tạo ra cùng lúc; số đọc lúc tháo của lần lắp này giữ lại (bỏ liên kết).</summary>
-        internal static void OnChangeDeleted(int changeId)
+        internal static void OnChangeDeleted(SqlTx tx, int changeId)
         {
             if (!Installed()) return;
-            Sql.Exec("DELETE dbo.MoldCounter WHERE MoldChangeId = @id; UPDATE dbo.MoldCounter SET IntervalId = NULL WHERE IntervalId = @id;", "@id", changeId);
+            tx.Exec("DELETE dbo.MoldCounter WHERE MoldChangeId = @id; UPDATE dbo.MoldCounter SET IntervalId = NULL WHERE IntervalId = @id;", "@id", changeId);
         }
 
-        static void Insert(Pending p, int? changeId, string user)
+        static void Insert(SqlTx tx, Pending p, int? changeId, string user)
         {
             bool qr = p.QrOk.HasValue && QrApi.HasVerifyColumn();
-            object newId = Sql.Scalar("INSERT dbo.MoldCounter (MoldId, Kind, MoldChangeId, IntervalId, MachineId, ReadAt, CounterValue, IsReset, MachineShots, ExpectedValue, Deviation, " +
+            object newId = tx.Scalar("INSERT dbo.MoldCounter (MoldId, Kind, MoldChangeId, IntervalId, MachineId, ReadAt, CounterValue, IsReset, MachineShots, ExpectedValue, Deviation, " +
                      "Status, Reason, PhotoFile, Note, CreatedBy" + (qr ? ", QrVerified" : "") + ") VALUES (@k, @kind, @c, @i, @m, @t, @v, @r, @ms, @e, @d, @s, @rs, @p, @n, @u" + (qr ? ", 1" : "") + "); SELECT CAST(SCOPE_IDENTITY() AS int);",
                      "@k", p.MoldId, "@kind", p.Kind, "@c", (object)changeId, "@i", (object)p.IntervalId, "@m", (object)p.MachineId, "@t", p.ReadAt,
                      "@v", (object)p.Value, "@r", p.Reset, "@ms", (object)p.MachineShots, "@e", (object)p.Expected, "@d", (object)p.Deviation,
                      "@s", p.Status, "@rs", (object)p.Reason, "@p", (object)p.Photo, "@n", (object)p.Note, "@u", user);
             if ((p.Serial != null || p.Crop != null || p.Geo != null || p.Glare != null) && HasOcrColumns() && newId != null && !(newId is DBNull))
-                Sql.Exec("UPDATE dbo.MoldCounter SET CounterSerial = @se, CropFile = @cf, Glare = @g, Sharp = @sh, Geo = @geo WHERE Id = @id",
+                tx.Exec("UPDATE dbo.MoldCounter SET CounterSerial = @se, CropFile = @cf, Glare = @g, Sharp = @sh, Geo = @geo WHERE Id = @id",
                          "@se", (object)p.Serial, "@cf", (object)p.Crop, "@g", (object)p.Glare, "@sh", (object)p.Sharp, "@geo", (object)p.Geo, "@id", newId);
         }
 
@@ -1169,8 +1169,8 @@ namespace MesWeb
             if (skip != null)
             {
                 var sp = new Pending { MoldId = mold, Kind = "Check", ReadAt = t, Value = null, Status = "Confirmed", Reason = skip, Note = Trim(c.S("note"), 300) };
-                Insert(sp, null, c.Session.UserName);
-                int closedSkip = CloseMissing(mold, t, "Tự đóng: " + skip + " lúc " + t.ToString("dd/MM/yyyy HH:mm"), c.Session.UserName);
+                Insert(SqlTx.None, sp, null, c.Session.UserName);
+                int closedSkip = CloseMissing(SqlTx.None, mold, t, "Tự đóng: " + skip + " lúc " + t.ToString("dd/MM/yyyy HH:mm"), c.Session.UserName);
                 c.Audit("Đọc bộ đếm khuôn", k.Name + ": " + skip);
                 return Json.Obj("ok", true, "status", "Confirmed", "deviation", null, "expected", null, "closedMissing", closedSkip);
             }
@@ -1205,12 +1205,12 @@ namespace MesWeb
             if (kind == "Maint" && p.Status == "Missing") p.Status = "OK";
             p.Photo = SavePhoto(c.S("photo"), mold, t, kind == "Maint" ? "B" : "K", c, null);
             ReadOcr(c, "", p);
-            try { Insert(p, null, c.Session.UserName); }
+            try { Insert(SqlTx.None, p, null, c.Session.UserName); }
             catch { Discard(new ChangePlan { Items = { p } }); throw; }
             // 21/11/2026: đã có số đọc mới (hoặc ghi bảo dưỡng) → các lần lắp / tháo trước đó "thiếu số" không còn chờ nhập nữa
             int closed = 0;
             if (p.Value.HasValue || kind == "Maint")
-                closed = CloseMissing(mold, t, "Tự đóng: đã nhập số " + (kind == "Maint" ? "PM" : "đọc kiểm tra") + " lúc " + t.ToString("dd/MM/yyyy HH:mm"), c.Session.UserName);
+                closed = CloseMissing(SqlTx.None, mold, t, "Tự đóng: đã nhập số " + (kind == "Maint" ? "PM" : "đọc kiểm tra") + " lúc " + t.ToString("dd/MM/yyyy HH:mm"), c.Session.UserName);
             c.Audit(kind == "Maint" ? "PM khuôn" : "Đọc bộ đếm khuôn",
                     k.Name + ": " + (p.Value.HasValue ? p.Value.Value.ToString("N0", Vi) : "–") + (p.Status == "Pending" ? " (lệch " + p.Deviation + ")" : ""));
             return Json.Obj("ok", true, "status", p.Status, "deviation", p.Deviation, "expected", p.Expected, "closedMissing", closed);

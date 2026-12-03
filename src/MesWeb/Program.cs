@@ -19,7 +19,7 @@ namespace MesWeb
         }
 
         protected override void OnStart(string[] args) { _server = Program.StartServer(); }
-        protected override void OnStop() { if (_server != null) _server.Stop(); Program.Log("=== MesWeb đã dừng ==="); }
+        protected override void OnStop() { Program.StopJobs(); if (_server != null) _server.Stop(); Program.Log("=== MesWeb đã dừng ==="); }
         protected override void OnShutdown() { OnStop(); }
     }
 
@@ -27,6 +27,34 @@ namespace MesWeb
     {
         static readonly object LogLock = new object();
         static DateTime _cleaned = DateTime.MinValue;
+
+        /// <summary>03/12/2026 (D4.6): dừng mọi timer / luồng nền khi tắt dịch vụ (không còn tick chạy giữa lúc đóng).</summary>
+        public static void StopJobs()
+        {
+            try { AnalysisApi.StopRecalc(); } catch { }
+            try { MoldConditionApi.StopTimer(); } catch { }
+            try { PhotoStore.StopTimer(); } catch { }
+            try { NotifyApi.StopTimer(); } catch { }
+            try { DowntimeAuto.StopTimer(); } catch { }
+            try { PlanApi.StopTimer(); } catch { }
+            try { CommMonitorApi.StopTimer(); } catch { }
+            try { ShotHourApi.StopTimer(); } catch { }
+            try { PlanSnapJob.StopTimer(); } catch { }
+            try { ShotReportApi.StopTimer(); } catch { }
+            try { BackupApi.StopAll(); } catch { }
+        }
+
+        /// <summary>Diệt tiến trình và cây tiến trình con của nó (taskkill /T /F); p.Kill() chỉ diệt tiến trình cha.</summary>
+        public static void KillTree(System.Diagnostics.Process p)
+        {
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo("taskkill", "/T /F /PID " + p.Id) { UseShellExecute = false, CreateNoWindow = true };
+                using (var k = System.Diagnostics.Process.Start(psi)) { if (k != null) k.WaitForExit(5000); }
+            }
+            catch { }
+            try { if (!p.HasExited) p.Kill(); } catch { }
+        }
 
         public static void Log(string msg)
         {
@@ -58,7 +86,6 @@ namespace MesWeb
             if (int.TryParse(ConfigurationManager.AppSettings["SessionHours"], out hours) && hours > 0) Sessions.Hours = hours;
 
             var server = new WebServer(prefix, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wwwroot"));
-            SystemApi.Register(server);                 // cài đặt hệ thống (26/11/2026) – đăng ký trước: gán nguồn đọc SysSettings
             SystemApi.Register(server);                 // cài đặt hệ thống (26/11/2026) – đăng ký trước: gán nguồn đọc SysSettings
             Api.Register(server);
             MoldConditionApi.Register(server);          // điều kiện đúc theo khuôn + máy (18/11/2026)
@@ -119,6 +146,7 @@ namespace MesWeb
             }
             Console.WriteLine("Nhấn Enter để dừng...");
             Console.ReadLine();
+            StopJobs();
             server.Stop();
             return 0;
         }

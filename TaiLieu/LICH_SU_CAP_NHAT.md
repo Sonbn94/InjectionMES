@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-03 (s) – Web backend: phân quyền, giao dịch khuôn / lý do dừng, tính lại OEE nền, GET chỉ đọc (gói `2026-12-03p_web_phan_quyen_giao_dich`)
+- **Cài:** 03/12/2026 23:51 (chỉ `Web\MesWeb.exe`, không SQL / Collector / wwwroot). Backup: `C:\InjectionMES\Backup\2026-12-03p_web_phan_quyen_giao_dich_20261203_235132\Web`.
+- **Lý do:** rà soát Web 03/12 (`TaiLieu/RA_SOAT_COLLECTOR_SQL_2026-12.md` PHẦN D, gói W1–W3).
+- **Nội dung:** phân quyền đủ route (runitem, OCR bộ đếm, ảnh bộ đếm, ocr-config, overview/plan); `Access.RouteMap` có cú pháp `a|b` và cột `R` (chỉ GET), khớp tiền tố theo đoạn; `dataset` + `ocr-key` không map (MinRole Admin). `local_cmd` OCR chỉ đọc lệnh từ file máy chủ `Config\ocr_local_cmd.txt` cạnh MesWeb.exe nếu dùng (production đang dùng gemini). Lỗi 500 chỉ trả mã tra log. Web Push chỉ nhận dịch vụ push. Lắp/tháo khuôn + gán lý do dừng chạy trong giao dịch (`Sql.Tx` / `SqlTx` / `AppLock`), khóa `mold:machine:<id>` đổi thành `mold:<id>` (không còn 1 khuôn lắp 2 máy). Tính lại OEE: hàng đợi 1 luồng + `sp_getapplock 'CalcOee'` (Collector chưa dùng khóa này – ghi nhận). GET không chạy SP nặng. Giới hạn việc nặng đồng thời: OCR 2 / Excel make 1 / sao lưu-tính lại 1 (quá thì 429). Dừng dịch vụ dọn timer + tiến trình con. Thông báo giờ yên lặng gửi bản tin đầu đúng. (22 file `src/MesWeb/*.cs` + csproj, +570/−111 dòng.)
+- **Kiểm tra:** MES_THU: 403 đúng, 2 request lắp khuôn song song chỉ 1 thành công, GET 20–280 ms, lỗi SQL chỉ hiện mã. Sau cài: MesWeb + InjectionCollector Running, GET trang chủ 200, /api/shothour và /api/downtime/unassigned 401 khi chưa đăng nhập (đúng). CHƯA chạy thật: FirstSend, push song song, 429, StopJobs/KillTree.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ MesWeb trước).
+
+---
 ## 2026-12-03 (r) – SQL: tăng tốc usp_CalcOee + SelfTest mở rộng (gói `2026-12-03o_sql_hieu_nang_oee`)
 **Lý do**: usp_CalcOee chậm (OUTER APPLY từng shot).
 **Nội dung**: `Database/69_HieuNangTinhOee.sql`: bảng tạm khoảng khuôn thay OUTER APPLY từng shot (~2,4 lần), OPTION (RECOMPILE) câu đọc Shot/StatusEvent; kết quả giống hệt 68 (so EXCEPT 14 ngày = 0 dòng). `99_SelfTest.sql` thêm: ShotHour = OeeShift, chặn tính lại ngày đã dọn, thay/tháo khuôn giữa ca, vw_MoldShotStatus tháo shot, fn_PlanShiftProgress khuôn chung / MachineItemRun / PoOnly.
@@ -2230,3 +2238,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03n_collector_sumitomo_modbus** lúc 2026-12-03 23:43:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03n_collector_sumitomo_modbus_20261203_234336`
 
 > **Đã cài gói 2026-12-03o_sql_hieu_nang_oee** lúc 2026-12-03 23:47:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03o_sql_hieu_nang_oee_20261203_234755`
+
+> **Đã cài gói 2026-12-03p_web_phan_quyen_giao_dich** lúc 2026-12-03 23:51:41 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03p_web_phan_quyen_giao_dich_20261203_235132`

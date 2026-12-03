@@ -32,9 +32,9 @@ namespace MesWeb
             }
         }
 
-        static SqlCommand Cmd(SqlConnection c, string sql, object[] nv)
+        internal static SqlCommand Cmd(SqlConnection c, string sql, object[] nv, int timeoutSec = 60)
         {
-            var cmd = new SqlCommand(sql, c) { CommandTimeout = 60 };
+            var cmd = new SqlCommand(sql, c) { CommandTimeout = timeoutSec };
             for (int i = 0; i + 1 < nv.Length; i += 2)
             {
                 object v = nv[i + 1] ?? DBNull.Value;
@@ -77,6 +77,61 @@ namespace MesWeb
         }
 
         /// <summary>
+        /// 03/12/2026 (W2/D3): chạy nhiều lệnh trong 1 giao dịch (1 kết nối) – lỗi thì tự ROLLBACK. Dùng cùng SqlTx.AppLock để khóa theo khuôn / máy.
+        /// </summary>
+        public static void Tx(Action<SqlTx> body)
+        {
+            Tx<object>(t => { body(t); return null; });
+        }
+
+        public static T Tx<T>(Func<SqlTx, T> body)
+        {
+            if (QueryOverride != null) return body(SqlTx.None);       // chế độ kiểm thử giao diện không có SQL
+            using (var c = new SqlConnection(ConnectionString))
+            {
+                c.Open();
+                using (var tr = c.BeginTransaction())
+                {
+                    try
+                    {
+                        T r = body(new SqlTx(c, tr));
+                        tr.Commit();
+                        return r;
+                    }
+                    catch
+                    {
+                        try { tr.Rollback(); } catch { }
+                        throw;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Chạy lệnh SQL trong khóa ứng dụng (sp_getapplock, Exclusive, theo phiên) – điều phối các lần tính nặng (usp_CalcOee / usp_CalcShotHour) từ MesWeb với nhau.
+        /// Không lấy được khóa trong lockTimeoutMs → lỗi SQL 51000.
+        /// </summary>
+        public static int ExecLocked(string resource, int lockTimeoutMs, int cmdTimeoutSec, string sql, params object[] nameValues)
+        {
+            if (QueryOverride != null) return 1;
+            string wrapped =
+                "DECLARE @__lr int; EXEC @__lr = sp_getapplock @Resource = @__res, @LockMode = N'Exclusive', @LockOwner = N'Session', @LockTimeout = @__to; " +
+                "IF @__lr < 0 THROW 51000, N'Không lấy được khóa tính toán (đang có tiến trình tính khác chạy).', 1; " +
+                "BEGIN TRY " + sql + "; END TRY BEGIN CATCH EXEC sp_releaseapplock @Resource = @__res, @LockOwner = N'Session'; THROW; END CATCH; " +
+                "EXEC sp_releaseapplock @Resource = @__res, @LockOwner = N'Session';";
+            var nv = new object[nameValues.Length + 4];
+            Array.Copy(nameValues, nv, nameValues.Length);
+            nv[nameValues.Length] = "@__res"; nv[nameValues.Length + 1] = resource;
+            nv[nameValues.Length + 2] = "@__to"; nv[nameValues.Length + 3] = lockTimeoutMs;
+            using (var c = new SqlConnection(ConnectionString))
+            using (var cmd = Cmd(c, wrapped, nv, cmdTimeoutSec))
+            {
+                c.Open();
+                return cmd.ExecuteNonQuery();
+            }
+        }
+
+        /// <summary>
         /// Ô tìm kiếm: mỗi từ (cách nhau dấu cách) phải có trong ít nhất một cột của <paramref name="cols"/>,
         /// không phân biệt hoa/thường, có/không dấu (đ = d). Trả về đoạn " AND …" và thêm tham số @w0, @w1… vào <paramref name="args"/>.
         /// </summary>
@@ -105,6 +160,48 @@ namespace MesWeb
                      "@d", detail == null ? null : (detail.Length > 1000 ? detail.Substring(0, 1000) : detail));
             }
             catch { }
+        }
+    }
+
+    /// <summary>
+    /// Ngữ cảnh giao dịch cho Sql.Tx (03/12/2026). SqlTx.None = không giao dịch (mỗi lệnh 1 kết nối riêng như Sql.Query / Sql.Exec) –
+    /// để cùng một hàm dùng được cả trong lẫn ngoài giao dịch.
+    /// </summary>
+    internal sealed class SqlTx
+    {
+        public static readonly SqlTx None = new SqlTx(null, null);
+        readonly SqlConnection _c; readonly SqlTransaction _t;
+        internal SqlTx(SqlConnection c, SqlTransaction t) { _c = c; _t = t; }
+
+        public DataTable Query(string sql, params object[] nv)
+        {
+            if (_c == null) return Sql.Query(sql, nv);
+            using (var cmd = Sql.Cmd(_c, sql, nv))
+            {
+                cmd.Transaction = _t;
+                using (var da = new SqlDataAdapter(cmd)) { var t = new DataTable(); da.Fill(t); return t; }
+            }
+        }
+
+        public int Exec(string sql, params object[] nv)
+        {
+            if (_c == null) return Sql.Exec(sql, nv);
+            using (var cmd = Sql.Cmd(_c, sql, nv)) { cmd.Transaction = _t; return cmd.ExecuteNonQuery(); }
+        }
+
+        public object Scalar(string sql, params object[] nv)
+        {
+            var t = Query(sql, nv);
+            return t.Rows.Count == 0 ? null : t.Rows[0][0];
+        }
+
+        /// <summary>Khóa độc quyền theo tên tài nguyên tới hết giao dịch (sp_getapplock). Quá timeoutMs → 409.</summary>
+        public void AppLock(string resource, int timeoutMs, string busyMessage)
+        {
+            if (_c == null) return;
+            object r = Scalar("DECLARE @r int; EXEC @r = sp_getapplock @Resource = @res, @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = @to; SELECT @r;",
+                              "@res", resource, "@to", timeoutMs);
+            if (r == null || r is DBNull || Convert.ToInt32(r) < 0) throw new ApiException(409, busyMessage);
         }
     }
 }

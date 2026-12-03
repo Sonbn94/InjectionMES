@@ -85,7 +85,7 @@ namespace MesWeb
                 p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
                 if (!p.WaitForExit(timeoutMs))
                 {
-                    try { p.Kill(); } catch { }
+                    Program.KillTree(p);        // 03/12/2026 (D4.6)
                     lock (sb) output = sb.ToString() + "(quá thời gian chờ)"; return false;
                 }
                 p.WaitForExit();

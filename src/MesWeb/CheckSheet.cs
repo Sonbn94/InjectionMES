@@ -263,7 +263,7 @@ namespace MesWeb
         // ------------------------------------------------------------------ danh sách mẫu cho người dùng
         static object Templates(Ctx c)
         {
-            NeedInstalled(); Cleanup();
+            NeedInstalled();       // 03/12/2026 (D4.1): GET chỉ đọc – dọn ảnh chờ chuyển sang timer Notify (Tick) + lúc tải ảnh lên
             var list = new List<object>(); bool needMolds = false;
             foreach (DataRow r in Sql.Query("SELECT * FROM dbo.CsTemplate WHERE Active = 1 AND CurrentVerId IS NOT NULL ORDER BY Sort, Name").Rows)
             {
@@ -336,7 +336,7 @@ namespace MesWeb
 
         // ------------------------------------------------------------------ ảnh
         static DateTime _cleanAt = DateTime.MinValue;
-        static void Cleanup()
+        internal static void Cleanup()
         {
             if ((DateTime.Now - _cleanAt).TotalMinutes < 60) return; _cleanAt = DateTime.Now;
             try

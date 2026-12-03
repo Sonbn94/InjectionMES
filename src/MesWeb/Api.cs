@@ -505,7 +505,7 @@ namespace MesWeb
 
         static object DowntimeGroups(Ctx c)
         {
-            int minM, run; DtCfg(out minM, out run); DtInherit(run);
+            int minM, run; DtCfg(out minM, out run);       // 03/12/2026 (D4.1): GET chỉ đọc – DtInherit do timer DowntimeAuto chạy mỗi 60 giây
             return DtGroupsQuery(DtFrom(c, DateTime.Today.AddDays(-1)), c.QInt("machine"), c.QInt("minMinutes") ?? minM, c.Q("onlyNoReason", "1") == "1", DtShiftFrom(), run);
         }
 
@@ -544,7 +544,7 @@ namespace MesWeb
         /// <summary>30/11/2026 (gói 30r): Báo cáo lần dừng chưa gán lý do theo ca – mỗi lần dừng thuộc ca chứa giờ kết thúc (đang dừng → ca hiện tại).</summary>
         static object DowntimeUnassigned(Ctx c)
         {
-            int minM, run; DtCfg(out minM, out run); DtInherit(run);
+            int minM, run; DtCfg(out minM, out run);       // 03/12/2026 (D4.1): GET chỉ đọc – DtInherit do timer DowntimeAuto chạy mỗi 60 giây
             DateTime from = c.QDate("from", DateTime.Today.AddDays(-7)).Date, to = c.QDate("to", DateTime.Today).Date.AddDays(1);
             if (from < DateTime.Today.AddDays(-93)) from = DateTime.Today.AddDays(-93);
             var t = DtGroupsQuery(from.AddHours(-12), c.QInt("machine"), minM, true, new DateTime(2000, 1, 1), run);
@@ -565,7 +565,7 @@ namespace MesWeb
         /// <summary>Số lần dừng chưa có lý do (cho số đỏ trên menu) + dừng ngắn không cần lý do + ngưỡng đang dùng.</summary>
         static object DowntimePending(Ctx c)
         {
-            int minM, run; DtCfg(out minM, out run); DtInherit(run);
+            int minM, run; DtCfg(out minM, out run);       // 03/12/2026 (D4.1): GET chỉ đọc – DtInherit do timer DowntimeAuto chạy mỗi 60 giây
             bool skipHol = SysSettings.Bool("holidaySkipNotify");
             var t = Sql.Query(DtGroupSql +
                 "SELECT StartTime, EndTime, StopSec, NoReason FROM a WHERE a.EndTime >= @f",
@@ -616,11 +616,17 @@ namespace MesWeb
             if (reason == "KHAC" && note.Trim() == "") throw new ApiException(400, "Lý do Khác: bắt buộc nhập ghi chú.");   // anh Sơn 02/12/2026
             var list = new List<long>();
             foreach (var o in ids) list.Add(Convert.ToInt64(o));
-            DowntimeLog.Write(string.Join(",", list), reason, note.Trim() == "" ? null : note.Trim(), c.Session.UserName, "manual", false);
-            for (int i = 0; i < list.Count; i += 1000)
-                Sql.Exec("UPDATE dbo.StatusEvent SET ReasonCode = @r, Note = @n, UpdatedBy = @u WHERE Status IN (0, 2, 3) AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
-                         "@r", reason, "@n", note.Trim() == "" ? null : note.Trim(), "@u", c.Session.UserName,
-                         "@ids", string.Join(",", list.GetRange(i, Math.Min(1000, list.Count - i))));
+            // 03/12/2026 (D3.4): kiểm mã lý do tồn tại trước; ghi nhật ký + cập nhật StatusEvent trong 1 giao dịch (lỗi giữa chừng → ROLLBACK cả hai)
+            if (Sql.Scalar("SELECT 1 FROM dbo.StopReason WHERE Code = @c", "@c", reason) == null) throw new ApiException(400, "Lý do dừng \"" + reason + "\" không có trong danh mục.");
+            string noteVal = note.Trim() == "" ? null : note.Trim(), who = c.Session.UserName;
+            Sql.Tx(tx =>
+            {
+                DowntimeLog.WriteTx(tx, string.Join(",", list), reason, noteVal, who, "manual", false);
+                for (int i = 0; i < list.Count; i += 1000)
+                    tx.Exec("UPDATE dbo.StatusEvent SET ReasonCode = @r, Note = @n, UpdatedBy = @u WHERE Status IN (0, 2, 3) AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
+                            "@r", reason, "@n", noteVal, "@u", who,
+                            "@ids", string.Join(",", list.GetRange(i, Math.Min(1000, list.Count - i))));
+            });
             // Tính đúng khoảng [MIN(StartTime), MAX(EndTime)] để sự kiện kéo dài nhiều ngày không bị sót ngày ở giữa khi tính lại OEE (29/11/2026)
             var span = Sql.Query(
                 "SELECT MIN(e.StartTime) AS MinStart, MAX(ISNULL(nx.StartTime, SYSDATETIME())) AS MaxEnd " +
@@ -663,9 +669,9 @@ namespace MesWeb
         /// <summary>
         /// Khuôn @mold có đang lắp trên máy KHÁC trong khoảng [from, to) không – 1 khuôn không thể lắp trên 2 máy cùng lúc.
         /// </summary>
-        static void CheckMoldFree(int mold, int machine, DateTime from, DateTime? to, string moldName, string machineCode, string prefix)
+        static void CheckMoldFree(SqlTx tx, int mold, int machine, DateTime from, DateTime? to, string moldName, string machineCode, string prefix)
         {
-            var r = Sql.Query(
+            var r = tx.Query(
                 "SELECT TOP (1) m.Code, i.StartTime, i.EndTime FROM dbo.vw_MoldInterval i JOIN dbo.Machine m ON m.MachineId = i.MachineId " +
                 "WHERE i.MoldId = @k AND i.MachineId <> @m AND i.StartTime < @to AND ISNULL(i.EndTime, '99991231') > @f ORDER BY i.StartTime",
                 "@k", mold, "@m", machine, "@f", from, "@to", to ?? FarFuture);
@@ -678,26 +684,26 @@ namespace MesWeb
         }
 
         /// <summary>Kiểm tra 1 lần lắp (mold có giá trị) hoặc tháo khuôn (mold = null) trên máy tại thời điểm t.</summary>
-        static void CheckMoldChange(int machine, int? mold, DateTime t, out string machineCode, out string moldName)
+        static void CheckMoldChange(SqlTx tx, int machine, int? mold, DateTime t, out string machineCode, out string moldName)
         {
             moldName = null;
             if (t > DateTime.Now.AddMinutes(10)) throw new ApiException(400, "Thời điểm thay khuôn không được ở tương lai.");
-            object mc = Sql.Scalar("SELECT Code FROM dbo.Machine WHERE MachineId = @m", "@m", machine);
+            object mc = tx.Scalar("SELECT Code FROM dbo.Machine WHERE MachineId = @m", "@m", machine);
             if (mc == null || mc is DBNull) throw new ApiException(400, "Máy không tồn tại.");
             machineCode = Convert.ToString(mc);
             if (mold.HasValue)
             {
-                var k = Sql.Query("SELECT " + MoldNameSql + ", md.Active FROM dbo.Mold md WHERE md.MoldId = @k", "@k", mold.Value);
+                var k = tx.Query("SELECT " + MoldNameSql + ", md.Active FROM dbo.Mold md WHERE md.MoldId = @k", "@k", mold.Value);
                 if (k.Rows.Count == 0) throw new ApiException(400, "Khuôn không tồn tại.");
                 moldName = Convert.ToString(k.Rows[0][0]);
                 if (!Convert.ToBoolean(k.Rows[0][1])) throw new ApiException(400, "Khuôn " + moldName + " đang ở trạng thái ngừng sử dụng (Danh mục → Khuôn).");
             }
-            if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.MoldChange WHERE MachineId = @m AND StartTime = @t", "@m", machine, "@t", t)) > 0)
+            if (Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM dbo.MoldChange WHERE MachineId = @m AND StartTime = @t", "@m", machine, "@t", t)) > 0)
                 throw new ApiException(409, "Máy " + machineCode + " đã có 1 lần lắp/tháo khuôn đúng lúc " + Dt(t) + ". Nhập sai thì xóa dòng đó trước.");
 
-            var prev = Sql.Query("SELECT TOP (1) i.MoldId, i.StartTime, " + MoldNameSql + " FROM dbo.MoldChange i LEFT JOIN dbo.Mold md ON md.MoldId = i.MoldId " +
+            var prev = tx.Query("SELECT TOP (1) i.MoldId, i.StartTime, " + MoldNameSql + " FROM dbo.MoldChange i LEFT JOIN dbo.Mold md ON md.MoldId = i.MoldId " +
                                  "WHERE i.MachineId = @m AND i.StartTime < @t ORDER BY i.StartTime DESC, i.Id DESC", "@m", machine, "@t", t);
-            var next = Sql.Query("SELECT TOP (1) i.MoldId, i.StartTime FROM dbo.MoldChange i WHERE i.MachineId = @m AND i.StartTime > @t ORDER BY i.StartTime, i.Id",
+            var next = tx.Query("SELECT TOP (1) i.MoldId, i.StartTime FROM dbo.MoldChange i WHERE i.MachineId = @m AND i.StartTime > @t ORDER BY i.StartTime, i.Id",
                                  "@m", machine, "@t", t);
             object prevMold = prev.Rows.Count > 0 ? prev.Rows[0][0] : DBNull.Value;
             DateTime? nextStart = next.Rows.Count > 0 ? (DateTime?)next.Rows[0][1] : null;
@@ -718,37 +724,52 @@ namespace MesWeb
                 if (mold.HasValue && !(nm is DBNull) && Convert.ToInt32(nm) == mold.Value)
                     throw new ApiException(409, "Lần ghi kế tiếp trên máy " + machineCode + " (" + Dt(next.Rows[0][1]) + ") cũng là lắp khuôn " + moldName + " – xóa dòng đó trước nếu cần nhập lại.");
             }
-            if (mold.HasValue) CheckMoldFree(mold.Value, machine, t, nextStart, moldName, machineCode, "");
+            if (mold.HasValue) CheckMoldFree(tx, mold.Value, machine, t, nextStart, moldName, machineCode, "");
         }
+
+        const string MoldBusyMsg = "Khuôn / máy này đang được người khác ghi lắp / tháo – thử lại sau vài giây.";
 
         static object AddMoldChange(Ctx c)
         {
             DateTime t;
             if (!DateTime.TryParse(c.Need("startTime"), CultureInfo.InvariantCulture, DateTimeStyles.None, out t)) throw new ApiException(400, "Thời điểm không hợp lệ.");
             t = t.AddSeconds(-t.Second);
-            int machine = int.Parse(c.Need("machineId"));
+            int machine;
+            if (!int.TryParse(c.Need("machineId"), out machine)) throw new ApiException(400, "Mã máy không hợp lệ.");
             bool unmount = c.S("action", "mount") == "unmount";
-            int? mold = unmount ? (int?)null : int.Parse(c.Need("moldId"));
+            int? mold = null;
+            if (!unmount)
+            {
+                int mk;
+                if (!int.TryParse(c.Need("moldId"), out mk)) throw new ApiException(400, "Mã khuôn không hợp lệ.");
+                mold = mk;
+            }
             string machineCode, moldName;
-            CheckMoldChange(machine, mold, t, out machineCode, out moldName);
+            CheckMoldChange(SqlTx.None, machine, mold, t, out machineCode, out moldName);       // kiểm nhanh để báo lỗi sớm (trước khi lưu ảnh); kiểm lại dưới khóa bên dưới
             var plan = MoldShotApi.PlanChange(c, machine, mold, t);          // số đếm + ảnh bộ đếm khuôn (kiểm tra trước khi ghi)
             int id;
+            string user = c.Session.UserName, note = c.S("note", "");
             try
             {
-                id = Convert.ToInt32(Sql.Scalar("INSERT dbo.MoldChange (MachineId, MoldId, StartTime, Note, CreatedBy) VALUES (@m, @k, @t, @n, @u); SELECT CAST(SCOPE_IDENTITY() AS int);",
-                         "@m", machine, "@k", (object)mold, "@t", t, "@n", c.S("note", ""), "@u", c.Session.UserName));
+                // 03/12/2026 (D3.1/D3.2): khóa theo máy + theo khuôn, kiểm khuôn rảnh + ghi MoldChange + MoldCounter trong 1 giao dịch (lỗi → tự ROLLBACK, không còn xóa bù thủ công)
+                id = Sql.Tx(tx =>
+                {
+                    tx.AppLock("mold:machine:" + machine, 10000, MoldBusyMsg);
+                    if (mold.HasValue) tx.AppLock("mold:" + mold.Value, 10000, MoldBusyMsg);
+                    string mc, mn;
+                    CheckMoldChange(tx, machine, mold, t, out mc, out mn);
+                    int nid = Convert.ToInt32(tx.Scalar("INSERT dbo.MoldChange (MachineId, MoldId, StartTime, Note, CreatedBy) VALUES (@m, @k, @t, @n, @u); SELECT CAST(SCOPE_IDENTITY() AS int);",
+                             "@m", machine, "@k", (object)mold, "@t", t, "@n", note, "@u", user));
+                    MoldShotApi.Commit(tx, plan, nid, user);
+                    return nid;
+                });
             }
             catch { MoldShotApi.Discard(plan); throw; }
-            try { MoldShotApi.Commit(plan, id, c.Session.UserName); }
-            catch
-            {
-                Sql.Exec("DELETE dbo.MoldCounter WHERE MoldChangeId = @id; DELETE dbo.MoldChange WHERE Id = @id", "@id", id);
-                MoldShotApi.Discard(plan); throw;
-            }
             string counts = "";
             foreach (var p in plan.Items)
                 counts += " · " + (p.Kind == "Mount" ? "đếm lắp " : "đếm tháo ") + (p.Value.HasValue ? p.Value.Value.ToString("N0", Vi) : "–") + (p.Status == "Pending" ? " (lệch " + p.Deviation + ")" : "");
             c.Audit(unmount ? "Tháo khuôn" : "Thay khuôn", "máy " + machineCode + (unmount ? " tháo khuôn" : " ← khuôn " + moldName) + " từ " + Dt(t) + counts);
+            AnalysisApi.RecalcAfterMoldChange(machine, t);        // 03/12/2026 (D3.3): lùi giờ / đổi khuôn → xếp tính lại OEE + Shot theo giờ (nền)
             int pend = plan.Items.FindAll(p => p.Status == "Pending").Count;
             return Json.Obj("ok", true, "id", id, "pending", pend);
         }
@@ -756,22 +777,35 @@ namespace MesWeb
         /// <summary>Xóa 1 lần lắp/tháo: lần lắp trước đó trên máy sẽ kéo dài tới lần kế tiếp – không được làm khuôn đó trùng với máy khác.</summary>
         static object DeleteMoldChange(Ctx c)
         {
-            long id;
-            if (!long.TryParse(c.Route["id"], out id)) throw new ApiException(400, "Mã không hợp lệ.");
-            var d = Sql.Query("SELECT i.MachineId, i.StartTime, m.Code FROM dbo.MoldChange i JOIN dbo.Machine m ON m.MachineId = i.MachineId WHERE i.Id = @id", "@id", id);
-            if (d.Rows.Count == 0) throw new ApiException(404, "Không tìm thấy dòng cần xóa.");
-            int machine = Convert.ToInt32(d.Rows[0][0]); DateTime t = (DateTime)d.Rows[0][1]; string code = Convert.ToString(d.Rows[0][2]);
-            var prev = Sql.Query("SELECT TOP (1) i.MoldId, i.StartTime, " + MoldNameSql + " FROM dbo.MoldChange i LEFT JOIN dbo.Mold md ON md.MoldId = i.MoldId " +
-                                 "WHERE i.MachineId = @m AND i.Id <> @id AND (i.StartTime < @t OR (i.StartTime = @t AND i.Id < @id)) ORDER BY i.StartTime DESC, i.Id DESC",
-                                 "@m", machine, "@id", id, "@t", t);
-            object nx = Sql.Scalar("SELECT TOP (1) StartTime FROM dbo.MoldChange WHERE MachineId = @m AND Id <> @id AND StartTime > @t ORDER BY StartTime", "@m", machine, "@id", id, "@t", t);
-            if (prev.Rows.Count > 0 && !(prev.Rows[0][0] is DBNull))
-                CheckMoldFree(Convert.ToInt32(prev.Rows[0][0]), machine, t, nx == null || nx is DBNull ? (DateTime?)null : (DateTime)nx,
-                              Convert.ToString(prev.Rows[0][2]), code,
-                              "Không xóa được: nếu xóa, khuôn lắp trên máy " + code + " từ " + Dt(prev.Rows[0][1]) + " sẽ được tính là vẫn lắp tiếp. ");
-            MoldShotApi.OnChangeDeleted((int)id);
-            Sql.Exec("DELETE FROM dbo.MoldChange WHERE Id = @id", "@id", id);
+            int id;
+            if (!int.TryParse(c.Route["id"], out id)) throw new ApiException(400, "Mã không hợp lệ.");        // 03/12/2026: không ép (int) từ long
+            var d0 = Sql.Query("SELECT MachineId FROM dbo.MoldChange WHERE Id = @id", "@id", id);
+            if (d0.Rows.Count == 0) throw new ApiException(404, "Không tìm thấy dòng cần xóa.");
+            int machine = Convert.ToInt32(d0.Rows[0][0]);
+            DateTime t = DateTime.MinValue; string code = "";
+            Sql.Tx(tx =>
+            {
+                tx.AppLock("mold:machine:" + machine, 10000, MoldBusyMsg);
+                var d = tx.Query("SELECT i.MachineId, i.StartTime, m.Code FROM dbo.MoldChange i JOIN dbo.Machine m ON m.MachineId = i.MachineId WHERE i.Id = @id", "@id", id);
+                if (d.Rows.Count == 0) throw new ApiException(404, "Không tìm thấy dòng cần xóa.");
+                t = (DateTime)d.Rows[0][1]; code = Convert.ToString(d.Rows[0][2]);
+                var prev = tx.Query("SELECT TOP (1) i.MoldId, i.StartTime, " + MoldNameSql + " FROM dbo.MoldChange i LEFT JOIN dbo.Mold md ON md.MoldId = i.MoldId " +
+                                     "WHERE i.MachineId = @m AND i.Id <> @id AND (i.StartTime < @t OR (i.StartTime = @t AND i.Id < @id)) ORDER BY i.StartTime DESC, i.Id DESC",
+                                     "@m", machine, "@id", id, "@t", t);
+                object nx = tx.Scalar("SELECT TOP (1) StartTime FROM dbo.MoldChange WHERE MachineId = @m AND Id <> @id AND StartTime > @t ORDER BY StartTime", "@m", machine, "@id", id, "@t", t);
+                if (prev.Rows.Count > 0 && !(prev.Rows[0][0] is DBNull))
+                {
+                    int pm = Convert.ToInt32(prev.Rows[0][0]);
+                    tx.AppLock("mold:" + pm, 10000, MoldBusyMsg);
+                    CheckMoldFree(tx, pm, machine, t, nx == null || nx is DBNull ? (DateTime?)null : (DateTime)nx,
+                                  Convert.ToString(prev.Rows[0][2]), code,
+                                  "Không xóa được: nếu xóa, khuôn lắp trên máy " + code + " từ " + Dt(prev.Rows[0][1]) + " sẽ được tính là vẫn lắp tiếp. ");
+                }
+                MoldShotApi.OnChangeDeleted(tx, id);
+                tx.Exec("DELETE FROM dbo.MoldChange WHERE Id = @id", "@id", id);
+            });
             c.Audit("Xóa thay khuôn", "máy " + code + " lúc " + Dt(t) + " (#" + id + ")");
+            AnalysisApi.RecalcAfterMoldChange(machine, t);        // 03/12/2026 (D3.3)
             return null;
         }
 
@@ -1261,6 +1295,12 @@ namespace MesWeb
             Validate(t, conv, isNew ? null : key);
             bool? oldStopPlanned = null;
             DateTime? oldWorkDate = null;
+            object oldCav = null, oldStd = null;
+            if (!isNew && t.Name == "Mold")       // 03/12/2026 (D3.3): đổi Cavity / StdCycleSec → tính lại OEE + Shot theo giờ (nền)
+            {
+                var om = Sql.Query("SELECT Cavity, StdCycleSec FROM dbo.Mold WHERE MoldId = @k", "@k", int.Parse(key));
+                if (om.Rows.Count == 1) { oldCav = om.Rows[0][0]; oldStd = om.Rows[0][1]; }
+            }
             if (!isNew && t.Name == "StopReason")
             {
                 object op = Sql.Scalar("SELECT IsPlanned FROM dbo.StopReason WHERE Code = @k", "@k", key);
@@ -1290,6 +1330,12 @@ namespace MesWeb
                 string f = Friendly(ex);
                 if (f != null) throw new ApiException(409, f);
                 throw;
+            }
+            if (oldCav != null)
+            {
+                decimal nc = conv.ContainsKey("Cavity") && conv["Cavity"] != null && !(conv["Cavity"] is DBNull) ? Convert.ToDecimal(conv["Cavity"]) : -1m;
+                decimal ns = conv.ContainsKey("StdCycleSec") && conv["StdCycleSec"] != null && !(conv["StdCycleSec"] is DBNull) ? Convert.ToDecimal(conv["StdCycleSec"]) : -1m;
+                if ((nc >= 0 && nc != Convert.ToDecimal(oldCav)) || (ns >= 0 && ns != Convert.ToDecimal(oldStd))) AnalysisApi.RecalcAfterMoldSpec(int.Parse(key));
             }
             if (oldStopPlanned.HasValue && conv.ContainsKey("IsPlanned") && conv["IsPlanned"] is bool && (bool)conv["IsPlanned"] != oldStopPlanned.Value)
             {

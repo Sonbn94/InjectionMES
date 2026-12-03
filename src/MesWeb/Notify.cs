@@ -269,7 +269,7 @@ namespace MesWeb
             if (!Installed()) return NeedTables();
             string ep = c.Need("endpoint"), p = c.Need("p256dh"), a = c.Need("auth");
             Uri u;
-            if (!Uri.TryCreate(ep, UriKind.Absolute, out u) || u.Scheme != "https" || ep.Length > 1000) throw new ApiException(400, "Địa chỉ đăng ký thông báo không hợp lệ.");
+            if (!Uri.TryCreate(ep, UriKind.Absolute, out u) || u.Scheme != "https" || ep.Length > 1000 || !WebPush.AllowedEndpoint(u)) throw new ApiException(400, "Địa chỉ đăng ký thông báo không hợp lệ.");
             try { if (WebPush.FromB64u(p).Length != 65 || WebPush.FromB64u(a).Length < 16) throw new Exception(); }
             catch { throw new ApiException(400, "Khóa thông báo của thiết bị không hợp lệ."); }
             string ua = c.Http.Request.UserAgent ?? ""; if (ua.Length > 300) ua = ua.Substring(0, 300);
@@ -362,9 +362,18 @@ namespace MesWeb
                                      "@u", string.Join(",", users));
                 if (subs.Rows.Count == 0) note = "Người nhận chưa bật thông báo trên điện thoại";
                 string payload = Json.Write(Json.Obj("title", title, "body", body, "url", url, "tag", "mes-" + notificationId, "urgent", urgent, "id", notificationId));
-                foreach (DataRow s in subs.Rows)
+                // 03/12/2026 (D4.7): gửi song song tối đa 4 thiết bị (mỗi thiết bị timeout 5 s), ghi SQL tuần tự sau đó
+                var rowsList = subs.Rows.Cast<DataRow>().ToList();
+                var sent = new WebPush.Result[rowsList.Count];
+                var eps = rowsList.Select(x => new[] { (string)x["Endpoint"], (string)x["P256dh"], (string)x["Auth"] }).ToList();
+                System.Threading.Tasks.Parallel.For(0, rowsList.Count, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
                 {
-                    var r = WebPush.Send((string)s["Endpoint"], (string)s["P256dh"], (string)s["Auth"], payload, pub, priv, sub, urgent, urgent ? 86400 : 4 * 3600);
+                    sent[i] = WebPush.Send(eps[i][0], eps[i][1], eps[i][2], payload, pub, priv, sub, urgent, urgent ? 86400 : 4 * 3600);
+                });
+                for (int si = 0; si < rowsList.Count; si++)
+                {
+                    var s = rowsList[si];
+                    var r = sent[si];
                     if (r.Ok) { res.Ok++; Sql.Exec("UPDATE dbo.PushSubscription SET LastOkAt = SYSDATETIME(), FailCount = 0, LastError = NULL WHERE Id = @i", "@i", s["Id"]); }
                     else
                     {
@@ -388,6 +397,8 @@ namespace MesWeb
 
         // ================================================================== luồng nền
         static Timer _timer;
+        /// <summary>03/12/2026 (D4.6): dừng timer nền khi tắt dịch vụ.</summary>
+        internal static void StopTimer() { var t = _timer; _timer = null; if (t != null) t.Dispose(); }
         static int _busy;
         static DateTime _lastErr = DateTime.MinValue, _cleaned = DateTime.MinValue;
         static bool _missingLogged;
@@ -421,11 +432,14 @@ namespace MesWeb
                     {
                         DataRow ex;
                         if (!open.TryGetValue(inc.Key, out ex)) Create(d, rule, cfg, inc);
+                        else if (Convert.ToInt32(ex["SendCount"]) == 0 && cfg.Push && !(rule.Quiet && !rule.Urgent && QuietNow(cfg)))
+                            FirstSend(d, rule, cfg, inc, Convert.ToInt64(ex["Id"]));       // 03/12/2026 (D4.7): sự cố tạo trong Giờ yên lặng, nay hết giờ → gửi bản tin ĐẦU (không "(Nhắc lại)")
                         else if (rule.RepeatMin > 0 && Convert.ToInt32(ex["SendCount"]) <= rule.RepeatMax &&
                                  (ex["LastSentAt"] is DBNull ? (DateTime)ex["CreatedAt"] : (DateTime)ex["LastSentAt"]).AddMinutes(rule.RepeatMin) <= DateTime.Now)
                             Repeat(d, rule, cfg, inc, Convert.ToInt64(ex["Id"]));
                     }
                 }
+                CheckSheetApi.Cleanup();        // 03/12/2026 (D4.1): dọn ảnh check sheet chờ > 24 giờ (tối đa 1 lần / giờ) – trước đây chạy trong GET /api/checksheet/templates
                 if (_cleaned != DateTime.Today)
                 {
                     _cleaned = DateTime.Today;
@@ -478,6 +492,12 @@ namespace MesWeb
             if (cfg.Push && rule.Quiet && !rule.Urgent && QuietNow(cfg))
                 Sql.Exec("UPDATE dbo.Notification SET PushNote = N'Giờ yên lặng – chỉ hiện chuông trong app' WHERE Id = @i", "@i", id);
             else Push(id, users, cfg, title, body, Url(d, inc), rule.Urgent, false);
+        }
+        static void FirstSend(Def d, Rule rule, Cfg cfg, Incident inc, long id)
+        {
+            string title = FillText(rule.Title, inc.Vars), body = FillText(rule.Body, inc.Vars);
+            if (title.Length > 200) title = title.Substring(0, 200); if (body.Length > 1000) body = body.Substring(0, 1000);
+            Push(id, Recipients(rule), cfg, title, body, Url(d, inc), rule.Urgent, false);     // Push tăng SendCount 0 → 1 như bản tin đầu của Create: nhắc lại vẫn đúng RepeatMax
         }
         static void Repeat(Def d, Rule rule, Cfg cfg, Incident inc, long id)
         {

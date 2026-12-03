@@ -86,16 +86,12 @@
     <Compile Include="PlanNow.cs" />
     <Compile Include="PlanSnap.cs" />
     <Compile Include="SystemSettings.cs" />
-    <Compile Include="SystemSettings.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="..\InjectionCollector\Core\MiniJson.cs">
       <Link>MiniJson.cs</Link>
     </Compile>
     <Compile Include="..\InjectionCollector\Core\PasswordFile.cs">
       <Link>PasswordFile.cs</Link>
-    </Compile>
-    <Compile Include="..\InjectionCollector\Core\SysSettings.cs">
-      <Link>SysSettings.cs</Link>
     </Compile>
     <Compile Include="..\InjectionCollector\Core\SysSettings.cs">
       <Link>SysSettings.cs</Link>

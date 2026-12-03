@@ -21,6 +21,8 @@ namespace MesWeb
         }
 
         static Timer _timer;
+        /// <summary>03/12/2026 (D4.6): dừng timer nền khi tắt dịch vụ.</summary>
+        internal static void StopTimer() { var t = _timer; _timer = null; if (t != null) t.Dispose(); }
         static int _busy;
         static DateTime _lastErrLog = DateTime.MinValue;
 

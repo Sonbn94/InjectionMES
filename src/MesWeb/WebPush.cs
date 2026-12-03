@@ -141,6 +141,14 @@ namespace MesWeb
         /// <summary>Kết quả gửi: Status HTTP (0 = lỗi mạng), Gone = thiết bị đã hủy đăng ký (xóa đi).</summary>
         public class Result { public int Status; public string Error; public bool Ok { get { return Status >= 200 && Status < 300; } } public bool Gone { get { return Status == 404 || Status == 410; } } }
 
+        /// <summary>03/12/2026 (D2.6): chỉ gửi / nhận đăng ký tới dịch vụ push của trình duyệt (chống SSRF mù): https cổng 443, host FCM / Apple / Mozilla / Windows (WNS).</summary>
+        public static bool AllowedEndpoint(Uri u)
+        {
+            if (u == null || u.Scheme != "https" || u.Port != 443 || !string.IsNullOrEmpty(u.UserInfo)) return false;
+            string h = u.Host.ToLowerInvariant();
+            return h == "fcm.googleapis.com" || h.EndsWith(".push.apple.com") || h.EndsWith(".push.services.mozilla.com") || h.EndsWith(".notify.windows.com");   // gồm wns2-*.notify.windows.com
+        }
+
         public static Result Send(string endpoint, string p256dh, string auth, string json, string vapidPub, string vapidPriv, string sub, bool urgent, int ttlSec)
         {
             var res = new Result();
@@ -148,9 +156,11 @@ namespace MesWeb
             {
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
                 var u = new Uri(endpoint);
+                if (!AllowedEndpoint(u)) { res.Error = "Địa chỉ push không thuộc dịch vụ push được phép."; return res; }
                 byte[] body = Encrypt(Encoding.UTF8.GetBytes(json), FromB64u(p256dh), FromB64u(auth));
                 var req = (HttpWebRequest)WebRequest.Create(u);
-                req.Method = "POST"; req.Timeout = 15000; req.ContentType = "application/octet-stream"; req.ContentLength = body.Length;
+                req.Method = "POST"; req.Timeout = 5000; req.ReadWriteTimeout = 5000;   // 03/12/2026 (D4.7): 5 giây / thiết bị
+                req.ContentType = "application/octet-stream"; req.ContentLength = body.Length;
                 req.Headers["Content-Encoding"] = "aes128gcm";
                 req.Headers["TTL"] = ttlSec.ToString();
                 req.Headers["Urgency"] = urgent ? "high" : "normal";

@@ -1,18 +1,20 @@
-﻿CẬP NHẬT – 2026-12-03 23:47:55
-Gói: 2026-12-03o_sql_hieu_nang_oee
+﻿CẬP NHẬT – 2026-12-03 23:51:32
+Gói: 2026-12-03p_web_phan_quyen_giao_dich
 Lý do / nội dung:
-   SQL: tăng tốc usp_CalcOee (bảng tạm khoảng khuôn thay OUTER APPLY từng shot, ~2,4 lần), OPTION (RECOMPILE) câu đọc Shot/StatusEvent; kết quả giống hệt 68 (so EXCEPT 14 ngày = 0 dòng); SelfTest thêm ShotHour = OeeShift, chặn tính lại ngày đã dọn, thay/tháo khuôn giữa ca, vw_MoldShotStatus tháo shot, fn_PlanShiftProgress khuôn chung / MachineItemRun / PoOnly.
-1. Chạy 69_HieuNangTinhOee.sql ...
-   Changed database context to 'MES'.
+   Web: phân quyền đủ route (runitem, OCR bộ đếm, ảnh bộ đếm, ocr-config, overview/plan), khớp tiền tố theo đoạn; local_cmd OCR chỉ đọc lệnh từ file máy chủ; lỗi 500 chỉ trả mã tra log; Web Push chỉ nhận dịch vụ push; lắp/tháo khuôn + gán lý do dừng trong giao dịch có khóa (không còn 1 khuôn lắp 2 máy); tính lại OEE chạy nền có khóa; GET không chạy SP nặng; giới hạn việc nặng đồng thời (429); dừng dịch vụ dọn timer + tiến trình con; thông báo giờ yên lặng gửi bản tin đầu đúng.
+2. Cập nhật Web (dịch vụ MesWeb)
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-03p_web_phan_quyen_giao_dich_20261203_235132\Web
+   + MesWeb.exe
+   Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261203.log:
-     2026-12-03 23:30:05 Điều kiện đúc: tự lưu A-12 #559 MOUNT
-     2026-12-03 23:34:06 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-03 23:44:11 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-03 23:45:29 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 03/12/2026 (file năm khác?).
      2026-12-03 23:46:06 Lý do dừng tự động: đã gán 2 sự kiện.
+     2026-12-03 23:51:32 === MesWeb đã dừng ===
+     2026-12-03 23:51:37 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-03 23:51:37 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-03 23:51:40 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1092 dòng KH ca, 74 mã, ngày 19/10–01/01, PO tuần 32 mã, bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03o_sql_hieu_nang_oee_20261203_234755\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-03p_web_phan_quyen_giao_dich_20261203_235132\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
