@@ -7,6 +7,22 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-04 (i) – Giao diện UI-2: báo mất mạng, trạng thái Đang lưu, toast mobile, modal xác nhận & tìm khuôn SP lỗi (gói `2026-12-04i_ui2_offline_busy_toast_modal_rejects`)
+- **Cài:** 04/12/2026 11:45 (`Web\wwwroot\app.js`, `app.css`, khung PWA mã `799ebe9a`; không SQL / Collector / MesWeb.exe). Backup: `C:\InjectionMES\Backup\2026-12-04i_ui2_offline_busy_toast_modal_rejects_20261204_114532\Web`.
+- **Lý do:** nâng trải nghiệm tương tác ngoài xưởng sau đợt rà soát UI/UX (Gói UI-2).
+- **Nội dung:** `app.css` + `app.js`: thêm chip `.netoff` báo mất mạng toàn cục trên `.header` (tự bật/tắt theo sự kiện `online`/`offline` và kết quả `api()`); thêm helper `setBusy()` hiện `Đang lưu…`/`Đang gửi…` kèm spinner cho `dialog()`, `pageMolds`, `pageRejects`, `pageBugs`; cho chạm toast để tắt ngay + đẩy toast lên trên cùng trên mobile (`≤ 760px`) để không che thanh đáy `.csfoot`/bàn phím ảo; chuẩn hóa `dialog()` (nút `✕` góc phải, phím `Esc` gắn `document`, `aria-modal`) và thêm modal xác nhận chuẩn `confirmDlg()` thay `window.confirm()` cho 5 điểm xóa/tháo khuôn ngoài xưởng (`pageBugs`, `pageMolds`, `pageMoldShot`, `pageRejects`, `pageCatalog`); thêm ô tìm khuôn nhanh `moldQ` ở `pageRejects` (`#rejects`).
+- **Kiểm tra:** `node --check app.js` đạt; `ChayKiemTra.bat` trên `MES_THU`: **30 trang × 3 cỡ (`1366×768`, `768×1024`, `375×812`) – 0 lỗi**. Sau cài: `THÀNH CÔNG`, `DA_CAI.txt: có`. Không đổi quy trình nghiệp vụ → không cần sửa HDSD.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ MesWeb trước).
+
+---
+## 2026-12-04 (h) – Giao diện UI-1: sửa xung đột CSS, tăng tương phản, vùng chạm mobile & nút Quay lại #machine (gói `2026-12-04h_ui1_css_touch_tuong_phan`)
+- **Cài:** 04/12/2026 11:41 (`Web\wwwroot\app.js`, `app.css`, khung PWA mã `448b7faf`; không SQL / Collector / MesWeb.exe). Backup: `C:\InjectionMES\Backup\2026-12-04h_ui1_css_touch_tuong_phan_20261204_114107\Web`.
+- **Lý do:** khắc phục lỗi ghi đè CSS và cải thiện khả năng đọc/chạm ngoài xưởng (Gói UI-1).
+- **Nội dung:** `app.css` + `app.js`: tách `.moldtagdlg` (chụp tag khuôn) khỏi `.tagdlg` (bảng tag cấu hình máy 1200px) và `.pgbar` (Tiến độ SX) khỏi `.pbar` (Shot khuôn); nâng tương phản `--run` (`#15803d`), `--idle` (`#b45309`), `.sysnavc`, `.cschip.future`/`.cscell.na`/`.syskey`; nâng cỡ chữ tối thiểu mobile và vùng chạm nút ngoài xưởng (`.csx` `34px`, `.acts .btn`, `.dchip`, `.waitchip`, `.rjctl .btn`/`.rjnum`, `.acc-mchk`); hiện tên tài khoản trên tablet `761–820px`; thêm nút `Quay lại` ở trang chi tiết máy `#machine`, mũi tên mở rộng dòng mobile (`hasm-exp`) và `title` đầy đủ tên khuôn trên `.tile .line` / `.mmain b`.
+- **Kiểm tra:** `node --check app.js` đạt; `ChayKiemTra.bat` trên `MES_THU`: **30 trang × 3 cỡ (`1366×768`, `768×1024`, `375×812`) – 0 lỗi**. Sau cài: `THÀNH CÔNG`, `DA_CAI.txt: có`. Không đổi quy trình nghiệp vụ → không cần sửa HDSD.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ MesWeb trước).
+
+---
 ## 2026-12-04 (g) – InjectionCollector: chống trùng COMMIT, gộp Live/ParamCurrent theo máy & giảm áp CollectorLog (gói `2026-12-04g_collector_toi_uu_db`)
 - **Cài:** 04/12/2026 10:34 (chỉ `Collector\InjectionCollector.exe`, không SQL / Web / wwwroot). Backup: `C:\InjectionMES\Backup\2026-12-04g_collector_toi_uu_db_20261204_103417\Collector`.
 - **Lý do:** hoàn thiện tối ưu sâu `InjectionCollector` (`A1.4`, `A1.6`, `A1.7` – Nhóm 2).
@@ -2310,3 +2326,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-04f_sql_view_ly_do_dung_grafana** lúc 2026-12-04 10:31:09 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04f_sql_view_ly_do_dung_grafana_20261204_103108`
 
 > **Đã cài gói 2026-12-04g_collector_toi_uu_db** lúc 2026-12-04 10:34:25 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04g_collector_toi_uu_db_20261204_103417`
+
+> **Đã cài gói 2026-12-04h_ui1_css_touch_tuong_phan** lúc 2026-12-04 11:41:14 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04h_ui1_css_touch_tuong_phan_20261204_114107`
+
+> **Đã cài gói 2026-12-04i_ui2_offline_busy_toast_modal_rejects** lúc 2026-12-04 11:45:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04i_ui2_offline_busy_toast_modal_rejects_20261204_114532`

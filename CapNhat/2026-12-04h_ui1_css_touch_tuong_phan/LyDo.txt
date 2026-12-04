@@ -1,0 +1,1 @@
+﻿Goi UI-1: tach .moldtagdlg/.pgbar het ghi de cheo; tang tuong phan WCAG AA va co chu toi thieu mobile; nang vung cham nut mobile; hien ten tai khoan tablet 768px; them nut Quay lai o #machine va mui ten mo rong dong mobile.

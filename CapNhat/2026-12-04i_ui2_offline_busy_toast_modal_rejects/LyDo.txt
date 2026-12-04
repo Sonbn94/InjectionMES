@@ -1,0 +1,1 @@
+﻿Goi UI-2: chip bao mat mang toan cuc tren .header; trang thai Dang luu kem spinner (setBusy); toast cham tat ngay va day len tren mobile; chuan hoa dialog (nut dong X, Esc tren document, aria-modal); modal xac nhan confirmDlg cho thao tac xoa/thao khuon ngoai xuong; them o tim khuon nhanh o trang Nhap san pham loi (#rejects).
