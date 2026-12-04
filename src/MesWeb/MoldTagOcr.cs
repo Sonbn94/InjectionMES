@@ -1144,8 +1144,14 @@ namespace MesWeb
             var remaining = new List<string>(pairs);
             var totalSw = Stopwatch.StartNew();
             bool busy = false;
+            const int MaxTotalMs = 90000;
             for (int i = 0; i < pairs.Count; i++)
             {
+                if (i > 0 && totalSw.ElapsedMilliseconds >= MaxTotalMs)
+                {
+                    Program.Log("OCR " + what + ": dừng xoay vòng sau " + totalSw.ElapsedMilliseconds + " ms (chạm trần 90 s)");
+                    break;
+                }
                 string p = OcrQuota.Pick(remaining, false, paidPairs) ?? OcrQuota.Pick(remaining, true, paidPairs);
                 if (p == null) break;
                 remaining.Remove(p);
@@ -1153,13 +1159,14 @@ namespace MesWeb
                 var info = pairMap[p];
                 var key = info.Key;
                 string m = info.Model;
+                int leftMs = (int)Math.Max(5000, MaxTotalMs - totalSw.ElapsedMilliseconds);
                 var o2 = new OcrOptions
                 {
                     Engine = opt.Engine,
                     Model = m,
                     Endpoint = opt.Endpoint,
                     ApiKey = key.Key,
-                    TimeoutMs = opt.TimeoutMs
+                    TimeoutMs = Math.Min(opt.TimeoutMs, leftMs)
                 };
                 var sw = Stopwatch.StartNew();
                 try

@@ -31,17 +31,29 @@ namespace MesWeb
         readonly List<string> _order = new List<string>();
         readonly Dictionary<string, byte[]> _parts = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
 
+        const long MaxUnpackedBytes = 250L * 1024 * 1024;
+        const int MaxEntries = 5000;
+
         public static XlsxPkg Load(string path)
         {
             var p = new XlsxPkg();
+            long total = 0; int count = 0;
+            var buf = new byte[65536];
             using (var z = ZipFile.OpenRead(path))
                 foreach (var e in z.Entries)
                 {
                     if (e.FullName.EndsWith("/")) continue;
+                    if (++count > MaxEntries) throw new ApiException(413, "File Excel chứa quá nhiều thành phần (vượt giới hạn an toàn).");
                     using (var s = e.Open())
                     using (var ms = new MemoryStream())
                     {
-                        s.CopyTo(ms);
+                        int n;
+                        while ((n = s.Read(buf, 0, buf.Length)) > 0)
+                        {
+                            total += n;
+                            if (total > MaxUnpackedBytes) throw new ApiException(413, "File Excel quá lớn sau giải nén (tối đa 250 MB).");
+                            ms.Write(buf, 0, n);
+                        }
                         p._order.Add(e.FullName); p._parts[e.FullName] = ms.ToArray();
                     }
                 }

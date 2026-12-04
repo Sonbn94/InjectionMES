@@ -802,12 +802,15 @@ namespace MesWeb
 
         static object ActionUpdate(Ctx c)
         {
-            NeedInstalled(); int id = int.Parse(c.Route["id"]); string op = c.Need("op");
+            NeedInstalled();
+            int id; if (!int.TryParse(c.Route["id"], out id)) throw new ApiException(400, "Mã việc không hợp lệ.");
+            string op = c.Need("op");
             var r = Sql.Query("SELECT a.*, t.Name AS Tpl FROM dbo.CsAction a JOIN dbo.CsTemplate t ON t.Id = a.TemplateId WHERE a.Id = @i", "@i", id);
             if (r.Rows.Count == 0) throw new ApiException(404, "Không có việc này."); var a = r.Rows[0]; string st = (string)a["Status"]; string me = c.Session.UserName;
             bool open = st == "New" || st == "Doing";
             if (op == "take")
             {
+                if (c.Session.Role < Role.Supervisor) throw new ApiException(403, "Chỉ Tổ trưởng trở lên nhận việc xử lý.");
                 if (!open) throw new ApiException(409, "Việc đã đóng.");
                 Sql.Exec("UPDATE dbo.CsAction SET Status = 'Doing', StartedAt = ISNULL(StartedAt, SYSDATETIME()), AssignedTo = ISNULL(AssignedTo, @u) WHERE Id = @i", "@u", me, "@i", id);
             }
@@ -821,6 +824,7 @@ namespace MesWeb
             }
             else if (op == "done")
             {
+                if (c.Session.Role < Role.Supervisor) throw new ApiException(403, "Chỉ Tổ trưởng trở lên đóng việc xử lý.");
                 if (!open) throw new ApiException(409, "Việc đã đóng.");
                 string note = c.S("note", "").Trim(); if (note.Length < 3) throw new ApiException(400, "Ghi cách xử lý (ít nhất 3 ký tự).");
                 if (note.Length > 500) note = note.Substring(0, 500);

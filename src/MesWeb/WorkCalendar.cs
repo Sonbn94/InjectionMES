@@ -71,9 +71,10 @@ namespace MesWeb
                     _snap = s;
                     _loaded = DateTime.Now;
                 }
-                catch
+                catch (Exception ex)
                 {
-                    if (_snap == null) _snap = s;
+                    Program.Log("Lịch sản xuất: lỗi tải – " + ex.Message);
+                    if (_snap == null) return s;   // không lưu snapshot thiếu ngày nghỉ vào cache
                 }
                 return _snap;
             }

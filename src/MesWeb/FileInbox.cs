@@ -188,9 +188,9 @@ namespace MesWeb
             string mime;
             if (!MimeMap.TryGetValue(ext, out mime)) mime = "application/octet-stream";
             bool view = c.Q("view") == "1" && ImageExt.Contains(ext);
-            return new RawResult
+            return new FileResult
             {
-                Data = File.ReadAllBytes(full),
+                Path = full,
                 ContentType = mime,
                 FileName = view ? null : Path.GetFileName(full)
             };

@@ -1,22 +1,22 @@
-﻿CẬP NHẬT – 2026-12-04 09:39:24
-Gói: 2026-12-04c_web_phien_giao_dich
+﻿CẬP NHẬT – 2026-12-04 09:50:56
+Gói: 2026-12-04d_web_stream_on_dinh
 Lý do / nội dung:
    Ngày: 04/12/2026
-   Lý do: hoàn thiện rà soát Web (Gói B2 – phiên ghi nhớ đăng nhập và giao dịch các luồng ghi nhiều bước).
-   Thay đổi: Auth.cs khóa theo TokenHash và tái dùng phiên vừa khôi phục trong 5s để chống tạo phiên RAM & AuditLog trùng sau restart; bọc Sql.Tx + AppLock cho AddRejects (Analysis.cs, tự dọn ảnh nếu rollback), AdminSave/AddVersion/AdminCopy (CheckSheet.cs) và PlanRun.Save (PlanRun.cs).
+   Lý do: hoàn thiện rà soát Web (Gói B3 – tối ưu bộ nhớ tải file lớn, chống zip bomb, ổn định OCR và quyền CsAction).
+   Thay đổi: WebServer.cs thêm FileResult stream trực tiếp từ đĩa ra OutputStream cho FileInbox/Backup/ShotReport (tránh nạp file 90MB-1GB lên LOH); Xlsx.cs chặn zip bomb tối đa 250MB/5000 entries; MoldTagOcr.cs tổng hạn giờ 90s cho vòng xoay vòng key x model; WorkCalendar.cs không cache snapshot lỗi; Sql.Audit ghi log khi lỗi; CheckSheet.ActionUpdate kiểm tra Role >= Supervisor và TryParse ID.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-04c_web_phien_giao_dich_20261204_093924\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-04d_web_stream_on_dinh_20261204_095056\Web
    + MesWeb.exe
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261204.log:
-     2026-12-04 09:38:51 OCR bộ đếm: 1629 ms · gemini-3.1-flash-lite-preview · Key 1 · 830+77 tok
-     2026-12-04 09:38:51 OCR bộ đếm: khuôn #26 AI đọc 1797 – nghi sai: chỉ đọc được 6/7 chữ số, có thể thiếu số
-     2026-12-04 09:39:24 === MesWeb đã dừng ===
-     2026-12-04 09:39:27 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-04 09:39:27 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-04 09:41:29 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-04 09:44:57 Điều kiện đúc: tự lưu A-22 #588 CHANGE (3 thông số đổi)
+     2026-12-04 09:50:56 === MesWeb đã dừng ===
+     2026-12-04 09:51:00 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-04 09:51:00 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-04c_web_phien_giao_dich_20261204_093924\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-04d_web_stream_on_dinh_20261204_095056\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

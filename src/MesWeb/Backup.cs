@@ -130,7 +130,7 @@ namespace MesWeb
                 string name = c.Q("name") ?? "";
                 if (!name.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)) throw new ApiException(400, "Chỉ tải được bản đã mã hóa (.7z).");
                 var f = LocalFile(name); c.Audit("Sao lưu: tải về", name);
-                return new RawResult { Data = File.ReadAllBytes(f.FullName), ContentType = "application/x-7z-compressed", FileName = f.Name };
+                return new FileResult { Path = f.FullName, ContentType = "application/x-7z-compressed", FileName = f.Name };
             });
         }
 

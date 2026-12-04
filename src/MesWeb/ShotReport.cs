@@ -198,7 +198,7 @@ namespace MesWeb
             }
             if (f == null) throw new ApiException(404, "Chưa có file " + k.Name + " ngày " + d.ToString("dd/MM/yyyy") + ".");
             string name = up ? Path.GetFileName(f.Path).Substring(Math.Min(12, Path.GetFileName(f.Path).Length)) : Path.GetFileName(f.Path);
-            return new RawResult { Data = File.ReadAllBytes(f.Path), ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", FileName = name };
+            return new FileResult { Path = f.Path, ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", FileName = name };
         }
 
         /// <summary>POST /api/shotreport-admin/base?cust=&amp;name=&amp;date= – thân là file .xlsx của khách (đã có số tới ngày date).</summary>

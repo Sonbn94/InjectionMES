@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-04 (d) – Web backend: stream file lớn, chống zip bomb Excel, trần 90s OCR & quyền CsAction (gói `2026-12-04d_web_stream_on_dinh`)
+- **Cài:** 04/12/2026 09:50 (chỉ `Web\MesWeb.exe`, không SQL / Collector / wwwroot). Backup: `C:\InjectionMES\Backup\2026-12-04d_web_stream_on_dinh_20261204_095056\Web`.
+- **Lý do:** hoàn thiện rà soát Web (`D2.3`, `D4.8`, `D4.9`, tối ưu LOH – Gói B3).
+- **Nội dung:** `WebServer.cs` bổ sung `FileResult` stream trực tiếp từ đĩa ra `OutputStream` cho `FileInbox.cs` (tới 1 GB), `Backup.cs` (`.7z`), `ShotReport.cs` (UIL ~90 MB); `Xlsx.cs` giới hạn giải nén tối đa 250 MB / 5.000 entries chống zip bomb; `MoldTagOcr.cs` đặt trần 90s cho vòng lặp xoay vòng `key × model`; `WorkCalendar.cs` không cache snapshot thiếu ngày nghỉ khi lỗi DB; `Sql.cs` ghi log có giới hạn tần suất khi `AuditLog` lỗi; `CheckSheet.cs` kiểm tra `Role >= Supervisor` và `TryParse` ở `ActionUpdate`.
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi; `ChayKiemTra.bat --trang=overview,upload,backup,shotreport,checksheet,moldshot` trên `MES_THU`: 6 trang × 3 cỡ – 0 lỗi. Sau cài: 4 dịch vụ `Running`, Web HTTP `200`. Không đổi giao diện → không cần sửa HDSD.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ MesWeb trước).
+
+---
 ## 2026-12-04 (c) – Web backend: chống phiên/Audit trùng khi khôi phục ghi nhớ & bọc giao dịch Reject/CheckSheet/PlanRun (gói `2026-12-04c_web_phien_giao_dich`)
 - **Cài:** 04/12/2026 09:39 (chỉ `Web\MesWeb.exe`, không SQL / Collector / wwwroot). Backup: `C:\InjectionMES\Backup\2026-12-04c_web_phien_giao_dich_20261204_093924\Web`.
 - **Lý do:** hoàn thiện rà soát Web (`D3.5`, `D4.4` – Gói B2).
@@ -2270,3 +2278,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-04b_sql_applock_oee_tu_noi** lúc 2026-12-04 09:35:27 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04b_sql_applock_oee_tu_noi_20261204_093527`
 
 > **Đã cài gói 2026-12-04c_web_phien_giao_dich** lúc 2026-12-04 09:39:32 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04c_web_phien_giao_dich_20261204_093924`
+
+> **Đã cài gói 2026-12-04d_web_stream_on_dinh** lúc 2026-12-04 09:51:04 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04d_web_stream_on_dinh_20261204_095056`

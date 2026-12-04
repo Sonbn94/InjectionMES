@@ -150,6 +150,8 @@ namespace MesWeb
             return sb.ToString();
         }
 
+        static DateTime _lastAuditErr = DateTime.MinValue;
+
         /// <summary>Ghi nhật ký thao tác; lỗi ghi nhật ký không làm hỏng thao tác chính.</summary>
         public static void Audit(string user, string client, string action, string detail = null)
         {
@@ -159,7 +161,14 @@ namespace MesWeb
                      "@u", user ?? "?", "@c", client, "@a", action,
                      "@d", detail == null ? null : (detail.Length > 1000 ? detail.Substring(0, 1000) : detail));
             }
-            catch { }
+            catch (Exception ex)
+            {
+                if ((DateTime.Now - _lastAuditErr).TotalSeconds > 60)
+                {
+                    _lastAuditErr = DateTime.Now;
+                    Program.Log("AuditLog lỗi: " + ex.Message);
+                }
+            }
         }
     }
 

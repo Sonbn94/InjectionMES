@@ -311,6 +311,32 @@ namespace MesWeb
             }
 
             var res = http.Response;
+            var fileRes = result as FileResult;
+            if (fileRes != null)
+            {
+                var fi = new FileInfo(fileRes.Path);
+                if (!fi.Exists)
+                {
+                    byte[] nf = Encoding.UTF8.GetBytes(Json.Write(Json.Obj("error", "Không tìm thấy file.")));
+                    res.StatusCode = 404; res.ContentType = "application/json; charset=utf-8"; res.ContentLength64 = nf.Length;
+                    res.OutputStream.Write(nf, 0, nf.Length);
+                    return;
+                }
+                res.StatusCode = 200;
+                res.ContentType = fileRes.ContentType;
+                if (fileRes.FileName != null)
+                {
+                    res.Headers["Cache-Control"] = "no-store";
+                    string ascii = new string(fileRes.FileName.Select(ch => ch < 128 && ch != '"' && ch != '\\' ? ch : '_').ToArray());
+                    res.Headers["Content-Disposition"] = "attachment; filename=\"" + ascii + "\"; filename*=UTF-8''" + Uri.EscapeDataString(fileRes.FileName);
+                }
+                else res.Headers["Cache-Control"] = "private, max-age=86400";
+                foreach (var sc in ctx.SetCookies) res.Headers.Add("Set-Cookie", sc);
+                res.ContentLength64 = fi.Length;
+                using (var fs = new FileStream(fileRes.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536))
+                    fs.CopyTo(res.OutputStream, 65536);
+                return;
+            }
             var raw = result as RawResult;
             if (raw != null)
             {
@@ -410,5 +436,11 @@ namespace MesWeb
             res.ContentLength64 = data.Length;
             if (http.Request.HttpMethod == "GET") res.OutputStream.Write(data, 0, data.Length);
         }
+    }
+
+    /// <summary>Trả file lớn dạng stream trực tiếp từ đĩa ra OutputStream (tránh nạp cả file vào RAM / LOH).</summary>
+    internal class FileResult
+    {
+        public string Path, ContentType, FileName;
     }
 }

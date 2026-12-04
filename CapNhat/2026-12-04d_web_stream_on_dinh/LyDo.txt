@@ -1,0 +1,3 @@
+﻿Ngày: 04/12/2026
+Lý do: hoàn thiện rà soát Web (Gói B3 – tối ưu bộ nhớ tải file lớn, chống zip bomb, ổn định OCR và quyền CsAction).
+Thay đổi: WebServer.cs thêm FileResult stream trực tiếp từ đĩa ra OutputStream cho FileInbox/Backup/ShotReport (tránh nạp file 90MB-1GB lên LOH); Xlsx.cs chặn zip bomb tối đa 250MB/5000 entries; MoldTagOcr.cs tổng hạn giờ 90s cho vòng xoay vòng key x model; WorkCalendar.cs không cache snapshot lỗi; Sql.Audit ghi log khi lỗi; CheckSheet.ActionUpdate kiểm tra Role >= Supervisor và TryParse ID.
