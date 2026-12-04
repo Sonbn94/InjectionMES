@@ -1,0 +1,6 @@
+﻿Ngày 04/12/2026
+Lý do: Tối ưu sâu ghi DB cho InjectionCollector (A1.4, A1.6, A1.7 – Nhóm 2).
+Thay đổi:
+- Core\Db.cs (A1.4): thêm IF NOT EXISTS (seek theo MachineId + Ts/StartTime) cho Shot, StatusEvent, ParamChange, AlarmLog để chống ghi trùng lô 200 dòng khi đứt mạng đúng khoảnh khắc COMMIT.
+- Core\Db.cs (A1.6): tách EnqueueLive và EnqueueParamCurrent sang 2 từ điển gộp theo MachineId (_latestLive, _latestParam) để mỗi máy giữ tối đa 1 bản mới nhất trong RAM (chống OOM tiến trình x86 khi SQL mất lâu).
+- Core\Db.cs (A1.7): bỏ qua ghi CollectorLog vào SQL khi hàng đợi >= 5.000 lệnh (log vẫn ghi ra file đĩa).

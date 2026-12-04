@@ -15,8 +15,11 @@ namespace InjectionCollector.Core
     public class Db
     {
         const int MaxQueue = 200000;
+        const int LogDropQueue = 5000;            // 04/12/2026 (A1.7): hàng đợi đang nghẽn → bỏ qua ghi CollectorLog vào SQL (đã ghi file)
         readonly string _cs;
         readonly BlockingCollection<Action<SqlConnection>> _queue = new BlockingCollection<Action<SqlConnection>>();
+        readonly ConcurrentDictionary<int, Action<SqlConnection>> _latestLive = new ConcurrentDictionary<int, Action<SqlConnection>>();   // A1.6: gộp theo máy
+        readonly ConcurrentDictionary<int, Action<SqlConnection>> _latestParam = new ConcurrentDictionary<int, Action<SqlConnection>>();
         Thread _writer;
         volatile bool _stop;
         int _stopTick;
@@ -24,7 +27,7 @@ namespace InjectionCollector.Core
         int _dropped;
 
         public Db(string connectionString) { _cs = connectionString; }
-        public int QueueLength { get { return _queue.Count; } }
+        public int QueueLength { get { return _queue.Count + _latestLive.Count + _latestParam.Count; } }
 
         /// <summary>JSON cài đặt hệ thống (dbo.WebSetting 'System') – nguồn đọc của SysSettings (26/11/2026).</summary>
         public string LoadSystemSettingsJson()
@@ -134,6 +137,7 @@ namespace InjectionCollector.Core
             Enqueue(c =>
             {
                 using (var cmd = new SqlCommand(
+                    "IF NOT EXISTS (SELECT 1 FROM dbo.Shot WHERE MachineId = @m AND Ts = @t) " +
                     "INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec, Params) VALUES (@m, @t, @n, @d, @c, @p)", c))
                 {
                     cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
@@ -152,6 +156,7 @@ namespace InjectionCollector.Core
             Enqueue(c =>
             {
                 using (var cmd = new SqlCommand(
+                    "IF NOT EXISTS (SELECT 1 FROM dbo.StatusEvent WHERE MachineId = @m AND StartTime = @t AND Status = @s) " +
                     "INSERT dbo.StatusEvent (MachineId, StartTime, Status, AlarmText) VALUES (@m, @t, @s, @a)", c))
                 {
                     cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
@@ -191,7 +196,8 @@ namespace InjectionCollector.Core
                                 double? lastCycle, string alarmText, string lastError, string paramsJson)
         {
             DateTime now = DateTime.Now;
-            Enqueue(c =>
+            // 04/12/2026 (A1.6): gộp theo MachineId (mỗi máy giữ tối đa 1 bản mới nhất trong RAM) chống tràn bộ nhớ x86 khi SQL mất lâu
+            _latestLive[machineId] = c =>
             {
                 using (var cmd = new SqlCommand(
                     "UPDATE dbo.MachineLive SET Status=@s, StatusSince=@since, ShotCount=@n, LastShotTime=@ls, LastCycleSec=@lc, " +
@@ -211,7 +217,7 @@ namespace InjectionCollector.Core
                     cmd.Parameters.Add("@u", SqlDbType.DateTime2).Value = now;
                     cmd.ExecuteNonQuery();
                 }
-            }, important: false);   // 03/12/2026: cập nhật MachineLive 5s/lần không được đánh bật Shot/Status khi hàng đợi đầy
+            };
         }
 
         public void EnqueueParamChange(int machineId, DateTime ts, string name, double? oldValue, double newValue)
@@ -219,6 +225,7 @@ namespace InjectionCollector.Core
             Enqueue(c =>
             {
                 using (var cmd = new SqlCommand(
+                    "IF NOT EXISTS (SELECT 1 FROM dbo.ParamChange WHERE MachineId = @m AND Ts = @t AND ParamName = @n) " +
                     "INSERT dbo.ParamChange (MachineId, Ts, ParamName, OldValue, NewValue) VALUES (@m, @t, @n, @o, @v)", c))
                 {
                     cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
@@ -235,7 +242,8 @@ namespace InjectionCollector.Core
         public void EnqueueParamCurrent(int machineId, string valuesJson, string kindsJson)
         {
             DateTime now = DateTime.Now;
-            Enqueue(c =>
+            // 04/12/2026 (A1.6): gộp theo MachineId chống tích lũy JSON khi SQL mất kết nối
+            _latestParam[machineId] = c =>
             {
                 using (var cmd = new SqlCommand(
                     "MERGE dbo.ParamCurrent AS t USING (" +
@@ -251,7 +259,7 @@ namespace InjectionCollector.Core
                     cmd.Parameters.Add("@u", SqlDbType.DateTime2).Value = now;
                     cmd.ExecuteNonQuery();
                 }
-            }, important: false);
+            };
         }
 
         public void EnqueueSample(int machineId, DateTime ts, string paramsJson)
@@ -274,7 +282,9 @@ namespace InjectionCollector.Core
         {
             Enqueue(c =>
             {
-                using (var cmd = new SqlCommand("INSERT dbo.AlarmLog (MachineId, StartTime, AlarmNo, Message) VALUES (@m, @t, @n, @msg)", c))
+                using (var cmd = new SqlCommand(
+                    "IF NOT EXISTS (SELECT 1 FROM dbo.AlarmLog WHERE MachineId = @m AND StartTime = @t AND ISNULL(AlarmNo, -1) = ISNULL(@n, -1) AND Message = @msg) " +
+                    "INSERT dbo.AlarmLog (MachineId, StartTime, AlarmNo, Message) VALUES (@m, @t, @n, @msg)", c))
                 {
                     cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
                     cmd.Parameters.Add("@t", SqlDbType.DateTime2).Value = ts;
@@ -305,6 +315,7 @@ namespace InjectionCollector.Core
 
         public void EnqueueLog(string level, int? machineId, string message)
         {
+            if (_queue.Count >= LogDropQueue) return;     // A1.7: không nhồi thêm CollectorLog khi hàng đợi đang nghẽn
             Enqueue(c =>
             {
                 using (var cmd = new SqlCommand("INSERT dbo.CollectorLog (MachineId, Level, Message) VALUES (@m, @l, @msg)", c))
@@ -391,6 +402,17 @@ namespace InjectionCollector.Core
         }
         static readonly int[] TransientSql = { -2, 1205, 1222, 233, 64, 121, 10053, 10054, 10060, 4060, 3960, 8645, 701, 802, 1204, 17197, 18456, 8623, 8628 };
 
+        void DrainLatest(ConcurrentDictionary<int, Action<SqlConnection>> map, List<Action<SqlConnection>> batch)
+        {
+            if (map.IsEmpty) return;
+            foreach (int key in map.Keys)
+            {
+                if (batch.Count >= BatchSize) break;
+                Action<SqlConnection> act;
+                if (map.TryRemove(key, out act)) batch.Add(act);
+            }
+        }
+
         /// <summary>
         /// Ghi theo LÔ: gom tối đa 200 lệnh đang chờ vào một transaction (1 lần ghi log của SQL Server thay vì 200).
         /// Lô lỗi do dữ liệu -> hủy lô, ghi lại từng lệnh và bỏ đúng lệnh hỏng. Mất kết nối -> giữ nguyên lô, 5 giây sau thử lại.
@@ -401,17 +423,22 @@ namespace InjectionCollector.Core
             var batch = new List<Action<SqlConnection>>();
             DateTime lastErrLog = DateTime.MinValue;
 
-            while (!_stop || _queue.Count > 0 || batch.Count > 0)
+            while (!_stop || _queue.Count > 0 || !_latestLive.IsEmpty || !_latestParam.IsEmpty || batch.Count > 0)
             {
                 try
                 {
                     if (batch.Count == 0)
                     {
                         Action<SqlConnection> first;
-                        if (!_queue.TryTake(out first, 500)) continue;
-                        batch.Add(first);
-                        Action<SqlConnection> more;
-                        while (batch.Count < BatchSize && _queue.TryTake(out more)) batch.Add(more);
+                        if (_queue.TryTake(out first, _latestLive.IsEmpty && _latestParam.IsEmpty ? 500 : 10))
+                        {
+                            batch.Add(first);
+                            Action<SqlConnection> more;
+                            while (batch.Count < BatchSize && _queue.TryTake(out more)) batch.Add(more);
+                        }
+                        DrainLatest(_latestLive, batch);
+                        DrainLatest(_latestParam, batch);
+                        if (batch.Count == 0) continue;
                     }
                     if (conn == null || conn.State != ConnectionState.Open)
                     {

@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-04 (g) – InjectionCollector: chống trùng COMMIT, gộp Live/ParamCurrent theo máy & giảm áp CollectorLog (gói `2026-12-04g_collector_toi_uu_db`)
+- **Cài:** 04/12/2026 10:34 (chỉ `Collector\InjectionCollector.exe`, không SQL / Web / wwwroot). Backup: `C:\InjectionMES\Backup\2026-12-04g_collector_toi_uu_db_20261204_103417\Collector`.
+- **Lý do:** hoàn thiện tối ưu sâu `InjectionCollector` (`A1.4`, `A1.6`, `A1.7` – Nhóm 2).
+- **Nội dung:** `src/InjectionCollector/Core/Db.cs`: thêm `IF NOT EXISTS` (seek theo `MachineId` + `Ts`/`StartTime`) cho `EnqueueShot`, `EnqueueStatus`, `EnqueueParamChange`, `EnqueueAlarmStart` để chống ghi trùng lô 200 dòng khi đứt mạng đúng khoảnh khắc `COMMIT`; tách `EnqueueLive` và `EnqueueParamCurrent` sang 2 từ điển gộp theo `MachineId` (`_latestLive`, `_latestParam`) giới hạn mỗi máy tối đa 1 bản mới nhất trong RAM (chống OOM tiến trình x86 khi SQL mất lâu); bỏ qua ghi `CollectorLog` vào SQL khi hàng đợi ≥ 5.000 lệnh (vẫn ghi file đĩa).
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi. Sau cài: 4 dịch vụ (`MSSQL$SQLEXPRESS01`, `InjectionCollector`, `MesWeb`, `Grafana`) đều `Running`, Web HTTP `200`, `DA_CAI.txt: có`. Không đổi giao diện → không cần sửa HDSD.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Collector` (dừng dịch vụ `InjectionCollector` trước).
+
+---
 ## 2026-12-04 (f) – SQL & Grafana: view vw_DowntimePending24h đồng bộ panel Grafana 01 & thêm SelfTest Check sheet (gói `2026-12-04f_sql_view_ly_do_dung_grafana`)
 - **Cài:** 04/12/2026 10:31 (chỉ SQL `71_ViewLyDoDungChuaNhap.sql` + provisioning `Grafana\dashboards\01-tong-quan-xuong.json`, không dừng dịch vụ Collector/Web).
 - **Lý do:** hoàn thiện rà soát SQL/Grafana (`B2.3`, `B7`).
@@ -2300,3 +2308,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-04e_web_parse_overview_tx** lúc 2026-12-04 10:28:14 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04e_web_parse_overview_tx_20261204_102806`
 
 > **Đã cài gói 2026-12-04f_sql_view_ly_do_dung_grafana** lúc 2026-12-04 10:31:09 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04f_sql_view_ly_do_dung_grafana_20261204_103108`
+
+> **Đã cài gói 2026-12-04g_collector_toi_uu_db** lúc 2026-12-04 10:34:25 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04g_collector_toi_uu_db_20261204_103417`

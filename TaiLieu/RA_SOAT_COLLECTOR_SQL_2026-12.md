@@ -140,7 +140,8 @@ Chưa có: `usp_CalcShotHour` + đối chiếu tổng với OeeShift; chặn tí
 | S4 – Hiệu năng | B6.1–B6.3, B5.4 | Thấp | ☑ Cài 03/12 23:47 (d3d0089): CalcOee ~2,4 lần nhanh; B6.1 hoàn thành cùng gói 04e (04/12), B6.4 bỏ (rủi ro) |
 | S5 – SelfTest | B7 | Không | ☑ 03/12 (d3d0089) + bổ sung Check sheet & vw_DowntimePending24h (04/12, gói 04f) |
 | B1 (bổ sung SQL) | B4.2 + applock `CalcOee` trong `usp_CalcOee`/`usp_CalcShotHour` | Thấp | ☑ Cài 04/12 09:35 (2026-12-04b, `ed92607`) |
-| Sau | A1.4 chống trùng khi COMMIT, A1.6, journal đĩa, A3.5 | Cần duyệt | ☐ |
+| C4 – Tối ưu sâu Collector | A1.4 (chống trùng COMMIT), A1.6 (gộp Live/ParamCurrent theo máy), A1.7 (giảm áp CollectorLog) | Thấp–vừa (dừng dịch vụ Collector ~3s khi cài) | ☑ Cài 04/12 10:34 (2026-12-04g) |
+| Sau | Journal ra đĩa khi dừng lúc SQL lỗi, A3.5 | Cần duyệt | ☐ |
 
 ---
 
