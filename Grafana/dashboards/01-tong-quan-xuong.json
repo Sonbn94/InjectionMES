@@ -242,7 +242,7 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Máy chưa nhập lý do dừng (24h, ≥ 5 phút)",
+      "title": "Lần dừng chưa nhập lý do (24h)",
       "datasource": {
         "type": "mssql",
         "uid": "mes-mssql"
@@ -263,7 +263,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT COUNT(*) AS [Lần dừng chưa có lý do]\nFROM dbo.vw_StatusInterval\nWHERE Status IN (2, 3) AND ReasonCode IS NULL AND StartTime >= DATEADD(hour, -24, SYSDATETIME())\n  AND DATEDIFF(second, StartTime, EndTime) >= 300"
+          "rawSql": "SELECT COUNT(*) AS [Lần dừng chưa có lý do]\nFROM dbo.vw_DowntimePending24h"
         }
       ],
       "fieldConfig": {

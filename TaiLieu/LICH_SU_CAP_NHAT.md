@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-04 (f) – SQL & Grafana: view vw_DowntimePending24h đồng bộ panel Grafana 01 & thêm SelfTest Check sheet (gói `2026-12-04f_sql_view_ly_do_dung_grafana`)
+- **Cài:** 04/12/2026 10:31 (chỉ SQL `71_ViewLyDoDungChuaNhap.sql` + provisioning `Grafana\dashboards\01-tong-quan-xuong.json`, không dừng dịch vụ Collector/Web).
+- **Lý do:** hoàn thiện rà soát SQL/Grafana (`B2.3`, `B7`).
+- **Nội dung:** `Database/71_ViewLyDoDungChuaNhap.sql` (thêm vào `THU_TU_CAI_DAT.txt`): tạo view `dbo.vw_DowntimePending24h` đọc ngưỡng `minMinutes`, `runSec`, `dtIncludeOffline` từ `dbo.WebSetting` và gộp lần dừng theo đúng `DtGroupSql`, cấp `GRANT SELECT` cho `mes_app` và `mes_grafana`; `Grafana/dashboards/01-tong-quan-xuong.json` đổi panel id=4 truy vấn `dbo.vw_DowntimePending24h`; `Database/99_SelfTest.sql` bổ sung ca test Check sheet (`vw_CsSlotFlat`/`vw_CsResultFlat`/`vw_CsActionFlat`) và `vw_DowntimePending24h`; cập nhật bảng trạng thái trong `TaiLieu/RA_SOAT_COLLECTOR_SQL_2026-12.md`.
+- **Kiểm tra:** `71_ViewLyDoDungChuaNhap.sql` (UTF-8 1 BOM) + `99_SelfTest.sql` trên `MES_THU`: 100% đạt (`TẤT CẢ ĐỀU ĐÚNG`); kiểm JSON `01-tong-quan-xuong.json` hợp lệ. Sau cài production: `THÀNH CÔNG`, `DA_CAI.txt: có`. Không đổi thao tác Web → không cần sửa HDSD.
+- **Quay lại:** `DROP VIEW dbo.vw_DowntimePending24h` và khôi phục `Grafana/dashboards/01-tong-quan-xuong.json` từ git.
+
+---
 ## 2026-12-04 (e) – MesWeb & UI: helper parse int trả 400, tách ItemShots khỏi /api/overview & giao dịch Setup/KHSX (gói `2026-12-04e_web_parse_overview_tx`)
 - **Cài:** 04/12/2026 10:28 (`Web\MesWeb.exe`, `Web\wwwroot\app.js` + khung PWA mã `0633bda1`; không SQL / Collector). Backup: `C:\InjectionMES\Backup\2026-12-04e_web_parse_overview_tx_20261204_102806\Web`.
 - **Lý do:** hoàn thiện rà soát MesWeb & hiệu năng (`D2.7`, `B6.1`, `D3.5` còn lại).
@@ -2290,3 +2298,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-04d_web_stream_on_dinh** lúc 2026-12-04 09:51:04 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04d_web_stream_on_dinh_20261204_095056`
 
 > **Đã cài gói 2026-12-04e_web_parse_overview_tx** lúc 2026-12-04 10:28:14 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04e_web_parse_overview_tx_20261204_102806`
+
+> **Đã cài gói 2026-12-04f_sql_view_ly_do_dung_grafana** lúc 2026-12-04 10:31:09 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04f_sql_view_ly_do_dung_grafana_20261204_103108`

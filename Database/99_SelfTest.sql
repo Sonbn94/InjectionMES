@@ -537,6 +537,56 @@ PRINT N'Applock CalcOee tái nhập & giải phóng (SQL 70): mode=' + ISNULL(@l
 IF @lr70 < 0 OR ISNULL(@lm70, N'') <> N'NoLock'
 BEGIN SET @fail += 1; PRINT N'>>> SAI: sp_getapplock CalcOee trong usp_CalcOee/usp_CalcShotHour rò khóa hoặc không tái nhập'; END
 
+/* ---- (h) Check sheet (28/30/31): phiếu, cột, kết quả NG, việc khắc phục & 3 view phẳng ---- */
+IF OBJECT_ID(N'dbo.CsTemplate') IS NOT NULL AND OBJECT_ID(N'dbo.vw_CsSlotFlat') IS NOT NULL
+BEGIN
+    DECLARE @csTpl int, @csVer int, @csSh int, @csAct int;
+    DECLARE @csDef nvarchar(max) = N'{"slots":[{"key":"s1","label":"Ca ngày","due":"08:00","nextDay":false,"grace":30}],"items":[{"key":"i1","group":"An toàn","text":"Cửa bảo vệ","std":"Đóng kín","unit":"","type":"sym"}]}';
+    INSERT dbo.CsTemplate (Code, Name, TargetKind, CreatedBy) VALUES ('__TEST_CS__', N'Thử Check sheet', 'Machine', N'test');
+    SET @csTpl = SCOPE_IDENTITY();
+    INSERT dbo.CsTemplateVer (TemplateId, Ver, Definition, CreatedBy) VALUES (@csTpl, 1, @csDef, N'test');
+    SET @csVer = SCOPE_IDENTITY();
+    UPDATE dbo.CsTemplate SET CurrentVerId = @csVer WHERE Id = @csTpl;
+    INSERT dbo.CsSheet (TemplateId, VerId, TargetKey, TargetId, TargetLabel, WorkDate, CreatedBy)
+        VALUES (@csTpl, @csVer, N'M' + CAST(@machine AS nvarchar(20)), @machine, N'__TEST__', @d, N'test');
+    SET @csSh = SCOPE_IDENTITY();
+    INSERT dbo.CsSlot (SheetId, SlotKey, FilledBy, FilledAt, IsLate, NotApplicable)
+        VALUES (@csSh, 's1', N'test', DATEADD(minute, 490, CAST(@d AS datetime2(0))), 0, 0);
+    INSERT dbo.CsResult (SheetId, SlotKey, ItemKey, Symbol, Status, Note, FilledBy)
+        VALUES (@csSh, 's1', 'i1', N'×', 'NG', N'Thử lỗi', N'test');
+    INSERT dbo.CsAction (CreatedBy, TemplateId, SheetId, SlotKey, ItemKey, MachineId, TargetLabel, Title, Status)
+        VALUES (N'test', @csTpl, @csSh, 's1', 'i1', @machine, N'__TEST__', N'Cửa bảo vệ: Thử lỗi', 'New');
+    SET @csAct = SCOPE_IDENTITY();
+
+    DECLARE @csOnTime int, @csResSt varchar(5), @csActSt varchar(10);
+    SELECT @csOnTime = OnTime FROM dbo.vw_CsSlotFlat WHERE SheetId = @csSh AND SlotKey = 's1';
+    SELECT @csResSt = Status FROM dbo.vw_CsResultFlat WHERE SheetId = @csSh AND SlotKey = 's1' AND ItemKey = 'i1';
+    SELECT @csActSt = Status FROM dbo.vw_CsActionFlat WHERE Id = @csAct;
+    PRINT N'Check sheet views (28/30/31): OnTime=' + CONCAT(@csOnTime, '') + N' (1), Result=' + ISNULL(@csResSt, 'NULL') + N' (NG), Action=' + ISNULL(@csActSt, 'NULL') + N' (New)';
+    IF ISNULL(@csOnTime, -1) <> 1 OR ISNULL(@csResSt, '') <> 'NG' OR ISNULL(@csActSt, '') <> 'New'
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: Check sheet views (vw_CsSlotFlat / vw_CsResultFlat / vw_CsActionFlat)'; END
+END
+ELSE PRINT N'(Chưa có bảng/view Check sheet – bỏ qua mục h)';
+
+/* ---- (i) vw_DowntimePending24h (SQL 71): gộp 2 đoạn dừng xen chạy < RunSec thành 1 lần dừng chưa có lý do ---- */
+IF OBJECT_ID(N'dbo.vw_DowntimePending24h') IS NOT NULL
+BEGIN
+    DECLARE @m71 int, @cnt71 int, @sec71 int;
+    INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__T71__', N'Thử gộp dừng 24h', 1);
+    SET @m71 = SCOPE_IDENTITY();
+    /* 2 đoạn dừng 10 phút xen chạy 30 giây (< 120s) -> gộp thành 1 lần dừng 20 phút (>= mọi ngưỡng mặc định 5/15 phút) */
+    INSERT dbo.StatusEvent (MachineId, StartTime, Status, ReasonCode) VALUES
+        (@m71, DATEADD(minute, -40, SYSDATETIME()), 2, NULL),
+        (@m71, DATEADD(minute, -30, SYSDATETIME()), 1, NULL),
+        (@m71, DATEADD(second, -1770, SYSDATETIME()), 2, NULL),
+        (@m71, DATEADD(minute, -19, SYSDATETIME()), 1, NULL);
+    SELECT @cnt71 = COUNT(*), @sec71 = ISNULL(MAX(StopSec), 0) FROM dbo.vw_DowntimePending24h WHERE MachineId = @m71;
+    PRINT N'vw_DowntimePending24h (SQL 71): số lần=' + CONCAT(@cnt71, '') + N' (1), tổng dừng=' + CONCAT(@sec71, '') + N's (>=1100s)';
+    IF @cnt71 <> 1 OR @sec71 < 1100
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: vw_DowntimePending24h không gộp đúng 2 đoạn dừng xen chạy ngắn'; END
+END
+ELSE PRINT N'(Chưa có vw_DowntimePending24h – bỏ qua mục i)';
+
 ROLLBACK TRANSACTION;
 PRINT N'';
 IF @fail = 0 PRINT N'=== TẤT CẢ ĐỀU ĐÚNG – dữ liệu thử đã được hủy ===';

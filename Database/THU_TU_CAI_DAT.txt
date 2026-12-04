@@ -73,3 +73,4 @@
 68_OeeThieuKhuonTangCa.sql  *
 69_HieuNangTinhOee.sql      *
 70_ApplockOeeVaTuNoi.sql    *
+71_ViewLyDoDungChuaNhap.sql *

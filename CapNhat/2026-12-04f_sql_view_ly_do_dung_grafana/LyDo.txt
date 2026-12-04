@@ -1,0 +1,6 @@
+﻿Ngày 04/12/2026
+Lý do: Đồng bộ panel Lần dừng chưa nhập lý do (24h) trên Grafana 01-tong-quan-xuong với luật gộp lần dừng của MesWeb (B2.3) và bổ sung kiểm thử Check sheet vào 99_SelfTest.sql (B7).
+Thay đổi:
+- Database\71_ViewLyDoDungChuaNhap.sql: tạo view dbo.vw_DowntimePending24h đọc cấu hình minMinutes/runSec/dtIncludeOffline từ dbo.WebSetting và gộp lần dừng theo đúng DtGroupSql.
+- Grafana\dashboards\01-tong-quan-xuong.json: panel id=4 truy vấn dbo.vw_DowntimePending24h thay vì hardcode >= 300s.
+- Database\99_SelfTest.sql: thêm ca test Check sheet (h) và vw_DowntimePending24h (i).
