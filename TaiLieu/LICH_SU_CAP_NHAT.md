@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-04 (e) – MesWeb & UI: helper parse int trả 400, tách ItemShots khỏi /api/overview & giao dịch Setup/KHSX (gói `2026-12-04e_web_parse_overview_tx`)
+- **Cài:** 04/12/2026 10:28 (`Web\MesWeb.exe`, `Web\wwwroot\app.js` + khung PWA mã `0633bda1`; không SQL / Collector). Backup: `C:\InjectionMES\Backup\2026-12-04e_web_parse_overview_tx_20261204_102806\Web`.
+- **Lý do:** hoàn thiện rà soát MesWeb & hiệu năng (`D2.7`, `B6.1`, `D3.5` còn lại).
+- **Nội dung:** `WebServer.cs` thêm `Ctx.ParseInt`/`RInt`/`NeedInt`/`SInt` trả HTTP `400` thay `500` và thay toàn bộ `int.Parse` từ input ở `Api.cs`, `CheckSheet.cs`, `MoldShot.cs`, `Notify.cs`, `Qr.cs`, `ShotReport.cs`; `Api.cs` + `app.js` tách cột `ItemShots` khỏi `/api/overview` chung (37 máy/10s) và chỉ truy vấn riêng 1 máy khi gọi `?machine=` ở màn chi tiết máy; `Api.cs` (`Setup`) và `Plan.cs` (đồng bộ Excel KHSX) bọc `Sql.Tx` + `tx.AppLock`.
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi; `node --check app.js` đạt; `ChayKiemTra.bat --trang=overview,lookup,catalog,checksheet,moldshot,progress` trên `MES_THU`: 6 trang × 3 cỡ – 0 lỗi. Sau cài: `THÀNH CÔNG`, `DA_CAI.txt: có`. Không đổi thao tác người dùng → không cần sửa HDSD.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ MesWeb trước).
+
+---
 ## 2026-12-04 (d) – Web backend: stream file lớn, chống zip bomb Excel, trần 90s OCR & quyền CsAction (gói `2026-12-04d_web_stream_on_dinh`)
 - **Cài:** 04/12/2026 09:50 (chỉ `Web\MesWeb.exe`, không SQL / Collector / wwwroot). Backup: `C:\InjectionMES\Backup\2026-12-04d_web_stream_on_dinh_20261204_095056\Web`.
 - **Lý do:** hoàn thiện rà soát Web (`D2.3`, `D4.8`, `D4.9`, tối ưu LOH – Gói B3).
@@ -2280,3 +2288,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-04c_web_phien_giao_dich** lúc 2026-12-04 09:39:32 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04c_web_phien_giao_dich_20261204_093924`
 
 > **Đã cài gói 2026-12-04d_web_stream_on_dinh** lúc 2026-12-04 09:51:04 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04d_web_stream_on_dinh_20261204_095056`
+
+> **Đã cài gói 2026-12-04e_web_parse_overview_tx** lúc 2026-12-04 10:28:14 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04e_web_parse_overview_tx_20261204_102806`

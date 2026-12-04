@@ -614,92 +614,96 @@ namespace MesWeb
                 }
             }
 
-            var existingMap = new Dictionary<string, DataRow>(StringComparer.OrdinalIgnoreCase);
-            foreach (DataRow dr in Sql.Query(
-                "SELECT PlanId, PlanCode, ItemCode, ItemName, MachineId, MoldId, PlanQty, StartDate, DueDate, Customer, Note, Status, Source, SortOrder FROM dbo.ProductionPlan").Rows)
-            {
-                string pc = Convert.ToString(dr["PlanCode"]);
-                if (!existingMap.ContainsKey(pc)) existingMap[pc] = dr;
-            }
-
             bool hasStatCol = cStat > 0;
-            foreach (string code in order)
+            Sql.Tx(tx =>
             {
-                var p = plans[code];
-                DataRow ex;
-                if (existingMap.TryGetValue(code, out ex))
+                tx.AppLock("plan:sync", 15000, "Đang đồng bộ KHSX – thử lại sau vài giây.");
+                var existingMap = new Dictionary<string, DataRow>(StringComparer.OrdinalIgnoreCase);
+                foreach (DataRow dr in tx.Query(
+                    "SELECT PlanId, PlanCode, ItemCode, ItemName, MachineId, MoldId, PlanQty, StartDate, DueDate, Customer, Note, Status, Source, SortOrder FROM dbo.ProductionPlan").Rows)
                 {
-                    int exId = Convert.ToInt32(ex["PlanId"]);
-                    string exItem = Convert.ToString(ex["ItemCode"]);
-                    string exName = ex["ItemName"] is DBNull ? null : Convert.ToString(ex["ItemName"]);
-                    int? exMach = ex["MachineId"] is DBNull ? (int?)null : Convert.ToInt32(ex["MachineId"]);
-                    int? exMold = ex["MoldId"] is DBNull ? (int?)null : Convert.ToInt32(ex["MoldId"]);
-                    int exQty = Convert.ToInt32(ex["PlanQty"]);
-                    DateTime exStart = ((DateTime)ex["StartDate"]).Date;
-                    DateTime? exDue = ex["DueDate"] is DBNull ? (DateTime?)null : ((DateTime)ex["DueDate"]).Date;
-                    string exCust = ex["Customer"] is DBNull ? null : Convert.ToString(ex["Customer"]);
-                    string exNote = ex["Note"] is DBNull ? null : Convert.ToString(ex["Note"]);
-                    string exStat = Convert.ToString(ex["Status"]);
-                    string exSrc = Convert.ToString(ex["Source"]);
-                    int? exSort = ex["SortOrder"] is DBNull ? (int?)null : Convert.ToInt32(ex["SortOrder"]);
+                    string pc = Convert.ToString(dr["PlanCode"]);
+                    if (!existingMap.ContainsKey(pc)) existingMap[pc] = dr;
+                }
 
-                    string targetStat = hasStatCol ? p.Status : (string.Equals(exStat, "Removed", StringComparison.OrdinalIgnoreCase) ? "Active" : exStat);
-                    bool changed =
-                        !string.Equals(p.ItemCode, exItem, StringComparison.Ordinal) ||
-                        !string.Equals(p.ItemName, exName, StringComparison.Ordinal) ||
-                        p.MachineId != exMach ||
-                        p.MoldId != exMold ||
-                        p.PlanQty != exQty ||
-                        p.StartDate != exStart ||
-                        p.DueDate != exDue ||
-                        !string.Equals(p.Customer, exCust, StringComparison.Ordinal) ||
-                        !string.Equals(p.Note, exNote, StringComparison.Ordinal) ||
-                        !string.Equals(targetStat, exStat, StringComparison.Ordinal) ||
-                        !string.Equals(exSrc, "excel", StringComparison.OrdinalIgnoreCase) ||
-                        exSort != p.SortOrder;
-
-                    if (changed)
+                foreach (string code in order)
+                {
+                    var p = plans[code];
+                    DataRow ex;
+                    if (existingMap.TryGetValue(code, out ex))
                     {
-                        Sql.Exec(
-                            "UPDATE dbo.ProductionPlan SET ItemCode = @ic, ItemName = @in, MachineId = @mid, MoldId = @moid, " +
-                            "PlanQty = @qty, StartDate = @sd, DueDate = @dd, Customer = @cu, Note = @no, Status = @st, " +
-                            "Source = 'excel', SortOrder = @so, UpdatedAt = SYSDATETIME(), UpdatedBy = N'Excel' WHERE PlanId = @id",
-                            "@ic", p.ItemCode, "@in", (object)p.ItemName ?? DBNull.Value,
+                        int exId = Convert.ToInt32(ex["PlanId"]);
+                        string exItem = Convert.ToString(ex["ItemCode"]);
+                        string exName = ex["ItemName"] is DBNull ? null : Convert.ToString(ex["ItemName"]);
+                        int? exMach = ex["MachineId"] is DBNull ? (int?)null : Convert.ToInt32(ex["MachineId"]);
+                        int? exMold = ex["MoldId"] is DBNull ? (int?)null : Convert.ToInt32(ex["MoldId"]);
+                        int exQty = Convert.ToInt32(ex["PlanQty"]);
+                        DateTime exStart = ((DateTime)ex["StartDate"]).Date;
+                        DateTime? exDue = ex["DueDate"] is DBNull ? (DateTime?)null : ((DateTime)ex["DueDate"]).Date;
+                        string exCust = ex["Customer"] is DBNull ? null : Convert.ToString(ex["Customer"]);
+                        string exNote = ex["Note"] is DBNull ? null : Convert.ToString(ex["Note"]);
+                        string exStat = Convert.ToString(ex["Status"]);
+                        string exSrc = Convert.ToString(ex["Source"]);
+                        int? exSort = ex["SortOrder"] is DBNull ? (int?)null : Convert.ToInt32(ex["SortOrder"]);
+
+                        string targetStat = hasStatCol ? p.Status : (string.Equals(exStat, "Removed", StringComparison.OrdinalIgnoreCase) ? "Active" : exStat);
+                        bool changed =
+                            !string.Equals(p.ItemCode, exItem, StringComparison.Ordinal) ||
+                            !string.Equals(p.ItemName, exName, StringComparison.Ordinal) ||
+                            p.MachineId != exMach ||
+                            p.MoldId != exMold ||
+                            p.PlanQty != exQty ||
+                            p.StartDate != exStart ||
+                            p.DueDate != exDue ||
+                            !string.Equals(p.Customer, exCust, StringComparison.Ordinal) ||
+                            !string.Equals(p.Note, exNote, StringComparison.Ordinal) ||
+                            !string.Equals(targetStat, exStat, StringComparison.Ordinal) ||
+                            !string.Equals(exSrc, "excel", StringComparison.OrdinalIgnoreCase) ||
+                            exSort != p.SortOrder;
+
+                        if (changed)
+                        {
+                            tx.Exec(
+                                "UPDATE dbo.ProductionPlan SET ItemCode = @ic, ItemName = @in, MachineId = @mid, MoldId = @moid, " +
+                                "PlanQty = @qty, StartDate = @sd, DueDate = @dd, Customer = @cu, Note = @no, Status = @st, " +
+                                "Source = 'excel', SortOrder = @so, UpdatedAt = SYSDATETIME(), UpdatedBy = N'Excel' WHERE PlanId = @id",
+                                "@ic", p.ItemCode, "@in", (object)p.ItemName ?? DBNull.Value,
+                                "@mid", (object)p.MachineId ?? DBNull.Value, "@moid", (object)p.MoldId ?? DBNull.Value,
+                                "@qty", p.PlanQty, "@sd", p.StartDate, "@dd", (object)p.DueDate ?? DBNull.Value,
+                                "@cu", (object)p.Customer ?? DBNull.Value, "@no", (object)p.Note ?? DBNull.Value,
+                                "@st", targetStat, "@so", p.SortOrder, "@id", exId);
+                            updated++;
+                        }
+                    }
+                    else
+                    {
+                        tx.Exec(
+                            "INSERT INTO dbo.ProductionPlan (PlanCode, ItemCode, ItemName, MachineId, MoldId, PlanQty, StartDate, DueDate, Customer, Note, Status, Source, SortOrder, UpdatedAt, UpdatedBy) " +
+                            "VALUES (@pc, @ic, @in, @mid, @moid, @qty, @sd, @dd, @cu, @no, @st, 'excel', @so, SYSDATETIME(), N'Excel')",
+                            "@pc", p.PlanCode, "@ic", p.ItemCode, "@in", (object)p.ItemName ?? DBNull.Value,
                             "@mid", (object)p.MachineId ?? DBNull.Value, "@moid", (object)p.MoldId ?? DBNull.Value,
                             "@qty", p.PlanQty, "@sd", p.StartDate, "@dd", (object)p.DueDate ?? DBNull.Value,
                             "@cu", (object)p.Customer ?? DBNull.Value, "@no", (object)p.Note ?? DBNull.Value,
-                            "@st", targetStat, "@so", p.SortOrder, "@id", exId);
-                        updated++;
+                            "@st", p.Status, "@so", p.SortOrder);
+                        added++;
                     }
                 }
-                else
-                {
-                    Sql.Exec(
-                        "INSERT INTO dbo.ProductionPlan (PlanCode, ItemCode, ItemName, MachineId, MoldId, PlanQty, StartDate, DueDate, Customer, Note, Status, Source, SortOrder, UpdatedAt, UpdatedBy) " +
-                        "VALUES (@pc, @ic, @in, @mid, @moid, @qty, @sd, @dd, @cu, @no, @st, 'excel', @so, SYSDATETIME(), N'Excel')",
-                        "@pc", p.PlanCode, "@ic", p.ItemCode, "@in", (object)p.ItemName ?? DBNull.Value,
-                        "@mid", (object)p.MachineId ?? DBNull.Value, "@moid", (object)p.MoldId ?? DBNull.Value,
-                        "@qty", p.PlanQty, "@sd", p.StartDate, "@dd", (object)p.DueDate ?? DBNull.Value,
-                        "@cu", (object)p.Customer ?? DBNull.Value, "@no", (object)p.Note ?? DBNull.Value,
-                        "@st", p.Status, "@so", p.SortOrder);
-                    added++;
-                }
-            }
 
-            foreach (var kv in existingMap)
-            {
-                if (plans.ContainsKey(kv.Key)) continue;
-                var ex = kv.Value;
-                string exSrc = Convert.ToString(ex["Source"]);
-                string exStat = Convert.ToString(ex["Status"]);
-                if (string.Equals(exSrc, "excel", StringComparison.OrdinalIgnoreCase) &&
-                    (string.Equals(exStat, "Active", StringComparison.OrdinalIgnoreCase) || string.Equals(exStat, "Hold", StringComparison.OrdinalIgnoreCase)))
+                foreach (var kv in existingMap)
                 {
-                    Sql.Exec("UPDATE dbo.ProductionPlan SET Status = 'Removed', UpdatedAt = SYSDATETIME(), UpdatedBy = N'Excel' WHERE PlanId = @id",
-                        "@id", Convert.ToInt32(ex["PlanId"]));
-                    removed++;
+                    if (plans.ContainsKey(kv.Key)) continue;
+                    var ex = kv.Value;
+                    string exSrc = Convert.ToString(ex["Source"]);
+                    string exStat = Convert.ToString(ex["Status"]);
+                    if (string.Equals(exSrc, "excel", StringComparison.OrdinalIgnoreCase) &&
+                        (string.Equals(exStat, "Active", StringComparison.OrdinalIgnoreCase) || string.Equals(exStat, "Hold", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        tx.Exec("UPDATE dbo.ProductionPlan SET Status = 'Removed', UpdatedAt = SYSDATETIME(), UpdatedBy = N'Excel' WHERE PlanId = @id",
+                            "@id", Convert.ToInt32(ex["PlanId"]));
+                        removed++;
+                    }
                 }
-            }
+            });
 
             string msg = "Đã đọc " + plans.Count + " dòng lúc " + DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
             lock (_statLk)

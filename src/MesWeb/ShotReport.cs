@@ -256,7 +256,7 @@ namespace MesWeb
 
         static object SetOffset(Ctx c)
         {
-            int mold = int.Parse(c.Need("mold"), Inv);
+            int mold = c.NeedInt("mold");
             string s = (c.S("offset") ?? "").Replace(".", "").Replace(",", "").Trim();
             long? off = null;
             if (s != "") { long v; if (!long.TryParse(s, NumberStyles.None, Inv, out v)) throw new ApiException(400, "Phần cộng trước không hợp lệ."); off = v; }

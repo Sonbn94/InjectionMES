@@ -1,0 +1,6 @@
+﻿Ngày 04/12/2026
+Lý do: Hoàn thiện rà soát MesWeb & hiệu năng (D2.7, B6.1, D3.5 còn lại).
+Thay đổi:
+- WebServer.cs + Api/CheckSheet/MoldShot/Notify/Qr/ShotReport: thêm helper Ctx.ParseInt/RInt/NeedInt/SInt trả HTTP 400 thay vì 500 khi tham số số sai định dạng.
+- Api.cs + app.js: bỏ cột ItemShots khỏi /api/overview chung (37 máy/10s), chỉ lấy riêng khi mở chi tiết 1 máy (?machine=).
+- Api.cs (Setup) + Plan.cs (đồng bộ Excel KHSX): bọc khóa/giao dịch chống tạo trùng Admin và đồng bộ KHSX nửa vời.

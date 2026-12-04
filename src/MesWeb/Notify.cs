@@ -233,8 +233,9 @@ namespace MesWeb
                 "FROM dbo.PushSubscription s JOIN dbo.AppUser u ON u.UserId = s.UserId ORDER BY u.UserName, s.CreatedAt DESC"));
             w.Map("DELETE", "/api/notify/subs/{id}", Role.Admin, c =>
             {
-                Sql.Exec("DELETE dbo.PushSubscription WHERE Id = @id", "@id", int.Parse(c.Route["id"]));
-                c.Audit("Xóa thiết bị nhận thông báo", "#" + c.Route["id"]); return null;
+                int id = c.RInt("id");
+                Sql.Exec("DELETE dbo.PushSubscription WHERE Id = @id", "@id", id);
+                c.Audit("Xóa thiết bị nhận thông báo", "#" + id); return null;
             });
         }
 

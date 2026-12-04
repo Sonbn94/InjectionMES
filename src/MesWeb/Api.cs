@@ -27,11 +27,17 @@ namespace MesWeb
 
             // ---- xem (mọi vai trò)
             w.Map("GET", "/api/lookups", Role.Viewer, Lookups);
-            w.Map("GET", "/api/overview", Role.Viewer, c => Sql.Query(
-                "SELECT MachineId, MachineCode, Name, Area, Status, StatusMinutes, ShiftShots, ShiftParts, LastCycleSec, StdCycleSec, MoldCode, ProductName, " +
-                "OEE, Availability, Performance, Quality, AlarmText, LastError, LastUpdate, ShotCount, MoldModel, MoldItem, MoldNo, MoldStart, ItemStart, ItemShots" +
-                (HasOverviewWeight() ? ", PlannedSec, PlannedStopSec, RunSec, StdRunSec, RejectParts" : "") +
-                " FROM dbo.vw_MachineOverview ORDER BY SortOrder, MachineCode"));
+            w.Map("GET", "/api/overview", Role.Viewer, c => {
+                int? mid = c.QInt("machine");
+                string cols = "SELECT MachineId, MachineCode, Name, Area, Status, StatusMinutes, ShiftShots, ShiftParts, LastCycleSec, StdCycleSec, MoldCode, ProductName, " +
+                    "OEE, Availability, Performance, Quality, AlarmText, LastError, LastUpdate, ShotCount, MoldModel, MoldItem, MoldNo, MoldStart, ItemStart" +
+                    (mid.HasValue ? ", ItemShots" : "") +
+                    (HasOverviewWeight() ? ", PlannedSec, PlannedStopSec, RunSec, StdRunSec, RejectParts" : "") +
+                    " FROM dbo.vw_MachineOverview";
+                return mid.HasValue
+                    ? Sql.Query(cols + " WHERE MachineId = @m", "@m", mid.Value)
+                    : Sql.Query(cols + " ORDER BY SortOrder, MachineCode");
+            });
             w.Map("GET", "/api/oee", Role.Viewer, Oee);
             w.Map("GET", "/api/params/list", Role.Viewer, ParamList);
             w.Map("GET", "/api/shots/recent", Role.Viewer, c => Sql.Query(
@@ -104,11 +110,15 @@ namespace MesWeb
         /// <summary>Lần chạy đầu tiên (bảng AppUser trống): tạo tài khoản Quản trị.</summary>
         static object Setup(Ctx c)
         {
-            if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.AppUser")) > 0) throw new ApiException(409, "Hệ thống đã có người dùng – hãy đăng nhập.");
             string user = c.Need("userName"), pass = c.S("password", "");
             string err = Passwords.CheckStrength(pass);
             if (err != null) throw new ApiException(400, err);
-            Passwords.Create(user, c.S("fullName", ""), Role.Admin, pass, false);
+            Sql.Tx(tx =>
+            {
+                tx.AppLock("setup:admin", 10000, "Đang có người khác khởi tạo tài khoản Quản trị – thử lại sau vài giây.");
+                if (Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM dbo.AppUser")) > 0) throw new ApiException(409, "Hệ thống đã có người dùng – hãy đăng nhập.");
+                Passwords.Create(user, c.S("fullName", ""), Role.Admin, pass, false);
+            });
             Sql.Audit(user, c.Client, "Tạo người dùng", user + " (Admin, tài khoản đầu tiên)");
             return null;
         }
@@ -1053,7 +1063,7 @@ namespace MesWeb
         /// <summary>Kiểm tra logic từng danh mục (sau khi đã đổi kiểu). key = null khi thêm mới.</summary>
         static void Validate(Table t, Dictionary<string, object> v, string key)
         {
-            int? id = string.IsNullOrEmpty(key) || !t.Identity ? (int?)null : int.Parse(key);
+            int? id = string.IsNullOrEmpty(key) || !t.Identity ? (int?)null : Ctx.ParseInt(key, t.Key);
             Func<string, object> g = n => { object o; return v.TryGetValue(n, out o) ? o : null; };
             switch (t.Name)
             {
@@ -1180,7 +1190,7 @@ namespace MesWeb
                 if (asset != "")
                 {
                     object used = Sql.Scalar("SELECT TOP (1) Code FROM dbo.Mold WHERE AssetCode = @a AND (@k IS NULL OR MoldId <> @k)",
-                                             "@a", asset, "@k", string.IsNullOrEmpty(key) ? null : (object)int.Parse(key));
+                                             "@a", asset, "@k", string.IsNullOrEmpty(key) ? null : (object)Ctx.ParseInt(key, "MoldId"));
                     if (used != null && !(used is DBNull)) throw new ApiException(409, "Mã tài sản " + asset + " đã gán cho khuôn " + used + ".");
                 }
             }
@@ -1191,7 +1201,7 @@ namespace MesWeb
                 "WHERE REPLACE(REPLACE(REPLACE(UPPER(LTRIM(RTRIM(ISNULL(Model,N'')))),N'_',N''),N'-',N''),N' ',N'') = @a " +
                 "  AND REPLACE(REPLACE(REPLACE(UPPER(LTRIM(RTRIM(ISNULL(Item,N'')))),N'_',N''),N'-',N''),N' ',N'') = @b " +
                 "  AND UPPER(LTRIM(RTRIM(REPLACE(ISNULL(MoldNo,N''),N'#',N'')))) = UPPER(@c) AND (@k IS NULL OR MoldId <> @k)",
-                "@a", nm, "@b", ni, "@c", no, "@k", string.IsNullOrEmpty(key) ? null : (object)int.Parse(key));
+                "@a", nm, "@b", ni, "@c", no, "@k", string.IsNullOrEmpty(key) ? null : (object)Ctx.ParseInt(key, "MoldId"));
             if (dup != null && !(dup is DBNull))
                 throw new DupException("Đã có khuôn " + model + " / " + item + " #" + no + " (mã " + dup + ").");
         }
@@ -1298,7 +1308,7 @@ namespace MesWeb
             object oldCav = null, oldStd = null;
             if (!isNew && t.Name == "Mold")       // 03/12/2026 (D3.3): đổi Cavity / StdCycleSec → tính lại OEE + Shot theo giờ (nền)
             {
-                var om = Sql.Query("SELECT Cavity, StdCycleSec FROM dbo.Mold WHERE MoldId = @k", "@k", int.Parse(key));
+                var om = Sql.Query("SELECT Cavity, StdCycleSec FROM dbo.Mold WHERE MoldId = @k", "@k", Ctx.ParseInt(key, "MoldId"));
                 if (om.Rows.Count == 1) { oldCav = om.Rows[0][0]; oldStd = om.Rows[0][1]; }
             }
             if (!isNew && t.Name == "StopReason")
@@ -1308,7 +1318,7 @@ namespace MesWeb
             }
             if (!isNew && t.Name == "WorkCalendar")
             {
-                object ow = Sql.Scalar("SELECT WorkDate FROM dbo.WorkCalendar WHERE Id = @k", "@k", int.Parse(key));
+                object ow = Sql.Scalar("SELECT WorkDate FROM dbo.WorkCalendar WHERE Id = @k", "@k", Ctx.ParseInt(key, "Id"));
                 if (ow is DateTime) oldWorkDate = ((DateTime)ow).Date;
             }
             try
@@ -1320,7 +1330,7 @@ namespace MesWeb
                     Sql.Exec("INSERT dbo." + t.Name + " (" + string.Join(", ", cols.Select(x => x.Name)) + (aud ? ", CreatedBy, CreatedAt" : updOnly ? ", UpdatedBy, UpdatedAt" : "") + ") VALUES (" + string.Join(", ", cols.Select(x => "@" + x.Name)) + (aud || updOnly ? ", @__who, SYSDATETIME()" : "") + ")", args.ToArray());
                 else
                 {
-                    args.Add("@__key"); args.Add(t.Identity ? (object)int.Parse(key) : key);
+                    args.Add("@__key"); args.Add(t.Identity ? (object)Ctx.ParseInt(key, t.Key) : key);
                     int n = Sql.Exec("UPDATE dbo." + t.Name + " SET " + string.Join(", ", cols.Select(x => x.Name + " = @" + x.Name)) + (aud || updOnly ? ", UpdatedBy = @__who, UpdatedAt = SYSDATETIME()" : "") + " WHERE " + t.Key + " = @__key", args.ToArray());
                     if (n == 0) throw new ApiException(404, "Không tìm thấy dòng cần sửa.");
                 }
@@ -1335,7 +1345,7 @@ namespace MesWeb
             {
                 decimal nc = conv.ContainsKey("Cavity") && conv["Cavity"] != null && !(conv["Cavity"] is DBNull) ? Convert.ToDecimal(conv["Cavity"]) : -1m;
                 decimal ns = conv.ContainsKey("StdCycleSec") && conv["StdCycleSec"] != null && !(conv["StdCycleSec"] is DBNull) ? Convert.ToDecimal(conv["StdCycleSec"]) : -1m;
-                if ((nc >= 0 && nc != Convert.ToDecimal(oldCav)) || (ns >= 0 && ns != Convert.ToDecimal(oldStd))) AnalysisApi.RecalcAfterMoldSpec(int.Parse(key));
+                if ((nc >= 0 && nc != Convert.ToDecimal(oldCav)) || (ns >= 0 && ns != Convert.ToDecimal(oldStd))) AnalysisApi.RecalcAfterMoldSpec(Ctx.ParseInt(key, "MoldId"));
             }
             if (oldStopPlanned.HasValue && conv.ContainsKey("IsPlanned") && conv["IsPlanned"] is bool && (bool)conv["IsPlanned"] != oldStopPlanned.Value)
             {
@@ -1370,12 +1380,12 @@ namespace MesWeb
             DateTime? delWorkDate = null;
             if (t.Name == "WorkCalendar")
             {
-                object ow = Sql.Scalar("SELECT WorkDate FROM dbo.WorkCalendar WHERE Id = @k", "@k", int.Parse(key));
+                object ow = Sql.Scalar("SELECT WorkDate FROM dbo.WorkCalendar WHERE Id = @k", "@k", Ctx.ParseInt(key, "Id"));
                 if (ow is DateTime) delWorkDate = ((DateTime)ow).Date;
             }
             try
             {
-                int n = Sql.Exec("DELETE FROM dbo." + t.Name + " WHERE " + t.Key + " = @k", "@k", t.Identity ? (object)int.Parse(key) : key);
+                int n = Sql.Exec("DELETE FROM dbo." + t.Name + " WHERE " + t.Key + " = @k", "@k", t.Identity ? (object)Ctx.ParseInt(key, t.Key) : key);
                 if (n == 0) throw new ApiException(404, "Không tìm thấy dòng cần xóa.");
             }
             catch (SqlException ex)
@@ -1417,7 +1427,7 @@ namespace MesWeb
                 return null;
             }
 
-            int id = int.Parse(idText);
+            int id = Ctx.ParseInt(idText, "userId");
             if (id == c.Session.UserId && (role != Role.Admin || !active)) throw new ApiException(400, "Không thể tự hạ quyền hoặc khóa chính tài khoản đang đăng nhập.");
             if (pass != "")
             {

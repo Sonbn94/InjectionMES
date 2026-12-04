@@ -69,7 +69,7 @@ namespace MesWeb
 
         static object History(Ctx c)
         {
-            int mold = int.Parse(c.Route["mold"]);
+            int mold = c.RInt("mold");
             return Safe(() => Json.Obj(
                 "readings", Sql.Query(
                     "SELECT r.Id, r.Kind, r.ReadAt, r.CounterValue, r.IsReset, r.MachineShots, r.ExpectedValue, r.Deviation, r.Status, r.Reason, " +
@@ -1157,7 +1157,7 @@ namespace MesWeb
         static object AddReading(Ctx c)
         {
             if (!Installed()) throw new ApiException(503, "Chưa cài Database\\20_ShotKhuon.sql.");
-            int mold = int.Parse(c.Need("moldId"));
+            int mold = c.NeedInt("moldId");
             string kind = c.S("kind", "Check") == "Maint" ? "Maint" : "Check";
             DateTime t;
             if (!DateTime.TryParse(c.S("readAt", ""), CultureInfo.InvariantCulture, DateTimeStyles.None, out t)) t = DateTime.Now;
@@ -1218,7 +1218,7 @@ namespace MesWeb
 
         static object Confirm(Ctx c)
         {
-            int id = int.Parse(c.Route["id"]);
+            int id = c.RInt("id");
             // 03/12/2026: dòng bộ đếm về 0 chỉ Quản trị mới được xác nhận
             var dt = Sql.Query("SELECT IsReset, Status FROM dbo.MoldCounter WHERE Id = @id", "@id", id);
             if (dt.Rows.Count == 0) throw new ApiException(404, "Không có dòng chờ xác nhận này.");
@@ -1237,7 +1237,7 @@ namespace MesWeb
         /// <summary>Xóa số đọc ghi nhầm (ảnh giữ lại tới khi hết hạn lưu). Số đọc gắn với lần lắp / tháo: xóa dòng thay khuôn đó ở trang Thay khuôn.</summary>
         static object DeleteReading(Ctx c)
         {
-            int id = int.Parse(c.Route["id"]);
+            int id = c.RInt("id");
             var r = Sql.Query("SELECT Kind, MoldId, CounterValue FROM dbo.MoldCounter WHERE Id = @id", "@id", id);
             if (r.Rows.Count == 0) throw new ApiException(404, "Không tìm thấy.");
             string kind = Convert.ToString(r.Rows[0][0]);

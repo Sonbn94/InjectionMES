@@ -82,6 +82,30 @@ namespace MesWeb
             return v.Trim();
         }
 
+        /// <summary>Chuyển chuỗi sang int (trả HTTP 400 thay vì 500 khi tham số sai định dạng).</summary>
+        public static int ParseInt(string raw, string name = "id")
+        {
+            int v;
+            if (!int.TryParse((raw ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out v))
+                throw new ApiException(400, "Giá trị số không hợp lệ: " + name);
+            return v;
+        }
+
+        public int RInt(string name)
+        {
+            string raw;
+            if (!Route.TryGetValue(name, out raw)) throw new ApiException(400, "Thiếu tham số: " + name);
+            return ParseInt(raw, name);
+        }
+
+        public int NeedInt(string name) { return ParseInt(Need(name), name); }
+
+        public int SInt(string name, int def = 0)
+        {
+            string v = S(name);
+            return string.IsNullOrWhiteSpace(v) ? def : ParseInt(v, name);
+        }
+
         public void Audit(string action, string detail = null)
         {
             Sql.Audit(Session == null ? null : Session.UserName, Client, action, detail);

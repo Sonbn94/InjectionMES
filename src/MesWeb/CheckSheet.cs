@@ -368,7 +368,7 @@ namespace MesWeb
         static object Photo(Ctx c)
         {
             NeedInstalled();
-            var f = Sql.Scalar("SELECT FileName FROM dbo.CsPhoto WHERE Id = @i", "@i", int.Parse(c.Route["id"])) as string;
+            var f = Sql.Scalar("SELECT FileName FROM dbo.CsPhoto WHERE Id = @i", "@i", c.RInt("id")) as string;
             if (f == null) throw new ApiException(404, "Không có ảnh.");
             byte[] bytes = PhotoStore.Read(f);
             if (bytes == null) throw new ApiException(404, "Ảnh đã được dọn.");
@@ -402,7 +402,7 @@ namespace MesWeb
         static object UploadPhoto(Ctx c)
         {
             NeedInstalled(); Cleanup();
-            var t = LoadTpl(int.Parse(c.Need("template"))); var tg = ResolveTarget(t, c.Need("target")); var date = ParseDate(c.S("date"), DateTime.Now.Date);
+            var t = LoadTpl(c.NeedInt("template")); var tg = ResolveTarget(t, c.Need("target")); var date = ParseDate(c.S("date"), DateTime.Now.Date);
             string slotKey = c.Need("slot"), itemKey = c.Need("item");
             var sh0 = FindSheet(t.Id, tg.Key, date); var def = ParseDef(VerJson(sh0 != null ? sh0.VerId : t.CurrentVerId));
             bool ex; CheckWritable(c, t, def, date, slotKey, sh0, out ex);
@@ -428,7 +428,7 @@ namespace MesWeb
         static object SaveSlot(Ctx c)
         {
             NeedInstalled();
-            var t = LoadTpl(int.Parse(c.Need("template"))); var tg = ResolveTarget(t, c.Need("target")); var date = ParseDate(c.S("date"), DateTime.Now.Date);
+            var t = LoadTpl(c.NeedInt("template")); var tg = ResolveTarget(t, c.Need("target")); var date = ParseDate(c.S("date"), DateTime.Now.Date);
             string slotKey = c.Need("slot");
             var sh0 = FindSheet(t.Id, tg.Key, date); var def = ParseDef(VerJson(sh0 != null ? sh0.VerId : t.CurrentVerId));
             bool existing; var slot = CheckWritable(c, t, def, date, slotKey, sh0, out existing);
@@ -528,7 +528,7 @@ namespace MesWeb
         static object SlotNa(Ctx c)
         {
             NeedInstalled();
-            var t = LoadTpl(int.Parse(c.Need("template"))); var tg = ResolveTarget(t, c.Need("target")); var date = ParseDate(c.S("date"), DateTime.Now.Date);
+            var t = LoadTpl(c.NeedInt("template")); var tg = ResolveTarget(t, c.Need("target")); var date = ParseDate(c.S("date"), DateTime.Now.Date);
             string slotKey = c.Need("slot"); bool undo = c.S("undo") == "true";
             var sh0 = FindSheet(t.Id, tg.Key, date); var def = ParseDef(VerJson(sh0 != null ? sh0.VerId : t.CurrentVerId));
             if (!CanFill(c, t)) throw new ApiException(403, "Bạn không có quyền.");
@@ -552,7 +552,7 @@ namespace MesWeb
         static object SlotConfirm(Ctx c)
         {
             NeedInstalled();
-            int shId = int.Parse(c.Need("sheetId")); string slotKey = c.Need("slot");
+            int shId = c.NeedInt("sheetId"); string slotKey = c.Need("slot");
             var r = Sql.Query("SELECT s.TemplateId, k.FilledBy, k.ConfirmedAt, k.NotApplicable FROM dbo.CsSheet s JOIN dbo.CsSlot k ON k.SheetId = s.Id WHERE s.Id = @s AND k.SlotKey = @k", "@s", shId, "@k", slotKey);
             if (r.Rows.Count == 0) throw new ApiException(404, "Cột chưa có dữ liệu để xác nhận.");
             var t = LoadTpl(Convert.ToInt32(r.Rows[0]["TemplateId"]));
@@ -569,7 +569,7 @@ namespace MesWeb
         static object SlotUnlock(Ctx c)
         {
             NeedInstalled();
-            int shId = int.Parse(c.Need("sheetId")); string slotKey = c.Need("slot"); string reason = c.Need("reason");
+            int shId = c.NeedInt("sheetId"); string slotKey = c.Need("slot"); string reason = c.Need("reason");
             if (reason.Length > 200) reason = reason.Substring(0, 200);
             int n = Sql.Exec("UPDATE dbo.CsSlot SET ConfirmedBy = NULL, ConfirmedAt = NULL WHERE SheetId = @s AND SlotKey = @k AND ConfirmedAt IS NOT NULL", "@s", shId, "@k", slotKey);
             if (n == 0) throw new ApiException(400, "Cột này chưa được xác nhận.");
@@ -644,11 +644,11 @@ namespace MesWeb
         static object AdminSave(Ctx c)
         {
             NeedInstalled();
-            int id = int.Parse(c.S("id", "0")); string name = c.Need("name"); if (name.Length > 120) name = name.Substring(0, 120);
+            int id = c.SInt("id", 0); string name = c.Need("name"); if (name.Length > 120) name = name.Substring(0, 120);
             string kind = c.S("kind", "Machine"); if (!Kinds.Contains(kind)) throw new ApiException(400, "Loại đối tượng không hợp lệ.");
             string doc = c.S("docCode", "").Trim(); if (doc.Length > 60) doc = doc.Substring(0, 60);
             string fill = RoleName(c.S("fillRole"), "Supervisor"), conf = RoleName(c.S("confirmRole"), "Engineer");
-            int sort = int.Parse(c.S("sort", "100"));
+            int sort = c.SInt("sort", 100);
             var tl = MiniJson.Arr(c.Body, "targetList") ?? new List<object>();
             if (tl.Count > 200) throw new ApiException(400, "Danh sách đối tượng tối đa 200.");
             var tlClean = tl.Select(x => Convert.ToString(x)).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim().Length > 80 ? x.Trim().Substring(0, 80) : x.Trim()).Distinct().ToList();
@@ -696,7 +696,7 @@ namespace MesWeb
         static object AdminCopy(Ctx c)
         {
             NeedInstalled();
-            var t = LoadTpl(int.Parse(c.Route["id"]));
+            var t = LoadTpl(c.RInt("id"));
             string verJson = t.CurrentVerId > 0 ? VerJson(t.CurrentVerId) : null;
             int id = Sql.Tx(tx =>
             {
@@ -714,7 +714,7 @@ namespace MesWeb
         static object AdminActive(Ctx c)
         {
             NeedInstalled();
-            var t = LoadTpl(int.Parse(c.Route["id"])); bool on = c.S("active") == "true";
+            var t = LoadTpl(c.RInt("id")); bool on = c.S("active") == "true";
             if (on && t.CurrentVerId == 0) throw new ApiException(400, "Loại chưa có nội dung.");
             Sql.Exec("UPDATE dbo.CsTemplate SET Active = @a WHERE Id = @i", "@a", on, "@i", t.Id);
             c.Audit("Check sheet " + (on ? "bật" : "tắt") + " loại", t.Name);
@@ -724,7 +724,7 @@ namespace MesWeb
         static object AdminDelete(Ctx c)
         {
             NeedInstalled();
-            var t = LoadTpl(int.Parse(c.Route["id"]));
+            var t = LoadTpl(c.RInt("id"));
             if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsSheet WHERE TemplateId = @t", "@t", t.Id)) > 0) throw new ApiException(409, "Loại đã có phiếu, không xóa được – hãy tắt.");
             Sql.Exec("UPDATE dbo.CsTemplate SET CurrentVerId = NULL WHERE Id = @t; DELETE dbo.CsTemplateVer WHERE TemplateId = @t; DELETE dbo.CsTemplate WHERE Id = @t", "@t", t.Id);
             c.Audit("Check sheet xóa loại", t.Name);

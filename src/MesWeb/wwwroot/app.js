@@ -1717,7 +1717,7 @@ function pageLookup(page, params, ctx) {
   function loadFx() {                 // dữ liệu thêm cho màn hình kiểu FANUC: trạng thái, shot gần nhất, thay đổi 24 giờ
     var m = machine.value; if (!m) return;
     fx.loaded = true;
-    Promise.all([ctx.api('GET', '/api/overview', undefined, 'fx0'), ctx.api('GET', '/api/shots/recent?' + qs({ machine: m, n: 30 }), undefined, 'fx1'),
+    Promise.all([ctx.api('GET', '/api/overview?' + qs({ machine: m }), undefined, 'fx0'), ctx.api('GET', '/api/shots/recent?' + qs({ machine: m, n: 30 }), undefined, 'fx1'),
       ctx.api('GET', '/api/params/changes?' + qs({ machine: m, from: localInput(hoursAgo(24)), to: localInput(new Date(Date.now() + 60000)) }), undefined, 'fx2')]).then(function (r) {
       if (machine.value !== m) return;
       fx.live = r[0].filter(function (x) { return String(x.MachineId) === m; })[0] || {}; fx.shots = r[1]; fx.changes = r[2];

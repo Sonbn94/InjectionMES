@@ -151,7 +151,7 @@ namespace MesWeb
         static object Assign(Ctx c)
         {
             if (!Installed()) throw new ApiException(503, "Chưa cài Database\\21_MaTaiSan.sql.");
-            int mold = int.Parse(c.Need("moldId"));
+            int mold = c.NeedInt("moldId");
             string code = NormalizeAsset(c.Need("code"));
             var cur = Sql.Query("SELECT " + Api.MoldNameSqlPublic + ", md.AssetCode FROM dbo.Mold md WHERE md.MoldId = @k", "@k", mold);
             if (cur.Rows.Count == 0) throw new ApiException(404, "Khuôn không tồn tại.");
