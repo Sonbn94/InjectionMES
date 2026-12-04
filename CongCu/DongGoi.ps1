@@ -4,6 +4,9 @@
 # Quy ước gói: CapNhat\<yyyy-MM-dd><chữ>_<ten>\ – chữ cái a..z tự chọn, KHÔNG trùng gói đã có trong ngày (kể cả gói của phiên khác).
 #   -Web  : Web\MesWeb.exe từ bin\Release\Web\MesWeb.exe (build MSBuild Release|x86 trước)
 #   -Js/-Css/-Hdsd : Web\wwwroot\app.js / app.css / huongdan.html từ src\MesWeb\wwwroot
+#   -Shell : Web\wwwroot\sw.js, index.html, manifest.webmanifest, tabler-icons.json, jsQR.js (khung PWA). Khi gói có app.js/app.css/sw.js/index.html,
+#            chuỗi __VER__ trong BẢN COPY sw.js + index.html được thay bằng 8 ký tự đầu SHA-256 của app.js+app.css (file nguồn giữ nguyên __VER__).
+#            Đổi app.js/app.css thì nên đi kèm -Shell để index.html + tên cache đổi mã theo.
 #   -Collector : Collector\InjectionCollector.exe (DỪNG dịch vụ InjectionCollector khi cài → phải hỏi anh Sơn trước)
 #   -Sql  : tên file trong Database\ (nhiều file cách nhau dấu phẩy) → gói có SQL: phải được anh Sơn duyệt trước khi -Cai
 #   -LyDo : nội dung LyDo.txt (ghi UTF-8 có BOM)
@@ -11,7 +14,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Ten,
     [string]$LyDo = '', [string]$LyDoFile = '',   # gọi từ Bash: viết LyDo ra file UTF-8 rồi -LyDoFile (bash làm hỏng `r`n)
-    [switch]$Web, [switch]$Js, [switch]$Css, [switch]$Hdsd, [switch]$Collector,
+    [switch]$Web, [switch]$Js, [switch]$Css, [switch]$Hdsd, [switch]$Shell, [switch]$Collector,
     [string]$Sql = '',
     [switch]$Cai
 )
@@ -19,7 +22,7 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8   # đọc đúng tiếng Việt từ script con (PS 5.1)
 $Root = Split-Path -Parent $PSScriptRoot
 if ($Ten -notmatch '^[a-z0-9_]+$') { throw "Tên gói chỉ dùng a-z, 0-9, _ (không dấu): $Ten" }
-if (-not ($Web -or $Js -or $Css -or $Hdsd -or $Collector -or $Sql)) { throw 'Chưa chọn file nào cho gói.' }
+if (-not ($Web -or $Js -or $Css -or $Hdsd -or $Shell -or $Collector -or $Sql)) { throw 'Chưa chọn file nào cho gói.' }
 
 # 1. Chọn chữ cái chưa dùng trong ngày
 $day = Get-Date -Format 'yyyy-MM-dd'
@@ -49,6 +52,26 @@ try {
     if ($Js)        { Copy-ToPkg "$Root\src\MesWeb\wwwroot\app.js" 'Web\wwwroot\app.js' }
     if ($Css)       { Copy-ToPkg "$Root\src\MesWeb\wwwroot\app.css" 'Web\wwwroot\app.css' }
     if ($Hdsd)      { Copy-ToPkg "$Root\src\MesWeb\wwwroot\huongdan.html" 'Web\wwwroot\huongdan.html' }
+    if ($Shell) {
+        foreach ($f in 'sw.js', 'index.html', 'manifest.webmanifest', 'tabler-icons.json', 'jsQR.js') { Copy-ToPkg "$Root\src\MesWeb\wwwroot\$f" "Web\wwwroot\$f" }
+    }
+    if ($Js -or $Css -or $Shell) {
+        # E1.4: mã phiên bản giao diện = SHA-256 ngắn của app.js + app.css (nguồn) → thay __VER__ trong bản copy của gói
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $bytes = [IO.File]::ReadAllBytes("$Root\src\MesWeb\wwwroot\app.js") + [IO.File]::ReadAllBytes("$Root\src\MesWeb\wwwroot\app.css")
+        $ver = (($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 8)
+        $nSub = 0
+        foreach ($f in 'sw.js', 'index.html') {
+            $pf = Join-Path $pkg "Web\wwwroot\$f"
+            if (Test-Path $pf) {
+                $txt = [IO.File]::ReadAllText($pf, [Text.Encoding]::UTF8)
+                [IO.File]::WriteAllText($pf, $txt.Replace('__VER__', $ver), (New-Object Text.UTF8Encoding $false))
+                $nSub++
+            }
+        }
+        if ($nSub) { "  mã phiên bản giao diện: $ver ($nSub file)" }
+        elseif ($Js -or $Css) { "  CẢNH BÁO: gói có app.js/app.css nhưng không có -Shell → index.html/sw.js trên máy chủ giữ mã ?v cũ (vẫn chạy đúng: máy chủ no-cache, SW network-first)." }
+    }
     if ($Collector) { Copy-ToPkg "$Root\bin\Release\Collector\InjectionCollector.exe" 'Collector\InjectionCollector.exe' }
     foreach ($s in ($Sql -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
         $src = "$Root\Database\$s"

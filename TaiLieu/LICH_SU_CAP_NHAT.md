@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-04 (a) – Giao diện & PWA: sw.js timeout 4s, Check sheet offline toàn app, PageContext chống chồng request (gói `2026-12-04a_pwa_pagecontext`)
+- **Cài:** 04/12/2026 09:31 (chỉ `Web\wwwroot\*`, không SQL / Collector / `MesWeb.exe`; mã phiên bản `6e68e52c`). Backup: `C:\InjectionMES\Backup\2026-12-04a_pwa_pagecontext_20261204_093104\Web`.
+- **Lý do:** rà soát giao diện & PWA 03/12 (`TaiLieu/RA_SOAT_COLLECTOR_SQL_2026-12.md` PHẦN E, gói U1–U2).
+- **Nội dung:** `sw.js`: chỉ cache `SHELL`, timeout mạng 4s chống treo trắng Wi-Fi yếu, fallback `/index.html` đúng `navigate`, chuẩn hóa URL thông báo; `DongGoi.ps1` thêm `-Shell` tự thay `__VER__` bằng SHA-256 ngắn của `app.js`+`app.css`; `app.js`: thêm `PageContext` + `pollLoop` (hủy request khi rời trang/đổi lọc, không gọi chồng, nghỉ khi ẩn màn hình), `closeFloating()` đóng overlay/camera khi chuyển hash, `stopShellTimers()` dọn đủ timer + `BADGE` + `_csFlagsCache` khi đăng xuất/401, xóa `isStandalone()` trùng, đưa hàng đợi Check sheet offline lên `shell()` + lưu ảnh nháp vào IndexedDB.
+- **Kiểm tra:** `node --check` `app.js` & `sw.js` đạt; `ChayKiemTra.bat` trên `MES_THU` (8099): **30 trang × 3 cỡ – 0 lỗi**. Không đổi thao tác người dùng → không cần sửa HDSD.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ MesWeb trước).
+
+---
 ## 2026-12-03 (s) – Web backend: phân quyền, giao dịch khuôn / lý do dừng, tính lại OEE nền, GET chỉ đọc (gói `2026-12-03p_web_phan_quyen_giao_dich`)
 - **Cài:** 03/12/2026 23:51 (chỉ `Web\MesWeb.exe`, không SQL / Collector / wwwroot). Backup: `C:\InjectionMES\Backup\2026-12-03p_web_phan_quyen_giao_dich_20261203_235132\Web`.
 - **Lý do:** rà soát Web 03/12 (`TaiLieu/RA_SOAT_COLLECTOR_SQL_2026-12.md` PHẦN D, gói W1–W3).
@@ -2240,3 +2248,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-03o_sql_hieu_nang_oee** lúc 2026-12-03 23:47:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03o_sql_hieu_nang_oee_20261203_234755`
 
 > **Đã cài gói 2026-12-03p_web_phan_quyen_giao_dich** lúc 2026-12-03 23:51:41 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-03p_web_phan_quyen_giao_dich_20261203_235132`
+
+> **Đã cài gói 2026-12-04a_pwa_pagecontext** lúc 2026-12-04 09:31:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04a_pwa_pagecontext_20261204_093104`

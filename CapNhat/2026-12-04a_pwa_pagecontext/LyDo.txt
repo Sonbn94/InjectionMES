@@ -1,0 +1,3 @@
+﻿Ngày: 04/12/2026
+Lý do: rà soát giao diện & PWA (U1 + U2).
+Thay đổi: sw.js timeout mạng 4s, chỉ cache SHELL, fallback navigate đúng, chuẩn hóa URL thông báo; DongGoi thêm -Shell gắn mã __VER__; app.js thêm PageContext + pollLoop (chống chồng request, hủy khi đổi trang/lọc, nghỉ khi ẩn màn hình), closeFloating đóng overlay/camera, stopShellTimers dọn đủ timer khi logout/401, bỏ isStandalone trùng, đưa hàng đợi Check sheet offline lên shell + lưu ảnh nháp.

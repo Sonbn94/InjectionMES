@@ -1,7 +1,9 @@
 /* InjectionMES – service worker (chỉ chạy khi trang mở bằng HTTPS).
    Giao diện: lấy mới từ server trước, mất mạng thì dùng bản đã lưu. API: luôn hỏi server, không lưu. */
-var CACHE = 'mes-shell-v3';
-var SHELL = ['/', '/index.html', '/app.js', '/app.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/tabler-icons.json', '/jsQR.js'];
+var CACHE = 'mes-shell-__VER__';
+/* DongGoi.ps1 thay __VER__ bằng mã băm app.js+app.css trong BẢN COPY vào gói; chạy trực tiếp từ nguồn thì chuỗi này vô hại. */
+var SHELL = ['/', '/index.html', '/app.js?v=__VER__', '/app.css?v=__VER__', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/tabler-icons.json', '/jsQR.js'];
+var NET_WAIT_MS = 4000;
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });
@@ -10,13 +12,30 @@ self.addEventListener('activate', function (e) {
     .then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('fetch', function (e) {
-  var u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.indexOf('/api/') === 0) return;
-  e.respondWith(fetch(e.request).then(function (r) {
-    if (r.ok) { var cp = r.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, cp); }); }
+  var req = e.request, u = new URL(req.url);
+  if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.indexOf('/api/') === 0) return;
+  var inShell = SHELL.indexOf(u.pathname + u.search) >= 0;   // đúng url trong SHELL (kể cả ?v=…); '/?r=1' không được lưu
+  var isNav = req.mode === 'navigate';
+  var net = fetch(req).then(function (r) {
+    if (r.ok && inShell) { var cp = r.clone(); caches.open(CACHE).then(function (c) { c.put(req, cp); }); }   // chỉ lưu file trong SHELL
     return r;
-  }).catch(function () {
-    return caches.match(e.request).then(function (m) { return m || caches.match('/index.html'); });
+  });
+  e.waitUntil(net.catch(function () { }));   // mạng về muộn vẫn cập nhật cache nền
+  e.respondWith(new Promise(function (resolve) {
+    var done = false;
+    function give(r) { if (!done) { done = true; resolve(r); } }
+    function fromCache() {
+      return caches.match(req).then(function (m) {
+        if (m) return m;
+        if (isNav && (u.pathname === '/' || u.pathname === '/index.html')) return caches.match('/index.html');   // chỉ điều hướng vào app mới trả index.html
+        return null;
+      });
+    }
+    var t = setTimeout(function () { fromCache().then(function (m) { if (m) give(m); }); }, NET_WAIT_MS);   // Wi-Fi yếu: quá 4 s dùng bản đã lưu
+    net.then(function (r) { clearTimeout(t); give(r); }, function () {
+      clearTimeout(t);
+      fromCache().then(function (m) { give(m || Response.error()); });
+    });
   }));
 });
 
@@ -36,6 +55,11 @@ self.addEventListener('notificationclick', function (e) {
     for (var i = 0; i < cs.length; i++) {
       if (new URL(cs[i].url).origin === location.origin && 'focus' in cs[i]) { cs[i].postMessage({ go: go }); return cs[i].focus(); }
     }
-    return self.clients.openWindow('/' + go);
+    var target = '/#overview';
+    try {
+      if (typeof go === 'string' && go.charAt(0) === '#') target = '/' + go;
+      else if (typeof go === 'string' && go.charAt(0) === '/') { var gu = new URL(go, location.origin); if (gu.origin === location.origin) target = gu.pathname + gu.search + gu.hash; }
+    } catch (x) { }
+    return self.clients.openWindow(target);
   }));
 });

@@ -132,13 +132,13 @@ Chưa có: `usp_CalcShotHour` + đối chiếu tổng với OeeShift; chặn tí
 | Gói | Nội dung | Rủi ro | Trạng thái |
 |---|---|---|---|
 | C1 – Collector an toàn ghi DB | A1.1, A1.2, A1.3, A1.5, A2.1, A2.2, A2.4, A2.5, trùng csproj | Thấp | ☑ Cài 03/12 23:20 (bb3d8a7) |
-| C2 – Sumitomo | A4.1–A4.6 | Vừa – thử trên máy Sumitomo thật | ◐ Đã sửa (A4.6 drainExtra giữ nguyên – thiếu đặc tả), đang review |
-| C3 – Nạp lại cấu hình + Modbus/EM63 | A2.3, A2.6, A3.2, A3.3, A4.7, A4.8 | Vừa | ◐ Đã sửa + build 0 lỗi, đang review |
+| C2 – Sumitomo | A4.1–A4.6 | Vừa – thử trên máy Sumitomo thật | ☑ Cài 03/12 23:43 (e733d1f). A4.6 drainExtra giữ nguyên (thiếu đặc tả). Chưa thử trên Sumitomo thật – theo dõi log |
+| C3 – Nạp lại cấu hình + Modbus/EM63 | A2.3, A2.6, A3.2, A3.3, A4.7, A4.8 | Vừa | ☑ Cài 03/12 23:43 (e733d1f). 7 máy Moxa chưa kết nối được :502 (có từ trước) – chưa kiểm MBAP trên module thật |
 | S1 – SQL cài đặt + dọn dữ liệu | B1.1, B1.2, B4.1, B5.1, B5.2, B5.3, B5.5 + test | Thấp–vừa (sửa SP dọn) | ☑ Cài 03/12 23:31 (bfc92e7), thêm mốc dbo.PurgeMark |
 | S2 – Grafana múi giờ | B2.1–B2.4 | Thấp (Grafana provisioning = sửa production ngay, thử trước ở 3099) | ☑ B2.1, B2.2 + cột giờ bảng 02/03/04/06 (03/12). B2.3 còn lại: cần view SQL dùng chung (luật dừng nằm trong C# `DtCfg`). B2.4 không cần (P NULL nay hiếm) |
 | S3 – Nghiệp vụ OEE | B3.1–B3.3 | Cần anh Sơn quyết | ☑ Cài 03/12 23:31 (bfc92e7), tính lại 14 ngày |
-| S4 – Hiệu năng | B6.1–B6.3, B5.4 | Thấp | ☐ |
-| S5 – SelfTest | B7 | Không | ☐ |
+| S4 – Hiệu năng | B6.1–B6.3, B5.4 | Thấp | ☑ Cài 03/12 23:47 (d3d0089): CalcOee ~2,4 lần nhanh, kết quả giống hệt. B6.1 làm cùng gói Web, B6.4 bỏ (rủi ro) |
+| S5 – SelfTest | B7 | Không | ☑ 03/12 (d3d0089) – còn thiếu test Check sheet |
 | Sau | A1.4 chống trùng khi COMMIT, A1.6, journal đĩa, A3.5 | Cần duyệt | ☐ |
 
 ---
@@ -238,10 +238,12 @@ Chưa tách lớn. Làm E1.4 trước; sau cân nhắc tách `xlsx.js`/`admin.js
 
 | Gói | Nội dung | Rủi ro | Trạng thái |
 |---|---|---|---|
-| W1 – Phân quyền & bảo mật | D1.1, D2.1, D2.2, D2.4, D2.5, D2.6 | Thấp–vừa (kiểm bảng Phân quyền) | ☐ |
-| W2 – Toàn vẹn khuôn & lý do dừng | D3.1–D3.4, D3.6 (+ `Sql.Tx`) | Vừa | ☐ |
-| W3 – GET chỉ đọc + giới hạn việc nặng | D4.1, D4.2, D4.3, D4.6, D4.7 | Vừa | ☐ |
-| U1 – PWA + chống mất dữ liệu xưởng | E1.1–E1.5, E2.1–E2.3, E3.3 | Vừa (thử điện thoại thật) | ☐ |
-| U2 – PageContext | E3.1, E3.2, E3.4–E3.6, D1.2 | Vừa (kiểm toàn bộ trang) | ☐ |
+| W1 – Phân quyền & bảo mật | D1.1, D2.1, D2.2, D2.4, D2.5, D2.6 | Thấp–vừa (kiểm bảng Phân quyền) | ☑ Cài 03/12 23:51 (5791487) |
+| W2 – Toàn vẹn khuôn & lý do dừng | D3.1–D3.4, D3.6 (+ `Sql.Tx`) | Vừa | ☑ Cài 03/12 23:51 (5791487) |
+| W3 – GET chỉ đọc + giới hạn việc nặng | D4.1, D4.2, D4.3, D4.6, D4.7 | Vừa | ☑ Cài 03/12 23:51 (5791487) |
+| U1 – PWA + chống mất dữ liệu xưởng | E1.1–E1.5, E2.1–E2.3, E3.3 | Vừa (thử điện thoại thật) | ☑ Cài 04/12 09:31 (2026-12-04a) |
+| U2 – PageContext | E3.1, E3.2, E3.4–E3.6, D1.2 | Vừa (kiểm toàn bộ trang) | ☑ Cài 04/12 09:31 (2026-12-04a) |
 | T1 – Công cụ | E5.2–E5.6 | Thấp | ☑ 03/12 (E5.4 làm trong U1) |
 | Sau | D2.7, D3.5, D4.4, D4.5, D4.8, D4.9, E2.4, E2.5, E4 | Cần duyệt | ☐ |
+
+**Ghi nhận sau review W1–W3 (03/12):** Collector gọi `usp_CalcOee` (Core/Db.cs:127) không qua applock `CalcOee` của MesWeb → vẫn có thể chạy trùng. Hướng sửa sau: đặt `sp_getapplock` ngay trong `usp_CalcOee`/`usp_CalcShotHour` (applock tái nhập được cho cùng phiên). Production đang dùng OCR `gemini`, không dùng `local_cmd`.
