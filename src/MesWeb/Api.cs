@@ -39,6 +39,7 @@ namespace MesWeb
                     : Sql.Query(cols + " ORDER BY SortOrder, MachineCode");
             });
             w.Map("GET", "/api/oee", Role.Viewer, Oee);
+            w.Map("GET", "/api/oee/shift-detail", Role.Viewer, OeeShiftDetail);
             w.Map("GET", "/api/params/list", Role.Viewer, ParamList);
             w.Map("GET", "/api/shots/recent", Role.Viewer, c => Sql.Query(
                 "SELECT TOP (" + Math.Max(1, Math.Min(200, c.QInt("n") ?? 30)) + ") ShotCount, Ts, ShotDelta, CycleTimeSec FROM dbo.Shot WHERE MachineId = @m ORDER BY Ts DESC",
@@ -258,10 +259,149 @@ namespace MesWeb
         {
             DateTime from, to; Range(c, out from, out to, 24 * 7);
             return Sql.Query(
-                "SELECT TOP (5000) ShiftDate, ShiftName, MachineCode, Shots, TotalParts, RejectParts, BreakSec, PlannedStopSec, PlannedSec, RunSec, IdleSec, AlarmSec, OfflineSec, " +
+                "SELECT TOP (5000) MachineId, ShiftId, ShiftStart, ShiftEnd, ShiftDate, ShiftName, MachineCode, Shots, TotalParts, RejectParts, BreakSec, PlannedStopSec, PlannedSec, RunSec, IdleSec, AlarmSec, OfflineSec, " +
                 "Availability, Performance, Quality, OEE FROM dbo.vw_OeeShift " +
                 "WHERE ShiftStart >= @f AND ShiftStart < @t AND (@m IS NULL OR MachineId = @m) ORDER BY ShiftStart DESC, MachineCode",
                 "@f", from, "@t", to, "@m", (object)c.QInt("machine"));
+        }
+
+        /// <summary>04/12/2026 (Gói 2 #12+#8): chi tiết 1 ca cho Phiếu sản lượng ca & Tóm tắt ca (khuôn, cavity, KH ca theo máy, thay khuôn, top dừng, check sheet).</summary>
+        static object OeeShiftDetail(Ctx c)
+        {
+            DateTime date = c.QDate("date", DateTime.Today).Date;
+            int? sid = c.QInt("shiftId");
+            if (!sid.HasValue) throw new ApiException(400, "Thiếu tham số shiftId.");
+            int shiftId = sid.Value;
+            DateTime sStart, sEnd;
+            string sName = "";
+
+            DataTable win = Sql.Query(
+                "SELECT TOP (1) ShiftStart, ShiftEnd, ShiftName FROM dbo.vw_OeeShift WHERE ShiftDate = @d AND ShiftId = @s",
+                "@d", date, "@s", shiftId);
+            if (win.Rows.Count > 0)
+            {
+                sStart = (DateTime)win.Rows[0]["ShiftStart"];
+                sEnd = (DateTime)win.Rows[0]["ShiftEnd"];
+                sName = Convert.ToString(win.Rows[0]["ShiftName"]);
+            }
+            else
+            {
+                DataTable sh = Sql.Query("SELECT Name, StartTime, EndTime FROM dbo.Shift WHERE ShiftId = @s", "@s", shiftId);
+                if (sh.Rows.Count == 0) throw new ApiException(404, "Không tìm thấy ca.");
+                sName = Convert.ToString(sh.Rows[0]["Name"]);
+                TimeSpan t1 = (TimeSpan)sh.Rows[0]["StartTime"], t2 = (TimeSpan)sh.Rows[0]["EndTime"];
+                sStart = date.Add(t1);
+                sEnd = t2 > t1 ? date.Add(t2) : date.AddDays(1).Add(t2);
+            }
+
+            // 1. Khuôn chính + Cavity + KH ca theo máy (ưu tiên khuôn có nhiều shot nhất trong ca ở ShotHour, fallback MoldChange)
+            DataTable mach = Sql.Query(@"
+                WITH ShMold AS (
+                    SELECT MachineId, MoldId, SUM(Shots) AS Shots,
+                           ROW_NUMBER() OVER (PARTITION BY MachineId ORDER BY SUM(Shots) DESC, MAX(HourStart) DESC) AS rn
+                    FROM dbo.ShotHour
+                    WHERE HourStart >= @a AND HourStart < @b AND MoldId IS NOT NULL
+                    GROUP BY MachineId, MoldId
+                ),
+                McLast AS (
+                    SELECT MachineId, MoldId,
+                           ROW_NUMBER() OVER (PARTITION BY MachineId ORDER BY StartTime DESC, Id DESC) AS rn
+                    FROM dbo.MoldChange
+                    WHERE StartTime < @b
+                ),
+                Pick AS (
+                    SELECT o.MachineId, COALESCE(s.MoldId, mc.MoldId) AS MoldId
+                    FROM (SELECT DISTINCT MachineId FROM dbo.vw_OeeShift WHERE ShiftDate = @d AND ShiftId = @s) o
+                    LEFT JOIN ShMold s ON s.MachineId = o.MachineId AND s.rn = 1
+                    LEFT JOIN McLast mc ON mc.MachineId = o.MachineId AND mc.rn = 1
+                ),
+                PlanByMold AS (
+                    SELECT pim.MoldId,
+                           CAST(ROUND(SUM(CASE WHEN ISNULL(ps.Machines, 1) > 1 THEN 1.0 * ps.PlanQty / ps.Machines ELSE ps.PlanQty END), 0) AS INT) AS PlanQty
+                    FROM dbo.PlanShift ps
+                    JOIN dbo.PlanItemMold pim ON pim.ItemCode = ps.ItemCode
+                    WHERE ps.ShiftDate = @d AND ps.ShiftId = @s AND ps.PlanQty > 0
+                    GROUP BY pim.MoldId
+                )
+                SELECT p.MachineId, m.Code AS MoldCode,
+                       CASE WHEN NULLIF(LTRIM(RTRIM(ISNULL(m.Model, N'') + ISNULL(m.Item, N''))), N'') IS NOT NULL
+                            THEN LTRIM(RTRIM(ISNULL(m.Model, N'') + N' / ' + ISNULL(m.Item, N'') + CASE WHEN ISNULL(m.MoldNo, N'') <> N'' THEN N' #' + m.MoldNo ELSE N'' END))
+                            ELSE m.Code END AS MoldName,
+                       m.ProductName, m.Cavity, pm.PlanQty
+                FROM Pick p
+                LEFT JOIN dbo.Mold m ON m.MoldId = p.MoldId
+                LEFT JOIN PlanByMold pm ON pm.MoldId = p.MoldId",
+                "@a", sStart, "@b", sEnd, "@d", date, "@s", shiftId);
+
+            // 2. Số lần thay khuôn trong ca
+            int moldChanges = Convert.ToInt32(Sql.Scalar(
+                "SELECT COUNT(*) FROM dbo.MoldChange WHERE StartTime >= @a AND StartTime < @b",
+                "@a", sStart, "@b", sEnd) ?? 0);
+
+            // 3. Top 5 lý do dừng lâu nhất & số lần dừng >= 5 phút chưa nhập lý do trong ca
+            DataTable stops = Sql.Query(@"
+                WITH Ev AS (
+                    SELECT e.MachineId, e.Status, e.ReasonCode, e.AlarmText,
+                           CASE WHEN e.StartTime < @a THEN @a ELSE e.StartTime END AS S,
+                           CASE WHEN ISNULL(nx.StartTime, SYSDATETIME()) > @b THEN @b ELSE ISNULL(nx.StartTime, SYSDATETIME()) END AS E
+                    FROM dbo.StatusEvent e
+                    OUTER APPLY (
+                        SELECT TOP (1) n.StartTime FROM dbo.StatusEvent n
+                        WHERE n.MachineId = e.MachineId AND (n.StartTime > e.StartTime OR (n.StartTime = e.StartTime AND n.Id > e.Id))
+                        ORDER BY n.StartTime, n.Id
+                    ) nx
+                    WHERE e.Status IN (2, 3) AND e.StartTime >= DATEADD(day, -7, @a) AND e.StartTime < @b AND ISNULL(nx.StartTime, SYSDATETIME()) > @a
+                )
+                SELECT TOP (5)
+                       COALESCE(sr.Name, NULLIF(LTRIM(RTRIM(ev.AlarmText)), N''), N'Chưa nhập lý do') AS Reason,
+                       CAST(ROUND(SUM(DATEDIFF(SECOND, ev.S, ev.E)) / 60.0, 1) AS FLOAT) AS Minutes,
+                       COUNT(*) AS Cnt
+                FROM Ev ev
+                LEFT JOIN dbo.StopReason sr ON sr.Code = ev.ReasonCode
+                WHERE ev.E > ev.S
+                GROUP BY COALESCE(sr.Name, NULLIF(LTRIM(RTRIM(ev.AlarmText)), N''), N'Chưa nhập lý do')
+                ORDER BY SUM(DATEDIFF(SECOND, ev.S, ev.E)) DESC",
+                "@a", sStart, "@b", sEnd);
+
+            int unassigned = Convert.ToInt32(Sql.Scalar(@"
+                WITH Ev AS (
+                    SELECT e.ReasonCode,
+                           CASE WHEN e.StartTime < @a THEN @a ELSE e.StartTime END AS S,
+                           CASE WHEN ISNULL(nx.StartTime, SYSDATETIME()) > @b THEN @b ELSE ISNULL(nx.StartTime, SYSDATETIME()) END AS E
+                    FROM dbo.StatusEvent e
+                    OUTER APPLY (
+                        SELECT TOP (1) n.StartTime FROM dbo.StatusEvent n
+                        WHERE n.MachineId = e.MachineId AND (n.StartTime > e.StartTime OR (n.StartTime = e.StartTime AND n.Id > e.Id))
+                        ORDER BY n.StartTime, n.Id
+                    ) nx
+                    WHERE e.Status IN (2, 3) AND e.StartTime >= DATEADD(day, -7, @a) AND e.StartTime < @b AND ISNULL(nx.StartTime, SYSDATETIME()) > @a
+                )
+                SELECT COUNT(*) FROM Ev WHERE ReasonCode IS NULL AND DATEDIFF(SECOND, S, E) >= 300",
+                "@a", sStart, "@b", sEnd) ?? 0);
+
+            int csNg = 0, csMiss = 0;
+            try
+            {
+                csNg = Convert.ToInt32(Sql.Scalar(
+                    "SELECT COUNT(*) FROM dbo.vw_CsResultFlat WHERE WorkDate = @d AND Result = 'NG'", "@d", date) ?? 0);
+                csMiss = Convert.ToInt32(Sql.Scalar(
+                    "SELECT COUNT(*) FROM dbo.vw_CsSlotFlat WHERE WorkDate = @d AND IsDone = 0", "@d", date) ?? 0);
+            }
+            catch { }
+
+            return Json.Obj(
+                "shiftDate", date.ToString("yyyy-MM-dd"),
+                "shiftId", shiftId,
+                "shiftName", sName,
+                "shiftStart", sStart,
+                "shiftEnd", sEnd,
+                "machines", mach,
+                "summary", Json.Obj(
+                    "moldChanges", moldChanges,
+                    "unassignedStops", unassigned,
+                    "topStops", stops,
+                    "csNg", csNg,
+                    "csMiss", csMiss));
         }
 
         static object ParamList(Ctx c)

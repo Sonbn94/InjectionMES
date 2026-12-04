@@ -1,0 +1,1 @@
+﻿Sua loi #shothour mobile (table.grid.keept tfoot display:table-footer-group de cot May khong phinh rong che data); sua /api/oee/shift-detail dung QInt thay NeedInt, them can duoi StatusEvent 7 ngay, lam tron PlanQty va chia 2 cot KPI chi tiet ca tren mobile.

@@ -7,6 +7,30 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-04 (l) – Sửa lỗi hiển thị mobile #shothour & API chi tiết ca #oee (gói `2026-12-04l_sua_mobile_shothour_oee`)
+- **Cài:** 04/12/2026 12:50 (`Web\MesWeb.exe`, `Web\wwwroot\app.js`, `app.css`, khung PWA mã `901a8c04`). Backup: `C:\InjectionMES\Backup\2026-12-04l_sua_mobile_shothour_oee_20261204_125022\Web`.
+- **Lý do:** khắc phục lỗi cột `Máy` trên `#shothour` mobile phình rộng `1.081px` che toàn bộ cột số giờ (do `table.grid tfoot { display: block }` đè lên `table.grid.keept`) và lỗi `400` ở `GET /api/oee/shift-detail` (gọi nhầm `NeedInt` đọc body thay vì `QInt` đọc query).
+- **Nội dung:** `app.css`: thu hẹp rule `tfoot` mobile sang `table.grid:not(.keept) tfoot`, giữ `table.grid.keept tfoot { display: table-footer-group }`, chia `.oeesum .anakpi` trên mobile thành 2 cột không cắt số; `app.js`: rút gọn chữ cột đầu dòng tổng `#shothour` thành `Tổng`; `Api.cs`: đổi `c.NeedInt("shiftId")` → `c.QInt("shiftId")`, thêm cận dưới `DATEADD(day, -7, @a)` trên `StatusEvent` và làm tròn `PlanQty` thành số nguyên.
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi; `node --check app.js` đạt; xác minh ảnh chụp mobile `375×812` trên `MES_THU`: cột `Máy` về `41px`, hiện đủ các cột giờ có màu, `/api/oee/shift-detail` trả `200 OK` đầy đủ Khuôn/Cav/KH ca/tóm tắt ca. Sau cài: `THÀNH CÔNG`, `DA_CAI.txt: có`.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ MesWeb trước).
+
+---
+## 2026-12-04 (k) – OEE theo ca (#oee): Phiếu sản lượng ca, Tóm tắt ca & In A4 (gói `2026-12-04k_oee_phieu_san_luong_ca`)
+- **Cài:** 04/12/2026 12:33 (`Web\MesWeb.exe`, `Web\wwwroot\app.js`, `app.css`, khung PWA mã `0da31984`; không SQL / Collector). Backup: `C:\InjectionMES\Backup\2026-12-04k_oee_phieu_san_luong_ca_20261204_123315\Web`.
+- **Lý do:** nâng cấp trực tiếp màn chi tiết ca trên `#oee` thay thế Phiếu sản lượng ca giấy (`#12`) và phục vụ họp giao ban/tóm tắt ca (`#8`) mà không thêm trang mới.
+- **Nội dung:** `src/MesWeb/Api.cs`: mở rộng `/api/oee` trả thêm `MachineId/ShiftId/ShiftStart/ShiftEnd` và thêm `GET /api/oee/shift-detail` (dùng chung quyền `oee`) trả về khuôn chạy chính trong ca (`ShotHour` → fallback `MoldChange`), cavity, KH ca ước theo máy (`PlanItemMold`/`PlanShift`), số lần thay khuôn, top 5 lý do dừng, số lần dừng ≥ 5 phút chưa nhập lý do và Check sheet NG/thiếu trong ngày; `app.js` + `app.css`: bổ sung dải Tóm tắt ca (5 thẻ KPI + top dừng ca), cột Khuôn/Cav/KH ca/Đạt KH + dòng tổng cuối ca, nút `CSV ca` và nút `In A4 Phiếu ca` (`#oeeprint` A4 ngang kèm 3 ô ký tên Tổ trưởng / Kỹ thuật-QC / Quản đốc).
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi; `node --check app.js` đạt; `ChayKiemTra.bat --trang=oee,shothour` trên `MES_THU`: **2 trang × 3 cỡ (`1366×768`, `768×1024`, `375×812`) – 0 lỗi**. Sau cài: `THÀNH CÔNG`, `DA_CAI.txt: có`. (Chưa sửa HDSD; có thể bổ sung mục In A4 phiếu sản lượng ca khi anh Sơn chốt mẫu in thực tế.)
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ MesWeb trước).
+
+---
+## 2026-12-04 (j) – Shot theo giờ (#shothour): lọc Cả ngày/Ca 1/Ca 2, gạt Shot/Sản phẩm & dòng tổng tfoot (gói `2026-12-04j_shothour_ca_san_luong`)
+- **Cài:** 04/12/2026 12:28 (`Web\wwwroot\app.js`, `app.css`, khung PWA mã `c95c70f7`; không SQL / Collector / MesWeb.exe). Backup: `C:\InjectionMES\Backup\2026-12-04j_shothour_ca_san_luong_20261204_122836\Web`.
+- **Lý do:** giúp tổ trưởng xem nhanh sản lượng từng giờ theo từng ca của cả 37 máy ngay trên màn `#shothour` sẵn có.
+- **Nội dung:** `app.js` + `app.css`: thêm cụm lọc nhanh `Cả ngày / Ca 1 / Ca 2` (cắt theo khung giờ ca `L.shifts` ngay phía trình duyệt), nút gạt hiển thị ô ma trận `Shot | Sản phẩm`, cột `Tổng SP`, dòng tổng `tfoot` theo từng giờ và toàn xưởng; đồng bộ bảng chi tiết từng máy và xuất CSV theo đúng ca đang lọc.
+- **Kiểm tra:** `node --check app.js` đạt; `ChayKiemTra.bat --trang=shothour` trên `MES_THU`: **1 trang × 3 cỡ – 0 lỗi**. Sau cài: `THÀNH CÔNG`, `DA_CAI.txt: có`.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ MesWeb trước).
+
+---
 ## 2026-12-04 (i) – Giao diện UI-2: báo mất mạng, trạng thái Đang lưu, toast mobile, modal xác nhận & tìm khuôn SP lỗi (gói `2026-12-04i_ui2_offline_busy_toast_modal_rejects`)
 - **Cài:** 04/12/2026 11:45 (`Web\wwwroot\app.js`, `app.css`, khung PWA mã `799ebe9a`; không SQL / Collector / MesWeb.exe). Backup: `C:\InjectionMES\Backup\2026-12-04i_ui2_offline_busy_toast_modal_rejects_20261204_114532\Web`.
 - **Lý do:** nâng trải nghiệm tương tác ngoài xưởng sau đợt rà soát UI/UX (Gói UI-2).
@@ -2330,3 +2354,9 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-04h_ui1_css_touch_tuong_phan** lúc 2026-12-04 11:41:14 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04h_ui1_css_touch_tuong_phan_20261204_114107`
 
 > **Đã cài gói 2026-12-04i_ui2_offline_busy_toast_modal_rejects** lúc 2026-12-04 11:45:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04i_ui2_offline_busy_toast_modal_rejects_20261204_114532`
+
+> **Đã cài gói 2026-12-04j_shothour_ca_san_luong** lúc 2026-12-04 12:28:43 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04j_shothour_ca_san_luong_20261204_122836`
+
+> **Đã cài gói 2026-12-04k_oee_phieu_san_luong_ca** lúc 2026-12-04 12:33:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04k_oee_phieu_san_luong_ca_20261204_123315`
+
+> **Đã cài gói 2026-12-04l_sua_mobile_shothour_oee** lúc 2026-12-04 12:50:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04l_sua_mobile_shothour_oee_20261204_125022`

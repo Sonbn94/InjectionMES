@@ -1,0 +1,1 @@
+﻿Goi 2 (#oee): them API /api/oee/shift-detail va nang cap man hinh chi tiet ca thanh Phieu san luong ca + Tom tat ca (Khuon, Cav, KH ca, Dat KH, dong tong cuoi ca, top dung may, thay khuon, Check sheet NG/thieu, CSV ca va In A4 Phieu san luong ca co 3 o ky ten).
