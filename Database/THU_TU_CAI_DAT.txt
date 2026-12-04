@@ -72,3 +72,4 @@
 67_DonDuLieuVaTuNoi.sql     *
 68_OeeThieuKhuonTangCa.sql  *
 69_HieuNangTinhOee.sql      *
+70_ApplockOeeVaTuNoi.sql    *

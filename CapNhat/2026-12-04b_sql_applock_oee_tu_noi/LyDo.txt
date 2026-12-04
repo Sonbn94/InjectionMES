@@ -1,0 +1,3 @@
+﻿Ngày: 04/12/2026
+Lý do: hoàn thiện rà soát SQL (B4.2 + đồng bộ khóa CalcOee giữa InjectionCollector và MesWeb).
+Thay đổi: 70_ApplockOeeVaTuNoi.sql đặt sp_getapplock 'CalcOee' tái nhập được ngay trong usp_CalcOee & usp_CalcShotHour (không RETURN sớm giữa TRY); sửa usp_InheritStopReason không đứt chuỗi khi máy dừng liên tục > 30 ngày; bổ sung 2 ca kiểm thử vào 99_SelfTest.sql.

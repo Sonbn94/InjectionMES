@@ -1,27 +1,20 @@
-﻿CẬP NHẬT – 2026-12-04 09:31:04
-Gói: 2026-12-04a_pwa_pagecontext
+﻿CẬP NHẬT – 2026-12-04 09:35:27
+Gói: 2026-12-04b_sql_applock_oee_tu_noi
 Lý do / nội dung:
    Ngày: 04/12/2026
-   Lý do: rà soát giao diện & PWA (U1 + U2).
-   Thay đổi: sw.js timeout mạng 4s, chỉ cache SHELL, fallback navigate đúng, chuẩn hóa URL thông báo; DongGoi thêm -Shell gắn mã __VER__; app.js thêm PageContext + pollLoop (chống chồng request, hủy khi đổi trang/lọc, nghỉ khi ẩn màn hình), closeFloating đóng overlay/camera, stopShellTimers dọn đủ timer khi logout/401, bỏ isStandalone trùng, đưa hàng đợi Check sheet offline lên shell + lưu ảnh nháp.
-2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-04a_pwa_pagecontext_20261204_093104\Web
-   + wwwroot\app.js
-   + wwwroot\index.html
-   + wwwroot\jsQR.js
-   + wwwroot\manifest.webmanifest
-   + wwwroot\sw.js
-   + wwwroot\tabler-icons.json
-   Dịch vụ MesWeb: Running
+   Lý do: hoàn thiện rà soát SQL (B4.2 + đồng bộ khóa CalcOee giữa InjectionCollector và MesWeb).
+   Thay đổi: 70_ApplockOeeVaTuNoi.sql đặt sp_getapplock 'CalcOee' tái nhập được ngay trong usp_CalcOee & usp_CalcShotHour (không RETURN sớm giữa TRY); sửa usp_InheritStopReason không đứt chuỗi khi máy dừng liên tục > 30 ngày; bổ sung 2 ca kiểm thử vào 99_SelfTest.sql.
+1. Chạy 70_ApplockOeeVaTuNoi.sql ...
+   Changed database context to 'MES'.
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261204.log:
-     2026-12-04 09:28:50 Lý do dừng tự động: đã gán 11 sự kiện.
-     2026-12-04 09:31:04 === MesWeb đã dừng ===
      2026-12-04 09:31:11 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
      2026-12-04 09:31:11 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
      2026-12-04 09:31:12 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1061 dòng KH ca, 73 mã, ngày 20/10–01/01, PO tuần 32 mã, bỏ 100 mã không Injection
+     2026-12-04 09:31:41 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-12-04 09:33:11 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 04/12/2026 (file năm khác?).
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-04a_pwa_pagecontext_20261204_093104\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-04b_sql_applock_oee_tu_noi_20261204_093527\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

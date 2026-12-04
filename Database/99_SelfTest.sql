@@ -511,6 +511,32 @@ BEGIN
 END
 ELSE PRINT N'(Chưa có fn_PlanShiftProgress / PlanWeekPo / MachineItemRun – bỏ qua phần kiểm KHSX)';
 
+/* ---- (f) usp_InheritStopReason (SQL 70): máy dừng liên tục > 35 ngày (mốc neo có đuôi '(tự nối)' ngoài cửa sổ 30 ngày) ---- */
+DECLARE @m70 int;
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__T70__', N'Thử nối >30 ngày', 1);
+SET @m70 = SCOPE_IDENTITY();
+INSERT dbo.StatusEvent (MachineId, StartTime, Status, ReasonCode, UpdatedBy) VALUES
+    (@m70, DATEADD(day, -40, SYSDATETIME()), 2, N'KHONGKH', N'admin'),
+    (@m70, DATEADD(day, -35, SYSDATETIME()), 0, N'KHONGKH', N'admin (tự nối)'),
+    (@m70, DATEADD(hour, -2, SYSDATETIME()), 2, NULL, NULL);
+EXEC dbo.usp_InheritStopReason @RunSec = 120, @IncludeOffline = 1, @MaxSpanDays = 30;
+DECLARE @r70 nvarchar(30), @u70 nvarchar(50);
+SELECT TOP (1) @r70 = ReasonCode, @u70 = UpdatedBy FROM dbo.StatusEvent WHERE MachineId = @m70 ORDER BY StartTime DESC;
+PRINT N'Tự nối >30 ngày (SQL 70): Reason=' + ISNULL(@r70, N'NULL') + N' (KHONGKH), UpdatedBy=' + ISNULL(@u70, N'NULL') + N' (admin (tự nối))';
+IF ISNULL(@r70, N'') <> N'KHONGKH' OR ISNULL(@u70, N'') <> N'admin (tự nối)'
+BEGIN SET @fail += 1; PRINT N'>>> SAI: usp_InheritStopReason đứt chuỗi >30 ngày hoặc lặp đuôi (tự nối)'; END
+
+/* ---- (g) sp_getapplock 'CalcOee' tái nhập được & không rò khóa (SQL 70) ---- */
+DECLARE @lr70 int;
+EXEC @lr70 = sp_getapplock @Resource = N'CalcOee', @LockMode = N'Exclusive', @LockOwner = N'Session', @LockTimeout = 5000;
+EXEC dbo.usp_CalcOee @FromDate = @s4e, @ToDate = @s4e;
+EXEC dbo.usp_CalcShotHour @From = @s4e0, @To = @s4to;
+EXEC sp_releaseapplock @Resource = N'CalcOee', @LockOwner = N'Session';
+DECLARE @lm70 nvarchar(32) = APPLOCK_MODE('public', N'CalcOee', 'Session');
+PRINT N'Applock CalcOee tái nhập & giải phóng (SQL 70): mode=' + ISNULL(@lm70, N'NULL') + N' (NoLock)';
+IF @lr70 < 0 OR ISNULL(@lm70, N'') <> N'NoLock'
+BEGIN SET @fail += 1; PRINT N'>>> SAI: sp_getapplock CalcOee trong usp_CalcOee/usp_CalcShotHour rò khóa hoặc không tái nhập'; END
+
 ROLLBACK TRANSACTION;
 PRINT N'';
 IF @fail = 0 PRINT N'=== TẤT CẢ ĐỀU ĐÚNG – dữ liệu thử đã được hủy ===';
