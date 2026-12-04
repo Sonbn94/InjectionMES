@@ -1,0 +1,3 @@
+﻿Ngày: 04/12/2026
+Lý do: hoàn thiện rà soát Web (Gói B2 – phiên ghi nhớ đăng nhập và giao dịch các luồng ghi nhiều bước).
+Thay đổi: Auth.cs khóa theo TokenHash và tái dùng phiên vừa khôi phục trong 5s để chống tạo phiên RAM & AuditLog trùng sau restart; bọc Sql.Tx + AppLock cho AddRejects (Analysis.cs, tự dọn ảnh nếu rollback), AdminSave/AddVersion/AdminCopy (CheckSheet.cs) và PlanRun.Save (PlanRun.cs).

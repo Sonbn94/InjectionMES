@@ -659,39 +659,54 @@ namespace MesWeb
             {
                 string code = c.S("code", "").Trim(); if (code.Length == 0) code = NewCode();
                 if (!Regex.IsMatch(code, "^[A-Za-z0-9_\\-]{1,30}$")) throw new ApiException(400, "Mã loại chỉ gồm chữ, số, gạch.");
-                if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsTemplate WHERE Code = @c", "@c", code)) > 0) throw new ApiException(409, "Mã loại đã tồn tại.");
-                id = Convert.ToInt32(Sql.Scalar("INSERT dbo.CsTemplate (Code, Name, DocCode, TargetKind, TargetList, FillRole, ConfirmRole, Active, Sort, CreatedBy) OUTPUT INSERTED.Id VALUES (@c, @n, @d, @k, @tl, @f, @cf, 1, @s, @u)",
-                                                "@c", code, "@n", name, "@d", (object)(doc.Length == 0 ? null : doc), "@k", kind, "@tl", (object)tlJson, "@f", fill, "@cf", conf, "@s", sort, "@u", c.Session.UserName));
-                AddVersion(id, defJson, c.Session.UserName);
+                id = Sql.Tx(tx =>
+                {
+                    tx.AppLock("cs:tpl:new", 10000, "Đang có người khác tạo mẫu check sheet – thử lại sau vài giây.");
+                    if (Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM dbo.CsTemplate WHERE Code = @c", "@c", code)) > 0) throw new ApiException(409, "Mã loại đã tồn tại.");
+                    int nid = Convert.ToInt32(tx.Scalar("INSERT dbo.CsTemplate (Code, Name, DocCode, TargetKind, TargetList, FillRole, ConfirmRole, Active, Sort, CreatedBy) OUTPUT INSERTED.Id VALUES (@c, @n, @d, @k, @tl, @f, @cf, 1, @s, @u)",
+                                                        "@c", code, "@n", name, "@d", (object)(doc.Length == 0 ? null : doc), "@k", kind, "@tl", (object)tlJson, "@f", fill, "@cf", conf, "@s", sort, "@u", c.Session.UserName));
+                    AddVersion(tx, nid, defJson, c.Session.UserName);
+                    return nid;
+                });
                 c.Audit("Check sheet thêm loại", name);
                 return Json.Obj("ok", true, "id", id);
             }
-            var cur = LoadTpl(id);
-            bool hasSheets = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsSheet WHERE TemplateId = @t", "@t", id)) > 0;
-            if (hasSheets && cur.Kind != kind) throw new ApiException(400, "Loại đã có phiếu, không đổi được loại đối tượng. Hãy sao chép sang loại mới.");
-            Sql.Exec("UPDATE dbo.CsTemplate SET Name = @n, DocCode = @d, TargetKind = @k, TargetList = @tl, FillRole = @f, ConfirmRole = @cf, Sort = @s WHERE Id = @i",
-                     "@n", name, "@d", (object)(doc.Length == 0 ? null : doc), "@k", kind, "@tl", (object)tlJson, "@f", fill, "@cf", conf, "@s", sort, "@i", id);
-            bool changed = cur.CurrentVerId == 0 || VerJson(cur.CurrentVerId) != defJson;
-            if (changed) AddVersion(id, defJson, c.Session.UserName);
+            bool changed = Sql.Tx(tx =>
+            {
+                tx.AppLock("cs:tpl:" + id, 10000, "Đang có người khác sửa mẫu check sheet này – thử lại sau vài giây.");
+                var cur = LoadTpl(id);
+                bool hasSheets = Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM dbo.CsSheet WHERE TemplateId = @t", "@t", id)) > 0;
+                if (hasSheets && cur.Kind != kind) throw new ApiException(400, "Loại đã có phiếu, không đổi được loại đối tượng. Hãy sao chép sang loại mới.");
+                tx.Exec("UPDATE dbo.CsTemplate SET Name = @n, DocCode = @d, TargetKind = @k, TargetList = @tl, FillRole = @f, ConfirmRole = @cf, Sort = @s WHERE Id = @i",
+                        "@n", name, "@d", (object)(doc.Length == 0 ? null : doc), "@k", kind, "@tl", (object)tlJson, "@f", fill, "@cf", conf, "@s", sort, "@i", id);
+                bool ch = cur.CurrentVerId == 0 || VerJson(cur.CurrentVerId) != defJson;
+                if (ch) AddVersion(tx, id, defJson, c.Session.UserName);
+                return ch;
+            });
             c.Audit("Check sheet sửa loại", name + (changed ? " (phiên bản mới)" : ""));
             return Json.Obj("ok", true, "id", id, "newVersion", changed);
         }
-        static void AddVersion(int tplId, string defJson, string user)
+        static void AddVersion(SqlTx tx, int tplId, string defJson, string user)
         {
-            int ver = Convert.ToInt32(Sql.Scalar("SELECT ISNULL(MAX(Ver), 0) + 1 FROM dbo.CsTemplateVer WHERE TemplateId = @t", "@t", tplId));
-            int vid = Convert.ToInt32(Sql.Scalar("INSERT dbo.CsTemplateVer (TemplateId, Ver, Definition, CreatedBy) OUTPUT INSERTED.Id VALUES (@t, @v, @d, @u)", "@t", tplId, "@v", ver, "@d", defJson, "@u", user));
-            Sql.Exec("UPDATE dbo.CsTemplate SET CurrentVerId = @v WHERE Id = @t; INSERT dbo.CsHistory (ByUser, Action, NewValue) VALUES (@u, 'Template', @nv)", "@v", vid, "@t", tplId, "@u", user, "@nv", "mẫu " + tplId + " phiên bản " + ver);
+            int ver = Convert.ToInt32(tx.Scalar("SELECT ISNULL(MAX(Ver), 0) + 1 FROM dbo.CsTemplateVer WHERE TemplateId = @t", "@t", tplId));
+            int vid = Convert.ToInt32(tx.Scalar("INSERT dbo.CsTemplateVer (TemplateId, Ver, Definition, CreatedBy) OUTPUT INSERTED.Id VALUES (@t, @v, @d, @u)", "@t", tplId, "@v", ver, "@d", defJson, "@u", user));
+            tx.Exec("UPDATE dbo.CsTemplate SET CurrentVerId = @v WHERE Id = @t; INSERT dbo.CsHistory (ByUser, Action, NewValue) VALUES (@u, 'Template', @nv)", "@v", vid, "@t", tplId, "@u", user, "@nv", "mẫu " + tplId + " phiên bản " + ver);
         }
 
         static object AdminCopy(Ctx c)
         {
             NeedInstalled();
             var t = LoadTpl(int.Parse(c.Route["id"]));
-            int id = Convert.ToInt32(Sql.Scalar("INSERT dbo.CsTemplate (Code, Name, DocCode, TargetKind, TargetList, FillRole, ConfirmRole, Active, Sort, CreatedBy) OUTPUT INSERTED.Id " +
-                                                "VALUES (@c, @n, @d, @k, @tl, @f, @cf, 0, @s, @u)",
-                                                "@c", NewCode(), "@n", (t.Name + " (bản sao)").Length > 120 ? t.Name.Substring(0, 100) + " (bản sao)" : t.Name + " (bản sao)", "@d", (object)t.DocCode, "@k", t.Kind,
-                                                "@tl", (object)t.TargetList, "@f", t.FillRole, "@cf", t.ConfirmRole, "@s", t.Sort + 1, "@u", c.Session.UserName));
-            if (t.CurrentVerId > 0) AddVersion(id, VerJson(t.CurrentVerId), c.Session.UserName);
+            string verJson = t.CurrentVerId > 0 ? VerJson(t.CurrentVerId) : null;
+            int id = Sql.Tx(tx =>
+            {
+                int nid = Convert.ToInt32(tx.Scalar("INSERT dbo.CsTemplate (Code, Name, DocCode, TargetKind, TargetList, FillRole, ConfirmRole, Active, Sort, CreatedBy) OUTPUT INSERTED.Id " +
+                                                    "VALUES (@c, @n, @d, @k, @tl, @f, @cf, 0, @s, @u)",
+                                                    "@c", NewCode(), "@n", (t.Name + " (bản sao)").Length > 120 ? t.Name.Substring(0, 100) + " (bản sao)" : t.Name + " (bản sao)", "@d", (object)t.DocCode, "@k", t.Kind,
+                                                    "@tl", (object)t.TargetList, "@f", t.FillRole, "@cf", t.ConfirmRole, "@s", t.Sort + 1, "@u", c.Session.UserName));
+                if (verJson != null) AddVersion(tx, nid, verJson, c.Session.UserName);
+                return nid;
+            });
             c.Audit("Check sheet sao chép loại", t.Name);
             return Json.Obj("ok", true, "id", id);
         }

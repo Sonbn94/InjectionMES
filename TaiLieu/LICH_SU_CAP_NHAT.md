@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-04 (c) – Web backend: chống phiên/Audit trùng khi khôi phục ghi nhớ & bọc giao dịch Reject/CheckSheet/PlanRun (gói `2026-12-04c_web_phien_giao_dich`)
+- **Cài:** 04/12/2026 09:39 (chỉ `Web\MesWeb.exe`, không SQL / Collector / wwwroot). Backup: `C:\InjectionMES\Backup\2026-12-04c_web_phien_giao_dich_20261204_093924\Web`.
+- **Lý do:** hoàn thiện rà soát Web (`D3.5`, `D4.4` – Gói B2).
+- **Nội dung:** `src/MesWeb/Auth.cs`: khóa theo `TokenHash` và tái dùng phiên vừa khôi phục trong 5s ở `RememberTokens.Restore` (tránh 6–8 request song song sau restart tạo nhiều phiên RAM & ghi `AuditLog` trùng). Bọc `Sql.Tx` + `tx.AppLock` cho `Analysis.AddRejects` (kiểm tra tổng lỗi trong transaction, tự xóa ảnh nếu rollback), `CheckSheet.AdminSave`/`AddVersion`/`AdminCopy` (chống trùng `MAX(Ver)+1`) và `PlanRun.Save` (chống trùng dòng `MachineItemRun`).
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi; `ChayKiemTra.bat --trang=overview,rejects,checksheet,checksheetcfg,analysis` trên `MES_THU`: 5 trang × 3 cỡ – 0 lỗi. Sau cài: 4 dịch vụ `Running`, Web HTTP `200`. Không đổi giao diện → không cần sửa HDSD.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ MesWeb trước).
+
+---
 ## 2026-12-04 (b) – SQL: khóa sp_getapplock trong usp_CalcOee/usp_CalcShotHour & tự nối > 30 ngày (gói `2026-12-04b_sql_applock_oee_tu_noi`)
 - **Cài:** 04/12/2026 09:35 (chỉ SQL `70_ApplockOeeVaTuNoi.sql`, không dừng dịch vụ Collector/Web).
 - **Lý do:** hoàn thiện rà soát SQL (`B4.2` + ghi nhận sau review `W1–W3` về việc `InjectionCollector` gọi `usp_CalcOee` không qua khóa `CalcOee` của `MesWeb`).
@@ -2260,3 +2268,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-04a_pwa_pagecontext** lúc 2026-12-04 09:31:15 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04a_pwa_pagecontext_20261204_093104`
 
 > **Đã cài gói 2026-12-04b_sql_applock_oee_tu_noi** lúc 2026-12-04 09:35:27 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04b_sql_applock_oee_tu_noi_20261204_093527`
+
+> **Đã cài gói 2026-12-04c_web_phien_giao_dich** lúc 2026-12-04 09:39:32 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04c_web_phien_giao_dich_20261204_093924`

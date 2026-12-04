@@ -248,37 +248,39 @@ namespace MesWeb
             if (Convert.ToInt32(matchCnt) == 0)
                 throw new ApiException(409, string.Format("Mã {0} không ghép với khuôn {1} (tab Ghép khuôn).", itemCode, moldName));
 
-            var curDt = Sql.Query(
-                "SELECT TOP 1 Id, ItemCode " +
-                "FROM dbo.MachineItemRun " +
-                "WHERE MachineId = @m AND StartTime >= @mountedAt AND StartTime <= @t " +
-                "ORDER BY StartTime DESC, Id DESC",
-                "@m", machineId, "@mountedAt", mountedAt, "@t", startTime);
-            if (curDt.Rows.Count > 0 && string.Equals(Str(curDt.Rows[0], "ItemCode"), itemCode, StringComparison.OrdinalIgnoreCase))
-            {
-                return Json.Obj("ok", true, "id", Convert.ToInt32(curDt.Rows[0]["Id"]), "same", true);
-            }
-
             string user = c.Session == null ? null : c.Session.UserName;
-            object existingObj = Sql.Scalar(
-                "SELECT TOP 1 Id FROM dbo.MachineItemRun WHERE MachineId = @m AND StartTime = @t",
-                "@m", machineId, "@t", startTime);
-
-            int id;
-            if (existingObj != null && !(existingObj is DBNull))
+            bool same = false;
+            int id = Sql.Tx(tx =>
             {
-                id = Convert.ToInt32(existingObj);
-                Sql.Exec(
-                    "UPDATE dbo.MachineItemRun SET ItemCode = @c, CreatedBy = @u WHERE Id = @id",
-                    "@c", itemCode, "@u", (object)user ?? DBNull.Value, "@id", id);
-            }
-            else
-            {
-                id = Convert.ToInt32(Sql.Scalar(
+                tx.AppLock("runitem:" + machineId, 10000, "Đang có người khác khai báo mã chạy cho máy này – thử lại sau vài giây.");
+                var curDt = tx.Query(
+                    "SELECT TOP 1 Id, ItemCode " +
+                    "FROM dbo.MachineItemRun " +
+                    "WHERE MachineId = @m AND StartTime >= @mountedAt AND StartTime <= @t " +
+                    "ORDER BY StartTime DESC, Id DESC",
+                    "@m", machineId, "@mountedAt", mountedAt, "@t", startTime);
+                if (curDt.Rows.Count > 0 && string.Equals(Str(curDt.Rows[0], "ItemCode"), itemCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    same = true;
+                    return Convert.ToInt32(curDt.Rows[0]["Id"]);
+                }
+                object existingObj = tx.Scalar(
+                    "SELECT TOP 1 Id FROM dbo.MachineItemRun WHERE MachineId = @m AND StartTime = @t",
+                    "@m", machineId, "@t", startTime);
+                if (existingObj != null && !(existingObj is DBNull))
+                {
+                    int eid = Convert.ToInt32(existingObj);
+                    tx.Exec(
+                        "UPDATE dbo.MachineItemRun SET ItemCode = @c, CreatedBy = @u WHERE Id = @id",
+                        "@c", itemCode, "@u", (object)user ?? DBNull.Value, "@id", eid);
+                    return eid;
+                }
+                return Convert.ToInt32(tx.Scalar(
                     "INSERT INTO dbo.MachineItemRun (MachineId, ItemCode, StartTime, CreatedBy) " +
                     "OUTPUT INSERTED.Id VALUES (@m, @c, @t, @u)",
                     "@m", machineId, "@c", itemCode, "@t", startTime, "@u", (object)user ?? DBNull.Value));
-            }
+            });
+            if (same) return Json.Obj("ok", true, "id", id, "same", true);
 
             c.Audit("Mã đang chạy", string.Format("máy {0} → mã {1} từ {2:dd/MM HH:mm}", machineCode, itemCode, startTime));
             return Json.Obj("ok", true, "id", id);

@@ -122,14 +122,20 @@ namespace MesWeb
             if (items.Count > 50) throw new ApiException(400, "Tối đa 50 loại lỗi mỗi lần lưu.");
             long total = items.Sum(x => (long)x.Value);
             if (total > 1000000) throw new ApiException(400, "Số lượng lỗi quá lớn.");
-            CheckReject(machine, shift, d, total);
+            CheckReject(SqlTx.None, machine, shift, d, total);
             string note = (c.S("note", "") ?? "").Trim(); if (note.Length > 200) note = note.Substring(0, 200);
+            string lockKey = "reject:" + machine + ":" + shift + ":" + d.ToString("yyyyMMdd");
 
             if (!Installed())
             {
-                foreach (var it in items)
-                    Sql.Exec("INSERT dbo.Reject (MachineId, ShiftDate, ShiftId, Qty, DefectType, Note, EnteredBy) VALUES (@m, @d, @s, @q, @t, @n, @u)",
-                             "@m", machine, "@d", d, "@s", shift, "@q", it.Value, "@t", it.Key, "@n", note, "@u", c.Session.UserName);
+                Sql.Tx(tx =>
+                {
+                    tx.AppLock(lockKey, 10000, "Đang có người khác nhập lỗi cho máy/ca này – thử lại sau vài giây.");
+                    CheckReject(tx, machine, shift, d, total);
+                    foreach (var it in items)
+                        tx.Exec("INSERT dbo.Reject (MachineId, ShiftDate, ShiftId, Qty, DefectType, Note, EnteredBy) VALUES (@m, @d, @s, @q, @t, @n, @u)",
+                                "@m", machine, "@d", d, "@s", shift, "@q", it.Value, "@t", it.Key, "@n", note, "@u", c.Session.UserName);
+                });
                 c.Audit("Nhập lỗi", "máy " + machine + " " + d.ToString("dd/MM/yyyy") + " ca " + shift + ": " + string.Join(", ", items.Select(x => x.Value + " " + x.Key)));
                 return Json.Obj("rows", items.Count);
             }
@@ -161,15 +167,23 @@ namespace MesWeb
                 photo = PhotoStore.Save(PhotoStore.LoiDuc, c.S("photo"), "L" + machine, stamp, now);
             }
 
-            var sql = new System.Text.StringBuilder("SET XACT_ABORT ON; BEGIN TRAN; ");
-            var args = new List<object> { "@m", machine, "@d", d, "@s", shift, "@k", (object)mold ?? DBNull.Value, "@kind", kind, "@n", note, "@u", c.Session.UserName, "@p", (object)photo ?? DBNull.Value };
-            for (int i = 0; i < items.Count; i++)
+            try
             {
-                sql.Append("INSERT dbo.Reject (MachineId, ShiftDate, ShiftId, Qty, DefectType, Note, EnteredBy, MoldId, Kind, PhotoFile) VALUES (@m, @d, @s, @q" + i + ", @t" + i + ", @n, @u, @k, @kind, @p); ");
-                args.Add("@q" + i); args.Add(items[i].Value); args.Add("@t" + i); args.Add(items[i].Key);
+                Sql.Tx(tx =>
+                {
+                    tx.AppLock(lockKey, 10000, "Đang có người khác nhập lỗi cho máy/ca này – thử lại sau vài giây.");
+                    CheckReject(tx, machine, shift, d, total);
+                    foreach (var it in items)
+                        tx.Exec("INSERT dbo.Reject (MachineId, ShiftDate, ShiftId, Qty, DefectType, Note, EnteredBy, MoldId, Kind, PhotoFile) VALUES (@m, @d, @s, @q, @t, @n, @u, @k, @kind, @p)",
+                                "@m", machine, "@d", d, "@s", shift, "@q", it.Value, "@t", it.Key, "@n", note, "@u", c.Session.UserName,
+                                "@k", (object)mold ?? DBNull.Value, "@kind", kind, "@p", (object)photo ?? DBNull.Value);
+                });
             }
-            sql.Append("COMMIT;");
-            Sql.Exec(sql.ToString(), args.ToArray());
+            catch
+            {
+                if (photo != null) PhotoStore.Delete(photo);
+                throw;
+            }
             c.Audit(kind == 1 ? "Nhập phế khởi động" : "Nhập lỗi",
                     "máy " + machine + (mold.HasValue ? " khuôn " + mold : "") + " " + d.ToString("dd/MM/yyyy") + " ca " + shift + ": " + string.Join(", ", items.Select(x => x.Value + " " + x.Key)));
             RecalcOee(d, d);
@@ -317,18 +331,23 @@ namespace MesWeb
         /// <summary>Số lỗi nhập (cộng các lần đã nhập) không được vượt số sản phẩm máy làm ra trong ca đó; ca chưa bắt đầu thì chưa nhập được.</summary>
         internal static void CheckReject(int machine, int shift, DateTime date, long qty)
         {
-            var s = Sql.Query("SELECT Name, StartTime, EndTime, Active FROM dbo.Shift WHERE ShiftId = @s", "@s", shift);
+            CheckReject(SqlTx.None, machine, shift, date, qty);
+        }
+
+        internal static void CheckReject(SqlTx tx, int machine, int shift, DateTime date, long qty)
+        {
+            var s = tx.Query("SELECT Name, StartTime, EndTime, Active FROM dbo.Shift WHERE ShiftId = @s", "@s", shift);
             if (s.Rows.Count == 0) throw new ApiException(400, "Ca không tồn tại.");
-            if (Sql.Scalar("SELECT 1 FROM dbo.Machine WHERE MachineId = @m", "@m", machine) == null) throw new ApiException(400, "Máy không tồn tại.");
+            if (tx.Scalar("SELECT 1 FROM dbo.Machine WHERE MachineId = @m", "@m", machine) == null) throw new ApiException(400, "Máy không tồn tại.");
             TimeSpan st = (TimeSpan)s.Rows[0][1], en = (TimeSpan)s.Rows[0][2];
             DateTime a = date + st, b = (en <= st ? date.AddDays(1) : date) + en;
             if (a > DateTime.Now) throw new ApiException(400, Convert.ToString(s.Rows[0][0]) + " ngày " + date.ToString("dd/MM/yyyy") + " chưa bắt đầu – chưa nhập lỗi được.");
-            long parts = Convert.ToInt64(Sql.Scalar(
+            long parts = Convert.ToInt64(tx.Scalar(
                 "SELECT ISNULL(SUM(CAST(s.ShotDelta AS bigint) * ISNULL(md.Cavity, 1)), 0) FROM dbo.Shot s " +
                 "OUTER APPLY (SELECT TOP (1) mc.MoldId FROM dbo.MoldChange mc WHERE mc.MachineId = s.MachineId AND mc.StartTime <= s.Ts ORDER BY mc.StartTime DESC, mc.Id DESC) cm " +
                 "LEFT JOIN dbo.Mold md ON md.MoldId = cm.MoldId WHERE s.MachineId = @m AND s.Ts >= @a AND s.Ts < @b", "@m", machine, "@a", a, "@b", b));
-            long done = Convert.ToInt64(Sql.Scalar("SELECT ISNULL(SUM(CAST(Qty AS bigint)), 0) FROM dbo.Reject WHERE MachineId = @m AND ShiftDate = @d AND ShiftId = @s",
-                                                   "@m", machine, "@d", date, "@s", shift));
+            long done = Convert.ToInt64(tx.Scalar("SELECT ISNULL(SUM(CAST(Qty AS bigint)), 0) FROM dbo.Reject WHERE MachineId = @m AND ShiftDate = @d AND ShiftId = @s",
+                                                  "@m", machine, "@d", date, "@s", shift));
             if (done + qty > parts)
                 throw new ApiException(400, "Tổng số lỗi (" + (done + qty).ToString("N0", Vi) + (done > 0 ? ", gồm " + done.ToString("N0", Vi) + " đã nhập trước" : "") +
                                             ") vượt số sản phẩm máy làm ra trong ca (" + parts.ToString("N0", Vi) + "). Kiểm tra lại máy, ngày, ca.");

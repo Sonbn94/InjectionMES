@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using InjectionCollector.Core;
@@ -157,45 +158,88 @@ namespace MesWeb
             catch (Exception ex) { LogErr("tạo mã", ex); return null; }
         }
 
+        class RecentRestore { public Session Session; public string Client; public DateTime At; }
+        static readonly object _restoreLock = new object();
+        static readonly Dictionary<string, object> _hashLocks = new Dictionary<string, object>();
+        static readonly Dictionary<string, RecentRestore> _recent = new Dictionary<string, RecentRestore>();
+
+        static object LockForHash(string h)
+        {
+            lock (_restoreLock)
+            {
+                object lk;
+                if (!_hashLocks.TryGetValue(h, out lk))
+                {
+                    if (_hashLocks.Count > 256) _hashLocks.Clear();
+                    lk = new object();
+                    _hashLocks[h] = lk;
+                }
+                return lk;
+            }
+        }
+
         /// <summary>
         /// Mã còn hạn + tài khoản còn hoạt động → phiên mới; ngược lại null (mã sai/hết hạn bị xóa).
         /// 26/11/2026: mỗi lần dùng cấp mã mới (newToken, sống Days ngày); yêu cầu song song trong 2 phút không nhận mã mới (newToken = null)
         /// để không ghi đè mã vừa cấp. Mã cũ còn tối đa 1 ngày (27/11/2026 – phòng phản hồi mang mã mới bị mất).
+        /// 04/12/2026 (B2): khóa theo TokenHash + tái dùng phiên vừa tạo trong 5 s để nhiều request song song sau restart không tạo 6–8 phiên RAM & Audit trùng.
         /// </summary>
         public static Session Restore(string token, string client, string userAgent, out string newToken)
         {
             newToken = null;
             if (string.IsNullOrEmpty(token) || token.Length != 64) return null;
-            try
+            var h = HashOf(token);
+            string hk = Convert.ToBase64String(h);
+            lock (LockForHash(hk))
             {
-                var h = HashOf(token);
-                var t = Sql.Query("SELECT u.UserId, u.UserName, u.FullName, u.Role, u.MustChangePassword, u.VpnAccess FROM dbo.LoginToken k " +
-                                  "JOIN dbo.AppUser u ON u.UserId = k.UserId WHERE k.TokenHash = @h AND k.ExpiresAt > SYSDATETIME() AND u.Active = 1", "@h", h);
-                if (t.Rows.Count != 1) { Remove(token); return null; }
-                var r = t.Rows[0];
-                Role role;
-                if (!Enum.TryParse(Convert.ToString(r["Role"]), true, out role)) return null;
-                var s = Sessions.Create(Convert.ToInt32(r["UserId"]), Convert.ToString(r["UserName"]), Convert.ToString(r["FullName"]), role, client);
-                s.MustChange = Convert.ToBoolean(r["MustChangePassword"]);
-                s.Vpn = Convert.ToBoolean(r["VpnAccess"]);
-                if (NetZone.Blocked(client, s.Vpn)) { Sessions.Remove(s.Token); return null; }      // ngoài mạng công ty mà không được dùng VPN
-                // 27/11/2026: chỉ 1 yêu cầu trong 2 phút được đổi mã (yêu cầu song song thấy 0 dòng → không đổi). Mã cũ còn dùng được tối đa 1 ngày
-                // kể từ lần đổi đầu (phản hồi mang mã mới có thể bị mất – tải lại trang, Wi-Fi yếu): sau 2 phút thiết bị vẫn gửi mã cũ thì cấp lại mã mới.
-                int mine = Sql.Exec("UPDATE dbo.LoginToken SET LastUsed = SYSDATETIME(), " +
-                                    "ExpiresAt = CASE WHEN ExpiresAt > DATEADD(day, 1, SYSDATETIME()) THEN DATEADD(day, 1, SYSDATETIME()) ELSE ExpiresAt END " +
-                                    "WHERE TokenHash = @h AND (LastUsed IS NULL OR LastUsed < DATEADD(minute, -2, SYSDATETIME()))", "@h", h);
-                if (mine == 1)
+                DateTime now = DateTime.Now;
+                lock (_restoreLock)
                 {
-                    newToken = Create(s.UserId, client, userAgent);
-                    if (newToken == null)   // không tạo được mã mới: giữ mã cũ như trước (gia hạn)
-                        Sql.Exec("UPDATE dbo.LoginToken SET Client = @c, ExpiresAt = DATEADD(day, @d, SYSDATETIME()) WHERE TokenHash = @h",
-                                 "@c", Cut(client, 100), "@d", Days, "@h", h);
+                    RecentRestore prev;
+                    if (_recent.TryGetValue(hk, out prev) && (now - prev.At).TotalSeconds < 5 && prev.Client == client
+                        && Sessions.Get(prev.Session.Token) != null)
+                        return prev.Session;
                 }
-                Sql.Exec("UPDATE dbo.AppUser SET LastLogin = SYSDATETIME() WHERE UserId = @id", "@id", s.UserId);
-                Sql.Audit(s.UserName, client, "Đăng nhập", "tự động (ghi nhớ đăng nhập)");
-                return s;
+                try
+                {
+                    var t = Sql.Query("SELECT u.UserId, u.UserName, u.FullName, u.Role, u.MustChangePassword, u.VpnAccess FROM dbo.LoginToken k " +
+                                      "JOIN dbo.AppUser u ON u.UserId = k.UserId WHERE k.TokenHash = @h AND k.ExpiresAt > SYSDATETIME() AND u.Active = 1", "@h", h);
+                    if (t.Rows.Count != 1) { Remove(token); return null; }
+                    var r = t.Rows[0];
+                    Role role;
+                    if (!Enum.TryParse(Convert.ToString(r["Role"]), true, out role)) return null;
+                    var s = Sessions.Create(Convert.ToInt32(r["UserId"]), Convert.ToString(r["UserName"]), Convert.ToString(r["FullName"]), role, client);
+                    s.MustChange = Convert.ToBoolean(r["MustChangePassword"]);
+                    s.Vpn = Convert.ToBoolean(r["VpnAccess"]);
+                    if (NetZone.Blocked(client, s.Vpn)) { Sessions.Remove(s.Token); return null; }      // ngoài mạng công ty mà không được dùng VPN
+                    // 27/11/2026: chỉ 1 yêu cầu trong 2 phút được đổi mã (yêu cầu song song thấy 0 dòng → không đổi). Mã cũ còn dùng được tối đa 1 ngày
+                    // kể từ lần đổi đầu (phản hồi mang mã mới có thể bị mất – tải lại trang, Wi-Fi yếu): sau 2 phút thiết bị vẫn gửi mã cũ thì cấp lại mã mới.
+                    int mine = Sql.Exec("UPDATE dbo.LoginToken SET LastUsed = SYSDATETIME(), " +
+                                        "ExpiresAt = CASE WHEN ExpiresAt > DATEADD(day, 1, SYSDATETIME()) THEN DATEADD(day, 1, SYSDATETIME()) ELSE ExpiresAt END " +
+                                        "WHERE TokenHash = @h AND (LastUsed IS NULL OR LastUsed < DATEADD(minute, -2, SYSDATETIME()))", "@h", h);
+                    if (mine == 1)
+                    {
+                        newToken = Create(s.UserId, client, userAgent);
+                        if (newToken == null)   // không tạo được mã mới: giữ mã cũ như trước (gia hạn)
+                            Sql.Exec("UPDATE dbo.LoginToken SET Client = @c, ExpiresAt = DATEADD(day, @d, SYSDATETIME()) WHERE TokenHash = @h",
+                                     "@c", Cut(client, 100), "@d", Days, "@h", h);
+                    }
+                    Sql.Exec("UPDATE dbo.AppUser SET LastLogin = SYSDATETIME() WHERE UserId = @id", "@id", s.UserId);
+                    Sql.Audit(s.UserName, client, "Đăng nhập", "tự động (ghi nhớ đăng nhập)");
+                    lock (_restoreLock)
+                    {
+                        if (_recent.Count > 128)
+                        {
+                            var stale = new List<string>();
+                            foreach (var kv in _recent) if ((now - kv.Value.At).TotalSeconds >= 10) stale.Add(kv.Key);
+                            foreach (var k in stale) _recent.Remove(k);
+                        }
+                        _recent[hk] = new RecentRestore { Session = s, Client = client, At = now };
+                    }
+                    return s;
+                }
+                catch (Exception ex) { LogErr("tự đăng nhập", ex); return null; }
             }
-            catch (Exception ex) { LogErr("tự đăng nhập", ex); return null; }
         }
 
         public static void Remove(string token)

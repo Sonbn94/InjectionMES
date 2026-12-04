@@ -1,20 +1,22 @@
-﻿CẬP NHẬT – 2026-12-04 09:35:27
-Gói: 2026-12-04b_sql_applock_oee_tu_noi
+﻿CẬP NHẬT – 2026-12-04 09:39:24
+Gói: 2026-12-04c_web_phien_giao_dich
 Lý do / nội dung:
    Ngày: 04/12/2026
-   Lý do: hoàn thiện rà soát SQL (B4.2 + đồng bộ khóa CalcOee giữa InjectionCollector và MesWeb).
-   Thay đổi: 70_ApplockOeeVaTuNoi.sql đặt sp_getapplock 'CalcOee' tái nhập được ngay trong usp_CalcOee & usp_CalcShotHour (không RETURN sớm giữa TRY); sửa usp_InheritStopReason không đứt chuỗi khi máy dừng liên tục > 30 ngày; bổ sung 2 ca kiểm thử vào 99_SelfTest.sql.
-1. Chạy 70_ApplockOeeVaTuNoi.sql ...
-   Changed database context to 'MES'.
+   Lý do: hoàn thiện rà soát Web (Gói B2 – phiên ghi nhớ đăng nhập và giao dịch các luồng ghi nhiều bước).
+   Thay đổi: Auth.cs khóa theo TokenHash và tái dùng phiên vừa khôi phục trong 5s để chống tạo phiên RAM & AuditLog trùng sau restart; bọc Sql.Tx + AppLock cho AddRejects (Analysis.cs, tự dọn ảnh nếu rollback), AdminSave/AddVersion/AdminCopy (CheckSheet.cs) và PlanRun.Save (PlanRun.cs).
+2. Cập nhật Web (dịch vụ MesWeb)
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-04c_web_phien_giao_dich_20261204_093924\Web
+   + MesWeb.exe
+   Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261204.log:
-     2026-12-04 09:31:11 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-04 09:31:11 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-12-04 09:31:12 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1061 dòng KH ca, 73 mã, ngày 20/10–01/01, PO tuần 32 mã, bỏ 100 mã không Injection
-     2026-12-04 09:31:41 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-12-04 09:33:11 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 04/12/2026 (file năm khác?).
+     2026-12-04 09:38:51 OCR bộ đếm: 1629 ms · gemini-3.1-flash-lite-preview · Key 1 · 830+77 tok
+     2026-12-04 09:38:51 OCR bộ đếm: khuôn #26 AI đọc 1797 – nghi sai: chỉ đọc được 6/7 chữ số, có thể thiếu số
+     2026-12-04 09:39:24 === MesWeb đã dừng ===
+     2026-12-04 09:39:27 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-04 09:39:27 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-04b_sql_applock_oee_tu_noi_20261204_093527\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-04c_web_phien_giao_dich_20261204_093924\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
