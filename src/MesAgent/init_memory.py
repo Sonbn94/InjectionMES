@@ -321,7 +321,7 @@ def init_memory(mem_dir: Path, machines: list[dict] | None = None, force: bool =
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Khởi tạo thư mục File-based Memory cho Always-on MES Agent")
-    ap.add_argument("--memory-dir", default=r"C:\mes_agent\memory", help="Đường dẫn thư mục memory gốc")
+    ap.add_argument("--memory-dir", default=r"C:\InjectionMES\MesAgent\memory", help="Đường dẫn thư mục memory gốc")
     ap.add_argument("--config", default="", help="Đường dẫn config.json nếu muốn đọc danh sách máy từ SQL")
     ap.add_argument("--force", action="store_true", help="Ghi đè lại các tệp mẫu")
     args = ap.parse_args()

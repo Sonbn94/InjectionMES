@@ -378,7 +378,8 @@ _donggoi_tmp/
 # Thông tin nhân sự có tên người – CHỈ lưu trên server, không đưa lên GitHub (anh Sơn chốt 02/12/2026)
 RiengTu/
 
-# Python Always-on MES Agent (runtime nằm riêng ở C:\mes_agent)
+# Python Always-on MES Agent (runtime nằm riêng ở C:\InjectionMES\MesAgent)
+MesAgent/
 __pycache__/
 *.py[cod]
 src/MesAgent/.venv/

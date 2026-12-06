@@ -6,8 +6,8 @@
 [CmdletBinding()]
 param(
     [string]$CodeDir = 'C:\InjectionMES\src\MesAgent',
-    [string]$DataDir = 'C:\mes_agent',
-    [string]$ConfigPath = 'C:\mes_agent\config.json',
+    [string]$DataDir = 'C:\InjectionMES\MesAgent',
+    [string]$ConfigPath = 'C:\InjectionMES\MesAgent\config.json',
     [switch]$WhatIfOnly
 )
 

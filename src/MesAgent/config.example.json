@@ -10,8 +10,8 @@
     "trust_server_certificate": "yes",
     "timeout_sec": 15
   },
-  "memory_dir": "C:\\mes_agent\\memory",
-  "log_dir": "C:\\mes_agent\\logs",
+  "memory_dir": "C:\\InjectionMES\\MesAgent\\memory",
+  "log_dir": "C:\\InjectionMES\\MesAgent\\logs",
   "worker": {
     "poll_interval_sec": 12,
     "debounce_sec": 45,

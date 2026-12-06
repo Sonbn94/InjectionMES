@@ -61,7 +61,7 @@ def run_cycle(db: AgentDb, watcher: AgentWatcher, runner: LiveAgentRunner, cfg: 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Always-on MES Agent Worker")
-    ap.add_argument("--config", default=r"C:\mes_agent\config.json", help="Đường dẫn tệp config.json")
+    ap.add_argument("--config", default=r"C:\InjectionMES\MesAgent\config.json", help="Đường dẫn tệp config.json")
     ap.add_argument("--once", action="store_true", help="Chỉ chạy 1 chu kỳ rồi thoát (dùng cho kiểm thử)")
     ap.add_argument("--force-scan", action="store_true", help="Ép chạy bộ quét Watcher ngay lập tức")
     args = ap.parse_args()

@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA_DIR = Path(r"C:\mes_agent")
+DATA_DIR = Path(r"C:\InjectionMES\MesAgent")
 sys.path.insert(0, str(ROOT))
 
 from agent.config import load_config

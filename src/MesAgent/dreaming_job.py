@@ -436,7 +436,7 @@ def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, injec
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Dreaming Job hàng đêm cho Always-on MES Agent")
-    ap.add_argument("--config", default=r"C:\mes_agent\config.json", help="Đường dẫn config.json")
+    ap.add_argument("--config", default=r"C:\InjectionMES\MesAgent\config.json", help="Đường dẫn config.json")
     ap.add_argument("--archive-min-hours", type=float, default=24.0, help="Số giờ monitoring ổn định trước khi archive (mặc định 24h)")
     ap.add_argument("--inject-bloat-lines", type=int, default=0, help="Chỉ dùng cho test Guardrails: bơm thêm dòng vào MEMORY.md")
     args = ap.parse_args()
