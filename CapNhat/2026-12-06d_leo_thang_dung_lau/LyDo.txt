@@ -1,0 +1,5 @@
+﻿Ngày 06/12/2026 (d)
+Lý do: Xử lý kẽ hở báo dừng máy sơ bộ lúc 5p rồi kéo dài > 2h cùng 5 biến thể tương tự.
+Thay đổi:
+- Lớp 1 (MesWeb Api.cs + app.js + app.css): bật cờ Cần bổ sung (NeedDetail) cho sự cố/KHAC >= 30p thiếu chi tiết hoặc DUNGNGAN >= 15p; giữ hiện trong lọc chưa xong & badge đếm; chặn chọn DUNGNGAN cho lần dừng >= 15p.
+- Lớp 2 (SQL 74_AgentMes_LeoThang.sql + MesAgent): view vw_AgentEscalations tự leo thang WARN (60p) -> HIGH (120p + Web Push) cho 5 tình huống (DETAIL_MISSING_LONG, RESOLVED_STILL_STOPPED, STALE_INCIDENT, PLANNED_MOLD_OVERRUN, INTERMITTENT_STOP), có chốt chống báo giả khi nghỉ xưởng hàng loạt >= 15 máy.

@@ -3546,7 +3546,12 @@ function dtEntryTab(box, params) {
   function reasonCell(v, r) {
     if (!edit) return v || '';
     var need = !v || r.NoReason;
-    return btn(v || 'Chọn lý do', function () { dtQuick([r], grouped(), done); }, 'rbtn' + (need ? ' need' : ''), need ? 'hand-click' : 'pencil');
+    if (need) return btn(v || 'Chọn lý do', function () { dtQuick([r], grouped(), done); }, 'rbtn need', 'hand-click');
+    if (r.NeedDetail) {
+      var lbl = r.ReasonCode === 'DUNGNGAN' ? 'Dừng ngắn · Đổi lý do' : (v || 'Lý do') + ' · Bổ sung';
+      return btn(lbl, function () { dtQuick([r], grouped(), done); }, 'rbtn need-det', 'alert-triangle');
+    }
+    return btn(v, function () { dtQuick([r], grouped(), done); }, 'rbtn', 'pencil');
   }
   function done() { reload(); refreshDtBadge(); }
   function loadSum() {
@@ -3554,8 +3559,10 @@ function dtEntryTab(box, params) {
     api('GET', '/api/downtime/pending?' + qs({ machine: machine.value, from: from.value + 'T00:00' })).then(function (s) {
       DT_CFG.minMinutes = s.minMinutes; DT_CFG.runSec = s.runSec;
       if (f0 && !raw.checked && !minM.dataset.touched) minM.value = s.minMinutes;
+      var noR = Math.max(0, (s.pending || 0) - (s.needDetail || 0));
+      var detTxt = s.needDetail > 0 ? ' · cần bổ sung ' + s.needDetail + ' lần' : '';
       sum.textContent = 'Hỏi lý do khi dừng từ ' + s.minMinutes + ' phút (gộp các lần dừng cách nhau dưới ' + Math.round(s.runSec / 60 * 10) / 10 + ' phút chạy). Từ ' +
-        from.value.split('-').reverse().join('/') + ': ' + s.longCount + ' lần dừng dài, ' + num(s.longMinutes, 0) + ' phút – chưa có lý do ' + s.pending + ' lần (' + num(s.pendingMinutes, 0) +
+        from.value.split('-').reverse().join('/') + ': ' + s.longCount + ' lần dừng dài, ' + num(s.longMinutes, 0) + ' phút – chưa có lý do ' + noR + ' lần' + detTxt + ' (' + num(s.pendingMinutes, 0) +
         ' phút) · dừng ngắn ' + num(s.shortCount) + ' lần, ' + num(s.shortMinutes, 0) + ' phút (không cần lý do).';
     }, function () { sum.textContent = ''; });
   }
@@ -3802,6 +3809,8 @@ function dtQuick(rows, grouped, after) {
     }
   }, curCode, r.Suggest);
   drawL2(curCode);
+  if (curCode && (curCode === 'KHAC' || stopMin >= detailMin))
+    note.input.placeholder = 'Ghi chú chi tiết (từ 5 ký tự nếu không chọn cấp 2)';
 
   function close() { note.stopVoice(); ov.remove(); document.removeEventListener('keydown', key); }
   function key(e) { if (e.key === 'Escape') close(); }

@@ -537,22 +537,33 @@ namespace MesWeb
                 "@f", from, "@t", to, "@m", (object)c.QInt("machine"));
         }
 
+        static int DtDetailSec() { return Math.Max(0, SysSettings.Int("dtDetailMinMinutes")) * 60; }
+
         static object Downtime(Ctx c)
         {
             // 27/11/2026 (gói 27f): lọc StatusEvent theo ngày TRƯỚC khi tính LEAD (view vw_StatusInterval tính LEAD trên cả bảng rồi mới lọc → chậm dần theo lịch sử).
             // Sự kiện kế tiếp luôn bắt đầu sau @f nên EndTime y như view.
             bool det = AgentApi.HasDetailCols();
+            int detSec = DtDetailSec();
             string detIn = det ? ", e.ReasonL2Json, e.WorkflowStatus" : "";
             string detOut = det ? ", e.ReasonL2Json, e.WorkflowStatus" : "";
+            string needExpr = det
+                ? "CASE WHEN (e.ReasonCode IN ('MAYHONG','KHUON','CHATLUONG','KHAC') AND @detSec > 0 AND DATEDIFF(second, e.StartTime, e.EndTime) >= @detSec " +
+                  "AND ISNULL(LTRIM(RTRIM(e.ReasonL2Json)), N'') IN (N'', N'[]') AND LEN(LTRIM(RTRIM(ISNULL(e.Note, N'')))) < 5) " +
+                  "OR (e.ReasonCode = 'DUNGNGAN' AND DATEDIFF(second, e.StartTime, e.EndTime) >= 900) THEN 1 ELSE 0 END"
+                : "0";
             return Sql.Query(
                 "WITH e AS (SELECT e.Id, e.MachineId, e.StartTime, e.Status, e.AlarmText, e.ReasonCode, e.Note" + detIn + ", " +
                 "  ISNULL(LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id), SYSDATETIME()) AS EndTime " +
                 "  FROM dbo.StatusEvent e WHERE e.StartTime >= @f AND (@m IS NULL OR e.MachineId = @m)) " +
                 "SELECT TOP (5000) e.Id, m.Code AS Machine, e.StartTime, e.EndTime, CAST(DATEDIFF(second, e.StartTime, e.EndTime) / 60.0 AS decimal(9,1)) AS Minutes, " +
-                "e.Status, e.AlarmText, e.ReasonCode, r.Name AS ReasonName, e.Note" + detOut + " FROM e JOIN dbo.Machine m ON m.MachineId = e.MachineId LEFT JOIN dbo.StopReason r ON r.Code = e.ReasonCode " +
-                "WHERE (e.Status IN (2, 3) OR (@incOff = 1 AND e.Status = 0)) AND DATEDIFF(second, e.StartTime, e.EndTime) >= @sec AND (@only = 0 OR (e.ReasonCode IS NULL AND e.EndTime >= @sf)) ORDER BY e.StartTime DESC",
+                "e.Status, e.AlarmText, e.ReasonCode, r.Name AS ReasonName, e.Note" + detOut + ", " + needExpr + " AS NeedDetail " +
+                "FROM e JOIN dbo.Machine m ON m.MachineId = e.MachineId LEFT JOIN dbo.StopReason r ON r.Code = e.ReasonCode " +
+                "WHERE (e.Status IN (2, 3) OR (@incOff = 1 AND e.Status = 0)) AND DATEDIFF(second, e.StartTime, e.EndTime) >= @sec " +
+                "AND (@only = 0 OR ((e.ReasonCode IS NULL OR (" + needExpr + ") = 1) AND e.EndTime >= @sf)) ORDER BY e.StartTime DESC",
                 "@f", DtFrom(c, DateTime.Today.AddDays(-1)), "@m", (object)c.QInt("machine"), "@sf", DtShiftFrom(),
-                "@sec", (c.QInt("minMinutes") ?? 3) * 60, "@only", c.Q("onlyNoReason", "1") == "1" ? 1 : 0, "@incOff", DtIncludeOffline() ? 1 : 0);
+                "@sec", (c.QInt("minMinutes") ?? 3) * 60, "@detSec", detSec,
+                "@only", c.Q("onlyNoReason", "1") == "1" ? 1 : 0, "@incOff", DtIncludeOffline() ? 1 : 0);
         }
 
         // ================================================================== lần dừng đã gộp (19/11/2026) – giải thích: PHUONG_AN_LY_DO_DUNG.md
@@ -663,29 +674,37 @@ namespace MesWeb
         }
 
         /// <summary>Lần dừng đã gộp (dùng chung cho trang Lý do dừng và Báo cáo chưa gán theo ca). sf = chỉ lấy lần chưa có lý do kết thúc từ mốc này.</summary>
-        static DataTable DtGroupsQuery(DateTime from, int? machine, int min, bool onlyNoReason, DateTime sf, int run)
+        static DataTable DtGroupsQuery(DateTime from, int? machine, int min, bool onlyNoReason, DateTime sf, int run, bool includeNeedDetail = true)
         {
             bool det = AgentApi.HasDetailCols();
+            int detSec = DtDetailSec();
             string cte = det
                 ? DtGroupSql.Replace("e.ReasonCode, e.Note, ", "e.ReasonCode, e.Note, e.ReasonL2Json, e.WorkflowStatus, ")
                             .Replace("MAX(CASE WHEN RN = 1 THEN Note END) AS Note", "MAX(CASE WHEN RN = 1 THEN Note END) AS Note, MAX(ReasonL2Json) AS ReasonL2Json, MAX(WorkflowStatus) AS WorkflowStatus")
                 : DtGroupSql;
             string detOut = det ? ", a.ReasonL2Json, a.WorkflowStatus" : "";
+            string needExpr = det
+                ? "CASE WHEN a.NoReason = 0 AND (" +
+                  "  (a.ReasonCode IN ('MAYHONG','KHUON','CHATLUONG','KHAC') AND @detSec > 0 AND a.StopSec >= @detSec " +
+                  "   AND ISNULL(LTRIM(RTRIM(a.ReasonL2Json)), N'') IN (N'', N'[]') AND LEN(LTRIM(RTRIM(ISNULL(a.Note, N'')))) < 5) " +
+                  "  OR (a.ReasonCode = 'DUNGNGAN' AND a.StopSec >= 900)" +
+                  ") THEN 1 ELSE 0 END"
+                : "0";
             var t = Sql.Query(cte +
                 "SELECT TOP (3000) a.MachineId, m.Code AS Machine, a.StartTime, a.EndTime, CAST(a.StopSec / 60.0 AS decimal(9,1)) AS Minutes, " +
                 "CAST(DATEDIFF(second, a.StartTime, a.EndTime) / 60.0 AS decimal(9,1)) AS SpanMinutes, a.Events, CAST(a.ErrSec / 60.0 AS decimal(9,1)) AS ErrMinutes, " +
                 "CAST(a.OffSec / 60.0 AS decimal(9,1)) AS OffMinutes, " +
                 "a.NoReason, a.Reasons, a.ReasonCode, CASE WHEN a.Reasons = 1 THEN r.Name WHEN a.Reasons > 1 THEN N'Nhiều lý do' END AS ReasonName, a.Ids, " +
                 "CASE WHEN a.EndTime >= DATEADD(second, -5, SYSDATETIME()) THEN 1 ELSE 0 END AS Ongoing, " +
-                "a.AlarmText, a.Note" + detOut + ", " +
+                "a.AlarmText, a.Note" + detOut + ", " + needExpr + " AS NeedDetail, " +
                 "x.MoldChanges, sg.Code AS Suggest, sg.Name AS SuggestName " +
                 "FROM a JOIN dbo.Machine m ON m.MachineId = a.MachineId LEFT JOIN dbo.StopReason r ON r.Code = a.ReasonCode " +
                 "CROSS APPLY (SELECT COUNT(*) AS MoldChanges FROM dbo.MoldChange mc WHERE mc.MachineId = a.MachineId " +
                 "  AND mc.StartTime >= DATEADD(minute, -10, a.StartTime) AND mc.StartTime <= DATEADD(minute, 10, a.EndTime)) x " +
                 // gợi ý (người dùng vẫn phải bấm gán): dừng >= 4 giờ, lỗi < 10% thời gian → Không có kế hoạch; ngắn hơn mà có lắp/tháo khuôn → Thay khuôn
                 "LEFT JOIN dbo.StopReason sg ON sg.Code = CASE WHEN a.StopSec >= 4 * 3600 AND a.ErrSec * 10 < a.StopSec THEN 'KHONGKH' WHEN x.MoldChanges > 0 THEN 'KHUON' END " +
-                "WHERE a.EndTime >= @f AND a.StopSec >= @sec AND (@only = 0 OR (a.NoReason > 0 AND a.EndTime >= @sf)) ORDER BY a.StartTime DESC",
-                "@f", from, "@m", (object)machine, "@run", run, "@sf", sf,
+                "WHERE a.EndTime >= @f AND a.StopSec >= @sec AND (@only = 0 OR ((a.NoReason > 0 OR (@incDet = 1 AND (" + needExpr + ") = 1)) AND a.EndTime >= @sf)) ORDER BY a.StartTime DESC",
+                "@f", from, "@m", (object)machine, "@run", run, "@sf", sf, "@detSec", detSec, "@incDet", includeNeedDetail ? 1 : 0,
                 "@sec", Math.Max(0, min) * 60, "@only", onlyNoReason ? 1 : 0, "@incOff", DtIncludeOffline() ? 1 : 0);
             if (onlyNoReason && SysSettings.Bool("holidaySkipNotify"))
             {
@@ -706,7 +725,7 @@ namespace MesWeb
             int minM, run; DtCfg(out minM, out run);       // 03/12/2026 (D4.1): GET chỉ đọc – DtInherit do timer DowntimeAuto chạy mỗi 60 giây
             DateTime from = c.QDate("from", DateTime.Today.AddDays(-7)).Date, to = c.QDate("to", DateTime.Today).Date.AddDays(1);
             if (from < DateTime.Today.AddDays(-93)) from = DateTime.Today.AddDays(-93);
-            var t = DtGroupsQuery(from.AddHours(-12), c.QInt("machine"), minM, true, new DateTime(2000, 1, 1), run);
+            var t = DtGroupsQuery(from.AddHours(-12), c.QInt("machine"), minM, true, new DateTime(2000, 1, 1), run, false);
             var names = new Dictionary<int, string>();
             foreach (DataRow r in Sql.Query("SELECT ShiftId, Name FROM dbo.Shift").Rows) names[Convert.ToInt32(r[0])] = (string)r[1];
             t.Columns.Add("ShiftDate", typeof(DateTime)); t.Columns.Add("ShiftId", typeof(int)); t.Columns.Add("ShiftName", typeof(string)); t.Columns.Add("CurrentShift", typeof(int));
@@ -721,15 +740,22 @@ namespace MesWeb
             return t;
         }
 
-        /// <summary>Số lần dừng chưa có lý do (cho số đỏ trên menu) + dừng ngắn không cần lý do + ngưỡng đang dùng.</summary>
+        /// <summary>Số lần dừng chưa có lý do (cho số đỏ trên menu) + cần bổ sung chi tiết + dừng ngắn không cần lý do + ngưỡng đang dùng.</summary>
         static object DowntimePending(Ctx c)
         {
             int minM, run; DtCfg(out minM, out run);       // 03/12/2026 (D4.1): GET chỉ đọc – DtInherit do timer DowntimeAuto chạy mỗi 60 giây
             bool skipHol = SysSettings.Bool("holidaySkipNotify");
-            var t = Sql.Query(DtGroupSql +
-                "SELECT StartTime, EndTime, StopSec, NoReason FROM a WHERE a.EndTime >= @f",
+            bool det = AgentApi.HasDetailCols();
+            long detSec = DtDetailSec();
+            string cte = det
+                ? DtGroupSql.Replace("e.ReasonCode, e.Note, ", "e.ReasonCode, e.Note, e.ReasonL2Json, e.WorkflowStatus, ")
+                            .Replace("MAX(CASE WHEN RN = 1 THEN Note END) AS Note", "MAX(CASE WHEN RN = 1 THEN Note END) AS Note, MAX(ReasonL2Json) AS ReasonL2Json")
+                : DtGroupSql;
+            string extraCols = det ? ", ReasonCode, Note, ReasonL2Json" : "";
+            var t = Sql.Query(cte +
+                "SELECT StartTime, EndTime, StopSec, NoReason" + extraCols + " FROM a WHERE a.EndTime >= @f",
                 "@f", DtFrom(c, DateTime.Now.AddHours(-24)), "@m", (object)c.QInt("machine"), "@run", run, "@incOff", DtIncludeOffline() ? 1 : 0);
-            int pend = 0, lng = 0, sht = 0; DateTime sf = DtShiftFrom();
+            int pend = 0, needDet = 0, lng = 0, sht = 0; DateTime sf = DtShiftFrom();
             long pendSec = 0, lngSec = 0, shtSec = 0, minSec = (long)minM * 60;
             foreach (DataRow r in t.Rows)
             {
@@ -740,12 +766,25 @@ namespace MesWeb
                 if (effSec >= minSec)
                 {
                     lng++; lngSec += effSec;
-                    if (noR && (DateTime)r["EndTime"] >= sf) { pend++; pendSec += effSec; }
+                    if ((DateTime)r["EndTime"] >= sf)
+                    {
+                        if (noR) { pend++; pendSec += effSec; }
+                        else if (det)
+                        {
+                            string rc = (r["ReasonCode"] as string ?? "").Trim();
+                            string rl2 = (r["ReasonL2Json"] as string ?? "").Trim();
+                            string nt = (r["Note"] as string ?? "").Trim();
+                            bool isInc = rc == "MAYHONG" || rc == "KHUON" || rc == "CHATLUONG" || rc == "KHAC";
+                            bool missDet = (isInc && detSec > 0 && rawSec >= detSec && (rl2 == "" || rl2 == "[]") && nt.Length < 5)
+                                        || (rc == "DUNGNGAN" && rawSec >= 900);
+                            if (missDet) { pend++; needDet++; pendSec += effSec; }
+                        }
+                    }
                 }
                 else { sht++; shtSec += effSec; }
             }
             return Json.Obj("minMinutes", minM, "runSec", run,
-                            "pending", pend, "pendingMinutes", Math.Round(pendSec / 60m, 1),
+                            "pending", pend, "needDetail", needDet, "pendingMinutes", Math.Round(pendSec / 60m, 1),
                             "longCount", lng, "longMinutes", Math.Round(lngSec / 60m, 1),
                             "shortCount", sht, "shortMinutes", Math.Round(shtSec / 60m, 1));
         }
@@ -799,6 +838,10 @@ namespace MesWeb
                 "WHERE e.Status IN (0, 2, 3) AND e.Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
                 "@ids", string.Join(",", list.Take(20000)));
             long stopSec = (span.Rows.Count == 1 && !(span.Rows[0]["StopSec"] is DBNull)) ? Convert.ToInt64(span.Rows[0]["StopSec"]) : 0;
+            if (reason == "DUNGNGAN" && stopSec >= 15 * 60L)
+            {
+                throw new ApiException(400, "Lần dừng từ 15 phút trở lên không thể chọn 'Dừng ngắn' — hãy chọn đúng lý do dừng.");
+            }
             int detailMin = SysSettings.Int("dtDetailMinMinutes");
             if (!isPlanned && reason != "DUNGNGAN" && detailMin > 0 && stopSec >= detailMin * 60L
                 && rl2Count == 0 && (noteVal == null || noteVal.Length < 5))

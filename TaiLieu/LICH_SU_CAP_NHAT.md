@@ -7,6 +7,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-06 (d) – Xử lý dừng máy báo sơ bộ 5p rồi kéo dài > 2h (2 lớp) & 5 kịch bản leo thang (gói `2026-12-06d_leo_thang_dung_lau`)
+- **Cài:** 06/12/2026 18:30 (`Database\74_AgentMes_LeoThang.sql`, `Web\MesWeb.exe`, `Web\wwwroot\app.js`, `app.css`, khung PWA mã `d98fc939`; không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06d_leo_thang_dung_lau_20261206_183022\Web`.
+- **Lý do:** khóa kẽ hở kỹ thuật bấm nhanh 1 chạm lúc mới dừng 5p nhưng thực tế máy nằm im > 2h không bị nhắc bổ sung chi tiết/tiến độ, cùng các biến thể tương tự (`RESOLVED` nhưng vẫn dừng, `KHUONKH` quá 2h, sự cố quên lãng > 2–4h, dừng "nhấp nhả" ngắt quãng).
+- **Nội dung:**
+  - Lớp 1 (`src\MesWeb\Api.cs`, `app.js`, `app.css`): tính cờ `NeedDetail` cho sự cố/`KHAC` $\ge 30$ phút thiếu chi tiết cấp 2/ghi chú hoặc `DUNGNGAN` $\ge 15$ phút; giữ hiện trong lọc chưa xong & badge đếm với nút cam `· Bổ sung` / `Đổi lý do`; chặn chọn `DUNGNGAN` khi tổng dừng $\ge 15$ phút.
+  - Lớp 2 (`Database\74_AgentMes_LeoThang.sql` + `THU_TU_CAI_DAT.txt` + `src\MesAgent\`): tạo view chỉ-đọc `dbo.vw_AgentEscalations` và bộ quét `_scan_escalations` leo thang `WARN` (60p) → `HIGH` (120p + Web Push) cho 5 loại (`DETAIL_MISSING_LONG`, `RESOLVED_STILL_STOPPED`, `STALE_INCIDENT`, `PLANNED_MOLD_OVERRUN`, `INTERMITTENT_STOP`), kèm chốt chống báo giả khi nghỉ xưởng hàng loạt ($\ge 15$ máy) hoặc xả nhựa tan ca; nạp sẵn vào bản giao ca. Bổ sung `USE MES;` chuẩn `CAP_NHAT.bat` cho `73_AgentMes_NangCao.sql` và `74_AgentMes_LeoThang.sql`.
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi, `node --check` 0 lỗi, `py_compile` 0 lỗi, `99_SelfTest.sql` đạt, SQL 74 idempotent 2 lần + pass đủ 5/5 kịch bản leo thang trên `MES_THU`, Playwright **31 trang × 3 cỡ màn hình – 0 lỗi**. Sau cài production: `THÀNH CÔNG`, `DA_CAI.txt: có`, `mes_agent_ro` đọc `vw_AgentEscalations` OK.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ `MesWeb` trước).
+
+---
 ## 2026-12-06 (c) – Nâng cấp Always-on MES Agent: lọc lỗi PLC nghiêm trọng, cảnh báo chỉnh thông số dồn dập, Web Push & tự dọn thẻ cũ (gói `2026-12-06c_agent_alarm_param_push`)
 - **Cài:** 06/12/2026 17:23 (`Database\73_AgentMes_NangCao.sql`, `Web\MesWeb.exe`; không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06c_agent_alarm_param_push_20261206_1723*\Web`.
 - **Lý do:** tận dụng dữ liệu `AlarmLog` & `ParamChange` để phát hiện sớm lỗi PLC nghiêm trọng (pin yếu `BATTERY_LOW`, mất pha, overtravel) và máy bị chỉnh thông số dồn dập bất thường; đẩy thông báo Web Push thẳng về điện thoại khi có bản giao ca / cảnh báo khẩn `HIGH`; đồng thời tự đóng thẻ cũ khi có bản mới hoặc khi admin *Sửa sai AI*.
@@ -2396,3 +2406,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-06a_always_on_mes_agent** lúc 2026-12-06 14:48:35 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06a_always_on_mes_agent_20261206_144825`
 
 > **Đã cài gói 2026-12-06b_gon_giao_dien_handover** lúc 2026-12-06 15:22:37 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06b_gon_giao_dien_handover_20261206_152229`
+
+> **Đã cài gói 2026-12-06d_leo_thang_dung_lau** lúc 2026-12-06 18:30:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06d_leo_thang_dung_lau_20261206_183022`

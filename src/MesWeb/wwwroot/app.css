@@ -753,6 +753,8 @@ table.shgrid th { text-align: center; }
 .btn.rbtn { min-height: 34px; padding: 4px 10px; font-size: 13px; }
 .btn.rbtn.need { border-color: var(--warn); background: var(--warn-bg); color: var(--warn-ink); font-weight: 600; }
 .btn.rbtn.need svg.ti { color: var(--idle); }
+.btn.rbtn.need-det { border-color: #d97706; background: #fff7ed; color: #9a3412; font-weight: 600; }
+.btn.rbtn.need-det svg.ti { color: #d97706; }
 .dtbulk { border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); padding: 10px 12px; margin: 8px 0; }
 .dtbulkh { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .dtbulkf { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }

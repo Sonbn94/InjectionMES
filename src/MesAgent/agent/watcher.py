@@ -30,6 +30,7 @@ class AgentWatcher:
             "io_offline": 0,
             "critical_alarms": 0,
             "param_churn": 0,
+            "escalations": 0,
         }
         now = datetime.now()
 
@@ -70,6 +71,7 @@ class AgentWatcher:
         stats["io_offline"] = self._scan_io_offline(now)
         stats["critical_alarms"] = self._scan_critical_alarms(now)
         stats["param_churn"] = self._scan_param_churn(now)
+        stats["escalations"] = self._scan_escalations(now)
         return stats
 
     def _scan_micro_stops(self, now: datetime) -> int:
@@ -238,4 +240,52 @@ class AgentWatcher:
             if eid is not None:
                 added += 1
                 self.log.info("Phát hiện chỉnh thông số dồn dập máy %s (%d lần / 2h) -> EventId=%d", mc, cnt, eid)
+        return added
+
+    def _scan_escalations(self, now: datetime) -> int:
+        """Leo thang các tình huống dừng kéo dài / thiếu chi tiết / RESOLVED nhưng vẫn dừng / dừng nhấp nhả."""
+        try:
+            rows = self.db.read_query("escalations")
+        except Exception as exc:
+            self.log.warning("Bỏ qua quét escalations (có thể chưa chạy 74_AgentMes_LeoThang.sql): %s", exc)
+            return 0
+        bucket4h = f"{now.strftime('%Y-%m-%d')}-B{now.hour // 4:02d}"
+        added = 0
+        for r in rows:
+            mc = str(r["MachineCode"])
+            kind = str(r.get("EscKind") or "DETAIL_MISSING_LONG")
+            lvl = str(r.get("EscLevel") or "WARN").upper()
+            ev_id = r.get("EventId")
+            if kind == "INTERMITTENT_STOP":
+                dk = f"ESC:{kind}:{mc}:{bucket4h}"
+                win = 240
+            else:
+                # Mỗi đợt dừng (EventId) chỉ nhắc tối đa 1 lần ở WARN và leo thang đúng 1 lần khi chạm HIGH
+                dk = f"ESC:{kind}:{lvl}:{mc}:{ev_id}"
+                win = 720
+            eid = self.db.enqueue_event(
+                source="WATCHER",
+                event_type="STOP_ESCALATION",
+                machine_code=mc,
+                dedup_key=dk,
+                dedup_window_min=win,
+                payload={
+                    "machineCode": mc,
+                    "escKind": kind,
+                    "escLevel": lvl,
+                    "statusEventId": ev_id,
+                    "startTime": r.get("StartTime"),
+                    "stopMin": int(r.get("StopMin") or 0),
+                    "reasonCode": r.get("ReasonCode"),
+                    "workflowStatus": r.get("WorkflowStatus"),
+                    "detailMissing": int(r.get("DetailMissing") or 0),
+                    "alarmText": r.get("AlarmText"),
+                    "note": r.get("Note"),
+                    "stopCount3h": int(r.get("StopCount3h") or 1),
+                    "totalStopMin3h": int(r.get("TotalStopMin3h") or 0),
+                },
+            )
+            if eid is not None:
+                added += 1
+                self.log.info("Leo thang %s [%s] máy %s (%d phút) -> EventId=%d", kind, lvl, mc, int(r.get("StopMin") or 0), eid)
         return added

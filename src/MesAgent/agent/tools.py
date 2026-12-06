@@ -36,13 +36,13 @@ def _clean_display_text(raw: Any) -> str:
 LIVE_TOOL_SPECS: list[dict[str, Any]] = [
     {
         "name": "sql_read_query",
-        "description": "Đọc dữ liệu MES chỉ-đọc qua danh sách truy vấn định sẵn: machines_now, recent_shots, downtime_24h, micro_stops_2h, io_status, shift_metrics, critical_alarms, param_churn_2h.",
+        "description": "Đọc dữ liệu MES chỉ-đọc qua danh sách truy vấn định sẵn: machines_now, recent_shots, downtime_24h, micro_stops_2h, io_status, shift_metrics, critical_alarms, param_churn_2h, escalations.",
         "input_schema": {
             "type": "object",
             "properties": {
                 "query_name": {
                     "type": "string",
-                    "enum": ["machines_now", "recent_shots", "downtime_24h", "micro_stops_2h", "io_status", "shift_metrics", "critical_alarms", "param_churn_2h"],
+                    "enum": ["machines_now", "recent_shots", "downtime_24h", "micro_stops_2h", "io_status", "shift_metrics", "critical_alarms", "param_churn_2h", "escalations"],
                 },
                 "params": {"type": "object", "description": "Tham số lọc tùy chọn (vd: machine_code, limit, shift_date, shift_id)"},
             },

@@ -479,6 +479,19 @@ class AgentDb:
                     )
                 return _rows_to_dicts(cur)
 
+            if query_name == "escalations":
+                mc = (p.get("machine_code") or "").strip()
+                if mc:
+                    cur.execute(
+                        "SELECT * FROM dbo.vw_AgentEscalations WHERE MachineCode = ? ORDER BY CASE EscLevel WHEN 'HIGH' THEN 0 ELSE 1 END, StopMin DESC",
+                        (mc,),
+                    )
+                else:
+                    cur.execute(
+                        "SELECT * FROM dbo.vw_AgentEscalations ORDER BY CASE EscLevel WHEN 'HIGH' THEN 0 ELSE 1 END, StopMin DESC"
+                    )
+                return _rows_to_dicts(cur)
+
             raise ValueError(f"Truy vấn không nằm trong whitelist cho phép: {query_name}")
 
     def run_cleanup(self, keep_days: int = 90) -> None:

@@ -61,7 +61,7 @@ class LiveAgentRunner:
         extra_instr = ""
         if is_handover:
             extra_instr = self.mem.read_file("instructions/shift_handover.md")
-        elif ev_type in ("MICRO_STOP_CLUSTER", "IO_OFFLINE", "CRITICAL_ALARM", "PARAM_CHURN"):
+        elif ev_type in ("MICRO_STOP_CLUSTER", "IO_OFFLINE", "CRITICAL_ALARM", "PARAM_CHURN", "STOP_ESCALATION"):
             extra_instr = self.mem.read_file("instructions/alert_policy.md")
 
         mc = events[-1].get("MachineCode")
@@ -82,6 +82,11 @@ class LiveAgentRunner:
                 crit_alarms = self.db.read_query("critical_alarms")[:10]
             except Exception:
                 crit_alarms = []
+            active_escs = []
+            try:
+                active_escs = self.db.read_query("escalations")[:10]
+            except Exception:
+                active_escs = []
             wd_names = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
             now_dt = datetime.now()
             handover_bundle = {
@@ -127,6 +132,18 @@ class LiveAgentRunner:
                         "active": a["ActiveCount"],
                     }
                     for a in crit_alarms
+                ],
+                "active_escalations": [
+                    {
+                        "machine": x["MachineCode"],
+                        "kind": x["EscKind"],
+                        "level": x["EscLevel"],
+                        "stopMin": x["StopMin"],
+                        "reason": x.get("ReasonCode"),
+                        "workflow": x.get("WorkflowStatus"),
+                        "detailMissing": x.get("DetailMissing"),
+                    }
+                    for x in active_escs
                 ],
             }
 

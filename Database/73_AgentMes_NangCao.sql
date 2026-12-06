@@ -8,6 +8,8 @@
 -- Idempotent: chạy lại nhiều lần không lỗi; không hardcode USE MES để chạy
 -- được trên cả MES_THU và MES production.
 -- ============================================================================
+USE MES;
+GO
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
