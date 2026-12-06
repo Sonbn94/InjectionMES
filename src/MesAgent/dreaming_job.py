@@ -262,35 +262,46 @@ def _run_llm_dreaming(staging: Path, cfg: dict[str, Any], log) -> list[str]:
     metrics = (staging / "daily_metrics.json").read_text(encoding="utf-8-sig", errors="ignore")
 
     def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
-        if name == "list_staging_files":
-            sub = _safe_staging_path(staging, str(args["subdir"]))
-            if not sub.exists() or not sub.is_dir():
-                return {"files": []}
-            return {"files": sorted(p.name for p in sub.iterdir() if p.is_file())}
-        if name == "read_staging_file":
-            p = _safe_staging_path(staging, str(args["relative_path"]))
-            if not p.exists() or not p.is_file():
-                return {"exists": False, "content": ""}
-            return {"exists": True, "content": p.read_text(encoding="utf-8-sig", errors="ignore")[:32768]}
-        if name == "write_staging_file":
-            rel = str(args["relative_path"]).replace("\\", "/").strip().lstrip("/")
-            if not (rel == "MEMORY.md" or rel.startswith("wiki/") or rel.startswith("tasks/")):
-                return {"error": f"Dreaming chỉ được ghi MEMORY.md, wiki/* hoặc tasks/* (từ chối: {rel})"}
-            p = _safe_staging_path(staging, rel)
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(str(args["content"]).rstrip() + "\n", encoding="utf-8", newline="\n")
-            return {"ok": True, "path": rel}
-        if name == "archive_staging_task":
-            fn = Path(str(args["task_filename"])).name
-            src = _safe_staging_path(staging, f"tasks/{fn}")
-            if not src.exists():
-                return {"error": f"Không tìm thấy tasks/{fn}"}
-            dst = _safe_staging_path(staging, f"tasks/archive/{fn}")
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(src), str(dst))
-            archived_ids.append(src.stem)
-            return {"ok": True, "archived": f"tasks/archive/{fn}"}
-        return {"error": f"Tool không hợp lệ: {name}"}
+        try:
+            args = args or {}
+            if name == "list_staging_files":
+                sub = _safe_staging_path(staging, str(args.get("subdir") or ""))
+                if not sub.exists() or not sub.is_dir():
+                    return {"files": []}
+                return {"files": sorted(p.name for p in sub.iterdir() if p.is_file())}
+            if name == "read_staging_file":
+                if not args.get("relative_path"):
+                    return {"error": "Thiếu relative_path"}
+                p = _safe_staging_path(staging, str(args["relative_path"]))
+                if not p.exists() or not p.is_file():
+                    return {"exists": False, "content": ""}
+                return {"exists": True, "content": p.read_text(encoding="utf-8-sig", errors="ignore")[:32768]}
+            if name == "write_staging_file":
+                rel = str(args.get("relative_path") or "").replace("\\", "/").strip().lstrip("/")
+                if not rel or "content" not in args:
+                    return {"error": "Thiếu relative_path hoặc content (nội dung có thể bị cắt ngắn — hãy viết gọn hơn và gọi lại)."}
+                if not (rel == "MEMORY.md" or rel.startswith("wiki/") or rel.startswith("tasks/")):
+                    return {"error": f"Dreaming chỉ được ghi MEMORY.md, wiki/* hoặc tasks/* (từ chối: {rel})"}
+                p = _safe_staging_path(staging, rel)
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(str(args["content"]).rstrip() + "\n", encoding="utf-8", newline="\n")
+                return {"ok": True, "path": rel}
+            if name == "archive_staging_task":
+                if not args.get("task_filename"):
+                    return {"error": "Thiếu task_filename"}
+                fn = Path(str(args["task_filename"])).name
+                src = _safe_staging_path(staging, f"tasks/{fn}")
+                if not src.exists():
+                    return {"error": f"Không tìm thấy tasks/{fn}"}
+                dst = _safe_staging_path(staging, f"tasks/archive/{fn}")
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src), str(dst))
+                archived_ids.append(src.stem)
+                return {"ok": True, "archived": f"tasks/archive/{fn}"}
+            return {"error": f"Tool không hợp lệ: {name}"}
+        except Exception as exc:
+            log.warning("Dreaming tool %s lỗi: %s", name, exc)
+            return {"error": str(exc)}
 
     user_prompt = (
         f"Hôm nay là {datetime.now().strftime('%Y-%m-%d %H:%M')}. Hãy chạy chu kỳ Dreaming trên _staging/.\n"

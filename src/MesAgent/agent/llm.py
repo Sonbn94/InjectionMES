@@ -108,7 +108,7 @@ class LlmClient:
         total_in, total_out = 0, 0
         final_text = ""
 
-        max_tok = 6144 if tier in ("handover", "dreaming") else 4096
+        max_tok = 12288 if tier == "dreaming" else (6144 if tier == "handover" else 4096)
         for turn in range(1, max_turns + 1):
             resp = client.messages.create(
                 model=model,

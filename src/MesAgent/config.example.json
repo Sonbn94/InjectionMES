@@ -34,9 +34,9 @@
     "api_key_env": "MES_AGENT_LLM_API_KEY",
     "models": {
       "anthropic": {
-        "live": "claude-haiku-4-5-20251001",
-        "handover": "claude-sonnet-4-6",
-        "dreaming": "claude-sonnet-4-6"
+        "live": "claude-haiku-5-5",
+        "handover": "claude-haiku-5-5",
+        "dreaming": "claude-opus-5-5"
       },
       "gemini": {
         "live": "gemini-2.5-flash",
