@@ -100,6 +100,7 @@ namespace MesWeb
             FileInboxApi.Register(server);              // nhận file ảnh / zip từ điện thoại về server cho Quản trị (30/11/2026)
             MoldTagOcrApi.Register(server);             // chụp ảnh tag khuôn để thêm mới / cập nhật khuôn (30/11/2026)
             PlanApi.Register(server);                    // Kế hoạch / tiến độ sản xuất (30/11/2026)
+            AgentApi.Register(server);                   // Always-on MES Agent & Bàn giao ca (06/12/2026)
             server.Start();
             if (Environment.GetCommandLineArgs().Any(a => a.Equals("/nojobs", StringComparison.OrdinalIgnoreCase)))
             { Log("=== MesWeb chạy thử tại " + prefix + " – KHÔNG chạy việc nền (/nojobs) ==="); return server; }   // chạy thử song song bản chính (25/11/2026)

@@ -87,6 +87,8 @@ namespace InjectionCollector.Core
             T(GDt, "dtStickyReasons", "Lý do kéo dài tới khi máy chạy lại có shot", "KHONGKH,BAOTRI,KHUONKH", "Mã lý do (cách nhau dấu phẩy). Khi lần dừng trước của máy có lý do này, các lần dừng sau tự nhận cùng lý do cho tới khi máy ra shot thật.", false, "Web"),
             I(GDt, "dtStickyMinShots", "Số shot để coi là máy đã chạy lại", 3, 1, 1000, "shot", "Giữa 2 lần dừng có ít hơn số shot này thì vẫn coi là cùng thời gian không sản xuất (lý do kéo dài vẫn áp dụng).", false, "Web"),
             T(GDt, "dtShortReason", "Mã lý do tự gán cho lần dừng ngắn dưới ngưỡng hỏi", "DUNGNGAN", "Lần dừng ngắn hơn ngưỡng hỏi lý do (Lý do dừng → Cài đặt, mặc định 15 phút) tự gán mã này; vẫn tính vào OEE là dừng ngoài kế hoạch. Để trống = không gán.", false, "Web"),
+            I(GDt, "dtDetailMinMinutes", "Dừng sự cố từ số phút này bắt buộc nhập chi tiết cấp 2 hoặc ghi chú", 30, 5, 240, "phút", "Dừng ngoài kế hoạch kéo dài từ ngưỡng này trở lên (hoặc chọn Lý do khác) yêu cầu chọn ít nhất 1 chip cấp 2 hoặc nhập ghi chú từ 5 ký tự.", true, "Web"),
+            B(GDt, "agentInboxEnabled", "Đẩy sự kiện dừng máy / ghi chú ca sang Always-on MES Agent", true, "Bật = khi lưu lý do dừng hoặc ghi chú ca, MesWeb ghi sự kiện vào dbo.AgentEventInbox để Trợ lý AI xử lý nền.", false, "Web"),
 
             // ---- Kế hoạch sản xuất (30/11/2026)
             T(GPlan, "khsxFile", "File / thư mục KHSX trên server (tự đọc ngay khi file thay đổi)", "", "Đường dẫn đầy đủ trên máy chủ, VD: D:\\KHSX\\KHSX.xlsx hoặc \\\\NAS\\KHSX\\KHSX.xlsx. Để trống = chỉ nhập trên web. File đang mở trong Excel vẫn đọc được.", false, "Web"),

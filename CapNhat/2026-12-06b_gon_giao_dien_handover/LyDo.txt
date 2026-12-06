@@ -1,0 +1,4 @@
+﻿Ngày: 06/12/2026
+Lý do: Tinh gọn giao diện trang Bàn giao ca AI (#handover) trên điện thoại (3 tab gọn, nút hành động 1 hàng, icon microphone đúng chuẩn, lọc sạch định dạng text) và rút gọn nội dung giao ca.
+Thay đổi:
+- app.js, app.css: nhúng SVG icon microphone; chuyển #handover mobile sang 3 tab (Giao ca / Cảnh báo / Ghi chú), bỏ thanh bar thừa, ẩn dropdown khi chỉ có 1 bản, làm sạch ký tự \n/** và chống lặp mã máy.

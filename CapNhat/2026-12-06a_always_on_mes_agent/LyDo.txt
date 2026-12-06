@@ -1,0 +1,6 @@
+﻿Ngày: 06/12/2026
+Lý do: Triển khai hạ tầng SQL + Web MES cho Always-on MES Agent (lý do dừng cấp 2, trạng thái xử lý WorkflowStatus và trang Bàn giao ca & Trợ lý AI #handover).
+Thay đổi:
+- Database\72_AgentMes.sql: thêm cột NULLable ReasonL2Json, WorkflowStatus vào StatusEvent & DowntimeReasonLog; tạo 3 bảng AgentEventInbox, AgentTimer, AgentOutbox; 6 view chỉ-đọc vw_Agent* và thủ tục dọn 90 ngày usp_AgentCleanup.
+- MesWeb (AgentApi.cs, Api.cs, DowntimeLog.cs, Access.cs, SysSettings.cs): mở rộng lưu lý do dừng (cấp 2, trạng thái, ràng buộc dừng sự cố >= 30 phút, đẩy AgentEventInbox an toàn) và thêm 6 API /api/agent/*.
+- Giao diện PWA (app.js, app.css): nâng cấp popup Chọn lý do dừng (chip cấp 2 cho 3 nhóm kỹ thuật, 5 chip trạng thái độc lập, nút Micro Web Speech API khi HTTPS, thao tác 1-2 chạm thông minh) và thêm trang #handover (bản nháp giao ca + Copy KakaoTalk 1 chạm, ghi chú ca, cảnh báo/Task, sửa sai AI, lối tắt từ #oee).

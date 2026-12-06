@@ -22,3 +22,6 @@ APP=
 
 # Grafana (tai khoan SQL mes_grafana, chi doc)
 GRAFANA=
+
+# Always-on MES Agent (tai khoan SQL mes_agent_ro, chi doc vw_Agent* va doc/ghi 3 bang Agent*)
+AGENT_RO=

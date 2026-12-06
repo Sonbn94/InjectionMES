@@ -74,3 +74,4 @@
 69_HieuNangTinhOee.sql      *
 70_ApplockOeeVaTuNoi.sql    *
 71_ViewLyDoDungChuaNhap.sql *
+72_AgentMes.sql             *

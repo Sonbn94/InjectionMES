@@ -7,6 +7,26 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-06 (b) – Tinh gọn giao diện #handover (3 tab mobile, icon micro) & rút gọn nội dung giao ca AI (gói `2026-12-06b_gon_giao_dien_handover`)
+- **Cài:** 06/12/2026 15:22 (`Web\wwwroot\app.js`, `app.css`, khung PWA mã `b07e2cab`; không SQL / Collector / MesWeb.exe). Backup: `C:\InjectionMES\Backup\2026-12-06b_gon_giao_dien_handover_20261206_152229\Web`.
+- **Lý do:** làm gọn màn hình `#handover` trên điện thoại (tránh cuộn dài 4 khối), sửa nút Micro hiện đúng icon micro và rút gọn nội dung bản nháp giao ca + làm sạch định dạng cảnh báo.
+- **Nội dung:** `app.js` + `app.css`: nhúng đường dẫn SVG `microphone` vào `TI`; chuyển `#handover` trên màn nhỏ (`<= 960px`) sang 3 tab (`Giao ca` / `Cảnh báo` / `Ghi chú`), bỏ thanh `bar` thừa, gom nút Copy/Tạo lại/Sửa sai về 1 hàng gọn, ẩn dropdown khi chỉ có 1 bản và làm sạch ký tự `\n`/`**`/lặp mã máy; phía `C:\mes_agent\`: cập nhật `instructions/shift_handover.md`, `runner.py` (nhận diện Chủ nhật/ngày nghỉ), `tools.py` (`_clean_display_text`) và dùng `claude-haiku-4-5-20251001` cho tạo nháp nhanh ~10–15s.
+- **Kiểm tra:** `node --check app.js` 0 lỗi; Playwright trên `MES_THU` (`handover,downtime` × 5 cỡ màn hình): **0 lỗi**. Sau cài: `THÀNH CÔNG`, `DA_CAI.txt: có`.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ `MesWeb` trước).
+
+---
+## 2026-12-06 (a) – Hạ tầng Always-on MES Agent, Lý do dừng cấp 2 & Trang Bàn giao ca AI (`#handover`) (gói `2026-12-06a_always_on_mes_agent`)
+- **Cài:** 06/12/2026 14:48 (`Database\72_AgentMes.sql`, `Web\MesWeb.exe`, `Web\wwwroot\app.js`, `app.css`, khung PWA mã `b6965fc5`; không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06a_always_on_mes_agent_20261206_144825\Web`.
+- **Lý do:** triển khai Always-on MES Agent (File-based Memory 4 tầng + Dreaming `02:30` sáng + Event Inbox/Timers/Outbox) tách biệt an toàn với dữ liệu sản xuất, giúp theo dõi sự cố dài, đối chiếu shot sau xử lý và tự xuất bản nháp bàn giao ca kèm Copy 1 chạm sang KakaoTalk.
+- **Nội dung:**
+  - `Database\72_AgentMes.sql` (+ `THU_TU_CAI_DAT.txt`, `MatKhau.mau.txt`): thêm 2 cột NULLable `ReasonL2Json`, `WorkflowStatus` vào `dbo.StatusEvent` & `dbo.DowntimeReasonLog`; tạo 3 bảng `AgentEventInbox`, `AgentTimer`, `AgentOutbox`, 6 view chỉ-đọc `vw_Agent*`, thủ tục `usp_AgentCleanup` (90 ngày) và cấp quyền cho `mes_app`, `mes_grafana`, `mes_agent_ro`.
+  - `src\MesWeb\` (`AgentApi.cs`, `Api.cs`, `DowntimeLog.cs`, `Access.cs`, `Program.cs`, `SysSettings.cs`): mở rộng `SetReason`/danh sách lý do dừng hỗ trợ chi tiết cấp 2, 5 trạng thái xử lý, ràng buộc dừng sự cố $\ge 30$ phút (`dtDetailMinMinutes`) và đẩy sự kiện an toàn vào `AgentEventInbox`; thêm 6 API `/api/agent/*` và phân quyền trang `handover`.
+  - `src\MesWeb\wwwroot\` (`app.js`, `app.css`): nâng cấp popup Chọn lý do dừng (thao tác 1–2 chạm thông minh, chip cấp 2 cho `MAYHONG`/`CHATLUONG`/`KHUON`, 5 chip trạng thái độc lập, nút Micro Web Speech API khi HTTPS) và thêm trang `#handover` (bản nháp giao ca + Copy KakaoTalk, ghi chú ca, cảnh báo/Task, sửa sai AI, lối tắt từ `#oee`).
+  - Dịch vụ nền độc lập tại `C:\mes_agent\`: tạo SQL login chỉ-đọc `mes_agent_ro` (bị chặn lỗi `229` khi chạm bảng sản xuất), bộ nhớ `C:\mes_agent\memory\` (37 máy + Git cục bộ), đăng ký Windows Task Scheduler `InjectionMES_AgentWorker` (chạy nền) và `InjectionMES_AgentDreaming` (`02:30` sáng).
+- **Kiểm tra:** `72_AgentMes.sql` idempotent 2 lần trên `MES_THU`, `99_SelfTest.sql` đạt, MSBuild `Release|x86` 0 lỗi, `node --check` 0 lỗi, Playwright 4 trang × 5 cỡ màn hình trên `MES_THU` đạt **0 lỗi**, E2E Agent đạt **7/7 ca**. Sau cài production: `THÀNH CÔNG`, `DA_CAI.txt: có`. *(Chưa cập nhật mục `#guide` HDSD — sẽ bổ sung sau khi xưởng dùng thử mẫu bản nháp giao ca thực tế.)*
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ `MesWeb` trước); dừng/gỡ 2 tác vụ `InjectionMES_AgentWorker` & `InjectionMES_AgentDreaming` nếu cần tắt Agent (không ảnh hưởng `InjectionCollector` / `MesWeb`).
+
+---
 ## 2026-12-04 (l) – Sửa lỗi hiển thị mobile #shothour & API chi tiết ca #oee (gói `2026-12-04l_sua_mobile_shothour_oee`)
 - **Cài:** 04/12/2026 12:50 (`Web\MesWeb.exe`, `Web\wwwroot\app.js`, `app.css`, khung PWA mã `901a8c04`). Backup: `C:\InjectionMES\Backup\2026-12-04l_sua_mobile_shothour_oee_20261204_125022\Web`.
 - **Lý do:** khắc phục lỗi cột `Máy` trên `#shothour` mobile phình rộng `1.081px` che toàn bộ cột số giờ (do `table.grid tfoot { display: block }` đè lên `table.grid.keept`) và lỗi `400` ở `GET /api/oee/shift-detail` (gọi nhầm `NeedInt` đọc body thay vì `QInt` đọc query).
@@ -2360,3 +2380,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-04k_oee_phieu_san_luong_ca** lúc 2026-12-04 12:33:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04k_oee_phieu_san_luong_ca_20261204_123315`
 
 > **Đã cài gói 2026-12-04l_sua_mobile_shothour_oee** lúc 2026-12-04 12:50:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-04l_sua_mobile_shothour_oee_20261204_125022`
+
+> **Đã cài gói 2026-12-06a_always_on_mes_agent** lúc 2026-12-06 14:48:35 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06a_always_on_mes_agent_20261206_144825`
+
+> **Đã cài gói 2026-12-06b_gon_giao_dien_handover** lúc 2026-12-06 15:22:37 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06b_gon_giao_dien_handover_20261206_152229`

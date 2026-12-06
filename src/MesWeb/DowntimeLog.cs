@@ -7,6 +7,19 @@ namespace MesWeb
     internal static class DowntimeLog
     {
         static bool? _has;
+        static bool? _hasDetail;
+
+        internal static bool HasDetailCols()
+        {
+            if (_hasDetail == true) return true;
+            try
+            {
+                object o = Sql.Scalar("SELECT COL_LENGTH(N'dbo.DowntimeReasonLog', N'WorkflowStatus')");
+                _hasDetail = o != null && o != DBNull.Value;
+                return _hasDetail == true;
+            }
+            catch { return false; }
+        }
 
         internal static bool Installed()
         {
@@ -34,7 +47,8 @@ namespace MesWeb
         }
 
         /// <summary>03/12/2026 (D3.4): ghi nhật ký trong giao dịch của người gọi – lỗi KHÔNG bị nuốt (để ROLLBACK cùng lần cập nhật StatusEvent).</summary>
-        internal static void WriteTx(SqlTx tx, string idsCsv, string newReason, string note, string user, string source, bool onlyEmpty)
+        internal static void WriteTx(SqlTx tx, string idsCsv, string newReason, string note, string user, string source, bool onlyEmpty,
+            string reasonL2Json = null, string workflowStatus = null)
         {
             {
                 if (string.IsNullOrWhiteSpace(idsCsv) || string.IsNullOrWhiteSpace(newReason)) return;
@@ -48,6 +62,17 @@ namespace MesWeb
 
                 string cleanSource = source == "auto" ? "auto" : "manual";
                 string extraFilter = onlyEmpty ? "AND e.ReasonCode IS NULL" : "";
+                bool withDetail = HasDetailCols();
+                string detailCols = withDetail ? ", ReasonL2Json, WorkflowStatus" : "";
+                string detailVals = withDetail ? ", @rl2, @wf" : "";
+                string sameDetail = withDetail
+                    ? " AND ISNULL(a.SingleL2, N'') = ISNULL(@rl2, N'') AND ISNULL(a.SingleWf, '') = ISNULL(@wf, '')"
+                    : "";
+                string evDetail = withDetail ? ", e.ReasonL2Json, e.WorkflowStatus" : "";
+                string aggDetail = withDetail
+                    ? ", CASE WHEN COUNT(DISTINCT ISNULL(ReasonL2Json, N'')) = 1 THEN MAX(ReasonL2Json) ELSE NULL END AS SingleL2, " +
+                      "CASE WHEN COUNT(DISTINCT ISNULL(WorkflowStatus, '')) = 1 THEN MAX(WorkflowStatus) ELSE NULL END AS SingleWf"
+                    : "";
 
                 string sql = @"
 ;WITH Ids AS (
@@ -56,7 +81,7 @@ namespace MesWeb
     WHERE TRY_CAST(value AS bigint) IS NOT NULL
 ),
 Ev AS (
-    SELECT e.MachineId, e.StartTime, nx.StartTime AS NextTime, e.ReasonCode, e.Note
+    SELECT e.MachineId, e.StartTime, nx.StartTime AS NextTime, e.ReasonCode, e.Note" + evDetail + @"
     FROM dbo.StatusEvent e
     JOIN Ids i ON i.Id = e.Id
     OUTER APPLY (
@@ -77,7 +102,7 @@ Agg AS (
         COUNT(*) AS Events,
         CASE WHEN COUNT(DISTINCT ISNULL(ReasonCode, '')) > 1 THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS OldMixed,
         CASE WHEN COUNT(DISTINCT ISNULL(Note, N'')) = 1 THEN MAX(Note) ELSE NULL END AS SingleNote,
-        COUNT(DISTINCT ISNULL(Note, N'')) AS DistinctNotes
+        COUNT(DISTINCT ISNULL(Note, N'')) AS DistinctNotes" + aggDetail + @"
     FROM Ev
     GROUP BY MachineId
 ),
@@ -89,7 +114,7 @@ TopR AS (
     GROUP BY MachineId, ReasonCode
 )
 INSERT INTO dbo.DowntimeReasonLog
-    (UserName, Source, MachineId, StartTime, EndTime, StopSec, Events, OldReason, OldMixed, NewReason, Note)
+    (UserName, Source, MachineId, StartTime, EndTime, StopSec, Events, OldReason, OldMixed, NewReason, Note" + detailCols + @")
 SELECT
     @user,
     @src,
@@ -101,22 +126,36 @@ SELECT
     tr.ReasonCode,
     a.OldMixed,
     @newReason,
-    @note
+    @note" + detailVals + @"
 FROM Agg a
 LEFT JOIN TopR tr ON tr.MachineId = a.MachineId AND tr.rn = 1
 WHERE NOT (
     ISNULL(tr.ReasonCode, '') = @newReason
     AND a.OldMixed = 0
     AND a.DistinctNotes = 1
-    AND ISNULL(a.SingleNote, N'') = ISNULL(@note, N'')
+    AND ISNULL(a.SingleNote, N'') = ISNULL(@note, N'')" + sameDetail + @"
 );";
 
-                tx.Exec(sql,
-                    "@ids", idsCsv,
-                    "@user", cleanUser,
-                    "@src", cleanSource,
-                    "@newReason", newReason.Trim(),
-                    "@note", cleanNote);
+                if (withDetail)
+                {
+                    tx.Exec(sql,
+                        "@ids", idsCsv,
+                        "@user", cleanUser,
+                        "@src", cleanSource,
+                        "@newReason", newReason.Trim(),
+                        "@note", cleanNote,
+                        "@rl2", reasonL2Json,
+                        "@wf", workflowStatus);
+                }
+                else
+                {
+                    tx.Exec(sql,
+                        "@ids", idsCsv,
+                        "@user", cleanUser,
+                        "@src", cleanSource,
+                        "@newReason", newReason.Trim(),
+                        "@note", cleanNote);
+                }
             }
         }
 
