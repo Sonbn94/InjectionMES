@@ -1,0 +1,4 @@
+Nang cap Always-on MES Agent (06/12/2026 c):
+- SQL 73_AgentMes_NangCao.sql: 2 view chi-doc vw_AgentCriticalAlarms (loc loi PLC nghiem trong bo nhieu EMERGENCY) va vw_AgentParamChurn2h (phat hien chinh thong so don dap trong 2h, loai tru thay khuon 45 phut).
+- MesWeb (Notify.cs): tich hop Web Push cho ban nhap giao ca AI (AGENT_HANDOVER) va canh bao khan muc HIGH (AGENT_ALERT).
+- C:\mes_agent: tu dong dong (DISMISSED) ban giao ca cu cung ca & the canh bao cu khi co AGENT_FEEDBACK, bo sung quy uoc xa nhua truc vit tan ca, them watcher quet CRITICAL_ALARM & PARAM_CHURN.

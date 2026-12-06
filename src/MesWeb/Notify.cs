@@ -97,6 +97,14 @@ namespace MesWeb
                 Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 30, RepeatMax = 2,
                 Title = "{may}: chưa kiểm sau thay khuôn", Body = "Khuôn {khuon} lắp lúc {gio} ({phut} phút), chưa có phiếu \"{mau}\".", Url = "#machine?id={id}",
                 Vars = new[] { new[] { "may", "mã máy" }, new[] { "khuon", "tên khuôn" }, new[] { "mau", "tên phiếu" }, new[] { "gio", "giờ lắp khuôn (HH:mm)" }, new[] { "phut", "số phút từ lúc lắp" } } },
+            new Def { Code = "AGENT_HANDOVER", Name = "Bản nháp giao ca AI sẵn sàng", Group = "Trợ lý AI", ThrLabel = "Giữ mới trong", Unit = "giờ", Thr = 12,
+                Roles = new[] { "Supervisor", "Engineer", "Admin" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "Giao ca AI: {tieu_de}", Body = "{noi_dung}", Url = "#handover",
+                Vars = new[] { new[] { "tieu_de", "tiêu đề bản giao ca" }, new[] { "noi_dung", "tóm tắt ngắn" } } },
+            new Def { Code = "AGENT_ALERT", Name = "Cảnh báo khẩn từ Trợ lý AI", Group = "Trợ lý AI", ThrLabel = "Giữ mới trong", Unit = "giờ", Thr = 12, Urgent = true,
+                Roles = new[] { "Supervisor", "Engineer", "Admin" }, RepeatMin = 0, RepeatMax = 0,
+                Title = "Trợ lý AI: {tieu_de}", Body = "{noi_dung}", Url = "#handover",
+                Vars = new[] { new[] { "tieu_de", "tiêu đề cảnh báo" }, new[] { "noi_dung", "chi tiết cảnh báo" }, new[] { "may", "mã máy (nếu có)" } } },
 
         };
         static Def DefOf(string code) { return Defs.FirstOrDefault(d => d.Code == code); }
@@ -619,6 +627,32 @@ namespace MesWeb
                 case "COMM_SLOW": list = CommMonitorApi.DetectSlow(rule); break;
                 case "COMM_FLAP": list = CommMonitorApi.DetectFlap(rule); break;
                 case "SYS_DISK": list = CommMonitorApi.DetectDisk(rule); break;
+                case "AGENT_HANDOVER":
+                case "AGENT_ALERT":
+                    {
+                        var oidObj = Sql.Scalar("SELECT OBJECT_ID(N'dbo.AgentOutbox')");
+                        if (oidObj == null || oidObj is DBNull) break;
+                        int hrs = Math.Max(1, Math.Min(72, (int)Math.Round(rule.Thr)));
+                        string q = d.Code == "AGENT_HANDOVER"
+                            ? "SELECT TOP 3 OutboxId, MachineCode, Title, ISNULL(KakaoText, BodyMd) AS Txt FROM dbo.AgentOutbox " +
+                              "WHERE Kind = 'SHIFT_HANDOVER' AND Status = 'NEW' AND CreatedAt >= DATEADD(hour, -@h, SYSDATETIME()) ORDER BY OutboxId DESC"
+                            : "SELECT TOP 10 OutboxId, MachineCode, Title, BodyMd AS Txt FROM dbo.AgentOutbox " +
+                              "WHERE Kind = 'ALERT' AND Severity = 'HIGH' AND Status = 'NEW' AND CreatedAt >= DATEADD(hour, -@h, SYSDATETIME()) ORDER BY OutboxId DESC";
+                        var t = Sql.Query(q, "@h", hrs);
+                        foreach (DataRow r in t.Rows)
+                        {
+                            long oid = Convert.ToInt64(r["OutboxId"]);
+                            string raw = (r["Txt"] as string ?? "").Replace("\r", " ").Replace("\n", " · ").Trim();
+                            while (raw.Contains("  ")) raw = raw.Replace("  ", " ");
+                            if (raw.Length > 160) raw = raw.Substring(0, 157) + "...";
+                            var i = new Incident { Key = (d.Code == "AGENT_HANDOVER" ? "AGENT_HO:" : "AGENT_AL:") + oid };
+                            i.Vars["tieu_de"] = r["Title"] as string ?? "Thông báo mới";
+                            i.Vars["noi_dung"] = raw != "" ? raw : "Mở mục Giao ca AI để xem chi tiết.";
+                            i.Vars["may"] = r["MachineCode"] as string ?? "";
+                            list.Add(i);
+                        }
+                        break;
+                    }
                 case "SYSTEM":
                     {
                         var last = Sql.Scalar("SELECT MAX(LastUpdate) FROM dbo.MachineLive");

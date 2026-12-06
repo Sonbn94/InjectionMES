@@ -7,6 +7,18 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-06 (c) – Nâng cấp Always-on MES Agent: lọc lỗi PLC nghiêm trọng, cảnh báo chỉnh thông số dồn dập, Web Push & tự dọn thẻ cũ (gói `2026-12-06c_agent_alarm_param_push`)
+- **Cài:** 06/12/2026 17:23 (`Database\73_AgentMes_NangCao.sql`, `Web\MesWeb.exe`; không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06c_agent_alarm_param_push_20261206_1723*\Web`.
+- **Lý do:** tận dụng dữ liệu `AlarmLog` & `ParamChange` để phát hiện sớm lỗi PLC nghiêm trọng (pin yếu `BATTERY_LOW`, mất pha, overtravel) và máy bị chỉnh thông số dồn dập bất thường; đẩy thông báo Web Push thẳng về điện thoại khi có bản giao ca / cảnh báo khẩn `HIGH`; đồng thời tự đóng thẻ cũ khi có bản mới hoặc khi admin *Sửa sai AI*.
+- **Nội dung:**
+  - `Database\73_AgentMes_NangCao.sql` (+ `THU_TU_CAI_DAT.txt`): tạo 2 view chỉ-đọc `vw_AgentCriticalAlarms` (bỏ nhiễu `EMERGENCY`) và `vw_AgentParamChurn2h` (loại trừ máy vừa thay khuôn 45 phút), cấp `GRANT SELECT` cho `mes_agent_ro`, `mes_app`, `mes_grafana`.
+  - `src\MesWeb\Notify.cs`: thêm 2 loại thông báo nhóm *"Trợ lý AI"* (`AGENT_HANDOVER`, `AGENT_ALERT`) chạy trên vòng lặp Web Push nền 30 giây.
+  - `C:\mes_agent\` (`db.py`, `tools.py`, `watcher.py`, `runner.py`, `config.json`, `instructions\live_policy.md`, `alert_policy.md`): tự động `DISMISSED` bản giao ca cũ cùng ca & thẻ `ALERT` cũ khi có `AGENT_FEEDBACK`, thêm quy ước xả nhựa trục vít tan ca, thêm watcher quét `CRITICAL_ALARM` & `PARAM_CHURN` (ngưỡng `25` lần/2h).
+  - Tài liệu: thêm `TaiLieu\GIOI_THIEU_TRO_LY_AI_MES.md` (giới thiệu thực tế cho xưởng, không viết code) và `TaiLieu\LO_TRINH_NANG_CAP_AGENT_MES.md` (lộ trình 4 mục giai đoạn sau).
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi, `py_compile` 0 lỗi, `99_SelfTest.sql` đạt, `73_AgentMes_NangCao.sql` idempotent 2 lần trên `MES_THU`, Python test trên `MES_THU` pass 100%. Sau cài production: 4 dịch vụ Windows `Running`, Web HTTP `200`, `InjectionMES_AgentWorker` `Running` và tự bắt ngay 1 lỗi PLC trên máy `A-17`.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ `MesWeb` trước).
+
+---
 ## 2026-12-06 (b) – Tinh gọn giao diện #handover (3 tab mobile, icon micro) & rút gọn nội dung giao ca AI (gói `2026-12-06b_gon_giao_dien_handover`)
 - **Cài:** 06/12/2026 15:22 (`Web\wwwroot\app.js`, `app.css`, khung PWA mã `b07e2cab`; không SQL / Collector / MesWeb.exe). Backup: `C:\InjectionMES\Backup\2026-12-06b_gon_giao_dien_handover_20261206_152229\Web`.
 - **Lý do:** làm gọn màn hình `#handover` trên điện thoại (tránh cuộn dài 4 khối), sửa nút Micro hiện đúng icon micro và rút gọn nội dung bản nháp giao ca + làm sạch định dạng cảnh báo.
