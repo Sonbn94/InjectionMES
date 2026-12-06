@@ -432,6 +432,7 @@ namespace MesWeb
             string slotKey = c.Need("slot");
             var sh0 = FindSheet(t.Id, tg.Key, date); var def = ParseDef(VerJson(sh0 != null ? sh0.VerId : t.CurrentVerId));
             bool existing; var slot = CheckWritable(c, t, def, date, slotKey, sh0, out existing);
+            if (existing) Access.RequireEdit("checksheet", c, "Tài khoản chỉ có quyền Nhập mới, không được sửa cột check sheet đã điền.");
             var now = DateTime.Now; string lateReason = null; bool trig = def.Trigger != ""; bool late = !trig && now > GraceEnd(date, slot);
             if (!trig && now > BuEnd(date))
             {

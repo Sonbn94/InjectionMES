@@ -1125,6 +1125,13 @@ function canEdit(id) {
   if (!a) return DEF_EDIT[id] !== undefined && u.level >= DEF_EDIT[id];
   return a.on && (u.role === 'Admin' || a.edit.indexOf(u.role) >= 0 || hasUser(a.editUsers, u.userName));
 }
+function canCreate(id) {
+  var u = state.user; if (!u) return false;
+  var a = state.access && state.access[id];
+  if (!a) return DEF_EDIT[id] !== undefined && u.level >= DEF_EDIT[id];
+  var cr = a.create || a.edit || [], cu = a.createUsers || a.editUsers || [];
+  return a.on && (u.role === 'Admin' || cr.indexOf(u.role) >= 0 || hasUser(cu, u.userName) || canEdit(id));
+}
 /** Thanh điều hướng dưới cùng trên điện thoại (chỉ hiện trang người dùng được phép). */
 /** 21/11/2026: 5 nút – Tổng quan · Lý do dừng · [Quét QR giữa] · Shot khuôn · Menu. Thay khuôn: bấm máy / quét QR máy hoặc Menu. */
 var MOBILE_TABS = [['overview', 'Tổng quan', 'layout-dashboard'], ['downtime', 'Lý do dừng', 'player-pause'], ['moldshot', 'Shot khuôn', 'numbers']];   // icon: tên Tabler
@@ -1202,11 +1209,11 @@ function shellBuild() {
   Object.keys(tabLinks).forEach(function (k) { tabLinks[k].appendChild(badgeEl(k)); });
   Object.keys(sheetLinks).forEach(function (k) { sheetLinks[k].appendChild(badgeEl(k)); });
   stopShellTimers();                                                // dừng vòng cũ (đăng nhập lại tài khoản khác) – các vòng dưới dùng pollLoop: không chồng, nghỉ khi khóa màn hình
-  if (canView(pageById('downtime')) && canEdit('downtime')) {       // số lần dừng chưa có lý do (19/11/2026)
+  if (canView(pageById('downtime')) && canCreate('downtime')) {       // số lần dừng chưa có lý do (19/11/2026)
     state.dtOn = true; state.dtTimer = pollLoop(function () { if (!state.user) { state.dtTimer.stop(); return; } return refreshDtBadge(); }, 120000, true);
   }
   setBadge('moldshot', 0); setBadge('ms:entry', 0); setBadge('ms:hist', 0);   // khuôn chờ nhập số shot + số đếm chờ xác nhận (02/12/2026)
-  if (canView(pageById('moldshot')) && canEdit('moldshot')) {
+  if (canView(pageById('moldshot')) && canCreate('moldshot')) {
     state.msOn = true; state.msTimer = pollLoop(function () { if (!state.user) { state.msTimer.stop(); return; } return refreshMsBadge(); }, 120000, true);
   }
   if (links.checksheet) {                                           // việc check sheet cần chú ý (24/11/2026)
@@ -2359,13 +2366,13 @@ function pageMachine(page, params) {
         m.AlarmText ? h('div', { class: 'warn', text: 'Lỗi: ' + m.AlarmText }) : null,
         // 21/11/2026: mọi thao tác cho máy này ngay tại đây (mở từ Tổng quan hoặc Quét QR máy) – trang đích chọn sẵn máy / khuôn đang lắp
         h('div', { class: 'mbtns' }, [
-          canGo('molds') && canEdit('molds') ? btn('⇄ Thay khuôn', go('#molds?machine=' + m.MachineId), 'primary') : null,
-          canGo('moldshot') && m.MoldCode ? btn('▤ Nhập shot khuôn', go('#moldshot?machine=' + m.MachineId + '&_=' + Date.now()), canEdit('moldshot') ? 'primary' : '') : null,
-          canGo('moldshot') && canEdit('moldshot') && m.MoldCode ? btn('Lịch sử nhập shot', go('#moldshot?machine=' + m.MachineId + '&hist=1&_=' + Date.now())) : null,
-          canGo('downtime') ? btn('⏸ Lý do dừng', go('#downtime?machine=' + m.MachineId), canEdit('downtime') ? 'primary' : '') : null,
-          canGo('rejects') && canEdit('rejects') ? btn('✕ SP lỗi', go('#rejects?machine=' + m.MachineId)) : null,
+          canGo('molds') && canCreate('molds') ? btn('⇄ Thay khuôn', go('#molds?machine=' + m.MachineId), 'primary') : null,
+          canGo('moldshot') && m.MoldCode ? btn('▤ Nhập shot khuôn', go('#moldshot?machine=' + m.MachineId + '&_=' + Date.now()), canCreate('moldshot') ? 'primary' : '') : null,
+          canGo('moldshot') && canCreate('moldshot') && m.MoldCode ? btn('Lịch sử nhập shot', go('#moldshot?machine=' + m.MachineId + '&hist=1&_=' + Date.now())) : null,
+          canGo('downtime') ? btn('⏸ Lý do dừng', go('#downtime?machine=' + m.MachineId), canCreate('downtime') ? 'primary' : '') : null,
+          canGo('rejects') && canCreate('rejects') ? btn('✕ SP lỗi', go('#rejects?machine=' + m.MachineId)) : null,
           btn('Tra cứu thông số', go('#lookup?machine=' + m.MachineId)),
-          canGo('molds') && !canEdit('molds') ? btn('Lịch sử thay khuôn', go('#molds?machine=' + m.MachineId)) : null])]));
+          canGo('molds') && !canCreate('molds') ? btn('Lịch sử thay khuôn', go('#molds?machine=' + m.MachineId)) : null])]));
     }
     // --- dải trạng thái theo thời gian
     var tl = h('div', { class: 'tl' }), stops = [];
@@ -2824,7 +2831,7 @@ function progressDay(box, go) {
       {
         key: 'MoldCount', label: 'Ghép khuôn', wrap: true,
         fmt: function (v, r) {
-          if (r.MoldCount > 0 && r.Shared && canEdit('progress')) {
+          if (r.MoldCount > 0 && r.Shared && canCreate('progress')) {
             return h('span', null, [
               r.MoldCount + ' khuôn ',
               btn('Mã chạy', function (e) { if (e) e.stopPropagation(); runItemDialog({ itemCode: r.ItemCode, onDone: load }); }, 'rbtn', 'list-check')
@@ -2854,7 +2861,7 @@ function progressDay(box, go) {
         sortId: 'progress-day',
         mobile: function (r) {
           return mline(r.ItemCode + ' · ' + (r.Item || ''), num(r.Prod) + ' / ' + (r.PoOnly ? '≈ ' : '') + num(r.Plan) + ' · ' + num(r._pct * 100, 0) + '%' + (curPlan && r._curPct !== null && r._curPct !== undefined ? ' · ca ' + num(r._curPct * 100, 0) + '%' : '') + (r.PoWeek !== null && r.PoWeek !== undefined ? ' · PO ' + num(r.WeekProd) + '/' + num(r.PoWeek) + ' (thiếu ' + num(r.PoShort) + ')' : '') + (r.Run ? ' · ' + r.Run : ''),
-            r.MoldCount > 0 && r.Shared && canEdit('progress') ? btn('Mã chạy', function (e) { if (e) e.stopPropagation(); runItemDialog({ itemCode: r.ItemCode, onDone: load }); }, 'rbtn', 'list-check') : null);
+            r.MoldCount > 0 && r.Shared && canCreate('progress') ? btn('Mã chạy', function (e) { if (e) e.stopPropagation(); runItemDialog({ itemCode: r.ItemCode, onDone: load }); }, 'rbtn', 'list-check') : null);
         }
       });
       g.classList.add('pgday');
@@ -3320,7 +3327,7 @@ function dtShiftTab(box) {
     from = h('input', { type: 'date', value: dateInput(hoursAgo(168)) }),
     to = h('input', { type: 'date', value: dateInput(new Date()) });
   function reasonBtn(r) {
-    return canEdit('downtime')
+    return canCreate('downtime')
       ? btn('Chọn lý do', function () { dtQuick([r], true, function () { reload(); refreshDtBadge(); }); }, 'rbtn need', 'hand-click')
       : null;
   }
@@ -3513,7 +3520,7 @@ function dtLogTab(box) {
 function dtEntryTab(box, params) {
   var L = state.lookups, machine = sel(L.machines, params && params.machine || null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(24)) }),
     minM = numInput('int', { value: DT_CFG.minMinutes, style: 'width:70px' }), only = h('input', { type: 'checkbox', checked: true }), raw = h('input', { type: 'checkbox' }),
-    reason = reasonPad(null), note = dtNoteBox(), g = null, touched = false, edit = canEdit('downtime'),
+    reason = reasonPad(null), note = dtNoteBox(), g = null, touched = false, create = canCreate('downtime'), edit = canEdit('downtime'),
     sum = h('div', { class: 'hint dtsum' }), lastRows = [], first = true;
   var badge = function (v) { return h('span', { class: 'badge', style: 'background:' + STATUS[v].color, text: STATUS[v].name }); };
   function dtNoteFmt(v, r) {
@@ -3544,14 +3551,13 @@ function dtEntryTab(box, params) {
   function grouped() { return !raw.checked; }
   /** Ô Lý do: được sửa → nút mở bảng chọn nhanh cho riêng lần dừng này (26/11/2026). */
   function reasonCell(v, r) {
-    if (!edit) return v || '';
     var need = !v || r.NoReason;
-    if (need) return btn(v || 'Chọn lý do', function () { dtQuick([r], grouped(), done); }, 'rbtn need', 'hand-click');
+    if (need) return create ? btn(v || 'Chọn lý do', function () { dtQuick([r], grouped(), done); }, 'rbtn need', 'hand-click') : (v || '');
     if (r.NeedDetail) {
       var lbl = r.ReasonCode === 'DUNGNGAN' ? 'Dừng ngắn · Đổi lý do' : (v || 'Lý do') + ' · Bổ sung';
-      return btn(lbl, function () { dtQuick([r], grouped(), done); }, 'rbtn need-det', 'alert-triangle');
+      return create ? btn(lbl, function () { dtQuick([r], grouped(), done); }, 'rbtn need-det', 'alert-triangle') : (v || '');
     }
-    return btn(v, function () { dtQuick([r], grouped(), done); }, 'rbtn', 'pencil');
+    return edit ? btn(v, function () { dtQuick([r], grouped(), done); }, 'rbtn', 'pencil') : (v || '');
   }
   function done() { reload(); refreshDtBadge(); }
   function loadSum() {
@@ -3578,8 +3584,8 @@ function dtEntryTab(box, params) {
       return (grouped() ? '/api/downtime/groups?' : '/api/downtime?') + qs({ machine: machine.value, from: from.value + 'T00:00',
         minMinutes: f0 && grouped() && !minM.dataset.touched ? '' : minM.value, onlyNoReason: only.checked ? 1 : 0 }); },
     render: function (rows) {
-      touched = false; lastRows = rows; if (edit) bulkShow(0);
-      return g = grid(rows, grouped() ? grpCols : rawCols, { select: canEdit('downtime'),
+      touched = false; lastRows = rows; if (create) bulkShow(0);
+      return g = grid(rows, grouped() ? grpCols : rawCols, { select: create,
         mobile: function (r) {                                                 // điện thoại: 1 dòng / lần dừng (26/11/2026)
           var t0 = fmtDT(r.StartTime), t1 = r.Ongoing ? 'đang dừng' : fmtDT(r.EndTime).slice(11, 16);
           var wf = r.WorkflowStatus && DT_WF_MAP[r.WorkflowStatus] ? ' · [' + DT_WF_MAP[r.WorkflowStatus].short + ']' : '';
@@ -3858,13 +3864,13 @@ function hoTitle(code, title) {
 }
 /** Trang Bàn giao ca & Trợ lý AI (#handover – 06/12/2026, bản gọn 3 tab trên mobile). */
 function pageHandover(page, params, ctx) {
-  var edit = canEdit('handover'), data = null, curHoId = null, mTab = 'ho';
+  var create = canCreate('handover'), edit = canEdit('handover'), data = null, curHoId = null, mTab = 'ho';
   var mTabs = h('div', { class: 'tabs hotabs' });
   var statusTxt = h('div', { class: 'ho-stat' });
   var hoCard = h('div', { class: 'card ho-main' }), sideCol = h('div', { class: 'ho-side' });
   var noteCard = h('div', { class: 'card ho-note' }), alertCard = h('div', { class: 'card ho-alerts' }), taskCard = h('div', { class: 'card ho-tasks' });
   var layout = h('div', { class: 'ho-grid', 'data-mtab': 'ho' }, [hoCard, sideCol]);
-  if (edit) sideCol.appendChild(noteCard);
+  if (create) sideCol.appendChild(noteCard);
   sideCol.appendChild(alertCard);
   sideCol.appendChild(taskCard);
   page.appendChild(mTabs);
@@ -3880,7 +3886,7 @@ function pageHandover(page, params, ctx) {
     clear(mTabs);
     var ac = ((data && data.alerts) || []).length + ((data && data.tasks) || []).length;
     var defs = [['ho', 'Giao ca'], ['al', 'Cảnh báo' + (ac ? ' (' + ac + ')' : '')]];
-    if (edit) defs.push(['nt', 'Ghi chú']);
+    if (create) defs.push(['nt', 'Ghi chú']);
     defs.forEach(function (d) {
       mTabs.appendChild(h('button', { type: 'button', 'data-k': d[0], class: mTab === d[0] ? 'on' : '', text: d[1], onclick: function () { setTab(d[0]); } }));
     });
@@ -3888,7 +3894,7 @@ function pageHandover(page, params, ctx) {
   drawTabs();
 
   var stopVoice = null;
-  if (edit) {
+  if (create) {
     var mSel = sel(state.lookups.machines || [], null, true);
     var priSel = h('select', null, [h('option', { value: 'NORMAL', text: 'Ghi chú thường' }), h('option', { value: 'HIGH', text: 'Chỉ thị ưu tiên' })]);
     var nInp = h('textarea', { rows: 2, maxlength: 1000, placeholder: 'Ghi chú bàn giao ca hoặc chỉ thị ưu tiên…' });
@@ -3931,7 +3937,7 @@ function pageHandover(page, params, ctx) {
     clear(hoCard);
     var list = (data && data.handovers) || [];
     var topActs = h('div', { class: 'ho-topa' });
-    if (edit) {
+    if (create) {
       var tBtn = btn('Tạo lại', function () { triggerHo(tBtn); }, 'sm', 'refresh');
       topActs.appendChild(tBtn);
     }
@@ -4213,7 +4219,7 @@ function pageMolds(page, params) {
   var tTouched = false;
   t.addEventListener('input', function () { tTouched = true; });
   function nowT() { if (!tTouched) t.value = localInput(new Date()); }
-  var et = entryTabs(page, canEdit('molds'), 'Lịch sử thay khuôn');
+  var et = entryTabs(page, canCreate('molds'), 'Lịch sử thay khuôn');
   et.entry.appendChild(formBar);
 
   // ---- số đếm shot trên khuôn + ảnh bộ đếm (18/11/2026): khuôn tháo ra (bắt buộc) và khuôn lắp vào (khuyến khích)
@@ -5614,7 +5620,7 @@ function pageRejects(page, params) {
     { key: 'Id', label: '', fmt: function (v, r) { return btn('Xóa', function () {
       confirmDlg('Xóa dòng ' + r.Qty + ' sản phẩm ' + (r.Kind ? 'phế khởi động' : 'lỗi') + ' của ' + r.Machine + '?').then(function (ok) { if (ok) api('DELETE', '/api/rejects/' + v).then(reload, fail); }); }, 'danger'); }, csv: function () { return ''; } }];
   if (!canEdit('rejects')) cols = cols.filter(function (c) { return c.key !== 'Id'; });
-  var et = entryTabs(page, canEdit('rejects'), 'Lịch sử nhập lỗi');
+  var et = entryTabs(page, canCreate('rejects'), 'Lịch sử nhập lỗi');
   et.entry.classList.add('rjentry');
   et.entry.appendChild(h('div', { class: 'bar rjbar' }, [].concat(field('Ngày', d), field('Ca', shift), mfield(machine), field('Khuôn', moldQ), mold)));
   et.entry.appendChild(kindBox);
@@ -6529,7 +6535,7 @@ function pageCatalog(page, params) {
       Array.from(selKeys).forEach(function (k) { if (!still.has(k)) selKeys.delete(k); });
       var minH = body.offsetHeight; if (pos) body.style.minHeight = minH + 'px';   // tránh trang co lại rồi mất vị trí cuộn
       clear(body);
-      var ce = canEdit('catalog');
+      var cr = canCreate('catalog'), ce = canEdit('catalog');
       var cols = [{ key: meta.key, label: meta.identity ? 'ID' : 'Mã' }].concat(meta.columns.filter(function (c) { return c.name !== meta.key; }).map(function (c) {
         var fmt = c.type === 'datetime' ? function (v) { return v ? fmtDT(v) : ''; }
           : c.type === 'date' ? fmtDateWd
@@ -6571,13 +6577,13 @@ function pageCatalog(page, params) {
         bNone = btn('Bỏ chọn', function () { if (g) g.clearSel(); });
       }
       // thanh thao tác dính trên cùng khi cuộn (danh sách dài, nhất là trên điện thoại)
-      if (ce) body.appendChild(h('div', { class: 'bar catbar' }, [
-        btn('Thêm mới', function () { edit(meta, null); }, 'primary'),
-        cur === 'mold' ? btn('Chụp ảnh tag khuôn', function () { openMoldTagDialog({ rows: meta.rows, onSaved: function (r) { flashKeys.add(String(r.moldId)); load(); refreshLookups(); } }); }, 'primary') : null,
+      if (cr || ce) body.appendChild(h('div', { class: 'bar catbar' }, [
+        cr ? btn('Thêm mới', function () { edit(meta, null); }, 'primary') : null,
+        cr && cur === 'mold' ? btn('Chụp ảnh tag khuôn', function () { openMoldTagDialog({ rows: meta.rows, onSaved: function (r) { flashKeys.add(String(r.moldId)); load(); refreshLookups(); } }); }, 'primary') : null,
         bEdit, bCopy, bDel, bNone, nSel
       ]));
       body.appendChild(h('div', { class: 'bar' }, [
-        ce ? btn('Nhập nhiều dòng (Excel/CSV/dán)', function () { importDlg(meta); }) : null, ce ? btn('Tải file mẫu', function () { template(meta); }) : null, btn('Xuất ra Excel', function () { exportAll(meta); }),
+        cr ? btn('Nhập nhiều dòng (Excel/CSV/dán)', function () { importDlg(meta); }) : null, cr ? btn('Tải file mẫu', function () { template(meta); }) : null, btn('Xuất ra Excel', function () { exportAll(meta); }),
         QRSPEC[cur] ? qrIcon('In tem QR', function () { var p = g ? g.selected() : []; printQr(p.length ? p : meta.rows); }, 'qrprint') : null]));
       catQ.placeholder = cur === 'mold' ? MOLD_Q : 'Tìm trong mọi cột…';
       body.appendChild(h('div', { class: 'bar' }, [catQ, cur === 'mold' || cur === 'machine' ? qrFindBtn(catQ, cur) : null, catN]));
@@ -7555,21 +7561,34 @@ function pageAccess(page) {
   function pickUsersDlg(p) {
     var ov, uq = h('input', { type: 'search', placeholder: 'Tìm tên đăng nhập hoặc họ tên…', style: 'width:100%;box-sizing:border-box;margin-bottom:8px' });
     var listEl = h('div', { class: 'acc-ulist' });
-    var vSet = (p.viewUsers || []).slice(), eSet = (p.editUsers || []).slice();
+    var vSet = (p.viewUsers || []).slice(), cSet = (p.createUsers || p.editUsers || []).slice(), eSet = (p.editUsers || []).slice();
     function renderList() {
       clear(listEl);
       var ws = words(uq.value);
       var us = ws.length ? allUsers.filter(function (u) { return hasWords(u.UserName + ' ' + (u.FullName || '') + ' ' + (ROLES[u.Role] || u.Role), ws); }) : allUsers;
       if (!us.length) { listEl.appendChild(h('div', { class: 'empty', text: 'Không tìm thấy người dùng phù hợp' })); return; }
       us.forEach(function (u) {
-        var inV = has(vSet, u.UserName), inE = has(eSet, u.UserName);
-        var cV = h('input', { type: 'checkbox', checked: inV, onchange: function () { setRole(vSet, u.UserName, cV.checked); if (!cV.checked) { setRole(eSet, u.UserName, false); if (cE) cE.checked = false; } } });
-        var cE = p.hasEdit ? h('input', { type: 'checkbox', checked: inE, onchange: function () { setRole(eSet, u.UserName, cE.checked); if (cE.checked) { setRole(vSet, u.UserName, true); cV.checked = true; } } }) : null;
+        var inV = has(vSet, u.UserName), inC = has(cSet, u.UserName), inE = has(eSet, u.UserName);
+        var cV, cC, cE;
+        cV = h('input', { type: 'checkbox', checked: inV, onchange: function () {
+          setRole(vSet, u.UserName, cV.checked);
+          if (!cV.checked) { setRole(cSet, u.UserName, false); setRole(eSet, u.UserName, false); if (cC) cC.checked = false; if (cE) cE.checked = false; }
+        } });
+        cC = p.hasEdit ? h('input', { type: 'checkbox', checked: inC, onchange: function () {
+          setRole(cSet, u.UserName, cC.checked);
+          if (cC.checked) { setRole(vSet, u.UserName, true); cV.checked = true; }
+          else { setRole(eSet, u.UserName, false); if (cE) cE.checked = false; }
+        } }) : null;
+        cE = p.hasEdit ? h('input', { type: 'checkbox', checked: inE, onchange: function () {
+          setRole(eSet, u.UserName, cE.checked);
+          if (cE.checked) { setRole(cSet, u.UserName, true); setRole(vSet, u.UserName, true); cC.checked = true; cV.checked = true; }
+        } }) : null;
         listEl.appendChild(h('div', { class: 'acc-urow' }, [
           h('div', { class: 'acc-uinfo' }, [h('b', { text: u.FullName || u.UserName }), h('span', { class: 'hint', text: u.UserName + ' · ' + (ROLES[u.Role] || u.Role) })]),
           h('div', { class: 'acc-uchks' }, [
             h('label', { class: 'chk' }, [cV, h('span', { text: 'Xem' })]),
-            p.hasEdit ? h('label', { class: 'chk' }, [cE, h('span', { text: 'Sửa' })]) : null
+            p.hasEdit ? h('label', { class: 'chk' }, [cC, h('span', { text: 'Nhập' })]) : null,
+            p.hasEdit ? h('label', { class: 'chk' }, [cE, h('span', { text: 'Sửa / xóa' })]) : null
           ])
         ]));
       });
@@ -7583,7 +7602,7 @@ function pageAccess(page) {
         h('div', { class: 'foot' }, [
           btn('Hủy', function () { ov.remove(); }),
           btn('Áp dụng', function () {
-            p.viewUsers = vSet; p.editUsers = eSet; dirty = true; ov.remove(); F.redraw();
+            p.viewUsers = vSet; p.createUsers = cSet; p.editUsers = eSet; dirty = true; ov.remove(); F.redraw();
           }, 'primary')
         ])
       ]));
@@ -7592,20 +7611,41 @@ function pageAccess(page) {
   function drawTable(vis, box) {
     var t = h('table', { class: 'grid access' }), r1 = h('tr'), r2 = h('tr'), body = h('tbody');
     r1.appendChild(h('th', { rowspan: 2, text: 'Chức năng' })); r1.appendChild(h('th', { rowspan: 2, text: 'Bật' }));
-    r1.appendChild(h('th', { colspan: RO.length, text: 'Được xem' })); r1.appendChild(h('th', { colspan: RO.length, text: 'Được nhập / sửa' }));
+    r1.appendChild(h('th', { colspan: RO.length, text: 'Được xem' }));
+    r1.appendChild(h('th', { colspan: RO.length, text: 'Được nhập' }));
+    r1.appendChild(h('th', { colspan: RO.length, text: 'Được sửa / xóa' }));
     r1.appendChild(h('th', { rowspan: 2, text: 'Cấp riêng theo người dùng' }));
     r1.appendChild(h('th', { rowspan: 2, text: 'Nhập / sửa gồm' }));
-    [0, 1].forEach(function () { RO.forEach(function (r) { r2.appendChild(h('th', { text: ROLES[r] })); }); });
+    [0, 1, 2].forEach(function () { RO.forEach(function (r) { r2.appendChild(h('th', { text: ROLES[r] })); }); });
     vis.forEach(function (p) {
-      p.viewUsers = p.viewUsers || []; p.editUsers = p.editUsers || [];
+      p.create = p.create || (p.edit ? p.edit.slice() : []);
+      p.viewUsers = p.viewUsers || []; p.createUsers = p.createUsers || (p.editUsers ? p.editUsers.slice() : []); p.editUsers = p.editUsers || [];
       var tr = h('tr', { class: p.on ? '' : 'off' });
       tr.appendChild(h('td', { text: p.title })); tr.appendChild(h('td', null, cb(p.on, function (v) { p.on = v; })));
-      RO.forEach(function (r) { tr.appendChild(h('td', null, cb(has(p.view, r), function (v) { setRole(p.view, r, v); if (!v) setRole(p.edit, r, false); }, !p.on))); });
-      RO.forEach(function (r) { tr.appendChild(h('td', null, p.hasEdit ? cb(has(p.edit, r), function (v) { setRole(p.edit, r, v); if (v) setRole(p.view, r, true); }, !p.on) : h('span', { class: 'hint', text: '–' }))); });
+      RO.forEach(function (r) {
+        tr.appendChild(h('td', null, cb(has(p.view, r), function (v) {
+          setRole(p.view, r, v);
+          if (!v) { setRole(p.create, r, false); setRole(p.edit, r, false); }
+        }, !p.on)));
+      });
+      RO.forEach(function (r) {
+        tr.appendChild(h('td', null, p.hasEdit ? cb(has(p.create, r), function (v) {
+          setRole(p.create, r, v);
+          if (v) setRole(p.view, r, true); else setRole(p.edit, r, false);
+        }, !p.on) : h('span', { class: 'hint', text: '–' })));
+      });
+      RO.forEach(function (r) {
+        tr.appendChild(h('td', null, p.hasEdit ? cb(has(p.edit, r), function (v) {
+          setRole(p.edit, r, v);
+          if (v) { setRole(p.create, r, true); setRole(p.view, r, true); }
+        }, !p.on) : h('span', { class: 'hint', text: '–' })));
+      });
       var chips = [];
       p.viewUsers.forEach(function (u) {
-        var isE = has(p.editUsers, u);
-        chips.push(h('span', { class: 'acc-chip' + (isE ? ' edit' : ''), title: uLabel(u) + (isE ? ' (Xem + Sửa)' : ' (Chỉ xem)'), text: (isE ? '✎ ' : '👁 ') + u }));
+        var isE = has(p.editUsers, u), isC = has(p.createUsers, u);
+        var lbl = isE ? ' (Xem + Nhập + Sửa/Xóa)' : isC ? ' (Xem + Nhập)' : ' (Chỉ xem)';
+        var ic = isE ? '✎ ' : isC ? '+ ' : '👁 ';
+        chips.push(h('span', { class: 'acc-chip' + (isE || isC ? ' edit' : ''), title: uLabel(u) + lbl, text: ic + u }));
       });
       var bPick = btn('+ Người', function () { pickUsersDlg(p); }); bPick.disabled = !p.on;
       tr.appendChild(h('td', { class: 'wrap' }, h('div', { class: 'acc-ucell' }, chips.concat([bPick]))));
@@ -7619,22 +7659,29 @@ function pageAccess(page) {
   /** Điện thoại (≤ 760px, 30/11/2026): mỗi chức năng 1 thẻ – ô tích có ghi tên vai trò (bảng nhiều cột không đọc được trên màn hẹp). */
   function drawCards(vis) {
     var wrap = h('div', { class: 'acc-m' });
-    function roleChecks(label, isEdit, p) {
-      if (isEdit && !p.hasEdit) return h('div', { class: 'acc-mrow' }, [h('span', { class: 'acc-ml', text: label }), h('span', { class: 'hint', text: 'Không áp dụng (chức năng chỉ để xem)' })]);
+    function roleChecks(label, mode, p) {
+      if (mode !== 'view' && !p.hasEdit) return h('div', { class: 'acc-mrow' }, [h('span', { class: 'acc-ml', text: label }), h('span', { class: 'hint', text: 'Không áp dụng (chức năng chỉ để xem)' })]);
+      var arr = mode === 'edit' ? p.edit : mode === 'create' ? p.create : p.view;
       return h('div', { class: 'acc-mrow' }, [h('span', { class: 'acc-ml', text: label })].concat(RO.map(function (r) {
-        var on = has(isEdit ? p.edit : p.view, r);
+        var on = has(arr, r);
         return h('label', { class: 'chk acc-mchk' }, [cb(on, function (v) {
-          if (isEdit) { setRole(p.edit, r, v); if (v) setRole(p.view, r, true); } else { setRole(p.view, r, v); if (!v) setRole(p.edit, r, false); }
+          if (mode === 'edit') { setRole(p.edit, r, v); if (v) { setRole(p.create, r, true); setRole(p.view, r, true); } }
+          else if (mode === 'create') { setRole(p.create, r, v); if (v) setRole(p.view, r, true); else setRole(p.edit, r, false); }
+          else { setRole(p.view, r, v); if (!v) { setRole(p.create, r, false); setRole(p.edit, r, false); } }
         }, !p.on), h('span', { text: ROLES[r] })]);
       })));
     }
     vis.forEach(function (p) {
-      p.viewUsers = p.viewUsers || []; p.editUsers = p.editUsers || [];
-      var chips = p.viewUsers.map(function (u) { var isE = has(p.editUsers, u); return h('span', { class: 'acc-chip' + (isE ? ' edit' : ''), title: uLabel(u), text: (isE ? '✎ ' : '👁 ') + u }); });
+      p.create = p.create || (p.edit ? p.edit.slice() : []);
+      p.viewUsers = p.viewUsers || []; p.createUsers = p.createUsers || (p.editUsers ? p.editUsers.slice() : []); p.editUsers = p.editUsers || [];
+      var chips = p.viewUsers.map(function (u) {
+        var isE = has(p.editUsers, u), isC = has(p.createUsers, u);
+        return h('span', { class: 'acc-chip' + (isE || isC ? ' edit' : ''), title: uLabel(u), text: (isE ? '✎ ' : isC ? '+ ' : '👁 ') + u });
+      });
       var bPick = btn('+ Người', function () { pickUsersDlg(p); }); bPick.disabled = !p.on;
       wrap.appendChild(h('div', { class: 'mcard acc-card' + (p.on ? '' : ' off') }, [
         h('div', { class: 'acc-mhead' }, [h('b', { text: p.title }), h('label', { class: 'chk' }, [cb(p.on, function (v) { p.on = v; }), h('span', { text: p.on ? 'Bật' : 'Tắt' })])]),
-        roleChecks('Xem', false, p), roleChecks('Nhập / sửa', true, p),
+        roleChecks('Xem', 'view', p), roleChecks('Nhập', 'create', p), roleChecks('Sửa / xóa', 'edit', p),
         p.hasEdit && p.editNote ? h('div', { class: 'hint', text: 'Nhập / sửa gồm: ' + p.editNote }) : null,
         h('div', { class: 'acc-mrow' }, [h('span', { class: 'acc-ml', text: 'Cấp riêng' }), h('div', { class: 'acc-ucell' }, chips.concat([bPick]))])
       ]));
@@ -7642,10 +7689,10 @@ function pageAccess(page) {
     return wrap;
   }
   function hubOf(p) { for (var i = 0; i < HUBS.length; i++) if (HUBS[i].pages.indexOf(p.id) >= 0) return HUBS[i].id; return '_khac'; }
-  function accText(p) { var vu = p.viewUsers || [], eu = p.editUsers || []; return [p.title, p.id, p.on ? 'bật đang dùng' : 'tắt đang ẩn đang tắt', p.editNote || 'chỉ xem', vu.concat(eu).map(uLabel).join(' '), vu.length ? 'cấp riêng' : '', p.view.map(function (r) { return ROLES[r] || r; }).join(' '), p.edit.map(function (r) { return ROLES[r] || r; }).join(' ')].join(' '); }
+  function accText(p) { var vu = p.viewUsers || [], eu = p.editUsers || []; return [p.title, p.id, p.on ? 'bật đang dùng' : 'tắt đang ẩn đang tắt', p.editNote || 'chỉ xem', vu.concat(eu).map(uLabel).join(' '), vu.length ? 'cấp riêng' : '', p.view.map(function (r) { return ROLES[r] || r; }).join(' '), (p.create || []).map(function (r) { return ROLES[r] || r; }).join(' '), p.edit.map(function (r) { return ROLES[r] || r; }).join(' ')].join(' '); }
   var F = navSearchPage(page, { placeholder: 'Tìm chức năng, vai trò, tên người dùng, mô tả…', unit: 'chức năng',
     tools: [
-      btn('Lưu phân quyền', function () { save({ pages: rows.map(function (p) { return { id: p.id, on: p.on, view: p.view, edit: p.edit, viewUsers: p.viewUsers || [], editUsers: p.editUsers || [] }; }) }, 'Đã lưu.'); }, 'primary'),
+      btn('Lưu phân quyền', function () { save({ pages: rows.map(function (p) { return { id: p.id, on: p.on, view: p.view, create: p.create || p.edit, edit: p.edit, viewUsers: p.viewUsers || [], createUsers: p.createUsers || p.editUsers || [], editUsers: p.editUsers || [] }; }) }, 'Đã lưu.'); }, 'primary'),
       btn('Hủy thay đổi', function () { if (!dirty || confirmBox('Bỏ các thay đổi chưa lưu?')) load(); }),
       btn('Trả về mặc định', function () { if (confirmBox('Trả mọi chức năng về quyền mặc định và bật lại tất cả?')) save({ reset: true }, 'Đã trả về mặc định.'); })
     ],
@@ -8523,7 +8570,7 @@ function pageNotify(page) {
 
 /** Báo cáo shot khách hàng (21/11/2026): MES điền số đọc bộ đếm vào chính file Excel của khách (Samkwang / Seowon / UIL). */
 function pageShotReport(page) {
-  var S = null, edit = canEdit('shotreport'), admin = state.user.level >= 3, last = null;
+  var S = null, create = canCreate('shotreport'), edit = canEdit('shotreport'), admin = state.user.level >= 3, last = null;
   var cust = h('select'), day = h('input', { type: 'date', value: dateInput(new Date()) });
   var res = h('div', { class: 'srres' }), files = h('div', { class: 'srfiles' });
   var KNAME = { daily: '1 sheet / ngày', monthly: '1 sheet / tháng', yearly: '1 sheet / năm' };
@@ -8600,7 +8647,7 @@ function pageShotReport(page) {
   }
   cust.addEventListener('change', function () { drawResult(last && last.cust === cust.value ? last : null); drawFiles(); });
   page.appendChild(h('div', { class: 'bar' }, [].concat(field('Khách hàng', cust), field('Ngày', day),
-    edit ? [btn('Tạo báo cáo', make, 'primary')] : [], admin ? [btn('Nạp file khách', upload), btn('Cài đặt', settings)] : [])));
+    create ? [btn('Tạo báo cáo', make, 'primary')] : [], admin ? [btn('Nạp file khách', upload), btn('Cài đặt', settings)] : [])));
   page.appendChild(res); page.appendChild(files);
   load();
 }

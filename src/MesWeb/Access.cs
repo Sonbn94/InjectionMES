@@ -50,29 +50,39 @@ namespace MesWeb
             P("install", "Cài app lên điện thoại", Role.Viewer, null, ov: true),
         };
 
-        /// <summary>API gắn với chức năng: phương thức ("*" = mọi, "W" = chỉ lệnh ghi), tiền tố đường dẫn, mã chức năng.
-        /// API dùng chung nhiều trang (lookups, overview, params/list, params/changes, molds/mounted, moldchanges GET…) không gắn – giữ quyền gốc.</summary>
+        /// <summary>API gắn với chức năng: phương thức ("*" = GET→Xem / POST,PUT→Nhập / DELETE→Sửa-Xóa, "W" = chỉ ghi, "R" = chỉ GET, "E" = ghi cần Sửa/Xóa).
+        /// Các route "E" cụ thể đặt trước route "*" cùng tiền tố.</summary>
         static readonly string[][] RouteMap =
         {
             new[] { "*", "/api/params/series", "lookup" },
             new[] { "*", "/api/params/at", "changes" },
+            new[] { "E", "/api/cond/std", "cond" },
+            new[] { "E", "/api/cond/note", "cond" },
             new[] { "*", "/api/cond/", "cond" },
             new[] { "*", "/api/alarms", "alarms" },
             new[] { "*", "/api/oee", "oee" },
             new[] { "*", "/api/shothour", "shothour" },
             new[] { "*", "/api/analysis/", "analysis" },
+            new[] { "E", "/api/plan/delete", "progress" },
+            new[] { "E", "/api/plan/match", "progress" },
             new[] { "*", "/api/plan/", "progress" },
             new[] { "*", "/api/downtime/unassigned", "dtshift" },
             new[] { "*", "/api/downtime", "downtime" },
+            new[] { "E", "/api/agent/outbox/ack", "handover" },
             new[] { "*", "/api/agent/", "handover" },
             new[] { "W", "/api/moldchanges", "molds" },
+            new[] { "E", "/api/moldshot/confirm/", "moldshot" },
             new[] { "*", "/api/moldshot", "moldshot" },
+            new[] { "E", "/api/checksheet/slot/na", "checksheet" },
+            new[] { "E", "/api/checksheet/slot/confirm", "checksheet" },
+            new[] { "E", "/api/checksheet/actions/", "checksheet" },
             new[] { "*", "/api/checksheet/", "checksheet" },
+            new[] { "E", "/api/shotreport/offset", "shotreport" },
             new[] { "*", "/api/shotreport/", "shotreport" },
             new[] { "*", "/api/rejects", "rejects" },
             new[] { "*", "/api/catalog/", "catalog" },
             new[] { "*", "/api/molds/tag-", "catalog" },
-            new[] { "W", "/api/qr/assign", "catalog" },
+            new[] { "E", "/api/qr/assign", "catalog" },
             new[] { "*", "/api/comm/", "comm" },
             new[] { "*", "/api/bugs", "bugs" },
             // 03/12/2026 (D2.1): API còn sót. "a|b" = được nếu có quyền một trong các chức năng (API dùng chung nhiều trang).
@@ -85,11 +95,14 @@ namespace MesWeb
             new[] { "*", "/api/overview/plan", "overview|progress" },
         };
 
+        internal enum AccessAction { View, Create, Edit }
+
         internal class Cfg
         {
             public bool On = true;
-            public HashSet<Role> View = new HashSet<Role>(), Edit = new HashSet<Role>();
+            public HashSet<Role> View = new HashSet<Role>(), Create = new HashSet<Role>(), Edit = new HashSet<Role>();
             public HashSet<string> ViewUsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            public HashSet<string> CreateUsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             public HashSet<string> EditUsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
 
@@ -106,9 +119,10 @@ namespace MesWeb
             {
                 var c = new Cfg();
                 foreach (var r in From(p.View)) c.View.Add(r);
-                if (p.Edit.HasValue) foreach (var r in From(p.Edit.Value)) c.Edit.Add(r);
+                if (p.Edit.HasValue)
+                    foreach (var r in From(p.Edit.Value)) { c.Create.Add(r); c.Edit.Add(r); }
                 if (p.OfficeView || p.OfficeEdit) c.View.Add(Role.Office);
-                if (p.OfficeEdit && p.Edit.HasValue) c.Edit.Add(Role.Office);
+                if (p.OfficeEdit && p.Edit.HasValue) { c.Create.Add(Role.Office); c.Edit.Add(Role.Office); }
                 d[p.Id] = c;
             }
             return d;
@@ -180,23 +194,42 @@ namespace MesWeb
                 if (x.TryGetValue("on", out on) && on is bool) c.On = (bool)on;
                 if (x.ContainsKey("view")) c.View = Roles(x["view"]);
                 if (x.ContainsKey("edit")) c.Edit = p.Edit.HasValue ? Roles(x["edit"]) : new HashSet<Role>();
-                foreach (var r in c.Edit) c.View.Add(r);          // được sửa thì phải được xem
+                if (x.ContainsKey("create")) c.Create = p.Edit.HasValue ? Roles(x["create"]) : new HashSet<Role>();
+                else c.Create = p.Edit.HasValue ? new HashSet<Role>(c.Edit) : new HashSet<Role>();     // tương thích ngược JSON cũ chưa có 'create'
+                foreach (var r in c.Edit) c.Create.Add(r);        // được sửa/xóa thì phải được nhập
+                foreach (var r in c.Create) c.View.Add(r);        // được nhập thì phải được xem
                 if (x.ContainsKey("viewUsers")) c.ViewUsers = Users(x["viewUsers"]);
                 if (x.ContainsKey("editUsers")) c.EditUsers = p.Edit.HasValue ? Users(x["editUsers"]) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var u in c.EditUsers) c.ViewUsers.Add(u);
+                if (x.ContainsKey("createUsers")) c.CreateUsers = p.Edit.HasValue ? Users(x["createUsers"]) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                else c.CreateUsers = p.Edit.HasValue ? new HashSet<string>(c.EditUsers, StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var u in c.EditUsers) c.CreateUsers.Add(u);
+                foreach (var u in c.CreateUsers) c.ViewUsers.Add(u);
             }
         }
 
-        /// <summary>Mã chức năng của một API (null = API dùng chung, chỉ kiểm tra quyền gốc).</summary>
-        public static string PageForRoute(string method, string path)
+        /// <summary>Mã chức năng và mức quyền cần thiết của một API (null = API dùng chung, chỉ kiểm tra quyền gốc).</summary>
+        public static string PageForRoute(string method, string path, out AccessAction action)
         {
+            action = AccessAction.View;
             foreach (var m in RouteMap)
             {
-                if (m[0] == "W" && method == "GET") continue;
+                if ((m[0] == "W" || m[0] == "E") && method == "GET") continue;
                 if (m[0] == "R" && method != "GET") continue;
-                if (PathMatch(path, m[1])) return m[2];
+                if (PathMatch(path, m[1]))
+                {
+                    if (method == "GET") action = AccessAction.View;
+                    else if (m[0] == "E" || string.Equals(method, "DELETE", StringComparison.OrdinalIgnoreCase)) action = AccessAction.Edit;
+                    else action = AccessAction.Create;
+                    return m[2];
+                }
             }
             return null;
+        }
+
+        public static string PageForRoute(string method, string path)
+        {
+            AccessAction a;
+            return PageForRoute(method, path, out a);
         }
 
         /// <summary>Khớp tiền tố theo đoạn (03/12/2026, D2.2): mẫu kết thúc '/' hoặc '-' = khớp tiền tố; còn lại phải bằng đúng mẫu hoặc ký tự kế tiếp là '/'.</summary>
@@ -208,20 +241,36 @@ namespace MesWeb
             return path.Length == pat.Length || path[pat.Length] == '/';
         }
 
-        public static bool Allowed(string page, string method, Role role, string userName = null)
+        public static bool Allowed(string page, AccessAction action, Role role, string userName = null)
         {
             if (page.IndexOf('|') >= 0)          // nhiều chức năng cùng dùng API: đủ quyền một trong số đó
             {
-                foreach (var one in page.Split('|')) if (Allowed(one, method, role, userName)) return true;
+                foreach (var one in page.Split('|')) if (Allowed(one, action, role, userName)) return true;
                 return false;
             }
             Cfg c;
             if (!Current.TryGetValue(page, out c)) return role == Role.Admin;
             if (!c.On) return false;
             if (role == Role.Admin) return true;
-            if (method == "GET")
+            if (action == AccessAction.View)
                 return c.View.Contains(role) || (!string.IsNullOrEmpty(userName) && c.ViewUsers.Contains(userName));
+            if (action == AccessAction.Create)
+                return c.Create.Contains(role) || (!string.IsNullOrEmpty(userName) && c.CreateUsers.Contains(userName));
             return c.Edit.Contains(role) || (!string.IsNullOrEmpty(userName) && c.EditUsers.Contains(userName));
+        }
+
+        public static bool Allowed(string page, string method, Role role, string userName = null)
+        {
+            AccessAction act = method == "GET" ? AccessAction.View
+                : string.Equals(method, "DELETE", StringComparison.OrdinalIgnoreCase) ? AccessAction.Edit
+                : AccessAction.Create;
+            return Allowed(page, act, role, userName);
+        }
+
+        public static void RequireEdit(string page, Ctx c, string msg = null)
+        {
+            if (c.Session == null || !Allowed(page, AccessAction.Edit, c.Session.Role, c.Session.UserName))
+                throw new ApiException(403, msg ?? "Tài khoản chỉ có quyền Nhập mới, không có quyền Sửa / Xóa ở chức năng này.");
         }
 
         static List<string> Names(HashSet<Role> s) { return s.OrderBy(r => r).Select(r => r.ToString()).ToList(); }
@@ -234,8 +283,9 @@ namespace MesWeb
             foreach (var p in Pages)
             {
                 var x = cur[p.Id];
-                list.Add(Json.Obj("id", p.Id, "title", p.Title, "on", x.On, "view", Names(x.View), "edit", Names(x.Edit),
-                    "viewUsers", UserNames(x.ViewUsers), "editUsers", UserNames(x.EditUsers),
+                list.Add(Json.Obj("id", p.Id, "title", p.Title, "on", x.On,
+                    "view", Names(x.View), "create", Names(x.Create), "edit", Names(x.Edit),
+                    "viewUsers", UserNames(x.ViewUsers), "createUsers", UserNames(x.CreateUsers), "editUsers", UserNames(x.EditUsers),
                     "hasEdit", p.Edit.HasValue, "editNote", p.EditNote,
                     "defView", p.View.ToString(), "defEdit", p.Edit.HasValue ? p.Edit.Value.ToString() : null));
             }
@@ -268,13 +318,18 @@ namespace MesWeb
                     if (def == null) continue;
                     var view = Roles(x.ContainsKey("view") ? x["view"] : null);
                     var edit = def.Edit.HasValue ? Roles(x.ContainsKey("edit") ? x["edit"] : null) : new HashSet<Role>();
-                    foreach (var r in edit) view.Add(r);
+                    var create = def.Edit.HasValue ? Roles(x.ContainsKey("create") ? x["create"] : (x.ContainsKey("edit") ? x["edit"] : null)) : new HashSet<Role>();
+                    foreach (var r in edit) create.Add(r);
+                    foreach (var r in create) view.Add(r);
                     var viewUsers = Users(x.ContainsKey("viewUsers") ? x["viewUsers"] : null);
                     var editUsers = def.Edit.HasValue ? Users(x.ContainsKey("editUsers") ? x["editUsers"] : null) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var u in editUsers) viewUsers.Add(u);
+                    var createUsers = def.Edit.HasValue ? Users(x.ContainsKey("createUsers") ? x["createUsers"] : (x.ContainsKey("editUsers") ? x["editUsers"] : null)) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var u in editUsers) createUsers.Add(u);
+                    foreach (var u in createUsers) viewUsers.Add(u);
                     object on;
-                    var po = Json.Obj("on", !(x.TryGetValue("on", out on) && on is bool) || (bool)on, "view", Names(view), "edit", Names(edit));
+                    var po = Json.Obj("on", !(x.TryGetValue("on", out on) && on is bool) || (bool)on, "view", Names(view), "create", Names(create), "edit", Names(edit));
                     if (viewUsers.Count > 0) po["viewUsers"] = UserNames(viewUsers);
+                    if (createUsers.Count > 0) po["createUsers"] = UserNames(createUsers);
                     if (editUsers.Count > 0) po["editUsers"] = UserNames(editUsers);
                     pages[def.Id] = po;
                 }

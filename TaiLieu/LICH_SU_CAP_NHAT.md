@@ -7,6 +7,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-06 (f) – Tách riêng quyền Nhập (thêm mới) với quyền Sửa / Xóa (đi chung) (gói `2026-12-06f_tach_quyen_nhap_sua_xoa`)
+- **Cài:** 06/12/2026 19:59 (`Web\MesWeb.exe`, `Web\wwwroot\app.js`, khung PWA mã `6fdcf6f5`; không SQL / không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06f_tach_quyen_nhap_sua_xoa_20261206_195944\Web`.
+- **Lý do:** cho phép Quản trị cấp riêng quyền **Nhập mới** (ghi nhận dữ liệu xưởng) mà không cho **Sửa / Xóa** bản ghi đã lưu; quyền Sửa và Xóa đi chung và tự động bao hàm Nhập & Xem.
+- **Nội dung:**
+  - `src\MesWeb\` (`Access.cs`, `WebServer.cs`, `Api.cs`, `Plan.cs`, `CheckSheet.cs`): nâng phân quyền từ 2 cấp lên 3 cấp (`View` → `Create` → `Edit/Delete`), tương thích ngược 100% cấu hình `WebSetting ('Access')` cũ (mặc định `Create = Edit` khi chưa tách); phân tách `RouteMap` cho API nhập mới vs sửa/xóa và bổ sung `Access.RequireEdit` trong 4 API lưỡng tính (`SetReason`, `CatalogSave`, `Plan.Save`, `CheckSheet.SaveSlot`).
+  - `src\MesWeb\wwwroot\app.js`: thêm hàm `canCreate(id)`, tách bảng **Phân quyền & tính năng** (`#access` cả desktop, thẻ mobile và hộp thoại cấp riêng theo người dùng) thành 3 nhóm **Được xem** · **Được nhập** · **Được sửa / xóa** tự liên kết 3 chiều; tách nút Nhập mới (`canCreate`) vs Sửa/Xóa (`canEdit`) trên các trang nghiệp vụ.
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi, `node --check` 0 lỗi, `99_SelfTest.sql` đạt, Playwright **31 trang × 3 cỡ màn hình – 0 lỗi**. Sau cài production: `THÀNH CÔNG`, `DA_CAI.txt: có`.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ `MesWeb` trước).
+
+---
 ## 2026-12-06 (e) – Thêm vai trò Nhân viên văn phòng (`Office`) vào phân quyền người dùng & thông báo (gói `2026-12-06e_vai_tro_van_phong`)
 - **Cài:** 06/12/2026 19:46 (`Database\75_VaiTroVanPhong.sql`, `Web\MesWeb.exe`, `Web\wwwroot\app.js`, khung PWA mã `1195d842`; không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06e_vai_tro_van_phong_20261206_194622\Web`.
 - **Lý do:** tách riêng nhóm phân quyền cho nhân viên văn phòng (Kế hoạch & Báo cáo) để xem toàn bộ báo cáo/OEE/tiến độ/giao ca AI và nhập KHSX + tạo Báo cáo shot khách hàng mà không đụng thao tác kỹ thuật/máy móc.
@@ -2421,3 +2431,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-06d_leo_thang_dung_lau** lúc 2026-12-06 18:30:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06d_leo_thang_dung_lau_20261206_183022`
 
 > **Đã cài gói 2026-12-06e_vai_tro_van_phong** lúc 2026-12-06 19:46:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06e_vai_tro_van_phong_20261206_194622`
+
+> **Đã cài gói 2026-12-06f_tach_quyen_nhap_sua_xoa** lúc 2026-12-06 19:59:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06f_tach_quyen_nhap_sua_xoa_20261206_195944`

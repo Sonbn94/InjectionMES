@@ -850,6 +850,20 @@ namespace MesWeb
             }
 
             bool hasDetail = AgentApi.HasDetailCols();
+            if (!Access.Allowed("downtime", Access.AccessAction.Edit, c.Session.Role, c.Session.UserName))
+            {
+                string detCheck = hasDetail
+                    ? "AND NOT ((ReasonCode IN ('MAYHONG','KHUON','CHATLUONG','KHAC') AND @detSec > 0 AND @stopSec >= @detSec " +
+                      "AND ISNULL(LTRIM(RTRIM(ReasonL2Json)), N'') IN (N'', N'[]') AND LEN(LTRIM(RTRIM(ISNULL(Note, N'')))) < 5) " +
+                      "OR (ReasonCode = 'DUNGNGAN' AND @stopSec >= 900))"
+                    : "";
+                int alreadySet = Convert.ToInt32(Sql.Scalar(
+                    "SELECT COUNT(*) FROM dbo.StatusEvent WHERE Status IN (0, 2, 3) AND ReasonCode IS NOT NULL " + detCheck +
+                    " AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
+                    "@detSec", detailMin * 60L, "@stopSec", stopSec, "@ids", string.Join(",", list.Take(20000))));
+                if (alreadySet > 0)
+                    Access.RequireEdit("downtime", c, "Tài khoản chỉ có quyền Nhập mới / bổ sung chi tiết, không được sửa lý do dừng đã gán đầy đủ.");
+            }
             Sql.Tx(tx =>
             {
                 DowntimeLog.WriteTx(tx, string.Join(",", list), reason, noteVal, who, "manual", false, rl2Json, wfStatus);
@@ -1512,6 +1526,7 @@ namespace MesWeb
             if (vals == null) throw new ApiException(400, "Thiếu dữ liệu.");
             string key = c.S("key");                   // null/"" = thêm mới
             bool isNew = string.IsNullOrEmpty(key);
+            if (!isNew) Access.RequireEdit("catalog", c, "Tài khoản chỉ có quyền Nhập mới, không được sửa mục đã có trong Danh mục.");
 
             if (t.Name == "Mold") PrepareMold(vals, key);
             var cols = ActiveCols(t).Where(x => t.Identity || isNew || x.Name != t.Key).ToList();     // không đổi mã của dòng đã có

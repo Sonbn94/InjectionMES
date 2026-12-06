@@ -273,10 +273,11 @@ namespace MesWeb
                 if (route.MinRole.HasValue)
                 {
                     if (ctx.Session == null) throw new ApiException(401, "Chưa đăng nhập hoặc phiên đã hết hạn.");
-                    string page = Access.PageForRoute(req.HttpMethod, path);       // API của 1 chức năng: theo bảng Phân quyền (18/11/2026)
+                    Access.AccessAction act;
+                    string page = Access.PageForRoute(req.HttpMethod, path, out act);       // API của 1 chức năng: theo bảng Phân quyền (Xem / Nhập / Sửa-Xóa)
                     if (page != null)
                     {
-                        if (!Access.Allowed(page, req.HttpMethod, ctx.Session.Role, ctx.Session.UserName))
+                        if (!Access.Allowed(page, act, ctx.Session.Role, ctx.Session.UserName))
                             throw new ApiException(403, "Chức năng này đang tắt hoặc tài khoản của bạn không được phép (Quản trị → Phân quyền & tính năng).");
                     }
                     else if (ctx.Session.Role < route.MinRole.Value) throw new ApiException(403, "Tài khoản không có quyền thực hiện thao tác này.");

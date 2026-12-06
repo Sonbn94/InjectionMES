@@ -1,0 +1,5 @@
+﻿Ngày 06/12/2026 (f)
+Lý do: Tách riêng quyền Nhập (thêm mới) với quyền Sửa / Xóa (đi chung) trong hệ thống phân quyền theo vai trò và theo từng người dùng.
+Thay đổi:
+- Backend (Access.cs, WebServer.cs, Api.cs, Plan.cs, CheckSheet.cs): nâng cấp phân quyền từ 2 cấp lên 3 cấp (View -> Create -> Edit/Delete), giữ tương thích ngược 100% cấu hình Access cũ (mặc định Create = Edit khi chưa tách), phân biệt Nhập mới vs Sửa/Xóa ở RouteMap và 4 API lưỡng tính (SetReason, CatalogSave, Plan.Save, CheckSheet.SaveSlot).
+- Frontend (app.js): thêm hàm canCreate(id), tách bảng Phân quyền (#access cả desktop, thẻ mobile và hộp thoại Cấp riêng theo người dùng) thành 3 nhóm Xem / Nhập / Sửa-Xóa tự liên kết 3 chiều, và tách nút Nhập mới vs Sửa/Xóa trên các trang nghiệp vụ.

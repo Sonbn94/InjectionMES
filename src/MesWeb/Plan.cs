@@ -91,6 +91,7 @@ namespace MesWeb
             DataRow existing = null;
             if (planId > 0)
             {
+                Access.RequireEdit("progress", c, "Tài khoản chỉ có quyền Nhập mới, không được sửa KHSX đã có.");
                 var dt = Sql.Query(
                     "SELECT p.PlanId, p.PlanCode, p.ItemCode, p.ItemName, p.MachineId, m.Code AS MachineCode, p.PlanQty, p.StartDate, p.DueDate, p.Customer, p.Note, p.Status, p.Source " +
                     "FROM dbo.ProductionPlan p LEFT JOIN dbo.Machine m ON m.MachineId = p.MachineId WHERE p.PlanId = @id",
