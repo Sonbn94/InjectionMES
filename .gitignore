@@ -379,7 +379,7 @@ _donggoi_tmp/
 RiengTu/
 
 # Python Always-on MES Agent (runtime nằm riêng ở C:\InjectionMES\MesAgent)
-MesAgent/
+/MesAgent/
 __pycache__/
 *.py[cod]
 src/MesAgent/.venv/
