@@ -7,6 +7,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-06 (g) – Thêm bộ OCR Claude Vision API (Anthropic) cho bộ đếm shot khuôn & tag khuôn (gói `2026-12-06g_ocr_claude_api`)
+- **Cài:** 06/12/2026 20:43 (`Web\MesWeb.exe`, `Web\wwwroot\app.js`, khung PWA mã `6473252c`; không SQL / không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06g_ocr_claude_api_20261206_204310\Web`.
+- **Lý do:** bổ sung tùy chọn dùng Claude Vision API (Anthropic, mặc định `claude-sonnet-5-5`) song song với Gemini trong Cài đặt OCR để Quản trị có thể chuyển đổi chủ động khi cần.
+- **Nội dung:**
+  - `src\MesWeb\MoldTagOcr.cs`: thêm `ClaudeOcrProvider` (`engine = "claude"`, gọi `https://api.anthropic.com/v1/messages`, mặc định `claude-sonnet-5-5`, không gửi `temperature`, `max_tokens = 1024`); tách API key theo hãng (`sk-ant-...` cho Claude, còn lại cho Gemini) trong `MoldOcrKey`; tự dùng sẵn biến môi trường `MES_AGENT_LLM_API_KEY` trên server khi chưa nhập key Claude riêng; tích hợp đếm token/chi phí tháng & xử lý mã lỗi Anthropic (`401`/`404`/`429`/`529`).
+  - `src\InjectionCollector\Core\SysSettings.cs` & `src\MesWeb\wwwroot\app.js`: bổ sung lựa chọn `Claude Vision API (Anthropic – chính xác cao)` trong hộp thoại *Cài đặt khóa OCR*, tự gợi ý `claude-sonnet-5-5` khi chuyển sang Claude, gắn nhãn hãng cho từng key và hiển thị trạng thái `Key server (MES_AGENT)`.
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi, `node --check` 0 lỗi, kiểm thử thực tế trên `MES_THU` (`8099`) đọc ảnh bộ đếm thật chính xác 100% + benchmark 3 model Claude (`haiku-5-5`, `sonnet-5-5`, `opus-5-5`) trên 15 ảnh khó, Playwright **3 trang × 3 cỡ – 0 lỗi**. Sau cài production: `THÀNH CÔNG`, khớp SHA-256 `Web\MesWeb.exe`, 4 dịch vụ `Running`, `HTTP 8080: 200`.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ `MesWeb` trước).
+
+---
 ## 2026-12-06 (f) – Tách riêng quyền Nhập (thêm mới) với quyền Sửa / Xóa (đi chung) (gói `2026-12-06f_tach_quyen_nhap_sua_xoa`)
 - **Cài:** 06/12/2026 19:59 (`Web\MesWeb.exe`, `Web\wwwroot\app.js`, khung PWA mã `6fdcf6f5`; không SQL / không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06f_tach_quyen_nhap_sua_xoa_20261206_195944\Web`.
 - **Lý do:** cho phép Quản trị cấp riêng quyền **Nhập mới** (ghi nhận dữ liệu xưởng) mà không cho **Sửa / Xóa** bản ghi đã lưu; quyền Sửa và Xóa đi chung và tự động bao hàm Nhập & Xem.
@@ -2433,3 +2443,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-06e_vai_tro_van_phong** lúc 2026-12-06 19:46:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06e_vai_tro_van_phong_20261206_194622`
 
 > **Đã cài gói 2026-12-06f_tach_quyen_nhap_sua_xoa** lúc 2026-12-06 19:59:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06f_tach_quyen_nhap_sua_xoa_20261206_195944`
+
+> **Đã cài gói 2026-12-06g_ocr_claude_api** lúc 2026-12-06 20:42:29 – CÓ LỖI – xem CapNhat_ketqua.txt. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06g_ocr_claude_api_20261206_204216`
+
+> **Đã cài gói 2026-12-06g_ocr_claude_api** lúc 2026-12-06 20:43:18 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06g_ocr_claude_api_20261206_204310`

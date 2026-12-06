@@ -6834,8 +6834,13 @@ function openMoldOcrCfgDialog(onSaved) {
     var ov, engSel = h('select', null, (cfg.engines || []).map(function (e) {
       return h('option', { value: e.id, text: e.name, selected: e.id === cfg.engine });
     }));
-    var modelInp = h('input', { type: 'text', value: cfg.model || '', placeholder: 'gemini-3-flash-preview / qwen2.5vl:7b' });
-    var epInp = h('input', { type: 'text', value: cfg.endpoint || '', placeholder: 'Để trống = mặc định Gemini; hoặc URL Ollama / lệnh local_cmd' });
+    var modelInp = h('input', { type: 'text', value: cfg.model || '', placeholder: 'gemini-3.1-flash-lite-preview / claude-sonnet-5-5 / qwen2.5vl:7b' });
+    var epInp = h('input', { type: 'text', value: cfg.endpoint || '', placeholder: 'Để trống = mặc định Gemini / Claude; hoặc URL Ollama / lệnh local_cmd' });
+    engSel.addEventListener('change', function () {
+      var eng = engSel.value, m = modelInp.value.trim();
+      if (eng === 'claude' && (!m || /^gemini-/i.test(m))) modelInp.value = 'claude-sonnet-5-5';
+      else if (eng === 'gemini' && (!m || /^claude-/i.test(m))) modelInp.value = 'gemini-3.1-flash-lite-preview';
+    });
     var errBox = h('div', { class: 'err' }); errBox.style.display = 'none';
     function showErr(e) { errBox.textContent = e.message || String(e); errBox.style.display = 'block'; }
     var keys = (cfg.keys || []).map(function (k, i) { return { k: k, i: i }; }).sort(function (a, b) {
@@ -6855,9 +6860,11 @@ function openMoldOcrCfgDialog(onSaved) {
           ov.remove(); openMoldOcrCfgDialog(onSaved);
         }, function (e) { cb.disabled = false; cb.checked = !next; showErr(e); });
       } }) : null;
+      var prov = k.provider === 'claude' ? 'Claude' : 'Gemini';
       return h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;align-items:center' }, [
         h('b', { text: k.label || '' }),
         h('span', { class: 'hint', text: k.tail || '' }),
+        h('span', { class: 'badge', style: k.provider === 'claude' ? 'background:#7c3aed' : 'background:#2563eb', text: prov }),
         h('span', { class: 'badge', style: k.paid ? 'background:var(--run)' : 'background:var(--off)', text: k.paid ? 'Trả phí' : 'Miễn phí' }),
         sum ? h('span', { class: 'hint', text: sum }) : null,
         cfg.isAdmin ? h('label', { class: 'hint' }, [cb, ' Đã bật thanh toán']) : null,
@@ -6869,10 +6876,22 @@ function openMoldOcrCfgDialog(onSaved) {
           }, showErr);
         }, 'danger') : null
       ]);
-    }) : [h('div', { class: 'hint', text: 'Chưa có API key.' })];
+    }) : [h('div', { class: 'hint', text: 'Chưa có API key lưu trên web.' })];
+    if (cfg.hasEnvClaudeKey) {
+      var hasDbClaude = keys.some(function (k) { return k.provider === 'claude'; });
+      var envRows = uRows.filter(function (r) { return r.keyId === 'env_claude'; });
+      var envSum = envRows.map(function (r) { return r.model + ' ' + r.used + ' lượt'; }).join(' · ');
+      if (envRows.length && envRows[0].spend) envSum += ' · ≈ $' + Number(envRows[0].spend).toFixed(3);
+      keyItems.push(h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;align-items:center' }, [
+        h('b', { text: 'Key server (MES_AGENT)' }),
+        h('span', { class: 'hint', text: cfg.envClaudeTail || '' }),
+        h('span', { class: 'badge', style: 'background:#7c3aed', text: 'Claude' }),
+        h('span', { class: 'hint', text: (hasDbClaude ? 'Dự phòng từ biến môi trường' : 'Tự dùng khi chọn Claude') + (envSum ? ' · ' + envSum : '') })
+      ]));
+    }
     if (cfg.isAdmin) {
-      var labelInp = h('input', { type: 'text', placeholder: 'Tên key (VD: Key 2)', maxlength: 40, style: 'width:140px' });
-      var newKeyInp = h('input', { type: 'password', placeholder: 'Dán API key mới', autocomplete: 'off', style: 'flex:1;min-width:140px' });
+      var labelInp = h('input', { type: 'text', placeholder: 'Tên key (VD: Claude 1)', maxlength: 40, style: 'width:150px' });
+      var newKeyInp = h('input', { type: 'password', placeholder: 'Dán API key Gemini hoặc Claude (sk-ant-...)', autocomplete: 'off', style: 'flex:1;min-width:140px' });
       var addBtn = btn('Thêm key', function () {
         var kv = newKeyInp.value.trim();
         if (!kv) return;
@@ -7993,7 +8012,7 @@ function pageSysCfg(page, params) {
               h('span', { class: 'sysname', text: 'Khóa API & cấu hình nhanh bộ đọc ảnh tag khuôn (OCR)' }),
               ocrBadge
             ]),
-            h('div', { class: 'syshint', text: 'Nhập/xóa Gemini API Key (mã hóa DPAPI trên server, không lộ lên trình duyệt) hoặc chuyển sang Ollama / script OCR offline.' })
+            h('div', { class: 'syshint', text: 'Nhập/xóa API Key Gemini hoặc Claude (mã hóa DPAPI trên server, không lộ lên trình duyệt; Claude tự dùng sẵn key server nếu chưa nhập riêng) hoặc chuyển sang Ollama / script OCR offline.' })
           ]),
           h('div', { class: 'sysctrl' }, [
             btn('Cài đặt khóa OCR', function () { openMoldOcrCfgDialog(function () { load(); }); }, 'primary')
@@ -8003,10 +8022,11 @@ function pageSysCfg(page, params) {
         items.push({
           grp: g, el: ocrRow,
           isChanged: function () { return false; },
-          searchText: function () { return g + ' Khóa API OCR Gemini Ollama offline tag khuôn dpapi key nhiều api key hạn mức'; }
+          searchText: function () { return g + ' Khóa API OCR Gemini Claude Anthropic Ollama offline tag khuôn bộ đếm shot dpapi key nhiều api key hạn mức'; }
         });
         api('GET', '/api/molds/ocr-config').then(function (cfg) {
-          ocrBadge.textContent = cfg.keys && cfg.keys.length ? cfg.keys.length + ' API key' : (cfg.hasKey ? 'Đã lưu Key (DPAPI)' : 'Chưa có Key');
+          var n = cfg.keys ? cfg.keys.length : 0;
+          ocrBadge.textContent = n ? (n + ' API key' + (cfg.hasEnvClaudeKey ? ' + Claude server' : '')) : (cfg.hasEnvClaudeKey ? 'Claude server' : (cfg.hasKey ? 'Đã lưu Key (DPAPI)' : 'Chưa có Key'));
         }, function () { ocrBadge.textContent = 'Web'; });
       }
 

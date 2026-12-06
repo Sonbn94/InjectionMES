@@ -78,6 +78,7 @@ namespace MesWeb
         static readonly Dictionary<string, IMoldTagOcrProvider> Providers = new Dictionary<string, IMoldTagOcrProvider>(StringComparer.OrdinalIgnoreCase)
         {
             { "gemini", new GeminiOcrProvider() },
+            { "claude", new ClaudeOcrProvider() },
             { "openai_compat", new OpenAiCompatOcrProvider() },
             { "local_cmd", new LocalCmdOcrProvider() },
             { "winocr", new WinOcrProvider() }
@@ -108,7 +109,30 @@ namespace MesWeb
             catch { return ""; }
         }
 
-        internal class OcrKey { public string Id; public string Label; public string Key; public bool Paid; }
+        internal class OcrKey { public string Id; public string Label; public string Key; public bool Paid; public string Provider; }
+
+        static string InferKeyProvider(string key, string explicitProvider = null)
+        {
+            string p = (explicitProvider ?? "").Trim().ToLowerInvariant();
+            if (p == "claude" || p == "gemini") return p;
+            if (!string.IsNullOrEmpty(key) && key.Trim().StartsWith("sk-ant-", StringComparison.OrdinalIgnoreCase)) return "claude";
+            return "gemini";
+        }
+
+        static string LoadEnvClaudeKey()
+        {
+            foreach (string name in new[] { "MES_AGENT_LLM_API_KEY", "ANTHROPIC_API_KEY" })
+            {
+                string v = Environment.GetEnvironmentVariable(name);
+                if (string.IsNullOrWhiteSpace(v))
+                {
+                    try { v = Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.Machine); }
+                    catch { v = null; }
+                }
+                if (!string.IsNullOrWhiteSpace(v)) return v.Trim();
+            }
+            return "";
+        }
 
         static bool ParseBool(Dictionary<string, object> d, string key)
         {
@@ -136,7 +160,8 @@ namespace MesWeb
                 string trimmed = plain.Trim();
                 if (!trimmed.StartsWith("[", StringComparison.Ordinal))
                 {
-                    list.Add(new OcrKey { Id = "k1", Label = "Key 1", Key = trimmed });
+                    string prov0 = InferKeyProvider(trimmed);
+                    list.Add(new OcrKey { Id = "k1", Label = "Key 1", Key = trimmed, Provider = prov0, Paid = prov0 == "claude" });
                     return list;
                 }
                 var arr = MiniJson.Parse(trimmed) as List<object>;
@@ -153,7 +178,8 @@ namespace MesWeb
                     if (string.IsNullOrEmpty(id)) id = "k" + idx;
                     string label = (MiniJson.Str(d, "label", "") ?? "").Trim();
                     if (string.IsNullOrEmpty(label)) label = "Key " + idx;
-                    list.Add(new OcrKey { Id = id, Label = Cut(label, 40), Key = key, Paid = ParseBool(d, "paid") });
+                    string prov = InferKeyProvider(key, MiniJson.Str(d, "provider", ""));
+                    list.Add(new OcrKey { Id = id, Label = Cut(label, 40), Key = key, Paid = ParseBool(d, "paid"), Provider = prov });
                 }
             }
             catch { return new List<OcrKey>(); }
@@ -171,7 +197,8 @@ namespace MesWeb
             foreach (var k in keys)
             {
                 if (k == null || string.IsNullOrWhiteSpace(k.Key)) continue;
-                arr.Add(Json.Obj("id", k.Id ?? "", "label", k.Label ?? "", "key", k.Key.Trim(), "paid", k.Paid));
+                string prov = InferKeyProvider(k.Key, k.Provider);
+                arr.Add(Json.Obj("id", k.Id ?? "", "label", k.Label ?? "", "key", k.Key.Trim(), "paid", k.Paid, "provider", prov));
             }
             if (arr.Count == 0)
             {
@@ -224,48 +251,89 @@ namespace MesWeb
             return "";
         }
 
+        const string DefaultGeminiModel = "gemini-3.1-flash-lite-preview";
+        const string DefaultClaudeModel = "claude-sonnet-5-5";
+
         static OcrOptions CurrentOptions(string overrideEngine = null)
         {
             string eng = string.IsNullOrWhiteSpace(overrideEngine) ? SysSettings.Text("moldOcrEngine") : overrideEngine.Trim();
             if (string.IsNullOrWhiteSpace(eng)) eng = "gemini";
-            string model = SysSettings.Text("moldOcrModel");
-            if (string.IsNullOrWhiteSpace(model)) model = "gemini-3.1-flash-lite-preview";
+            eng = eng.ToLowerInvariant();
+            string model = (SysSettings.Text("moldOcrModel") ?? "").Trim();
+            if (eng == "claude")
+            {
+                if (string.IsNullOrWhiteSpace(model) || model.StartsWith("gemini-", StringComparison.OrdinalIgnoreCase))
+                    model = DefaultClaudeModel;
+            }
+            else if (eng == "gemini")
+            {
+                if (string.IsNullOrWhiteSpace(model) || model.StartsWith("claude-", StringComparison.OrdinalIgnoreCase))
+                    model = DefaultGeminiModel;
+            }
+            else if (string.IsNullOrWhiteSpace(model))
+            {
+                model = DefaultGeminiModel;
+            }
             string ep = SysSettings.Text("moldOcrEndpoint") ?? "";
-            if (eng.Trim().ToLowerInvariant() == "local_cmd") ep = LocalCmdFromFile();   // 03/12/2026 (D2.4): lệnh chỉ lấy từ file trên máy chủ, không lấy từ web
+            if (eng == "local_cmd") ep = LocalCmdFromFile();   // 03/12/2026 (D2.4): lệnh chỉ lấy từ file trên máy chủ, không lấy từ web
             int sec = SysSettings.Int("moldOcrTimeoutSec");
             if (sec < 5 || sec > 120) sec = 30;
             return new OcrOptions
             {
-                Engine = eng.ToLowerInvariant(),
-                Model = model.Trim(),
+                Engine = eng,
+                Model = model,
                 Endpoint = ep.Trim(),
                 ApiKey = LoadApiKey(),
                 TimeoutMs = sec * 1000
             };
         }
 
+        static List<OcrKey> KeysForEngine(string engine, List<OcrKey> allKeys)
+        {
+            string eng = (engine ?? "").Trim().ToLowerInvariant();
+            if (eng == "claude")
+            {
+                var claudeKeys = (allKeys ?? new List<OcrKey>()).Where(k => string.Equals(k.Provider, "claude", StringComparison.OrdinalIgnoreCase)).ToList();
+                if (claudeKeys.Count == 0)
+                {
+                    string envKey = LoadEnvClaudeKey();
+                    if (!string.IsNullOrEmpty(envKey))
+                        claudeKeys.Add(new OcrKey { Id = "env_claude", Label = "Key server (MES_AGENT)", Key = envKey, Paid = true, Provider = "claude" });
+                }
+                return claudeKeys;
+            }
+            return (allKeys ?? new List<OcrKey>()).Where(k => !string.Equals(k.Provider, "claude", StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
         static object GetConfig(Ctx c)
         {
             var opt = CurrentOptions();
             var keyList = LoadApiKeys();
+            string envClaude = LoadEnvClaudeKey();
+            bool hasEnvClaude = !string.IsNullOrEmpty(envClaude);
             var keys = keyList.Select(k => Json.Obj(
                 "id", k.Id,
                 "label", k.Label,
                 "tail", Tail(k.Key),
-                "paid", k.Paid)).ToArray();
+                "paid", k.Paid,
+                "provider", InferKeyProvider(k.Key, k.Provider))).ToArray();
+            var usageKeys = KeysForEngine(opt.Engine, keyList);
             return Json.Obj(
                 "engine", opt.Engine,
                 "model", opt.Model,
                 "endpoint", opt.Engine == "local_cmd" ? "" : opt.Endpoint,
                 "timeoutSec", opt.TimeoutMs / 1000,
-                "hasKey", HasApiKey(),
+                "hasKey", HasApiKey() || (opt.Engine == "claude" && hasEnvClaude),
+                "hasEnvClaudeKey", hasEnvClaude,
+                "envClaudeTail", hasEnvClaude ? Tail(envClaude) : "",
                 "keys", keys,
-                "usage", OcrQuota.Snapshot(keyList, OcrModels(opt)),
+                "usage", OcrQuota.Snapshot(usageKeys, OcrModels(opt)),
                 "isAdmin", c.Session.Role >= Role.Admin,
                 "installed", Api.HasMoldTagCols(),
                 "engines", new object[]
                 {
                     Json.Obj("id", "gemini", "name", "Gemini Vision API (mặc định – chính xác cao)"),
+                    Json.Obj("id", "claude", "name", "Claude Vision API (Anthropic – chính xác cao)"),
                     Json.Obj("id", "openai_compat", "name", "AI Vision nội bộ / Ollama / vLLM (offline)"),
                     Json.Obj("id", "local_cmd", "name", "Script OCR nội bộ trên server (offline)"),
                     Json.Obj("id", "winocr", "name", "Windows OCR tích hợp sẵn (offline)")
@@ -325,14 +393,15 @@ namespace MesWeb
                         throw new ApiException(400, "API key này đã có trong danh sách.");
                     if (keys.Count >= 20)
                         throw new ApiException(400, "Chỉ hỗ trợ tối đa 20 API key.");
+                    string prov = InferKeyProvider(key, c.S("keyProvider", null));
                     string rawLabel = (keyLabel ?? "").Trim();
-                    string label = rawLabel != "" ? Cut(rawLabel, 40) : ("Key " + (keys.Count + 1));
+                    string label = rawLabel != "" ? Cut(rawLabel, 40) : ((prov == "claude" ? "Claude " : "Key ") + (keys.Count + 1));
                     string id = "k" + Guid.NewGuid().ToString("N").Substring(0, 6);
                     while (keys.Any(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase)))
                         id = "k" + Guid.NewGuid().ToString("N").Substring(0, 6);
-                    keys.Add(new OcrKey { Id = id, Label = label, Key = key });
+                    keys.Add(new OcrKey { Id = id, Label = label, Key = key, Paid = prov == "claude", Provider = prov });
                     SaveApiKeys(keys, c.Session.UserName);
-                    changes.Add("thêm API key " + label + " " + Tail(key));
+                    changes.Add("thêm API key " + label + " (" + prov + ") " + Tail(key));
                 }
             }
 
@@ -1079,13 +1148,18 @@ namespace MesWeb
         {
             var models = new List<string>();
             if (!string.IsNullOrWhiteSpace(opt.Model)) models.Add(opt.Model.Trim());
-            if (string.Equals(opt.Engine, "gemini", StringComparison.OrdinalIgnoreCase))
+            bool isGemini = string.Equals(opt.Engine, "gemini", StringComparison.OrdinalIgnoreCase);
+            bool isClaude = string.Equals(opt.Engine, "claude", StringComparison.OrdinalIgnoreCase);
+            if (isGemini || isClaude)
             {
                 string fb = SysSettings.Text("moldOcrFallbackModels") ?? "";
                 foreach (string part in fb.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     string m = part.Trim();
-                    if (m != "" && !models.Any(x => x.Equals(m, StringComparison.OrdinalIgnoreCase)))
+                    if (m == "") continue;
+                    bool looksClaude = m.StartsWith("claude-", StringComparison.OrdinalIgnoreCase);
+                    if ((isClaude && !looksClaude) || (isGemini && looksClaude)) continue;
+                    if (!models.Any(x => x.Equals(m, StringComparison.OrdinalIgnoreCase)))
                         models.Add(m);
                 }
             }
@@ -1093,10 +1167,12 @@ namespace MesWeb
             return models;
         }
 
-        /// <summary>Gọi OCR, đo thời gian, ghi log; Gemini xoay vòng cặp (API key × model) theo hạn mức ngày/phút.</summary>
+        /// <summary>Gọi OCR, đo thời gian, ghi log; Gemini / Claude xoay vòng cặp (API key × model) theo hạn mức ngày/phút và trần chi phí tháng.</summary>
         static OcrRawResult RecognizeLogged(IMoldTagOcrProvider provider, byte[] jpeg, OcrOptions opt, string prompt, string what, out string modelUsed, out long ms)
         {
-            if (!string.Equals(opt.Engine, "gemini", StringComparison.OrdinalIgnoreCase))
+            bool isGemini = string.Equals(opt.Engine, "gemini", StringComparison.OrdinalIgnoreCase);
+            bool isClaude = string.Equals(opt.Engine, "claude", StringComparison.OrdinalIgnoreCase);
+            if (!isGemini && !isClaude)
             {
                 var sw = Stopwatch.StartNew();
                 try
@@ -1114,9 +1190,13 @@ namespace MesWeb
                 }
             }
 
-            var keys = LoadApiKeys();
+            var keys = KeysForEngine(opt.Engine, LoadApiKeys());
             if (keys.Count == 0)
-                throw new ApiException(400, "Chưa cấu hình Gemini API Key. Quản trị vào Hệ thống → Cài đặt hệ thống (chip OCR) để nhập API Key (hoặc chuyển sang bộ OCR offline).");
+            {
+                if (isClaude)
+                    throw new ApiException(400, "Chưa cấu hình Claude API Key. Quản trị vào Hệ thống → Cài đặt hệ thống (chip OCR) để nhập API Key (sk-ant-...) hoặc cấu hình biến môi trường MES_AGENT_LLM_API_KEY trên server.");
+                throw new ApiException(400, "Chưa cấu hình Gemini API Key. Quản trị vào Hệ thống → Cài đặt hệ thống (chip OCR) để nhập API Key (hoặc chuyển sang bộ OCR khác).");
+            }
 
             var models = OcrModels(opt);
             var pairs = new List<string>();
@@ -1137,13 +1217,22 @@ namespace MesWeb
                     if (!pairMap.ContainsKey(pair)) { pairs.Add(pair); pairMap[pair] = new OcrPair { Key = k, Model = m }; }
                 }
 
-            if (paidKeys.Count > 0 && OcrQuota.OverBudget())
+            bool overBudget = paidKeys.Count > 0 && OcrQuota.OverBudget();
+            if (overBudget)
+            {
+                if (freeKeys.Count == 0)
+                {
+                    double budget = SysSettings.Num("moldOcrBudgetUsd");
+                    throw new ApiException(429, "Chi phí AI OCR tháng này đã chạm trần $" + budget.ToString("0.##", CultureInfo.InvariantCulture) + " – hãy tăng trần trong Cài đặt hệ thống hoặc đổi sang bộ OCR khác.");
+                }
                 Program.Log("OCR: đã chạm trần chi phí tháng – chỉ dùng key miễn phí");
+            }
 
             string firstPair = pairs.Count > 0 ? pairs[0] : null;
             var remaining = new List<string>(pairs);
             var totalSw = Stopwatch.StartNew();
             bool busy = false;
+            bool hadBadKey = false;
             const int MaxTotalMs = 90000;
             for (int i = 0; i < pairs.Count; i++)
             {
@@ -1192,24 +1281,29 @@ namespace MesWeb
                     bool badKey = msg.IndexOf("API key", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                   msg.IndexOf("API_KEY", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                   msg.IndexOf("PERMISSION_DENIED", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                  msg.IndexOf("authentication_error", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                  msg.IndexOf("invalid x-api-key", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                  msg.IndexOf("(401)", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                   msg.IndexOf("(403)", StringComparison.OrdinalIgnoreCase) >= 0;
                     if (badKey)
                     {
+                        hadBadKey = true;
                         foreach (var kv in pairMap)
                             if (string.Equals(kv.Value.Key.Id, key.Id, StringComparison.OrdinalIgnoreCase))
                                 OcrQuota.Cool(kv.Key, 600);
                         Program.Log("OCR " + what + ": key " + key.Label + " " + Tail(key.Key) + " bị từ chối: " + Cut(Regex.Replace(msg, @"\s+", " "), 300));
                         continue;
                     }
-                    if (msg.IndexOf("(503)", StringComparison.Ordinal) >= 0 || msg.IndexOf("(500)", StringComparison.Ordinal) >= 0 || msg.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    if (msg.IndexOf("(529)", StringComparison.Ordinal) >= 0 || msg.IndexOf("overloaded_error", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        msg.IndexOf("(503)", StringComparison.Ordinal) >= 0 || msg.IndexOf("(500)", StringComparison.Ordinal) >= 0 || msg.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         msg.IndexOf("(502)", StringComparison.Ordinal) >= 0 || msg.IndexOf("connection was closed", StringComparison.OrdinalIgnoreCase) >= 0 || msg.IndexOf("Unable to connect", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {   // Google quá tải / hết giờ chờ → nghỉ cặp này 60 s, thử cặp kế tiếp
+                    {   // Nhà cung cấp AI quá tải / hết giờ chờ → nghỉ cặp này 60 s, thử cặp kế tiếp
                         OcrQuota.Cool(p, 60);
                         busy = true;
                         Program.Log("OCR " + what + ": " + m + " (" + key.Label + ") tạm lỗi sau " + attemptMs + " ms – thử cặp khác: " + Cut(Regex.Replace(msg, @"\s+", " "), 200));
                         continue;
                     }
-                    if (msg.IndexOf("(404)", StringComparison.Ordinal) >= 0)
+                    if (msg.IndexOf("(404)", StringComparison.Ordinal) >= 0 || msg.IndexOf("not_found_error", StringComparison.OrdinalIgnoreCase) >= 0)
                     {   // model không còn / sai tên → bỏ model này hết ngày (mọi key), thử cặp kế tiếp
                         foreach (var kv in pairMap)
                             if (string.Equals(kv.Value.Model, m, StringComparison.OrdinalIgnoreCase)) OcrQuota.Quota(kv.Key, "model not found per day");
@@ -1223,7 +1317,16 @@ namespace MesWeb
 
             ms = totalSw.ElapsedMilliseconds;
             modelUsed = "";
-            if (busy) throw new ApiException(503, "Máy chủ AI của Google đang quá tải – hãy nhập tay hoặc bấm Đọc lại OCR sau ít phút.");
+            if (busy)
+                throw new ApiException(503, isClaude
+                    ? "Máy chủ AI của Anthropic (Claude) đang quá tải – hãy nhập tay hoặc bấm Đọc lại OCR sau ít phút."
+                    : "Máy chủ AI của Google đang quá tải – hãy nhập tay hoặc bấm Đọc lại OCR sau ít phút.");
+            if (hadBadKey)
+                throw new ApiException(502, isClaude
+                    ? "Claude API Key bị từ chối hoặc không hợp lệ – Quản trị kiểm tra lại key trong Cài đặt OCR."
+                    : "Gemini API Key bị từ chối hoặc không hợp lệ – Quản trị kiểm tra lại key trong Cài đặt OCR.");
+            if (isClaude)
+                throw new ApiException(429, "Claude API đang tạm hết hạn mức hoặc hết tín dụng – hãy nhập tay hoặc kiểm tra lại trong Cài đặt OCR.");
             throw new ApiException(429, "AI đọc ảnh đã hết hạn mức miễn phí hôm nay của mọi API key / model (tự mở lại lúc " + OcrQuota.NextReset().ToString("HH:mm", CultureInfo.InvariantCulture) + ") – hãy nhập tay. Quản trị có thể thêm API key trong Cài đặt OCR.");
         }
 
@@ -1604,6 +1707,79 @@ namespace MesWeb
                 {
                     inTok = ReadLong(usage, "promptTokenCount");
                     outTok = ReadLong(usage, "candidatesTokenCount") + ReadLong(usage, "thoughtsTokenCount");
+                }
+                return new OcrRawResult { Fields = ExtractJsonObject(text), RawText = text, InTok = inTok, OutTok = outTok };
+            }
+
+            static long ReadLong(Dictionary<string, object> d, string key)
+            {
+                object v;
+                if (d == null || !d.TryGetValue(key, out v) || v == null) return 0;
+                try { return Math.Max(0, Convert.ToInt64(v, CultureInfo.InvariantCulture)); }
+                catch { return 0; }
+            }
+        }
+
+        // ================================================================== Provider 1b: Claude Vision API (Anthropic)
+        class ClaudeOcrProvider : IMoldTagOcrProvider
+        {
+            public string Name { get { return "claude"; } }
+
+            public OcrRawResult Recognize(byte[] jpegBytes, OcrOptions opt, string prompt)
+            {
+                if (string.IsNullOrEmpty(opt.ApiKey))
+                    throw new ApiException(400, "Chưa cấu hình Claude API Key. Quản trị vào Hệ thống → Cài đặt hệ thống (chip OCR) để nhập API Key (sk-ant-...) hoặc cấu hình biến môi trường MES_AGENT_LLM_API_KEY trên server.");
+                string url = string.IsNullOrEmpty(opt.Endpoint)
+                    ? "https://api.anthropic.com/v1/messages"
+                    : opt.Endpoint;
+                string model = string.IsNullOrWhiteSpace(opt.Model) ? DefaultClaudeModel : opt.Model;
+
+                var payload = Json.Obj(
+                    "model", model,
+                    "max_tokens", 1024,
+                    "messages", new object[] {
+                        Json.Obj("role", "user", "content", new object[] {
+                            Json.Obj("type", "image", "source", Json.Obj(
+                                "type", "base64",
+                                "media_type", "image/jpeg",
+                                "data", Convert.ToBase64String(jpegBytes))),
+                            Json.Obj("type", "text", "text", prompt)
+                        })
+                    });
+
+                var headers = new Dictionary<string, string>
+                {
+                    { "x-api-key", opt.ApiKey },
+                    { "anthropic-version", "2023-06-01" }
+                };
+                string resp = HttpPostJson(url, Json.Write(payload), opt.TimeoutMs, headers);
+                var root = MiniJson.Parse(resp) as Dictionary<string, object>;
+                var sb = new StringBuilder();
+                var blocks = root != null ? MiniJson.Arr(root, "content") : null;
+                if (blocks != null)
+                {
+                    foreach (var item in blocks)
+                    {
+                        var b = item as Dictionary<string, object>;
+                        if (b == null) continue;
+                        if (string.Equals(MiniJson.Str(b, "type", ""), "text", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string t = MiniJson.Str(b, "text", "");
+                            if (!string.IsNullOrEmpty(t))
+                            {
+                                if (sb.Length > 0) sb.Append('\n');
+                                sb.Append(t);
+                            }
+                        }
+                    }
+                }
+                string text = sb.ToString();
+                long inTok = 0, outTok = 0;
+                var usage = root != null ? MiniJson.Obj(root, "usage") : null;
+                if (usage != null)
+                {
+                    inTok = ReadLong(usage, "input_tokens");
+                    outTok = ReadLong(usage, "output_tokens");
                 }
                 return new OcrRawResult { Fields = ExtractJsonObject(text), RawText = text, InTok = inTok, OutTok = outTok };
             }

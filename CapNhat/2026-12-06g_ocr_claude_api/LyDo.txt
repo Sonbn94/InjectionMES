@@ -1,0 +1,1 @@
+﻿Them bo OCR Claude Vision API (Anthropic, mac dinh claude-sonnet-5-5) cho bo dem shot khuon va tag khuon; tach API key theo hang va ho tro key server MES_AGENT_LLM_API_KEY
