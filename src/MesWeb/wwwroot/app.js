@@ -217,7 +217,7 @@ function pct(v) { return v === null || v === undefined ? '' : num(v * 100, 1) + 
 var STATUS = [
   { text: 'MẤT KẾT NỐI', name: 'Mất kết nối', color: 'var(--off)' }, { text: 'CHẠY', name: 'Chạy', color: 'var(--run)' },
   { text: 'DỪNG', name: 'Dừng', color: 'var(--idle)' }, { text: 'LỖI', name: 'Lỗi', color: 'var(--alarm)' }];
-var ROLES = { Viewer: 'Chỉ xem', Supervisor: 'Tổ trưởng', Engineer: 'Kỹ thuật', Admin: 'Quản trị' };
+var ROLES = { Viewer: 'Chỉ xem', Office: 'Văn phòng', Supervisor: 'Tổ trưởng', Engineer: 'Kỹ thuật', Admin: 'Quản trị' };
 var KINDS = { Process: 'Quá trình', Setpoint: 'Cài đặt', Monitor: 'Theo dõi' };
 
 // ---- Icon: Tabler Icons (https://tabler.io/icons, MIT) nhúng sẵn – chạy được khi không có internet (26/11/2026)
@@ -7521,7 +7521,7 @@ function pageUsers(page, params) {
   var F = navSearchPage(page, { placeholder: 'Tìm tên đăng nhập, họ tên, vai trò, VPN, trạng thái…', q0: params && params.q, unit: 'tài khoản',
     tools: [btn('Thêm người dùng', function () { edit(null); }, 'primary', 'user-plus')],
     chips: ['Đã khóa', 'Chờ đổi mật khẩu', 'VPN', 'Chưa đăng nhập'],
-    groups: function () { return [{ id: 'Admin', label: 'Quản trị', icon: 'shield-lock' }, { id: 'Engineer', label: 'Kỹ thuật', icon: 'tool' }, { id: 'Supervisor', label: 'Tổ trưởng', icon: 'user-check' }, { id: 'Viewer', label: 'Chỉ xem', icon: 'eye' }]; },
+    groups: function () { return [{ id: 'Admin', label: 'Quản trị', icon: 'shield-lock' }, { id: 'Engineer', label: 'Kỹ thuật', icon: 'tool' }, { id: 'Supervisor', label: 'Tổ trưởng', icon: 'user-check' }, { id: 'Office', label: 'Văn phòng', icon: 'clipboard-list' }, { id: 'Viewer', label: 'Chỉ xem', icon: 'eye' }]; },
     groupOf: function (r) { return r.Role; },
     text: function (r) { return [r.UserName, r.FullName, r.Role, ROLES[r.Role] || '', r.Active ? 'hoạt động' : 'đã khóa', r.MustChangePassword ? 'chờ đổi mật khẩu' : '', r.VpnAccess ? 'vpn được dùng' : ''].join(' ') + (r.LastLogin ? '' : ' chưa đăng nhập'); },
     draw: function (rows, box) {
@@ -7544,7 +7544,7 @@ function pageUsers(page, params) {
 
 // ------------------------------------------------------------ Phân quyền & bật/tắt chức năng (Quản trị)
 function pageAccess(page) {
-  var RO = ['Viewer', 'Supervisor', 'Engineer'], rows = [], allUsers = [], dirty = false;
+  var RO = ['Viewer', 'Office', 'Supervisor', 'Engineer'], rows = [], allUsers = [], dirty = false;
   function has(a, r) { return (a || []).indexOf(r) >= 0; }
   function setRole(a, r, on) { var i = a.indexOf(r); if (on && i < 0) a.push(r); if (!on && i >= 0) a.splice(i, 1); }
   function uLabel(uName) {
@@ -7592,7 +7592,7 @@ function pageAccess(page) {
   function drawTable(vis, box) {
     var t = h('table', { class: 'grid access' }), r1 = h('tr'), r2 = h('tr'), body = h('tbody');
     r1.appendChild(h('th', { rowspan: 2, text: 'Chức năng' })); r1.appendChild(h('th', { rowspan: 2, text: 'Bật' }));
-    r1.appendChild(h('th', { colspan: 3, text: 'Được xem' })); r1.appendChild(h('th', { colspan: 3, text: 'Được nhập / sửa' }));
+    r1.appendChild(h('th', { colspan: RO.length, text: 'Được xem' })); r1.appendChild(h('th', { colspan: RO.length, text: 'Được nhập / sửa' }));
     r1.appendChild(h('th', { rowspan: 2, text: 'Cấp riêng theo người dùng' }));
     r1.appendChild(h('th', { rowspan: 2, text: 'Nhập / sửa gồm' }));
     [0, 1].forEach(function () { RO.forEach(function (r) { r2.appendChild(h('th', { text: ROLES[r] })); }); });
@@ -8380,7 +8380,7 @@ function noticeDialog(opt) {
 
 function pageNotify(page) {
   var tabs = h('div', { class: 'tabs' }), box = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }), S = null, dirty = false, nf = null;
-  var RNAME = { Viewer: 'Chỉ xem', Supervisor: 'Tổ trưởng', Engineer: 'Kỹ thuật', Admin: 'Quản trị' };
+  var RNAME = { Viewer: 'Chỉ xem', Office: 'Văn phòng', Supervisor: 'Tổ trưởng', Engineer: 'Kỹ thuật', Admin: 'Quản trị' };
   function show(id) {
     Array.prototype.forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.getAttribute('data-id') === id); });
     clear(box);
@@ -8449,7 +8449,7 @@ function pageNotify(page) {
     body.appendChild(h('div', { class: 'note', text: d.group + ' · mã ' + d.code }));
     body.appendChild(row('Bật', [on]));
     body.appendChild(row(d.thrLabel + ' (' + d.unit + ')', [thr]));
-    body.appendChild(row('Gửi cho vai trò', [h('div', { class: 'chks' }, ['Supervisor', 'Engineer', 'Admin', 'Viewer'].map(function (x) {
+    body.appendChild(row('Gửi cho vai trò', [h('div', { class: 'chks' }, ['Office', 'Supervisor', 'Engineer', 'Admin', 'Viewer'].map(function (x) {
       return cbx(r.roles.indexOf(x) >= 0, RNAME[x], function (v) { toggle(r.roles, x, v); }); }))]));
     body.appendChild(row('Và từng người', [h('div', { class: 'chks scroll' }, S.users.map(function (u) {
       return cbx(r.users.indexOf(u.UserId) >= 0, (u.FullName || u.UserName) + ' (' + (RNAME[u.Role] || u.Role) + (u.Devices ? ', ' + u.Devices + ' máy' : '') + ')', function (v) { toggle(r.users, u.UserId, v); }); }))]));
@@ -8511,7 +8511,7 @@ function pageNotify(page) {
     var F = navSearchPage(box, { placeholder: 'Tìm người dùng, vai trò, thiết bị, lỗi…', unit: 'thiết bị',
       tools: [btn('Tải', load, 'primary', 'refresh'), btn('CSV', function () { exportCsv('ThietBiThongBao', shown, cols); }, '', 'file-spreadsheet')],
       chips: ['Android', 'iPhone', 'Windows', 'Lỗi'],
-      groups: function () { return [{ id: 'Admin', label: RNAME.Admin, icon: 'shield-lock' }, { id: 'Engineer', label: RNAME.Engineer, icon: 'tool' }, { id: 'Supervisor', label: RNAME.Supervisor, icon: 'user-check' }, { id: 'Viewer', label: RNAME.Viewer, icon: 'eye' }]; },
+      groups: function () { return [{ id: 'Admin', label: RNAME.Admin, icon: 'shield-lock' }, { id: 'Engineer', label: RNAME.Engineer, icon: 'tool' }, { id: 'Supervisor', label: RNAME.Supervisor, icon: 'user-check' }, { id: 'Office', label: RNAME.Office, icon: 'clipboard-list' }, { id: 'Viewer', label: RNAME.Viewer, icon: 'eye' }]; },
       groupOf: function (r) { return r.Role; },
       text: function (r) { return [r.UserName, r.FullName, RNAME[r.Role] || r.Role, r.Service, devOf(r), r.UserAgent, r.LastError ? 'lỗi ' + r.LastError : ''].join(' '); },
       draw: function (rows, b) { shown = rows; b.appendChild(grid(rows, cols, { sortId: 'notify-subs' })); } });

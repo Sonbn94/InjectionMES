@@ -1,0 +1,6 @@
+﻿Ngày 06/12/2026 (e)
+Lý do: Thêm vai trò Nhân viên văn phòng (Office) vào hệ thống phân quyền người dùng và thông báo.
+Thay đổi:
+- SQL 75_VaiTroVanPhong.sql: mở rộng CK_AppUser_Role cho phép 'Office' và tự động bổ sung 1 lần quyền mặc định gói Kế hoạch & Báo cáo vào WebSetting ('Access').
+- MesWeb (Auth.cs, Api.cs, Access.cs, AgentApi.cs): thêm Role.Office (giữ nguyên tương thích level 0..3), khai báo quyền mặc định cho 14 trang Xem + 3 trang Sửa (progress, shotreport, bugs).
+- Giao diện (app.js): hiện vai trò Văn phòng trong Người dùng (#users), Phân quyền (#access cả desktop & mobile) và Thông báo (#notify, mặc định chưa bật).

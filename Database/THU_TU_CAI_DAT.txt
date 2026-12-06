@@ -77,3 +77,4 @@
 72_AgentMes.sql             *
 73_AgentMes_NangCao.sql     *
 74_AgentMes_LeoThang.sql    *
+75_VaiTroVanPhong.sql       *

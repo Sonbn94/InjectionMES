@@ -7,8 +7,8 @@ using InjectionCollector.Core;
 
 namespace MesWeb
 {
-    /// <summary>Vai trò, quyền tăng dần: Viewer &lt; Supervisor &lt; Engineer &lt; Admin.</summary>
-    public enum Role { Viewer = 0, Supervisor = 1, Engineer = 2, Admin = 3 }
+    /// <summary>Vai trò, quyền tăng dần: Viewer &lt; Office &lt; Supervisor &lt; Engineer &lt; Admin.</summary>
+    public enum Role { Viewer = 0, Office = 1, Supervisor = 2, Engineer = 3, Admin = 4 }
 
     internal class Session
     {
@@ -75,6 +75,18 @@ namespace MesWeb
         static readonly ConcurrentDictionary<string, Session> All = new ConcurrentDictionary<string, Session>();
         /// <summary>Giờ không thao tác thì phải đăng nhập lại – Cài đặt hệ thống "sessionHours" (26/11/2026). Gán (từ config cũ) bị bỏ qua.</summary>
         public static int Hours { get { return SysSettings.Int("sessionHours"); } set { } }
+
+        /// <summary>Mức tương thích cho giao diện cũ (Admin = 3, Engineer = 2, Supervisor = 1, Office/Viewer = 0) để không lệch các chỗ kiểm level &gt;= 3.</summary>
+        public static int LevelOf(Role r)
+        {
+            switch (r)
+            {
+                case Role.Admin: return 3;
+                case Role.Engineer: return 2;
+                case Role.Supervisor: return 1;
+                default: return 0;
+            }
+        }
 
         public static Session Create(int userId, string userName, string fullName, Role role, string client)
         {

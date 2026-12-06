@@ -92,6 +92,7 @@ namespace MesWeb
                 case Role.Admin: return "ADMIN";
                 case Role.Engineer: return "ENGINEER";
                 case Role.Supervisor: return "SHIFT_LEAD";
+                case Role.Office: return "OFFICE";
                 default: return "OPERATOR";
             }
         }

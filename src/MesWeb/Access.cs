@@ -18,35 +18,36 @@ namespace MesWeb
             public string Id, Title, EditNote;
             public Role View;
             public Role? Edit;
+            public bool OfficeView, OfficeEdit;
         }
 
-        static PageDef P(string id, string title, Role view, Role? edit, string editNote = null)
-        { return new PageDef { Id = id, Title = title, View = view, Edit = edit, EditNote = editNote }; }
+        static PageDef P(string id, string title, Role view, Role? edit, string editNote = null, bool ov = false, bool oe = false)
+        { return new PageDef { Id = id, Title = title, View = view, Edit = edit, EditNote = editNote, OfficeView = ov || oe, OfficeEdit = oe }; }
 
-        /// <summary>Các chức năng cấu hình được (thứ tự = menu). Mặc định giống phân quyền cũ.</summary>
+        /// <summary>Các chức năng cấu hình được (thứ tự = menu). Mặc định giống phân quyền cũ + gói Kế hoạch &amp; Báo cáo cho Văn phòng (Office).</summary>
         public static readonly PageDef[] Pages =
         {
-            P("overview", "Tổng quan xưởng", Role.Viewer, null),
+            P("overview", "Tổng quan xưởng", Role.Viewer, null, ov: true),
             P("lookup", "Tra cứu thông số", Role.Viewer, null),
             P("changes", "Thay đổi thông số", Role.Viewer, null),
             P("cond", "Điều kiện đúc", Role.Viewer, Role.Engineer, "lưu điều kiện, đặt chuẩn, ghi chú"),
             P("alarms", "Cảnh báo máy", Role.Viewer, null),
-            P("oee", "OEE theo ca", Role.Viewer, null),
-            P("shothour", "Shot theo giờ", Role.Viewer, null),
-            P("analysis", "Phân tích sản xuất", Role.Viewer, null),
-            P("progress", "Tiến độ sản xuất", Role.Viewer, Role.Supervisor, "thêm / sửa / xóa KHSX, đọc lại file Excel"),
-            P("downtime", "Lý do dừng", Role.Supervisor, Role.Supervisor, "nhập lý do dừng"),
-            P("handover", "Bàn giao ca & Trợ lý AI", Role.Viewer, Role.Supervisor, "ghi chú ca, xác nhận cảnh báo, góp ý AI"),
-            P("dtshift", "Chưa gán lý do theo ca", Role.Supervisor, null),
+            P("oee", "OEE theo ca", Role.Viewer, null, ov: true),
+            P("shothour", "Shot theo giờ", Role.Viewer, null, ov: true),
+            P("analysis", "Phân tích sản xuất", Role.Viewer, null, ov: true),
+            P("progress", "Tiến độ sản xuất", Role.Viewer, Role.Supervisor, "thêm / sửa / xóa KHSX, đọc lại file Excel", ov: true, oe: true),
+            P("downtime", "Lý do dừng", Role.Supervisor, Role.Supervisor, "nhập lý do dừng", ov: true),
+            P("handover", "Bàn giao ca & Trợ lý AI", Role.Viewer, Role.Supervisor, "ghi chú ca, xác nhận cảnh báo, góp ý AI", ov: true),
+            P("dtshift", "Chưa gán lý do theo ca", Role.Supervisor, null, ov: true),
             P("molds", "Thay khuôn", Role.Supervisor, Role.Supervisor, "ghi lắp / tháo khuôn, xóa"),
-            P("moldshot", "Shot khuôn", Role.Viewer, Role.Supervisor, "đọc bộ đếm, ghi PM, xác nhận số lệch"),
-            P("checksheet", "Check sheet", Role.Viewer, Role.Supervisor, "điền, đánh dấu không áp dụng, xác nhận phiếu"),
-            P("shotreport", "Báo cáo shot khách hàng", Role.Supervisor, Role.Supervisor, "tạo báo cáo, sửa phần cộng trước bộ đếm"),
-            P("rejects", "Sản phẩm lỗi", Role.Supervisor, Role.Supervisor, "nhập / xóa sản phẩm lỗi"),
+            P("moldshot", "Shot khuôn", Role.Viewer, Role.Supervisor, "đọc bộ đếm, ghi PM, xác nhận số lệch", ov: true),
+            P("checksheet", "Check sheet", Role.Viewer, Role.Supervisor, "điền, đánh dấu không áp dụng, xác nhận phiếu", ov: true),
+            P("shotreport", "Báo cáo shot khách hàng", Role.Supervisor, Role.Supervisor, "tạo báo cáo, sửa phần cộng trước bộ đếm", ov: true, oe: true),
+            P("rejects", "Sản phẩm lỗi", Role.Supervisor, Role.Supervisor, "nhập / xóa sản phẩm lỗi", ov: true),
             P("catalog", "Danh mục", Role.Engineer, Role.Engineer, "thêm / sửa / xóa / nhập Excel"),
             P("comm", "Giám sát truyền thông", Role.Supervisor, null),
-            P("bugs", "Báo lỗi / góp ý", Role.Viewer, Role.Viewer, "gửi báo lỗi"),
-            P("install", "Cài app lên điện thoại", Role.Viewer, null),
+            P("bugs", "Báo lỗi / góp ý", Role.Viewer, Role.Viewer, "gửi báo lỗi", ov: true, oe: true),
+            P("install", "Cài app lên điện thoại", Role.Viewer, null, ov: true),
         };
 
         /// <summary>API gắn với chức năng: phương thức ("*" = mọi, "W" = chỉ lệnh ghi), tiền tố đường dẫn, mã chức năng.
@@ -96,7 +97,7 @@ namespace MesWeb
         static Dictionary<string, Cfg> _cache;
         static DateTime _loaded;
 
-        static IEnumerable<Role> From(Role min) { return Enum.GetValues(typeof(Role)).Cast<Role>().Where(r => r >= min); }
+        static IEnumerable<Role> From(Role min) { return Enum.GetValues(typeof(Role)).Cast<Role>().Where(r => r != Role.Office && r >= min); }
 
         static Dictionary<string, Cfg> Defaults()
         {
@@ -106,6 +107,8 @@ namespace MesWeb
                 var c = new Cfg();
                 foreach (var r in From(p.View)) c.View.Add(r);
                 if (p.Edit.HasValue) foreach (var r in From(p.Edit.Value)) c.Edit.Add(r);
+                if (p.OfficeView || p.OfficeEdit) c.View.Add(Role.Office);
+                if (p.OfficeEdit && p.Edit.HasValue) c.Edit.Add(Role.Office);
                 d[p.Id] = c;
             }
             return d;
@@ -275,7 +278,7 @@ namespace MesWeb
                     if (editUsers.Count > 0) po["editUsers"] = UserNames(editUsers);
                     pages[def.Id] = po;
                 }
-                json = Json.Write(Json.Obj("pages", pages));
+                json = Json.Write(Json.Obj("officeInit", true, "pages", pages));
             }
             try
             {

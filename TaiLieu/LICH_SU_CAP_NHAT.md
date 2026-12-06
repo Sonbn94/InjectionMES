@@ -7,6 +7,17 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-06 (e) – Thêm vai trò Nhân viên văn phòng (`Office`) vào phân quyền người dùng & thông báo (gói `2026-12-06e_vai_tro_van_phong`)
+- **Cài:** 06/12/2026 19:46 (`Database\75_VaiTroVanPhong.sql`, `Web\MesWeb.exe`, `Web\wwwroot\app.js`, khung PWA mã `1195d842`; không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06e_vai_tro_van_phong_20261206_194622\Web`.
+- **Lý do:** tách riêng nhóm phân quyền cho nhân viên văn phòng (Kế hoạch & Báo cáo) để xem toàn bộ báo cáo/OEE/tiến độ/giao ca AI và nhập KHSX + tạo Báo cáo shot khách hàng mà không đụng thao tác kỹ thuật/máy móc.
+- **Nội dung:**
+  - `Database\75_VaiTroVanPhong.sql` (+ `THU_TU_CAI_DAT.txt`): mở rộng `CK_AppUser_Role` trên `dbo.AppUser` cho phép `'Office'`; bổ sung 1 lần quyền mặc định cho `'Office'` vào `dbo.WebSetting ('Access')` (14 trang Xem + 3 trang Sửa `progress`, `shotreport`, `bugs`, gắn `officeInit: true`, giữ nguyên toàn bộ cấu hình cũ của 4 vai trò kia).
+  - `src\MesWeb\` (`Auth.cs`, `Api.cs`, `Access.cs`, `AgentApi.cs`): thêm `Role.Office` kèm `Sessions.LevelOf` giữ tương thích mức `level` 0..3; khai báo quyền mặc định `OfficeView`/`OfficeEdit` trong `Access.Pages`; ánh xạ `OFFICE` trong `AgentApi`.
+  - `src\MesWeb\wwwroot\app.js`: bổ sung `Office: 'Văn phòng'` vào `ROLES`, trang Người dùng (`#users`), bảng Phân quyền (`#access` cả desktop & thẻ mobile) và cài đặt Thông báo (`#notify`, mặc định chưa bật).
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi, `node --check` 0 lỗi, `99_SelfTest.sql` đạt, `75_VaiTroVanPhong.sql` idempotent 2 lần + chèn thử `Office` thành công trên `MES_THU`, Playwright **31 trang × 3 cỡ màn hình – 0 lỗi**. Sau cài production: `THÀNH CÔNG`, `DA_CAI.txt: có`, đã xác minh `CK_AppUser_Role` & `WebSetting ('Access')` khớp 100%.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ `MesWeb` trước).
+
+---
 ## 2026-12-06 (d) – Xử lý dừng máy báo sơ bộ 5p rồi kéo dài > 2h (2 lớp) & 5 kịch bản leo thang (gói `2026-12-06d_leo_thang_dung_lau`)
 - **Cài:** 06/12/2026 18:30 (`Database\74_AgentMes_LeoThang.sql`, `Web\MesWeb.exe`, `Web\wwwroot\app.js`, `app.css`, khung PWA mã `d98fc939`; không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06d_leo_thang_dung_lau_20261206_183022\Web`.
 - **Lý do:** khóa kẽ hở kỹ thuật bấm nhanh 1 chạm lúc mới dừng 5p nhưng thực tế máy nằm im > 2h không bị nhắc bổ sung chi tiết/tiến độ, cùng các biến thể tương tự (`RESOLVED` nhưng vẫn dừng, `KHUONKH` quá 2h, sự cố quên lãng > 2–4h, dừng "nhấp nhả" ngắt quãng).
@@ -2408,3 +2419,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-06b_gon_giao_dien_handover** lúc 2026-12-06 15:22:37 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06b_gon_giao_dien_handover_20261206_152229`
 
 > **Đã cài gói 2026-12-06d_leo_thang_dung_lau** lúc 2026-12-06 18:30:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06d_leo_thang_dung_lau_20261206_183022`
+
+> **Đã cài gói 2026-12-06e_vai_tro_van_phong** lúc 2026-12-06 19:46:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06e_vai_tro_van_phong_20261206_194622`

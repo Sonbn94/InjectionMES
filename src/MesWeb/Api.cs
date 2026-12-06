@@ -98,7 +98,7 @@ namespace MesWeb
         // ================================================================== phiên đăng nhập
         static object SessionInfo(Session s)
         {
-            return Json.Obj("userName", s.UserName, "fullName", s.FullName, "role", s.Role.ToString(), "level", (int)s.Role, "mustChange", s.MustChange);
+            return Json.Obj("userName", s.UserName, "fullName", s.FullName, "role", s.Role.ToString(), "level", Sessions.LevelOf(s.Role), "mustChange", s.MustChange);
         }
 
         static object GetSession(Ctx c)
