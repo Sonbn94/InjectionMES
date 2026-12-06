@@ -1,0 +1,224 @@
+# -*- coding: utf-8 -*-
+"""
+Bộ 6 Tool an toàn cấp cho Live Agent:
+1. sql_read_query       : Chỉ gọi 6 view read-only whitelist (vw_Agent*)
+2. read_memory_file     : Chỉ đọc trong memory_dir (chặn traversal & .git)
+3. append_daily_note    : Ghi nối đuôi vào notes/daily/YYYY-MM-DD.md (hoặc notes/users/)
+4. upsert_task          : Tạo/cập nhật tasks/<task_id>.md + đồng bộ TASK_SNAPSHOT lên dbo.AgentOutbox
+5. publish_outbox       : Gửi bản nháp giao ca / cảnh báo ra dbo.AgentOutbox + outbox_log/ (có cooldown chống spam)
+6. schedule_followup    : Đặt One-shot Timer trong dbo.AgentTimer (trần 3 lần/task)
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+from typing import Any
+
+from .db import AgentDb
+from .memory_io import MemoryStore
+
+
+def _clean_display_text(raw: Any) -> str:
+    """Làm sạch văn bản trước khi đưa ra Outbox Web MES: bỏ thẻ XML rò rỉ, chuyển \\n thành xuống dòng thật, gỡ Markdown thừa."""
+    s = str(raw or "").strip()
+    if not s:
+        return ""
+    # Cắt bỏ phần thẻ XML bị rò nếu model sinh lỗi tool parameter
+    s = re.split(r"<\s*/?\s*parameter\b", s, maxsplit=1, flags=re.IGNORECASE)[0]
+    s = s.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\t", " ")
+    # Gỡ **bold** và link [label](path) -> label
+    s = re.sub(r"\*\*([^*]+)\*\*", r"\1", s)
+    s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)
+    s = re.sub(r"\n{3,}", "\n\n", s)
+    return s.strip().rstrip('",')
+
+LIVE_TOOL_SPECS: list[dict[str, Any]] = [
+    {
+        "name": "sql_read_query",
+        "description": "Đọc dữ liệu MES chỉ-đọc qua danh sách truy vấn định sẵn: machines_now, recent_shots, downtime_24h, micro_stops_2h, io_status, shift_metrics, critical_alarms, param_churn_2h.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query_name": {
+                    "type": "string",
+                    "enum": ["machines_now", "recent_shots", "downtime_24h", "micro_stops_2h", "io_status", "shift_metrics", "critical_alarms", "param_churn_2h"],
+                },
+                "params": {"type": "object", "description": "Tham số lọc tùy chọn (vd: machine_code, limit, shift_date, shift_id)"},
+            },
+            "required": ["query_name"],
+        },
+    },
+    {
+        "name": "read_memory_file",
+        "description": "Đọc nội dung 1 tệp trong thư mục mes_memory/ theo đường dẫn tương đối (vd: wiki/machines/A-11.md, tasks/T-20261206-A-11-robot.md).",
+        "input_schema": {
+            "type": "object",
+            "properties": {"relative_path": {"type": "string"}},
+            "required": ["relative_path"],
+        },
+    },
+    {
+        "name": "append_daily_note",
+        "description": "Ghi 1 dòng ghi chú nóng vào notes/daily/YYYY-MM-DD.md (hoặc notes/users/ nếu kind='user_feedback').",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "text": {"type": "string"},
+                "kind": {"type": "string", "enum": ["daily", "user_feedback"]},
+                "actor": {"type": "string"},
+                "machine_code": {"type": "string"},
+            },
+            "required": ["text"],
+        },
+    },
+    {
+        "name": "upsert_task",
+        "description": "Tạo hoặc cập nhật tệp sự cố trong tasks/<task_id>.md và đồng bộ tóm tắt lên bảng Task trên Web MES.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "task_id": {"type": "string", "description": "Mã task dạng T-YYYYMMDD-MachineCode-slug"},
+                "machine_code": {"type": "string"},
+                "title": {"type": "string"},
+                "status": {"type": "string", "enum": ["open", "monitoring"]},
+                "severity": {"type": "string", "enum": ["INFO", "WARN", "HIGH"]},
+                "summary": {"type": "string", "description": "Tóm tắt ngắn 1-3 dòng hiển thị trên Web MES"},
+                "markdown_content": {"type": "string", "description": "Nội dung đầy đủ lưu vào tasks/<task_id>.md"},
+            },
+            "required": ["task_id", "title", "status", "summary", "markdown_content"],
+        },
+    },
+    {
+        "name": "publish_outbox",
+        "description": "Xuất Bản nháp bàn giao ca (SHIFT_HANDOVER) hoặc Cảnh báo (ALERT) ra Web MES kèm chống spam theo dedup_key.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string", "enum": ["SHIFT_HANDOVER", "ALERT"]},
+                "severity": {"type": "string", "enum": ["INFO", "WARN", "HIGH"]},
+                "title": {"type": "string"},
+                "body_md": {"type": "string"},
+                "kakao_text": {"type": "string", "description": "Bản plain text gọn để Copy 1 chạm dán sang KakaoTalk"},
+                "dedup_key": {"type": "string"},
+                "machine_code": {"type": "string"},
+                "ref_task_id": {"type": "string"},
+                "shift_date": {"type": "string"},
+                "shift_id": {"type": "integer"},
+            },
+            "required": ["kind", "severity", "title", "body_md"],
+        },
+    },
+    {
+        "name": "schedule_followup",
+        "description": "Đặt hẹn giờ 1 lần (one-shot timer) để tự thức dậy kiểm tra lại sau N phút (vd: +10 phút đối chiếu shot sau RESOLVED).",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "delay_min": {"type": "integer", "minimum": 1, "maximum": 240},
+                "machine_code": {"type": "string"},
+                "ref_task_id": {"type": "string"},
+                "reason": {"type": "string"},
+            },
+            "required": ["delay_min", "reason"],
+        },
+    },
+]
+
+
+class LiveToolExecutor:
+    def __init__(self, db: AgentDb, mem: MemoryStore, cooldown_min: int, log: logging.Logger):
+        self.db = db
+        self.mem = mem
+        self.cooldown_min = cooldown_min
+        self.log = log
+        self.actions_log: list[dict[str, Any]] = []
+
+    def execute(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        try:
+            res = self._dispatch(name, args or {})
+            self.actions_log.append({"tool": name, "ok": True, "args_keys": sorted((args or {}).keys())})
+            return res
+        except Exception as exc:
+            self.log.warning("Tool %s lỗi: %s", name, exc)
+            self.actions_log.append({"tool": name, "ok": False, "error": str(exc)})
+            return {"error": str(exc)}
+
+    def _dispatch(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        if name == "sql_read_query":
+            rows = self.db.read_query(str(args["query_name"]), args.get("params") or {})
+            return {"count": len(rows), "rows": rows[:80]}
+
+        if name == "read_memory_file":
+            content = self.mem.read_file(str(args["relative_path"]))
+            return {"exists": bool(content), "content": content}
+
+        if name == "append_daily_note":
+            if args.get("kind") == "user_feedback":
+                rel = self.mem.append_user_feedback(
+                    actor=str(args.get("actor") or "Xuong"),
+                    machine_code=args.get("machine_code"),
+                    text=str(args["text"]),
+                )
+            else:
+                rel = self.mem.append_daily_note(str(args["text"]))
+            return {"ok": True, "path": rel}
+
+        if name == "upsert_task":
+            tid = str(args["task_id"]).strip()
+            rel = self.mem.upsert_task(tid, str(args["markdown_content"]))
+            oid = self.db.publish_outbox(
+                kind="TASK_SNAPSHOT",
+                severity=str(args.get("severity") or "INFO"),
+                title=f"[{args.get('status', 'open')}] {_clean_display_text(args['title'])}",
+                body_md=_clean_display_text(args["summary"]),
+                machine_code=args.get("machine_code"),
+                ref_task_id=tid,
+            )
+            return {"ok": True, "path": rel, "outbox_id": oid}
+
+        if name == "publish_outbox":
+            kind = str(args.get("kind") or "ALERT").upper()
+            title = _clean_display_text(args.get("title") or "")
+            body_md = _clean_display_text(args.get("body_md") or args.get("kakao_text") or "")
+            kakao_raw = args.get("kakao_text")
+            kakao_text = _clean_display_text(kakao_raw) if kakao_raw else None
+            if not title or not body_md:
+                raise ValueError("Thiếu title hoặc body_md (nội dung có thể bị cắt ngắn — hãy rút gọn và gọi lại).")
+            dedup = (args.get("dedup_key") or "").strip()
+            if kind == "ALERT" and dedup and self.mem.was_outbox_sent_recently(dedup, self.cooldown_min):
+                return {"sent": False, "suppressed": True, "reason": f"Đã gửi cùng dedup_key trong {self.cooldown_min} phút qua"}
+            oid = self.db.publish_outbox(
+                kind=kind,
+                severity=str(args.get("severity") or "INFO"),
+                title=title,
+                body_md=body_md,
+                kakao_text=kakao_text,
+                dedup_key=dedup or None,
+                machine_code=args.get("machine_code"),
+                ref_task_id=args.get("ref_task_id"),
+                shift_date=args.get("shift_date"),
+                shift_id=args.get("shift_id"),
+            )
+            self.mem.append_outbox_log(
+                {
+                    "outbox_id": oid,
+                    "kind": kind,
+                    "severity": str(args.get("severity") or "INFO"),
+                    "dedup_key": dedup or None,
+                    "machine_code": args.get("machine_code"),
+                    "ref_task_id": args.get("ref_task_id"),
+                    "title": title,
+                }
+            )
+            return {"sent": True, "outbox_id": oid}
+
+        if name == "schedule_followup":
+            return self.db.schedule_followup(
+                delay_min=int(args["delay_min"]),
+                machine_code=args.get("machine_code"),
+                ref_task_id=args.get("ref_task_id"),
+                reason=str(args["reason"]),
+            )
+
+        raise ValueError(f"Tool không hợp lệ: {name}")

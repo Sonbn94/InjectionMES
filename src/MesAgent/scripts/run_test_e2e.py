@@ -1,0 +1,214 @@
+# -*- coding: utf-8 -*-
+r"""
+Kịch bản Kiểm thử Đầu cuối (End-to-End Test) cho Always-on MES Agent trên DB thử MES_THU.
+KHÔNG BAO GIỜ chạy trên DB MES production (có kiểm tra cứng tên database == 'MES_THU').
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = Path(r"C:\mes_agent")
+sys.path.insert(0, str(ROOT))
+
+from agent.config import load_config
+from agent.db import AgentDb
+from init_memory import init_memory, fetch_machines_from_sql
+
+CFG_PATH = DATA_DIR / "config.thu.json"
+PY = DATA_DIR / ".venv" / "Scripts" / "python.exe"
+
+
+def run_cmd(args: list[str], expect_rc: int = 0) -> str:
+    p = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if p.returncode != expect_rc:
+        raise AssertionError(f"Lệnh {args} trả rc={p.returncode} (kỳ vọng {expect_rc}).\nSTDOUT:\n{p.stdout}\nSTDERR:\n{p.stderr}")
+    return p.stdout + p.stderr
+
+
+def assert_true(cond: bool, msg: str) -> None:
+    if not cond:
+        raise AssertionError("FAIL: " + msg)
+    print("  [PASS]", msg)
+
+
+def main() -> int:
+    cfg = load_config(CFG_PATH)
+    assert_true(cfg["sql"]["database"].upper() == "MES_THU", "Bảo vệ an toàn: chỉ chạy E2E trên MES_THU")
+    mem_dir = Path(cfg["memory_dir"])
+    db = AgentDb(cfg["sql"])
+    today_iso = datetime.now().strftime("%Y-%m-%d")
+
+    # Dọn sạch dữ liệu bảng Agent trên MES_THU + khởi tạo lại memory_thu sạch
+    print("\n=== Chuẩn bị môi trường thử MES_THU ===")
+    with db.connect() as cn:
+        cur = cn.cursor()
+        cur.execute("DELETE FROM dbo.AgentEventInbox; DELETE FROM dbo.AgentTimer; DELETE FROM dbo.AgentOutbox;")
+        cur.execute("SELECT MachineId FROM dbo.Machine WHERE Code = 'A-11'")
+        row = cur.fetchone()
+        assert_true(row is not None, "Tìm thấy máy A-11 trong MES_THU")
+        a11_id = int(row[0])
+        # Xóa shot thử trong 4h gần nhất của A-11 trên MES_THU để kiểm chứng RESOLVED 0 shot -> 6 shot
+        cur.execute("DELETE FROM dbo.Shot WHERE MachineId = ? AND Ts >= DATEADD(hour, -4, SYSDATETIME())", (a11_id,))
+        cn.commit()
+
+    import shutil
+    if mem_dir.exists():
+        # Xóa sạch thư mục thử kể cả .git (bỏ read-only trên Windows nếu có)
+        def _rm_ro(func, path, exc_info):
+            import os, stat
+            os.chmod(path, stat.S_IWRITE)
+            func(path)
+        shutil.rmtree(mem_dir, onerror=_rm_ro)
+    machines = fetch_machines_from_sql(CFG_PATH)
+    init_memory(mem_dir, machines=machines, force=True)
+    assert_true(len(machines) >= 30, f"Khởi tạo memory_thu với {len(machines)} máy thật")
+
+    # ------------------------------------------------------------------ TEST 1: Bộ lọc 0-token
+    print("\n=== TEST 1: Bộ lọc 0-token (KHONGKH -> SKIPPED) ===")
+    eid1 = db.enqueue_event(
+        source="WEB_MES",
+        event_type="DOWNTIME_SUBMIT",
+        machine_code="A-01",
+        actor_name="truongca1",
+        actor_role="SHIFT_LEAD",
+        payload={"machineCode": "A-01", "stopSec": 1800, "reason": "KHONGKH", "reasonName": "Không có kế hoạch sản xuất", "isPlanned": True, "reasonL2": [], "workflowStatus": None, "note": ""},
+    )
+    time.sleep(6)  # qua ngưỡng debounce_sec=5 trong config.thu.json
+    run_cmd([str(PY), str(ROOT / "worker.py"), "--config", str(CFG_PATH), "--once"])
+    with db.connect() as cn:
+        st1 = cn.cursor().execute("SELECT Status FROM dbo.AgentEventInbox WHERE EventId = ?", (eid1,)).fetchone()[0]
+    assert_true(st1 == "SKIPPED", "Sự kiện KHONGKH được đánh SKIPPED (0 token LLM)")
+    tr_file = mem_dir / "transcripts" / f"{today_iso}.jsonl"
+    assert_true(tr_file.exists() and "SKIPPED_NO_LLM" in tr_file.read_text(encoding="utf-8"), "Transcript ghi nhận SKIPPED_NO_LLM")
+
+    # ------------------------------------------------------------------ TEST 2: Debounce gom batch cùng máy
+    print("\n=== TEST 2: Debounce gom nhiều cập nhật cùng máy A-11 ===")
+    eid2a = db.enqueue_event(
+        source="WEB_MES", event_type="DOWNTIME_SUBMIT", machine_code="A-11", actor_name="truongca1", actor_role="SHIFT_LEAD",
+        payload={"machineCode": "A-11", "stopSec": 2700, "reason": "MAYHONG", "reasonName": "Hỏng máy, chờ sửa", "isPlanned": False, "reasonL2": ["Robot lấy SP"], "workflowStatus": None, "note": "Robot dừng giữa hành trình"},
+    )
+    eid2b = db.enqueue_event(
+        source="WEB_MES", event_type="DOWNTIME_SUBMIT", machine_code="A-11", actor_name="truongca1", actor_role="SHIFT_LEAD",
+        payload={"machineCode": "A-11", "stopSec": 2700, "reason": "MAYHONG", "reasonName": "Hỏng máy, chờ sửa", "isPlanned": False, "reasonL2": ["Robot lấy SP"], "workflowStatus": "REPORTED_TECH", "note": "Đã gọi anh kỹ thuật điện"},
+    )
+    # Chạy ngay lập tức (chưa đủ debounce 5s) -> phải còn PENDING
+    run_cmd([str(PY), str(ROOT / "worker.py"), "--config", str(CFG_PATH), "--once"])
+    with db.connect() as cn:
+        pending_now = cn.cursor().execute("SELECT COUNT(*) FROM dbo.AgentEventInbox WHERE EventId IN (?,?) AND Status='PENDING'", (eid2a, eid2b)).fetchone()[0]
+    assert_true(pending_now == 2, "Debounce giữ nguyên 2 sự kiện khi chưa đủ thời gian chờ")
+
+    time.sleep(6)
+    run_cmd([str(PY), str(ROOT / "worker.py"), "--config", str(CFG_PATH), "--once"])
+    with db.connect() as cn:
+        done_now = cn.cursor().execute("SELECT COUNT(*) FROM dbo.AgentEventInbox WHERE EventId IN (?,?) AND Status='DONE'", (eid2a, eid2b)).fetchone()[0]
+        timer_cnt = cn.cursor().execute("SELECT COUNT(*) FROM dbo.AgentTimer WHERE MachineCode='A-11' AND Status='SCHEDULED'").fetchone()[0]
+    assert_true(done_now == 2, "Sau debounce, 2 sự kiện A-11 được gom xử lý DONE cùng 1 batch")
+    task_files = list((mem_dir / "tasks").glob("*A-11*.md"))
+    assert_true(len(task_files) == 1, f"Tạo đúng 1 tệp Task cho A-11: {task_files[0].name if task_files else 'NONE'}")
+    assert_true(timer_cnt >= 1, "Đã tự đặt One-shot Follow-up Timer khi REPORTED_TECH")
+
+    # ------------------------------------------------------------------ TEST 3: Crash Recovery (thu hồi lease quá hạn)
+    print("\n=== TEST 3: Crash Recovery (thu hồi lease PROCESSING quá hạn) ===")
+    with db.connect() as cn:
+        cur = cn.cursor()
+        cur.execute(
+            "INSERT INTO dbo.AgentEventInbox (Source, EventType, MachineCode, ActorName, ActorRole, PayloadJson, Status, LockedBy, LockedUntil) "
+            "OUTPUT INSERTED.EventId VALUES ('WEB_MES','SHIFT_NOTE','A-11','truongca1','SHIFT_LEAD',N'{\"note\":\"Test crash recovery\"}','PROCESSING','DEAD:999',DATEADD(minute,-10,SYSDATETIME()))"
+        )
+        eid3 = int(cur.fetchone()[0])
+        cn.commit()
+    run_cmd([str(PY), str(ROOT / "worker.py"), "--config", str(CFG_PATH), "--once"])
+    with db.connect() as cn:
+        r3 = cn.cursor().execute("SELECT Status, RetryCount FROM dbo.AgentEventInbox WHERE EventId = ?", (eid3,)).fetchone()
+    assert_true(r3[0] == "DONE" and int(r3[1]) == 1, f"Lease quá hạn được thu hồi và chạy DONE (RetryCount={r3[1]})")
+
+    # ------------------------------------------------------------------ TEST 4: Đối chiếu RESOLVED (0 shot -> open + hẹn giờ -> 6 shot -> monitoring)
+    print("\n=== TEST 4: Đối chiếu RESOLVED với dbo.Shot ===")
+    # Hủy timer cũ để test sạch timer RESOLVED
+    with db.connect() as cn:
+        cn.cursor().execute("UPDATE dbo.AgentTimer SET Status='CANCELLED' WHERE Status='SCHEDULED'")
+        cn.commit()
+
+    db.enqueue_event(
+        source="WEB_MES", event_type="DOWNTIME_SUBMIT", machine_code="A-11", actor_name="kythuat1", actor_role="ENGINEER",
+        payload={"machineCode": "A-11", "stopSec": 2700, "reason": "MAYHONG", "reasonName": "Hỏng máy, chờ sửa", "isPlanned": False, "reasonL2": ["Robot lấy SP"], "workflowStatus": "RESOLVED", "note": "Đã chỉnh cảm biến tay gắp"},
+    )
+    time.sleep(6)
+    run_cmd([str(PY), str(ROOT / "worker.py"), "--config", str(CFG_PATH), "--once"])
+    t_txt = task_files[0].read_text(encoding="utf-8")
+    assert_true("`open`" in t_txt, "RESOLVED khi 0 shot -> giữ nguyên trạng thái open")
+    with db.connect() as cn:
+        fu_timers = cn.cursor().execute("SELECT COUNT(*) FROM dbo.AgentTimer WHERE MachineCode='A-11' AND Status='SCHEDULED'").fetchone()[0]
+        warn_cnt = cn.cursor().execute("SELECT COUNT(*) FROM dbo.AgentOutbox WHERE Kind='ALERT' AND MachineCode='A-11' AND Severity='WARN'").fetchone()[0]
+    assert_true(fu_timers == 1 and warn_cnt >= 1, "Đã đặt Follow-up Timer + phát cảnh báo WARN khi chưa thấy shot")
+
+    # Chèn 6 shot mới cho A-11 trên MES_THU & kéo timer về quá khứ để bắn ngay
+    with db.connect() as cn:
+        cur = cn.cursor()
+        for i in range(6):
+            cur.execute(
+                "INSERT INTO dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) "
+                "VALUES (?, DATEADD(second, ?, SYSDATETIME()), ?, 1, 22.5)",
+                (a11_id, -(6 - i) * 25, 10000 + i),
+            )
+        cur.execute("UPDATE dbo.AgentTimer SET FireAt = DATEADD(second, -5, SYSDATETIME()) WHERE Status = 'SCHEDULED'")
+        cn.commit()
+
+    run_cmd([str(PY), str(ROOT / "worker.py"), "--config", str(CFG_PATH), "--once"])
+    t_txt2 = task_files[0].read_text(encoding="utf-8")
+    assert_true("`monitoring`" in t_txt2, "Sau khi có 6 shot và FOLLOWUP_CHECK chạy -> Task chuyển sang monitoring")
+
+    # ------------------------------------------------------------------ TEST 5: Góp ý sửa sai + Bản nháp Giao ca
+    print("\n=== TEST 5: Góp ý sửa sai (AGENT_FEEDBACK) & Bàn giao ca (SHIFT_HANDOVER) ===")
+    db.enqueue_event(
+        source="USER_FEEDBACK", event_type="AGENT_FEEDBACK", machine_code="A-11", actor_name="quandoc", actor_role="ADMIN",
+        payload={"machineCode": "A-11", "feedback": "Nguyên nhân gốc là lỏng giắc cảm biến hành trình tay gắp robot"},
+    )
+    db.enqueue_event(
+        source="WEB_MES", event_type="SHIFT_HANDOVER", actor_name="truongca1", actor_role="SHIFT_LEAD",
+        payload={"manual": True, "shiftDate": today_iso},
+    )
+    run_cmd([str(PY), str(ROOT / "worker.py"), "--config", str(CFG_PATH), "--once"])
+    fb_file = mem_dir / "notes" / "users" / f"{today_iso}.md"
+    assert_true(fb_file.exists() and "giắc cảm biến" in fb_file.read_text(encoding="utf-8"), "Góp ý người dùng ghi đúng vào notes/users/ (không đụng wiki/)")
+    with db.connect() as cn:
+        ho = cn.cursor().execute("SELECT TOP (1) Title, KakaoText FROM dbo.AgentOutbox WHERE Kind='SHIFT_HANDOVER' ORDER BY OutboxId DESC").fetchone()
+    assert_true(ho is not None and "[GIAO CA" in str(ho[1]), "Đã sinh Bản nháp giao ca có KakaoText sẵn sàng Copy")
+
+    # ------------------------------------------------------------------ TEST 6: Dreaming Guardrails (chặn phình MEMORY.md)
+    print("\n=== TEST 6: Dreaming Guardrails (chặn phình > 150 dòng) ===")
+    run_cmd([str(PY), str(ROOT / "dreaming_job.py"), "--config", str(CFG_PATH), "--inject-bloat-lines", "180"], expect_rc=3)
+    mem_lines_after_fail = len((mem_dir / "MEMORY.md").read_text(encoding="utf-8").splitlines())
+    assert_true(mem_lines_after_fail <= 150, f"Guardrails chặn thành công, MEMORY.md giữ nguyên {mem_lines_after_fail} dòng")
+    assert_true(not (mem_dir / "_staging").exists(), "Đã dọn sạch _staging/ sau khi Guardrails từ chối")
+
+    # ------------------------------------------------------------------ TEST 7: Dreaming chuẩn -> Wiki A-11 + Archive + Git Commit
+    print("\n=== TEST 7: Dreaming chuẩn -> wiki/machines/A-11.md + Archive + Git Commit ===")
+    run_cmd([str(PY), str(ROOT / "dreaming_job.py"), "--config", str(CFG_PATH), "--archive-min-hours", "0"], expect_rc=0)
+    a11_wiki = (mem_dir / "wiki" / "machines" / "A-11.md").read_text(encoding="utf-8")
+    assert_true(f"[Verified {today_iso}]" in a11_wiki and "Robot lấy SP" in a11_wiki, "wiki/machines/A-11.md đã cập nhật kèm thẻ [Verified YYYY-MM-DD]")
+    arch_files = list((mem_dir / "tasks" / "archive").glob("*A-11*.md"))
+    assert_true(len(arch_files) == 1, f"Task monitoring đã được di chuyển sang tasks/archive/{arch_files[0].name}")
+    mem_bytes = (mem_dir / "MEMORY.md").stat().st_size
+    mem_lines = len((mem_dir / "MEMORY.md").read_text(encoding="utf-8").splitlines())
+    assert_true(mem_lines <= 150 and mem_bytes <= 15360, f"MEMORY.md đạt chuẩn ({mem_lines} dòng, {mem_bytes} bytes)")
+    last_commit = run_cmd(["git", "-C", str(mem_dir), "log", "-1", "--pretty=%s"]).strip()
+    assert_true(last_commit == f"dreaming: {today_iso}", f"Git commit đúng chuẩn: '{last_commit}'")
+
+    # Xóa 6 shot thử đã chèn vào MES_THU để giữ DB thử sạch sẽ
+    with db.connect() as cn:
+        cn.cursor().execute("DELETE FROM dbo.Shot WHERE MachineId = ? AND Ts >= DATEADD(hour, -4, SYSDATETIME())", (a11_id,))
+        cn.commit()
+
+    print("\n=== TẤT CẢ 7/7 BÀI KIỂM THỬ E2E ĐỀU ĐẠT! ===")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

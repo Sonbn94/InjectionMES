@@ -1,0 +1,438 @@
+# -*- coding: utf-8 -*-
+"""
+Lớp gọi LLM thống nhất cho Always-on MES Agent:
+- Hỗ trợ 2 nhà cung cấp thật: Anthropic Claude API & Google Gemini API (routing 2 bậc: live / handover / dreaming).
+- Hỗ trợ provider='mock' tất định theo luật xưởng để kiểm thử E2E không cần API key thật.
+- Theo dõi và chặn vượt ngân sách token/ngày (circuit breaker) tại logs/usage_YYYY-MM-DD.json.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import unicodedata
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Callable
+
+from .config import get_secret_env
+
+
+class BudgetExceededError(RuntimeError):
+    pass
+
+
+class TokenBudget:
+    def __init__(self, log_dir: str | Path, daily_limit: int):
+        self.log_dir = Path(log_dir)
+        self.daily_limit = max(0, int(daily_limit))
+
+    def _file(self) -> Path:
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+        return self.log_dir / f"usage_{datetime.now().strftime('%Y%m%d')}.json"
+
+    def read_today(self) -> dict[str, int]:
+        p = self._file()
+        if not p.exists():
+            return {"input_tokens": 0, "output_tokens": 0, "calls": 0}
+        try:
+            return json.loads(p.read_text(encoding="utf-8-sig"))
+        except Exception:
+            return {"input_tokens": 0, "output_tokens": 0, "calls": 0}
+
+    def check(self) -> None:
+        if self.daily_limit <= 0:
+            return
+        u = self.read_today()
+        total = int(u.get("input_tokens", 0)) + int(u.get("output_tokens", 0))
+        if total >= self.daily_limit:
+            raise BudgetExceededError(f"Đã chạm trần ngân sách token ngày ({total}/{self.daily_limit}).")
+
+    def record(self, in_tok: int, out_tok: int) -> None:
+        u = self.read_today()
+        u["input_tokens"] = int(u.get("input_tokens", 0)) + max(0, int(in_tok))
+        u["output_tokens"] = int(u.get("output_tokens", 0)) + max(0, int(out_tok))
+        u["calls"] = int(u.get("calls", 0)) + 1
+        self._file().write_text(json.dumps(u, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+class LlmClient:
+    def __init__(self, cfg: dict[str, Any], log: logging.Logger):
+        self.cfg = cfg
+        self.llm_cfg = cfg["llm"]
+        self.provider = str(self.llm_cfg.get("provider", "anthropic")).lower()
+        self.log = log
+        self.budget = TokenBudget(cfg["log_dir"], int(cfg["worker"].get("daily_token_budget", 400000)))
+
+    def model_for(self, tier: str) -> str:
+        models = self.llm_cfg.get("models", {}).get(self.provider, {})
+        return str(models.get(tier) or models.get("live") or "mock-deterministic")
+
+    def run_tool_loop(
+        self,
+        tier: str,
+        system_prompt: str,
+        user_prompt: str,
+        tools: list[dict[str, Any]],
+        executor: Callable[[str, dict[str, Any]], dict[str, Any]],
+        max_turns: int = 8,
+        mock_context: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        self.budget.check()
+        if self.provider == "mock":
+            return self._run_mock(tier, executor, mock_context or {})
+        if self.provider == "anthropic":
+            return self._run_anthropic(tier, system_prompt, user_prompt, tools, executor, max_turns)
+        if self.provider == "gemini":
+            return self._run_gemini(tier, system_prompt, user_prompt, tools, executor, max_turns)
+        raise ValueError(f"Provider LLM không được hỗ trợ: {self.provider}")
+
+    # ------------------------------------------------------------------ Anthropic Claude
+    def _run_anthropic(
+        self,
+        tier: str,
+        system_prompt: str,
+        user_prompt: str,
+        tools: list[dict[str, Any]],
+        executor: Callable[[str, dict[str, Any]], dict[str, Any]],
+        max_turns: int,
+    ) -> dict[str, Any]:
+        import anthropic  # type: ignore
+
+        api_key = get_secret_env(self.llm_cfg.get("api_key_env", "MES_AGENT_LLM_API_KEY"))
+        if not api_key:
+            raise RuntimeError("Thiếu biến môi trường khóa API LLM cho Anthropic.")
+        client = anthropic.Anthropic(api_key=api_key, timeout=180.0)
+        model = self.model_for(tier)
+        messages: list[dict[str, Any]] = [{"role": "user", "content": user_prompt}]
+        total_in, total_out = 0, 0
+        final_text = ""
+
+        max_tok = 6144 if tier in ("handover", "dreaming") else 4096
+        for turn in range(1, max_turns + 1):
+            resp = client.messages.create(
+                model=model,
+                max_tokens=max_tok,
+                system=system_prompt,
+                tools=tools,
+                messages=messages,
+            )
+            usage = getattr(resp, "usage", None)
+            if usage:
+                total_in += int(getattr(usage, "input_tokens", 0) or 0)
+                total_out += int(getattr(usage, "output_tokens", 0) or 0)
+
+            assistant_blocks = []
+            tool_results = []
+            text_parts = []
+            for b in resp.content:
+                btype = getattr(b, "type", "")
+                if btype == "text":
+                    text_parts.append(b.text)
+                    assistant_blocks.append({"type": "text", "text": b.text})
+                elif btype == "tool_use":
+                    assistant_blocks.append({"type": "tool_use", "id": b.id, "name": b.name, "input": b.input})
+                    res = executor(b.name, b.input or {})
+                    tool_results.append(
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": b.id,
+                            "content": json.dumps(res, ensure_ascii=False),
+                        }
+                    )
+            if text_parts:
+                final_text = "\n".join(text_parts)
+            self.log.info("Anthropic %s turn %d/%d: stop=%s, tool_calls=%d, tok=%d/%d", model, turn, max_turns, getattr(resp, "stop_reason", ""), len(tool_results), total_in, total_out)
+            messages.append({"role": "assistant", "content": assistant_blocks})
+            if not tool_results:
+                break
+            messages.append({"role": "user", "content": tool_results})
+
+        self.budget.record(total_in, total_out)
+        return {"provider": "anthropic", "model": model, "summary": final_text, "in_tokens": total_in, "out_tokens": total_out}
+
+    # ------------------------------------------------------------------ Google Gemini
+    def _run_gemini(
+        self,
+        tier: str,
+        system_prompt: str,
+        user_prompt: str,
+        tools: list[dict[str, Any]],
+        executor: Callable[[str, dict[str, Any]], dict[str, Any]],
+        max_turns: int,
+    ) -> dict[str, Any]:
+        from google import genai  # type: ignore
+        from google.genai import types  # type: ignore
+
+        api_key = get_secret_env(self.llm_cfg.get("api_key_env", "MES_AGENT_LLM_API_KEY"))
+        if not api_key:
+            raise RuntimeError("Thiếu biến môi trường khóa API LLM cho Gemini.")
+        client = genai.Client(api_key=api_key)
+        model = self.model_for(tier)
+
+        decls = []
+        for t in tools:
+            decls.append(
+                types.FunctionDeclaration(
+                    name=t["name"],
+                    description=t["description"],
+                    parameters_json_schema=t["input_schema"],
+                )
+            )
+        tool_cfg = [types.Tool(function_declarations=decls)]
+        contents: list[Any] = [types.Content(role="user", parts=[types.Part.from_text(text=user_prompt)])]
+        total_in, total_out = 0, 0
+        final_text = ""
+
+        for _ in range(max_turns):
+            resp = client.models.generate_content(
+                model=model,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_prompt,
+                    tools=tool_cfg,
+                    temperature=0.2,
+                ),
+            )
+            um = getattr(resp, "usage_metadata", None)
+            if um:
+                total_in += int(getattr(um, "prompt_token_count", 0) or 0)
+                total_out += int(getattr(um, "candidates_token_count", 0) or 0)
+
+            cand = resp.candidates[0] if resp.candidates else None
+            if not cand or not cand.content:
+                break
+            contents.append(cand.content)
+            fn_calls = [p.function_call for p in (cand.content.parts or []) if getattr(p, "function_call", None)]
+            txt_parts = [p.text for p in (cand.content.parts or []) if getattr(p, "text", None)]
+            if txt_parts:
+                final_text = "\n".join(txt_parts)
+            if not fn_calls:
+                break
+
+            reply_parts = []
+            for fc in fn_calls:
+                args = dict(fc.args) if fc.args else {}
+                res = executor(fc.name, args)
+                reply_parts.append(types.Part.from_function_response(name=fc.name, response=res))
+            contents.append(types.Content(role="user", parts=reply_parts))
+
+        self.budget.record(total_in, total_out)
+        return {"provider": "gemini", "model": model, "summary": final_text, "in_tokens": total_in, "out_tokens": total_out}
+
+    # ------------------------------------------------------------------ Mock tất định cho E2E test offline
+    def _run_mock(
+        self,
+        tier: str,
+        executor: Callable[[str, dict[str, Any]], dict[str, Any]],
+        ctx: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Mô phỏng chính xác quyết định của Agent bằng đúng các tool thật để kiểm thử đầu cuối 100% không cần mạng."""
+        events = ctx.get("events") or []
+        if not events:
+            return {"provider": "mock", "model": "mock-deterministic", "summary": "Không có sự kiện", "in_tokens": 0, "out_tokens": 0}
+
+        ev0 = events[-1]
+        ev_type = str(ev0.get("EventType") or "")
+        mc = str(ev0.get("MachineCode") or "")
+        pl = json.loads(ev0.get("PayloadJson") or "{}")
+        today = datetime.now().strftime("%Y%m%d")
+
+        if ev_type == "DOWNTIME_SUBMIT":
+            reason = str(pl.get("reason") or "")
+            l2 = pl.get("reasonL2") or []
+            wf = str(pl.get("workflowStatus") or "")
+            note = str(pl.get("note") or "")
+            stop_min = round(float(pl.get("stopSec") or 0) / 60.0, 1)
+            raw_slug = l2[0] if l2 else reason
+            ascii_slug = unicodedata.normalize("NFKD", raw_slug.replace("đ", "d").replace("Đ", "D")).encode("ascii", "ignore").decode("ascii")
+            slug = re.sub(r"[^a-z0-9]+", "-", ascii_slug.lower()).strip("-")[:24] or "downtime"
+            task_id = f"T-{today}-{mc}-{slug}"
+
+            if wf == "RESOLVED":
+                shots_res = executor("sql_read_query", {"query_name": "recent_shots", "params": {"machine_code": mc, "limit": 10}})
+                rows = shots_res.get("rows") or []
+                total_recent = sum(int(r.get("ShotDelta") or 1) for r in rows)
+                if total_recent >= 5:
+                    md = (
+                        f"# Task {task_id} — Máy {mc}\n\n"
+                        f"- Trạng thái: `monitoring`\n"
+                        f"- Máy: `[[{mc}]]` | Lý do: `{reason}` | Cấp 2: `{', '.join(l2) or '-'}`\n"
+                        f"- Đối chiếu thực tế: Đã xác nhận {total_recent} shot mới trong dbo.Shot -> chuyển sang theo dõi 24h.\n"
+                        f"- Ghi chú: {note or '-'}\n"
+                    )
+                    executor(
+                        "upsert_task",
+                        {
+                            "task_id": task_id,
+                            "machine_code": mc,
+                            "title": f"{mc}: {pl.get('reasonName') or reason} ({', '.join(l2) or 'đã xử lý'})",
+                            "status": "monitoring",
+                            "severity": "INFO",
+                            "summary": f"Đã xử lý xong và đối chiếu có {total_recent} shot chạy đều -> chuyển theo dõi 24h.",
+                            "markdown_content": md,
+                        },
+                    )
+                    executor("append_daily_note", {"text": f"{mc} đã xử lý xong ({', '.join(l2) or reason}), xác nhận {total_recent} shot -> monitoring."})
+                    return {"provider": "mock", "model": "mock-deterministic", "summary": f"RESOLVED verified ({total_recent} shots) -> monitoring", "in_tokens": 0, "out_tokens": 0}
+                else:
+                    md = (
+                        f"# Task {task_id} — Máy {mc}\n\n"
+                        f"- Trạng thái: `open`\n"
+                        f"- Máy: `[[{mc}]]` | Lý do: `{reason}` | Cấp 2: `{', '.join(l2) or '-'}`\n"
+                        f"- Đối chiếu thực tế: Báo `RESOLVED` nhưng mới ghi nhận {total_recent} shot (< 5) -> giữ `open` và hẹn kiểm tra lại sau 10 phút.\n"
+                    )
+                    executor(
+                        "upsert_task",
+                        {
+                            "task_id": task_id,
+                            "machine_code": mc,
+                            "title": f"{mc}: Chờ xác nhận shot sau xử lý ({', '.join(l2) or reason})",
+                            "status": "open",
+                            "severity": "WARN",
+                            "summary": f"Báo đã xử lý nhưng mới thấy {total_recent} shot -> giữ open, hẹn kiểm tra lại sau 10 phút.",
+                            "markdown_content": md,
+                        },
+                    )
+                    executor("schedule_followup", {"delay_min": 10, "machine_code": mc, "ref_task_id": task_id, "reason": "Đối chiếu lại dbo.Shot sau RESOLVED"})
+                    executor(
+                        "publish_outbox",
+                        {
+                            "kind": "ALERT",
+                            "severity": "WARN",
+                            "title": f"Chưa thấy shot sau khi báo xử lý xong",
+                            "body_md": f"Máy {mc} vừa được đánh dấu Đã xử lý xong nhưng đối chiếu dbo.Shot chỉ thấy {total_recent} shot. Đề nghị kiểm tra tín hiệu đếm shot / máy đã vào tự động chưa.",
+                            "dedup_key": f"RES_NOSHOT:{mc}:{today}",
+                            "machine_code": mc,
+                            "ref_task_id": task_id,
+                        },
+                    )
+                    return {"provider": "mock", "model": "mock-deterministic", "summary": "RESOLVED chưa đủ shot -> giữ open + hẹn 10 phút", "in_tokens": 0, "out_tokens": 0}
+
+            md = (
+                f"# Task {task_id} — Máy {mc}\n\n"
+                f"- Trạng thái: `open`\n"
+                f"- Máy: `[[{mc}]]` | Dừng: `{stop_min} phút`\n"
+                f"- Lý do: `{reason}` ({pl.get('reasonName') or ''}) | Cấp 2: `{', '.join(l2) or '-'}`\n"
+                f"- Workflow: `{wf or 'CHUA_CHON'}` | Người báo: `{ev0.get('ActorName') or '-'}`\n"
+                f"- Ghi chú: {note or '-'}\n"
+            )
+            executor(
+                "upsert_task",
+                {
+                    "task_id": task_id,
+                    "machine_code": mc,
+                    "title": f"{mc}: {pl.get('reasonName') or reason} ({', '.join(l2) or f'{stop_min}p'})",
+                    "status": "open",
+                    "severity": "HIGH" if stop_min >= 30 else "WARN",
+                    "summary": f"Dừng {stop_min} phút · Cấp 2: {', '.join(l2) or '-'} · Trạng thái: {wf or '-'} · {note or ''}".strip(),
+                    "markdown_content": md,
+                },
+            )
+            executor("append_daily_note", {"text": f"{mc} dừng {stop_min}p ({reason} / {', '.join(l2) or '-'}), trạng thái {wf or '-'}."})
+            if wf == "REPORTED_TECH":
+                executor("schedule_followup", {"delay_min": 45, "machine_code": mc, "ref_task_id": task_id, "reason": "Kiểm tra tiến độ tiếp nhận sửa máy"})
+            return {"provider": "mock", "model": "mock-deterministic", "summary": f"Đã tạo/cập nhật {task_id}", "in_tokens": 0, "out_tokens": 0}
+
+        if ev_type == "FOLLOWUP_CHECK":
+            tid = str(ev0.get("RefTaskId") or pl.get("refTaskId") or f"T-{today}-{mc}-followup")
+            shots_res = executor("sql_read_query", {"query_name": "recent_shots", "params": {"machine_code": mc, "limit": 10}})
+            rows = shots_res.get("rows") or []
+            total_recent = sum(int(r.get("ShotDelta") or 1) for r in rows)
+            if total_recent >= 5:
+                old = executor("read_memory_file", {"relative_path": f"tasks/{tid}.md"}).get("content") or ""
+                if old:
+                    md = old.replace("`open`", "`monitoring`").rstrip() + f"\n- Follow-up xác nhận {total_recent} shot chạy đều -> chuyển `monitoring`.\n"
+                else:
+                    md = f"# Task {tid} — Máy {mc}\n\n- Trạng thái: `monitoring`\n- Máy: `[[{mc}]]`\n- Follow-up xác nhận {total_recent} shot đều -> chuyển `monitoring`.\n"
+                executor(
+                    "upsert_task",
+                    {
+                        "task_id": tid,
+                        "machine_code": mc,
+                        "title": f"{mc}: Đã chạy ổn định ({total_recent} shot)",
+                        "status": "monitoring",
+                        "severity": "INFO",
+                        "summary": f"Follow-up đối chiếu dbo.Shot ghi nhận {total_recent} shot chạy đều -> theo dõi 24h.",
+                        "markdown_content": md,
+                    },
+                )
+            else:
+                executor(
+                    "publish_outbox",
+                    {
+                        "kind": "ALERT",
+                        "severity": "HIGH",
+                        "title": f"Follow-up: máy {mc} vẫn chưa ra shot",
+                        "body_md": f"Kiểm tra lại theo hẹn giờ cho {tid}: dbo.Shot ghi nhận {total_recent} shot. Cần kiểm tra trực tiếp máy/cảm biến.",
+                        "dedup_key": f"FU_ALERT:{tid}",
+                        "machine_code": mc,
+                        "ref_task_id": tid,
+                    },
+                )
+            return {"provider": "mock", "model": "mock-deterministic", "summary": f"Follow-up xong ({total_recent} shots)", "in_tokens": 0, "out_tokens": 0}
+
+        if ev_type == "SHIFT_NOTE":
+            executor("append_daily_note", {"text": f"[Ghi chú ca - {ev0.get('ActorName')}]{' [' + mc + ']' if mc else ''}: {pl.get('note')}"})
+            return {"provider": "mock", "model": "mock-deterministic", "summary": "Đã lưu ghi chú ca", "in_tokens": 0, "out_tokens": 0}
+
+        if ev_type == "AGENT_FEEDBACK":
+            executor(
+                "append_daily_note",
+                {
+                    "kind": "user_feedback",
+                    "actor": ev0.get("ActorName") or "Xuong",
+                    "machine_code": mc or None,
+                    "text": str(pl.get("feedback") or ""),
+                },
+            )
+            return {"provider": "mock", "model": "mock-deterministic", "summary": "Đã ghi nhận góp ý sửa sai vào notes/users/", "in_tokens": 0, "out_tokens": 0}
+
+        if ev_type == "SHIFT_HANDOVER":
+            m_now = executor("sql_read_query", {"query_name": "machines_now"})
+            m_rows = m_now.get("rows") or []
+            running = sum(1 for r in m_rows if int(r.get("Status") or 0) == 1)
+            stopped = [r for r in m_rows if int(r.get("Status") or 0) in (2, 3)]
+            metrics = executor("sql_read_query", {"query_name": "shift_metrics"})
+            tot_shots = sum(int(r.get("Shots") or 0) for r in (metrics.get("rows") or []))
+            tot_parts = sum(int(r.get("TotalParts") or 0) for r in (metrics.get("rows") or []))
+            open_tasks = ctx.get("open_tasks") or []
+            day_str = datetime.now().strftime("%d/%m/%Y %H:%M")
+            kakao = (
+                f"[GIAO CA - {day_str}]\n"
+                f"1. TONG QUAN XUONG:\n"
+                f"- May chay/tong: {running}/{len(m_rows)} | May dang dung/loi: {len(stopped)}\n"
+                f"- Tong shot ca (SQL): {tot_shots:,} | San pham: {tot_parts:,}\n\n"
+                f"2. TASK SU CO DANG THEO DOI ({len(open_tasks)}):\n"
+                + ("\n".join(f"- {t}" for t in open_tasks[:8]) if open_tasks else "- Khong co su co ton dong.")
+                + "\n\n3. LUU Y CA TIEP THEO:\n- Kiem tra cac may dang dung va doi chieu shot sau sua chua."
+            )
+            body_md = f"## Biên bản bàn giao ca ({day_str})\n\n" + kakao
+            executor(
+                "publish_outbox",
+                {
+                    "kind": "SHIFT_HANDOVER",
+                    "severity": "INFO",
+                    "title": f"Biên bản giao ca {datetime.now().strftime('%d/%m/%Y %H:%M')}",
+                    "body_md": body_md,
+                    "kakao_text": kakao,
+                    "shift_date": datetime.now().strftime("%Y-%m-%d"),
+                },
+            )
+            return {"provider": "mock", "model": "mock-deterministic", "summary": "Đã xuất bản nháp bàn giao ca", "in_tokens": 0, "out_tokens": 0}
+
+        if ev_type in ("MICRO_STOP_CLUSTER", "IO_OFFLINE"):
+            executor(
+                "publish_outbox",
+                {
+                    "kind": "ALERT",
+                    "severity": "HIGH" if ev_type == "IO_OFFLINE" else "WARN",
+                    "title": f"{'Mất kết nối cụm I/O' if ev_type == 'IO_OFFLINE' else 'Cụm dừng ngắn bất thường'} {mc}",
+                    "body_md": json.dumps(pl, ensure_ascii=False),
+                    "dedup_key": ev0.get("DedupKey"),
+                    "machine_code": mc or None,
+                },
+            )
+            return {"provider": "mock", "model": "mock-deterministic", "summary": f"Đã phát cảnh báo {ev_type}", "in_tokens": 0, "out_tokens": 0}
+
+        return {"provider": "mock", "model": "mock-deterministic", "summary": f"Đã xử lý {ev_type}", "in_tokens": 0, "out_tokens": 0}

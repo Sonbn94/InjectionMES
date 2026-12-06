@@ -1,0 +1,48 @@
+{
+  "sql": {
+    "driver": "ODBC Driver 18 for SQL Server",
+    "server": ".\\SQLEXPRESS01",
+    "database": "MES",
+    "trusted_connection": false,
+    "username": "mes_agent_ro",
+    "password_env": "MES_AGENT_SQL_PASSWORD",
+    "encrypt": "yes",
+    "trust_server_certificate": "yes",
+    "timeout_sec": 15
+  },
+  "memory_dir": "C:\\mes_agent\\memory",
+  "log_dir": "C:\\mes_agent\\logs",
+  "worker": {
+    "poll_interval_sec": 12,
+    "debounce_sec": 45,
+    "watcher_interval_sec": 900,
+    "lease_sec": 300,
+    "max_retries": 3,
+    "max_turns_live": 8,
+    "max_turns_handover": 10,
+    "max_turns_dreaming": 16,
+    "outbox_cooldown_min": 60,
+    "micro_stop_threshold": 5,
+    "param_churn_threshold_2h": 25,
+    "io_offline_cluster_min": 2,
+    "io_offline_single_min": 10,
+    "handover_times": ["07:45", "19:45"],
+    "daily_token_budget": 400000
+  },
+  "llm": {
+    "provider": "anthropic",
+    "api_key_env": "MES_AGENT_LLM_API_KEY",
+    "models": {
+      "anthropic": {
+        "live": "claude-haiku-4-5-20251001",
+        "handover": "claude-sonnet-4-6",
+        "dreaming": "claude-sonnet-4-6"
+      },
+      "gemini": {
+        "live": "gemini-2.5-flash",
+        "handover": "gemini-2.5-pro",
+        "dreaming": "gemini-2.5-pro"
+      }
+    }
+  }
+}
