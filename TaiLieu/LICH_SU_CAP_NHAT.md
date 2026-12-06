@@ -7,6 +7,36 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-06 (j) – Tự động gán `Không có KHSX` cho lần dừng xả nhựa trước ngày nghỉ (gói `2026-12-06j_tu_gan_xa_nhua_truoc_nghi`)
+- **Cài:** 06/12/2026 22:12 (`Web\MesWeb.exe`; không SQL / không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06j_tu_gan_xa_nhua_truoc_nghi_20261206_221229\Web`.
+- **Lý do:** cuối ca đêm Thứ 7 (07:00–08:00 sáng Chủ nhật) hoặc trước ngày Lễ, công nhân dừng máy sớm để xả nhựa trục vít rồi nghỉ xuyên ngày nghỉ; trước đây bị lọt luật `dtAutoCalendar` (chỉ bắt lần dừng trọn 100% trong giờ nghỉ) khiến treo đỏ suốt ngày nghỉ.
+- **Nội dung:**
+  - `src\InjectionCollector\Core\SysSettings.cs`: thêm tùy chọn cài đặt động `dtAutoPreHolidayMin` (mặc định `60` phút, `0 = tắt`) trong nhóm *Lý do dừng*.
+  - `src\MesWeb\DowntimeAuto.cs`: thêm luật `2a` — nếu lần dừng bắt đầu trước mốc nghỉ không quá `dtAutoPreHolidayMin` phút (`WorkingSeconds > 0 && <= N phút`) và kéo dài sang thời gian nghỉ theo Lịch sản xuất từ `30` phút trở lên → tự động gán `KHONGKH` (`Tự động: xả nhựa trước lịch nghỉ`) và tự tính lại OEE.
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi. Sau cài production: `THÀNH CÔNG`, khớp SHA-256 `Web\MesWeb.exe`, 4 dịch vụ `Running`, `HTTP 8080: 200`.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ `MesWeb` trước).
+
+---
+## 2026-12-06 (i) – Xóa sạch và gộp gọn dòng trên tab Lịch sử nhập lý do dừng (gói `2026-12-06i_gon_lich_su_dung`)
+- **Cài:** 06/12/2026 22:06 (`Database\76_QuyenXoaLichSuDung.sql`, `Web\MesWeb.exe`; không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06i_gon_lich_su_dung_20261206_220637\Web`.
+- **Lý do:** khi bấm **Xóa** lý do dừng ở tab *Lịch sử nhập*, xóa luôn các dòng của lần dừng đó khỏi danh sách (tránh hiện cả dòng `(Đã xóa)` lẫn dòng cũ); khi bấm **Sửa**, thay thế gọn thành 1 dòng mới duy nhất; vết kiểm toán vẫn lưu đầy đủ trong `dbo.AuditLog`.
+- **Nội dung:**
+  - `Database\76_QuyenXoaLichSuDung.sql` (+ `THU_TU_CAI_DAT.txt`): cấp quyền `DELETE` trên `dbo.DowntimeReasonLog` cho `mes_app` và dọn sạch các dòng `NewReason = ''` rỗng cùng dòng cũ tương ứng.
+  - `src\MesWeb\DowntimeLog.cs` & `Api.cs`: thêm `DeleteForEventsTx` gọi trong cùng giao dịch của `ClearReason` và `SetReason`; lọc `ISNULL(l.NewReason, '') <> ''` trong `DowntimeLog.Query`.
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi, `76_QuyenXoaLichSuDung.sql` idempotent 2 lần trên `MES_THU`, kiểm thử thực tế trên `MES_THU` (`8099`) xác nhận Sửa thay thế gọn (`371 → 366`) và Xóa biến mất sạch (`366 → 365`). Sau cài production: `THÀNH CÔNG`, khớp SHA-256 `Web\MesWeb.exe`, 4 dịch vụ `Running`, `HTTP 8080: 200`.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ `MesWeb` trước).
+
+---
+## 2026-12-06 (h) – Bổ sung Sửa và Xóa (gỡ) lý do dừng đã gán trên Lịch sử nhập & popup chọn lý do (gói `2026-12-06h_sua_xoa_lich_su_dung`)
+- **Cài:** 06/12/2026 21:49 (`Web\MesWeb.exe`, `Web\wwwroot\app.js`, khung PWA mã `12f100a9`; không SQL / không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06h_sua_xoa_lich_su_dung_20261206_214940\Web`.
+- **Lý do:** cho phép người có quyền **Được sửa / xóa** của trang Lý do dừng máy sửa hoặc xóa (gỡ về trống) lý do đã gán ngay tại tab *Lịch sử nhập* và trong popup sửa `dtQuick`, tự động tính lại OEE và vẫn giữ vết kiểm toán.
+- **Nội dung:**
+  - `src\MesWeb\Access.cs`, `DowntimeLog.cs`, `Api.cs`: thêm `POST /api/downtime/clear` (bắt buộc quyền `Edit` ở cả `Access.RouteMap` lẫn `Access.RequireEdit`); mở rộng `SetReason` & `ClearReason` nhận trực tiếp `logId` từ `dbo.DowntimeReasonLog` (truy ngược đúng các `StatusEvent.Id` theo `MachineId` + `[StartTime, EndTime)`); ghi vết xóa lý do (`NewReason = ''`) trong `DowntimeReasonLog` + `AuditLog` và tự gọi `AnalysisApi.RecalcOee`.
+  - `src\MesWeb\wwwroot\app.js`: thêm nút **Sửa** và **Xóa** (với tài khoản có `canEdit('downtime')`) ở tab *Lịch sử nhập* (desktop + mobile) và nút **Xóa lý do** trong chân popup `dtQuick`; hiển thị nhãn `(Đã xóa)` và nhóm lọc *Đã xóa lý do* trong lịch sử.
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi, `node --check` 0 lỗi, kiểm thử thực tế trên `MES_THU` (`8099`) cả 2 luồng Xóa (`cleared: 1`, ghi vết `New=''`) và Sửa lại từ `logId` (`HTTP 200`), Playwright trang `downtime × 3 cỡ – 0 lỗi`. Sau cài production: `THÀNH CÔNG`, khớp SHA-256 `Web\MesWeb.exe`, 4 dịch vụ `Running`, `HTTP 8080: 200`.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ `MesWeb` trước).
+
+---
 ## 2026-12-06 (g) – Thêm bộ OCR Claude Vision API (Anthropic) cho bộ đếm shot khuôn & tag khuôn (gói `2026-12-06g_ocr_claude_api`)
 - **Cài:** 06/12/2026 20:43 (`Web\MesWeb.exe`, `Web\wwwroot\app.js`, khung PWA mã `6473252c`; không SQL / không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-06g_ocr_claude_api_20261206_204310\Web`.
 - **Lý do:** bổ sung tùy chọn dùng Claude Vision API (Anthropic, mặc định `claude-sonnet-5-5`) song song với Gemini trong Cài đặt OCR để Quản trị có thể chuyển đổi chủ động khi cần.
@@ -2447,3 +2477,9 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-06g_ocr_claude_api** lúc 2026-12-06 20:42:29 – CÓ LỖI – xem CapNhat_ketqua.txt. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06g_ocr_claude_api_20261206_204216`
 
 > **Đã cài gói 2026-12-06g_ocr_claude_api** lúc 2026-12-06 20:43:18 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06g_ocr_claude_api_20261206_204310`
+
+> **Đã cài gói 2026-12-06h_sua_xoa_lich_su_dung** lúc 2026-12-06 21:49:48 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06h_sua_xoa_lich_su_dung_20261206_214940`
+
+> **Đã cài gói 2026-12-06i_gon_lich_su_dung** lúc 2026-12-06 22:06:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06i_gon_lich_su_dung_20261206_220637`
+
+> **Đã cài gói 2026-12-06j_tu_gan_xa_nhua_truoc_nghi** lúc 2026-12-06 22:12:41 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06j_tu_gan_xa_nhua_truoc_nghi_20261206_221229`

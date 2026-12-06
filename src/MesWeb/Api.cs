@@ -63,6 +63,7 @@ namespace MesWeb
 
             // ---- nhập liệu (Tổ trưởng trở lên)
             w.Map("POST", "/api/downtime/reason", Role.Supervisor, SetReason);
+            w.Map("POST", "/api/downtime/clear", Role.Supervisor, ClearReason);
             w.Map("POST", "/api/moldchanges", Role.Supervisor, AddMoldChange);
             w.Map("DELETE", "/api/moldchanges/{id}", Role.Supervisor, DeleteMoldChange);
             w.Map("DELETE", "/api/rejects/{id}", Role.Supervisor, c => {
@@ -802,14 +803,36 @@ namespace MesWeb
             return null;
         }
 
-        // ================================================================== nhập liệu
-        static object SetReason(Ctx c)
+        static List<long> ResolveDowntimeTargetIds(Ctx c, out string logDesc, out long logId)
         {
-            string reason = c.Need("reason");
+            logDesc = "";
+            logId = 0;
+            object logObj;
+            if (c.Body.TryGetValue("logId", out logObj) && logObj != null && Convert.ToString(logObj) != "")
+                long.TryParse(Convert.ToString(logObj, CultureInfo.InvariantCulture), out logId);
+            if (logId > 0)
+            {
+                string mc;
+                var resolved = DowntimeLog.ResolveEventIds(logId, out mc);
+                logDesc = "lịch sử #" + logId + (mc != "" ? " (" + mc + ")" : "") + ", ";
+                return resolved;
+            }
             object idsObj;
             var ids = c.Body.TryGetValue("ids", out idsObj) ? idsObj as List<object> : null;
             if (ids == null || ids.Count == 0) throw new ApiException(400, "Chưa chọn dòng nào.");
             if (ids.Count > 20000) throw new ApiException(400, "Chọn quá nhiều – tối đa 20 000 lần dừng mỗi lần gán.");   // 1 lần dừng gộp có thể gồm hàng trăm sự kiện (19/11)
+            var list = new List<long>(ids.Count);
+            foreach (var o in ids) list.Add(Convert.ToInt64(o));
+            return list;
+        }
+
+        // ================================================================== nhập liệu
+        static object SetReason(Ctx c)
+        {
+            string reason = c.Need("reason");
+            string logDesc;
+            long logId;
+            var list = ResolveDowntimeTargetIds(c, out logDesc, out logId);
             string note = c.S("note", "");
             object rl2Obj;
             int rl2Count;
@@ -817,8 +840,6 @@ namespace MesWeb
             string wfStatus = AgentApi.NormalizeWorkflow(c.S("workflowStatus", ""));
             if (reason == "KHAC" && note.Trim().Length < 5 && rl2Count == 0)
                 throw new ApiException(400, "Lý do Khác: bắt buộc nhập ghi chú (từ 5 ký tự).");   // anh Sơn 02/12/2026 + 06/12/2026
-            var list = new List<long>();
-            foreach (var o in ids) list.Add(Convert.ToInt64(o));
             // 03/12/2026 (D3.4): kiểm mã lý do tồn tại trước; ghi nhật ký + cập nhật StatusEvent trong 1 giao dịch (lỗi giữa chừng → ROLLBACK cả hai)
             var rInfo = Sql.Query("SELECT Name, IsPlanned FROM dbo.StopReason WHERE Code = @c", "@c", reason);
             if (rInfo.Rows.Count == 0) throw new ApiException(400, "Lý do dừng \"" + reason + "\" không có trong danh mục.");
@@ -864,9 +885,11 @@ namespace MesWeb
                 if (alreadySet > 0)
                     Access.RequireEdit("downtime", c, "Tài khoản chỉ có quyền Nhập mới / bổ sung chi tiết, không được sửa lý do dừng đã gán đầy đủ.");
             }
+            string allIdsCsv = string.Join(",", list);
             Sql.Tx(tx =>
             {
-                DowntimeLog.WriteTx(tx, string.Join(",", list), reason, noteVal, who, "manual", false, rl2Json, wfStatus);
+                DowntimeLog.DeleteForEventsTx(tx, allIdsCsv, logId);
+                DowntimeLog.WriteTx(tx, allIdsCsv, reason, noteVal, who, "manual", false, rl2Json, wfStatus);
                 for (int i = 0; i < list.Count; i += 1000)
                 {
                     if (hasDetail)
@@ -885,8 +908,47 @@ namespace MesWeb
                 DateTime a = (DateTime)span.Rows[0]["MinStart"], b = span.Rows[0]["MaxEnd"] is DateTime ? (DateTime)span.Rows[0]["MaxEnd"] : DateTime.Now;
                 AnalysisApi.RecalcOee(a.AddDays(-1), b);
             }
-            c.Audit("Gán lý do dừng", (c.S("groups", "") != "" ? c.S("groups", "") + " lần dừng, " : "") + ids.Count + " sự kiện → " + reason + (wfStatus != null ? " [" + wfStatus + "]" : ""));
+            c.Audit("Gán lý do dừng", logDesc + (c.S("groups", "") != "" ? c.S("groups", "") + " lần dừng, " : "") + list.Count + " sự kiện → " + reason + (wfStatus != null ? " [" + wfStatus + "]" : ""));
             return null;
+        }
+
+        static object ClearReason(Ctx c)
+        {
+            Access.RequireEdit("downtime", c, "Tài khoản không có quyền xóa lý do dừng đã gán.");
+            string logDesc;
+            long logId;
+            var list = ResolveDowntimeTargetIds(c, out logDesc, out logId);
+            string who = c.Session.UserName;
+            string idsCsv = string.Join(",", list.Take(20000));
+            var span = Sql.Query(
+                "SELECT MIN(e.StartTime) AS MinStart, MAX(ISNULL(nx.StartTime, SYSDATETIME())) AS MaxEnd " +
+                "FROM dbo.StatusEvent e " +
+                "OUTER APPLY (SELECT TOP (1) n.StartTime FROM dbo.StatusEvent n " +
+                "  WHERE n.MachineId = e.MachineId AND (n.StartTime > e.StartTime OR (n.StartTime = e.StartTime AND n.Id > e.Id)) " +
+                "  ORDER BY n.StartTime, n.Id) nx " +
+                "WHERE e.Status IN (0, 2, 3) AND e.Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
+                "@ids", idsCsv);
+            bool hasDetail = AgentApi.HasDetailCols();
+            Sql.Tx(tx =>
+            {
+                DowntimeLog.DeleteForEventsTx(tx, idsCsv, logId);
+                for (int i = 0; i < list.Count; i += 1000)
+                {
+                    if (hasDetail)
+                        tx.Exec("UPDATE dbo.StatusEvent SET ReasonCode = NULL, Note = NULL, ReasonL2Json = NULL, WorkflowStatus = NULL, UpdatedBy = @u WHERE Status IN (0, 2, 3) AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
+                                "@u", who, "@ids", string.Join(",", list.GetRange(i, Math.Min(1000, list.Count - i))));
+                    else
+                        tx.Exec("UPDATE dbo.StatusEvent SET ReasonCode = NULL, Note = NULL, UpdatedBy = @u WHERE Status IN (0, 2, 3) AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
+                                "@u", who, "@ids", string.Join(",", list.GetRange(i, Math.Min(1000, list.Count - i))));
+                }
+            });
+            if (span.Rows.Count == 1 && span.Rows[0]["MinStart"] is DateTime)
+            {
+                DateTime a = (DateTime)span.Rows[0]["MinStart"], b = span.Rows[0]["MaxEnd"] is DateTime ? (DateTime)span.Rows[0]["MaxEnd"] : DateTime.Now;
+                AnalysisApi.RecalcOee(a.AddDays(-1), b);
+            }
+            c.Audit("Xóa lý do dừng", logDesc + list.Count + " sự kiện");
+            return Json.Obj("ok", true, "cleared", list.Count);
         }
 
         // ================================================================== lắp / tháo khuôn

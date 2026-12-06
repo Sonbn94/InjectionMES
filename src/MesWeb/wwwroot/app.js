@@ -3453,7 +3453,7 @@ function pageDowntime(page, params) {
 }
 function dtLogTab(box) {
   var days = sel([{ id: '1', name: 'Hôm nay' }, { id: '7', name: '7 ngày' }, { id: '31', name: '31 ngày' }, { id: '92', name: '3 tháng' }, { id: '366', name: '1 năm' }], '7'),
-    shown = [], seq = 0;
+    edit = canEdit('downtime'), shown = [], seq = 0;
   function dtStopInfo(v, r) {
     var end = !r.EndTime ? 'đang dừng' : (v && r.EndTime.slice(0, 10) === v.slice(0, 10) ? r.EndTime.slice(11, 16) : fmtDT(r.EndTime));
     return {
@@ -3462,8 +3462,30 @@ function dtLogTab(box) {
     };
   }
   function dtReasonText(v, r) {
-    var oldR = r.OldReasonName || r.OldReason, newR = r.NewReasonName || v || '';
+    var oldR = r.OldReasonName || r.OldReason, newR = v ? (r.NewReasonName || v) : '(Đã xóa)';
     return (oldR || r.OldMixed) ? (oldR || '–') + (r.OldMixed ? ' (nhiều)' : '') + ' → ' + newR : newR;
+  }
+  function logRowForQuick(r) {
+    return {
+      logId: r.Id, Machine: r.MachineCode, StartTime: r.StartTime, EndTime: r.EndTime, Ongoing: !r.EndTime,
+      Minutes: r.StopMinutes, ReasonCode: r.NewReason || '', ReasonName: r.NewReason ? (r.NewReasonName || r.NewReason) : '',
+      Note: r.Note || '', ReasonL2Json: r.ReasonL2Json || '', WorkflowStatus: r.WorkflowStatus || ''
+    };
+  }
+  function logActions(r) {
+    if (!edit) return null;
+    var acts = [btn('Sửa', function () {
+      dtQuick([logRowForQuick(r)], true, function () { load(); refreshDtBadge(); });
+    }, 'rbtn', 'pencil')];
+    if (r.NewReason) {
+      acts.push(btn('Xóa', function () {
+        if (!confirmBox('Xóa lý do dừng "' + (r.NewReasonName || r.NewReason) + '" của máy ' + (r.MachineCode || '') + '?')) return;
+        api('POST', '/api/downtime/clear', { logId: r.Id }).then(function () {
+          toast('Đã xóa lý do dừng.'); load(); refreshDtBadge();
+        }, fail);
+      }, 'danger', 'trash'));
+    }
+    return h('div', { style: 'display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end' }, acts);
   }
   var cols = [
     { key: 'Ts', label: 'Lúc nhập', fmt: fmtDT },
@@ -3475,6 +3497,7 @@ function dtLogTab(box) {
     { key: 'NewReason', label: 'Lý do', wrap: true, fmt: dtReasonText, csv: dtReasonText },
     { key: 'Note', label: 'Ghi chú', wrap: true }
   ];
+  if (edit) cols.push({ key: '_act', label: '', fmt: function (v, r) { return logActions(r); }, csv: function () { return ''; } });
   var F = navSearchPage(box, {
     noSearch: true,
     q0: 'Nhập tay',
@@ -3484,16 +3507,16 @@ function dtLogTab(box) {
     groups: function (rows) {
       var c = {}, lb = {}, ids = [];
       rows.forEach(function (r) {
-        var k = r.NewReason || '_none';
-        if (!(k in c)) { c[k] = 0; lb[k] = r.NewReasonName || r.NewReason || '(khác)'; ids.push(k); }
+        var k = r.NewReason || '_cleared';
+        if (!(k in c)) { c[k] = 0; lb[k] = r.NewReason ? (r.NewReasonName || r.NewReason) : 'Đã xóa lý do'; ids.push(k); }
         c[k]++;
       });
       ids.sort(function (a, b) { return c[b] - c[a]; });
-      return ids.map(function (k) { return { id: k, label: lb[k], icon: 'player-pause' }; });
+      return ids.map(function (k) { return { id: k, label: lb[k], icon: k === '_cleared' ? 'trash' : 'player-pause' }; });
     },
-    groupOf: function (r) { return r.NewReason || '_none'; },
+    groupOf: function (r) { return r.NewReason || '_cleared'; },
     text: function (r) {
-      return [r.MachineCode, r.UserName, r.OldReasonName, r.OldReason, r.NewReasonName, r.NewReason, r.Note, r.Source === 'auto' ? 'Tự động' : 'Nhập tay'].join(' ');
+      return [r.MachineCode, r.UserName, r.OldReasonName, r.OldReason, r.NewReasonName, r.NewReason || 'Đã xóa', r.Note, r.Source === 'auto' ? 'Tự động' : 'Nhập tay'].join(' ');
     },
     draw: function (rows, b) {
       shown = rows;
@@ -3501,7 +3524,8 @@ function dtLogTab(box) {
         sortId: 'dt-log',
         empty: 'Chưa có lịch sử nhập lý do dừng.',
         mobile: function (r) {
-          return mline(r.MachineCode + ' · ' + (r.NewReasonName || r.NewReason || ''), fmtDT(r.Ts) + ' · ' + (r.UserName || '') + ' · ' + num(r.StopMinutes, 1) + ' phút');
+          return mline(r.MachineCode + ' · ' + (r.NewReason ? (r.NewReasonName || r.NewReason) : '(Đã xóa)'),
+            fmtDT(r.Ts) + ' · ' + (r.UserName || '') + ' · ' + num(r.StopMinutes, 1) + ' phút', logActions(r));
         }
       }));
     }
@@ -3744,11 +3768,15 @@ function dtAssign(rows, grouped, code, note, reasonL2, workflowStatus) {
     var m1 = 'Dừng sự cố từ ' + detailMin + ' phút: chọn ít nhất 1 chi tiết cấp 2 hoặc nhập ghi chú (từ 5 ký tự).';
     toast(m1, true); return Promise.reject(new Error(m1));
   }
-  var ids = [];
-  rows.forEach(function (r) { if (r.Ids) String(r.Ids).split(',').forEach(function (x) { ids.push(+x); }); else ids.push(r.Id); });
-  return api('POST', '/api/downtime/reason', {
-    ids: ids, reason: code, note: noteTrim, reasonL2: l2, workflowStatus: workflowStatus || '', groups: grouped ? rows.length : ''
-  }).then(function () {
+  var body;
+  if (rows.length === 1 && rows[0].logId) {
+    body = { logId: rows[0].logId, reason: code, note: noteTrim, reasonL2: l2, workflowStatus: workflowStatus || '' };
+  } else {
+    var ids = [];
+    rows.forEach(function (r) { if (r.Ids) String(r.Ids).split(',').forEach(function (x) { ids.push(+x); }); else ids.push(r.Id); });
+    body = { ids: ids, reason: code, note: noteTrim, reasonL2: l2, workflowStatus: workflowStatus || '', groups: grouped ? rows.length : '' };
+  }
+  return api('POST', '/api/downtime/reason', body).then(function () {
     var u = lsJson('mes.dtUse', {}); u[code] = (u[code] || 0) + 1; lsJsonSet('mes.dtUse', u);
     if (noteTrim) { var ns = lsJson('mes.dtNotes', []).filter(function (t) { return t !== noteTrim; }); ns.unshift(noteTrim); lsJsonSet('mes.dtNotes', ns.slice(0, 10)); }
     toast('Đã gán "' + (rObj ? rObj.name : code) + '" cho ' + rows.length + (grouped ? ' lần dừng.' : ' dòng.'));
@@ -3818,6 +3846,22 @@ function dtQuick(rows, grouped, after) {
   if (curCode && (curCode === 'KHAC' || stopMin >= detailMin))
     note.input.placeholder = 'Ghi chú chi tiết (từ 5 ký tự nếu không chọn cấp 2)';
 
+  var clearBtn = (curCode && canEdit('downtime')) ? btn('Xóa lý do', function () {
+    if (busy) return;
+    if (!confirmBox('Xóa lý do dừng "' + (r.ReasonName || curCode) + '" của máy ' + (r.Machine || '') + '?')) return;
+    busy = true; err.textContent = '';
+    setBusy(clearBtn, true, 'Đang xóa…');
+    var payload;
+    if (r.logId) payload = { logId: r.logId };
+    else {
+      var ids = [];
+      rows.forEach(function (x) { if (x.Ids) String(x.Ids).split(',').forEach(function (id) { ids.push(+id); }); else ids.push(x.Id); });
+      payload = { ids: ids };
+    }
+    api('POST', '/api/downtime/clear', payload).then(function () {
+      toast('Đã xóa lý do dừng.'); close(); if (after) after();
+    }, function (e) { busy = false; setBusy(clearBtn, false); err.textContent = e.message; });
+  }, 'danger', 'trash') : null;
   function close() { note.stopVoice(); ov.remove(); document.removeEventListener('keydown', key); }
   function key(e) { if (e.key === 'Escape') close(); }
   var ov = h('div', { class: 'overlay dtq', role: 'dialog', 'aria-modal': 'true', onclick: function (e) { if (e.target === ov) close(); } }, h('div', { class: 'dialog' }, [
@@ -3825,7 +3869,7 @@ function dtQuick(rows, grouped, after) {
     h('div', { class: 'body' }, [h('div', { class: 'note', text: info }),
       r.ReasonName ? h('div', { class: 'note', text: 'Lý do hiện tại: ' + r.ReasonName }) : null,
       pad.el, l2Box, note.el]), err,
-    h('div', { class: 'foot' }, [btn('Đóng', close, '', 'x'), saveBtn])]));
+    h('div', { class: 'foot' }, [clearBtn, btn('Đóng', close, '', 'x'), saveBtn])]));
   document.addEventListener('keydown', key);
   document.body.appendChild(ov);
 }

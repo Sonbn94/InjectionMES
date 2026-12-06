@@ -1,0 +1,1 @@
+﻿Them cai dat dtAutoPreHolidayMin (mac dinh 60 phut) va quy tac tu dong gan KHONGKH cho cac lan dung xa nhua cuoi ca truoc gio nghi keo sang ngay nghi >= 30 phut

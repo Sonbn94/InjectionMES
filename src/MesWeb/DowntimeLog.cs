@@ -47,6 +47,43 @@ namespace MesWeb
         }
 
         /// <summary>03/12/2026 (D3.4): ghi nhật ký trong giao dịch của người gọi – lỗi KHÔNG bị nuốt (để ROLLBACK cùng lần cập nhật StatusEvent).</summary>
+        /// <summary>Xóa các dòng nhật ký cũ của cùng lần dừng (khi Sửa thay thế hoặc Xóa lý do đã gán).</summary>
+        internal static void DeleteForEventsTx(SqlTx tx, string idsCsv, long logId = 0)
+        {
+            if (!Installed()) return;
+            if (logId > 0)
+                tx.Exec("DELETE FROM dbo.DowntimeReasonLog WHERE Id = @id", "@id", logId);
+            if (string.IsNullOrWhiteSpace(idsCsv)) return;
+            tx.Exec(@"
+;WITH Ids AS (
+    SELECT DISTINCT TRY_CAST(value AS bigint) AS Id
+    FROM STRING_SPLIT(@ids, ',')
+    WHERE TRY_CAST(value AS bigint) IS NOT NULL
+),
+Span AS (
+    SELECT
+        e.MachineId,
+        CAST(MIN(e.StartTime) AS datetime2(0)) AS MinStart,
+        CASE WHEN COUNT(*) > COUNT(nx.StartTime) THEN NULL ELSE CAST(MAX(nx.StartTime) AS datetime2(0)) END AS MaxEnd
+    FROM dbo.StatusEvent e
+    JOIN Ids i ON i.Id = e.Id
+    OUTER APPLY (
+        SELECT TOP 1 n.StartTime
+        FROM dbo.StatusEvent n
+        WHERE n.MachineId = e.MachineId AND n.StartTime > e.StartTime
+        ORDER BY n.StartTime ASC
+    ) nx
+    WHERE e.Status IN (0, 2, 3)
+    GROUP BY e.MachineId
+)
+DELETE l
+FROM dbo.DowntimeReasonLog l
+JOIN Span s ON s.MachineId = l.MachineId
+WHERE l.StartTime >= s.MinStart
+  AND (s.MaxEnd IS NULL OR l.StartTime < s.MaxEnd OR (s.MaxEnd <= s.MinStart AND l.StartTime = s.MinStart));",
+                "@ids", idsCsv);
+        }
+
         internal static void WriteTx(SqlTx tx, string idsCsv, string newReason, string note, string user, string source, bool onlyEmpty,
             string reasonL2Json = null, string workflowStatus = null)
         {
@@ -159,6 +196,31 @@ WHERE NOT (
             }
         }
 
+        /// <summary>Truy ngược danh sách StatusEvent.Id thuộc 1 dòng nhật ký DowntimeReasonLog (theo MachineId + khoảng StartTime..EndTime).</summary>
+        internal static List<long> ResolveEventIds(long logId, out string machineCode)
+        {
+            machineCode = "";
+            if (!Installed() || logId <= 0) throw new ApiException(404, "Không tìm thấy dòng lịch sử lý do dừng.");
+            var dt = Sql.Query(
+                "SELECT TOP (1) l.MachineId, m.Code AS MachineCode, l.StartTime, l.EndTime " +
+                "FROM dbo.DowntimeReasonLog l JOIN dbo.Machine m ON m.MachineId = l.MachineId WHERE l.Id = @id",
+                "@id", logId);
+            if (dt.Rows.Count == 0) throw new ApiException(404, "Không tìm thấy dòng lịch sử lý do dừng (#" + logId + ").");
+            var r = dt.Rows[0];
+            int machineId = Convert.ToInt32(r["MachineId"]);
+            machineCode = Convert.ToString(r["MachineCode"] ?? "");
+            DateTime start = (DateTime)r["StartTime"];
+            DateTime? end = r["EndTime"] is DateTime ? (DateTime?)r["EndTime"] : null;
+            string sql = end.HasValue && end.Value <= start
+                ? "SELECT e.Id FROM dbo.StatusEvent e WHERE e.MachineId = @m AND e.Status IN (0, 2, 3) AND CAST(e.StartTime AS datetime2(0)) = @s ORDER BY e.StartTime, e.Id"
+                : "SELECT e.Id FROM dbo.StatusEvent e WHERE e.MachineId = @m AND e.Status IN (0, 2, 3) AND CAST(e.StartTime AS datetime2(0)) >= @s AND (@e IS NULL OR CAST(e.StartTime AS datetime2(0)) < @e) ORDER BY e.StartTime, e.Id";
+            var ev = Sql.Query(sql, "@m", machineId, "@s", start, "@e", end.HasValue ? (object)end.Value : DBNull.Value);
+            var list = new List<long>(ev.Rows.Count);
+            foreach (System.Data.DataRow er in ev.Rows) list.Add(Convert.ToInt64(er["Id"]));
+            if (list.Count == 0) throw new ApiException(404, "Không còn sự kiện dừng máy tương ứng trong hệ thống (có thể đã bị dọn dữ liệu cũ).");
+            return list;
+        }
+
         internal static object Query(Ctx c)
         {
             if (!Installed()) return new List<Dictionary<string, object>>();
@@ -180,6 +242,9 @@ WHERE NOT (
             string mStr = c.Q("machine", "");
             int mVal;
             int? machineId = int.TryParse(mStr, out mVal) && mVal > 0 ? (int?)mVal : null;
+            string detailSel = HasDetailCols()
+                ? ", l.ReasonL2Json, l.WorkflowStatus"
+                : ", CAST(NULL AS nvarchar(400)) AS ReasonL2Json, CAST(NULL AS varchar(20)) AS WorkflowStatus";
 
             return Sql.Query(@"
 SELECT TOP (5000)
@@ -187,6 +252,7 @@ SELECT TOP (5000)
     l.Ts,
     l.UserName,
     l.Source,
+    l.MachineId,
     m.Code AS MachineCode,
     l.StartTime,
     l.EndTime,
@@ -197,12 +263,13 @@ SELECT TOP (5000)
     l.OldMixed,
     l.NewReason,
     r2.Name AS NewReasonName,
-    l.Note
+    l.Note" + detailSel + @"
 FROM dbo.DowntimeReasonLog l
 JOIN dbo.Machine m ON m.MachineId = l.MachineId
 LEFT JOIN dbo.StopReason r1 ON r1.Code = l.OldReason
 LEFT JOIN dbo.StopReason r2 ON r2.Code = l.NewReason
 WHERE l.Ts >= @from AND l.Ts < @to
+  AND ISNULL(l.NewReason, '') <> ''
   AND (@m IS NULL OR l.MachineId = @m)
   AND (@src = '' OR l.Source = @src)
 ORDER BY l.Ts DESC, l.Id DESC",

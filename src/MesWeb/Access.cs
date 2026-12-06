@@ -67,6 +67,7 @@ namespace MesWeb
             new[] { "E", "/api/plan/match", "progress" },
             new[] { "*", "/api/plan/", "progress" },
             new[] { "*", "/api/downtime/unassigned", "dtshift" },
+            new[] { "E", "/api/downtime/clear", "downtime" },
             new[] { "*", "/api/downtime", "downtime" },
             new[] { "E", "/api/agent/outbox/ack", "handover" },
             new[] { "*", "/api/agent/", "handover" },

@@ -34,7 +34,7 @@ namespace MesWeb
         static int RunCore()
         {
             int minM, run; Api.DtCfg(out minM, out run);
-            bool cal = SysSettings.Bool("dtAutoCalendar"); int noShotH = SysSettings.Int("dtAutoNoShotHours"), longH = SysSettings.Int("dtAutoLongHours");
+            bool cal = SysSettings.Bool("dtAutoCalendar"); int preHolMin = cal ? SysSettings.Int("dtAutoPreHolidayMin") : 0; int noShotH = SysSettings.Int("dtAutoNoShotHours"), longH = SysSettings.Int("dtAutoLongHours");
             string shortCode = (SysSettings.Text("dtShortReason") ?? "").Trim(); int stickyMin = Math.Max(1, SysSettings.Int("dtStickyMinShots"));
             var sticky = (SysSettings.Text("dtStickyReasons") ?? "").Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim().ToUpperInvariant()).ToList();
             int days = Math.Max(2, Math.Min(14, SysSettings.Int("dtInheritMaxDays")));
@@ -67,10 +67,13 @@ namespace MesWeb
                     if (cleared > 0) { Program.Log("Lý do dừng tự động: bỏ dừng ngắn ở " + cleared + " sự kiện (dừng dài)"); continue; }
                 }
                 string prev = r["PrevReason"] is DBNull ? null : ((string)r["PrevReason"]).ToUpperInvariant(); long sincePrev = r["ShotsSincePrev"] is DBNull ? long.MaxValue : Convert.ToInt64(r["ShotsSincePrev"]);
+                double workSec = cal ? WorkCalendar.WorkingSeconds(st, en) : -1;
+                double offSec = cal ? Math.Max(0.0, (en - st).TotalSeconds - workSec) : 0;
                 string code = null, why = null;
                 if (reasons == 1 && grpReason != null) { code = grpReason; why = "cùng lần dừng"; }   // 0. lần dừng đã có 1 lý do → đoạn còn trống nhận cùng lý do
                 else if (prev != null && sticky.Contains(prev) && sincePrev < stickyMin) { code = prev; why = "kéo dài"; }                                   // 1. lý do kéo dài tới khi có shot
-                else if (cal && !ongoing && sec >= minM * 60 && WorkCalendar.WorkingSeconds(st, en) <= 0) { code = "KHONGKH"; why = "lịch nghỉ"; }   // 2. trọn trong ngày/ca nghỉ
+                else if (cal && !ongoing && sec >= minM * 60 && workSec <= 0) { code = "KHONGKH"; why = "lịch nghỉ"; }   // 2. trọn trong ngày/ca nghỉ
+                else if (cal && preHolMin > 0 && sec >= minM * 60 && workSec > 0 && workSec <= preHolMin * 60.0 && offSec >= 30 * 60.0) { code = "KHONGKH"; why = "xả nhựa trước lịch nghỉ"; }   // 2a. dừng xả nhựa cuối ca trước ngày nghỉ và kéo sang ngày nghỉ ≥ 30 phút
                 else if (longH > 0 && sec >= longH * 3600L) { code = "KHONGKH"; why = "dừng quá " + longH + " giờ"; }   // 2b. dừng liên tục ≥ N giờ (anh Sơn duyệt 30/11: chấp nhận gán nhầm khi máy hỏng, người dùng sửa lại)
                 else if (noShotH > 0 && !(r["ShotsAround"] is DBNull) && Convert.ToInt64(r["ShotsAround"]) == 0 && sec >= minM * 60
                          && (ongoing ? (now - st).TotalHours >= noShotH : (now - en).TotalHours >= noShotH)) { code = "KHONGKH"; why = "không có shot"; }   // 3. không shot ±N giờ
