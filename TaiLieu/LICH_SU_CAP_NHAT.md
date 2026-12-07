@@ -8,7 +8,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 ## 2026-12-07 (n) – Trợ lý AI: bỏ sai số đọc khi so thông số chạy lại (gói `2026-12-07n_agent_condiff_saiso`)
-- **Cài:** 07/12/2026 23:08 (`Database\84_AgentThongSoKhuon.sql`; không Web/Collector, không cần khởi động lại dịch vụ/worker). Backup: `C:\InjectionMES\Backup6-12-07n_agent_condiff_saiso_20261207_230854`.
+- **Cài:** 07/12/2026 23:08 (`Database\84_AgentThongSoKhuon.sql`; không Web/Collector, không cần khởi động lại dịch vụ/worker). Backup: `C:\InjectionMES\Backup�6-12-07n_agent_condiff_saiso_20261207_230854`.
 - **Lý do:** sau cài gói m, A-07 bị cảnh báo PARAM_DIFF vì EjectStartPos/MoldOpenFull 412 → 411.98 (sai số đọc/làm tròn của máy).
 - **Nội dung:** `Database\84_AgentThongSoKhuon.sql`: `fn_AgentCondDiff` coi là khác khi lệch > 0.01 VÀ > 0.1% giá trị bản cũ (`0.001 * ABS(pv.Value)`); CREATE OR ALTER idempotent.
 - **Kiểm tra:** SQL chạy trên MES_THU; E2E MES Agent 9/9 đạt; `99_SelfTest.sql` MES_THU đạt; KiemTra settings 1 trang x 3 cỡ 0 lỗi; sau cài: hàm trên MES có điều kiện mới, quyền SELECT `mes_agent_ro` còn, `fn_AgentCondDiff(N'A-07', '2026-12-07 20:05')` trả 0 dòng.
