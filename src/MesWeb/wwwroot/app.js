@@ -6943,17 +6943,86 @@ function resizeTagJpegFile(file, maxSide, quality) {
   });
 }
 
+var SYS_OCR_ENGINES = [
+  ['gemini', 'Gemini Vision API (mặc định)'],
+  ['claude', 'Claude Vision API (Anthropic)'],
+  ['openai_compat', 'AI Vision nội bộ / Ollama / vLLM (offline)'],
+  ['local_cmd', 'Script OCR nội bộ trên server (offline)'],
+  ['winocr', 'Windows OCR tích hợp sẵn (offline)']
+];
+var SYS_OCR_MODELS = [
+  ['gemini-3.1-flash-lite-preview', 'Gemini 3.1 Flash Lite (nhanh, miễn phí)'],
+  ['gemini-3-flash-preview', 'Gemini 3 Flash (chính xác, miễn phí)'],
+  ['gemini-3.8-flash', 'Gemini 3.8 Flash'],
+  ['claude-sonnet-5-5', 'Claude Sonnet 5.5 (khuyến nghị)'],
+  ['claude-haiku-5-5', 'Claude Haiku 5.5 (nhanh)'],
+  ['claude-opus-5-5', 'Claude Opus 5.5'],
+  ['qwen2.5vl:7b', 'Qwen 2.5 VL 7B (Ollama offline)']
+];
+var SYS_OCR_MEDIA_RES = [
+  ['', 'Mặc định của model'],
+  ['low', 'Thấp (low ≈ 280 token/ảnh)'],
+  ['medium', 'Trung bình (medium ≈ 560 token/ảnh)'],
+  ['high', 'Cao (high ≈ 1120 token/ảnh)']
+];
+/** Select box có kèm mục "Khác (nhập tay)…" cho các cài đặt như Model OCR. */
+function makeComboSelect(options, initVal, placeholder, onChange) {
+  var wrap = h('div', { style: 'display:flex;flex-direction:column;gap:4px;width:230px;max-width:100%' });
+  var selEl = h('select', { style: 'width:100%' });
+  var known = {};
+  options.forEach(function (o) {
+    known[o[0]] = true;
+    selEl.appendChild(h('option', { value: o[0], text: o[1] }));
+  });
+  selEl.appendChild(h('option', { value: '__other__', text: 'Khác (nhập tay)…' }));
+  var customInp = h('input', { type: 'text', placeholder: placeholder || 'Nhập tên khác…', maxlength: 200, style: 'width:100%;display:none' });
+  wrap.appendChild(selEl); wrap.appendChild(customInp);
+  function setVal(v) {
+    var s = v === null || v === undefined ? '' : String(v).trim();
+    if (known[s]) { selEl.value = s; customInp.value = ''; customInp.style.display = 'none'; }
+    else { selEl.value = '__other__'; customInp.value = s; customInp.style.display = ''; }
+  }
+  function getVal() { return selEl.value === '__other__' ? customInp.value.trim() : selEl.value; }
+  selEl.addEventListener('change', function () {
+    customInp.style.display = selEl.value === '__other__' ? '' : 'none';
+    if (selEl.value === '__other__') customInp.focus();
+    if (onChange) onChange();
+  });
+  customInp.addEventListener('input', function () { if (onChange) onChange(); });
+  setVal(initVal);
+  return {
+    el: wrap,
+    get value() { return getVal(); },
+    set value(v) { setVal(v); }
+  };
+}
+function sysSelectSpec(key) {
+  if (key === 'moldOcrEngine') return { kind: 'select', options: SYS_OCR_ENGINES };
+  if (key === 'moldOcrMediaRes') return { kind: 'select', options: SYS_OCR_MEDIA_RES };
+  if (key === 'moldOcrModel') return { kind: 'combo', options: SYS_OCR_MODELS, placeholder: 'VD: gemini-3.1-flash-lite-preview / claude-sonnet-5-5' };
+  if (key === 'dtShortReason') {
+    var rs = [['', '(Không tự gán)']].concat((state.lookups.reasons || []).map(function (r) {
+      return [r.id, r.name + ' (' + r.id + ')'];
+    }));
+    return { kind: 'select', options: rs };
+  }
+  if (key === 'dtStickyReasons') {
+    return { kind: 'multi', options: (state.lookups.reasons || []).map(function (r) { return [r.id, r.name.replace(/ \(có kế hoạch\)$/, '')]; }) };
+  }
+  return null;
+}
+
 function openMoldOcrCfgDialog(onSaved) {
   api('GET', '/api/molds/ocr-config').then(function (cfg) {
     var ov, engSel = h('select', null, (cfg.engines || []).map(function (e) {
       return h('option', { value: e.id, text: e.name, selected: e.id === cfg.engine });
     }));
-    var modelInp = h('input', { type: 'text', value: cfg.model || '', placeholder: 'gemini-3.1-flash-lite-preview / claude-sonnet-5-5 / qwen2.5vl:7b' });
+    var modelCombo = makeComboSelect(SYS_OCR_MODELS, cfg.model || '', 'VD: claude-sonnet-5-5 / qwen2.5vl:7b');
     var epInp = h('input', { type: 'text', value: cfg.endpoint || '', placeholder: 'Để trống = mặc định Gemini / Claude; hoặc URL Ollama / lệnh local_cmd' });
     engSel.addEventListener('change', function () {
-      var eng = engSel.value, m = modelInp.value.trim();
-      if (eng === 'claude' && (!m || /^gemini-/i.test(m))) modelInp.value = 'claude-sonnet-5-5';
-      else if (eng === 'gemini' && (!m || /^claude-/i.test(m))) modelInp.value = 'gemini-3.1-flash-lite-preview';
+      var eng = engSel.value, m = modelCombo.value.trim();
+      if (eng === 'claude' && (!m || /^gemini-/i.test(m))) modelCombo.value = 'claude-sonnet-5-5';
+      else if (eng === 'gemini' && (!m || /^claude-/i.test(m))) modelCombo.value = 'gemini-3.1-flash-lite-preview';
     });
     var errBox = h('div', { class: 'err' }); errBox.style.display = 'none';
     function showErr(e) { errBox.textContent = e.message || String(e); errBox.style.display = 'block'; }
@@ -7027,7 +7096,7 @@ function openMoldOcrCfgDialog(onSaved) {
     }
     var saveBtn = btn('Lưu cài đặt OCR', function () {
       saveBtn.disabled = true; errBox.style.display = 'none';
-      api('POST', '/api/molds/ocr-key', { engine: engSel.value, model: modelInp.value.trim(), endpoint: epInp.value.trim() }).then(function (res) {
+      api('POST', '/api/molds/ocr-key', { engine: engSel.value, model: modelCombo.value.trim(), endpoint: epInp.value.trim() }).then(function (res) {
         toast('Đã lưu cài đặt OCR tag khuôn.');
         ov.remove();
         if (onSaved) onSaved(res);
@@ -7038,7 +7107,7 @@ function openMoldOcrCfgDialog(onSaved) {
         h('h3', { text: 'Cài đặt bộ đọc ảnh tag khuôn (OCR)' }),
         h('div', { class: 'body' }, [
           h('div', { class: 'row' }, [h('label', { text: 'Bộ OCR' }), engSel]),
-          h('div', { class: 'row' }, [h('label', { text: 'Model' }), modelInp]),
+          h('div', { class: 'row' }, [h('label', { text: 'Model' }), modelCombo.el]),
           h('div', { class: 'row' }, [h('label', { text: 'Địa chỉ API / lệnh nội bộ' }), epInp]),
           h('div', { class: 'row' }, [h('label', { text: 'API key' }), h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, keyItems)]),
           errBox
@@ -8145,18 +8214,72 @@ function pageSysCfg(page, params) {
       }
 
       defs.forEach(function (d) {
-        var v = D.values[d.key], inp;
-        if (d.type === 'bool') inp = h('input', { type: 'checkbox', checked: !!v });
-        else if (d.type === 'text') inp = h('input', { type: 'text', value: v === null || v === undefined ? '' : v, maxlength: 200, style: 'width:230px;max-width:100%' });
-        else inp = numInput(d.type === 'int' ? 'int' : 'num', { value: v, style: 'width:110px' });
-        inputs[d.key] = inp;
-
+        var v = D.values[d.key], inp, swLab, spec = d.type === 'text' ? sysSelectSpec(d.key) : null;
         var chg = h('span', { class: 'syschg', title: 'Đã đổi khỏi mặc định' });
         var itemEl = h('div', { class: 'sysitem' });
-        var swLab = d.type === 'bool' ? h('label', { class: 'syssw' }, [inp, h('span', { text: v ? 'Đang bật' : 'Đang tắt' })]) : inp;
+        function onValChange() { dirty = true; mark(); updateCounts(); }
+        if (d.type === 'bool') {
+          inp = h('input', { type: 'checkbox', checked: !!v });
+          swLab = h('label', { class: 'syssw' }, [inp, h('span', { text: v ? 'Đang bật' : 'Đang tắt' })]);
+          inp.addEventListener('change', onValChange);
+        } else if (spec && spec.kind === 'select') {
+          var sVal = v === null || v === undefined ? '' : String(v).trim();
+          var opts = spec.options.slice();
+          if (sVal && !opts.some(function (o) { return o[0] === sVal; })) opts.push([sVal, sVal]);
+          inp = h('select', { style: 'width:230px;max-width:100%' }, opts.map(function (o) {
+            return h('option', { value: o[0], text: o[1], selected: o[0] === sVal });
+          }));
+          swLab = inp;
+          inp.addEventListener('change', onValChange);
+        } else if (spec && spec.kind === 'combo') {
+          var combo = makeComboSelect(spec.options, v, spec.placeholder, onValChange);
+          inp = combo;
+          swLab = combo.el;
+        } else if (spec && spec.kind === 'multi') {
+          var chipsBox = h('div', { class: 'syschips' });
+          var curSet = {};
+          function parseList(s) {
+            var m = {};
+            String(s || '').split(/[,;\s]+/).forEach(function (x) { var t = x.trim().toUpperCase(); if (t) m[t] = true; });
+            return m;
+          }
+          function syncChips() {
+            chipsBox.querySelectorAll('button').forEach(function (b) {
+              b.classList.toggle('on', !!curSet[b.getAttribute('data-id')]);
+            });
+          }
+          curSet = parseList(v);
+          spec.options.forEach(function (o) {
+            var code = String(o[0]).toUpperCase();
+            var b = h('button', { type: 'button', class: 'syschip' + (curSet[code] ? ' on' : ''), 'data-id': code, text: o[1], title: code, onclick: function () {
+              if (curSet[code]) delete curSet[code]; else curSet[code] = true;
+              syncChips(); onValChange();
+            } });
+            chipsBox.appendChild(b);
+          });
+          inp = {
+            get value() { return Object.keys(curSet).join(','); },
+            set value(val) { curSet = parseList(val); syncChips(); }
+          };
+          swLab = chipsBox;
+        } else if (d.type === 'text') {
+          inp = h('input', { type: 'text', value: v === null || v === undefined ? '' : v, maxlength: 200, style: 'width:230px;max-width:100%' });
+          swLab = inp;
+          inp.addEventListener('input', onValChange);
+        } else {
+          inp = numInput(d.type === 'int' ? 'int' : 'num', { value: v, style: 'width:110px' });
+          swLab = inp;
+          inp.addEventListener('input', onValChange);
+        }
+        inputs[d.key] = inp;
+
         function isChanged() {
           var cur = d.type === 'bool' ? inp.checked : inp.value.trim();
-          return d.type === 'bool' ? cur !== !!d.def : d.type === 'text' ? (cur !== '' && cur !== d.def) : (cur !== '' && Number(String(cur).replace(',', '.')) !== Number(d.def));
+          if (spec && spec.kind === 'multi') {
+            var norm = function (s) { return String(s || '').split(/[,;\s]+/).map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean).sort().join(','); };
+            return norm(cur) !== norm(d.def);
+          }
+          return d.type === 'bool' ? cur !== !!d.def : d.type === 'text' ? (cur !== (d.def || '')) : (cur !== '' && Number(String(cur).replace(',', '.')) !== Number(d.def));
         }
         function mark() {
           var changed = isChanged();
@@ -8164,11 +8287,10 @@ function pageSysCfg(page, params) {
           itemEl.classList.toggle('changed', changed);
           if (d.type === 'bool') swLab.lastChild.textContent = inp.checked ? 'Đang bật' : 'Đang tắt';
         }
-        inp.addEventListener(d.type === 'bool' ? 'change' : 'input', function () { dirty = true; mark(); updateCounts(); });
         mark();
 
         var reset = h('a', { href: 'javascript:void 0', class: 'sysreset', text: 'mặc định ' + fmtDef(d), title: 'Bấm để trả về mặc định', onclick: function () {
-          if (d.type === 'bool') inp.checked = !!d.def; else inp.value = d.type === 'text' ? d.def : (d.type === 'int' ? String(d.def) : String(d.def).replace('.', ','));
+          if (d.type === 'bool') inp.checked = !!d.def; else inp.value = d.type === 'text' ? (d.def || '') : (d.type === 'int' ? String(d.def) : String(d.def).replace('.', ','));
           dirty = true; mark(); updateCounts(); } });
 
         var scopeText = SYS_APPLIES[d.applies] || d.applies || 'Web';

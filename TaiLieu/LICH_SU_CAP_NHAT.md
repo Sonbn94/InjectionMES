@@ -7,6 +7,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-07 (b) – Chuyển các ô cài đặt cố định / danh mục sang select box & chip chọn (gói `2026-12-07b_caidat_selectbox`)
+- **Cài:** 07/12/2026 08:50 (`Web\wwwroot\app.js`, `Web\wwwroot\app.css`, khung PWA mã `4fcfd9d0`; không SQL / không thay `MesWeb.exe` / không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-07b_caidat_selectbox_20261207_085043\Web`.
+- **Lý do:** giảm sai sót gõ tay cho Quản trị khi chỉnh các cài đặt có tập giá trị cố định hoặc chọn từ danh mục Lý do dừng.
+- **Nội dung:**
+  - `src\MesWeb\wwwroot\app.js` & `app.css`: đổi `moldOcrEngine`, `moldOcrMediaRes`, `dtShortReason` sang `<select>`; đổi `moldOcrModel` sang `<select>` kèm tùy chọn *Khác (nhập tay)…* (đồng bộ cả trong hộp thoại *Cài đặt khóa OCR*); đổi `dtStickyReasons` sang nhóm chip chọn nhiều lấy động từ danh mục Lý do dừng; căn chỉnh mobile full-width.
+- **Kiểm tra:** `node --check` 0 lỗi, Playwright trang `settings × 3 cỡ – 0 lỗi`. Sau cài production: `THÀNH CÔNG`, `DA_CAI.txt: có`, 4 dịch vụ `Running`, `HTTP 8080: 200`.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ `MesWeb` trước).
+
+---
 ## 2026-12-07 (a) – Tách 3 hiệu suất OEE, chuẩn hóa 3 cụm lý do dừng & xử lý bật máy sớm sau đêm nghỉ (gói `2026-12-07a_oee_lydodung_batmaysom`)
 - **Cài:** 07/12/2026 08:09 (`Database\77_ChuanHoaNhomLyDoDung.sql`, `Database\78_BatMaySomSauDemNghi.sql`, `Web\MesWeb.exe`, `Web\wwwroot\app.js`, `Web\wwwroot\app.css`, khung PWA mã `216778a9`; không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-07a_oee_lydodung_batmaysom_20261207_080950\Web`.
 - **Lý do:** (1) hiển thị rõ 3 chỉ số hiệu suất (*HS thời gian · HS tính năng · HS tổng hợp* kèm *Chất lượng*); (2) gom nhóm lý do dừng theo thực tế xưởng để giảm tỷ lệ `KHAC` và áp dụng chính sách OEE mới (`THUKHUON` không trừ OEE, `KHUONKH` trừ HS thời gian); (3) tránh tính OEE tăng ca đêm Chủ nhật khi máy chỉ bật chạy sớm `05:00–08:00` sáng Thứ 2.
@@ -2496,3 +2505,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-06j_tu_gan_xa_nhua_truoc_nghi** lúc 2026-12-06 22:12:41 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-06j_tu_gan_xa_nhua_truoc_nghi_20261206_221229`
 
 > **Đã cài gói 2026-12-07a_oee_lydodung_batmaysom** lúc 2026-12-07 08:10:03 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07a_oee_lydodung_batmaysom_20261207_080950`
+
+> **Đã cài gói 2026-12-07b_caidat_selectbox** lúc 2026-12-07 08:50:50 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07b_caidat_selectbox_20261207_085043`

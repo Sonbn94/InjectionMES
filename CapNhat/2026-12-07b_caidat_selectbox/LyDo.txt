@@ -1,0 +1,1 @@
+﻿Chuyen 5 o cai dat co dinh/danh muc (moldOcrEngine, moldOcrModel, moldOcrMediaRes, dtShortReason, dtStickyReasons) sang select box va chip chon truc quan tren trang Cai dat he thong va hop thoai OCR

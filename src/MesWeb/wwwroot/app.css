@@ -1102,6 +1102,9 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
 .syshint { margin-top: 4px; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
 .sysctrl { flex: none; width: 280px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .sysinp { display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: wrap; max-width: 100%; }
+.syschips { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; max-width: 280px; }
+.syschip { padding: 4px 9px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink); font-size: 12px; cursor: pointer; line-height: 1.25; }
+.syschip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .sysinp input[type=text] { text-align: right; }
 .sysunit { font-size: 13px; color: var(--dim); white-space: nowrap; }
 .syssw { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--hover); font-size: 13px; user-select: none; }
@@ -1117,6 +1120,7 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
   .sysitem { flex-direction: column; gap: 8px; padding: 10px 4px; }
   .sysctrl { width: 100%; align-items: flex-start; }
   .sysinp, .sysmeta { justify-content: flex-start; }
+  .syschips { justify-content: flex-start; max-width: 100%; }
   .sysinp input[type=text] { text-align: left; }
 }
 @media (max-width: 760px) {
@@ -1278,7 +1282,7 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
   .upactscell { grid-column: 1 / -1; padding-top: 6px !important; border-top: 1px solid var(--bg) !important; }
   .upacts { flex-wrap: wrap; gap: 6px; }
   .upacts .btn { flex: 1 1 auto; padding: 6px 10px; font-size: 12.5px; }
-  .sysbar input[type=search], .sysinp input[type=text] { width: 100% !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box; }
+  .sysbar input[type=search], .sysinp input[type=text], .sysinp select { width: 100% !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box; }
   .sysqwrap { display: flex; flex: 1 1 100%; min-width: 0; }
   .sysbar .sysqwrap input[type=search] { flex: 1 1 0; width: auto !important; min-width: 0 !important; min-height: 42px; font-size: 16px; }
   .sysqwrap > .btn { flex: 0 0 auto; min-height: 42px; }
