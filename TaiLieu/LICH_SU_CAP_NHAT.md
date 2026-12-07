@@ -2577,3 +2577,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-07i_smed_kiem_soat_va_quyen_nhap** lúc 2026-12-07 14:46:02 – CÓ LỖI – xem CapNhat_ketqua.txt. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07i_smed_kiem_soat_va_quyen_nhap_20261207_144549`
 
 > **Đã cài gói 2026-12-07i_smed_kiem_soat_va_quyen_nhap** lúc 2026-12-07 14:46:43 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07i_smed_kiem_soat_va_quyen_nhap_20261207_144635`
+
+> **Đã cài gói 2026-12-07j_sua_khsx_bulk_check** lúc 2026-12-07 20:35:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07j_sua_khsx_bulk_check_20261207_203546`

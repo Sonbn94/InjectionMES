@@ -1066,7 +1066,8 @@ namespace MesWeb
                                 ch.ProducedAtChange.HasValue ? (object)ch.ProducedAtChange.Value : DBNull.Value);
                         }
 
-                        using (var bulk = new SqlBulkCopy(conn, SqlBulkCopyOptions.Default, tx))
+                        // CheckConstraints: bang co CK_PlanShiftChange_Type -> tranh doi quyen ALTER cho mes_app
+                        using (var bulk = new SqlBulkCopy(conn, SqlBulkCopyOptions.CheckConstraints, tx))
                         {
                             bulk.DestinationTableName = "dbo.PlanShiftChange";
                             bulk.BulkCopyTimeout = 60;

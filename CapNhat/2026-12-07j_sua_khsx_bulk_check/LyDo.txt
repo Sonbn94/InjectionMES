@@ -1,0 +1,1 @@
+﻿Sửa lỗi KHSX không cập nhật khi file đổi: bulk copy vào dbo.PlanShiftChange dùng SqlBulkCopyOptions.CheckConstraints (bảng có CHECK CK_PlanShiftChange_Type nên Default đòi quyền ALTER TABLE mà mes_app không có, MesWeb log lỗi mỗi 10 giây). Chỉ đổi MesWeb.exe, không SQL, không Collector.
