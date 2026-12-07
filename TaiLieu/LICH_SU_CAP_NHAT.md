@@ -7,6 +7,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-07 (h) – Sửa phân quyền nút Đọc kiểm tra (Shot) & Ghi PM khi quét QR khuôn (gói `2026-12-07h_sua_quyen_nhap_shot_pm`)
+- **Trạng thái:** Đã đóng gói & đồng bộ `Web\wwwroot\app.js` (chỉ giao diện JS, không đổi SQL / `MesWeb.exe` / `InjectionCollector.exe`).
+- **Lý do:** tài khoản Kỹ thuật viên chỉ có quyền **Nhập** (`Create`) ở chức năng *Shot khuôn* (không có quyền **Sửa/Xóa**) khi chụp QR khuôn bị ẩn 2 nút *Đọc kiểm tra* và *Ghi PM* (chỉ hiện mỗi nút *Đóng*), đồng thời ẩn tab *Nhập liệu* và dải *Khuôn chờ nhập số*.
+- **Nội dung:**
+  - `src\MesWeb\wwwroot\app.js` (`pageMoldShot`): tách riêng `create = canCreate('moldshot')` cho tab *Nhập liệu*, dải *Khuôn chờ nhập số*, chọn sẵn khuôn khi quét QR / từ *Hoạt động máy* và 2 nút *Đọc kiểm tra* / *Ghi PM* trong hộp thoại chi tiết khuôn; giữ nguyên `edit = canEdit('moldshot')` cho nút *Xác nhận* / *Xóa*; đồng bộ nút *Gán/Đổi mã QR* theo `canEdit('catalog')` khớp với `Access.cs`.
+- **Kiểm tra:** `node --check src\MesWeb\wwwroot\app.js` đạt (0 lỗi), rà soát `git diff` gọn 6 vị trí trong `pageMoldShot`.
+- **Quay lại:** `git checkout` bản `app.js` trước đó hoặc chép từ `Backup\`.
+
+---
 ## 2026-12-07 (g) – Sửa UI/UX trang Trợ lý AI & bổ sung đổi userid, xóa người dùng (gói `2026-12-07g_agent_ux_user_del`)
 - **Cài:** 07/12/2026 13:23 (`Database\82_QuyenXoaNguoiDung.sql`, `Web\MesWeb.exe`, `Web\wwwroot\app.js`, khung PWA mã `43c63cc6`; không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-07g_agent_ux_user_del_20261207_132345\Web`.
 - **Lý do:** (1) trên trang Trợ lý AI (`#handover`), khi bấm *Sửa sai* trên thẻ cảnh báo, thẻ không biến mất ngay mà phải chờ Worker chạy nền và tới lượt web tự tải lại sau 60 giây; các nút *Xác nhận* / *Ẩn* / *Tạo lại* chưa khóa chống bấm đúp và chưa phản hồi tức thì; (2) bổ sung chức năng đổi tên đăng nhập (`UserName` / userid) và xóa tài khoản trên trang *Người dùng*.

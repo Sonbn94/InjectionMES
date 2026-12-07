@@ -1,0 +1,4 @@
+Ngày: 07/12/2026
+Lý do: Sửa lỗi tài khoản Kỹ thuật viên (chỉ có quyền Nhập Shot khuôn, không có quyền Sửa/Xóa) khi chụp QR khuôn không thấy nút Đọc kiểm tra (shot) và Ghi PM, đồng thời bị ẩn tab Nhập liệu và dải khuôn chờ nhập số.
+Thay đổi:
+- src\MesWeb\wwwroot\app.js (pageMoldShot): tách riêng quyền create = canCreate('moldshot') cho tab Nhập liệu, dải chờ nhập số, chọn sẵn khuôn khi quét QR và 2 nút Đọc kiểm tra / Ghi PM; giữ nguyên edit = canEdit('moldshot') cho nút Xác nhận và Xóa; đồng bộ nút Gán/Đổi mã QR theo canEdit('catalog').
