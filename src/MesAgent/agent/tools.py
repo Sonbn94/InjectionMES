@@ -186,8 +186,12 @@ class LiveToolExecutor:
             if not title or not body_md:
                 raise ValueError("Thiếu title hoặc body_md (nội dung có thể bị cắt ngắn — hãy rút gọn và gọi lại).")
             dedup = (args.get("dedup_key") or "").strip()
+            mc = (args.get("machine_code") or "").strip() or None
+            sev = str(args.get("severity") or "INFO").upper()
             if kind == "ALERT" and dedup and self.mem.was_outbox_sent_recently(dedup, self.cooldown_min):
                 return {"sent": False, "suppressed": True, "reason": f"Đã gửi cùng dedup_key trong {self.cooldown_min} phút qua"}
+            if kind == "ALERT" and mc and sev != "HIGH" and self.db.has_recent_alert_for_machine(mc, self.cooldown_min):
+                return {"sent": False, "suppressed": True, "reason": f"Máy {mc} đã có cảnh báo đang mở trong {self.cooldown_min} phút qua (gộp chống spam)"}
             oid = self.db.publish_outbox(
                 kind=kind,
                 severity=str(args.get("severity") or "INFO"),

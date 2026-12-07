@@ -48,11 +48,37 @@ class LiveAgentRunner:
             self.log.info("Bỏ qua LLM (0 token) cho %d sự kiện thường ngày (%s).", len(events), why)
             return "SKIPPED"
 
-        # 2. Xác định tier model (handover dùng model mạnh; sự kiện trực ca dùng model nhẹ)
+        # 1b. Bộ lọc 0-token cho FOLLOWUP_CHECK: kiểm tra SQL trước khi gọi LLM (giảm ~40-50% token/ngày)
         ev_type = str(events[-1].get("EventType") or "")
+        mc = events[-1].get("MachineCode")
+        ref_task = events[-1].get("RefTaskId")
+        cooldown_min = int(self.cfg.get("outbox_cooldown_min", 120))
+        if ev_type == "FOLLOWUP_CHECK" and mc:
+            try:
+                snap0 = self.db.read_query("machines_now", {"machine_code": mc})
+                m0 = snap0[0] if snap0 else None
+                if m0 is not None:
+                    st0 = int(m0.get("Status") or 0)
+                    if st0 == 1:
+                        shots0 = self.db.read_query("recent_shots", {"machine_code": mc, "limit": 5})
+                        if len(shots0) >= 3:
+                            if ref_task:
+                                self.db.resolve_task_snapshot(ref_task)
+                            self.mem.append_daily_note(f"[Auto 0-token] {mc} đã chạy lại ổn định ({len(shots0)} shot gần nhất) — tự đóng theo dõi {ref_task or ''}.")
+                            self.mem.append_transcript({"event_id": events[-1]["EventId"], "event_type": ev_type, "machine_code": mc, "decision": "AUTO_RESOLVED_NO_LLM", "reason": "machine_running_ok"})
+                            self.log.info("FOLLOWUP_CHECK 0-token: %s đã chạy lại ổn định -> tự đóng theo dõi.", mc)
+                            return "SKIPPED"
+                    elif self.db.has_recent_alert_for_machine(mc, cooldown_min):
+                        self.mem.append_transcript({"event_id": events[-1]["EventId"], "event_type": ev_type, "machine_code": mc, "decision": "SKIPPED_COOLDOWN_NO_LLM", "reason": f"alert_already_open_{cooldown_min}m"})
+                        self.log.info("FOLLOWUP_CHECK 0-token: %s đã có cảnh báo mở trong %d phút qua -> bỏ qua không gọi LLM.", mc, cooldown_min)
+                        return "SKIPPED"
+            except Exception as exc:
+                self.log.warning("Kiểm tra 0-token FOLLOWUP_CHECK lỗi (chuyển sang LLM): %s", exc)
+
+        # 2. Xác định tier model (handover dùng model mạnh; sự kiện trực ca dùng model nhẹ)
         is_handover = ev_type == "SHIFT_HANDOVER"
         tier = "handover" if is_handover else "live"
-        max_turns = int(self.cfg["max_turns_handover"] if is_handover else self.cfg["max_turns_live"])
+        max_turns = int(self.cfg["max_turns_handover"] if is_handover else min(5, int(self.cfg.get("max_turns_live", 5))))
 
         # 3. Nạp Startup Context gọn nhẹ (chỉ những gì cần cho phiên này)
         memory_md = self.mem.read_file("MEMORY.md")
@@ -64,8 +90,6 @@ class LiveAgentRunner:
         elif ev_type in ("MICRO_STOP_CLUSTER", "IO_OFFLINE", "CRITICAL_ALARM", "PARAM_CHURN", "STOP_ESCALATION"):
             extra_instr = self.mem.read_file("instructions/alert_policy.md")
 
-        mc = events[-1].get("MachineCode")
-        ref_task = events[-1].get("RefTaskId")
         machine_wiki = self.mem.read_file(f"wiki/machines/{mc}.md") if mc else ""
         task_md = self.mem.read_file(f"tasks/{ref_task}.md") if ref_task else ""
         machine_snap = self.db.read_query("machines_now", {"machine_code": mc}) if mc else []
@@ -170,15 +194,15 @@ class LiveAgentRunner:
             "machine_snapshot": machine_snap,
             "handover_sql_bundle": handover_bundle,
             "open_tasks": open_tasks,
-            "machine_wiki": machine_wiki[:4000] if machine_wiki else None,
-            "ref_task_content": task_md[:4000] if task_md else None,
+            "machine_wiki": machine_wiki[:1800] if machine_wiki else None,
+            "ref_task_content": task_md[:1800] if task_md else None,
         }
         extra_hint = (
             "Số liệu SQL ca hiện tại đã được nạp sẵn đầy đủ trong `handover_sql_bundle`; "
             "KHÔNG cần gọi lại `sql_read_query` trừ khi thật sự cần tra thêm 1 máy cụ thể. "
             "Hãy gọi ngay `publish_outbox(kind='SHIFT_HANDOVER', ...)` với đủ `title`, `body_md` và `kakao_text` gọn dễ đọc.\n"
             if is_handover
-            else ""
+            else "Trả lời cực gọn, tối đa 2-3 lượt tool. KHÔNG gọi lại `sql_read_query` cho thông tin đã có sẵn trong `machine_snapshot`. KHÔNG đặt `schedule_followup` nếu máy đã có trạng thái WAITING_REPAIR / WAITING_PARTS.\n"
         )
         user_prompt = (
             "Hãy xử lý gói sự kiện MES sau theo đúng chỉ thị và gọi các tool cần thiết.\n"

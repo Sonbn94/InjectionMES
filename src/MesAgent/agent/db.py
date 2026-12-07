@@ -254,15 +254,29 @@ class AgentDb:
             cn.commit()
 
     # ------------------------------------------------------------------ One-shot Timers
+    def has_recent_alert_for_machine(self, machine_code: str, cooldown_min: int = 120) -> bool:
+        """Kiểm tra trong cooldown_min phút qua đã có thẻ ALERT đang mở (NEW/ACK) cho máy này chưa."""
+        if not machine_code:
+            return False
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "SELECT TOP (1) OutboxId FROM dbo.AgentOutbox "
+                "WHERE Kind = 'ALERT' AND Status IN ('NEW','ACK') AND MachineCode = ? "
+                "AND CreatedAt >= DATEADD(minute, -?, SYSDATETIME())",
+                (machine_code, max(5, int(cooldown_min))),
+            )
+            return cur.fetchone() is not None
+
     def schedule_followup(
         self,
         delay_min: int,
         machine_code: str | None,
         ref_task_id: str | None,
         reason: str,
-        max_per_task: int = 3,
+        max_per_task: int = 1,
     ) -> dict[str, Any]:
-        delay = max(1, min(240, int(delay_min)))
+        delay = max(30, min(240, int(delay_min)))
         with self.connect() as cn:
             cur = cn.cursor()
             if ref_task_id:
