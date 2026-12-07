@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-07 (j) – Sửa lỗi KHSX không cập nhật: bulk copy PlanShiftChange thiếu quyền ALTER (gói `2026-12-07j_sua_khsx_bulk_check`)
+- **Cài:** 07/12/2026 20:35 (`Web\MesWeb.exe`; không SQL, không đổi `app.js`/`app.css`, không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup6-12-07j_sua_khsx_bulk_check_20261207_203546\Web`.
+- **Lý do:** từ 07/12 13:32 MesWeb log mỗi 10 s `KHSX: Lỗi đọc file: Bulk copy failed … ALTER TABLE permission on table dbo.PlanShiftChange` (602 lần/ngày); cả giao dịch đọc KHSX bị hoàn tác nên KHSX không cập nhật khi file đổi.
+- **Nội dung:** `src\MesWeb\PlanShift.cs` (~dòng 1069): `SqlBulkCopyOptions.Default` → `CheckConstraints` (bảng có CHECK `CK_PlanShiftChange_Type`, SQL 79; bulk copy không hint đòi ALTER TABLE mà `mes_app` không có).
+- **Kiểm tra:** thử trên `MES_THU` (EXECUTE AS USER mes_app, rollback): Default → lỗi y hệt, CheckConstraints → ghi được; MSBuild 0 lỗi; KiemTra trang analysis 3 cỡ 0 lỗi; sau cài 20:35:54 KHSX đọc thành công (Rev #751), không còn lỗi `PlanShiftChange`.
+- **Quay lại:** chép `Backup\…\Web` vào `Web` (dừng `MesWeb` trước).
+
+---
 ## 2026-12-07 (i) – Kiểm soát chặt chẽ SMED Giai đoạn 1 + 2 & sửa 4 lỗi phân quyền Nhập liệu (gói `2026-12-07i_smed_kiem_soat_va_quyen_nhap`)
 - **Cài:** 07/12/2026 14:46 (`Database\83_SmedKiemSoat.sql`, `Web\MesWeb.exe`, `Web\wwwroot\app.js`, `Web\wwwroot\app.css`; không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-07i_smed_kiem_soat_va_quyen_nhap_20261207_144635\Web`.
 - **Lý do:** (1) siết chặt đo đạc, quy trình ghi nhận và phân tích quản trị thời gian thay khuôn (SMED) theo cỡ máy sát thực tế KTV thay xong mới bấm lắp khuôn; (2) sửa 4 lỗi phân quyền `canCreate`/`canEdit` tương tự lỗi Shot/PM phát hiện qua kiểm toán toàn hệ thống.
