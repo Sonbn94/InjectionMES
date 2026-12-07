@@ -7,6 +7,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-07 (f) – Moxa E2210 đo thời gian chu kỳ & các pha ép từ DI0/DI3/DI4/DI5 (gói `2026-12-07f_moxa_tag_chu_ky`)
+- **Cài:** 07/12/2026 13:00 (`Database\81_MoxaTagChuKy.sql`, `Collector\InjectionCollector.exe`; không đổi Web). Backup: `C:\InjectionMES\Backup\2026-12-07f_moxa_tag_chu_ky_20261207_130008\Collector`.
+- **Lý do:** đo chi tiết chu kỳ, thời gian phun, giữ áp/nén, lấy nhựa, làm nguội và mở khuôn cho các máy dùng Moxa ioLogik E2210.
+- **Nội dung:**
+  - `src\InjectionCollector\Drivers\ModbusIoDriver.cs`: bổ sung 4 kênh `InjectInput` (`DI0`), `HoldPressInput` (`DI3`), `ChargeInput` (`DI4`), `MoldOpenInput` (`DI5`); dùng đồng hồ monotonic (`Stopwatch`) đo `InjTime_s` (tách riêng phun thuần khi `DI0` lồng với `DI3`), `HoldTime_s`, `FillHoldTime_s`, `ChargeTime_s`, `CoolTime` (hết nén → mở khuôn), `MoldOpenTime_s`, `CycleTime_s`; tự reset mốc đo khi máy chuyển chế độ tay hoặc mất kết nối.
+  - `src\InjectionCollector\MachineRunner.cs`: hạ sàn `PollIntervalMs` từ `200 ms` xuống `50 ms`.
+  - `Database\81_MoxaTagChuKy.sql` + `THU_TU_CAI_DAT.txt`: cập nhật mẫu `MOXA-E2210` (bỏ `RunInput`, thêm 4 tag mới + `PollIntervalMs: 100` mặc định, chỉnh trực tiếp ở *Danh mục → Mẫu cấu hình máy*) và thêm nhãn `HoldTime_s` vào `dbo.ParamLabel`.
+- **Kiểm tra:** đo sóng thực tế trên `A-18`, MSBuild `Release|x86` 0 lỗi, thử `81_MoxaTagChuKy.sql` trong `ROLLBACK` đạt, `99_SelfTest.sql` đạt `TẤT CẢ ĐỀU ĐÚNG`.
+
+---
 ## 2026-12-07 (e) – Moxa / Modbus chỉ tính shot khi máy đang Auto (gói `2026-12-07e_moxa_shot_chi_auto`)
 - **Cài:** 07/12/2026 11:22 (`Collector\InjectionCollector.exe`, `Web\MesWeb.exe`; không SQL / không đổi giao diện JS/CSS). Backup: `C:\InjectionMES\Backup\2026-12-07e_moxa_shot_chi_auto_20261207_112217\`.
 - **Lý do:** bộ đếm phần cứng trên module Moxa ioLogik E2210 tăng cả khi máy đang chạy tay / chỉnh khuôn (tín hiệu `AutoInput` tắt), gây đếm thừa shot vào sản lượng và OEE.
@@ -2523,3 +2533,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-07d_lich_su_khsx_oee** lúc 2026-12-07 10:24:47 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07d_lich_su_khsx_oee_20261207_102435`
 
 > **Đã cài gói 2026-12-07e_moxa_shot_chi_auto** lúc 2026-12-07 11:22:36 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07e_moxa_shot_chi_auto_20261207_112217`
+
+> **Đã cài gói 2026-12-07f_sua_thong_bao_trung** lúc 2026-12-07 12:10:12 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07f_sua_thong_bao_trung_20261207_121000`
+
+> **Đã cài gói 2026-12-07f_moxa_tag_chu_ky** lúc 2026-12-07 13:00:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07f_moxa_tag_chu_ky_20261207_130008`

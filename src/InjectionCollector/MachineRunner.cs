@@ -222,7 +222,7 @@ namespace InjectionCollector
                     Sleep(5000);
                     continue;
                 }
-                Sleep(rd != null && rd.MorePending ? 50 : Math.Max(200, Info.PollIntervalMs));      // 03/12/2026: còn shot dồn thì đọc tiếp ngay
+                Sleep(rd != null && rd.MorePending ? 50 : Math.Max(50, Info.PollIntervalMs));      // 07/12/2026: hạ sàn PollIntervalMs xuống 50 ms cho Modbus đo pha chu kỳ (trước đây 200 ms)
             }
 
             try { _driver.Dispose(); } catch { }

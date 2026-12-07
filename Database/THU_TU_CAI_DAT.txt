@@ -83,3 +83,4 @@
 78_BatMaySomSauDemNghi.sql  *
 79_LichSuThayDoiKhsx.sql    *
 80_DanhMucLyDoDungCap2.sql  *
+81_MoxaTagChuKy.sql         *

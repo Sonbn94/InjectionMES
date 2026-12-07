@@ -1,0 +1,7 @@
+Moxa ioLogik E2210: thêm đo thời gian các pha chu kỳ ép từ DI0/DI3/DI4/DI5 và độ phân giải đọc nhanh (07/12/2026).
+- DI0 (Inject ACT): vừa Counter đếm shot vừa đo InjTime_s (tách riêng phun thuần khi DI0 lồng với DI3), FillHoldTime_s, CycleTime_s.
+- DI3 (Hold Press ACT): đo HoldTime_s (bỏ RunInput cũ).
+- DI4 (Charge ACT): đo ChargeTime_s.
+- DI5 (Mold Open ACT): đo MoldOpenTime_s và CoolTime (từ hết giữ áp đến bắt đầu mở khuôn).
+- Hạ sàn PollIntervalMs trong MachineRunner xuống 50 ms; mẫu MOXA-E2210 mặc định 100 ms (chỉnh trực tiếp ở Danh mục -> Mẫu cấu hình máy).
+- SQL 81: cập nhật mẫu MOXA-E2210 và thêm nhãn HoldTime_s vào dbo.ParamLabel.

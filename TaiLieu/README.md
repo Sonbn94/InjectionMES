@@ -163,37 +163,40 @@ Tham số có tên bắt đầu bằng `Set` (quy ước EM63, VD `SetTimCyc`) h
 
 Địa chỉ thanh ghi bộ đếm và thứ tự word xem trong tài liệu module. `ShotSource: "Edge"` + `CycleInput` = tự đếm sườn xung (chỉ dùng khi xung dài hơn chu kỳ đọc).
 
-#### Moxa ioLogik E2214 (6 DI + 6 relay DO)
+#### Moxa ioLogik E2210 / E2214 (DI + DO)
 
-- **Sơ đồ đấu chuẩn:** khuyên đấu qua rơ-le trung gian 24 VDC lấy tiếp điểm khô vào DI, COM nối chung GND module.
+- **Sơ đồ đấu chuẩn (cập nhật 07/12/2026 cho `MOXA-E2210`):** khuyên đấu qua rơ-le trung gian 24 VDC lấy tiếp điểm khô vào DI, COM nối chung GND module.
 
 | Kênh | Tín hiệu | Ghi chú |
 |---|---|---|
-| `DI0` | Xung kết thúc chu kỳ | Đặt chế độ **Counter** trên module |
-| `DI1` | Tự động | `AutoInput` |
-| `DI2` | Lỗi (đèn tháp đỏ) | `AlarmInput` (có thể nhấp nháy → dùng `AlarmHoldSec`) |
-| `DI3` | Motor bơm chạy | `RunInput` (chỉ lưu thông số, không đổi trạng thái) |
-| `DI4`–`DI5` | Dự phòng | — |
-| `DO0`–`DO5` | Relay DO | Chưa dùng |
+| `DI0` | **Inject ACT** (`CounterChannel: 0`, `InjectInput: 0`) | Đặt chế độ **Counter** trên module; vừa đếm shot vừa đo `InjTime_s`, `FillHoldTime_s`, `CycleTime_s` |
+| `DI1` | Tự động (`AutoInput: 1`) | Lọc chỉ tính shot & đo pha khi máy đang Auto |
+| `DI2` | Lỗi (`AlarmInput: 2`) | Đèn tháp đỏ (có thể nhấp nháy → dùng `AlarmHoldSec`) |
+| `DI3` | **Hold Press ACT** (`HoldPressInput: 3`) | Đo thời gian giữ áp / nén (`HoldTime_s`), cắt mốc chuyển V-P tách `InjTime_s` thuần (bỏ `RunInput` cũ) |
+| `DI4` | **Charge ACT** (`ChargeInput: 4`) | Đo thời gian lấy nhựa / định lượng (`ChargeTime_s`) |
+| `DI5` | **Mold Open ACT** (`MoldOpenInput: 5`) | Đo thời gian mở khuôn (`MoldOpenTime_s`) và làm nguội (`CoolTime` từ hết nén → mở khuôn) |
+| `DI6`–`DI11` | Dự phòng (trên E2210) | — |
+| `DO0`–`DO7` | Relay DO | Chưa dùng |
 
 - **Bảng địa chỉ Modbus (manual E2200 bản 2012, 0-based – kiểm lại trên module thật):**
 
 | Đối tượng | Function Code | Địa chỉ (0-based) | Ghi chú |
 |---|---|---|---|
-| Giá trị DI (`DI0`–`DI5`) | FC02 (Read Discrete Inputs) | `0x0000`–`0x0005` | 1 bit / kênh |
+| Giá trị DI (`DI0`–`DI11`) | FC02 (Read Discrete Inputs) | `0x0000`–`0x000B` | 1 bit / kênh (kênh đặt Counter vẫn đọc được mức 0/1 trên E2210) |
 | Bộ đếm DI kênh `n` | FC04 (Read Input Registers) | `2n` (word cao), `2n+1` (word thấp) | 32-bit, **word cao trước** (`CounterLowWordFirst: false`) |
 | Chế độ DI kênh `n` | FC03 (Read Holding Registers) | `0x0024 + n` | `0` = DI, `1` = Count |
 | Trạng thái chạy bộ đếm kênh `n` | FC03 (Read Holding Registers) | `0x004E + n` | `0` = Stop, `1` = Start |
-| Relay DO (`DO0`–`DO5`) | FC01 đọc / FC05 ghi | `0x0000`–`0x0005` | 1 coil / kênh |
+| Relay DO (`DO0`–`DO7`) | FC01 đọc / FC05 ghi | `0x0000`–`0x0007` | 1 coil / kênh |
 
-- **ConfigJson mẫu (`MOXA-E2214`):**
+- **ConfigJson mẫu (`MOXA-E2210`):** độ phân giải đo chỉnh trực tiếp qua `PollIntervalMs` (mặc định `100` ms, sàn tối thiểu `50` ms) ở **Danh mục → Mẫu cấu hình máy**.
 
 ```json
 {
-  "Port": 502, "UnitId": 1, "TimeoutMs": 2000,
+  "Port": 502, "UnitId": 1, "TimeoutMs": 2000, "PollIntervalMs": 100,
   "ShotSource": "Counter", "CounterChannel": 0, "CounterHolding": false,
   "Counter32": true, "CounterLowWordFirst": false,
-  "AutoInput": 1, "AlarmInput": 2, "RunInput": 3,
+  "InjectInput": 0, "AutoInput": 1, "AlarmInput": 2,
+  "HoldPressInput": 3, "ChargeInput": 4, "MoldOpenInput": 5,
   "AlarmHoldSec": 5, "AutoHoldSec": 3, "CheckMoxaSetup": true
 }
 ```

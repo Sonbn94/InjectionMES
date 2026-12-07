@@ -96,24 +96,27 @@ namespace InjectionCollector.Drivers
     /// Máy cũ không có giao thức dữ liệu: lấy tín hiệu tiếp điểm (tự động, kết thúc chu kỳ, lỗi)
     /// đưa vào module I/O Modbus TCP gắn trong tủ máy.
     /// ConfigJson:
-    /// { "Port":502, "UnitId":1, "TimeoutMs":2000,
+    /// { "Port":502, "UnitId":1, "TimeoutMs":2000, "PollIntervalMs":100,
     ///   "ShotSource":"Counter",            // "Counter" = đọc thanh ghi bộ đếm của module; "Edge" = tự đếm sườn lên
     ///   "CounterChannel":-1,                // kênh DI đếm (>=0 và không khai CounterRegister -> CounterRegister = 2*CounterChannel)
     ///   "CounterRegister":0, "CounterHolding":false, "Counter32":true, "CounterLowWordFirst":true,
     ///   "CycleInput":0,                     // DI dùng cho chế độ Edge
     ///   "AutoInput":1, "AlarmInput":2, "RunInput":-1, // -1 = không dùng
+    ///   "InjectInput":0, "HoldPressInput":3, "ChargeInput":4, "MoldOpenInput":5, // -1 = không dùng; đo thời gian các pha chu kỳ
     ///   "InputsAreCoils":false, "AutoActiveLow":false, "AlarmActiveLow":false,
     ///   "AlarmHoldSec":0, "AutoHoldSec":0,  // giữ trạng thái thêm N giây để chống đèn nhấp nháy
     ///   "ShotOnlyInAuto":true,              // tùy chọn ghi đè (mặc định theo SysSettings "modbusShotAutoOnly"): chỉ tính shot khi AutoInput đang bật
     ///   "CheckMoxaSetup":false }
-    /// Ví dụ Moxa ioLogik E2214:
-    /// { "Port":502,"UnitId":1,"TimeoutMs":2000,"ShotSource":"Counter","CounterChannel":0,"CounterHolding":false,"Counter32":true,"CounterLowWordFirst":false,"AutoInput":1,"AlarmInput":2,"RunInput":3,"AlarmHoldSec":5,"AutoHoldSec":3,"CheckMoxaSetup":true }
+    /// Ví dụ Moxa ioLogik E2210:
+    /// { "Port":502,"UnitId":1,"TimeoutMs":2000,"PollIntervalMs":100,"ShotSource":"Counter","CounterChannel":0,"CounterHolding":false,"Counter32":true,"CounterLowWordFirst":false,"InjectInput":0,"AutoInput":1,"AlarmInput":2,"HoldPressInput":3,"ChargeInput":4,"MoldOpenInput":5,"AlarmHoldSec":5,"AutoHoldSec":3,"CheckMoxaSetup":true }
     /// Chế độ Edge chỉ chính xác khi chu kỳ đọc nhanh hơn nhiều so với độ dài xung (nên dùng Counter).
     /// </summary>
     public class ModbusIoDriver : IMachineDriver
     {
+        const double MaxPhaseSec = 600.0;
         readonly string _ip;
         readonly int _port, _timeout, _cycleIn, _autoIn, _alarmIn, _runIn, _counterCh;
+        readonly int _injIn, _holdIn, _chargeIn, _moldOpenIn;
         readonly byte _unit;
         readonly bool _useCounter, _counterHolding, _counter32, _lowFirst, _coils, _autoLow, _alarmLow, _checkMoxa;
         readonly bool? _shotOnlyInAuto;
@@ -123,6 +126,21 @@ namespace InjectionCollector.Drivers
         ModbusTcpClient _c;
         bool? _lastCycleBit;
         DateTime? _alarmSeenAt, _autoSeenAt;
+
+        // 07/12/2026: đo thời gian các pha chu kỳ ép từ tín hiệu DI (dùng Stopwatch monotonic để không bị lệch khi đồng hồ hệ thống nhảy)
+        bool? _prevInj, _prevHold, _prevCharge, _prevMoldOpen;
+        double? _injStart, _holdStart, _chargeStart, _moldOpenStart, _coolStart, _cycleStart;
+        bool _injMeasuredThisPulse;
+        double? _lastInjSec, _lastHoldSec, _lastFillHoldSec, _lastChargeSec, _lastCoolSec, _lastMoldOpenSec, _lastCycleSec;
+
+        static double MonoSec() { return System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency; }
+
+        void ResetPhaseTrackers()
+        {
+            _prevInj = _prevHold = _prevCharge = _prevMoldOpen = null;
+            _injStart = _holdStart = _chargeStart = _moldOpenStart = _coolStart = _cycleStart = null;
+            _injMeasuredThisPulse = false;
+        }
 
         public bool IsConnected { get { return _c != null; } }
 
@@ -144,6 +162,10 @@ namespace InjectionCollector.Drivers
             _autoIn = (int)MiniJson.Num(cfg, "AutoInput", -1);
             _alarmIn = (int)MiniJson.Num(cfg, "AlarmInput", -1);
             _runIn = (int)MiniJson.Num(cfg, "RunInput", -1);
+            _injIn = (int)MiniJson.Num(cfg, "InjectInput", -1);
+            _holdIn = (int)MiniJson.Num(cfg, "HoldPressInput", -1);
+            _chargeIn = (int)MiniJson.Num(cfg, "ChargeInput", -1);
+            _moldOpenIn = (int)MiniJson.Num(cfg, "MoldOpenInput", -1);
             _coils = Bool(cfg, "InputsAreCoils", false);
             _autoLow = Bool(cfg, "AutoActiveLow", false);
             _alarmLow = Bool(cfg, "AlarmActiveLow", false);
@@ -166,6 +188,7 @@ namespace InjectionCollector.Drivers
             _lastCycleBit = null;
             _alarmSeenAt = null;
             _autoSeenAt = null;
+            ResetPhaseTrackers();
             if (_checkMoxa && _counterCh >= 0)
             {
                 try
@@ -192,6 +215,7 @@ namespace InjectionCollector.Drivers
         public void Disconnect()
         {
             if (_c != null) { _c.Dispose(); _c = null; }
+            ResetPhaseTrackers();
         }
 
         public void SetOutput(int channel, bool on)
@@ -200,16 +224,24 @@ namespace InjectionCollector.Drivers
             _c.WriteCoil((ushort)channel, on);
         }
 
+        static double? ValidDur(double sec, double maxSec)
+        {
+            return sec > 0 && sec <= maxSec ? (double?)Math.Round(sec, 2) : null;
+        }
+
         public Reading Read()
         {
             var r = new Reading();
             bool shotOnlyInAuto = _shotOnlyInAuto ?? SysSettings.Bool("modbusShotAutoOnly");
             try
             {
-                int maxIn = Math.Max(Math.Max(_cycleIn, _autoIn), Math.Max(_alarmIn, _runIn));
+                int maxIn = Math.Max(
+                    Math.Max(Math.Max(_cycleIn, _autoIn), Math.Max(_alarmIn, _runIn)),
+                    Math.Max(Math.Max(_injIn, _holdIn), Math.Max(_chargeIn, _moldOpenIn)));
                 if (maxIn >= 0)
                 {
                     var bits = _c.ReadBits(_coils, 0, (ushort)(maxIn + 1));
+                    double tNow = MonoSec();
                     if (_autoIn >= 0)
                     {
                         bool auto = bits[_autoIn] ^ _autoLow;
@@ -235,6 +267,137 @@ namespace InjectionCollector.Drivers
                         if (_lastCycleBit == false && b && !(shotOnlyInAuto && r.AutoMode == false))
                             r.ExtraShots = 1;      // sườn lên = 1 shot (bỏ qua nếu chạy tay khi bật lọc Auto)
                         _lastCycleBit = b;
+                    }
+
+                    // 07/12/2026: đo thời gian các pha chu kỳ từ DI (chỉ tính khi máy đang Auto hoặc không khai AutoInput)
+                    bool hasPhaseTags = _injIn >= 0 || _holdIn >= 0 || _chargeIn >= 0 || _moldOpenIn >= 0;
+                    if (hasPhaseTags)
+                    {
+                        if (r.AutoMode == false)
+                        {
+                            ResetPhaseTrackers();
+                        }
+                        else
+                        {
+                            bool injOn = _injIn >= 0 && bits[_injIn];
+                            bool holdOn = _holdIn >= 0 && bits[_holdIn];
+                            bool chargeOn = _chargeIn >= 0 && bits[_chargeIn];
+                            bool openOn = _moldOpenIn >= 0 && bits[_moldOpenIn];
+
+                            // 1) Inject ACT (DI0): sườn lên bắt đầu chu kỳ phun; nếu Hold Press bật trong lúc Inject còn bật -> tách InjTime thuần
+                            if (_injIn >= 0)
+                            {
+                                if (_prevInj == false && injOn)
+                                {
+                                    if (_cycleStart.HasValue)
+                                    {
+                                        var cyc = ValidDur(tNow - _cycleStart.Value, 3600.0);
+                                        if (cyc.HasValue) { _lastCycleSec = cyc; r.CycleTimeSec = cyc; }
+                                    }
+                                    _cycleStart = tNow;
+                                    _injStart = tNow;
+                                    _injMeasuredThisPulse = false;
+                                }
+                                else if (_prevInj == true && !injOn)
+                                {
+                                    if (_injStart.HasValue)
+                                    {
+                                        double dur = tNow - _injStart.Value;
+                                        if (!_injMeasuredThisPulse)
+                                        {
+                                            var v = ValidDur(dur, MaxPhaseSec);
+                                            if (v.HasValue) _lastInjSec = v;
+                                            _injMeasuredThisPulse = true;
+                                        }
+                                        var fh = ValidDur(dur, MaxPhaseSec);
+                                        if (fh.HasValue) _lastFillHoldSec = fh;
+                                        if (_holdIn < 0) _coolStart = tNow;
+                                    }
+                                    _injStart = null;
+                                }
+                                _prevInj = injOn;
+                            }
+
+                            // 2) Hold Press ACT (DI3): thời gian nén / giữ áp; sườn lên cắt thời gian phun thuần nếu DI0 vẫn đang bật
+                            if (_holdIn >= 0)
+                            {
+                                if (_prevHold == false && holdOn)
+                                {
+                                    _holdStart = tNow;
+                                    if (_injStart.HasValue && !_injMeasuredThisPulse)
+                                    {
+                                        var v = ValidDur(tNow - _injStart.Value, MaxPhaseSec);
+                                        if (v.HasValue) _lastInjSec = v;
+                                        _injMeasuredThisPulse = true;
+                                    }
+                                }
+                                else if (_prevHold == true && !holdOn)
+                                {
+                                    if (_holdStart.HasValue)
+                                    {
+                                        var v = ValidDur(tNow - _holdStart.Value, MaxPhaseSec);
+                                        if (v.HasValue) _lastHoldSec = v;
+                                        if (_injStart.HasValue)
+                                        {
+                                            var fh = ValidDur(tNow - _injStart.Value, MaxPhaseSec);
+                                            if (fh.HasValue) _lastFillHoldSec = fh;
+                                        }
+                                    }
+                                    _holdStart = null;
+                                    _coolStart = tNow;      // hết giữ áp → bắt đầu làm nguội
+                                }
+                                _prevHold = holdOn;
+                            }
+
+                            // 3) Charge ACT (DI4): thời gian lấy nhựa / định lượng
+                            if (_chargeIn >= 0)
+                            {
+                                if (_prevCharge == false && chargeOn) _chargeStart = tNow;
+                                else if (_prevCharge == true && !chargeOn)
+                                {
+                                    if (_chargeStart.HasValue)
+                                    {
+                                        var v = ValidDur(tNow - _chargeStart.Value, MaxPhaseSec);
+                                        if (v.HasValue) _lastChargeSec = v;
+                                    }
+                                    _chargeStart = null;
+                                }
+                                _prevCharge = chargeOn;
+                            }
+
+                            // 4) Mold Open ACT (DI5): thời gian mở khuôn; sườn lên chốt thời gian làm nguội
+                            if (_moldOpenIn >= 0)
+                            {
+                                if (_prevMoldOpen == false && openOn)
+                                {
+                                    _moldOpenStart = tNow;
+                                    if (_coolStart.HasValue)
+                                    {
+                                        var cool = ValidDur(tNow - _coolStart.Value, MaxPhaseSec);
+                                        if (cool.HasValue) _lastCoolSec = cool;
+                                        _coolStart = null;
+                                    }
+                                }
+                                else if (_prevMoldOpen == true && !openOn)
+                                {
+                                    if (_moldOpenStart.HasValue)
+                                    {
+                                        var v = ValidDur(tNow - _moldOpenStart.Value, MaxPhaseSec);
+                                        if (v.HasValue) _lastMoldOpenSec = v;
+                                    }
+                                    _moldOpenStart = null;
+                                }
+                                _prevMoldOpen = openOn;
+                            }
+
+                            if (_lastInjSec.HasValue) r.Values["InjTime_s"] = _lastInjSec.Value;
+                            if (_lastHoldSec.HasValue) r.Values["HoldTime_s"] = _lastHoldSec.Value;
+                            if (_lastFillHoldSec.HasValue) r.Values["FillHoldTime_s"] = _lastFillHoldSec.Value;
+                            if (_lastChargeSec.HasValue) r.Values["ChargeTime_s"] = _lastChargeSec.Value;
+                            if (_lastCoolSec.HasValue) r.Values["CoolTime"] = _lastCoolSec.Value;
+                            if (_lastMoldOpenSec.HasValue) r.Values["MoldOpenTime_s"] = _lastMoldOpenSec.Value;
+                            if (_lastCycleSec.HasValue) r.Values["CycleTime_s"] = _lastCycleSec.Value;
+                        }
                     }
                 }
                 if (_useCounter)
