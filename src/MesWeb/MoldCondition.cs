@@ -159,7 +159,11 @@ namespace MesWeb
             int id = Convert.ToInt32(r.Rows[0]["ConditionId"]);
             string mc = Convert.ToString(Sql.Scalar("SELECT Code FROM dbo.Machine WHERE MachineId = @m", "@m", machine));
             c.Audit("Lưu điều kiện đúc", "Máy " + mc + ", phiên bản #" + id + (note == "" ? "" : " – " + note));
-            if (c.S("std", "false") == "true") Std(c, id, true);
+            if (c.S("std", "false") == "true")
+            {
+                Access.RequireEdit("cond", c, "Tài khoản chỉ có quyền lưu phiên bản mới, không có quyền đặt làm điều kiện CHUẨN.");
+                Std(c, id, true);
+            }
             return Json.Obj("id", id);
         }
 

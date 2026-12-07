@@ -7,8 +7,20 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-07 (i) – Kiểm soát chặt chẽ SMED Giai đoạn 1 + 2 & sửa 4 lỗi phân quyền Nhập liệu (gói `2026-12-07i_smed_kiem_soat_va_quyen_nhap`)
+- **Cài:** 07/12/2026 14:46 (`Database\83_SmedKiemSoat.sql`, `Web\MesWeb.exe`, `Web\wwwroot\app.js`, `Web\wwwroot\app.css`; không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-07i_smed_kiem_soat_va_quyen_nhap_20261207_144635\Web`.
+- **Lý do:** (1) siết chặt đo đạc, quy trình ghi nhận và phân tích quản trị thời gian thay khuôn (SMED) theo cỡ máy sát thực tế KTV thay xong mới bấm lắp khuôn; (2) sửa 4 lỗi phân quyền `canCreate`/`canEdit` tương tự lỗi Shot/PM phát hiện qua kiểm toán toàn hệ thống.
+- **Nội dung:**
+  - `Database\83_SmedKiemSoat.sql` (+ `THU_TU_CAI_DAT.txt`): thêm `dbo.Machine.ClampTon`, thêm `ChangeType`, `Technician`, `BackdateReason`, `OverReason/OverNote/OverBy/OverAt`, `AutoReasonApplied` vào `dbo.MoldChange`, bổ sung 6 mục lý do cấp 2 thay khuôn vào `dbo.StopReasonL2`.
+  - `src\InjectionCollector\Core\SysSettings.cs` & `SystemSettings.cs`: thêm 23 cài đặt động SMED (cửa sổ đo `-180p/+60p`, số shot ổn định `10`, giữ ổn định `5p`, định mức 3 cỡ máy `≤100T / 101–220T / >220T`, tự gán lý do dừng, ngưỡng lùi giờ & chốt chặn máy đang chạy).
+  - `src\MesWeb\Api.cs` & `Access.cs`: thêm cột `ClampTon` ở Danh mục Máy, `GET /api/moldchanges/techs`, chốt chặn máy đang chạy (`409 RUNNING_GUARD`) & ghi lùi giờ, tự động gán lý do dừng `KHUONKH`/`KHUON` theo 6 quy tắc chặt (không ghi đè lý do đã có, không nuốt dừng > 4h, hoàn tác sạch theo dấu `[MC#id]` khi xóa).
+  - `src\MesWeb\Analysis.cs`: bỏ N+1 query (gộp `Shot`, `StatusEvent`, `Shift`, `Reject`), trừ dừng ngoài khuôn khỏi `StopMin`, siết `StableShot`, gắn cờ `Ghi trễ` / `Dính chờ KH`, định mức theo `ClampTon`, đối chiếu Phế khởi động, thêm `POST /api/analysis/changeovers/{id}/explain` và `summary` (Median, `% Đạt`, xu hướng, KTV/Ca/Cỡ máy/Pareto vượt chuẩn).
+  - `src\MesWeb\wwwroot\app.js`, `app.css` & `MoldCondition.cs`: nâng cấp UI Thay khuôn & Phân tích SMED (KPI Median/`% Đạt`, biểu đồ xu hướng + Pareto, nút Giải trình ca đỏ, 4 tab tổng hợp, xuất Excel); sửa 4 lỗi `canCreate`/`canEdit` ở Điều kiện đúc (`Lưu bộ hiện tại`), Bàn giao ca (`Sửa sai`), Quét QR xác nhận (`canEdit('catalog')`) và Check sheet (`Không áp dụng`).
+- **Kiểm tra:** `node --check` 0 lỗi, MSBuild `Release|x86` 0 lỗi, `83_SmedKiemSoat.sql` PARSEONLY 0 lỗi, `99_SelfTest.sql` đạt `TẤT CẢ ĐỀU ĐÚNG`.
+
+---
 ## 2026-12-07 (h) – Sửa phân quyền nút Đọc kiểm tra (Shot) & Ghi PM khi quét QR khuôn (gói `2026-12-07h_sua_quyen_nhap_shot_pm`)
-- **Trạng thái:** Đã đóng gói & đồng bộ `Web\wwwroot\app.js` (chỉ giao diện JS, không đổi SQL / `MesWeb.exe` / `InjectionCollector.exe`).
+- **Cài:** 07/12/2026 14:26 (`Web\wwwroot\app.js`, không đổi SQL / `MesWeb.exe` / không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-07h_sua_quyen_nhap_shot_pm_20261207_142616\Web`.
 - **Lý do:** tài khoản Kỹ thuật viên chỉ có quyền **Nhập** (`Create`) ở chức năng *Shot khuôn* (không có quyền **Sửa/Xóa**) khi chụp QR khuôn bị ẩn 2 nút *Đọc kiểm tra* và *Ghi PM* (chỉ hiện mỗi nút *Đóng*), đồng thời ẩn tab *Nhập liệu* và dải *Khuôn chờ nhập số*.
 - **Nội dung:**
   - `src\MesWeb\wwwroot\app.js` (`pageMoldShot`): tách riêng `create = canCreate('moldshot')` cho tab *Nhập liệu*, dải *Khuôn chờ nhập số*, chọn sẵn khuôn khi quét QR / từ *Hoạt động máy* và 2 nút *Đọc kiểm tra* / *Ghi PM* trong hộp thoại chi tiết khuôn; giữ nguyên `edit = canEdit('moldshot')` cho nút *Xác nhận* / *Xóa*; đồng bộ nút *Gán/Đổi mã QR* theo `canEdit('catalog')` khớp với `Access.cs`.
@@ -2559,3 +2571,9 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-07f_moxa_tag_chu_ky** lúc 2026-12-07 13:00:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07f_moxa_tag_chu_ky_20261207_130008`
 
 > **Đã cài gói 2026-12-07g_agent_ux_user_del** lúc 2026-12-07 13:23:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07g_agent_ux_user_del_20261207_132345`
+
+> **Đã cài gói 2026-12-07h_sua_quyen_nhap_shot_pm** lúc 2026-12-07 14:26:27 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07h_sua_quyen_nhap_shot_pm_20261207_142616`
+
+> **Đã cài gói 2026-12-07i_smed_kiem_soat_va_quyen_nhap** lúc 2026-12-07 14:46:02 – CÓ LỖI – xem CapNhat_ketqua.txt. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07i_smed_kiem_soat_va_quyen_nhap_20261207_144549`
+
+> **Đã cài gói 2026-12-07i_smed_kiem_soat_va_quyen_nhap** lúc 2026-12-07 14:46:43 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07i_smed_kiem_soat_va_quyen_nhap_20261207_144635`

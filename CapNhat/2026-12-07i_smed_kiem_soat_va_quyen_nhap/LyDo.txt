@@ -1,0 +1,8 @@
+Ngày: 07/12/2026
+Lý do: Triển khai kiểm soát chặt chẽ Thời gian thay khuôn (SMED Giai đoạn 1 + 2) và sửa 4 lỗi phân quyền Nhập (canCreate) / Sửa-Xóa (canEdit) phát hiện qua kiểm toán toàn hệ thống.
+Thay đổi:
+- Database\83_SmedKiemSoat.sql: thêm Machine.ClampTon (lực kẹp Tấn), thêm ChangeType/Technician/BackdateReason/OverReason/OverNote/OverBy/OverAt/AutoReasonApplied vào dbo.MoldChange, bổ sung lý do cấp 2 thay khuôn vào dbo.StopReasonL2.
+- SysSettings.cs & SystemSettings.cs: thêm 23 cài đặt động cho SMED (cửa sổ đo, số shot ổn định, giữ ổn định, định mức 3 cỡ máy Nhỏ/Trung/Lớn, tự động gán lý do dừng, ngưỡng lùi giờ & chốt chặn máy đang chạy).
+- Api.cs & Access.cs: thêm ClampTon ở Danh mục Máy, API /api/moldchanges/techs, chốt chặn máy đang chạy & ghi lùi giờ, tự động gán lý do dừng KHUONKH/KHUON theo 6 quy tắc chặt (không ghi đè, không nuốt dừng > 4h, hoàn tác sạch khi xóa).
+- Analysis.cs: bỏ N+1 query, trừ dừng ngoài khuôn (KHONGKH/BAOTRI...) khỏi StopMin, siết StableShot (giữ ổn định 5p), gắn cờ Ghi trễ / Dính chờ KH, định mức theo cỡ máy, đối chiếu Phế khởi động, API giải trình vượt chuẩn (/api/analysis/changeovers/{id}/explain) và khối summary (Median, % Đạt, xu hướng, KTV/Ca/Cỡ máy/Pareto vượt chuẩn).
+- app.js, app.css & MoldCondition.cs: nâng cấp UI Thay khuôn & Phân tích SMED (biểu đồ xu hướng + Pareto, giải trình ca đỏ, 4 tab tổng hợp, xuất Excel); đồng thời sửa 4 lỗi phân quyền canCreate/canEdit ở Điều kiện đúc, Bàn giao ca, Quét QR xác nhận và Check sheet.

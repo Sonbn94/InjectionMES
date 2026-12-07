@@ -58,6 +58,7 @@ namespace MesWeb
             w.Map("GET", "/api/analysis/stops", Role.Viewer, Stops);
             w.Map("GET", "/api/analysis/molds", Role.Viewer, Molds);
             w.Map("GET", "/api/analysis/changeovers", Role.Viewer, Changeovers);
+            w.Map("POST", "/api/analysis/changeovers/{id}/explain", Role.Supervisor, ExplainChangeover);
         }
 
         /// <summary>Khoảng ngày [from, to] (cả 2 ngày) từ ?from=yyyy-MM-dd&amp;to=; mặc định 7 ngày gần nhất, tối đa 366 ngày.</summary>
@@ -455,22 +456,138 @@ namespace MesWeb
                 "@a", from, "@b", to.AddDays(1), "@f", from, "@t", to, "@m", (object)c.QInt("machine"));
         }
 
-        // ================================================================== A2: thời gian thay khuôn (SMED)
+        // ================================================================== A2: thời gian thay khuôn (SMED – GĐ 1+2, 07/12/2026)
         internal class ShotPt { public DateTime Ts; public double Cycle; public int Delta; }
+        internal class EvPt { public DateTime Start, End; public int Status; public string Reason; }
+        internal class ShiftDef { public int Id; public string Name; public TimeSpan Start, End; }
+        internal class SmedCfg
+        {
+            public int WinBefore, WinAfter, StableShots, StableHoldMin, LateLogMin, MaxPureStopMin;
+            public double CycleFactor, BadFactor;
+            public int T1Max, T2Max, T1Stop, T1Adj, T2Stop, T2Adj, T3Stop, T3Adj;
+            public static SmedCfg Load()
+            {
+                return new SmedCfg
+                {
+                    WinBefore = Math.Max(30, SysSettings.Int("smedWindowBeforeMin")),
+                    WinAfter = Math.Max(15, SysSettings.Int("smedWindowAfterMin")),
+                    StableShots = Math.Max(3, SysSettings.Int("smedStableShots")),
+                    CycleFactor = Math.Max(1.05, SysSettings.Num("smedCycleFactor")),
+                    StableHoldMin = Math.Max(0, SysSettings.Int("smedStableHoldMin")),
+                    LateLogMin = Math.Max(5, SysSettings.Int("smedLateLogMin")),
+                    MaxPureStopMin = Math.Max(60, SysSettings.Int("smedMaxPureStopMin")),
+                    T1Max = SysSettings.Int("smedTier1MaxTon"),
+                    T2Max = SysSettings.Int("smedTier2MaxTon"),
+                    T1Stop = SysSettings.Int("smedT1StopMin"),
+                    T1Adj = SysSettings.Int("smedT1AdjMin"),
+                    T2Stop = SysSettings.Int("smedT2StopMin"),
+                    T2Adj = SysSettings.Int("smedT2AdjMin"),
+                    T3Stop = SysSettings.Int("smedT3StopMin"),
+                    T3Adj = SysSettings.Int("smedT3AdjMin"),
+                    BadFactor = Math.Max(1.0, SysSettings.Num("smedBadFactor"))
+                };
+            }
+        }
+
+        static object ExplainChangeover(Ctx c)
+        {
+            if (!Api.SmedInstalled()) throw new ApiException(400, "Chưa cài đặt 83_SmedKiemSoat.sql.");
+            int id;
+            if (!int.TryParse(c.Route["id"], out id)) throw new ApiException(400, "Mã thay khuôn không hợp lệ.");
+            string reason = (c.S("overReason", "") ?? "").Trim();
+            string note = (c.S("overNote", "") ?? "").Trim();
+            if (reason == "") throw new ApiException(400, "Chọn nguyên nhân vượt chuẩn SMED.");
+            if (reason.Length > 100) reason = reason.Substring(0, 100);
+            if (note.Length > 300) note = note.Substring(0, 300);
+            int n = Sql.Exec(
+                "UPDATE dbo.MoldChange SET OverReason = @r, OverNote = @n, OverBy = @u, OverAt = SYSDATETIME() WHERE Id = @id AND MoldId IS NOT NULL",
+                "@r", reason, "@n", note == "" ? (object)DBNull.Value : note, "@u", c.Session.UserName, "@id", id);
+            if (n == 0) throw new ApiException(404, "Không tìm thấy lần lắp khuôn này.");
+            c.Audit("Giải trình SMED", "Lần lắp khuôn #" + id + ": " + reason + (note != "" ? " – " + note : ""));
+            return Json.Obj("ok", true, "id", id, "overReason", reason, "overNote", note, "overBy", c.Session.UserName, "overAt", DateTime.Now);
+        }
+
+        static double? Median(List<double> xs)
+        {
+            if (xs == null || xs.Count == 0) return null;
+            xs.Sort();
+            int n = xs.Count;
+            double m = (n % 2 == 1) ? xs[n / 2] : (xs[n / 2 - 1] + xs[n / 2]) / 2.0;
+            return Math.Round(m, 1);
+        }
+
+        static double? Avg(List<double> xs)
+        {
+            return xs == null || xs.Count == 0 ? (double?)null : Math.Round(xs.Average(), 1);
+        }
+
+        static void ResolveShift(List<ShiftDef> shifts, DateTime t, out int shiftId, out DateTime shiftDate, out string shiftName)
+        {
+            shiftId = 0; shiftDate = t.Date; shiftName = "";
+            TimeSpan tod = t.TimeOfDay;
+            foreach (var s in shifts)
+            {
+                if (s.End > s.Start)
+                {
+                    if (tod >= s.Start && tod < s.End) { shiftId = s.Id; shiftDate = t.Date; shiftName = s.Name; return; }
+                }
+                else
+                {
+                    if (tod >= s.Start) { shiftId = s.Id; shiftDate = t.Date; shiftName = s.Name; return; }
+                    if (tod < s.End) { shiftId = s.Id; shiftDate = t.Date.AddDays(-1); shiftName = s.Name; return; }
+                }
+            }
+        }
+
+        static Dictionary<string, object> AggGroup(string key, string label, List<Dictionary<string, object>> rows)
+        {
+            var stops = new List<double>(); var adjs = new List<double>(); var tots = new List<double>();
+            int onT = 0, eval = 0, red = 0; long sShots = 0;
+            foreach (var r in rows)
+            {
+                bool valid = Convert.ToString(r["Quality"]) != "WAIT_MIXED";
+                if (valid && r["StopMin"] != null) stops.Add(Convert.ToDouble(r["StopMin"]));
+                if (r["AdjustMin"] != null) adjs.Add(Convert.ToDouble(r["AdjustMin"]));
+                if (valid && r["TotalMin"] != null)
+                {
+                    tots.Add(Convert.ToDouble(r["TotalMin"]));
+                    eval++;
+                    if (r["OnTarget"] is bool && (bool)r["OnTarget"]) onT++;
+                    if (r["Level"] != null && Convert.ToInt32(r["Level"]) == 2) red++;
+                }
+                if (r["StartupShots"] != null) sShots += Convert.ToInt64(r["StartupShots"]);
+            }
+            return new Dictionary<string, object>
+            {
+                { "Key", key }, { "Label", label }, { "Count", rows.Count }, { "EvalCount", eval },
+                { "AvgStop", Avg(stops) }, { "AvgAdj", Avg(adjs) }, { "AvgTotal", Avg(tots) }, { "MedTotal", Median(tots) },
+                { "OnTargetPct", eval > 0 ? (object)Math.Round(onT * 100.0 / eval, 1) : null },
+                { "RedCount", red }, { "StartupShots", sShots }
+            };
+        }
 
         /// <summary>
-        /// GET /api/analysis/changeovers?from&amp;to&amp;machine – mỗi lần LẮP khuôn trong các ngày đã chọn:
-        ///   shot cuối của khuôn trước → (dừng thay khuôn) → shot đầu khuôn mới → (chỉnh máy) → shot ổn định đầu tiên
-        ///   = 5 shot liền nhau, chu kỳ ≤ max(1,2 × chuẩn, 1,1 × trung vị chu kỳ thực), cách nhau ≤ 2 × ngưỡng đó + 5 giây.
-        /// Giờ ghi lắp khuôn là lúc bấm Ghi (có thể trễ) → lần dừng thay khuôn = khoảng trống shot dài nhất quanh lúc ghi tháo / lắp (± 60 phút).
+        /// GET /api/analysis/changeovers?from&amp;to&amp;machine – phân tích SMED nâng cao (GĐ 1+2):
+        /// - Bỏ N+1 query (gộp Shot, StatusEvent, Reject, Shift).
+        /// - Cắt đoạn dừng ngoài khuôn (KHONGKH/BAOTRI...) khỏi StopMin, gắn cờ Dính chờ KH / Ghi trễ.
+        /// - Siết StableShot (số shot ổn định + giữ ổn định không dừng > 3 phút).
+        /// - Áp định mức theo cỡ máy (ClampTon), đối chiếu Phế khởi động, trả thêm summary (Median, % Đạt, xu hướng, KTV/Ca/Cỡ máy/Pareto vượt chuẩn).
         /// </summary>
         static object Changeovers(Ctx c)
         {
             DateTime from, to; Days(c, out from, out to);
+            bool sm = Api.SmedInstalled(), inst = Installed();
+            var cfg = SmedCfg.Load();
+            string extraCols = sm
+                ? ", m.ClampTon, mc.ChangeType, ISNULL(mc.Technician, mc.CreatedBy) AS Technician, ISNULL(NULLIF(tu.FullName, N''), ISNULL(mc.Technician, mc.CreatedBy)) AS TechName, " +
+                  "mc.BackdateReason, mc.OverReason, mc.OverNote, mc.OverBy, mc.OverAt, mc.AutoReasonApplied "
+                : ", CAST(NULL AS int) AS ClampTon, 'PLANNED' AS ChangeType, mc.CreatedBy AS Technician, mc.CreatedBy AS TechName, " +
+                  "CAST(NULL AS nvarchar(200)) AS BackdateReason, CAST(NULL AS nvarchar(100)) AS OverReason, CAST(NULL AS nvarchar(300)) AS OverNote, CAST(NULL AS nvarchar(50)) AS OverBy, CAST(NULL AS datetime2(0)) AS OverAt, CAST(0 AS bit) AS AutoReasonApplied ";
             var mounts = Sql.Query(
                 "SELECT TOP (400) mc.Id, mc.MachineId, m.Code AS Machine, mc.MoldId, " + MoldName + " AS Mold, md.Cavity, md.StdCycleSec, mc.StartTime, mc.CreatedBy, " +
-                "  pv.MoldId AS PrevMoldId, pv.Mold AS PrevMold, pv.StartTime AS PrevStart, un.StartTime AS UnmountTime, nx.StartTime AS NextStart " +
+                "  pv.MoldId AS PrevMoldId, pv.Mold AS PrevMold, pv.StartTime AS PrevStart, un.StartTime AS UnmountTime, nx.StartTime AS NextStart" + extraCols +
                 "FROM dbo.MoldChange mc JOIN dbo.Machine m ON m.MachineId = mc.MachineId JOIN dbo.Mold md ON md.MoldId = mc.MoldId " +
+                (sm ? "LEFT JOIN dbo.AppUser tu ON tu.UserName = ISNULL(mc.Technician, mc.CreatedBy) " : "") +
                 "OUTER APPLY (SELECT TOP (1) p.MoldId, p.StartTime, CASE WHEN x.Model IS NULL AND x.Item IS NULL THEN x.Code ELSE ISNULL(x.Model, N'') + N' / ' + ISNULL(x.Item, N'') + ISNULL(N' #' + x.MoldNo, N'') END AS Mold " +
                 "  FROM dbo.MoldChange p JOIN dbo.Mold x ON x.MoldId = p.MoldId WHERE p.MachineId = mc.MachineId AND p.MoldId IS NOT NULL " +
                 "  AND (p.StartTime < mc.StartTime OR (p.StartTime = mc.StartTime AND p.Id < mc.Id)) ORDER BY p.StartTime DESC, p.Id DESC) pv " +
@@ -480,37 +597,293 @@ namespace MesWeb
                 "  AND (n.StartTime > mc.StartTime OR (n.StartTime = mc.StartTime AND n.Id > mc.Id)) ORDER BY n.StartTime, n.Id) nx " +
                 "WHERE mc.MoldId IS NOT NULL AND mc.StartTime >= @a AND mc.StartTime < @b AND (@m IS NULL OR mc.MachineId = @m) ORDER BY mc.StartTime DESC",
                 "@a", from, "@b", to.AddDays(1), "@m", (object)c.QInt("machine"));
+
             var list = new List<Dictionary<string, object>>();
-            foreach (DataRow r in mounts.Rows)
+            if (mounts.Rows.Count == 0)
+                return Json.Obj("from", from.ToString("yyyy-MM-dd"), "to", to.ToString("yyyy-MM-dd"), "smedInstalled", sm, "rows", list,
+                                "summary", Json.Obj("total", 0, "evalCount", 0, "onTargetPct", null, "redCount", 0, "redUnexplained", 0,
+                                    "lateLogCount", 0, "waitMixedCount", 0, "avgStop", null, "avgAdj", null, "avgTotal", null,
+                                    "medStop", null, "medAdj", null, "medTotal", null, "totalStartupShots", 0, "totalStartupParts", 0,
+                                    "totalReportedStartupRejects", 0, "byTech", new object[0], "byShift", new object[0], "byTier", new object[0],
+                                    "byOverReason", new object[0], "trend", new object[0]));
+
+            // Gộp truy vấn Shot, StatusEvent, Shift, Reject (chỉ 4 query cố định thay vì N+1)
+            var mIds = new HashSet<int>();
+            DateTime minLo = DateTime.MaxValue, maxHi = DateTime.MinValue;
+            var rowBounds = new Tuple<DateTime, DateTime>[mounts.Rows.Count];
+            for (int idx = 0; idx < mounts.Rows.Count; idx++)
             {
+                DataRow r = mounts.Rows[idx];
+                int mid = Convert.ToInt32(r["MachineId"]);
+                mIds.Add(mid);
+                DateTime start = (DateTime)r["StartTime"];
+                DateTime lo = start.AddHours(-8), hi = start.AddHours(8);
+                if (!(r["PrevStart"] is DBNull) && (DateTime)r["PrevStart"] > lo) lo = (DateTime)r["PrevStart"];
+                if (!(r["NextStart"] is DBNull) && (DateTime)r["NextStart"] < hi) hi = (DateTime)r["NextStart"];
+                rowBounds[idx] = Tuple.Create(lo, hi);
+                if (lo < minLo) minLo = lo;
+                if (hi > maxHi) maxHi = hi;
+            }
+            string mCsv = string.Join(",", mIds);
+
+            // 1. Shots gộp theo MachineId
+            var shotsByM = new Dictionary<int, List<ShotPt>>();
+            var tShots = Sql.Query(
+                "SELECT MachineId, Ts, CycleTimeSec, ShotDelta FROM dbo.Shot " +
+                "WHERE MachineId IN (SELECT CAST(value AS int) FROM STRING_SPLIT(@ms, ',')) AND Ts >= @lo AND Ts < @hi ORDER BY MachineId, Ts",
+                "@ms", mCsv, "@lo", minLo, "@hi", maxHi);
+            foreach (DataRow s in tShots.Rows)
+            {
+                int mid = Convert.ToInt32(s[0]);
+                List<ShotPt> bucket;
+                if (!shotsByM.TryGetValue(mid, out bucket)) { bucket = new List<ShotPt>(); shotsByM[mid] = bucket; }
+                bucket.Add(new ShotPt { Ts = (DateTime)s[1], Cycle = s[2] is DBNull ? 0 : Convert.ToDouble(s[2]), Delta = s[3] is DBNull ? 1 : Convert.ToInt32(s[3]) });
+            }
+
+            // 2. StatusEvent gộp theo MachineId (lấy dư 12h trước minLo để lấy đủ đoạn dừng vắt qua mốc)
+            var evsByM = new Dictionary<int, List<EvPt>>();
+            var tEvs = Sql.Query(
+                "SELECT MachineId, StartTime, Status, ReasonCode FROM dbo.StatusEvent " +
+                "WHERE MachineId IN (SELECT CAST(value AS int) FROM STRING_SPLIT(@ms, ',')) AND StartTime >= @lo AND StartTime < @hi ORDER BY MachineId, StartTime, Id",
+                "@ms", mCsv, "@lo", minLo.AddHours(-12), "@hi", maxHi);
+            foreach (DataRow e in tEvs.Rows)
+            {
+                int mid = Convert.ToInt32(e[0]);
+                List<EvPt> bucket;
+                if (!evsByM.TryGetValue(mid, out bucket)) { bucket = new List<EvPt>(); evsByM[mid] = bucket; }
+                bucket.Add(new EvPt { Start = (DateTime)e[1], End = DateTime.Now, Status = Convert.ToInt32(e[2]), Reason = e[3] is DBNull ? null : Convert.ToString(e[3]) });
+            }
+            foreach (var kv in evsByM)
+            {
+                var b = kv.Value;
+                for (int i = 0; i + 1 < b.Count; i++) b[i].End = b[i + 1].Start;
+            }
+
+            // 3. Ca làm việc
+            var shifts = new List<ShiftDef>();
+            var tSh = Sql.Query("SELECT ShiftId, Name, StartTime, EndTime FROM dbo.Shift WHERE Active = 1 ORDER BY ShiftId");
+            foreach (DataRow sr in tSh.Rows)
+                shifts.Add(new ShiftDef { Id = Convert.ToInt32(sr[0]), Name = Convert.ToString(sr[1]), Start = (TimeSpan)sr[2], End = (TimeSpan)sr[3] });
+
+            // 4. Phế khởi động (IsStartup = 1) gộp theo MachineId + MoldId + ShiftDate + ShiftId
+            var startupRej = new Dictionary<string, long>();
+            if (inst)
+            {
+                var tRej = Sql.Query(
+                    "SELECT r.MachineId, ISNULL(r.MoldId, 0) AS MoldId, r.ShiftDate, r.ShiftId, SUM(CAST(r.Qty AS bigint)) AS Qty " +
+                    "FROM dbo.Reject r WHERE r.ShiftDate BETWEEN @f AND @t AND " + StartupSql +
+                    " AND r.MachineId IN (SELECT CAST(value AS int) FROM STRING_SPLIT(@ms, ',')) GROUP BY r.MachineId, ISNULL(r.MoldId, 0), r.ShiftDate, r.ShiftId",
+                    "@f", from.AddDays(-1), "@t", to.AddDays(1), "@ms", mCsv);
+                foreach (DataRow rr in tRej.Rows)
+                {
+                    string rk = Convert.ToInt32(rr[0]) + ":" + Convert.ToInt32(rr[1]) + ":" + ((DateTime)rr[2]).ToString("yyyyMMdd") + ":" + Convert.ToInt32(rr[3]);
+                    startupRej[rk] = Convert.ToInt64(rr[4]);
+                }
+            }
+
+            // Tính từng dòng SMED
+            var validStops = new List<double>(); var validAdjs = new List<double>(); var validTots = new List<double>();
+            int evalCount = 0, onTargetCount = 0, redCount = 0, redUnexplained = 0, lateLogCount = 0, waitMixedCount = 0;
+            long totalStartupShots = 0, totalStartupParts = 0, totalRepRej = 0;
+            var grpTech = new Dictionary<string, Tuple<string, List<Dictionary<string, object>>>>();
+            var grpShift = new Dictionary<string, Tuple<string, List<Dictionary<string, object>>>>();
+            var grpTier = new Dictionary<string, Tuple<string, List<Dictionary<string, object>>>>();
+            var grpTrend = new Dictionary<string, List<Dictionary<string, object>>>();
+            var overCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            for (int idx = 0; idx < mounts.Rows.Count; idx++)
+            {
+                DataRow r = mounts.Rows[idx];
+                int mid = Convert.ToInt32(r["MachineId"]);
+                int moldId = Convert.ToInt32(r["MoldId"]);
                 DateTime start = (DateTime)r["StartTime"];
                 DateTime unmount = r["UnmountTime"] is DBNull ? start : (DateTime)r["UnmountTime"];
                 double std = r["StdCycleSec"] is DBNull ? 0 : Convert.ToDouble(r["StdCycleSec"]);
                 int cav = r["Cavity"] is DBNull ? 1 : Convert.ToInt32(r["Cavity"]);
-                DateTime lo = start.AddHours(-8), hi = start.AddHours(8);
-                if (!(r["PrevStart"] is DBNull) && (DateTime)r["PrevStart"] > lo) lo = (DateTime)r["PrevStart"];
-                if (!(r["NextStart"] is DBNull) && (DateTime)r["NextStart"] < hi) hi = (DateTime)r["NextStart"];
-                var t = Sql.Query("SELECT Ts, CycleTimeSec, ShotDelta FROM dbo.Shot WHERE MachineId = @m AND Ts >= @lo AND Ts < @hi ORDER BY Ts",
-                                  "@m", r["MachineId"], "@lo", lo, "@hi", hi);
-                var shots = new List<ShotPt>(t.Rows.Count);
-                foreach (DataRow s in t.Rows)
-                    shots.Add(new ShotPt { Ts = (DateTime)s[0], Cycle = s[1] is DBNull ? 0 : Convert.ToDouble(s[1]), Delta = s[2] is DBNull ? 1 : Convert.ToInt32(s[2]) });
-                var o = Smed(shots, unmount < start ? unmount : start, start, std);
-                o["Id"] = r["Id"]; o["Machine"] = r["Machine"]; o["MoldId"] = r["MoldId"]; o["Mold"] = r["Mold"]; o["PrevMold"] = r["PrevMold"];
+                int? ton = r["ClampTon"] is DBNull ? (int?)null : Convert.ToInt32(r["ClampTon"]);
+                DateTime lo = rowBounds[idx].Item1, hi = rowBounds[idx].Item2;
+
+                // Cắt dãy shot của máy trong [lo, hi) bằng tìm kiếm nhị phân
+                var subShots = SliceShots(shotsByM.ContainsKey(mid) ? shotsByM[mid] : null, lo, hi);
+                var evs = evsByM.ContainsKey(mid) ? evsByM[mid] : null;
+                var o = Smed(subShots, evs, unmount < start ? unmount : start, start, std, cfg);
+
+                // Định mức theo cỡ máy
+                int tier = !ton.HasValue ? 2 : (ton.Value <= cfg.T1Max ? 1 : (ton.Value <= cfg.T2Max ? 2 : 3));
+                string tierLabel = tier == 1 ? "Nhỏ (≤" + cfg.T1Max + "T)" : (tier == 2 ? "Trung (" + (cfg.T1Max + 1) + "–" + cfg.T2Max + "T)" : "Lớn (>" + cfg.T2Max + "T)");
+                int tStop = tier == 1 ? cfg.T1Stop : (tier == 2 ? cfg.T2Stop : cfg.T3Stop);
+                int tAdj = tier == 1 ? cfg.T1Adj : (tier == 2 ? cfg.T2Adj : cfg.T3Adj);
+                int tTot = tStop + tAdj;
+                double badTot = Math.Round(tTot * cfg.BadFactor, 1);
+
+                double? stopM = o["StopMin"] == null ? (double?)null : Convert.ToDouble(o["StopMin"]);
+                double? adjM = o["AdjustMin"] == null ? (double?)null : Convert.ToDouble(o["AdjustMin"]);
+                double? totM = o["TotalMin"] == null ? (double?)null : Convert.ToDouble(o["TotalMin"]);
+                string qual = Convert.ToString(o["Quality"]);
+                bool isValidStop = qual != "WAIT_MIXED";
+
+                int level = 0;
+                bool? onTarget = null;
+                if (totM.HasValue && isValidStop)
+                {
+                    onTarget = totM.Value <= tTot;
+                    if (totM.Value > badTot || (stopM.HasValue && stopM.Value > tStop * 1.5) || (adjM.HasValue && adjM.Value > tAdj * 1.5)) level = 2;
+                    else if (totM.Value > tTot) level = 1;
+                }
+                else if (adjM.HasValue && adjM.Value > tAdj * 1.5) level = 2;
+
+                int shId; DateTime shDate; string shName;
+                ResolveShift(shifts, o["FirstShot"] is DateTime ? (DateTime)o["FirstShot"] : start, out shId, out shDate, out shName);
+                long? sParts = o["StartupShots"] == null ? (long?)null : Convert.ToInt64(o["StartupShots"]) * cav;
+                long repRej = 0;
+                if (inst && shId > 0)
+                {
+                    string rk1 = mid + ":" + moldId + ":" + shDate.ToString("yyyyMMdd") + ":" + shId;
+                    string rk0 = mid + ":0:" + shDate.ToString("yyyyMMdd") + ":" + shId;
+                    long q1, q0;
+                    if (startupRej.TryGetValue(rk1, out q1)) repRej += q1;
+                    if (startupRej.TryGetValue(rk0, out q0)) repRej += q0;
+                }
+
+                string techKey = Convert.ToString(r["Technician"]) ?? "";
+                string techName = Convert.ToString(r["TechName"]) ?? techKey;
+                string overReason = r["OverReason"] is DBNull ? null : Convert.ToString(r["OverReason"]);
+                string overNote = r["OverNote"] is DBNull ? null : Convert.ToString(r["OverNote"]);
+
+                o["Id"] = r["Id"]; o["Machine"] = r["Machine"]; o["MoldId"] = moldId; o["Mold"] = r["Mold"]; o["PrevMold"] = r["PrevMold"];
                 o["MountTime"] = start; o["UnmountTime"] = r["UnmountTime"]; o["CreatedBy"] = r["CreatedBy"]; o["StdCycle"] = std;
-                o["StartupParts"] = o["StartupShots"] == null ? null : (object)(Convert.ToInt64(o["StartupShots"]) * cav);
+                o["ClampTon"] = ton; o["Tier"] = tier; o["TierLabel"] = tierLabel;
+                o["TargetStopMin"] = tStop; o["TargetAdjMin"] = tAdj; o["TargetTotalMin"] = tTot; o["BadTotalMin"] = badTot;
+                o["Level"] = level; o["OnTarget"] = onTarget;
+                o["ChangeType"] = Convert.ToString(r["ChangeType"]);
+                o["Technician"] = techKey; o["TechnicianName"] = techName;
+                o["ShiftName"] = shName; o["ShiftDate"] = shDate.ToString("yyyy-MM-dd");
+                o["BackdateReason"] = r["BackdateReason"] is DBNull ? null : Convert.ToString(r["BackdateReason"]);
+                o["OverReason"] = overReason; o["OverNote"] = overNote;
+                o["OverBy"] = r["OverBy"] is DBNull ? null : Convert.ToString(r["OverBy"]);
+                o["OverAt"] = r["OverAt"] is DBNull ? null : r["OverAt"];
+                o["AutoReasonApplied"] = !(r["AutoReasonApplied"] is DBNull) && Convert.ToBoolean(r["AutoReasonApplied"]);
+                o["StartupParts"] = sParts;
+                o["ReportedStartupRejects"] = inst ? (object)repRej : null;
+                o["RejectGap"] = (inst && sParts.HasValue && sParts.Value >= 10 && repRej == 0);
                 list.Add(o);
+
+                // Cộng dồn summary
+                if (qual == "LATE_LOG") lateLogCount++;
+                if (qual == "WAIT_MIXED") waitMixedCount++;
+                if (isValidStop && stopM.HasValue) validStops.Add(stopM.Value);
+                if (adjM.HasValue) validAdjs.Add(adjM.Value);
+                if (isValidStop && totM.HasValue)
+                {
+                    validTots.Add(totM.Value);
+                    evalCount++;
+                    if (onTarget == true) onTargetCount++;
+                }
+                if (level == 2)
+                {
+                    redCount++;
+                    if (string.IsNullOrEmpty(overReason)) redUnexplained++;
+                }
+                if (!string.IsNullOrEmpty(overReason))
+                    overCounts[overReason] = (overCounts.ContainsKey(overReason) ? overCounts[overReason] : 0) + 1;
+                if (o["StartupShots"] != null) totalStartupShots += Convert.ToInt64(o["StartupShots"]);
+                if (sParts.HasValue) totalStartupParts += sParts.Value;
+                totalRepRej += repRej;
+
+                // Nhóm theo KTV, Ca, Cỡ máy, Ngày xu hướng
+                if (!grpTech.ContainsKey(techKey)) grpTech[techKey] = Tuple.Create(techName, new List<Dictionary<string, object>>());
+                grpTech[techKey].Item2.Add(o);
+                string shKey = shName == "" ? "(Khác)" : shName;
+                if (!grpShift.ContainsKey(shKey)) grpShift[shKey] = Tuple.Create(shKey, new List<Dictionary<string, object>>());
+                grpShift[shKey].Item2.Add(o);
+                string tk = "T" + tier;
+                if (!grpTier.ContainsKey(tk)) grpTier[tk] = Tuple.Create(tierLabel, new List<Dictionary<string, object>>());
+                grpTier[tk].Item2.Add(o);
+                string dayKey = shDate.ToString("yyyy-MM-dd");
+                if (!grpTrend.ContainsKey(dayKey)) grpTrend[dayKey] = new List<Dictionary<string, object>>();
+                grpTrend[dayKey].Add(o);
             }
-            return Json.Obj("from", from.ToString("yyyy-MM-dd"), "to", to.ToString("yyyy-MM-dd"), "rows", list);
+
+            var byTech = grpTech.Select(kv => AggGroup(kv.Key, kv.Value.Item1, kv.Value.Item2)).OrderByDescending(x => Convert.ToDouble(x["AvgTotal"] ?? 0)).ToList();
+            var byShift = grpShift.Select(kv => AggGroup(kv.Key, kv.Value.Item1, kv.Value.Item2)).OrderBy(x => Convert.ToString(x["Label"])).ToList();
+            var byTier = grpTier.Select(kv => AggGroup(kv.Key, kv.Value.Item1, kv.Value.Item2)).OrderBy(x => Convert.ToString(x["Key"])).ToList();
+            var byOverReason = overCounts.OrderByDescending(kv => kv.Value).Select(kv => Json.Obj("Reason", kv.Key, "Count", kv.Value)).ToList();
+            var trend = grpTrend.OrderBy(kv => kv.Key).Select(kv =>
+            {
+                var tots = new List<double>(); var tgts = new List<double>(); int onT = 0;
+                foreach (var r in kv.Value)
+                {
+                    if (Convert.ToString(r["Quality"]) != "WAIT_MIXED" && r["TotalMin"] != null)
+                    {
+                        tots.Add(Convert.ToDouble(r["TotalMin"]));
+                        tgts.Add(Convert.ToDouble(r["TargetTotalMin"]));
+                        if (r["OnTarget"] is bool && (bool)r["OnTarget"]) onT++;
+                    }
+                }
+                return Json.Obj("Day", kv.Key, "Count", kv.Value.Count, "EvalCount", tots.Count,
+                                "AvgTotal", Avg(tots), "MedTotal", Median(tots), "AvgTarget", Avg(tgts),
+                                "OnTargetPct", tots.Count > 0 ? (object)Math.Round(onT * 100.0 / tots.Count, 1) : null);
+            }).ToList();
+
+            return Json.Obj(
+                "from", from.ToString("yyyy-MM-dd"), "to", to.ToString("yyyy-MM-dd"), "smedInstalled", sm, "rows", list,
+                "summary", Json.Obj(
+                    "total", list.Count, "evalCount", evalCount, "onTargetCount", onTargetCount,
+                    "onTargetPct", evalCount > 0 ? (object)Math.Round(onTargetCount * 100.0 / evalCount, 1) : null,
+                    "redCount", redCount, "redUnexplained", redUnexplained, "lateLogCount", lateLogCount, "waitMixedCount", waitMixedCount,
+                    "avgStop", Avg(validStops), "avgAdj", Avg(validAdjs), "avgTotal", Avg(validTots),
+                    "medStop", Median(validStops), "medAdj", Median(validAdjs), "medTotal", Median(validTots),
+                    "totalStartupShots", totalStartupShots, "totalStartupParts", totalStartupParts, "totalReportedStartupRejects", totalRepRej,
+                    "byTech", byTech, "byShift", byShift, "byTier", byTier, "byOverReason", byOverReason, "trend", trend));
         }
 
-        /// <summary>Tính các mốc thay khuôn từ dãy shot quanh lúc ghi tháo (a) / lắp (b). Tách riêng để dễ kiểm tra.</summary>
+        static List<ShotPt> SliceShots(List<ShotPt> all, DateTime lo, DateTime hi)
+        {
+            var res = new List<ShotPt>();
+            if (all == null || all.Count == 0) return res;
+            int l = 0, r = all.Count;
+            while (l < r) { int m = (l + r) >> 1; if (all[m].Ts < lo) l = m + 1; else r = m; }
+            for (int i = l; i < all.Count && all[i].Ts < hi; i++) res.Add(all[i]);
+            return res;
+        }
+
+        /// <summary>Tính tổng phút dừng ngoài khuôn (KHONGKH, BAOTRI, thiếu nhựa...) giao với khoảng [t0, t1].</summary>
+        static double NonMoldWaitMin(List<EvPt> evs, DateTime t0, DateTime t1)
+        {
+            if (evs == null || evs.Count == 0 || t1 <= t0) return 0;
+            double sec = 0;
+            for (int i = 0; i < evs.Count; i++)
+            {
+                var e = evs[i];
+                if (e.End <= t0) continue;
+                if (e.Start >= t1) break;
+                if (e.Status == 1) continue;
+                if (string.IsNullOrEmpty(e.Reason)) continue;
+                string rc = e.Reason.Trim().ToUpperInvariant();
+                if (rc == "KHUON" || rc == "KHUONKH" || rc == "DUNGNGAN") continue;
+                DateTime a = e.Start < t0 ? t0 : e.Start;
+                DateTime b = e.End > t1 ? t1 : e.End;
+                if (b > a) sec += (b - a).TotalSeconds;
+            }
+            return sec / 60.0;
+        }
+
+        /// <summary>Giữ chữ ký cũ cho tương thích (dùng mặc định SysSettings).</summary>
         internal static Dictionary<string, object> Smed(List<ShotPt> shots, DateTime a, DateTime b, double std)
         {
-            var o = new Dictionary<string, object> { { "LastShot", null }, { "FirstShot", null }, { "StableShot", null }, { "StopMin", null }, { "AdjustMin", null },
-                                                     { "TotalMin", null }, { "StartupShots", null }, { "Status", "" } };
-            DateTime wa = a.AddMinutes(-60), wb = b.AddMinutes(60);
-            // khoảng trống dài nhất giữa 2 shot liền nhau giao với [wa, wb]; i = -1: không có shot trước (máy chưa chạy trong 8 giờ trước)
+            return Smed(shots, null, a, b, std, SmedCfg.Load());
+        }
+
+        /// <summary>Tính các mốc thay khuôn từ dãy shot + StatusEvent quanh lúc ghi tháo (a) / lắp (b).</summary>
+        internal static Dictionary<string, object> Smed(List<ShotPt> shots, List<EvPt> evs, DateTime a, DateTime b, double std, SmedCfg cfg)
+        {
+            var o = new Dictionary<string, object>
+            {
+                { "LastShot", null }, { "FirstShot", null }, { "StableShot", null }, { "StopMin", null }, { "RawStopMin", null },
+                { "ExcludedWaitMin", 0.0 }, { "AdjustMin", null }, { "TotalMin", null }, { "StartupShots", null },
+                { "Status", "" }, { "Quality", "OK" }, { "LateLogMin", null }
+            };
+            DateTime wa = a.AddMinutes(-cfg.WinBefore), wb = b.AddMinutes(cfg.WinAfter);
             int best = -2; double bestGap = -1;
             for (int i = -1; i < shots.Count; i++)
             {
@@ -520,37 +893,78 @@ namespace MesWeb
                 double gap = i < 0 ? double.MaxValue / 4 : (g1 - g0).TotalSeconds;
                 if (gap > bestGap) { bestGap = gap; best = i; }
             }
-            if (best == -2) { o["Status"] = shots.Count == 0 || shots[shots.Count - 1].Ts < a ? "Chưa chạy khuôn mới" : "Không tìm thấy lần dừng"; return o; }
+            if (best == -2)
+            {
+                bool noRun = shots.Count == 0 || shots[shots.Count - 1].Ts < a;
+                o["Status"] = noRun ? "Chưa chạy khuôn mới" : "Không tìm thấy lần dừng";
+                o["Quality"] = noRun ? "NO_RUN" : "NO_STOP";
+                return o;
+            }
             int j = best + 1;
             DateTime first = shots[j].Ts;
             o["FirstShot"] = first;
-            if (best >= 0) { o["LastShot"] = shots[best].Ts; o["StopMin"] = Math.Round((first - shots[best].Ts).TotalMinutes, 1); }
-            // ngưỡng chu kỳ "chạy ổn định": 1,2 × chuẩn, nhưng không chặt hơn 1,1 × trung vị chu kỳ thực của khuôn sau khi chạy
-            // (chu kỳ chuẩn khai báo lạc quan thì vẫn nhận ra lúc máy chạy đều)
+            double? stopMin = null;
+            if (best >= 0)
+            {
+                DateTime last = shots[best].Ts;
+                o["LastShot"] = last;
+                double rawMin = Math.Round((first - last).TotalMinutes, 1);
+                double exclMin = Math.Round(NonMoldWaitMin(evs, last, first), 1);
+                double pureMin = Math.Max(0, Math.Round(rawMin - exclMin, 1));
+                o["RawStopMin"] = rawMin;
+                o["ExcludedWaitMin"] = exclMin;
+                o["StopMin"] = pureMin;
+                stopMin = pureMin;
+            }
+            double lateMin = (b - first).TotalMinutes;
+            if (lateMin > cfg.LateLogMin) o["LateLogMin"] = Math.Round(lateMin, 0);
+
+            // Ngưỡng chu kỳ "chạy ổn định": max(CycleFactor × chuẩn, 1.1 × trung vị chu kỳ thực)
             var cyc = new List<double>();
             for (int s = j; s < shots.Count && cyc.Count < 300; s++) if (shots[s].Delta == 1 && shots[s].Cycle > 0) cyc.Add(shots[s].Cycle);
             cyc.Sort();
             double med = cyc.Count >= 10 ? cyc[cyc.Count / 2] : 0;
-            double thr = Math.Max(std > 0 ? std * 1.2 : 0, med * 1.1);
+            double thr = Math.Max(std > 0 ? std * cfg.CycleFactor : 0, med * 1.1);
+            int need = Math.Max(3, cfg.StableShots);
+            double gapLim = thr > 0 ? thr * 2 + 5 : 120;
             int k = -1;
-            for (int s = j; s + 4 < shots.Count && k < 0; s++)
+            for (int s = j; s + need - 1 < shots.Count && k < 0; s++)
             {
                 bool ok = true;
-                for (int q = s; q <= s + 4 && ok; q++)
+                for (int q = s; q < s + need && ok; q++)
                 {
                     if (thr > 0 && (shots[q].Cycle <= 0 || shots[q].Cycle > thr)) ok = false;
-                    if (q > s && (shots[q].Ts - shots[q - 1].Ts).TotalSeconds > (thr > 0 ? thr * 2 + 5 : 120)) ok = false;
+                    if (q > s && (shots[q].Ts - shots[q - 1].Ts).TotalSeconds > gapLim) ok = false;
+                }
+                // Điều kiện giữ ổn định: sau shot đầu của chuỗi, trong StableHoldMin phút không bị dừng > 180s (tránh chốt sớm lúc bắn mẫu chờ QC)
+                if (ok && cfg.StableHoldMin > 0)
+                {
+                    DateTime holdUntil = shots[s].Ts.AddMinutes(cfg.StableHoldMin);
+                    for (int q = s + 1; q < shots.Count && shots[q - 1].Ts < holdUntil; q++)
+                    {
+                        if ((shots[q].Ts - shots[q - 1].Ts).TotalSeconds > 180) { ok = false; break; }
+                    }
                 }
                 if (ok) k = s;
             }
-            if (k < 0) { o["Status"] = "Chưa chạy ổn định trong 8 giờ"; return o; }
+            if (k < 0)
+            {
+                o["Status"] = "Chưa chạy ổn định trong 8 giờ";
+                o["Quality"] = "UNSTABLE";
+                return o;
+            }
             DateTime stable = shots[k].Ts;
+            double adjMin = Math.Round((stable - first).TotalMinutes, 1);
             o["StableShot"] = stable;
-            o["AdjustMin"] = Math.Round((stable - first).TotalMinutes, 1);
-            if (best >= 0) o["TotalMin"] = Math.Round((stable - shots[best].Ts).TotalMinutes, 1);
+            o["AdjustMin"] = adjMin;
+            if (stopMin.HasValue) o["TotalMin"] = Math.Round(stopMin.Value + adjMin, 1);
             long n = 0; for (int s = j; s < k; s++) n += Math.Max(1, shots[s].Delta);
             o["StartupShots"] = n;
-            o["Status"] = best >= 0 ? "OK" : "Không có shot khuôn trước";
+
+            if (best < 0) { o["Status"] = "Không có shot khuôn trước"; o["Quality"] = "NO_PREV"; }
+            else if (stopMin.HasValue && stopMin.Value > cfg.MaxPureStopMin) { o["Status"] = "Dính chờ KH (>" + cfg.MaxPureStopMin + "p)"; o["Quality"] = "WAIT_MIXED"; }
+            else if (lateMin > cfg.LateLogMin) { o["Status"] = "Ghi trễ +" + Math.Round(lateMin, 0) + "p"; o["Quality"] = "LATE_LOG"; }
+            else { o["Status"] = "OK"; o["Quality"] = "OK"; }
             return o;
         }
     }

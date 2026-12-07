@@ -78,6 +78,7 @@ namespace MesWeb
             Func<string, double> V = k => { object o; return saved.TryGetValue(k, out o) && o != null ? Convert.ToDouble(o, CultureInfo.InvariantCulture) : SysSettings.Def(k).Def; };
             if (V("oeeWarnPct") > V("oeeGoodPct")) throw new ApiException(400, "OEE cảnh báo phải nhỏ hơn hoặc bằng OEE đạt.");
             if (V("moldChangeWarnMin") > V("moldChangeBadMin")) throw new ApiException(400, "Thời gian thay khuôn vàng phải nhỏ hơn đỏ.");
+            if (V("smedTier1MaxTon") >= V("smedTier2MaxTon")) throw new ApiException(400, "Mốc lực kẹp Máy nhỏ phải nhỏ hơn mốc Máy trung.");
             if (changes.Count > 0)
             {
                 string json = Json.Write(saved);
