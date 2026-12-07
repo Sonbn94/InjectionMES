@@ -105,7 +105,10 @@ namespace InjectionCollector.Core
             I(GAgent, "agentWatcherSec", "Chu kỳ quét bất thường nền (Watcher)", 900, 60, 7200, "giây", "Chu kỳ kiểm tra dừng vụn, mất tín hiệu IO, lỗi PLC nghiêm trọng và leo thang dừng lâu (mặc định 900 giây = 15 phút).", false, "Agent"),
             I(GAgent, "agentOutboxCooldownMin", "Giãn cách gửi lại cảnh báo trùng", 60, 5, 1440, "phút", "Trong khoảng phút này không gửi lặp lại cùng một cảnh báo cho cùng máy.", false, "Agent"),
             I(GAgent, "agentMicroStopThreshold", "Ngưỡng cảnh báo dừng vụn (micro-stop)", 5, 2, 50, "lần/2h", "Số lần dừng ngắn bất thường của 1 máy trong 2 giờ gần nhất để Agent tự mở cảnh báo.", false, "Agent"),
-            I(GAgent, "agentParamChurnThreshold", "Ngưỡng cảnh báo đổi thông số dồn dập", 25, 5, 500, "lần/2h", "Số lần thay đổi thông số đúc của 1 máy trong 2 giờ gần nhất để Agent kiểm tra nghi chỉnh máy không ổn định.", false, "Agent"),
+            I(GAgent, "agentParamChurnThreshold", "Ngưỡng tra cứu tổng lần đổi thông số (AI tham khảo)", 25, 5, 500, "lần/2h", "Chỉ dùng khi AI tra cứu tổng số lần đổi thông số 2 giờ. Cảnh báo tự động dùng số đợt chỉnh khi đang chạy (bên dưới).", false, "Agent"),
+            I(GAgent, "agentParamBurstGapMin", "Đổi thông số: khoảng cách tách đợt chỉnh", 5, 1, 60, "phút", "Các lần đổi thông số cách nhau ít hơn số phút này tính là 1 đợt chỉnh.", false, "Agent"),
+            I(GAgent, "agentParamBurstThreshold", "Đổi thông số: số đợt chỉnh khi đang chạy để cảnh báo", 4, 2, 50, "đợt/2h", "Máy đang ra shot mà bị chỉnh từ số đợt này trở lên trong 2 giờ thì Trợ lý AI cảnh báo. Chỉnh lúc máy dừng/lỗi chỉ ghi vào bản giao ca.", false, "Agent"),
+            I(GAgent, "agentParamRunShots15", "Đổi thông số: số shot 15 phút trước để coi là đang chạy", 3, 1, 50, "shot", "Lúc đổi thông số, máy có từ số shot này trong 15 phút trước thì coi là đang chạy.", false, "Agent"),
             T(GAgent, "agentDataDir", "Thư mục dữ liệu & log của MES Agent trên server", "C:\\InjectionMES\\MesAgent", "Thư mục chứa config.json và thư mục con logs\\ của MES Agent để đồng bộ cài đặt và đọc thống kê log lên web.", false, "Web"),
 
             // ---- Kế hoạch sản xuất (30/11/2026)

@@ -1,4 +1,4 @@
-﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 07/12/2026 22:30, 97/97 gói tháng 12 đến gói 2026-12-07l; gói tháng 11 đã gom vào LuuTru\GoiCapNhat_2026-11)
+﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 07/12/2026 23:10, 98/98 gói tháng 12 đến gói 2026-12-07m; gói tháng 11 đã gom vào LuuTru\GoiCapNhat_2026-11)
 
 > Quy tắc: cập nhật file này sau mỗi lần sửa phần mềm. Nếu file dài quá ~200 dòng → tạo `TIEP_TUC_2.md`, chép mục "Trạng thái hiện tại" + "Việc còn mở" sang, ở đây chỉ để lại 1 dòng tóm tắt + đường dẫn.
 > Lịch sử chi tiết: `LICH_SU_CAP_NHAT.md` (thư mục này, mục a…z) và `..\LICH_SU_CAP_NHAT.md` (thư mục gốc). Tổng quan dự án: `..\CLAUDE.md`, `README.md`.
@@ -23,14 +23,14 @@
 ## 3. Trạng thái hiện tại
 
 ### Thống kê trạng thái cài đặt toàn dự án (07/12/2026 20:15)
-- **Gói cập nhật (`CapNhat\`, tháng 12/2026)**: **94 / 94 gói đã cài (`DA_CAI.txt`)**, **0 gói chờ** (gói tháng 11 lưu tại `LuuTru\GoiCapNhat_2026-11\`):
+- **Gói cập nhật (`CapNhat\`, tháng 12/2026)**: **98 / 98 gói đã cài (`DA_CAI.txt`)**, **0 gói chờ** (gói tháng 11 lưu tại `LuuTru\GoiCapNhat_2026-11\`):
   - `2026-12-01` (20 gói `01a`–`01t`): QR khuôn theo số tem, đọc lại KHSX định kỳ, lịch sử shot khuôn, OCR xoay vòng nhiều key & trần chi phí, tiến độ ca / PO tuần, nhật ký lý do dừng.
   - `2026-12-02` (25 gói `02a`–`02y`): Shot khuôn danh sách, tem QR tải PNG, hoàn thiện KHSX & tối ưu UI/báo cáo.
   - `2026-12-03` (16 gói `03a`–`03p`): Tháo shot không cộng, gia cố Collector (Modbus 16-bit, Sumitomo, TakeOver), hiệu năng SQL OEE, phân quyền & giao dịch Web.
   - `2026-12-04` (12 gói `04a`–`04l`): PWA/PageContext, SQL applock OEE, tối ưu DB Collector, giao diện mobile ShotHour / OEE / Rejects & phiếu sản lượng ca.
   - `2026-12-06` (10 gói `06a`–`06j`): Always-on MES Agent, leo thang dừng lâu 2 lớp, vai trò Văn phòng (`Office`), tách quyền Nhập / Sửa-Xóa, OCR Claude Vision API, sửa/xóa lịch sử lý do dừng, tự gán `KHONGKH` xả nhựa trước nghỉ.
-  - `2026-12-07` (14 gói `07a`–`07l`): tách 3 hiệu suất OEE + bật máy sớm sau đêm nghỉ (`SQL 77–78`), chuyển ô cài đặt sang select box & chip (`07b`), nhóm cài đặt & log MES Agent (`07c`), lịch sử đổi KHSX & danh mục lý do dừng cấp 2 (`SQL 79–80`, `07d`), Moxa chỉ tính shot khi máy đang Auto (`07e`), Moxa đo thời gian chu kỳ & các pha ép (`SQL 81`, `07f`), **sửa UI/UX trang Trợ lý AI & bổ sung đổi userid, xóa người dùng (`SQL 82`, `07g`)**, tách quyền `canCreate` nút Đọc kiểm tra / Ghi PM khi quét QR khuôn (`07h`), **kiểm soát SMED GĐ 1+2 + sửa 4 lỗi phân quyền (`SQL 83`, `07i`)**. **Sửa lỗi KHSX bulk copy PlanShiftChange (`07j`).** **Sửa lỗi sau review 07/12 (`07k`).** **MES Agent Always ON (`07l`).**
-- **Database (`.\SQLEXPRESS01`, DB `MES`, RCSI ON)**: **84 script SQL** (`01_Schema.sql` → `83_SmedKiemSoat.sql` + `99_SelfTest.sql`).
+  - `2026-12-07` (15 gói `07a`–`07m`): tách 3 hiệu suất OEE + bật máy sớm sau đêm nghỉ (`SQL 77–78`), chuyển ô cài đặt sang select box & chip (`07b`), nhóm cài đặt & log MES Agent (`07c`), lịch sử đổi KHSX & danh mục lý do dừng cấp 2 (`SQL 79–80`, `07d`), Moxa chỉ tính shot khi máy đang Auto (`07e`), Moxa đo thời gian chu kỳ & các pha ép (`SQL 81`, `07f`), **sửa UI/UX trang Trợ lý AI & bổ sung đổi userid, xóa người dùng (`SQL 82`, `07g`)**, tách quyền `canCreate` nút Đọc kiểm tra / Ghi PM khi quét QR khuôn (`07h`), **kiểm soát SMED GĐ 1+2 + sửa 4 lỗi phân quyền (`SQL 83`, `07i`)**. **Sửa lỗi KHSX bulk copy PlanShiftChange (`07j`).** **Sửa lỗi sau review 07/12 (`07k`).** **MES Agent Always ON (`07l`).** **Cảnh báo chỉnh thông số theo ngữ cảnh + sửa Check sheet báo nhầm phiếu chờ gửi (`SQL 84`, `07m`).**
+- **Database (`.\SQLEXPRESS01`, DB `MES`, RCSI ON)**: **85 script SQL** (`01_Schema.sql` → `84_AgentThongSoKhuon.sql` + `99_SelfTest.sql`).
 - **ĐÃ SỬA (gói 07j, ĐÃ CÀI 07/12 20:35):** từ 07/12 13:32 MesWeb báo mỗi 10 s `KHSX: Lỗi đọc file: Bulk copy failed … ALTER TABLE permission on table 'dbo.PlanShiftChange'` (602 lần trong ngày). Nguyên nhân: `PlanShift.cs:1069` `SqlBulkCopy(..., SqlBulkCopyOptions.Default, ...)` ghi vào `dbo.PlanShiftChange` có `CHECK` `CK_PlanShiftChange_Type` (SQL 79) → `mes_app` cần ALTER. Cả giao dịch đọc KHSX bị hoàn tác → KHSX không cập nhật khi file có thay đổi. Cách sửa: dùng `SqlBulkCopyOptions.CheckConstraints` (không cấp ALTER cho `mes_app`).
 - **Dịch vụ Windows & Tác vụ nền**:
   - Windows Services (4/4 `Running`): `InjectionCollector`, `MesWeb` (`HTTP 8080: 200`), `Grafana`, `MSSQL$SQLEXPRESS01`.

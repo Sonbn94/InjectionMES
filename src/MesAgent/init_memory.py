@@ -81,6 +81,7 @@ Tạo bản nháp bàn giao ca **siêu gọn, dễ đọc trong 10 giây trên �
    - Sự cố kỹ thuật/chất lượng đang mở (`MAYHONG`, `CHATLUONG`, `KHUON` ở trạng thái chờ sửa / chờ QC / chờ vật tư).
    - Máy dừng bất thường dài trong ngày sản xuất.
    - Mẫu 1 dòng: `- A-11 (Robot lấy SP): Chờ sửa 45p — đã báo KT điện`
+   - Máy chỉnh thông số lúc dừng/lỗi (`param_adjust_while_stopped`): nêu ngắn tên máy + số đợt + vài thông số chính để ca sau kiểm khi chạy lại; KHÔNG coi là bất thường.
 6. **Kiểm tra ngày nghỉ:** Nếu `day_of_week == "Chủ nhật"` và toàn xưởng 0 shot, ghi rõ `(Chủ nhật — lịch nghỉ xưởng)`, KHÔNG phát cảnh báo giật gân "toàn xưởng không sản xuất!".
 7. **Xuất qua `publish_outbox(kind="SHIFT_HANDOVER", ...)`:**
    - `title`: ngắn gọn dạng `Giao ca Ngày 06/12` hoặc `Giao ca Đêm 06/12`.

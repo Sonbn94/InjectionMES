@@ -213,6 +213,10 @@ namespace MesWeb
                 w["outbox_cooldown_min"] = SysSettings.Int("agentOutboxCooldownMin");
                 w["micro_stop_threshold"] = SysSettings.Int("agentMicroStopThreshold");
                 w["param_churn_threshold_2h"] = SysSettings.Int("agentParamChurnThreshold");
+                w["param_burst_gap_min"] = SysSettings.Int("agentParamBurstGapMin");
+                w["param_burst_threshold"] = SysSettings.Int("agentParamBurstThreshold");
+                w["param_run_shots_15"] = SysSettings.Int("agentParamRunShots15");
+                w["cond_stable_shots"] = SysSettings.Int("condStableShots");
 
                 var htRaw = (SysSettings.Text("agentHandoverTimes") ?? "").Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 var htList = new List<object>();

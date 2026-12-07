@@ -6,10 +6,11 @@ KHÔNG BAO GIỜ chạy trên DB MES production (có kiểm tra cứng tên data
 from __future__ import annotations
 
 import json
+import logging
 import subprocess
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 
 from agent.config import load_config
 from agent.db import AgentDb
+from agent.watcher import AgentWatcher, group_param_bursts
 from init_memory import init_memory, fetch_machines_from_sql
 
 CFG_PATH = DATA_DIR / "config.thu.json"
@@ -256,12 +258,165 @@ def main() -> int:
         f"Có outbox SHIFT_HANDOVER mới với KakaoText <= 750 ký tự (len={len(str(ho8[1])) if ho8 and ho8[1] else 0})",
     )
 
+    # ------------------------------------------------------------------ TEST 9: Cảnh báo chỉnh thông số theo ngữ cảnh
+    print("\n=== TEST 9: Tách đợt chỉnh thông số & cảnh báo PARAM_DIFF khi chạy lại ===")
+    t0 = datetime(2026, 12, 7, 10, 0, 0)
+    fake_rows = [
+        {"MachineCode": "A-11", "Ts": t0, "ParamName": "Temp1", "ShotsPrev15Min": 0, "MinSinceMount": 120},
+        {"MachineCode": "A-11", "Ts": t0 + timedelta(minutes=1), "ParamName": "Temp1", "ShotsPrev15Min": 0, "MinSinceMount": 121},
+        {"MachineCode": "A-11", "Ts": t0 + timedelta(minutes=2), "ParamName": "Pressure1", "ShotsPrev15Min": 0, "MinSinceMount": 122},
+        {"MachineCode": "A-11", "Ts": t0 + timedelta(minutes=12), "ParamName": "Speed1", "ShotsPrev15Min": 5, "MinSinceMount": 132},
+    ]
+    bursts_map = group_param_bursts(fake_rows, gap_min=5, run_shots=3)
+    b_a11 = bursts_map.get("A-11") or []
+    assert_true(
+        len(b_a11) == 2 and b_a11[0]["changes"] == 3 and not b_a11[0]["running"] and b_a11[1]["running"],
+        "Unit group_param_bursts tách 2 đợt đúng theo gap_min=5 và running theo ShotsPrev15Min",
+    )
+
+    with db.connect() as cn:
+        mold_row = cn.cursor().execute(
+            "SELECT TOP (1) MoldId, StartTime FROM dbo.MoldChange WHERE MachineId = ? AND StartTime <= SYSDATETIME() ORDER BY StartTime DESC, Id DESC",
+            (a11_id,),
+        ).fetchone()
+    if mold_row is None:
+        print("  [SKIP] A-11 chưa có dữ liệu MoldChange trên MES_THU — bỏ qua phần tích hợp TEST 9.")
+    else:
+        mold_id = int(mold_row[0])
+        mount_start = mold_row[1]
+        now9 = datetime.now().replace(microsecond=0)
+        if mount_start is not None and 0 <= (now9 - timedelta(minutes=90) - mount_start).total_seconds() < 45 * 60:
+            print("  [SKIP] A-11 mới lắp khuôn < 45 phút trước thời điểm thử — bỏ qua phần tích hợp TEST 9.")
+        else:
+            cond_id: int | None = None
+            pc_ids: list[int] = []
+            shot9_ids: list[int] = []
+            old_param_cur: tuple[str, float | None, datetime] | None = None
+            had_param_cur = False
+            prev_inbox_id = 0
+            prev_outbox_id = 0
+            try:
+                with db.connect() as cn:
+                    cur = cn.cursor()
+                    prev_inbox_id = int(cur.execute("SELECT ISNULL(MAX(EventId), 0) FROM dbo.AgentEventInbox").fetchone()[0])
+                    prev_outbox_id = int(cur.execute("SELECT ISNULL(MAX(OutboxId), 0) FROM dbo.AgentOutbox").fetchone()[0])
+                    # Xóa shot giả trong khoảng 2h gần nhất để ShotsPrev15Min = 0 tại now-90..88m
+                    cur.execute("DELETE FROM dbo.Shot WHERE MachineId = ? AND Ts >= DATEADD(hour, -2, SYSDATETIME())", (a11_id,))
+                    # Lưu giá trị cũ của ParamCurrent (TestParamX) nếu có
+                    old_row = cur.execute(
+                        "SELECT Kind, Value, UpdatedAt FROM dbo.ParamCurrent WHERE MachineId = ? AND ParamName = N'TestParamX'",
+                        (a11_id,),
+                    ).fetchone()
+                    if old_row is not None:
+                        had_param_cur = True
+                        old_param_cur = (str(old_row[0]), float(old_row[1]) if old_row[1] is not None else None, old_row[2])
+                        cur.execute(
+                            "UPDATE dbo.ParamCurrent SET Kind = 'Setpoint', Value = 12.0, UpdatedAt = ? WHERE MachineId = ? AND ParamName = N'TestParamX'",
+                            (now9, a11_id),
+                        )
+                    else:
+                        cur.execute(
+                            "INSERT INTO dbo.ParamCurrent (MachineId, ParamName, Kind, Value, UpdatedAt) VALUES (?, N'TestParamX', 'Setpoint', 12.0, ?)",
+                            (a11_id, now9),
+                        )
+                    # Chèn 1 bản MoldCondition lúc now-3h + MoldConditionValue (TestParamX=10)
+                    cond_id = int(
+                        cur.execute(
+                            "INSERT INTO dbo.MoldCondition (MoldId, MachineId, Ts, ValidFrom, Source, ParamCount, CreatedBy) "
+                            "OUTPUT INSERTED.Id VALUES (?, ?, ?, ?, 'MANUAL', 1, N'e2e_test9')",
+                            (mold_id, a11_id, now9 - timedelta(hours=3), now9 - timedelta(hours=3)),
+                        ).fetchone()[0]
+                    )
+                    cur.execute(
+                        "INSERT INTO dbo.MoldConditionValue (ConditionId, ParamName, Value) VALUES (?, N'TestParamX', 10.0)",
+                        (cond_id,),
+                    )
+                    # Chèn 3 ParamChange lúc now-90..-88 phút (máy đang dừng, 0 shot trước đó)
+                    for m_off in (90, 89, 88):
+                        pid = int(
+                            cur.execute(
+                                "INSERT INTO dbo.ParamChange (MachineId, Ts, ParamName, OldValue, NewValue) "
+                                "OUTPUT INSERTED.Id VALUES (?, ?, N'TestParamX', 10.0, 12.0)",
+                                (a11_id, now9 - timedelta(minutes=m_off)),
+                            ).fetchone()[0]
+                        )
+                        pc_ids.append(pid)
+                    # Chèn 25 Shot sau now-60 phút
+                    for i in range(25):
+                        sid = int(
+                            cur.execute(
+                                "INSERT INTO dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) "
+                                "OUTPUT INSERTED.Id VALUES (?, ?, ?, 1, 20.0)",
+                                (a11_id, now9 - timedelta(minutes=55) + timedelta(minutes=i * 2), 20000 + i),
+                            ).fetchone()[0]
+                        )
+                        shot9_ids.append(sid)
+                    cn.commit()
+
+                w_log = logging.getLogger("e2e_test9")
+                watcher = AgentWatcher(db, cfg, w_log)
+                watcher._scan_param_churn(now9)
+                with db.connect() as cn:
+                    cur = cn.cursor()
+                    churn_cnt = int(
+                        cur.execute(
+                            "SELECT COUNT(*) FROM dbo.AgentEventInbox WHERE EventId > ? AND EventType = 'PARAM_CHURN' AND MachineCode = 'A-11'",
+                            (prev_inbox_id,),
+                        ).fetchone()[0]
+                    )
+                    pdiff_rows = cur.execute(
+                        "SELECT OutboxId, DedupKey, BodyMd FROM dbo.AgentOutbox "
+                        "WHERE OutboxId > ? AND Kind = 'ALERT' AND MachineCode = 'A-11' AND DedupKey LIKE 'PARAM_DIFF|A-11|%'",
+                        (prev_outbox_id,),
+                    ).fetchall()
+                assert_true(churn_cnt == 0, "Chỉnh lúc máy dừng không tạo sự kiện PARAM_CHURN")
+                assert_true(
+                    len(pdiff_rows) == 1 and "TestParamX" in str(pdiff_rows[0][2] or ""),
+                    "Chạy lại 25 shot tạo đúng 1 ALERT PARAM_DIFF|A-11|... có nhắc TestParamX",
+                )
+
+                # Chạy lần 2 -> không tạo thêm (dedup)
+                watcher._scan_param_churn(now9)
+                with db.connect() as cn:
+                    pdiff_cnt2 = int(
+                        cn.cursor().execute(
+                            "SELECT COUNT(*) FROM dbo.AgentOutbox WHERE OutboxId > ? AND Kind = 'ALERT' AND MachineCode = 'A-11' AND DedupKey LIKE 'PARAM_DIFF|A-11|%'",
+                            (prev_outbox_id,),
+                        ).fetchone()[0]
+                    )
+                assert_true(pdiff_cnt2 == 1, "Chạy lại _scan_param_churn lần 2 không tạo thêm cảnh báo trùng (dedup)")
+            finally:
+                with db.connect() as cn:
+                    cur = cn.cursor()
+                    if shot9_ids:
+                        ph = ",".join("?" for _ in shot9_ids)
+                        cur.execute(f"DELETE FROM dbo.Shot WHERE Id IN ({ph})", tuple(shot9_ids))
+                    if pc_ids:
+                        ph = ",".join("?" for _ in pc_ids)
+                        cur.execute(f"DELETE FROM dbo.ParamChange WHERE Id IN ({ph})", tuple(pc_ids))
+                    if cond_id is not None:
+                        cur.execute("DELETE FROM dbo.MoldConditionValue WHERE ConditionId = ?", (cond_id,))
+                        cur.execute("DELETE FROM dbo.MoldCondition WHERE Id = ?", (cond_id,))
+                    if had_param_cur and old_param_cur is not None:
+                        cur.execute(
+                            "UPDATE dbo.ParamCurrent SET Kind = ?, Value = ?, UpdatedAt = ? WHERE MachineId = ? AND ParamName = N'TestParamX'",
+                            (old_param_cur[0], old_param_cur[1], old_param_cur[2], a11_id),
+                        )
+                    else:
+                        cur.execute("DELETE FROM dbo.ParamCurrent WHERE MachineId = ? AND ParamName = N'TestParamX'", (a11_id,))
+                    cur.execute(
+                        "DELETE FROM dbo.AgentOutbox WHERE OutboxId > ? AND DedupKey LIKE 'PARAM_DIFF|A-11|%'",
+                        (prev_outbox_id,),
+                    )
+                    cur.execute("DELETE FROM dbo.AgentEventInbox WHERE EventId > ?", (prev_inbox_id,))
+                    cn.commit()
+
     # Xóa 6 shot thử đã chèn vào MES_THU để giữ DB thử sạch sẽ
     with db.connect() as cn:
         cn.cursor().execute("DELETE FROM dbo.Shot WHERE MachineId = ? AND Ts >= DATEADD(hour, -4, SYSDATETIME())", (a11_id,))
         cn.commit()
 
-    print("\n=== TẤT CẢ 8/8 BÀI KIỂM THỬ E2E ĐỀU ĐẠT! ===")
+    print("\n=== TẤT CẢ 9/9 BÀI KIỂM THỬ E2E ĐỀU ĐẠT! ===")
     return 0
 
 

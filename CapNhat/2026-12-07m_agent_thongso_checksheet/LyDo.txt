@@ -1,0 +1,1 @@
+﻿(1) Trợ lý AI: cảnh báo chỉnh thông số theo ngữ cảnh – chỉ cảnh báo khi máy đang chạy (đếm theo đợt chỉnh), chỉnh lúc máy dừng/lỗi chỉ ghi vào bản giao ca, máy chạy lại đủ 20 shot thì so với phiên bản điều kiện đúc trước đó và báo nếu khác. (2) Check sheet: phiếu đã gửi xong vẫn hiện '1 phiếu chờ gửi', bấm Gửi ngay báo nhầm 'Chưa gửi được'.

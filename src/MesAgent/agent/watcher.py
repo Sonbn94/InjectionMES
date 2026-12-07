@@ -8,22 +8,102 @@ Watcher chạy thuần SQL (0 token LLM):
 from __future__ import annotations
 
 import logging
-from collections import defaultdict
-from datetime import datetime
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta
 from typing import Any
 
 from .db import AgentDb
+from .memory_io import MemoryStore
+
+
+def _parse_ts(val: Any) -> datetime | None:
+    if isinstance(val, datetime):
+        return val.replace(tzinfo=None) if val.tzinfo else val
+    if not val:
+        return None
+    s = str(val).strip().replace("T", " ")
+    for sub in (s, s[:19]):
+        try:
+            return datetime.fromisoformat(sub)
+        except ValueError:
+            pass
+    return None
+
+
+def _fmt_num(val: Any) -> str:
+    if val is None:
+        return "–"
+    try:
+        return f"{float(val):g}"
+    except (TypeError, ValueError):
+        return str(val)
+
+
+def group_param_bursts(
+    rows: list[dict[str, Any]],
+    gap_min: float,
+    run_shots: int,
+) -> dict[str, list[dict[str, Any]]]:
+    """Tách các lần đổi thông số (đã sắp theo máy + Ts) thành từng đợt cách nhau >= gap_min phút."""
+    gap_sec = max(0.0, float(gap_min)) * 60.0
+    min_run = int(run_shots)
+    grouped_rows: dict[str, list[tuple[datetime, dict[str, Any]]]] = defaultdict(list)
+    for r in rows:
+        mc = str(r.get("MachineCode") or "").strip()
+        ts = _parse_ts(r.get("Ts"))
+        if not mc or ts is None:
+            continue
+        grouped_rows[mc].append((ts, r))
+
+    result: dict[str, list[dict[str, Any]]] = {}
+    for mc, items in grouped_rows.items():
+        items.sort(key=lambda x: x[0])
+        bursts: list[dict[str, Any]] = []
+        for ts, r in items:
+            pname = str(r.get("ParamName") or "").strip()
+            if not bursts or (ts - bursts[-1]["last_at"]).total_seconds() >= gap_sec:
+                msm = r.get("MinSinceMount")
+                after_mount = (msm is not None) and (float(msm) < 45.0)
+                running = int(r.get("ShotsPrev15Min") or 0) >= min_run
+                c: Counter[str] = Counter()
+                if pname:
+                    c[pname] += 1
+                bursts.append(
+                    {
+                        "first_at": ts,
+                        "last_at": ts,
+                        "changes": 1,
+                        "params": c,
+                        "running": running,
+                        "after_mount": after_mount,
+                    }
+                )
+            else:
+                cur = bursts[-1]
+                cur["last_at"] = ts
+                cur["changes"] += 1
+                if pname:
+                    cur["params"][pname] += 1
+        result[mc] = bursts
+    return result
 
 
 class AgentWatcher:
-    def __init__(self, db: AgentDb, cfg: dict[str, Any], log: logging.Logger):
+    def __init__(self, db: AgentDb, cfg: dict[str, Any], log: logging.Logger, mem: MemoryStore | None = None):
         self.db = db
         self.cfg = cfg["worker"]
         self.log = log
+        self.mem = mem or (MemoryStore(cfg["memory_dir"]) if cfg.get("memory_dir") else None)
         self._last_scan: datetime | None = None
+        self._pdiff_done: set[str] = set()
+        self._warned_param_view = False
+        self._warned_cond_diff = False
+        self._warned_shots_count = False
 
     def reload_config(self, cfg: dict[str, Any]) -> None:
         self.cfg = cfg["worker"]
+        if self.mem is None and cfg.get("memory_dir"):
+            self.mem = MemoryStore(cfg["memory_dir"])
 
     def tick(self, force_scan: bool = False) -> dict[str, int]:
         stats = {
@@ -221,38 +301,175 @@ class AgentWatcher:
         return added
 
     def _scan_param_churn(self, now: datetime) -> int:
-        """Phát hiện máy bị chỉnh thông số dồn dập trong 2h (đã loại trừ máy vừa thay khuôn 45 phút)."""
-        thresh = int(self.cfg.get("param_churn_threshold_2h", 25))
+        """Phát hiện chỉnh thông số theo ngữ cảnh: tách đợt (chạy báo PARAM_CHURN, dừng chỉ log, chạy lại đối chiếu điều kiện đúc)."""
         try:
-            rows = self.db.read_query("param_churn_2h", {"min_changes": thresh})
+            rows = self.db.read_query("param_changes_recent")
         except Exception as exc:
-            self.log.warning("Bỏ qua quét param_churn_2h (có thể chưa chạy 73_AgentMes_NangCao.sql): %s", exc)
+            if not self._warned_param_view:
+                self._warned_param_view = True
+                self.log.warning("Bỏ qua quét param_changes_recent (có thể chưa chạy 84_AgentThongSoKhuon.sql): %s", exc)
             return 0
+
+        gap_min = float(self.cfg.get("param_burst_gap_min", 5))
+        burst_thresh = int(self.cfg.get("param_burst_threshold", 4))
+        run_shots = int(self.cfg.get("param_run_shots_15", 3))
+        stable_shots = int(self.cfg.get("cond_stable_shots", 20))
+        by_machine = group_param_bursts(rows, gap_min, run_shots)
+
         bucket = f"{now.strftime('%Y-%m-%d')}-B{now.hour // 4:02d}"
+        cutoff_2h = now - timedelta(hours=2)
         added = 0
-        for r in rows:
-            mc = str(r["MachineCode"])
-            cnt = int(r.get("ChangeCount2h") or 0)
-            if cnt < thresh:
-                continue
-            eid = self.db.enqueue_event(
-                source="WATCHER",
-                event_type="PARAM_CHURN",
-                machine_code=mc,
-                dedup_key=f"PCHN:{mc}:{bucket}",
-                dedup_window_min=240,
-                payload={
-                    "machineCode": mc,
-                    "changeCount2h": cnt,
-                    "distinctParams": int(r.get("DistinctParams") or 0),
-                    "topParams": r.get("TopParams"),
-                    "firstAt": r.get("FirstAt"),
-                    "lastAt": r.get("LastAt"),
-                },
-            )
-            if eid is not None:
+        stopped_bursts_cnt = 0
+        restart_candidates: list[dict[str, Any]] = []
+
+        for mc, bursts in by_machine.items():
+            # Quy tắc 3: đang chạy (bỏ qua trong 45 phút đầu sau lắp khuôn)
+            run_bursts = [b for b in bursts if b["running"] and not b["after_mount"] and b["last_at"] >= cutoff_2h]
+            if len(run_bursts) >= burst_thresh:
+                change_cnt = sum(b["changes"] for b in run_bursts)
+                combined: Counter[str] = Counter()
+                for b in run_bursts:
+                    combined.update(b["params"])
+                parts: list[str] = []
+                cur_len = 0
+                for pname, pcnt in combined.most_common():
+                    item = f"{pname}({pcnt})"
+                    add_len = len(item) + (2 if parts else 0)
+                    if cur_len + add_len > 300:
+                        break
+                    parts.append(item)
+                    cur_len += add_len
+                top_params = ", ".join(parts) if parts else ""
+                if not top_params and combined:
+                    pname, pcnt = combined.most_common(1)[0]
+                    top_params = f"{pname}({pcnt})"[:300]
+                first_at = min(b["first_at"] for b in run_bursts)
+                last_at = max(b["last_at"] for b in run_bursts)
+                eid = self.db.enqueue_event(
+                    source="WATCHER",
+                    event_type="PARAM_CHURN",
+                    machine_code=mc,
+                    dedup_key=f"PCHN:{mc}:{bucket}",
+                    dedup_window_min=240,
+                    payload={
+                        "machineCode": mc,
+                        "burstCount2h": len(run_bursts),
+                        "changeCount2h": change_cnt,
+                        "distinctParams": len(combined),
+                        "topParams": top_params,
+                        "firstAt": first_at.strftime("%Y-%m-%d %H:%M:%S"),
+                        "lastAt": last_at.strftime("%Y-%m-%d %H:%M:%S"),
+                        "mode": "RUNNING",
+                    },
+                )
+                if eid is not None:
+                    added += 1
+                    self.log.info("Phát hiện chỉnh thông số khi đang chạy máy %s (%d đợt, %d lần / 2h) -> EventId=%d", mc, len(run_bursts), change_cnt, eid)
+
+            # Quy tắc 4: đếm đợt chỉnh lúc đang dừng (không tạo sự kiện/cảnh báo)
+            stopped_bursts_cnt += sum(1 for b in bursts if not b["running"])
+
+            # Quy tắc 5: tìm chuỗi burst dừng liên tiếp cuối cùng của máy (không xen burst running, bỏ nếu có after_mount)
+            seq: list[dict[str, Any]] = []
+            for b in reversed(bursts):
+                if not b["running"]:
+                    seq.append(b)
+                elif seq:
+                    break
+            seq.reverse()
+            if seq and not any(b["after_mount"] for b in seq):
+                ep_first = seq[0]["first_at"]
+                ep_last = seq[-1]["last_at"]
+                dk = f"PARAM_DIFF|{mc}|{ep_first:%Y%m%d%H%M}"
+                if dk not in self._pdiff_done:
+                    restart_candidates.append({"mc": mc, "ep_first": ep_first, "ep_last": ep_last, "dedup_key": dk})
+
+        if stopped_bursts_cnt:
+            self.log.info("Ghi nhận %d đợt chỉnh thông số lúc máy đang dừng (không phát cảnh báo).", stopped_bursts_cnt)
+
+        if restart_candidates:
+            for cand in restart_candidates:
+                mc = cand["mc"]
+                ep_first = cand["ep_first"]
+                ep_last = cand["ep_last"]
+                dk = cand["dedup_key"]
+                if dk in self._pdiff_done:
+                    continue
+                try:
+                    cnt_rows = self.db.read_query("shots_since_count", {"machine_code": mc, "since": ep_last})
+                except Exception as exc:
+                    if not self._warned_shots_count:
+                        self._warned_shots_count = True
+                        self.log.warning("Bỏ qua đối chiếu shot sau chỉnh thông số: %s", exc)
+                    continue
+                shot_cnt = int((cnt_rows[0].get("N") if cnt_rows else 0) or 0)
+                if shot_cnt < stable_shots:
+                    continue
+                if dk in self._pdiff_done or self.db.outbox_exists(dk):
+                    self._pdiff_done.add(dk)
+                    continue
+                try:
+                    diff_rows = self.db.read_query("cond_diff", {"machine_code": mc, "before": ep_first})
+                except Exception as exc:
+                    if not self._warned_cond_diff:
+                        self._warned_cond_diff = True
+                        self.log.warning("Bỏ qua fn_AgentCondDiff (có thể chưa chạy 84_AgentThongSoKhuon.sql): %s", exc)
+                    continue
+                self._pdiff_done.add(dk)
+                if not diff_rows:
+                    self.log.info("Máy %s chạy lại sau chỉnh dừng (%d shot): thông số đã trả về như bản cũ.", mc, shot_cnt)
+                    continue
+
+                n = len(diff_rows)
+                mold_code = str(diff_rows[0].get("MoldCode") or "-")
+                ref_ts = _parse_ts(diff_rows[0].get("RefTs"))
+                ref_ts_str = ref_ts.strftime("%d/%m %H:%M") if ref_ts else str(diff_rows[0].get("RefTs") or "-")
+                ref_kind = "bản chuẩn" if bool(diff_rows[0].get("RefIsStd")) else "bản gần nhất"
+                ep_range = (
+                    f"{ep_first:%H:%M}–{ep_last:%H:%M}"
+                    if ep_first.date() == ep_last.date()
+                    else f"{ep_first:%d/%m %H:%M}–{ep_last:%d/%m %H:%M}"
+                )
+                header = [
+                    f"Khuôn: {mold_code} | Chỉnh lúc máy dừng: {ep_range}",
+                    f"So với {ref_kind} ({ref_ts_str}) — khác {n} thông số (đã chạy lại {shot_cnt} shot):",
+                ]
+                diff_lines = [
+                    f"- {r.get('ParamName')}: {_fmt_num(r.get('RefValue'))} → {_fmt_num(r.get('CurValue'))}"
+                    for r in diff_rows[:15]
+                ]
+                if n > 15:
+                    diff_lines.append(f"... và {n - 15} thông số khác.")
+                footer = "Đề xuất: QC kiểm sản phẩm đầu; nếu bộ mới là đúng thì đặt làm bản chuẩn ở trang Điều kiện đúc."
+                body_md = "\n".join(header + diff_lines + [footer])
+                while len(body_md) > 1500 and len(diff_lines) > 1:
+                    diff_lines.pop()
+                    body_md = "\n".join(header + diff_lines + [footer])
+                body_md = body_md[:1500]
+                title = f"{mc}: chạy lại với thông số khác bản trước sự cố ({n} thông số)"
+                oid = self.db.publish_outbox(
+                    kind="ALERT",
+                    severity="WARN",
+                    title=title,
+                    body_md=body_md,
+                    dedup_key=dk,
+                    machine_code=mc,
+                )
+                if self.mem is not None:
+                    self.mem.append_outbox_log(
+                        {
+                            "outbox_id": oid,
+                            "kind": "ALERT",
+                            "severity": "WARN",
+                            "dedup_key": dk,
+                            "machine_code": mc,
+                            "ref_task_id": None,
+                            "title": title[:160],
+                        }
+                    )
                 added += 1
-                self.log.info("Phát hiện chỉnh thông số dồn dập máy %s (%d lần / 2h) -> EventId=%d", mc, cnt, eid)
+                self.log.info("Cảnh báo PARAM_DIFF máy %s (%d thông số khác %s) -> OutboxId=%d", mc, n, ref_kind, oid)
+
         return added
 
     def _scan_escalations(self, now: datetime) -> int:

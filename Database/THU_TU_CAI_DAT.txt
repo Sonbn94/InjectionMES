@@ -86,3 +86,4 @@
 81_MoxaTagChuKy.sql         *
 82_QuyenXoaNguoiDung.sql    *
 83_SmedKiemSoat.sql         *
+84_AgentThongSoKhuon.sql    *

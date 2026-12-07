@@ -10051,8 +10051,8 @@ function csQueueSync(manual) {
   return csSyncQueue().then(function (sent) {
     if (sent < 0) return 0;
     if (sent) { toast('Đã gửi ' + sent + ' phiếu chờ.'); refreshCsBadge(); }
-    else if (manual) toast('Chưa gửi được (kiểm tra mạng).', true);
-    return csQueuePaint().then(function () { try { window.dispatchEvent(new CustomEvent('mes-csq', { detail: { sent: sent } })); } catch (x) { } return sent; });
+    return csQueuePaint().then(function (left) {
+      if (!sent && manual) toast(left.length ? 'Chưa gửi được (kiểm tra mạng).' : 'Không còn phiếu chờ gửi.', !!left.length); try { window.dispatchEvent(new CustomEvent('mes-csq', { detail: { sent: sent } })); } catch (x) { } return sent; });
   });
 }
 /** Khởi động vòng gửi bù ở khung (mọi trang khi đã đăng nhập): 40 giây/lần + khi mạng trở lại. stopShellTimers dừng khi đăng xuất. */
@@ -10556,7 +10556,7 @@ page.appendChild(bar); page.appendChild(qbar); page.appendChild(todo); page.appe
       if (!left) {                                                // đã gửi xong
         delete S.inflight[did];
         var r = csSent[entry.id] || {}; delete csSent[entry.id];
-        toast(r.ng ? 'Đã lưu – ' + r.ng + ' mục bất thường.' : 'Đã lưu.'); refreshCsBadge(); csQueuePaint();
+        toast(r.ng ? 'Đã lưu – ' + r.ng + ' mục bất thường.' : 'Đã lưu.'); refreshCsBadge(); csQueuePaint(); refreshQueue();   // 07/12: vẽ lại khung "phiếu chờ gửi" sau khi gửi xong
         if (!gone) refresh();
         return;
       }

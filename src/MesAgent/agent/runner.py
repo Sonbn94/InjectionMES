@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
@@ -15,6 +16,7 @@ from .filter import PLANNED_CODES, should_skip_llm
 from .llm import LlmClient
 from .memory_io import MemoryStore
 from .tools import LIVE_TOOL_SPECS, LiveToolExecutor
+from .watcher import group_param_bursts
 
 ALERT_ELIGIBLE_EVENTS = frozenset({
     "STOP_ESCALATION",
@@ -387,6 +389,36 @@ class LiveAgentRunner:
                 shift_notes = self.db.read_query("shift_notes_24h", {"since": since_dt} if since_dt else None)
             except Exception:
                 shift_notes = []
+            param_adjust_while_stopped: list[dict[str, Any]] = []
+            try:
+                pc_rows = self.db.read_query("param_changes_recent", {"since": since_dt} if since_dt else None)
+                grouped_pc = group_param_bursts(
+                    pc_rows,
+                    float(self.cfg.get("param_burst_gap_min", 5)),
+                    int(self.cfg.get("param_run_shots_15", 3)),
+                )
+                pc_items: list[dict[str, Any]] = []
+                for m_code, m_bursts in grouped_pc.items():
+                    stopped_b = [b for b in m_bursts if not b["running"]]
+                    if not stopped_b:
+                        continue
+                    c_all: Counter[str] = Counter()
+                    for b in stopped_b:
+                        c_all.update(b["params"])
+                    pc_items.append(
+                        {
+                            "machineCode": m_code,
+                            "bursts": len(stopped_b),
+                            "changes": sum(b["changes"] for b in stopped_b),
+                            "topParams": [name for name, _ in c_all.most_common(8)],
+                            "firstAt": min(b["first_at"] for b in stopped_b).strftime("%Y-%m-%d %H:%M:%S"),
+                            "lastAt": max(b["last_at"] for b in stopped_b).strftime("%Y-%m-%d %H:%M:%S"),
+                        }
+                    )
+                pc_items.sort(key=lambda x: (x["changes"], x["bursts"]), reverse=True)
+                param_adjust_while_stopped = pc_items[:10]
+            except Exception:
+                param_adjust_while_stopped = []
 
             oee_rows = [
                 r for r in cur_sm
@@ -494,6 +526,7 @@ class LiveAgentRunner:
                     }
                     for n in shift_notes
                 ],
+                "param_adjust_while_stopped": param_adjust_while_stopped,
             }
 
         system_parts = [
@@ -534,7 +567,14 @@ class LiveAgentRunner:
             "Nếu `shift_notes` có chỉ thị ưu tiên (`priority='HIGH'`), phải đặt chỉ thị ưu tiên đứng đầu phần `Việc ca sau`. "
             "Hãy gọi ngay `publish_outbox(kind='SHIFT_HANDOVER', ...)` với đủ `title`, `body_md` và `kakao_text` gọn dễ đọc (KakaoText <= 750 ký tự).\n"
             if is_handover
-            else "Trả lời cực gọn, tối đa 2-3 lượt tool. KHÔNG gọi lại `sql_read_query` cho thông tin đã có sẵn trong `machine_snapshot`. KHÔNG đặt `schedule_followup` nếu máy đã có trạng thái WAITING_REPAIR / WAITING_PARTS.\n"
+            else (
+                "Trả lời cực gọn, tối đa 2-3 lượt tool. KHÔNG gọi lại `sql_read_query` cho thông tin đã có sẵn trong `machine_snapshot`. KHÔNG đặt `schedule_followup` nếu máy đã có trạng thái WAITING_REPAIR / WAITING_PARTS.\n"
+                + (
+                    "Lưu ý PARAM_CHURN: chỉ phát sinh khi máy đang chạy; payload `burstCount2h` = số đợt chỉnh thông số.\n"
+                    if ev_type == "PARAM_CHURN"
+                    else ""
+                )
+            )
         )
         user_prompt = (
             "Hãy xử lý gói sự kiện MES sau theo đúng chỉ thị và gọi các tool cần thiết.\n"

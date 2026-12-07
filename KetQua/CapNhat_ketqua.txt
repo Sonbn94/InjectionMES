@@ -1,20 +1,23 @@
-﻿CẬP NHẬT – 2026-12-07 22:27:25
-Gói: 2026-12-07l_agent_always_on
+﻿CẬP NHẬT – 2026-12-07 23:04:03
+Gói: 2026-12-07m_agent_thongso_checksheet
 Lý do / nội dung:
-   MES Agent Always ON: đổi mặc định giờ bàn giao ca agentHandoverTimes 07:45,19:45 -> 07:50,19:50 (SysSettings.cs). Kèm mã Python MES Agent mới (chạy trực tiếp từ src\MesAgent, nạp khi khởi động lại worker).
+   (1) Trợ lý AI: cảnh báo chỉnh thông số theo ngữ cảnh – chỉ cảnh báo khi máy đang chạy (đếm theo đợt chỉnh), chỉnh lúc máy dừng/lỗi chỉ ghi vào bản giao ca, máy chạy lại đủ 20 shot thì so với phiên bản điều kiện đúc trước đó và báo nếu khác. (2) Check sheet: phiếu đã gửi xong vẫn hiện '1 phiếu chờ gửi', bấm Gửi ngay báo nhầm 'Chưa gửi được'.
+1. Chạy 84_AgentThongSoKhuon.sql ...
+   Changed database context to 'MES'.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-07l_agent_always_on_20261207_222725\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-07m_agent_thongso_checksheet_20261207_230403\Web
    + MesWeb.exe
+   + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261207.log:
-     2026-12-07 21:58:37 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-07 22:16:38 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-07 22:27:25 === MesWeb đã dừng ===
-     2026-12-07 22:27:29 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-07 22:27:29 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-07 22:48:30 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-07 23:00:01 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-07 23:04:03 === MesWeb đã dừng ===
+     2026-12-07 23:04:07 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-07 23:04:07 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-07l_agent_always_on_20261207_222725\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-07m_agent_thongso_checksheet_20261207_230403\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

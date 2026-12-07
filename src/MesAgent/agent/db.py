@@ -656,6 +656,15 @@ class AgentDb:
             return cnt
 
     # ------------------------------------------------------------------ Whitelisted Read-Only Queries
+    def outbox_exists(self, dedup_key: str, hours: int = 24) -> bool:
+        """Đã có AgentOutbox cùng DedupKey trong `hours` giờ gần nhất chưa."""
+        with self.connect() as cn:
+            row = cn.cursor().execute(
+                "SELECT TOP (1) 1 FROM dbo.AgentOutbox WHERE DedupKey = ? AND CreatedAt >= DATEADD(hour, -?, SYSDATETIME())",
+                (dedup_key, int(hours)),
+            ).fetchone()
+            return row is not None
+
     def read_query(self, query_name: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         p = params or {}
         with self.connect() as cn:
@@ -670,13 +679,30 @@ class AgentDb:
 
             if query_name == "recent_shots":
                 mc = (p.get("machine_code") or "").strip()
-                if not mc:
-                    raise ValueError("recent_shots yêu cầu tham số machine_code")
-                limit = max(1, min(50, int(p.get("limit", 15))))
+                since = p.get("since")
+                clauses: list[str] = []
+                args: list[Any] = []
+                if mc:
+                    clauses.append("MachineCode = ?")
+                    args.append(mc)
+                if since:
+                    since_val = since.strftime("%Y-%m-%d %H:%M:%S") if isinstance(since, datetime) else str(since).strip()
+                    if since_val:
+                        clauses.append("Ts >= TRY_CAST(? AS datetime2(3))")
+                        args.append(since_val)
+                where_sql = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+                raw_limit = p.get("limit")
+                if raw_limit is not None:
+                    limit = max(1, min(5000, int(raw_limit)))
+                    top_sql = f"TOP ({limit}) "
+                elif mc:
+                    top_sql = "TOP (15) "
+                else:
+                    top_sql = "TOP (200) "
                 cur.execute(
-                    f"SELECT TOP ({limit}) Id, MachineId, MachineCode, Ts, ShotCount, ShotDelta, CycleTimeSec "
-                    "FROM dbo.vw_AgentRecentShots WHERE MachineCode = ? ORDER BY Ts DESC",
-                    (mc,),
+                    f"SELECT {top_sql}Id, MachineId, MachineCode, Ts, ShotCount, ShotDelta, CycleTimeSec "
+                    f"FROM dbo.vw_AgentRecentShots{where_sql} ORDER BY Ts DESC",
+                    tuple(args),
                 )
                 return _rows_to_dicts(cur)
 
@@ -803,6 +829,54 @@ class AgentDb:
                         "  ) "
                         "ORDER BY CreatedAt DESC, EventId DESC"
                     )
+                return _rows_to_dicts(cur)
+
+            if query_name == "param_changes_recent":
+                mc = (p.get("machine_code") or "").strip()
+                since = p.get("since")
+                clauses_pc: list[str] = []
+                args_pc: list[Any] = []
+                if mc:
+                    clauses_pc.append("MachineCode = ?")
+                    args_pc.append(mc)
+                if since:
+                    since_val = since.strftime("%Y-%m-%d %H:%M:%S") if isinstance(since, datetime) else str(since).strip()
+                    if since_val:
+                        clauses_pc.append("Ts >= TRY_CAST(? AS datetime2(3))")
+                        args_pc.append(since_val)
+                where_pc = (" WHERE " + " AND ".join(clauses_pc)) if clauses_pc else ""
+                cur.execute(
+                    "SELECT MachineId, MachineCode, Ts, ParamName, OldValue, NewValue, ShotsPrev15Min, MinSinceMount "
+                    f"FROM dbo.vw_AgentParamChangeRecent{where_pc} ORDER BY MachineCode, Ts",
+                    tuple(args_pc),
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "shots_since_count":
+                mc = (p.get("machine_code") or "").strip()
+                since = p.get("since")
+                if not mc or not since:
+                    raise ValueError("shots_since_count yêu cầu tham số machine_code và since")
+                since_val = since.strftime("%Y-%m-%d %H:%M:%S") if isinstance(since, datetime) else str(since).strip()
+                if not since_val:
+                    raise ValueError("shots_since_count yêu cầu tham số machine_code và since")
+                cur.execute(
+                    "SELECT COUNT(*) AS N FROM dbo.vw_AgentRecentShots "
+                    "WHERE MachineCode = ? AND Ts > TRY_CAST(? AS datetime2(3)) AND ISNULL(ShotDelta, 1) > 0",
+                    (mc, since_val),
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "cond_diff":
+                mc = (p.get("machine_code") or "").strip()
+                before = p.get("before")
+                if not mc or not before:
+                    raise ValueError("cond_diff yêu cầu tham số machine_code và before")
+                before_val = before.strftime("%Y-%m-%d %H:%M:%S") if isinstance(before, datetime) else str(before).strip()
+                cur.execute(
+                    "SELECT * FROM dbo.fn_AgentCondDiff(?, CAST(? AS datetime2(0)))",
+                    (mc, before_val),
+                )
                 return _rows_to_dicts(cur)
 
             raise ValueError(f"Truy vấn không nằm trong whitelist cho phép: {query_name}")
