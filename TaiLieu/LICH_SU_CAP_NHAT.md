@@ -7,6 +7,17 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-07 (g) – Sửa UI/UX trang Trợ lý AI & bổ sung đổi userid, xóa người dùng (gói `2026-12-07g_agent_ux_user_del`)
+- **Cài:** 07/12/2026 13:23 (`Database\82_QuyenXoaNguoiDung.sql`, `Web\MesWeb.exe`, `Web\wwwroot\app.js`, khung PWA mã `43c63cc6`; không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-07g_agent_ux_user_del_20261207_132345\Web`.
+- **Lý do:** (1) trên trang Trợ lý AI (`#handover`), khi bấm *Sửa sai* trên thẻ cảnh báo, thẻ không biến mất ngay mà phải chờ Worker chạy nền và tới lượt web tự tải lại sau 60 giây; các nút *Xác nhận* / *Ẩn* / *Tạo lại* chưa khóa chống bấm đúp và chưa phản hồi tức thì; (2) bổ sung chức năng đổi tên đăng nhập (`UserName` / userid) và xóa tài khoản trên trang *Người dùng*.
+- **Nội dung:**
+  - `src\MesWeb\AgentApi.cs` & `src\MesWeb\wwwroot\app.js`: trong `Feedback`, đóng ngay thẻ `Kind = 'ALERT'` sang `DISMISSED` (`AckBy`, `AckAt`, `UpdatedAt`) và trả cờ `dismissed`; trên giao diện gỡ ngay thẻ cảnh báo, giảm số đếm/badge và báo toast tức thì khi bấm *Sửa sai* / *Ẩn*, cập nhật ngay khi bấm *Xác nhận* kèm khóa nút chống bấm đúp; nút *Tạo lại* biên bản giao ca tự theo dõi mỗi 4 giây cho tới khi có bản nháp mới; reset form Ghi chú ca sau khi gửi và thêm trạng thái bận cho nút Làm mới.
+  - `Database\82_QuyenXoaNguoiDung.sql` (+ `THU_TU_CAI_DAT.txt`): cấp quyền `DELETE` trên `dbo.AppUser` cho `mes_app` (các bảng `LoginToken`, `PushSubscription`, `NotificationUser` đã có `ON DELETE CASCADE`).
+  - `src\MesWeb\Api.cs`, `Access.cs`, `Auth.cs`, `app.js`: mở khóa đổi `UserName` trong `SaveUser` (kiểm tra 1–50 ký tự, chống trùng, chặn khóa/hạ quyền Admin hoạt động cuối cùng, thu hồi phiên nếu đổi của người khác hoặc đồng bộ phiên nếu tự đổi); thêm `DELETE /api/users/{id}` (`DeleteUser`, chặn tự xóa chính mình và Admin hoạt động cuối cùng); thêm `Access.RenameOrRemoveUser` đồng bộ phân quyền riêng theo tên; thêm nút *Xóa* kèm hộp thoại xác nhận `confirmDlg` ở cả bản máy tính và điện thoại.
+- **Kiểm tra:** `node --check` 0 lỗi, MSBuild `Release|x86` 0 lỗi, chạy `82_QuyenXoaNguoiDung.sql` OK, `99_SelfTest.sql` đạt `TẤT CẢ ĐỀU ĐÚNG`. Sau cài production: `THÀNH CÔNG`, `DA_CAI.txt: có`, dịch vụ `MesWeb` đang `Running`.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` (dừng dịch vụ `MesWeb` trước).
+
+---
 ## 2026-12-07 (f) – Moxa E2210 đo thời gian chu kỳ & các pha ép từ DI0/DI3/DI4/DI5 (gói `2026-12-07f_moxa_tag_chu_ky`)
 - **Cài:** 07/12/2026 13:00 (`Database\81_MoxaTagChuKy.sql`, `Collector\InjectionCollector.exe`; không đổi Web). Backup: `C:\InjectionMES\Backup\2026-12-07f_moxa_tag_chu_ky_20261207_130008\Collector`.
 - **Lý do:** đo chi tiết chu kỳ, thời gian phun, giữ áp/nén, lấy nhựa, làm nguội và mở khuôn cho các máy dùng Moxa ioLogik E2210.
@@ -2537,3 +2548,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-07f_sua_thong_bao_trung** lúc 2026-12-07 12:10:12 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07f_sua_thong_bao_trung_20261207_121000`
 
 > **Đã cài gói 2026-12-07f_moxa_tag_chu_ky** lúc 2026-12-07 13:00:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07f_moxa_tag_chu_ky_20261207_130008`
+
+> **Đã cài gói 2026-12-07g_agent_ux_user_del** lúc 2026-12-07 13:23:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07g_agent_ux_user_del_20261207_132345`

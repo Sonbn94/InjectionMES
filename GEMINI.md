@@ -77,6 +77,11 @@ tool để hệ thống hiện hộp thoại xác nhận.
   (`1024×768`, `1366×650`/`1366×768`, `1920×1080`, `768×1024`, `375×812`).
 - **Rà soát `git diff`** và kiểm tra các edge-case MES (mất kết nối PLC/Euromap/Sumitomo,
   bù shot, debounce setpoint, cavity, 1 khuôn / 1 máy, OEE, race condition).
+- **Tự động cập nhật tài liệu `.md` (Bắt buộc — không đợi nhắc):** Mỗi khi thêm/sửa
+  tính năng, UI, API, SQL hoặc cài gói `CapNhat\`, **luôn chủ động cập nhật đồng bộ**
+  `TaiLieu\LICH_SU_CAP_NHAT.md`, `TaiLieu\TIEP_TUC.md` và `TaiLieu\TINH_NANG.md` (và
+  `HuongDan\` khi đổi quy trình thao tác) ngay trong cùng đợt làm việc/commit mà không
+  cần anh Sơn nhắc lại.
 - **Trung thực trạng thái kiểm chứng**: bước nào không chạy được phải nêu rõ; báo cáo
   cuối mỗi giai đoạn theo đủ **7 mục** (*Mục tiêu · Đã thực hiện · Kết quả kiểm tra · Vấn
   đề còn tồn tại · Điều kiện chuyển bước · Bước tiếp theo · Trạng thái*) và nêu rõ đã cập

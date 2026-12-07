@@ -1,4 +1,4 @@
-﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 07/12/2026, đã cài hết 88/88 gói tháng 12 đến gói 2026-12-07e; gói tháng 11 đã gom vào LuuTru\GoiCapNhat_2026-11)
+﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 07/12/2026, đã cài hết 90/90 gói tháng 12 đến gói 2026-12-07g; gói tháng 11 đã gom vào LuuTru\GoiCapNhat_2026-11)
 
 > Quy tắc: cập nhật file này sau mỗi lần sửa phần mềm. Nếu file dài quá ~200 dòng → tạo `TIEP_TUC_2.md`, chép mục "Trạng thái hiện tại" + "Việc còn mở" sang, ở đây chỉ để lại 1 dòng tóm tắt + đường dẫn.
 > Lịch sử chi tiết: `LICH_SU_CAP_NHAT.md` (thư mục này, mục a…z) và `..\LICH_SU_CAP_NHAT.md` (thư mục gốc). Tổng quan dự án: `..\CLAUDE.md`, `README.md`.
@@ -22,15 +22,15 @@
 
 ## 3. Trạng thái hiện tại
 
-### Thống kê trạng thái cài đặt toàn dự án (07/12/2026 11:22)
-- **Gói cập nhật (`CapNhat\`, tháng 12/2026)**: **88 / 88 gói đã cài (`DA_CAI.txt`)**, **0 gói chờ** (gói tháng 11 lưu tại `LuuTru\GoiCapNhat_2026-11\`):
+### Thống kê trạng thái cài đặt toàn dự án (07/12/2026 13:25)
+- **Gói cập nhật (`CapNhat\`, tháng 12/2026)**: **90 / 90 gói đã cài (`DA_CAI.txt`)**, **0 gói chờ** (gói tháng 11 lưu tại `LuuTru\GoiCapNhat_2026-11\`):
   - `2026-12-01` (20 gói `01a`–`01t`): QR khuôn theo số tem, đọc lại KHSX định kỳ, lịch sử shot khuôn, OCR xoay vòng nhiều key & trần chi phí, tiến độ ca / PO tuần, nhật ký lý do dừng.
   - `2026-12-02` (25 gói `02a`–`02y`): Shot khuôn danh sách, tem QR tải PNG, hoàn thiện KHSX & tối ưu UI/báo cáo.
   - `2026-12-03` (16 gói `03a`–`03p`): Tháo shot không cộng, gia cố Collector (Modbus 16-bit, Sumitomo, TakeOver), hiệu năng SQL OEE, phân quyền & giao dịch Web.
   - `2026-12-04` (12 gói `04a`–`04l`): PWA/PageContext, SQL applock OEE, tối ưu DB Collector, giao diện mobile ShotHour / OEE / Rejects & phiếu sản lượng ca.
   - `2026-12-06` (10 gói `06a`–`06j`): Always-on MES Agent, leo thang dừng lâu 2 lớp, vai trò Văn phòng (`Office`), tách quyền Nhập / Sửa-Xóa, OCR Claude Vision API, sửa/xóa lịch sử lý do dừng, tự gán `KHONGKH` xả nhựa trước nghỉ.
-  - `2026-12-07` (5 gói `07a`–`07e`): tách 3 hiệu suất OEE + bật máy sớm sau đêm nghỉ (`SQL 77–78`), chuyển ô cài đặt sang select box & chip (`07b`), nhóm cài đặt & log MES Agent (`07c`), lịch sử đổi KHSX & danh mục lý do dừng cấp 2 (`SQL 79–80`, `07d`), **Moxa chỉ tính shot khi máy đang Auto (`07e`)**.
-- **Database (`.\SQLEXPRESS01`, DB `MES`, RCSI ON)**: **82 script SQL** (`01_Schema.sql` → `80_DanhMucLyDoDungCap2.sql` + `99_SelfTest.sql`).
+  - `2026-12-07` (7 gói `07a`–`07g`): tách 3 hiệu suất OEE + bật máy sớm sau đêm nghỉ (`SQL 77–78`), chuyển ô cài đặt sang select box & chip (`07b`), nhóm cài đặt & log MES Agent (`07c`), lịch sử đổi KHSX & danh mục lý do dừng cấp 2 (`SQL 79–80`, `07d`), Moxa chỉ tính shot khi máy đang Auto (`07e`), Moxa đo thời gian chu kỳ & các pha ép (`SQL 81`, `07f`), **sửa UI/UX trang Trợ lý AI & bổ sung đổi userid, xóa người dùng (`SQL 82`, `07g`)**.
+- **Database (`.\SQLEXPRESS01`, DB `MES`, RCSI ON)**: **83 script SQL** (`01_Schema.sql` → `82_QuyenXoaNguoiDung.sql` + `99_SelfTest.sql`).
 - **Dịch vụ Windows & Tác vụ nền**:
   - Windows Services (4/4 `Running`): `InjectionCollector`, `MesWeb` (`HTTP 8080: 200`), `Grafana`, `MSSQL$SQLEXPRESS01`.
   - Scheduled Tasks: `InjectionMES_AgentWorker` (`Running`), `InjectionMES_AgentDreaming` (`Ready`), `InjectionMES Backup` (`Ready`).
@@ -39,6 +39,7 @@
   - Sumitomo (`SumitomoIII`): **8 máy** (6 Running, 1 Idle, 0 Alarm, 1 Offline).
   - Moxa (`ModbusIO`, mẫu `MOXA-E2210`): **7 máy** (`A-15`..`A-18`, `B-12`..`B-14`; 2 máy online `A-16`/`A-17`, 5 máy Offline chờ đấu/bật).
 
+- **07/12/2026 – gói `2026-12-07g_agent_ux_user_del` (Sửa UI/UX trang Trợ lý AI: `AgentApi.Feedback` đóng ngay thẻ `ALERT` sang `DISMISSED`, giao diện gỡ thẻ/cập nhật badge tức thì cho *Sửa sai*/*Xác nhận*/*Ẩn* kèm khóa nút chống bấm đúp, *Tạo lại* biên bản giao ca tự poll 4s tới khi có bản mới; đồng thời bổ sung đổi tên đăng nhập `UserName`/userid trong `SaveUser`, thêm `DELETE /api/users/{id}`, đồng bộ `Access.RenameOrRemoveUser` & `Auth.cs`, SQL 82 cấp `DELETE ON dbo.AppUser TO mes_app`) – ĐÃ CÀI 07/12 13:23, THÀNH CÔNG (`MesWeb` Running, mã giao diện `43c63cc6`, commit `4e6c81f`).**
 - **07/12/2026 – gói `2026-12-07f_moxa_tag_chu_ky` (Moxa E2210 đo thời gian các pha chu kỳ từ `DI0` Inject ACT, `DI3` Hold Press ACT [bỏ `RunInput` cũ], `DI4` Charge ACT, `DI5` Mold Open ACT → tính `InjTime_s`, `HoldTime_s`, `FillHoldTime_s`, `ChargeTime_s`, `CoolTime`, `MoldOpenTime_s`, `CycleTime_s`; hạ sàn `PollIntervalMs` xuống `50 ms` trong `MachineRunner.cs`, đặt mặc định `100 ms` ở mẫu `MOXA-E2210`; SQL 81 + `InjectionCollector.exe`) – ĐÃ CÀI 07/12 13:00, THÀNH CÔNG (4 dịch vụ Running, HTTP 8080: 200, khớp SHA-256).**
 - **07/12/2026 – gói `2026-12-07e_moxa_shot_chi_auto` (Moxa / Modbus chỉ tính shot khi máy đang Auto: thêm `SysSettings` `modbusShotAutoOnly` mặc định `true`, cờ `Reading.IgnoreShots`, cập nhật `ModbusIoDriver.cs` cả chế độ `Counter`/`Edge` & `MachineRunner.cs` bỏ qua xung khi `AutoMode == false` nhưng vẫn đồng bộ mốc `_lastCounter` + `MachineLive.ShotCount` để tránh cộng dồn khi bật Auto/restart; `InjectionCollector.exe` + `MesWeb.exe`, không đổi DB) – ĐÃ CÀI 07/12 11:22, THÀNH CÔNG (4 dịch vụ Running, HTTP 8080: 200, khớp SHA-256).**
 - **30/11/2026 – gói `2026-11-30j_toi_uu_toc_do_ocr` (Tối ưu tốc độ Gemini OCR: `ShrinkJpegForApi` 900/1024px khi gọi API nhưng giữ ảnh gốc 1600px để cắt `_so.jpg`, `thinkingLevel: minimal`, `maxOutputTokens: 320`, tắt `Expect100Continue` — giảm độ trễ từ 6,5s xuống ~2,1–2,9s; chỉ `MesWeb.exe`) – ĐÃ CÀI 30/11 15:41, THÀNH CÔNG (web 200, 4 dịch vụ Running).**
