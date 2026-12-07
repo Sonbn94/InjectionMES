@@ -1,0 +1,1 @@
+Goi 2026-12-07f_sua_thong_bao_trung (07/12/2026): Sua 3 loi ban trung thong bao day Web Push trong Notify.cs (chan bao gia STOP_LONG khi StatusEvent moi chua kip tu noi KHONGKH < 60s; chong tai tao trung cung RuleCode+EventKey trong >= 30 phut; doi tag Push sang mes-{RuleCode}-{EventKey} de Chrome tu gop de 1 the). Chi MesWeb.exe.

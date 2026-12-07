@@ -357,7 +357,7 @@ namespace MesWeb
         // ================================================================== gửi
         internal class PushResult { public int Ok, Fail; public List<string> Errors = new List<string>(); }
 
-        static PushResult Push(long notificationId, List<int> users, Cfg cfg, string title, string body, string url, bool urgent, bool force)
+        static PushResult Push(long notificationId, List<int> users, Cfg cfg, string title, string body, string url, bool urgent, bool force, string tag = null)
         {
             var res = new PushResult();
             string note = null;
@@ -370,7 +370,8 @@ namespace MesWeb
                 var subs = Sql.Query("SELECT Id, Endpoint, P256dh, Auth FROM dbo.PushSubscription WHERE UserId IN (SELECT CAST(value AS int) FROM STRING_SPLIT(@u, ','))",
                                      "@u", string.Join(",", users));
                 if (subs.Rows.Count == 0) note = "Người nhận chưa bật thông báo trên điện thoại";
-                string payload = Json.Write(Json.Obj("title", title, "body", body, "url", url, "tag", "mes-" + notificationId, "urgent", urgent, "id", notificationId));
+                string pushTag = string.IsNullOrWhiteSpace(tag) ? ("mes-" + notificationId) : tag;
+                string payload = Json.Write(Json.Obj("title", title, "body", body, "url", url, "tag", pushTag, "urgent", urgent, "id", notificationId));
                 // 03/12/2026 (D4.7): gửi song song tối đa 4 thiết bị (mỗi thiết bị timeout 5 s), ghi SQL tuần tự sau đó
                 var rowsList = subs.Rows.Cast<DataRow>().ToList();
                 var sent = new WebPush.Result[rowsList.Count];
@@ -440,7 +441,16 @@ namespace MesWeb
                     foreach (var inc in now)
                     {
                         DataRow ex;
-                        if (!open.TryGetValue(inc.Key, out ex)) Create(d, rule, cfg, inc);
+                        if (!open.TryGetValue(inc.Key, out ex))
+                        {
+                            // Chống tái tạo trùng cùng (RuleCode, EventKey) vừa mới đóng trong vòng >= 30 phút (07/12/2026)
+                            int coolMin = Math.Max(30, rule.RepeatMin);
+                            object recentId = Sql.Scalar(
+                                "SELECT TOP (1) Id FROM dbo.Notification WHERE RuleCode = @c AND EventKey = @k AND CreatedAt >= DATEADD(minute, -@m, SYSDATETIME())",
+                                "@c", d.Code, "@k", inc.Key, "@m", coolMin);
+                            if (recentId == null || recentId == DBNull.Value)
+                                Create(d, rule, cfg, inc);
+                        }
                         else if (Convert.ToInt32(ex["SendCount"]) == 0 && cfg.Push && !(rule.Quiet && !rule.Urgent && QuietNow(cfg)))
                             FirstSend(d, rule, cfg, inc, Convert.ToInt64(ex["Id"]));       // 03/12/2026 (D4.7): sự cố tạo trong Giờ yên lặng, nay hết giờ → gửi bản tin ĐẦU (không "(Nhắc lại)")
                         else if (rule.RepeatMin > 0 && Convert.ToInt32(ex["SendCount"]) <= rule.RepeatMax &&
@@ -500,13 +510,13 @@ namespace MesWeb
                 Sql.Exec("INSERT dbo.NotificationUser (NotificationId, UserId) SELECT @n, CAST(value AS int) FROM STRING_SPLIT(@u, ',')", "@n", id, "@u", string.Join(",", users));
             if (cfg.Push && rule.Quiet && !rule.Urgent && QuietNow(cfg))
                 Sql.Exec("UPDATE dbo.Notification SET PushNote = N'Giờ yên lặng – chỉ hiện chuông trong app' WHERE Id = @i", "@i", id);
-            else Push(id, users, cfg, title, body, Url(d, inc), rule.Urgent, false);
+            else Push(id, users, cfg, title, body, Url(d, inc), rule.Urgent, false, "mes-" + d.Code + "-" + inc.Key);
         }
         static void FirstSend(Def d, Rule rule, Cfg cfg, Incident inc, long id)
         {
             string title = FillText(rule.Title, inc.Vars), body = FillText(rule.Body, inc.Vars);
             if (title.Length > 200) title = title.Substring(0, 200); if (body.Length > 1000) body = body.Substring(0, 1000);
-            Push(id, Recipients(rule), cfg, title, body, Url(d, inc), rule.Urgent, false);     // Push tăng SendCount 0 → 1 như bản tin đầu của Create: nhắc lại vẫn đúng RepeatMax
+            Push(id, Recipients(rule), cfg, title, body, Url(d, inc), rule.Urgent, false, "mes-" + d.Code + "-" + inc.Key);     // Push tăng SendCount 0 → 1 như bản tin đầu của Create: nhắc lại vẫn đúng RepeatMax
         }
         static void Repeat(Def d, Rule rule, Cfg cfg, Incident inc, long id)
         {
@@ -515,7 +525,7 @@ namespace MesWeb
             if (title.Length > 200) title = title.Substring(0, 200); if (body.Length > 1000) body = body.Substring(0, 1000);
             Sql.Exec("UPDATE dbo.Notification SET Title = @t, Body = @b WHERE Id = @i; UPDATE dbo.NotificationUser SET ReadAt = NULL WHERE NotificationId = @i",
                      "@t", title, "@b", body, "@i", id);
-            Push(id, Recipients(rule), cfg, "(Nhắc lại) " + title, body, Url(d, inc), rule.Urgent, false);
+            Push(id, Recipients(rule), cfg, "(Nhắc lại) " + title, body, Url(d, inc), rule.Urgent, false, "mes-" + d.Code + "-" + inc.Key);
         }
 
         // ------------------------------------------------------------------ dò sự cố từng loại
@@ -537,7 +547,9 @@ namespace MesWeb
                             "a.AlarmText " +
                             "FROM a JOIN dbo.Machine m ON m.MachineId = a.MachineId " +
                             "WHERE a.EndTime >= DATEADD(second, -5, SYSDATETIME()) AND a.NoReason > 0 AND a.StopSec >= @sec " +
-                            "AND EXISTS (SELECT 1 FROM dbo.MachineLive l WHERE l.MachineId = a.MachineId AND l.Status IN (2, 3))",
+                            "AND EXISTS (SELECT 1 FROM dbo.MachineLive l WHERE l.MachineId = a.MachineId AND l.Status IN (2, 3)) " +
+                            "AND EXISTS (SELECT 1 FROM dbo.StatusEvent nr WHERE nr.MachineId = a.MachineId AND nr.StartTime >= a.StartTime " +
+                            "  AND nr.StartTime <= DATEADD(second, -60, SYSDATETIME()) AND nr.Status IN (0, 2, 3) AND nr.ReasonCode IS NULL)",
                             "@f", DateTime.Now.AddHours(-24), "@m", DBNull.Value, "@run", run, "@sec", (int)(rule.Thr * 60),
                             "@incOff", Api.DtIncludeOffline() ? 1 : 0);
                         DateTime now = DateTime.Now;
