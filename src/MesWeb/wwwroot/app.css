@@ -81,6 +81,7 @@ table.grid tr.click { cursor: pointer; }
 .sbox { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--dim); padding: 6px 14px 8px; min-width: 150px; border-radius: 3px; }
 .sbox .t { color: var(--dim); font-size: 13px; }
 .sbox .v { font-size: 27px; font-weight: 700; line-height: 1.15; }
+.sbox .sub { font-size: 11px; color: var(--dim); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 12px; }
 .tile { position: relative; background: var(--surface); border: 1px solid var(--line); cursor: pointer; border-radius: 4px; overflow: hidden; }
 .tile:hover { outline: 2px solid var(--accent); }
@@ -734,9 +735,18 @@ table.shgrid td.shcell { min-width: 34px; text-align: center; font-size: 12.5px;
 table.shgrid th { text-align: center; }
 .subhead { margin: 4px 0 8px; font-size: 16px; }
 /* ---- Chọn lý do dừng nhanh (26/11/2026) */
-.rpad { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
-.rchip { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+.rpad-wrap { display: flex; flex-direction: column; gap: 10px; margin: 8px 0; }
+.rpad-grp { display: flex; flex-direction: column; gap: 4px; }
+.rpad-head { font-size: 12px; font-weight: 600; color: var(--dim); padding-left: 6px; border-left: 3px solid var(--dim); }
+.rpad-head.plan { color: var(--run); border-left-color: var(--run); }
+.rpad-head.tech { color: var(--alarm); border-left-color: var(--alarm); }
+.rpad-head.ops { color: var(--idle); border-left-color: var(--idle); }
+.rpad { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 2px 0; }
+.rchip { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 10px; border: 1px solid var(--line); border-left-width: 3px; border-radius: 10px; background: var(--surface);
   font: inherit; font-size: 14px; text-align: left; line-height: 1.2; cursor: pointer; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+.rchip.plan { border-left-color: var(--run); }
+.rchip.tech { border-left-color: var(--alarm); }
+.rchip.ops { border-left-color: var(--idle); }
 .rchip svg.ti { width: 24px; height: 24px; color: var(--accent); }
 .rchip span { flex: 1; }
 .rchip small { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; }
@@ -1197,6 +1207,7 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
   .summary .sbox { min-width: 0; flex: none; padding: 2px 6px 3px; border-left-width: 4px; }
   .summary .sbox .t { font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .summary .sbox .v { font-size: 18px; line-height: 1.15; }
+  .summary .sbox .sub { font-size: 10px; line-height: 1.15; margin-top: 1px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .tile { min-width: 0; }
   .tile .top { padding: 3px 6px; align-items: center; }

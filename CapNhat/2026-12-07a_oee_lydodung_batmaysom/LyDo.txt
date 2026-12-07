@@ -1,0 +1,1 @@
+﻿Gop 3 hang muc: (1) Tach OEE thanh HS thoi gian / HS tinh nang / Chat luong / HS tong hop; (2) Chuan hoa 3 cum ly do dung (SQL 77: them THUKHUON IsPlanned=1, KHUONKH IsPlanned=0, mo rong DT_L2); (3) Xu ly bat may som sau dem nghi (SQL 78: holidayWarmupHours=3h, bo qua OEE dem nghi, cong san luong sang ca ngay)

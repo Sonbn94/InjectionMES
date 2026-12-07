@@ -79,3 +79,5 @@
 74_AgentMes_LeoThang.sql    *
 75_VaiTroVanPhong.sql       *
 76_QuyenXoaLichSuDung.sql   *
+77_ChuanHoaNhomLyDoDung.sql *
+78_BatMaySomSauDemNghi.sql  *
