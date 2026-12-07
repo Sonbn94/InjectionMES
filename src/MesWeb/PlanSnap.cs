@@ -31,6 +31,11 @@ namespace MesWeb
             _timer = new Timer(_ => Tick(), null, 20000, 60000);
         }
 
+        internal static void TriggerNow()
+        {
+            ThreadPool.QueueUserWorkItem(_ => Tick());
+        }
+
         static void Tick()
         {
             if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0) return;

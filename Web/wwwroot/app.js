@@ -2562,7 +2562,19 @@ function pageOee(page) {
   var sumCols = cols.slice(0, 2).concat([{ key: 'Machines', label: 'Số máy', num: true }], cols.slice(3), [
     { key: 'PlanQty', label: 'KH ca (sp)', num: true },
     { key: 'PlanProd', label: 'TT theo KH (sp)', num: true },
-    { key: 'PlanPct', label: 'Đạt KH', num: true, fmt: pct }
+    { key: 'PlanPct', label: 'Đạt KH', num: true, csv: pct, fmt: function (v, r) {
+      var t = v === null || v === undefined ? '' : pct(v);
+      if (!r || !r.PlanChanges) return t;
+      var dStr = (r.PlanDelta > 0 ? '+' : '') + num(r.PlanDelta || 0, 0);
+      var oldPctTxt = r.OrigPlanQty > 0 ? pct((r.PlanProd || 0) / r.OrigPlanQty) : '–';
+      var tip = 'KHSX đổi ' + r.PlanChanges + ' lần · KH ban đầu: ' + num(r.OrigPlanQty || 0, 0) + ' (' + oldPctTxt + ') → KH mới: ' + num(r.PlanQty || 0, 0) + ' (' + (t || '–') + '). Bấm xem lịch sử đổi KHSX.';
+      var dIso = String(r.ShiftDate || '').slice(0, 10);
+      var b = h('button', { type: 'button', class: 'oee-pchg' + (r.PlanDelta < 0 ? ' dec' : ''), title: tip, text: 'KH đổi ' + dStr, onclick: function (e) {
+        e.stopPropagation();
+        location.hash = '#analysis?tab=planchg&from=' + encodeURIComponent(dIso) + '&to=' + encodeURIComponent(dIso);
+      } });
+      return h('span', { class: 'oee-pwrap' }, [h('span', { text: t }), b]);
+    } }
   ]);
   function calcPeriodOee(rows) {
     var pl = 0, run = 0, pNum = 0, pDen = 0, parts = 0, rej = 0;
@@ -2779,6 +2791,9 @@ function pageOee(page) {
               g.PlanQty = p.PlanQty;
               g.PlanProd = p.Produced;
               g.PlanPct = p.PlanQty > 0 ? p.Produced / p.PlanQty : null;
+              g.PlanChanges = p.ChangeCount || 0;
+              g.PlanDelta = p.NetDeltaQty || 0;
+              g.OrigPlanQty = p.OrigPlanQty || 0;
             }
           });
           if (inSum && curEl && curEl.isConnected) back();
@@ -3767,6 +3782,15 @@ var DT_WF = [
   { code: 'RESOLVED', label: 'Đã xử lý xong', short: 'Đã xong' }
 ];
 var DT_WF_MAP = {}; DT_WF.forEach(function (w) { DT_WF_MAP[w.code] = w; });
+function dtL2List(code) {
+  if (!code) return null;
+  var dbList = state.lookups && state.lookups.stopReasonL2;
+  if (Array.isArray(dbList)) {
+    var arr = dbList.filter(function (x) { return String(x.reason || '').toUpperCase() === String(code).toUpperCase(); }).map(function (x) { return x.name; });
+    return arr.length ? arr : null;
+  }
+  return DT_L2[code] || null;
+}
 function dtParseL2(raw) {
   if (!raw) return [];
   if (Array.isArray(raw)) return raw;
@@ -3864,14 +3888,14 @@ function dtQuick(rows, grouped, after) {
 
   function needsDetail(code) {
     if (!code) return false;
-    if (DT_L2[code] || code === 'KHAC') return true;
+    if (dtL2List(code) || code === 'KHAC') return true;
     var rObj = (state.lookups.reasons || []).filter(function (x) { return x.id === code; })[0];
     var planned = rObj && / \(có kế hoạch\)$/.test(rObj.name);
     return !planned && code !== 'DUNGNGAN' && detailMin > 0 && stopMin >= detailMin;
   }
   function drawL2(code) {
     clear(l2Box);
-    var opts = DT_L2[code];
+    var opts = dtL2List(code);
     if (!opts) { l2Box.style.display = 'none'; return; }
     l2Box.style.display = '';
     selL2 = selL2.filter(function (x) { return opts.indexOf(x) >= 0; });
@@ -3893,7 +3917,7 @@ function dtQuick(rows, grouped, after) {
     if (!code) { err.textContent = 'Chọn một lý do dừng.'; return; }
     busy = true; err.textContent = '';
     setBusy(saveBtn, true, 'Đang lưu…');
-    dtAssign(rows, grouped, code, note.value, DT_L2[code] ? selL2 : [], note.workflow).then(function () {
+    dtAssign(rows, grouped, code, note.value, dtL2List(code) ? selL2 : [], note.workflow).then(function () {
       close(); if (after) after();
     }, function (e) {
       busy = false; setBusy(saveBtn, false); err.textContent = e.message;
@@ -4191,20 +4215,22 @@ function pageHandover(page, params, ctx) {
     var uCard = h('div', { class: 'card ag-card' });
     uCard.appendChild(h('h4', { class: 'ho-h', text: 'Tiêu thụ token theo ngày' }));
     var uWrap = h('div', { class: 'ag-tbl' });
-    uCard.appendChild(uWrap);
-    grid(uWrap, [
-      { k: 'date', t: 'Ngày', f: function (v) { return v ? v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4) : ''; } },
-      { k: 'calls', t: 'Lượt gọi', cls: 'r', f: function (v) { return num(v || 0, 0); } },
-      { k: 'inputTokens', t: 'Input', cls: 'r', f: function (v) { return num(v || 0, 0); } },
-      { k: 'outputTokens', t: 'Output', cls: 'r', f: function (v) { return num(v || 0, 0); } },
-      { k: 'totalTokens', t: 'Tổng token', cls: 'r', f: function (v) { return num(v || 0, 0); } },
-      { k: 'budget', t: 'Trần ngày', cls: 'r', f: function (v) { return v > 0 ? num(v, 0) : '∞'; } },
-      { k: 'pct', t: 'Mức dùng', cls: 'r', f: function (v, r) {
+    var uRows = logData.usage || [];
+    if (!uRows.length) uWrap.appendChild(h('div', { class: 'empty', text: 'Chưa có dữ liệu tiêu thụ token.' }));
+    else uWrap.appendChild(grid(uRows, [
+      { key: 'date', label: 'Ngày', fmt: function (v) { return v ? v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4) : ''; } },
+      { key: 'calls', label: 'Lượt gọi', num: true, fmt: function (v) { return num(v || 0, 0); } },
+      { key: 'inputTokens', label: 'Input', num: true, fmt: function (v) { return num(v || 0, 0); } },
+      { key: 'outputTokens', label: 'Output', num: true, fmt: function (v) { return num(v || 0, 0); } },
+      { key: 'totalTokens', label: 'Tổng token', num: true, fmt: function (v) { return num(v || 0, 0); } },
+      { key: 'budget', label: 'Trần ngày', num: true, fmt: function (v) { return v > 0 ? num(v, 0) : '∞'; } },
+      { key: 'pct', label: 'Mức dùng', num: true, fmt: function (v, r) {
         if (!r.budget) return '—';
         var cl = v >= 100 ? 'bad' : v >= 80 ? 'warn' : 'good';
         return h('span', { class: 'ag-pct ' + cl, text: num(v, 1) + '%' });
       } }
-    ], logData.usage || [], 'Chưa có dữ liệu tiêu thụ token.');
+    ]));
+    uCard.appendChild(uWrap);
     logPanel.appendChild(uCard);
 
     // 2. Nhật ký Worker / Dreaming
@@ -4259,19 +4285,21 @@ function pageHandover(page, params, ctx) {
     var eCard = h('div', { class: 'card ag-card' });
     eCard.appendChild(h('h4', { class: 'ho-h', text: 'Hàng đợi sự kiện gần đây (30 dòng)' }));
     var eWrap = h('div', { class: 'ag-tbl' });
-    eCard.appendChild(eWrap);
-    grid(eWrap, [
-      { k: 'EventId', t: 'ID', cls: 'r' },
-      { k: 'CreatedAt', t: 'Tạo lúc', f: function (v) { return fmtDT(v).slice(0, 16); } },
-      { k: 'EventType', t: 'Loại sự kiện' },
-      { k: 'MachineCode', t: 'Máy', f: function (v) { return v || '—'; } },
-      { k: 'Status', t: 'Trạng thái', f: function (v) {
+    var eRows = logData.recentEvents || [];
+    if (!eRows.length) eWrap.appendChild(h('div', { class: 'empty', text: 'Chưa có sự kiện nào.' }));
+    else eWrap.appendChild(grid(eRows, [
+      { key: 'EventId', label: 'ID', num: true },
+      { key: 'CreatedAt', label: 'Tạo lúc', fmt: function (v) { return fmtDT(v).slice(0, 16); } },
+      { key: 'EventType', label: 'Loại sự kiện' },
+      { key: 'MachineCode', label: 'Máy', fmt: function (v) { return v || '—'; } },
+      { key: 'Status', label: 'Trạng thái', fmt: function (v) {
         var cl = v === 'ERROR' ? 'bad' : v === 'PENDING' || v === 'PROCESSING' ? 'warn' : 'good';
         return h('span', { class: 'ag-pct ' + cl, text: v });
       } },
-      { k: 'RetryCount', t: 'Thử lại', cls: 'r' },
-      { k: 'ErrorText', t: 'Ghi chú / Lỗi', f: function (v) { return v || ''; } }
-    ], logData.recentEvents || [], 'Chưa có sự kiện nào.');
+      { key: 'RetryCount', label: 'Thử lại', num: true },
+      { key: 'ErrorText', label: 'Ghi chú / Lỗi', fmt: function (v) { return v || ''; } }
+    ]));
+    eCard.appendChild(eWrap);
     logPanel.appendChild(eCard);
   }
 
@@ -5918,10 +5946,177 @@ function parBars(list, color) {
 function ppm(rej, parts) { return parts > 0 ? Math.round(rej * 1e6 / parts) : null; }
 function mins(v) { return v === null || v === undefined ? '' : num(v, 1); }
 
+function progressPlanChanges(box, initParams) {
+  var from = h('input', { type: 'date', value: (initParams && initParams.from) || dateInput(hoursAgo(24 * 6)) });
+  var to = h('input', { type: 'date', value: (initParams && initParams.to) || dateInput(new Date()) });
+  var typeSel = h('select', null, [
+    ['', 'Tất cả thay đổi'],
+    ['ADD', 'Thêm mới'],
+    ['INCREASE', 'Tăng SL'],
+    ['DECREASE', 'Giảm SL'],
+    ['REMOVE', 'Hủy khỏi ca'],
+    ['PO_CHANGE', 'Đổi PO tuần']
+  ].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
+  var qInp = h('input', { type: 'search', placeholder: 'Tìm mã hàng, model, item, vendor…', style: 'width:220px;max-width:100%' });
+  var revFilter = 0, lastData = null;
+
+  var bar = h('div', { class: 'bar anabar' }, [
+    h('div', { class: 'af' }, field('Từ ngày', from)),
+    h('div', { class: 'af' }, field('Đến ngày', to)),
+    h('div', { class: 'af' }, field('Loại đổi', typeSel)),
+    h('div', { class: 'af' }, field('Tìm nhanh', qInp)),
+    h('div', { class: 'afb' }, [
+      btn('Xem', function () { revFilter = 0; load(); }, 'primary', 'refresh'),
+      btn('CSV', exportData, '', 'file-spreadsheet')
+    ]),
+    dateChips(from, to, function () { revFilter = 0; load(); })
+  ]);
+  var body = h('div', { class: 'ag-logpanel' });
+  box.appendChild(bar);
+  box.appendChild(body);
+
+  [from, to, typeSel].forEach(function (el) { el.addEventListener('change', function () { revFilter = 0; load(); }); });
+  var qTimer = null;
+  qInp.addEventListener('input', function () { clearTimeout(qTimer); qTimer = setTimeout(load, 280); });
+
+  var TYPE_META = {
+    ADD: ['Thêm', 'good'],
+    INCREASE: ['Tăng', 'good'],
+    DECREASE: ['Giảm', 'warn'],
+    REMOVE: ['Hủy', 'bad'],
+    PO_CHANGE: ['PO tuần', 'info']
+  };
+  var REACT_CLS = { MET: 'good', STOP_OK: 'good', MISS: 'warn', OVER: 'bad', WAIT: 'info', PO: 'info' };
+
+  var chgCols = [
+    { key: 'ChangedAt', label: 'Lúc đổi', fmt: function (v) { return fmtDT(v).slice(0, 16); }, csv: function (v) { return fmtDT(v).slice(0, 16); } },
+    { key: 'ShiftDate', label: 'Ngày / Ca', fmt: function (v, r) { return fmtD(v).slice(0, 5) + ' · ' + (r.ShiftName || ''); }, csv: function (v, r) { return fmtD(v) + ' ' + (r.ShiftName || ''); } },
+    { key: 'ItemCode', label: 'Mã hàng', fmt: function (v, r) {
+      var sub = [r.Model, r.Item, r.Color].filter(Boolean).join(' · ');
+      return h('div', { class: 'pgday-item' }, [h('div', { text: v }), sub ? h('div', { class: 'pgday-sub', text: sub }) : null]);
+    } },
+    { key: 'ChangeType', label: 'Loại', fmt: function (v) {
+      var m = TYPE_META[v] || [v, 'info'];
+      return h('span', { class: 'ag-pill ' + (m[1] === 'bad' ? 'err' : m[1] === 'warn' ? 'warn' : m[1] === 'good' ? 'ok' : 'info'), text: m[0] });
+    }, csv: function (v) { return (TYPE_META[v] || [v])[0]; } },
+    { key: 'DeltaQty', label: 'KH cũ → mới (Δ)', num: true, fmt: function (v, r) {
+      var d = (v > 0 ? '+' : '') + num(v || 0, 0);
+      return h('span', { class: 'ag-pct ' + (v > 0 ? 'good' : v < 0 ? 'bad' : ''), text: num(r.OldQty || 0, 0) + ' → ' + num(r.NewQty || 0, 0) + ' (' + d + ')' });
+    }, csv: function (v, r) { return (r.OldQty || 0) + ' -> ' + (r.NewQty || 0) + ' (' + v + ')'; } },
+    { key: 'LeadTimeHours', label: 'Báo trước', num: true, fmt: function (v, r) {
+      if (v === null || v === undefined) return '—';
+      var cl = v < 0 ? 'bad' : v < 12 ? 'warn' : 'good';
+      return h('span', { class: 'ag-pct ' + cl, title: r.PlanTiming || '', text: (v < 0 ? 'Trễ ' + num(Math.abs(v), 1) : num(v, 1)) + 'h' });
+    }, csv: function (v) { return v === null || v === undefined ? '' : String(v); } },
+    { key: 'ProducedAtChange', label: 'Đã chạy lúc đổi', num: true, fmt: function (v) { return v === null || v === undefined ? '—' : num(v, 0); } },
+    { key: 'ProducedFinal', label: 'Thực tế cuối ca', num: true, fmt: function (v) { return v === null || v === undefined ? '—' : num(v, 0); } },
+    { key: 'NewPct', label: 'Đạt KH mới', num: true, fmt: function (v) {
+      if (v === null || v === undefined) return '—';
+      var cl = v >= 90 ? 'good' : v >= 70 ? 'warn' : 'bad';
+      return h('span', { class: 'ag-pct ' + cl, text: num(v, 1) + '%' });
+    }, csv: function (v) { return v === null || v === undefined ? '' : num(v, 1) + '%'; } },
+    { key: 'ReactionLabel', label: 'Phản ứng SX', fmt: function (v, r) {
+      var rc = REACT_CLS[r.ReactionCode] || 'info';
+      return h('span', { class: 'ag-pill ' + (rc === 'bad' ? 'err' : rc === 'warn' ? 'warn' : rc === 'good' ? 'ok' : 'info'), text: v || '' });
+    } }
+  ];
+
+  function exportData() {
+    if (!lastData || !lastData.changes || !lastData.changes.length) { toast('Không có dữ liệu để xuất.', true); return; }
+    exportCsv('LichSuDoiKHSX_' + from.value + '_' + to.value, lastData.changes, chgCols);
+  }
+
+  function render(d) {
+    clear(body);
+    lastData = d;
+    if (!d || !d.installed) {
+      body.appendChild(h('div', { class: 'card' }, [h('div', { class: 'empty', text: 'Chưa cài bảng lịch sử KHSX (79_LichSuThayDoiKhsx.sql).' })]));
+      return;
+    }
+    var k = d.kpi || {};
+    var incTot = (k.metCount || 0) + (k.missCount || 0);
+    var decTot = (k.stopOkCount || 0) + (k.overCount || 0);
+    var cards = h('div', { class: 'commcards' });
+    cards.appendChild(commStat('Đợt đổi KHSX', (k.revisions || 0) + ' đợt · ' + (k.totalChanges || 0) + ' dòng', (k.totalChanges || 0) > 0 ? 'warn' : 'good',
+      'Δ ' + ((k.netDelta || 0) > 0 ? '+' : '') + num(k.netDelta || 0, 0) + ' sp · +' + (k.added || 0) + ' thêm · -' + (k.removed || 0) + ' hủy · ↑' + (k.increased || 0) + ' · ↓' + (k.decreased || 0)));
+    cards.appendChild(commStat('Độ ổn định Kế hoạch', (k.inShiftCount || 0) + ' trong ca · ' + (k.urgentCount || 0) + ' gấp (<12h)',
+      (k.inShiftCount || 0) > 0 ? 'bad' : (k.urgentCount || 0) > 0 ? 'warn' : 'good',
+      'Báo trước ≥12h: ' + (k.plannedAheadCount || 0) + ' dòng'));
+    cards.appendChild(commStat('Phản ứng khi Tăng / Thêm', incTot ? (k.metCount + ' / ' + incTot + ' kịp (' + Math.round(k.metCount * 100 / incTot) + '%)') : 'Chưa có',
+      !incTot ? '' : (k.metCount / incTot >= 0.8 ? 'good' : k.metCount / incTot >= 0.5 ? 'warn' : 'bad'),
+      'Chưa đạt KH mới: ' + (k.missCount || 0) + ' dòng'));
+    cards.appendChild(commStat('Phản ứng khi Giảm / Hủy', decTot ? (k.stopOkCount + ' dừng kịp · ' + k.overCount + ' chạy lố') : 'Chưa có',
+      !decTot ? '' : (k.overCount === 0 ? 'good' : k.overCount <= k.stopOkCount ? 'warn' : 'bad'),
+      'Đo lúc đổi so với KH mới'));
+    body.appendChild(cards);
+
+    // 2 bảng tổng hợp cạnh nhau: Đợt đổi + Top mã hay đổi
+    var topGrid = h('div', { class: 'pchg-split' });
+    var revCard = h('div', { class: 'card ag-card' });
+    var revHead = h('div', { class: 'ho-top' }, [
+      h('h4', { class: 'ho-h', text: 'Các đợt file KHSX thay đổi' }),
+      revFilter ? btn('Bỏ lọc đợt #' + revFilter, function () { revFilter = 0; load(); }, 'sm', 'x') : null
+    ]);
+    revCard.appendChild(revHead);
+    var revTbl = h('div', { class: 'ag-tbl' });
+    var revRows = d.revisions || [];
+    if (!revRows.length) revTbl.appendChild(h('div', { class: 'empty', text: 'Chưa ghi nhận đợt thay đổi KHSX nào trong khoảng ngày này.' }));
+    else revTbl.appendChild(grid(revRows, [
+      { key: 'RevisionId', label: '#', num: true },
+      { key: 'DetectedAt', label: 'Thời điểm', fmt: function (v) { return fmtDT(v).slice(0, 16); } },
+      { key: 'AddedCount', label: 'Thêm', num: true },
+      { key: 'IncreasedCount', label: 'Tăng', num: true },
+      { key: 'DecreasedCount', label: 'Giảm', num: true },
+      { key: 'RemovedCount', label: 'Hủy', num: true },
+      { key: 'NetDeltaQty', label: 'Δ SL', num: true, fmt: function (v) { return (v > 0 ? '+' : '') + num(v || 0, 0); } }
+    ], {
+      onRow: function (r) { revFilter = (revFilter === r.RevisionId ? 0 : r.RevisionId); load(); }
+    }));
+    revCard.appendChild(revTbl);
+    topGrid.appendChild(revCard);
+
+    var itemCard = h('div', { class: 'card ag-card' });
+    itemCard.appendChild(h('h4', { class: 'ho-h', text: 'Top mã hàng hay đổi KHSX' }));
+    var itemTbl = h('div', { class: 'ag-tbl' });
+    var topRows = d.topItems || [];
+    if (!topRows.length) itemTbl.appendChild(h('div', { class: 'empty', text: 'Chưa có dữ liệu.' }));
+    else itemTbl.appendChild(grid(topRows, [
+      { key: 'ItemCode', label: 'Mã hàng' },
+      { key: 'Model', label: 'Model / Item', fmt: function (v, r) { return [r.Model, r.Item].filter(Boolean).join(' · '); } },
+      { key: 'ChangeCount', label: 'Số lần', num: true },
+      { key: 'UrgentCount', label: 'Gấp / Trong ca', num: true },
+      { key: 'NetDelta', label: 'Δ SL', num: true, fmt: function (v) { return (v > 0 ? '+' : '') + num(v || 0, 0); } }
+    ], {
+      onRow: function (r) { qInp.value = r.ItemCode || ''; revFilter = 0; load(); }
+    }));
+    itemCard.appendChild(itemTbl);
+    topGrid.appendChild(itemCard);
+    body.appendChild(topGrid);
+
+    // Bảng chi tiết thay đổi & Phản ứng SX
+    var detCard = h('div', { class: 'card ag-card' });
+    detCard.appendChild(h('h4', { class: 'ho-h', text: 'Chi tiết thay đổi KHSX & phản ứng sản xuất (' + ((d.changes && d.changes.length) || 0) + ' dòng)' }));
+    var detTbl = h('div', { class: 'ag-tbl' });
+    var chRows = d.changes || [];
+    if (!chRows.length) detTbl.appendChild(h('div', { class: 'empty', text: 'Không có dòng thay đổi nào khớp bộ lọc.' }));
+    else detTbl.appendChild(grid(chRows, chgCols));
+    detCard.appendChild(detTbl);
+    body.appendChild(detCard);
+  }
+
+  function load() {
+    clear(body).appendChild(h('div', { class: 'empty', text: 'Đang tải lịch sử thay đổi KHSX…' }));
+    api('GET', '/api/plan/changes?' + qs({ from: from.value, to: to.value, type: typeSel.value, q: qInp.value.trim(), rev: revFilter || '' }))
+      .then(render, function (e) { clear(body); fail(e); });
+  }
+  load();
+  return function () { clearTimeout(qTimer); };
+}
+
 function pageAnalysis(page, params) {
   var L = state.lookups, cur = null, stopProg = null;
   var machine = sel(L.machines, params && params.machine || null, true), from = h('input', { type: 'date', value: dateInput(hoursAgo(24 * 6)) }), to = h('input', { type: 'date', value: dateInput(new Date()) });
-  var TABS = (canView(pageById('progress')) ? [['prog', 'Tiến độ', 'list-check']] : []).concat([['def', 'Lỗi đúc', 'circle-x'], ['stop', 'Dừng máy', 'player-pause'], ['mold', 'Theo khuôn', 'tool'], ['co', 'Thay khuôn', 'replace']]);
+  var TABS = (canView(pageById('progress')) ? [['prog', 'Tiến độ', 'list-check'], ['planchg', 'Đổi KHSX', 'history']] : []).concat([['def', 'Lỗi đúc', 'circle-x'], ['stop', 'Dừng máy', 'player-pause'], ['mold', 'Theo khuôn', 'tool'], ['co', 'Thay khuôn', 'replace']]);
   var tab = (params && params.tab) || lsGet('mes.anaTab') || TABS[0][0];
   if (!TABS.some(function (t) { return t[0] === tab; })) tab = TABS[0][0];
   var tabs = h('div', { class: 'tabs anatabs' }), out = h('div', { class: 'anaout' }), info = h('div', { class: 'info' });
@@ -5942,13 +6137,18 @@ function pageAnalysis(page, params) {
   function load() {
     stop();
     Array.prototype.forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.getAttribute('data-id') === tab); });
-    var isProg = tab === 'prog';
+    var isProg = tab === 'prog' || tab === 'planchg';
     bar.style.display = isProg ? 'none' : '';
     info.style.display = isProg ? 'none' : '';
     out.classList.toggle('anaprog', isProg);
-    if (isProg) {
+    if (tab === 'prog') {
       clear(out); info.textContent = ''; cur = null;
       stopProg = progressDay(out, goFn) || null;
+      return;
+    }
+    if (tab === 'planchg') {
+      clear(out); info.textContent = ''; cur = null;
+      stopProg = progressPlanChanges(out, params) || null;
       return;
     }
     clear(out).appendChild(h('div', { class: 'empty', text: 'Đang tải…' })); info.textContent = ''; cur = null;
@@ -6490,7 +6690,7 @@ function tagEditor(ta) {
 }
 
 function pageCatalog(page, params) {
-  var TABLES = [['machine', 'Máy'], ['machinetemplate', 'Mẫu cấu hình máy'], ['mold', 'Khuôn'], ['shift', 'Ca'], ['shiftbreak', 'Giờ nghỉ'], ['workcalendar', 'Lịch sản xuất'], ['stopreason', 'Lý do dừng'], ['defecttype', 'Loại lỗi đúc'],
+  var TABLES = [['machine', 'Máy'], ['machinetemplate', 'Mẫu cấu hình máy'], ['mold', 'Khuôn'], ['shift', 'Ca'], ['shiftbreak', 'Giờ nghỉ'], ['workcalendar', 'Lịch sản xuất'], ['stopreason', 'Lý do dừng'], ['stopreasonl2', 'Lý do dừng cấp 2'], ['defecttype', 'Loại lỗi đúc'],
     ['shotreason', 'Lý do lệch số đếm'], ['dtnote', 'Ghi chú nhanh (dừng máy)'], ['paramlabel', 'Tên thông số'], ['paramgroup', 'Nhóm thông số'], ['rejectkind', 'Loại phế']];   // workcalendar: SQL 53 (29/11/2026)
   if (canView(pageById('progress'))) TABLES.push(['planmatch', 'Ghép khuôn']);
   var cur = (params && params.tab && TABLES.some(function (t) { return t[0] === params.tab; })) ? params.tab : 'machine';
@@ -6556,7 +6756,7 @@ function pageCatalog(page, params) {
   function refreshLookups() { api('GET', '/api/lookups').then(function (l) { state.lookups = l; applyParamCatalog(l); }, function () { }); }
 
   // ---- file mẫu / xuất ra Excel
-  var FILENAME = { machine: 'May', machinetemplate: 'MauCauHinhMay', mold: 'Khuon', shift: 'Ca', shiftbreak: 'GioNghi', workcalendar: 'LichSanXuat', stopreason: 'LyDoDung', defecttype: 'LoaiLoiDuc', shotreason: 'LyDoLechSoDem', dtnote: 'GhiChuNhanhDungMay', paramlabel: 'TenThongSo', paramgroup: 'NhomThongSo', rejectkind: 'LoaiPhe' };
+  var FILENAME = { machine: 'May', machinetemplate: 'MauCauHinhMay', mold: 'Khuon', shift: 'Ca', shiftbreak: 'GioNghi', workcalendar: 'LichSanXuat', stopreason: 'LyDoDung', stopreasonl2: 'LyDoDungCap2', defecttype: 'LoaiLoiDuc', shotreason: 'LyDoLechSoDem', dtnote: 'GhiChuNhanhDungMay', paramlabel: 'TenThongSo', paramgroup: 'NhomThongSo', rejectkind: 'LoaiPhe' };
   /** hints = true: file mẫu – tiêu đề kèm ghi chú cách nhập trong ngoặc, vd. "Mã khuôn (để trống = tự tạo Model-Item#Số)". */
   function sheetOf(meta, rows, hints) {
     var cols = editCols(meta);

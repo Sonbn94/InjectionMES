@@ -207,10 +207,32 @@ namespace MesWeb
                 // danh sách tự sửa ở Danh mục (SQL 36); chưa cài thì web dùng danh sách mặc định
                 "shotReasons", OptionsInstalled() ? Sql.Query("SELECT Code AS id, Name AS name, Icon AS icon FROM dbo.ShotDiffReason WHERE Active = 1 ORDER BY SortOrder, Name") : null,
                 "dtNotes", OptionsInstalled() ? Sql.Query("SELECT Id AS id, Text AS name FROM dbo.DowntimeNote WHERE Active = 1 ORDER BY SortOrder, Text") : null,
+                "stopReasonL2", StopReasonL2Installed() ? Sql.Query("SELECT Id AS id, ReasonCode AS reason, Name AS name FROM dbo.StopReasonL2 WHERE Active = 1 ORDER BY ReasonCode, SortOrder, Name") : null,
                 // danh mục Tên / Nhóm thông số, Loại phế (SQL 42, 26/11/2026); chưa cài thì web dùng danh sách có sẵn trong app.js
                 "paramGroups", SysCatalogInstalled() ? Sql.Query("SELECT Name AS name, SortOrder AS o FROM dbo.ParamGroup ORDER BY SortOrder, Name") : null,
                 "paramLabels", SysCatalogInstalled() ? Sql.Query("SELECT ParamName AS n, GroupName AS g, Label AS l, SortOrder AS o FROM dbo.ParamLabel") : null,
                 "rejectKinds", SysCatalogInstalled() ? Sql.Query("SELECT Kind AS id, Name AS name, IsStartup AS startup FROM dbo.RejectKind WHERE Active = 1 ORDER BY SortOrder, Kind") : null);
+        }
+
+        static bool? _l2Inst;
+        internal static bool StopReasonL2Installed()
+        {
+            if (_l2Inst == true) return true;
+            try { _l2Inst = Convert.ToInt32(Sql.Scalar("SELECT CASE WHEN OBJECT_ID(N'dbo.StopReasonL2', N'U') IS NOT NULL THEN 1 ELSE 0 END")) == 1; }
+            catch { _l2Inst = false; }
+            return _l2Inst.Value;
+        }
+
+        static string[] StopReasonCodes()
+        {
+            try
+            {
+                var dt = Sql.Query("SELECT Code FROM dbo.StopReason ORDER BY SortOrder, Category, Code");
+                var list = new List<string>(dt.Rows.Count);
+                foreach (DataRow r in dt.Rows) list.Add(Convert.ToString(r[0]));
+                return list.ToArray();
+            }
+            catch { return new[] { "MAYHONG", "KHUON", "KHUONKH", "CHATLUONG", "VATLIEU", "NHANSU", "THUKHUON", "BAOTRI", "KHONGKH", "KHAC" }; }
         }
 
         static bool? _sysCat;
@@ -1180,6 +1202,11 @@ namespace MesWeb
             { "stopreason", new Table { Name = "StopReason", Title = "Lý do dừng", Key = "Code", Identity = false, OrderBy = "SortOrder, Category, Code", Unique = new[] { "Code" }, Cols = new[] {
                 C("Code", "text", "Mã", true).H("chữ / số không dấu, tối đa 10 ký tự, vd. MAYHONG"), C("Name", "text", "Tên lý do", true), C("Category", "text", "Nhóm"), C("Icon", "icon", "Icon").H("tên icon Tabler, vd. tool"),
                 C("IsPlanned", "bool", "Có kế hoạch").H("1 = dừng có kế hoạch, không tính vào OEE", "Có kế hoạch (không tính vào OEE)"), C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
+            // SQL 80 (07/12/2026): danh mục lý do dừng cấp 2 (chi tiết hiện thành chip khi chọn lý do cấp 1)
+            { "stopreasonl2", new Table { Name = "StopReasonL2", Title = "Lý do dừng cấp 2", Key = "Id", Identity = true, OrderBy = "ReasonCode, SortOrder, Name", Unique = new[] { "ReasonCode", "Name" }, Cols = new[] {
+                C("ReasonCode", "select", "Lý do cấp 1", true).H("mã nhóm lý do dừng ở tab Lý do dừng, vd. MAYHONG, KHUON").From(StopReasonCodes),
+                C("Name", "text", "Chi tiết cấp 2", true).H("tối đa 80 ký tự – hiện thành chip chọn khi nhập lý do dừng"),
+                C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
             { "defecttype", new Table { Name = "DefectType", Title = "Loại lỗi đúc", Key = "Code", Identity = false, OrderBy = "SortOrder, Name", Unique = new[] { "Code" }, Cols = new[] {
                 C("Code", "text", "Mã", true), C("Name", "text", "Tên lỗi", true), C("Category", "text", "Nhóm"), C("Icon", "icon", "Icon").H("tên icon Tabler, vd. droplet"), C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
             { "shotreason", new Table { Name = "ShotDiffReason", Title = "Lý do lệch số đếm", Key = "Code", Identity = false, OrderBy = "SortOrder, Name", Unique = new[] { "Code" }, Cols = new[] {

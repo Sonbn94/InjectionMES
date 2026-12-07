@@ -1,0 +1,11 @@
+Goi 2026-12-07d_lich_su_khsx_oee (07/12/2026)
+- SQL 79_LichSuThayDoiKhsx.sql: tao bang dbo.PlanRevision va dbo.PlanShiftChange luu lich su cac dot doi file KHSX
+  (Add/Remove/Increase/Decrease/PO_CHANGE), thoi diem bao truoc (LeadTimeHours) va san luong da chay luc doi (ProducedAtChange).
+- SQL 80_DanhMucLyDoDungCap2.sql: tao bang danh muc dbo.StopReasonL2 (nap san 36 muc mac dinh) de them/sua/xoa Ly do dung cap 2 tren Danh muc.
+- PlanShift.cs + PlanSnap.cs: tu dong doi chieu diff KHSX khi file Excel cap nhat, ghi lich su khi co thay doi that,
+  cap nhat ngay snapshot tien do va chay nen RecalcOee cho cac ngay bi anh huong.
+- PlanChanges.cs + PlanWeek.cs + Api.cs + app.js/app.css:
+  + Them API GET /api/plan/changes va tab "Doi KHSX" trong Phan tich san xuat (#analysis?tab=planchg) thong ke do on dinh Ke hoach va phan ung San xuat;
+  + Tren trang OEE theo ca (#oee): tinh Dat KH theo KHSX moi kem badge "KH doi (+Delta/-Delta)" so sanh KH ban dau vs KH moi va bam xem lich su;
+  + Them tab "Ly do dung cap 2" (stopreasonl2) trong Danh muc de them/sua/xoa truc tiep va doc dong trong man hinh nhap ly do dung;
+  + Sua chuan cach goi grid() o tab Thong ke & Log (#handover) va tab Doi KHSX.

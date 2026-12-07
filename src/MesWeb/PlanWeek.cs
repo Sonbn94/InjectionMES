@@ -158,6 +158,31 @@ namespace MesWeb
             DateTime to = c.QDate("to", DateTime.Today).Date;
             Dictionary<DateTime, DataTable> days = Days(from, to);
 
+            // Lấy tóm tắt số lần & tổng chênh lệch đổi KHSX theo từng (ShiftDate, ShiftId)
+            var chgMap = new Dictionary<string, long[]>(); // [0]=ChangeCount, [1]=NetDeltaQty
+            if (PlanChanges.HasTables())
+            {
+                try
+                {
+                    DataTable cdt = Sql.Query(
+                        "SELECT ShiftDate, ShiftId, COUNT(*) AS Cnt, SUM(CAST(DeltaQty AS bigint)) AS NetDelta " +
+                        "FROM dbo.PlanShiftChange " +
+                        "WHERE ChangeType <> 'PO_CHANGE' AND ShiftDate BETWEEN @a AND @b " +
+                        "GROUP BY ShiftDate, ShiftId",
+                        "@a", from, "@b", to);
+                    foreach (DataRow cr in cdt.Rows)
+                    {
+                        string k = ((DateTime)cr["ShiftDate"]).ToString("yyyy-MM-dd") + "|" + Convert.ToInt32(cr["ShiftId"]);
+                        chgMap[k] = new[]
+                        {
+                            Convert.ToInt64(cr["Cnt"]),
+                            cr["NetDelta"] is DBNull ? 0L : Convert.ToInt64(cr["NetDelta"])
+                        };
+                    }
+                }
+                catch { }
+            }
+
             var sortedDates = new List<DateTime>(days.Keys);
             sortedDates.Sort();
 
@@ -192,12 +217,24 @@ namespace MesWeb
                 foreach (ShiftAgg agg in shiftList)
                 {
                     if (agg.PlanQty <= 0) continue;
+                    string dk = agg.ShiftDate.ToString("yyyy-MM-dd");
+                    long[] ci;
+                    long chgCnt = 0, chgNet = 0;
+                    if (chgMap.TryGetValue(dk + "|" + agg.ShiftId, out ci))
+                    {
+                        chgCnt = ci[0];
+                        chgNet = ci[1];
+                    }
+                    long origPlan = Math.Max(0L, agg.PlanQty - chgNet);
                     list.Add(Json.Obj(
-                        "ShiftDate", agg.ShiftDate.ToString("yyyy-MM-dd"),
+                        "ShiftDate", dk,
                         "ShiftId", agg.ShiftId,
                         "ShiftName", agg.ShiftName,
                         "PlanQty", agg.PlanQty,
-                        "Produced", agg.Produced));
+                        "Produced", agg.Produced,
+                        "ChangeCount", chgCnt,
+                        "NetDeltaQty", chgNet,
+                        "OrigPlanQty", origPlan));
                 }
             }
 

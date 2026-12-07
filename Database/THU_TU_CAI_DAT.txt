@@ -81,3 +81,5 @@
 76_QuyenXoaLichSuDung.sql   *
 77_ChuanHoaNhomLyDoDung.sql *
 78_BatMaySomSauDemNghi.sql  *
+79_LichSuThayDoiKhsx.sql    *
+80_DanhMucLyDoDungCap2.sql  *
