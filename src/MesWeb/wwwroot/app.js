@@ -4066,7 +4066,8 @@ function pageHandover(page, params, ctx) {
   drawTopTabs();
   drawTabs();
 
-  var stopVoice = null;
+  var stopVoice = null, noteOpen = false, openCards = {};
+  var noteForm = null, noteListBox = h('div', { class: 'ho-nlist' });
   if (create) {
     var mSel = sel(state.lookups.machines || [], null, true);
     var priSel = h('select', null, [h('option', { value: 'NORMAL', text: 'Ghi chú thường' }), h('option', { value: 'HIGH', text: 'Chỉ thị ưu tiên' })]);
@@ -4078,13 +4079,33 @@ function pageHandover(page, params, ctx) {
       var mObj = (state.lookups.machines || []).filter(function (x) { return String(x.id) === String(mSel.value); })[0];
       setBusy(sendBtn, true, 'Đang gửi…');
       api('POST', '/api/agent/shift-note', { note: txt, priority: priSel.value, machineCode: mObj ? mObj.name.split(' ')[0] : '' }).then(function () {
-        nInp.value = ''; toast('Đã ghi nhận ghi chú ca.'); setBusy(sendBtn, false); load();
+        nInp.value = ''; noteOpen = false; syncNoteForm(); toast('Đã ghi nhận ghi chú ca.'); setBusy(sendBtn, false); load();
       }, function (e) { setBusy(sendBtn, false); fail(e); });
     }, 'primary', 'check');
-    noteCard.appendChild(h('h4', { class: 'ho-h', text: 'Ghi chú ca / Chỉ thị ưu tiên' }));
-    noteCard.appendChild(h('div', { class: 'ho-nrow' }, [mSel, priSel]));
-    noteCard.appendChild(vw.el);
-    noteCard.appendChild(h('div', { class: 'ho-nact' }, [sendBtn]));
+    noteForm = h('div', { class: 'ho-nform', style: 'display:none' }, [
+      h('div', { class: 'ho-nrow' }, [mSel, priSel]),
+      vw.el,
+      h('div', { class: 'ho-nact' }, [sendBtn])
+    ]);
+    var noteToggleBtn = btn('+ Viết ghi chú', function () {
+      noteOpen = !noteOpen; syncNoteForm();
+      if (noteOpen) setTimeout(function () { nInp.focus(); }, 0);
+    }, 'sm');
+    function syncNoteForm() {
+      noteForm.style.display = noteOpen ? '' : 'none';
+      noteToggleBtn.textContent = noteOpen ? 'Thu gọn' : '+ Viết ghi chú';
+    }
+    var noteHead = h('div', { class: 'ho-top' }, [
+      h('h4', { class: 'ho-h', text: 'Ghi chú ca / Chỉ thị ưu tiên' }),
+      noteToggleBtn
+    ]);
+    noteCard.appendChild(noteHead);
+    noteCard.appendChild(noteForm);
+    noteCard.appendChild(noteListBox);
+  } else {
+    noteCard.appendChild(h('h4', { class: 'ho-h', text: 'Ghi chú ca gần đây' }));
+    noteCard.appendChild(noteListBox);
+    sideCol.insertBefore(noteCard, alertCard);
   }
 
   function openFeedback(item) {
@@ -4151,9 +4172,48 @@ function pageHandover(page, params, ctx) {
     hoCard.appendChild(h('pre', { class: 'ho-text', text: kakao }));
   }
 
+  function makeFoldCard(key, cls, titleTxt, timeTxt, badgeTxt, bodyEl, actsEl) {
+    var isOpen = !!openCards[key];
+    var chev = h('span', { class: 'ho-chev', text: isOpen ? '▾' : '▸' });
+    var det = h('div', { class: 'ho-idet', style: isOpen ? '' : 'display:none' }, [bodyEl, actsEl].filter(Boolean));
+    var head = h('div', { class: 'ho-itop ho-iclick', onclick: function () {
+      isOpen = !isOpen;
+      if (isOpen) openCards[key] = true; else delete openCards[key];
+      det.style.display = isOpen ? '' : 'none';
+      chev.textContent = isOpen ? '▾' : '▸';
+      card.classList.toggle('open', isOpen);
+    } }, [
+      chev,
+      badgeTxt ? h('span', { class: 'ho-ibadge', text: badgeTxt }) : null,
+      h('b', { class: 'ho-ititle', text: titleTxt }),
+      h('small', { text: timeTxt })
+    ]);
+    var card = h('div', { class: 'ho-item ho-fold ' + cls + (isOpen ? ' open' : '') }, [head, det]);
+    return card;
+  }
+
   function renderSide() {
-    clear(alertCard); clear(taskCard);
-    var alerts = (data && data.alerts) || [], tasks = (data && data.tasks) || [];
+    clear(noteListBox); clear(alertCard); clear(taskCard);
+    var notes = (data && data.notes) || [], alerts = (data && data.alerts) || [], tasks = (data && data.tasks) || [];
+
+    if (notes.length) {
+      notes.forEach(function (n) {
+        var pl = {};
+        try { pl = JSON.parse(n.PayloadJson || '{}'); } catch (e) { }
+        var txt = String(pl.note || '').trim();
+        var pri = String(pl.priority || 'NORMAL').toUpperCase() === 'HIGH';
+        var mc = pl.machineCode ? (pl.machineCode + ' · ') : '';
+        var brief = mc + (txt.length > 56 ? txt.slice(0, 56) + '…' : txt);
+        var detBody = h('div', null, [
+          h('div', { class: 'ho-ibody', text: txt }),
+          h('div', { class: 'ho-nmeta', text: (n.ActorName || '') + ' · ' + fmtDT(n.CreatedAt).slice(0, 16) + ' · ' + (n.Status || '') })
+        ]);
+        noteListBox.appendChild(makeFoldCard('n:' + n.EventId, pri ? 'sev-high' : 'sev-info', brief, fmtDT(n.CreatedAt).slice(11, 16), pri ? 'Ưu tiên' : '', detBody, null));
+      });
+    } else if (!create) {
+      noteListBox.appendChild(h('div', { class: 'empty', text: 'Chưa có ghi chú ca nào trong 3 ngày qua.' }));
+    }
+
     alertCard.appendChild(h('h4', { class: 'ho-h', text: 'Cảnh báo (' + alerts.length + ')' }));
     if (!alerts.length) {
       alertCard.appendChild(h('div', { class: 'empty', text: 'Không có cảnh báo đang mở.' }));
@@ -4171,10 +4231,10 @@ function pageHandover(page, params, ctx) {
             api('POST', '/api/agent/outbox/ack', { outboxId: a.OutboxId, status: 'DISMISSED' }).then(function () { load(); refreshAgentBadge(); }, fail);
           }, 'sm', 'x'));
         }
-        alertCard.appendChild(h('div', { class: 'ho-item ' + sevCls(a.Severity) }, [
-          h('div', { class: 'ho-itop' }, [h('b', { text: hoTitle(a.MachineCode, a.Title) }), h('small', { text: fmtDT(a.CreatedAt).slice(0, 16) })]),
-          h('div', { class: 'ho-ibody', text: hoClean(a.BodyMd) }), acts
-        ]));
+        alertCard.appendChild(makeFoldCard(
+          'a:' + a.OutboxId, sevCls(a.Severity), hoTitle(a.MachineCode, a.Title),
+          fmtDT(a.CreatedAt).slice(0, 16), a.Status === 'NEW' ? 'Mới' : '',
+          h('div', { class: 'ho-ibody', text: hoClean(a.BodyMd) }), acts));
       });
     }
 
@@ -4183,10 +4243,10 @@ function pageHandover(page, params, ctx) {
       taskCard.appendChild(h('div', { class: 'empty', text: 'Không có Task tồn đọng.' }));
     } else {
       tasks.forEach(function (t) {
-        taskCard.appendChild(h('div', { class: 'ho-item ' + sevCls(t.Severity) }, [
-          h('div', { class: 'ho-itop' }, [h('b', { text: hoTitle(t.MachineCode, t.Title) }), h('small', { text: fmtDT(t.UpdatedAt || t.CreatedAt).slice(0, 16) })]),
-          h('div', { class: 'ho-ibody', text: hoClean(t.BodyMd) })
-        ]));
+        taskCard.appendChild(makeFoldCard(
+          't:' + t.OutboxId, sevCls(t.Severity), hoTitle(t.MachineCode, t.Title),
+          fmtDT(t.UpdatedAt || t.CreatedAt).slice(0, 16), '',
+          h('div', { class: 'ho-ibody', text: hoClean(t.BodyMd) }), null));
       });
     }
   }

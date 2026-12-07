@@ -1475,6 +1475,17 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
 .ho-item.sev-warn { border-left-color: var(--idle); }
 .ho-itop { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 4px; font-size: 13px; }
 .ho-itop small { color: var(--dim); font-size: 11px; white-space: nowrap; }
+.ho-fold { padding: 0; }
+.ho-fold .ho-iclick { cursor: pointer; align-items: center; margin: 0; padding: 8px 9px; user-select: none; }
+.ho-fold .ho-iclick:hover { background: var(--accent-soft); border-radius: 6px; }
+.ho-chev { color: var(--dim); font-size: 12px; width: 12px; flex: 0 0 12px; text-align: center; }
+.ho-ititle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ho-fold.open .ho-ititle { white-space: normal; }
+.ho-ibadge { padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); white-space: nowrap; }
+.ho-idet { padding: 0 9px 8px 27px; border-top: 1px dashed var(--line); padding-top: 7px; }
+.ho-nform { margin-bottom: 8px; }
+.ho-nlist { display: flex; flex-direction: column; gap: 6px; }
+.ho-nmeta { font-size: 11px; color: var(--dim); margin-top: 4px; }
 .ho-ibody { font-size: 12.5px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
 .ho-iact { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .ho-stat { font-size: 11.5px; color: var(--dim); text-align: right; margin-top: 6px; }

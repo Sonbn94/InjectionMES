@@ -1,0 +1,1 @@
+Goi 2026-12-07e_rut_gon_the_ghi_chu_ca (07/12/2026): Rut gon giao dien Ghi chu ca, Canh bao va Task tren trang #handover thanh the thu gon (an vao moi mo chi tiet). Chi app.js + app.css.
