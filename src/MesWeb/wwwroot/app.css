@@ -1478,9 +1478,32 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
 .ho-ibody { font-size: 12.5px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
 .ho-iact { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .ho-stat { font-size: 11.5px; color: var(--dim); text-align: right; margin-top: 6px; }
+.ho-vbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.ho-vbar .tabs { margin: 0; }
+.ag-logpanel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ag-card { min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.ag-tbl { min-height: 0; overflow-x: auto; }
+.ag-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.ag-bar select { min-height: 32px; }
+.ag-lmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); margin-bottom: 6px; }
+.ag-pill { padding: 1px 8px; border-radius: 999px; font-weight: 600; font-size: 11.5px; background: var(--bg); border: 1px solid var(--line); }
+.ag-pill.err { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
+.ag-pill.warn { background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-line); }
+.ag-pill.info { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; }
+.ag-pct { font-weight: 600; }
+.ag-pct.good { color: var(--run); }
+.ag-pct.warn { color: var(--idle); }
+.ag-pct.bad { color: var(--alarm); }
+.ag-logpre { background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 8px 10px; max-height: 46vh; overflow: auto; font-family: Consolas, Menlo, monospace; font-size: 12px; line-height: 1.45; }
+.ag-ln { white-space: pre-wrap; word-break: break-word; padding: 1px 0; }
+.ag-lerr { color: #fca5a5; font-weight: 600; }
+.ag-lwarn { color: #fde68a; }
 .btn.sm { min-height: 32px; padding: 4px 9px; font-size: 12.5px; }
 .btn.icononly { padding: 4px 8px; }
 @media (max-width: 960px) {
+  .ho-vbar .tabs { display: none; }
+  .ho-vbar { justify-content: flex-end; margin-bottom: 6px; }
+  .ho-vbar:empty { display: none; }
   .hotabs { display: flex; }
   .ho-grid { display: block; }
   .ho-grid[data-mtab="ho"] .ho-side { display: none; }

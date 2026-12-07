@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using InjectionCollector.Core;
 
 namespace MesWeb
@@ -158,10 +162,309 @@ namespace MesWeb
         {
             s.Map("GET", "/api/agent/dashboard", Role.Viewer, Dashboard);
             s.Map("GET", "/api/agent/badge", Role.Viewer, Badge);
+            s.Map("GET", "/api/agent/logs", Role.Viewer, Logs);
             s.Map("POST", "/api/agent/shift-note", Role.Supervisor, ShiftNote);
             s.Map("POST", "/api/agent/outbox/ack", Role.Supervisor, OutboxAck);
             s.Map("POST", "/api/agent/feedback", Role.Supervisor, Feedback);
             s.Map("POST", "/api/agent/handover/trigger", Role.Supervisor, TriggerHandover);
+        }
+
+        static string GetAgentDir()
+        {
+            string d = SysSettings.Text("agentDataDir");
+            return string.IsNullOrWhiteSpace(d) ? @"C:\InjectionMES\MesAgent" : d.Trim();
+        }
+
+        static string GetAgentLogDir()
+        {
+            return Path.Combine(GetAgentDir(), "logs");
+        }
+
+        static readonly Regex RxUsageFile = new Regex(@"^usage_(\d{8})\.json$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        static readonly Regex RxLogFile = new Regex(@"^(worker|dreaming)_(\d{8})\.log$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        static readonly Regex RxHhMm = new Regex(@"^\d{2}:\d{2}$", RegexOptions.Compiled);
+
+        static Dictionary<string, object> EnsureDict(Dictionary<string, object> parent, string key)
+        {
+            object o;
+            if (parent.TryGetValue(key, out o) && o is Dictionary<string, object>)
+                return (Dictionary<string, object>)o;
+            var d = new Dictionary<string, object>();
+            parent[key] = d;
+            return d;
+        }
+
+        /// <summary>Đồng bộ các tuỳ chọn nhóm Trợ lý AI từ SysSettings sang MesAgent\config.json (giữ nguyên SQL/API env).</summary>
+        internal static void SyncConfigFromSettings()
+        {
+            try
+            {
+                string cfgPath = Path.Combine(GetAgentDir(), "config.json");
+                if (!File.Exists(cfgPath)) return;
+                string raw = File.ReadAllText(cfgPath, Encoding.UTF8);
+                var root = MiniJson.Parse(raw) as Dictionary<string, object>;
+                if (root == null) return;
+
+                var w = EnsureDict(root, "worker");
+                w["daily_token_budget"] = SysSettings.Int("agentDailyTokenBudget");
+                w["poll_interval_sec"] = SysSettings.Int("agentPollSec");
+                w["debounce_sec"] = SysSettings.Int("agentDebounceSec");
+                w["watcher_interval_sec"] = SysSettings.Int("agentWatcherSec");
+                w["outbox_cooldown_min"] = SysSettings.Int("agentOutboxCooldownMin");
+                w["micro_stop_threshold"] = SysSettings.Int("agentMicroStopThreshold");
+                w["param_churn_threshold_2h"] = SysSettings.Int("agentParamChurnThreshold");
+
+                var htRaw = (SysSettings.Text("agentHandoverTimes") ?? "").Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                var htList = new List<object>();
+                foreach (var t in htRaw)
+                {
+                    string s = t.Trim();
+                    if (RxHhMm.IsMatch(s) && !htList.Contains(s)) htList.Add(s);
+                }
+                if (htList.Count == 0) { htList.Add("07:45"); htList.Add("19:45"); }
+                w["handover_times"] = htList;
+
+                var llm = EnsureDict(root, "llm");
+                string prov = (SysSettings.Text("agentProvider") ?? "anthropic").Trim().ToLowerInvariant();
+                if (prov != "anthropic" && prov != "gemini" && prov != "mock") prov = "anthropic";
+                llm["provider"] = prov;
+
+                if (prov == "anthropic" || prov == "gemini")
+                {
+                    var models = EnsureDict(llm, "models");
+                    var pm = EnsureDict(models, prov);
+                    string mLive = SysSettings.Text("agentModelLive");
+                    string mHo = SysSettings.Text("agentModelHandover");
+                    string mDr = SysSettings.Text("agentModelDreaming");
+                    if (!string.IsNullOrWhiteSpace(mLive)) pm["live"] = mLive;
+                    if (!string.IsNullOrWhiteSpace(mHo)) pm["handover"] = mHo;
+                    if (!string.IsNullOrWhiteSpace(mDr)) pm["dreaming"] = mDr;
+                }
+
+                string json = Json.Write(root);
+                string tmp = cfgPath + ".tmp";
+                File.WriteAllText(tmp, json, new UTF8Encoding(false));
+                File.Copy(tmp, cfgPath, true);
+                try { File.Delete(tmp); } catch { }
+            }
+            catch (Exception ex)
+            {
+                Program.Log("AgentSyncConfig: " + ex.Message);
+            }
+        }
+
+        static bool IsWorkerRunning()
+        {
+            try
+            {
+                object o = Sql.Scalar("SELECT APPLOCK_TEST('public', N'MesAgentWorker', 'Exclusive', 'Session')");
+                if (o != null && o != DBNull.Value) return Convert.ToInt32(o) == 0;
+            }
+            catch { }
+            return false;
+        }
+
+        static Dictionary<string, object> ReadUsageFile(string filePath, string ymd, int budget)
+        {
+            long inTok = 0, outTok = 0; int calls = 0;
+            try
+            {
+                if (File.Exists(filePath))
+                {
+                    var j = MiniJson.Parse(File.ReadAllText(filePath, Encoding.UTF8)) as Dictionary<string, object>;
+                    if (j != null)
+                    {
+                        object v;
+                        if (j.TryGetValue("input_tokens", out v) && v != null) inTok = Convert.ToInt64(v, CultureInfo.InvariantCulture);
+                        if (j.TryGetValue("output_tokens", out v) && v != null) outTok = Convert.ToInt64(v, CultureInfo.InvariantCulture);
+                        if (j.TryGetValue("calls", out v) && v != null) calls = Convert.ToInt32(v, CultureInfo.InvariantCulture);
+                    }
+                }
+            }
+            catch { }
+            long total = inTok + outTok;
+            double pct = budget > 0 ? Math.Round(total * 100.0 / budget, 1) : 0;
+            string dateIso = ymd.Length == 8 ? (ymd.Substring(0, 4) + "-" + ymd.Substring(4, 2) + "-" + ymd.Substring(6, 2)) : ymd;
+            return new Dictionary<string, object>
+            {
+                { "date", dateIso },
+                { "ymd", ymd },
+                { "inputTokens", inTok },
+                { "outputTokens", outTok },
+                { "totalTokens", total },
+                { "calls", calls },
+                { "budget", budget },
+                { "pct", pct }
+            };
+        }
+
+        static int ReadEffectiveDailyBudget()
+        {
+            int def = SysSettings.Int("agentDailyTokenBudget");
+            try
+            {
+                string cfgPath = Path.Combine(GetAgentDir(), "config.json");
+                if (File.Exists(cfgPath))
+                {
+                    var root = MiniJson.Parse(File.ReadAllText(cfgPath, Encoding.UTF8)) as Dictionary<string, object>;
+                    object wo, bo;
+                    if (root != null && root.TryGetValue("worker", out wo) && wo is Dictionary<string, object> &&
+                        ((Dictionary<string, object>)wo).TryGetValue("daily_token_budget", out bo) && bo != null)
+                        return Convert.ToInt32(bo, CultureInfo.InvariantCulture);
+                }
+            }
+            catch { }
+            return def;
+        }
+
+        static string[] ReadAllLinesShared(string path)
+        {
+            var list = new List<string>();
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var sr = new StreamReader(fs, Encoding.UTF8, true))
+            {
+                string line;
+                while ((line = sr.ReadLine()) != null) list.Add(line);
+            }
+            return list.ToArray();
+        }
+
+        static object Logs(Ctx c)
+        {
+            int days = 14;
+            int.TryParse(c.Q("days"), out days);
+            if (days < 1 || days > 30) days = 14;
+            string logKind = (c.Q("log") ?? "worker").Trim().ToLowerInvariant();
+            if (logKind != "worker" && logKind != "dreaming") logKind = "worker";
+            string reqDate = (c.Q("date") ?? "").Trim();
+            string level = (c.Q("level") ?? "ALL").Trim().ToUpperInvariant();
+            if (level != "ALL" && level != "WARN" && level != "ERROR") level = "ALL";
+
+            string logDir = GetAgentLogDir();
+            int budget = ReadEffectiveDailyBudget();
+            bool dirOk = Directory.Exists(logDir);
+            string todayYmd = DateTime.Today.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+
+            // 1. Thống kê token theo ngày
+            var usageList = new List<object>();
+            var usageByDay = new Dictionary<string, Dictionary<string, object>>();
+            if (dirOk)
+            {
+                foreach (var fp in Directory.GetFiles(logDir, "usage_*.json"))
+                {
+                    var m = RxUsageFile.Match(Path.GetFileName(fp));
+                    if (!m.Success) continue;
+                    string ymd = m.Groups[1].Value;
+                    usageByDay[ymd] = ReadUsageFile(fp, ymd, budget);
+                }
+            }
+            if (!usageByDay.ContainsKey(todayYmd))
+                usageByDay[todayYmd] = ReadUsageFile(Path.Combine(logDir, "usage_" + todayYmd + ".json"), todayYmd, budget);
+            foreach (var kv in usageByDay.OrderByDescending(x => x.Key).Take(days))
+                usageList.Add(kv.Value);
+
+            // 2. Danh sách tệp log có sẵn
+            var availableDates = new List<string>();
+            string lastDreamingAt = null;
+            if (dirOk)
+            {
+                foreach (var fp in Directory.GetFiles(logDir, "*.log"))
+                {
+                    var m = RxLogFile.Match(Path.GetFileName(fp));
+                    if (!m.Success) continue;
+                    string k = m.Groups[1].Value.ToLowerInvariant();
+                    string ymd = m.Groups[2].Value;
+                    if (k == logKind) availableDates.Add(ymd);
+                    if (k == "dreaming")
+                    {
+                        var wt = File.GetLastWriteTime(fp).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+                        if (lastDreamingAt == null || string.CompareOrdinal(wt, lastDreamingAt) > 0) lastDreamingAt = wt;
+                    }
+                }
+            }
+            availableDates = availableDates.Distinct().OrderByDescending(x => x).Take(14).ToList();
+            string selDate = (reqDate.Length == 8 && availableDates.Contains(reqDate))
+                ? reqDate
+                : (availableDates.Count > 0 ? availableDates[0] : todayYmd);
+
+            // 3. Đọc nội dung log được chọn (tối đa 150 dòng cuối sau khi lọc)
+            int totalLines = 0, errLines = 0, warnLines = 0, infoLines = 0;
+            var pickedLines = new List<string>();
+            string logFileName = logKind + "_" + selDate + ".log";
+            string logPath = Path.Combine(logDir, logFileName);
+            string logLastWrite = null;
+            if (dirOk && RxLogFile.IsMatch(logFileName) && File.Exists(logPath))
+            {
+                try
+                {
+                    logLastWrite = File.GetLastWriteTime(logPath).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+                    var all = ReadAllLinesShared(logPath);
+                    totalLines = all.Length;
+                    var filtered = new List<string>();
+                    foreach (var ln in all)
+                    {
+                        bool isErr = ln.IndexOf("[ERROR]", StringComparison.OrdinalIgnoreCase) >= 0 || ln.StartsWith("Traceback") || ln.IndexOf("Error:", StringComparison.Ordinal) >= 0;
+                        bool isWarn = ln.IndexOf("[WARNING]", StringComparison.OrdinalIgnoreCase) >= 0;
+                        bool isInfo = ln.IndexOf("[INFO]", StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (isErr) errLines++;
+                        else if (isWarn) warnLines++;
+                        else if (isInfo) infoLines++;
+
+                        if (level == "ERROR" && !isErr) continue;
+                        if (level == "WARN" && !isErr && !isWarn) continue;
+                        filtered.Add(ln);
+                    }
+                    int take = Math.Min(150, filtered.Count);
+                    for (int i = filtered.Count - take; i < filtered.Count; i++) pickedLines.Add(filtered[i]);
+                }
+                catch (Exception ex)
+                {
+                    pickedLines.Add("[Lỗi đọc tệp log: " + ex.Message + "]");
+                }
+            }
+
+            // 4. Hàng đợi & thống kê sự kiện từ DB
+            object eventSummary = new object[0];
+            object recentEvents = new object[0];
+            if (HasInbox())
+            {
+                eventSummary = Sql.Query(
+                    "SELECT Status, COUNT(*) AS Cnt, MAX(CreatedAt) AS LastAt FROM dbo.AgentEventInbox GROUP BY Status ORDER BY Status");
+                recentEvents = Sql.Query(
+                    "SELECT TOP (30) EventId, Source, EventType, MachineCode, Status, RetryCount, ErrorText, CreatedAt, ProcessedAt " +
+                    "FROM dbo.AgentEventInbox ORDER BY EventId DESC");
+            }
+
+            return new Dictionary<string, object>
+            {
+                { "installed", HasInbox() },
+                { "logDirOk", dirOk },
+                { "runtime", new Dictionary<string, object> {
+                    { "workerRunning", IsWorkerRunning() },
+                    { "dailyBudget", budget },
+                    { "provider", SysSettings.Text("agentProvider") },
+                    { "modelLive", SysSettings.Text("agentModelLive") },
+                    { "modelDreaming", SysSettings.Text("agentModelDreaming") },
+                    { "lastDreamingAt", lastDreamingAt },
+                    { "today", usageByDay[todayYmd] }
+                } },
+                { "usage", usageList },
+                { "eventSummary", eventSummary },
+                { "recentEvents", recentEvents },
+                { "log", new Dictionary<string, object> {
+                    { "kind", logKind },
+                    { "date", selDate },
+                    { "fileName", logFileName },
+                    { "lastWrite", logLastWrite },
+                    { "level", level },
+                    { "availableDates", availableDates },
+                    { "totalLines", totalLines },
+                    { "errorCount", errLines },
+                    { "warnCount", warnLines },
+                    { "infoCount", infoLines },
+                    { "lines", pickedLines }
+                } }
+            };
         }
 
         static object Badge(Ctx c)
@@ -218,7 +521,7 @@ namespace MesWeb
                 "  SUM(CASE WHEN Status = 'ERROR' AND CreatedAt >= DATEADD(hour, -24, SYSDATETIME()) THEN 1 ELSE 0 END) AS Err24h, " +
                 "  MAX(ProcessedAt) AS LastProcessed " +
                 "FROM dbo.AgentEventInbox");
-            var health = new Dictionary<string, object> { { "pending", 0 }, { "processing", 0 }, { "errors24h", 0 }, { "lastProcessed", null } };
+            var health = new Dictionary<string, object> { { "pending", 0 }, { "processing", 0 }, { "errors24h", 0 }, { "lastProcessed", null }, { "workerRunning", IsWorkerRunning() } };
             if (h.Rows.Count == 1)
             {
                 var r = h.Rows[0];
@@ -227,6 +530,8 @@ namespace MesWeb
                 health["errors24h"] = r["Err24h"] is DBNull ? 0 : Convert.ToInt32(r["Err24h"]);
                 health["lastProcessed"] = r["LastProcessed"] is DBNull ? null : r["LastProcessed"];
             }
+            string todayYmd = DateTime.Today.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+            var usageToday = ReadUsageFile(Path.Combine(GetAgentLogDir(), "usage_" + todayYmd + ".json"), todayYmd, ReadEffectiveDailyBudget());
             return new Dictionary<string, object>
             {
                 { "installed", true },
@@ -234,7 +539,8 @@ namespace MesWeb
                 { "alerts", alerts },
                 { "tasks", tasks },
                 { "notes", notes },
-                { "health", health }
+                { "health", health },
+                { "usageToday", usageToday }
             };
         }
 

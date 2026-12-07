@@ -35,7 +35,7 @@ namespace InjectionCollector.Core
         const string GGen = "Chung & hiển thị", GCol = "Thu thập dữ liệu máy", GOee = "OEE & hiệu suất", GCal = "Lịch sản xuất & ngày nghỉ",
                      GDt = "Lý do dừng", GMold = "Khuôn & điều kiện đúc", GKeep = "Lưu trữ dữ liệu",
                      GComm = "Ngưỡng màu – Truyền thông máy đúc", GSrv = "Ngưỡng màu – Máy chủ", GSec = "Đăng nhập & bảo mật",
-                     GPlan = "Kế hoạch sản xuất";
+                     GPlan = "Kế hoạch sản xuất", GAgent = "Trợ lý AI (MES Agent)";
 
         public static readonly SettingDef[] Defs =
         {
@@ -90,7 +90,22 @@ namespace InjectionCollector.Core
             I(GDt, "dtStickyMinShots", "Số shot để coi là máy đã chạy lại", 3, 1, 1000, "shot", "Giữa 2 lần dừng có ít hơn số shot này thì vẫn coi là cùng thời gian không sản xuất (lý do kéo dài vẫn áp dụng).", false, "Web"),
             T(GDt, "dtShortReason", "Mã lý do tự gán cho lần dừng ngắn dưới ngưỡng hỏi", "DUNGNGAN", "Lần dừng ngắn hơn ngưỡng hỏi lý do (Lý do dừng → Cài đặt, mặc định 15 phút) tự gán mã này; vẫn tính vào OEE là dừng ngoài kế hoạch. Để trống = không gán.", false, "Web"),
             I(GDt, "dtDetailMinMinutes", "Dừng sự cố từ số phút này bắt buộc nhập chi tiết cấp 2 hoặc ghi chú", 30, 5, 240, "phút", "Dừng ngoài kế hoạch kéo dài từ ngưỡng này trở lên (hoặc chọn Lý do khác) yêu cầu chọn ít nhất 1 chip cấp 2 hoặc nhập ghi chú từ 5 ký tự.", true, "Web"),
-            B(GDt, "agentInboxEnabled", "Đẩy sự kiện dừng máy / ghi chú ca sang Always-on MES Agent", true, "Bật = khi lưu lý do dừng hoặc ghi chú ca, MesWeb ghi sự kiện vào dbo.AgentEventInbox để Trợ lý AI xử lý nền.", false, "Web"),
+
+            // ---- Trợ lý AI (Always-on MES Agent) – đồng bộ tự động sang MesAgent\config.json (~12 giây có hiệu lực)
+            B(GAgent, "agentInboxEnabled", "Đẩy sự kiện dừng máy / ghi chú ca sang MES Agent", true, "Bật = khi lưu lý do dừng hoặc ghi chú ca, MesWeb ghi sự kiện vào dbo.AgentEventInbox để Trợ lý AI xử lý nền.", false, "Web"),
+            I(GAgent, "agentDailyTokenBudget", "Trần hạn mức token mỗi ngày (cả Worker + Dreaming)", 1200000, 0, 50000000, "token/ngày", "Tổng token đầu vào + đầu ra tối đa trong ngày (0 = không giới hạn). Riêng Dreaming 02:30 dùng khoảng 250.000 token; khuyến nghị 1.200.000–2.000.000 token/ngày.", false, "Agent"),
+            T(GAgent, "agentProvider", "Nhà cung cấp AI cho MES Agent", "anthropic", "Chọn anthropic (Claude API – mặc định), gemini (Google Gemini API) hoặc mock (giả lập không tốn token).", false, "Agent"),
+            T(GAgent, "agentModelLive", "Model xử lý sự kiện trực tiếp (Live)", "claude-haiku-5-5", "Model dùng khi phân tích dừng máy, lỗi PLC, leo thang (VD: claude-haiku-5-5 hoặc gemini-2.5-flash).", false, "Agent"),
+            T(GAgent, "agentModelHandover", "Model viết biên bản bàn giao ca", "claude-haiku-5-5", "Model dùng khi tổng hợp biên bản giao ca 07:45 / 19:45 (VD: claude-haiku-5-5 hoặc claude-sonnet-5-5).", false, "Agent"),
+            T(GAgent, "agentModelDreaming", "Model tổng hợp trí nhớ đêm (Dreaming 02:30)", "claude-opus-5-5", "Model chạy 1 lần/đêm lúc 02:30 để đúc kết kinh nghiệm sửa máy vào bộ nhớ Agent (VD: claude-opus-5-5 hoặc claude-sonnet-5-5).", false, "Agent"),
+            T(GAgent, "agentHandoverTimes", "Giờ tự động tạo biên bản bàn giao ca", "07:45,19:45", "Danh sách giờ định dạng HH:mm cách nhau dấu phẩy (VD: 07:45,19:45).", false, "Agent"),
+            I(GAgent, "agentPollSec", "Chu kỳ quét hàng đợi sự kiện (Worker)", 12, 5, 300, "giây", "Khoảng thời gian giữa 2 lần Worker kiểm tra bảng dbo.AgentEventInbox (5–300 giây).", false, "Agent"),
+            I(GAgent, "agentDebounceSec", "Thời gian gom sự kiện dừng máy liên tiếp", 45, 0, 600, "giây", "Chờ đủ số giây này sau lần lưu lý do dừng cuối cùng của cùng 1 máy để gom chung 1 lượt xử lý, tiết kiệm token.", false, "Agent"),
+            I(GAgent, "agentWatcherSec", "Chu kỳ quét bất thường nền (Watcher)", 900, 60, 7200, "giây", "Chu kỳ kiểm tra dừng vụn, mất tín hiệu IO, lỗi PLC nghiêm trọng và leo thang dừng lâu (mặc định 900 giây = 15 phút).", false, "Agent"),
+            I(GAgent, "agentOutboxCooldownMin", "Giãn cách gửi lại cảnh báo trùng", 60, 5, 1440, "phút", "Trong khoảng phút này không gửi lặp lại cùng một cảnh báo cho cùng máy.", false, "Agent"),
+            I(GAgent, "agentMicroStopThreshold", "Ngưỡng cảnh báo dừng vụn (micro-stop)", 5, 2, 50, "lần/2h", "Số lần dừng ngắn bất thường của 1 máy trong 2 giờ gần nhất để Agent tự mở cảnh báo.", false, "Agent"),
+            I(GAgent, "agentParamChurnThreshold", "Ngưỡng cảnh báo đổi thông số dồn dập", 25, 5, 500, "lần/2h", "Số lần thay đổi thông số đúc của 1 máy trong 2 giờ gần nhất để Agent kiểm tra nghi chỉnh máy không ổn định.", false, "Agent"),
+            T(GAgent, "agentDataDir", "Thư mục dữ liệu & log của MES Agent trên server", "C:\\InjectionMES\\MesAgent", "Thư mục chứa config.json và thư mục con logs\\ của MES Agent để đồng bộ cài đặt và đọc thống kê log lên web.", false, "Web"),
 
             // ---- Kế hoạch sản xuất (30/11/2026)
             T(GPlan, "khsxFile", "File / thư mục KHSX trên server (tự đọc ngay khi file thay đổi)", "", "Đường dẫn đầy đủ trên máy chủ, VD: D:\\KHSX\\KHSX.xlsx hoặc \\\\NAS\\KHSX\\KHSX.xlsx. Để trống = chỉ nhập trên web. File đang mở trong Excel vẫn đọc được.", false, "Web"),

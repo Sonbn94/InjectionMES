@@ -1,0 +1,12 @@
+Goi 2026-12-07c_agent_settings_log_fix (07/12/2026)
+- Tao nhom cai dat rieng "Tro ly AI (MES Agent)" trong He thong -> Cai dat he thong (#syscfg):
+  tran han muc token ngay (agentDailyTokenBudget, mac dinh 1.200.000), nha cung cap, 3 model (Live/Giao ca/Dreaming),
+  gio giao ca, chu ky quet/debounce/watcher, nguong micro-stop/param-churn, thu muc du lieu Agent.
+  Tu dong dong bo sang MesAgent\config.json khi bam Luu (Worker tu nap nong sau ~12 giay).
+- Them API GET /api/agent/logs va tab "Thong ke & Log" tren trang Ban giao ca & Tro ly AI (#handover):
+  trang thai Worker (APPLOCK_TEST), muc dung token hom nay va theo ngay, hang doi su kien, xem loc log Worker/Dreaming.
+- Sua 3 loi nen cua MesAgent (src\MesAgent\):
+  (1) Cho/thu lai ket noi SQL khi server moi reboot tranh crash 0x00000001;
+  (2) Khi cham tran token giu PENDING khong tang RetryCount / khong spam log;
+  (3) Nang max_tokens live/handover len 8192 chong cat cut tool publish_outbox va xoay log theo ngay.
+Khong thay doi schema SQL.

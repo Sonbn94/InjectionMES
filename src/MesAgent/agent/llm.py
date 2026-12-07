@@ -62,7 +62,13 @@ class LlmClient:
         self.llm_cfg = cfg["llm"]
         self.provider = str(self.llm_cfg.get("provider", "anthropic")).lower()
         self.log = log
-        self.budget = TokenBudget(cfg["log_dir"], int(cfg["worker"].get("daily_token_budget", 400000)))
+        self.budget = TokenBudget(cfg["log_dir"], int(cfg["worker"].get("daily_token_budget", 1200000)))
+
+    def reload_config(self, cfg: dict[str, Any]) -> None:
+        self.cfg = cfg
+        self.llm_cfg = cfg["llm"]
+        self.provider = str(self.llm_cfg.get("provider", "anthropic")).lower()
+        self.budget.daily_limit = max(0, int(cfg["worker"].get("daily_token_budget", 1200000)))
 
     def model_for(self, tier: str) -> str:
         models = self.llm_cfg.get("models", {}).get(self.provider, {})
@@ -108,7 +114,7 @@ class LlmClient:
         total_in, total_out = 0, 0
         final_text = ""
 
-        max_tok = 12288 if tier == "dreaming" else (6144 if tier == "handover" else 4096)
+        max_tok = 12288 if tier == "dreaming" else 8192
         for turn in range(1, max_turns + 1):
             resp = client.messages.create(
                 model=model,

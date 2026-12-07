@@ -238,6 +238,21 @@ class AgentDb:
             )
             cn.commit()
 
+    def release_without_penalty(self, event_ids: list[int], note_text: str) -> None:
+        """Trả sự kiện về PENDING khi chạm trần token mà không tăng RetryCount / không chuyển thành ERROR."""
+        if not event_ids:
+            return
+        placeholders = ",".join("?" for _ in event_ids)
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                f"UPDATE dbo.AgentEventInbox "
+                f"SET Status = 'PENDING', LockedBy = NULL, LockedUntil = NULL, ErrorText = ? "
+                f"WHERE EventId IN ({placeholders})",
+                [note_text[:400], *event_ids],
+            )
+            cn.commit()
+
     # ------------------------------------------------------------------ One-shot Timers
     def schedule_followup(
         self,

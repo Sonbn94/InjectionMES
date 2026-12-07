@@ -30,19 +30,63 @@ def load_config(path: str | Path) -> dict[str, Any]:
     w.setdefault("io_offline_cluster_min", 2)
     w.setdefault("io_offline_single_min", 10)
     w.setdefault("handover_times", ["07:45", "19:45"])
-    w.setdefault("daily_token_budget", 400000)
+    w.setdefault("daily_token_budget", 1200000)
     return cfg
+
+
+class _DailyFileHandler(logging.Handler):
+    """Tự động chuyển sang tệp {name}_YYYYMMDD.log khi qua ngày mới."""
+
+    def __init__(self, log_dir: Path, name: str):
+        super().__init__()
+        self.log_dir = log_dir
+        self.name_prefix = name
+        self._cur_day = ""
+        self._stream = None
+
+    def _ensure_stream(self):
+        day = datetime.now().strftime("%Y%m%d")
+        if self._stream is not None and day == self._cur_day:
+            return self._stream
+        if self._stream is not None:
+            try:
+                self._stream.close()
+            except Exception:
+                pass
+            self._stream = None
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+        p = self.log_dir / f"{self.name_prefix}_{day}.log"
+        self._stream = open(p, "a", encoding="utf-8")
+        self._cur_day = day
+        return self._stream
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            msg = self.format(record)
+            st = self._ensure_stream()
+            st.write(msg + "\n")
+            st.flush()
+        except Exception:
+            self.handleError(record)
+
+    def close(self) -> None:
+        if self._stream is not None:
+            try:
+                self._stream.close()
+            except Exception:
+                pass
+            self._stream = None
+        super().close()
 
 
 def setup_logger(name: str, log_dir: str | Path) -> logging.Logger:
     d = Path(log_dir)
     d.mkdir(parents=True, exist_ok=True)
-    log_file = d / f"{name}_{datetime.now().strftime('%Y%m%d')}.log"
     logger = logging.getLogger(name)
     logger.setLevel(logging.INFO)
     if not logger.handlers:
         fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S")
-        fh = logging.FileHandler(log_file, encoding="utf-8")
+        fh = _DailyFileHandler(d, name)
         fh.setFormatter(fmt)
         sh = logging.StreamHandler()
         sh.setFormatter(fmt)

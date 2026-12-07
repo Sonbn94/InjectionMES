@@ -3978,33 +3978,68 @@ function hoTitle(code, title) {
 }
 /** Trang Bàn giao ca & Trợ lý AI (#handover – 06/12/2026, bản gọn 3 tab trên mobile). */
 function pageHandover(page, params, ctx) {
-  var create = canCreate('handover'), edit = canEdit('handover'), data = null, curHoId = null, mTab = 'ho';
+  var create = canCreate('handover'), edit = canEdit('handover'), isAdm = state.user && state.user.role === 'Admin';
+  var data = null, logData = null, curHoId = null, mTab = 'ho', vTab = (params && params.tab === 'logs') ? 'logs' : 'main';
+  var logState = { kind: 'worker', date: '', level: 'ALL' };
+  var vTabs = h('div', { class: 'ho-vbar' });
   var mTabs = h('div', { class: 'tabs hotabs' });
   var statusTxt = h('div', { class: 'ho-stat' });
   var hoCard = h('div', { class: 'card ho-main' }), sideCol = h('div', { class: 'ho-side' });
   var noteCard = h('div', { class: 'card ho-note' }), alertCard = h('div', { class: 'card ho-alerts' }), taskCard = h('div', { class: 'card ho-tasks' });
   var layout = h('div', { class: 'ho-grid', 'data-mtab': 'ho' }, [hoCard, sideCol]);
+  var logPanel = h('div', { class: 'ag-logpanel', style: 'display:none' });
   if (create) sideCol.appendChild(noteCard);
   sideCol.appendChild(alertCard);
   sideCol.appendChild(taskCard);
+  page.appendChild(vTabs);
   page.appendChild(mTabs);
   page.appendChild(layout);
+  page.appendChild(logPanel);
   page.appendChild(statusTxt);
 
+  function setView(v) {
+    vTab = v;
+    layout.style.display = v === 'main' ? '' : 'none';
+    logPanel.style.display = v === 'logs' ? '' : 'none';
+    drawTopTabs();
+    drawTabs();
+    if (v === 'logs') loadLogs();
+  }
+  function drawTopTabs() {
+    clear(vTabs);
+    var tWrap = h('div', { class: 'tabs' }, [
+      h('button', { type: 'button', class: vTab === 'main' ? 'on' : '', text: 'Bàn giao & Cảnh báo', onclick: function () { setView('main'); } }),
+      h('button', { type: 'button', class: vTab === 'logs' ? 'on' : '', text: 'Thống kê & Log', onclick: function () { setView('logs'); } })
+    ]);
+    vTabs.appendChild(tWrap);
+    if (isAdm) {
+      vTabs.appendChild(btn('Cài đặt Agent', function () {
+        location.hash = '#syscfg?grp=' + encodeURIComponent('Trợ lý AI (MES Agent)');
+      }, 'sm', 'settings'));
+    }
+  }
   function setTab(k) {
+    if (k === 'logs') { setView('logs'); return; }
+    vTab = 'main';
+    layout.style.display = '';
+    logPanel.style.display = 'none';
     mTab = k;
     layout.setAttribute('data-mtab', k);
-    mTabs.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-k') === k); });
+    drawTopTabs();
+    drawTabs();
   }
   function drawTabs() {
     clear(mTabs);
     var ac = ((data && data.alerts) || []).length + ((data && data.tasks) || []).length;
     var defs = [['ho', 'Giao ca'], ['al', 'Cảnh báo' + (ac ? ' (' + ac + ')' : '')]];
     if (create) defs.push(['nt', 'Ghi chú']);
+    defs.push(['logs', 'Thống kê & Log']);
     defs.forEach(function (d) {
-      mTabs.appendChild(h('button', { type: 'button', 'data-k': d[0], class: mTab === d[0] ? 'on' : '', text: d[1], onclick: function () { setTab(d[0]); } }));
+      var active = d[0] === 'logs' ? (vTab === 'logs') : (vTab === 'main' && mTab === d[0]);
+      mTabs.appendChild(h('button', { type: 'button', 'data-k': d[0], class: active ? 'on' : '', text: d[1], onclick: function () { setTab(d[0]); } }));
     });
   }
+  drawTopTabs();
   drawTabs();
 
   var stopVoice = null;
@@ -4132,16 +4167,137 @@ function pageHandover(page, params, ctx) {
     }
   }
 
+  function renderLogs() {
+    clear(logPanel);
+    if (!logData) {
+      logPanel.appendChild(h('div', { class: 'card' }, [h('div', { class: 'empty', text: 'Đang tải thống kê & nhật ký Agent…' })]));
+      return;
+    }
+    var rt = logData.runtime || {}, td = rt.today || {}, lg = logData.log || {};
+    var sumRows = logData.eventSummary || [], evMap = {};
+    sumRows.forEach(function (x) { evMap[x.Status] = x.Cnt || 0; });
+    var pendCnt = evMap.PENDING || 0, errCnt = evMap.ERROR || 0, doneCnt = evMap.DONE || 0;
+    var bud = rt.dailyBudget || 0, tot = td.totalTokens || 0, pct = bud > 0 ? Math.round(tot * 1000 / bud) / 10 : 0;
+    var tokCls = bud > 0 ? (pct >= 100 ? 'bad' : pct >= 80 ? 'warn' : 'good') : '';
+
+    var cards = h('div', { class: 'commcards' });
+    cards.appendChild(commStat('Worker Agent', rt.workerRunning ? 'Đang chạy' : 'Đang dừng', rt.workerRunning ? 'good' : 'bad', (rt.provider || '') + ' · ' + (rt.modelLive || '')));
+    cards.appendChild(commStat('Token hôm nay', num(tot, 0) + (bud > 0 ? ' / ' + num(bud, 0) + ' (' + pct + '%)' : ' (không giới hạn)'), tokCls, 'In ' + num(td.inputTokens || 0, 0) + ' · Out ' + num(td.outputTokens || 0, 0) + ' · ' + (td.calls || 0) + ' lượt'));
+    cards.appendChild(commStat('Hàng đợi sự kiện', pendCnt + ' chờ · ' + errCnt + ' lỗi', errCnt > 0 ? 'bad' : pendCnt > 0 ? 'warn' : 'good', 'Đã xong: ' + doneCnt));
+    cards.appendChild(commStat('Dreaming gần nhất', rt.lastDreamingAt ? fmtDT(rt.lastDreamingAt).slice(0, 16) : 'Chưa có', rt.lastDreamingAt ? 'good' : 'warn', rt.modelDreaming || ''));
+    logPanel.appendChild(cards);
+
+    // 1. Bảng tiêu thụ token theo ngày
+    var uCard = h('div', { class: 'card ag-card' });
+    uCard.appendChild(h('h4', { class: 'ho-h', text: 'Tiêu thụ token theo ngày' }));
+    var uWrap = h('div', { class: 'ag-tbl' });
+    uCard.appendChild(uWrap);
+    grid(uWrap, [
+      { k: 'date', t: 'Ngày', f: function (v) { return v ? v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4) : ''; } },
+      { k: 'calls', t: 'Lượt gọi', cls: 'r', f: function (v) { return num(v || 0, 0); } },
+      { k: 'inputTokens', t: 'Input', cls: 'r', f: function (v) { return num(v || 0, 0); } },
+      { k: 'outputTokens', t: 'Output', cls: 'r', f: function (v) { return num(v || 0, 0); } },
+      { k: 'totalTokens', t: 'Tổng token', cls: 'r', f: function (v) { return num(v || 0, 0); } },
+      { k: 'budget', t: 'Trần ngày', cls: 'r', f: function (v) { return v > 0 ? num(v, 0) : '∞'; } },
+      { k: 'pct', t: 'Mức dùng', cls: 'r', f: function (v, r) {
+        if (!r.budget) return '—';
+        var cl = v >= 100 ? 'bad' : v >= 80 ? 'warn' : 'good';
+        return h('span', { class: 'ag-pct ' + cl, text: num(v, 1) + '%' });
+      } }
+    ], logData.usage || [], 'Chưa có dữ liệu tiêu thụ token.');
+    logPanel.appendChild(uCard);
+
+    // 2. Nhật ký Worker / Dreaming
+    var lCard = h('div', { class: 'card ag-card' });
+    var lBar = h('div', { class: 'ag-bar' });
+    var kindSel = h('select', { onchange: function () { logState.kind = kindSel.value; logState.date = ''; loadLogs(); } }, [
+      h('option', { value: 'worker', text: 'Worker (24/7)', selected: logState.kind === 'worker' }),
+      h('option', { value: 'dreaming', text: 'Dreaming (02:30)', selected: logState.kind === 'dreaming' })
+    ]);
+    var dates = lg.availableDates || [];
+    var dateSel = h('select', { onchange: function () { logState.date = dateSel.value; loadLogs(); } },
+      dates.length ? dates.map(function (d) {
+        var lbl = d.slice(6, 8) + '/' + d.slice(4, 6) + '/' + d.slice(0, 4);
+        return h('option', { value: d, text: lbl, selected: d === lg.date });
+      }) : [h('option', { value: '', text: '(Chưa có log)' })]);
+    var lvlSel = h('select', { onchange: function () { logState.level = lvlSel.value; loadLogs(); } }, [
+      h('option', { value: 'ALL', text: 'Tất cả mức', selected: logState.level === 'ALL' }),
+      h('option', { value: 'WARN', text: 'Cảnh báo & Lỗi', selected: logState.level === 'WARN' }),
+      h('option', { value: 'ERROR', text: 'Chỉ Lỗi', selected: logState.level === 'ERROR' })
+    ]);
+    lBar.appendChild(h('h4', { class: 'ho-h', style: 'margin:0;margin-right:auto', text: 'Nhật ký Agent' }));
+    lBar.appendChild(kindSel); lBar.appendChild(dateSel); lBar.appendChild(lvlSel);
+    lBar.appendChild(btn('', function () { loadLogs(); }, 'sm icononly', 'refresh'));
+    lCard.appendChild(lBar);
+
+    var lMeta = h('div', { class: 'ag-lmeta' }, [
+      h('span', { text: lg.fileName || '' }),
+      h('span', { class: 'ag-pill err', text: 'Lỗi: ' + (lg.errorCount || 0) }),
+      h('span', { class: 'ag-pill warn', text: 'Cảnh báo: ' + (lg.warnCount || 0) }),
+      h('span', { class: 'ag-pill info', text: 'Tổng dòng: ' + (lg.totalLines || 0) }),
+      lg.lastWrite ? h('span', { text: 'Ghi cuối: ' + fmtDT(lg.lastWrite).slice(0, 16) }) : null
+    ]);
+    lCard.appendChild(lMeta);
+
+    var lines = lg.lines || [];
+    if (!lines.length) {
+      lCard.appendChild(h('div', { class: 'empty', text: logData.logDirOk ? 'Không có dòng nhật ký phù hợp bộ lọc.' : 'Không tìm thấy thư mục log Agent trên server.' }));
+    } else {
+      var pre = h('div', { class: 'ag-logpre' });
+      lines.forEach(function (ln) {
+        var cls = 'ag-ln';
+        if (/\[ERROR\]|Traceback|Error:/i.test(ln)) cls += ' ag-lerr';
+        else if (/\[WARNING\]/i.test(ln)) cls += ' ag-lwarn';
+        pre.appendChild(h('div', { class: cls, text: ln }));
+      });
+      lCard.appendChild(pre);
+      setTimeout(function () { pre.scrollTop = pre.scrollHeight; }, 0);
+    }
+    logPanel.appendChild(lCard);
+
+    // 3. Hàng đợi sự kiện gần đây
+    var eCard = h('div', { class: 'card ag-card' });
+    eCard.appendChild(h('h4', { class: 'ho-h', text: 'Hàng đợi sự kiện gần đây (30 dòng)' }));
+    var eWrap = h('div', { class: 'ag-tbl' });
+    eCard.appendChild(eWrap);
+    grid(eWrap, [
+      { k: 'EventId', t: 'ID', cls: 'r' },
+      { k: 'CreatedAt', t: 'Tạo lúc', f: function (v) { return fmtDT(v).slice(0, 16); } },
+      { k: 'EventType', t: 'Loại sự kiện' },
+      { k: 'MachineCode', t: 'Máy', f: function (v) { return v || '—'; } },
+      { k: 'Status', t: 'Trạng thái', f: function (v) {
+        var cl = v === 'ERROR' ? 'bad' : v === 'PENDING' || v === 'PROCESSING' ? 'warn' : 'good';
+        return h('span', { class: 'ag-pct ' + cl, text: v });
+      } },
+      { k: 'RetryCount', t: 'Thử lại', cls: 'r' },
+      { k: 'ErrorText', t: 'Ghi chú / Lỗi', f: function (v) { return v || ''; } }
+    ], logData.recentEvents || [], 'Chưa có sự kiện nào.');
+    logPanel.appendChild(eCard);
+  }
+
+  function loadLogs() {
+    var qs = '?days=14&log=' + encodeURIComponent(logState.kind) + '&level=' + encodeURIComponent(logState.level) + (logState.date ? '&date=' + encodeURIComponent(logState.date) : '');
+    return ctx.api('GET', '/api/agent/logs' + qs, undefined, 'aglog').then(function (d) {
+      logData = d;
+      if (d && d.log && d.log.date) logState.date = d.log.date;
+      renderLogs();
+    }, fail);
+  }
+
   function load() {
     return ctx.api('GET', '/api/agent/dashboard', undefined, 'ho').then(function (d) {
       data = d;
-      var hl = d && d.health;
+      var hl = d && d.health, ut = d && d.usageToday;
+      var tokTxt = ut ? (' · Token hôm nay: ' + num(ut.totalTokens || 0, 0) + (ut.budget > 0 ? '/' + num(ut.budget, 0) + ' (' + num(ut.pct || 0, 1) + '%)' : '')) : '';
+      var wkTxt = hl ? (hl.workerRunning ? 'Worker: Đang chạy' : 'Worker: ĐANG DỪNG') : '';
       statusTxt.textContent = d && d.installed
-        ? ('Hàng đợi: ' + (hl.pending || 0) + ' chờ' + (hl.errors24h ? ' · ' + hl.errors24h + ' lỗi' : '') + (hl.lastProcessed ? ' · cập nhật ' + fmtDT(hl.lastProcessed).slice(11, 16) : ''))
+        ? (wkTxt + tokTxt + ' · Hàng đợi: ' + (hl.pending || 0) + ' chờ' + (hl.errors24h ? ' · ' + hl.errors24h + ' lỗi' : '') + (hl.lastProcessed ? ' · cập nhật ' + fmtDT(hl.lastProcessed).slice(11, 16) : ''))
         : '';
       drawTabs(); renderHo(); renderSide();
+      if (vTab === 'logs') loadLogs();
     }, fail);
   }
+  if (vTab === 'logs') { layout.style.display = 'none'; logPanel.style.display = ''; }
   ctx.poll(load, 60000, true);
   return function () { if (stopVoice) stopVoice(); };
 }
@@ -6996,10 +7152,27 @@ function makeComboSelect(options, initVal, placeholder, onChange) {
     set value(v) { setVal(v); }
   };
 }
+var SYS_AGENT_PROVIDERS = [
+  ['anthropic', 'Anthropic Claude API (mặc định)'],
+  ['gemini', 'Google Gemini API'],
+  ['mock', 'Mock (giả lập – không tốn token)']
+];
+var SYS_AGENT_MODELS = [
+  ['claude-haiku-5-5', 'Claude Haiku 5.5 (nhanh, tiết kiệm – Live / Giao ca)'],
+  ['claude-sonnet-5-5', 'Claude Sonnet 5.5 (cân bằng)'],
+  ['claude-opus-5-5', 'Claude Opus 5.5 (phân tích sâu – Dreaming 02:30)'],
+  ['gemini-2.5-flash', 'Gemini 2.5 Flash (nhanh)'],
+  ['gemini-2.5-pro', 'Gemini 2.5 Pro (phân tích sâu)'],
+  ['gemini-3-flash-preview', 'Gemini 3 Flash Preview']
+];
 function sysSelectSpec(key) {
   if (key === 'moldOcrEngine') return { kind: 'select', options: SYS_OCR_ENGINES };
   if (key === 'moldOcrMediaRes') return { kind: 'select', options: SYS_OCR_MEDIA_RES };
   if (key === 'moldOcrModel') return { kind: 'combo', options: SYS_OCR_MODELS, placeholder: 'VD: gemini-3.1-flash-lite-preview / claude-sonnet-5-5' };
+  if (key === 'agentProvider') return { kind: 'select', options: SYS_AGENT_PROVIDERS };
+  if (key === 'agentModelLive' || key === 'agentModelHandover' || key === 'agentModelDreaming') {
+    return { kind: 'combo', options: SYS_AGENT_MODELS, placeholder: 'VD: claude-haiku-5-5 / claude-opus-5-5' };
+  }
   if (key === 'dtShortReason') {
     var rs = [['', '(Không tự gán)']].concat((state.lookups.reasons || []).map(function (r) {
       return [r.id, r.name + ' (' + r.id + ')'];
@@ -8075,7 +8248,8 @@ function pageMenuCfg(page) {
 var SYS_APPLIES = {
   Collector: 'Collector (~1 phút)',
   SQL: 'SQL / Tự động',
-  Web: 'Web (có hiệu lực ngay)'
+  Web: 'Web (có hiệu lực ngay)',
+  Agent: 'MES Agent (~12 giây)'
 };
 var SYS_GRP_META = {
   'Chung & hiển thị': { icon: 'settings', desc: 'Địa chỉ IP kết nối server/VPN cho app, tốc độ làm mới Tổng quan và cảnh báo sao lưu.' },
@@ -8083,6 +8257,7 @@ var SYS_GRP_META = {
   'OEE & hiệu suất': { icon: 'chart-pie', desc: 'Chu kỳ tính OEE tự động và ngưỡng màu xanh/vàng/đỏ cho OEE ca, Shot theo giờ, chu kỳ chậm.' },
   'Lịch sản xuất & ngày nghỉ': { icon: 'calendar-event', desc: 'Mặc định nghỉ Chủ nhật sau hết Ca đêm Thứ 7, ngưỡng nhận diện máy tăng ca lẻ và bỏ cảnh báo ngày nghỉ.' },
   'Lý do dừng': { icon: 'player-pause', desc: 'Gán lý do dừng cho thời gian tắt máy/mất kết nối và thời hạn tự nối lý do giữa các lần dừng liên tiếp.' },
+  'Trợ lý AI (MES Agent)': { icon: 'sparkles', desc: 'Mức trần hạn mức token ngày, model AI (Live / Giao ca / Dreaming), chu kỳ quét và ngưỡng phát hiện bất thường của MES Agent.' },
   'Kế hoạch sản xuất': { icon: 'clipboard-list', desc: 'File Excel kế hoạch sản xuất (KHSX) trên server: hệ thống tự đọc mỗi 10 giây để tính tiến độ sản xuất.' },
   'Khuôn & điều kiện đúc': { icon: 'tool', desc: 'Ngưỡng thời gian thay khuôn (SMED), kiểm tra lệch bộ đếm, chốt shot ca đêm và lưu phiên bản điều kiện đúc.' },
   'Lưu trữ dữ liệu': { icon: 'database-export', desc: 'Thời hạn giữ dữ liệu shot, mẫu thông số, sự kiện, ảnh, log và file báo cáo trước khi hệ thống tự dọn.' },
@@ -8115,9 +8290,15 @@ var SYS_KEY_ALIAS = {
   moldNightDeadlineHour: 'chốt số ca đêm thiếu số',
   sessionHours: 'hết phiên đăng xuất tự động',
   rememberDays: 'cookie tự đăng nhập',
-  vpnRestrict: '4g tailscale ngoài mạng công ty'
+  vpnRestrict: '4g tailscale ngoài mạng công ty',
+  agentDailyTokenBudget: 'trần hạn mức token agent ai claude ngân sách ngày',
+  agentProvider: 'agent ai claude anthropic gemini',
+  agentModelLive: 'agent ai model haiku sonnet opus live',
+  agentModelHandover: 'agent ai model giao ca handover',
+  agentModelDreaming: 'agent ai model dreaming 02:30 trí nhớ',
+  agentInboxEnabled: 'agent ai trợ lý sự kiện dừng máy'
 };
-var SYS_QUICK_CHIPS = ['Chủ nhật', 'OEE', 'OCR', 'Mất kết nối', 'PM', 'Sao lưu', 'VPN', 'Mật khẩu', 'Ổ đĩa'];
+var SYS_QUICK_CHIPS = ['Agent AI', 'Token', 'Chủ nhật', 'OEE', 'OCR', 'Mất kết nối', 'PM', 'Sao lưu', 'VPN', 'Mật khẩu', 'Ổ đĩa'];
 function pageSysCfg(page, params) {
   var top = h('div', { class: 'bar sysbar' }), chipsBar = h('div', { class: 'sysqchips' }), layout = h('div', { class: 'syslayout' });
   var nav = h('div', { class: 'sysnav' }), box = h('div', { class: 'bkbox syscfg' });

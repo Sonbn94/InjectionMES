@@ -93,6 +93,9 @@ namespace MesWeb
                     int days = Math.Max(1, SysSettings.Int("holidayRecalcDays"));
                     AnalysisApi.RecalcOee(DateTime.Today.AddDays(-(days - 1)), DateTime.Today);
                 }
+                // Đổi tuỳ chọn MES Agent → đồng bộ ngay sang MesAgent\config.json (Worker tự nạp nóng sau ~12s)
+                if (changedKeys.Any(k => k.StartsWith("agent", StringComparison.OrdinalIgnoreCase)))
+                    AgentApi.SyncConfigFromSettings();
             }
             return Get(c);
         }
