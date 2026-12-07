@@ -148,3 +148,97 @@ class MemoryStore:
                 except Exception:
                     continue
         return False
+
+    @staticmethod
+    def _cap_feedback_lines(lines: list[str], max_lines: int = 40, max_bytes: int = 4096) -> str:
+        if not lines:
+            return ""
+        kept = list(lines[-max_lines:]) if len(lines) > max_lines else list(lines)
+        content = "\n".join(kept) + "\n"
+        while len(content.encode("utf-8")) > max_bytes and len(kept) > 1:
+            kept.pop(0)
+            content = "\n".join(kept) + "\n"
+        while len(content.encode("utf-8")) > max_bytes and len(kept[0]) > 24:
+            kept[0] = kept[0][:-16].rstrip()
+            content = kept[0] + "\n"
+        return content
+
+    def append_feedback_live(
+        self,
+        machine_code: str | None,
+        card_type: str | None,
+        text: str,
+        max_lines: int = 40,
+        max_bytes: int = 4096,
+    ) -> str:
+        """Ghi ngay góp ý sửa sai vào instructions/feedback_live.md (tối đa 40 dòng, <= 4 KB)."""
+        clean_txt = " ".join(str(text or "").split())
+        if not clean_txt:
+            return "instructions/feedback_live.md"
+        stamp = datetime.now().strftime("%d/%m %H:%M")
+        scope = (machine_code or "").strip() or "TOÀN XƯỞNG"
+        ctype = (card_type or "").strip() or "CẢNH BÁO"
+        new_line = f"- [{stamp}] [{scope}] {ctype}: {clean_txt}"
+        rel = "instructions/feedback_live.md"
+
+        with self.lock():
+            full = self.safe_resolve(rel)
+            full.parent.mkdir(parents=True, exist_ok=True)
+            lines: list[str] = []
+            if full.exists():
+                lines = [
+                    ln.strip()
+                    for ln in full.read_text(encoding="utf-8-sig", errors="ignore").splitlines()
+                    if ln.strip()
+                ]
+            lines.append(new_line)
+            content = self._cap_feedback_lines(lines, max_lines=max_lines, max_bytes=max_bytes)
+            full.write_text(content, encoding="utf-8", newline="\n")
+        return rel
+
+    def prune_feedback_live(
+        self,
+        days: int = 3,
+        target_root: Path | None = None,
+        max_lines: int = 40,
+        max_bytes: int = 4096,
+        use_lock: bool = True,
+    ) -> int:
+        """Dọn instructions/feedback_live.md theo ngưỡng ngày, tối đa 40 dòng và 4 KB."""
+        fb_re = re.compile(r"^-\s*\[(\d{2})/(\d{2})\s+(\d{2}):(\d{2})\]")
+        now = datetime.now()
+        cutoff = now - timedelta(days=max(1, int(days)))
+
+        def _prune_file(full: Path) -> int:
+            if not full.exists() or not full.is_file():
+                return 0
+            raw_old = full.read_text(encoding="utf-8-sig", errors="ignore")
+            old_lines = [ln.strip() for ln in raw_old.splitlines() if ln.strip()]
+            kept: list[str] = []
+            for ln in old_lines:
+                m = fb_re.match(ln)
+                if not m:
+                    kept.append(ln)
+                    continue
+                dd, mm, hh, mi = int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+                try:
+                    dt = datetime(now.year, mm, dd, hh, mi)
+                    if dt > now + timedelta(days=2):
+                        dt = datetime(now.year - 1, mm, dd, hh, mi)
+                except ValueError:
+                    kept.append(ln)
+                    continue
+                if dt >= cutoff:
+                    kept.append(ln)
+            new_content = self._cap_feedback_lines(kept, max_lines=max_lines, max_bytes=max_bytes)
+            new_lines = [ln for ln in new_content.splitlines() if ln.strip()]
+            if new_lines != old_lines or new_content != raw_old:
+                full.write_text(new_content, encoding="utf-8", newline="\n")
+            return max(0, len(old_lines) - len(new_lines))
+
+        if target_root is not None:
+            return _prune_file(target_root / "instructions" / "feedback_live.md")
+        if not use_lock:
+            return _prune_file(self.safe_resolve("instructions/feedback_live.md"))
+        with self.lock():
+            return _prune_file(self.safe_resolve("instructions/feedback_live.md"))

@@ -17,7 +17,7 @@ def load_config(path: str | Path) -> dict[str, Any]:
     cfg = json.loads(p.read_text(encoding="utf-8-sig"))
     # Chuẩn hóa giá trị mặc định an toàn
     w = cfg.setdefault("worker", {})
-    w.setdefault("poll_interval_sec", 12)
+    w.setdefault("poll_interval_sec", 20)
     w.setdefault("debounce_sec", 45)
     w.setdefault("watcher_interval_sec", 900)
     w.setdefault("lease_sec", 300)
@@ -29,8 +29,14 @@ def load_config(path: str | Path) -> dict[str, Any]:
     w.setdefault("micro_stop_threshold", 5)
     w.setdefault("io_offline_cluster_min", 2)
     w.setdefault("io_offline_single_min", 10)
-    w.setdefault("handover_times", ["07:45", "19:45"])
+    w.setdefault("handover_times", ["07:50", "19:50"])
+    w.setdefault("handover_catchup_min", 180)
+    w.setdefault("watchdog_sec", 900)
     w.setdefault("daily_token_budget", 1200000)
+    l = cfg.setdefault("llm", {})
+    l.setdefault("prompt_cache", True)
+    l.setdefault("max_tokens_live", 4096)
+    l.setdefault("effort_live", "low")
     return cfg
 
 

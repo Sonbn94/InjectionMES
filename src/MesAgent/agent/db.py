@@ -85,6 +85,27 @@ class AgentDb:
                 pass
             self._lock_conn = None
 
+    def ensure_worker_lock(self, resource: str = "MesAgentWorker") -> str:
+        """Kiểm tra phiên khóa sp_getapplock còn sống; nếu mất (SQL restart) thì đóng và lấy lại."""
+        if self._lock_conn is not None:
+            try:
+                cur = self._lock_conn.cursor()
+                cur.execute("SELECT APPLOCK_MODE('public', ?, 'Session')", (resource,))
+                row = cur.fetchone()
+                if row is not None and row[0] == "Exclusive":
+                    return "OK"
+            except Exception:
+                pass
+            self.release_worker_lock(resource)
+        try:
+            if self.acquire_worker_lock(resource):
+                return "REACQUIRED"
+            self.release_worker_lock(resource)
+            return "CONFLICT"
+        except Exception:
+            self.release_worker_lock(resource)
+            raise
+
     # ------------------------------------------------------------------ Inbox & Crash Recovery
     def reclaim_stale_leases(self, max_retries: int = 3) -> tuple[int, int]:
         with self.connect() as cn:
@@ -100,6 +121,48 @@ class AgentDb:
             reclaimed = cur.rowcount
             cn.commit()
             return reclaimed, 0
+
+    def extend_lease(self, event_ids: list[int], lease_sec: int = 300) -> None:
+        if not event_ids:
+            return
+        placeholders = ",".join("?" for _ in event_ids)
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                f"UPDATE dbo.AgentEventInbox "
+                f"SET LockedUntil = DATEADD(second, ?, SYSDATETIME()) "
+                f"WHERE Status = 'PROCESSING' AND EventId IN ({placeholders})",
+                [max(30, int(lease_sec)), *event_ids],
+            )
+            cn.commit()
+
+    def requeue_budget_errors(self) -> tuple[int, int]:
+        """Đưa sự kiện ERROR do hết ngân sách trong 24h qua về PENDING (trừ quá hạn -> SKIPPED)."""
+        budget_cond = (
+            "Status = 'ERROR' "
+            "AND CreatedAt >= DATEADD(hour, -24, SYSDATETIME()) "
+            "AND ErrorText LIKE N'%Đã chạm trần ngân sách token ngày%'"
+        )
+        expired_cond = (
+            "((EventType = 'SHIFT_HANDOVER' AND CreatedAt < DATEADD(hour, -6, SYSDATETIME())) "
+            "OR (EventType = 'FOLLOWUP_CHECK' AND CreatedAt < DATEADD(hour, -2, SYSDATETIME())))"
+        )
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                f"UPDATE dbo.AgentEventInbox "
+                f"SET Status = 'SKIPPED', ProcessedAt = SYSDATETIME(), LockedBy = NULL, LockedUntil = NULL "
+                f"WHERE {budget_cond} AND {expired_cond}"
+            )
+            skipped = int(cur.rowcount or 0)
+            cur.execute(
+                f"UPDATE dbo.AgentEventInbox "
+                f"SET Status = 'PENDING', RetryCount = 0, LockedBy = NULL, LockedUntil = NULL, ErrorText = NULL "
+                f"WHERE {budget_cond} AND NOT {expired_cond}"
+            )
+            requeued = int(cur.rowcount or 0)
+            cn.commit()
+            return requeued, skipped
 
     def enqueue_event(
         self,
@@ -142,16 +205,28 @@ class AgentDb:
             cn.commit()
             return eid
 
-    def claim_next_batch(self, worker_id: str, debounce_sec: int = 45, lease_sec: int = 300) -> list[dict[str, Any]]:
+    def claim_next_batch(
+        self,
+        worker_id: str,
+        debounce_sec: int = 45,
+        lease_sec: int = 300,
+        only_event_types: tuple[str, ...] | None = None,
+    ) -> list[dict[str, Any]]:
         """Claim 1 sự kiện (hoặc 1 batch DOWNTIME_SUBMIT cùng máy đã qua ngưỡng debounce_sec)."""
+        type_filter = ""
+        params: list[Any] = [max(0, debounce_sec)]
+        if only_event_types:
+            ph = ",".join("?" for _ in only_event_types)
+            type_filter = f" AND e.EventType IN ({ph})"
+            params.extend(only_event_types)
         with self.connect() as cn:
             cur = cn.cursor()
             # Tìm sự kiện PENDING cũ nhất đủ điều kiện (DOWNTIME_SUBMIT chờ đủ debounce kể từ sự kiện mới nhất cùng máy)
             cur.execute(
-                """
+                f"""
                 SELECT TOP (1) e.EventId, e.EventType, e.MachineCode
                 FROM dbo.AgentEventInbox e WITH (UPDLOCK, READPAST)
-                WHERE e.Status = 'PENDING'
+                WHERE e.Status = 'PENDING'{type_filter}
                   AND (
                       e.EventType <> 'DOWNTIME_SUBMIT'
                       OR e.MachineCode IS NULL
@@ -164,15 +239,16 @@ class AgentDb:
                       )
                   )
                 ORDER BY
-                  CASE e.EventType
-                      WHEN 'SHIFT_HANDOVER' THEN 0
-                      WHEN 'IO_OFFLINE' THEN 1
-                      WHEN 'AGENT_FEEDBACK' THEN 2
-                      ELSE 3
+                  CASE
+                      WHEN e.EventType = 'SHIFT_HANDOVER' AND e.Source IN ('WEB_MES', 'WEB') THEN 0
+                      WHEN e.EventType = 'SHIFT_HANDOVER' THEN 1
+                      WHEN e.EventType = 'IO_OFFLINE' THEN 2
+                      WHEN e.EventType = 'AGENT_FEEDBACK' THEN 3
+                      ELSE 4
                   END,
                   e.CreatedAt ASC, e.EventId ASC
                 """,
-                (max(0, debounce_sec),),
+                tuple(params),
             )
             head = cur.fetchone()
             if not head:
@@ -253,7 +329,16 @@ class AgentDb:
             )
             cn.commit()
 
-    # ------------------------------------------------------------------ One-shot Timers
+    # ------------------------------------------------------------------ One-shot Timers & Outbox Alerts
+    @staticmethod
+    def _escape_like_prefix(prefix: str) -> str:
+        return (
+            prefix.replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+            .replace("[", "\\[")
+        )
+
     def has_recent_alert_for_machine(
         self, machine_code: str, cooldown_min: int = 120, dedup_prefix: str | None = None
     ) -> bool:
@@ -269,10 +354,134 @@ class AgentDb:
             )
             params: list[Any] = [machine_code, max(5, int(cooldown_min))]
             if dedup_prefix:
-                sql += " AND DedupKey LIKE ?"
-                params.append(f"{dedup_prefix}%")
+                sql += r" AND DedupKey LIKE ? ESCAPE '\'"
+                params.append(f"{self._escape_like_prefix(dedup_prefix)}%")
             cur.execute(sql, tuple(params))
             return cur.fetchone() is not None
+
+    def get_open_alert_for_machine(self, machine_code: str, hours: int = 12) -> dict[str, Any] | None:
+        """Tìm 1 thẻ ALERT đang mở (NEW/ACK) trong `hours` giờ gần nhất của máy này."""
+        if not machine_code:
+            return None
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "SELECT TOP (1) OutboxId, Severity, Status, Title, BodyMd, DedupKey "
+                "FROM dbo.AgentOutbox "
+                "WHERE Kind = 'ALERT' AND Status IN ('NEW','ACK') AND MachineCode = ? "
+                "AND CreatedAt >= DATEADD(hour, -?, SYSDATETIME()) "
+                "ORDER BY OutboxId DESC",
+                (machine_code, max(1, int(hours))),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            return {
+                "OutboxId": int(row[0]),
+                "Severity": str(row[1] or "INFO"),
+                "Status": str(row[2] or "NEW"),
+                "Title": str(row[3] or ""),
+                "BodyMd": str(row[4] or ""),
+                "DedupKey": str(row[5] or ""),
+            }
+
+    def update_alert_body(self, outbox_id: int, body_md: str) -> None:
+        """Cập nhật BodyMd + UpdatedAt cho ALERT mở (không tạo mới, không đổi trạng thái/push)."""
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "UPDATE dbo.AgentOutbox SET BodyMd = ?, UpdatedAt = SYSDATETIME() WHERE OutboxId = ?",
+                (body_md, int(outbox_id)),
+            )
+            cn.commit()
+
+    def merge_open_alert_by_group(
+        self,
+        machine_code: str,
+        ev_group: str,
+        title: str,
+        body_md: str,
+        severity: str,
+        hours: int = 12,
+    ) -> dict[str, Any] | None:
+        """Tìm ALERT mở (NEW/ACK trong 12h) cùng máy và cùng nhóm <EVTYPE>|...; nếu có thì gộp và cập nhật."""
+        if not machine_code or not ev_group:
+            return None
+        sev_rank = {"INFO": 0, "WARN": 1, "HIGH": 2}
+        new_sev = severity.upper() if severity.upper() in sev_rank else "INFO"
+        like_pat = self._escape_like_prefix(f"{ev_group}|") + "%"
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                r"SELECT TOP (1) OutboxId, Severity, Status "
+                r"FROM dbo.AgentOutbox "
+                r"WHERE Kind = 'ALERT' AND Status IN ('NEW','ACK') AND MachineCode = ? "
+                r"AND CreatedAt >= DATEADD(hour, -?, SYSDATETIME()) "
+                r"AND DedupKey LIKE ? ESCAPE '\' "
+                r"ORDER BY OutboxId DESC",
+                (machine_code, max(1, int(hours)), like_pat),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            oid = int(row[0])
+            old_sev = str(row[1] or "INFO").upper()
+            old_status = str(row[2] or "NEW").upper()
+            merged_sev = new_sev if sev_rank[new_sev] >= sev_rank.get(old_sev, 0) else old_sev
+            escalated_to_high = old_sev != "HIGH" and merged_sev == "HIGH"
+            new_status = "NEW" if escalated_to_high else old_status
+            cur.execute(
+                "UPDATE dbo.AgentOutbox "
+                "SET Title = ?, BodyMd = ?, Severity = ?, Status = ?, UpdatedAt = SYSDATETIME() "
+                "WHERE OutboxId = ?",
+                (title[:160], body_md, merged_sev, new_status, oid),
+            )
+            cn.commit()
+            return {
+                "outbox_id": oid,
+                "old_severity": old_sev,
+                "severity": merged_sev,
+                "escalated_to_high": escalated_to_high,
+            }
+
+    def get_outbox_meta(self, outbox_id: int) -> dict[str, Any] | None:
+        """Lấy metadata ngắn của 1 bản ghi AgentOutbox phục vụ phân loại AGENT_FEEDBACK."""
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "SELECT TOP (1) OutboxId, Kind, Severity, MachineCode, DedupKey, Title "
+                "FROM dbo.AgentOutbox WHERE OutboxId = ?",
+                (int(outbox_id),),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            return {
+                "OutboxId": int(row[0]),
+                "Kind": str(row[1] or ""),
+                "Severity": str(row[2] or ""),
+                "MachineCode": str(row[3] or "") or None,
+                "DedupKey": str(row[4] or "") or None,
+                "Title": str(row[5] or ""),
+            }
+
+    def count_recent_followups(self, machine_code: str | None, ref_task_id: str | None) -> int:
+        """Đếm số lần follow-up đã tạo trong 24h gần nhất theo RefTaskId (hoặc theo MachineCode)."""
+        if not ref_task_id and not machine_code:
+            return 0
+        with self.connect() as cn:
+            cur = cn.cursor()
+            if ref_task_id:
+                cur.execute(
+                    "SELECT COUNT(*) FROM dbo.AgentTimer WHERE RefTaskId = ? AND CreatedAt >= DATEADD(hour, -24, SYSDATETIME())",
+                    (ref_task_id,),
+                )
+            else:
+                cur.execute(
+                    "SELECT COUNT(*) FROM dbo.AgentTimer WHERE MachineCode = ? AND RefTaskId IS NULL AND CreatedAt >= DATEADD(hour, -24, SYSDATETIME())",
+                    (machine_code,),
+                )
+            return int(cur.fetchone()[0])
 
     def schedule_followup(
         self,
@@ -293,6 +502,14 @@ class AgentDb:
                 cnt = int(cur.fetchone()[0])
                 if cnt >= max_per_task:
                     return {"scheduled": False, "reason": f"Đã đạt giới hạn {max_per_task} lần hẹn kiểm tra cho task {ref_task_id}"}
+            elif machine_code:
+                cur.execute(
+                    "SELECT COUNT(*) FROM dbo.AgentTimer WHERE MachineCode = ? AND RefTaskId IS NULL AND CreatedAt >= DATEADD(hour, -24, SYSDATETIME())",
+                    (machine_code,),
+                )
+                cnt = int(cur.fetchone()[0])
+                if cnt >= max_per_task:
+                    return {"scheduled": False, "reason": f"Đã đạt giới hạn {max_per_task} lần hẹn kiểm tra cho máy {machine_code}"}
             dedup = f"FU:{ref_task_id or machine_code or 'ALL'}"
             cur.execute(
                 "SELECT TOP (1) TimerId FROM dbo.AgentTimer WHERE Status = 'SCHEDULED' AND DedupKey = ?",
@@ -385,6 +602,25 @@ class AgentDb:
             oid = int(cur.fetchone()[0])
             cn.commit()
             return oid
+
+    def resolve_followup_alerts(self, machine_code: str) -> int:
+        """Đóng (RESOLVED) các ALERT đang mở (NEW/ACK) của máy do follow-up tạo/cập nhật."""
+        if not machine_code:
+            return 0
+        p1 = self._escape_like_prefix("STOP_ESCALATION|FOLLOWUP:") + "%"
+        p2 = self._escape_like_prefix("FOLLOWUP:") + "%"
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                r"UPDATE dbo.AgentOutbox "
+                r"SET Status = 'RESOLVED', UpdatedAt = SYSDATETIME() "
+                r"WHERE Kind = 'ALERT' AND Status IN ('NEW','ACK') AND MachineCode = ? "
+                r"AND (DedupKey LIKE ? ESCAPE '\' OR DedupKey LIKE ? ESCAPE '\')",
+                (machine_code, p1, p2),
+            )
+            cnt = int(cur.rowcount or 0)
+            cn.commit()
+            return cnt
 
     def resolve_task_snapshot(self, ref_task_id: str) -> None:
         with self.connect() as cn:
@@ -524,6 +760,48 @@ class AgentDb:
                 else:
                     cur.execute(
                         "SELECT * FROM dbo.vw_AgentEscalations ORDER BY CASE EscLevel WHEN 'HIGH' THEN 0 ELSE 1 END, StopMin DESC"
+                    )
+                return _rows_to_dicts(cur)
+
+            if query_name == "shift_notes_24h":
+                limit = max(1, min(30, int(p.get("limit", 30))))
+                since = p.get("since")
+                if since:
+                    cur.execute(
+                        f"SELECT TOP ({limit}) "
+                        "COALESCE(MachineCode, JSON_VALUE(PayloadJson, '$.machineCode')) AS MachineCode, "
+                        "CreatedAt, "
+                        "JSON_VALUE(PayloadJson, '$.note') AS Note, "
+                        "UPPER(ISNULL(JSON_VALUE(PayloadJson, '$.priority'), 'NORMAL')) AS Priority, "
+                        "CASE WHEN UPPER(ISNULL(JSON_VALUE(PayloadJson, '$.priority'), 'NORMAL')) = 'HIGH' "
+                        "     THEN N'chỉ thị ưu tiên' ELSE N'thường' END AS PriorityLabel, "
+                        "ActorName AS Sender "
+                        "FROM dbo.AgentEventInbox "
+                        "WHERE EventType = 'SHIFT_NOTE' "
+                        "  AND CreatedAt >= CASE WHEN TRY_CAST(? AS datetime2(0)) > DATEADD(hour, -24, SYSDATETIME()) "
+                        "                        THEN TRY_CAST(? AS datetime2(0)) ELSE DATEADD(hour, -24, SYSDATETIME()) END "
+                        "ORDER BY CreatedAt DESC, EventId DESC",
+                        (str(since), str(since)),
+                    )
+                else:
+                    cur.execute(
+                        f"SELECT TOP ({limit}) "
+                        "COALESCE(MachineCode, JSON_VALUE(PayloadJson, '$.machineCode')) AS MachineCode, "
+                        "CreatedAt, "
+                        "JSON_VALUE(PayloadJson, '$.note') AS Note, "
+                        "UPPER(ISNULL(JSON_VALUE(PayloadJson, '$.priority'), 'NORMAL')) AS Priority, "
+                        "CASE WHEN UPPER(ISNULL(JSON_VALUE(PayloadJson, '$.priority'), 'NORMAL')) = 'HIGH' "
+                        "     THEN N'chỉ thị ưu tiên' ELSE N'thường' END AS PriorityLabel, "
+                        "ActorName AS Sender "
+                        "FROM dbo.AgentEventInbox "
+                        "WHERE EventType = 'SHIFT_NOTE' "
+                        "  AND CreatedAt >= COALESCE("
+                        "      (SELECT CASE WHEN MAX(ShiftStart) > DATEADD(hour, -24, SYSDATETIME()) "
+                        "                   THEN MAX(ShiftStart) ELSE DATEADD(hour, -24, SYSDATETIME()) END "
+                        "       FROM dbo.vw_AgentShiftMetrics), "
+                        "      DATEADD(hour, -24, SYSDATETIME())"
+                        "  ) "
+                        "ORDER BY CreatedAt DESC, EventId DESC"
                     )
                 return _rows_to_dicts(cur)
 

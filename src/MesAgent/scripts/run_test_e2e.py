@@ -38,6 +38,10 @@ def assert_true(cond: bool, msg: str) -> None:
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")
     cfg = load_config(CFG_PATH)
     assert_true(cfg["sql"]["database"].upper() == "MES_THU", "Bảo vệ an toàn: chỉ chạy E2E trên MES_THU")
     mem_dir = Path(cfg["memory_dir"])
@@ -201,12 +205,63 @@ def main() -> int:
     last_commit = run_cmd(["git", "-C", str(mem_dir), "log", "-1", "--pretty=%s"]).strip()
     assert_true(last_commit == f"dreaming: {today_iso}", f"Git commit đúng chuẩn: '{last_commit}'")
 
+    # ------------------------------------------------------------------ TEST 8: AGENT_FEEDBACK 0-token & SHIFT_NOTE + SHIFT_HANDOVER (WEB)
+    print("\n=== TEST 8: AGENT_FEEDBACK 0-token -> feedback_live.md & SHIFT_NOTE + SHIFT_HANDOVER (WEB) ===")
+    fb_marker = f"E2E-FB-{int(time.time())}"
+    eid8a = db.enqueue_event(
+        source="USER_FEEDBACK",
+        event_type="AGENT_FEEDBACK",
+        machine_code="A-11",
+        actor_name="quandoc",
+        actor_role="ADMIN",
+        payload={"machineCode": "A-11", "cardType": "ALERT", "feedback": f"{fb_marker} Giảm mức cảnh báo lặp"},
+    )
+    run_cmd([str(PY), str(ROOT / "worker.py"), "--config", str(CFG_PATH), "--once"])
+    fb_live_file = mem_dir / "instructions" / "feedback_live.md"
+    assert_true(
+        fb_live_file.exists() and fb_marker in fb_live_file.read_text(encoding="utf-8"),
+        "AGENT_FEEDBACK 0-token ghi dòng mới vào instructions/feedback_live.md",
+    )
+    tr_entries = [json.loads(ln) for ln in tr_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert_true(
+        any(e.get("event_id") == eid8a and e.get("decision") == "AGENT_FEEDBACK_NO_LLM" for e in tr_entries),
+        "Transcript ghi nhận quyết định 0-token cho AGENT_FEEDBACK",
+    )
+
+    with db.connect() as cn:
+        prev_ho_id = int(cn.cursor().execute("SELECT ISNULL(MAX(OutboxId), 0) FROM dbo.AgentOutbox WHERE Kind='SHIFT_HANDOVER'").fetchone()[0])
+    db.enqueue_event(
+        source="WEB",
+        event_type="SHIFT_NOTE",
+        machine_code="A-11",
+        actor_name="truongca1",
+        actor_role="SHIFT_LEAD",
+        payload={"machineCode": "A-11", "note": "Kiểm tra lại tay gắp robot đầu ca sau", "priority": "HIGH"},
+    )
+    db.enqueue_event(
+        source="WEB",
+        event_type="SHIFT_HANDOVER",
+        actor_name="truongca1",
+        actor_role="SHIFT_LEAD",
+        payload={"manual": True, "shiftDate": today_iso},
+    )
+    run_cmd([str(PY), str(ROOT / "worker.py"), "--config", str(CFG_PATH), "--once"])
+    with db.connect() as cn:
+        ho8 = cn.cursor().execute(
+            "SELECT TOP (1) OutboxId, KakaoText FROM dbo.AgentOutbox WHERE Kind='SHIFT_HANDOVER' AND OutboxId > ? ORDER BY OutboxId DESC",
+            (prev_ho_id,),
+        ).fetchone()
+    assert_true(
+        ho8 is not None and ho8[1] is not None and 0 < len(str(ho8[1])) <= 750,
+        f"Có outbox SHIFT_HANDOVER mới với KakaoText <= 750 ký tự (len={len(str(ho8[1])) if ho8 and ho8[1] else 0})",
+    )
+
     # Xóa 6 shot thử đã chèn vào MES_THU để giữ DB thử sạch sẽ
     with db.connect() as cn:
         cn.cursor().execute("DELETE FROM dbo.Shot WHERE MachineId = ? AND Ts >= DATEADD(hour, -4, SYSDATETIME())", (a11_id,))
         cn.commit()
 
-    print("\n=== TẤT CẢ 7/7 BÀI KIỂM THỬ E2E ĐỀU ĐẠT! ===")
+    print("\n=== TẤT CẢ 8/8 BÀI KIỂM THỬ E2E ĐỀU ĐẠT! ===")
     return 0
 
 

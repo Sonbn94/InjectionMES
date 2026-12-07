@@ -10,8 +10,10 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 import unicodedata
 from datetime import datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Callable
 
@@ -33,25 +35,48 @@ class TokenBudget:
 
     def read_today(self) -> dict[str, int]:
         p = self._file()
+        empty = {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "calls": 0,
+        }
         if not p.exists():
-            return {"input_tokens": 0, "output_tokens": 0, "calls": 0}
+            return empty
         try:
             return json.loads(p.read_text(encoding="utf-8-sig"))
         except Exception:
-            return {"input_tokens": 0, "output_tokens": 0, "calls": 0}
+            return empty
+
+    def effective_tokens_today(self) -> int:
+        u = self.read_today()
+        return int(
+            round(
+                int(u.get("input_tokens", 0))
+                + int(u.get("cache_creation_input_tokens", 0))
+                + int(u.get("output_tokens", 0))
+                + 0.1 * int(u.get("cache_read_input_tokens", 0))
+            )
+        )
+
+    def is_exceeded(self) -> tuple[bool, int, int]:
+        total = self.effective_tokens_today()
+        if self.daily_limit <= 0:
+            return False, total, self.daily_limit
+        return total >= self.daily_limit, total, self.daily_limit
 
     def check(self) -> None:
-        if self.daily_limit <= 0:
-            return
-        u = self.read_today()
-        total = int(u.get("input_tokens", 0)) + int(u.get("output_tokens", 0))
-        if total >= self.daily_limit:
-            raise BudgetExceededError(f"Đã chạm trần ngân sách token ngày ({total}/{self.daily_limit}).")
+        exceeded, total, limit = self.is_exceeded()
+        if exceeded:
+            raise BudgetExceededError(f"Đã chạm trần ngân sách token ngày ({total}/{limit}).")
 
-    def record(self, in_tok: int, out_tok: int) -> None:
+    def record(self, in_tok: int, out_tok: int, cache_read_tok: int = 0, cache_creation_tok: int = 0) -> None:
         u = self.read_today()
         u["input_tokens"] = int(u.get("input_tokens", 0)) + max(0, int(in_tok))
         u["output_tokens"] = int(u.get("output_tokens", 0)) + max(0, int(out_tok))
+        u["cache_read_input_tokens"] = int(u.get("cache_read_input_tokens", 0)) + max(0, int(cache_read_tok))
+        u["cache_creation_input_tokens"] = int(u.get("cache_creation_input_tokens", 0)) + max(0, int(cache_creation_tok))
         u["calls"] = int(u.get("calls", 0)) + 1
         self._file().write_text(json.dumps(u, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -63,6 +88,7 @@ class LlmClient:
         self.provider = str(self.llm_cfg.get("provider", "anthropic")).lower()
         self.log = log
         self.budget = TokenBudget(cfg["log_dir"], int(cfg["worker"].get("daily_token_budget", 1200000)))
+        self._effort_disabled = False
 
     def reload_config(self, cfg: dict[str, Any]) -> None:
         self.cfg = cfg
@@ -83,15 +109,113 @@ class LlmClient:
         executor: Callable[[str, dict[str, Any]], dict[str, Any]],
         max_turns: int = 8,
         mock_context: dict[str, Any] | None = None,
+        bypass_budget: bool = False,
+        on_turn: Callable[[], None] | None = None,
+        on_heartbeat: Callable[[], None] | None = None,
+        is_stopping: Callable[[], bool] | None = None,
     ) -> dict[str, Any]:
-        self.budget.check()
+        if not bypass_budget:
+            self.budget.check()
         if self.provider == "mock":
             return self._run_mock(tier, executor, mock_context or {})
         if self.provider == "anthropic":
-            return self._run_anthropic(tier, system_prompt, user_prompt, tools, executor, max_turns)
+            return self._run_anthropic(tier, system_prompt, user_prompt, tools, executor, max_turns, on_turn, on_heartbeat, is_stopping)
         if self.provider == "gemini":
-            return self._run_gemini(tier, system_prompt, user_prompt, tools, executor, max_turns)
+            return self._run_gemini(tier, system_prompt, user_prompt, tools, executor, max_turns, on_turn, on_heartbeat, is_stopping)
         raise ValueError(f"Provider LLM không được hỗ trợ: {self.provider}")
+
+    @staticmethod
+    def _extract_status_code(exc: Exception) -> int | None:
+        for attr in ("status_code", "code"):
+            val = getattr(exc, attr, None)
+            if val is not None:
+                try:
+                    return int(val)
+                except (TypeError, ValueError):
+                    pass
+        resp = getattr(exc, "response", None)
+        if resp is not None:
+            sc = getattr(resp, "status_code", None)
+            if sc is not None:
+                try:
+                    return int(sc)
+                except (TypeError, ValueError):
+                    pass
+        return None
+
+    @staticmethod
+    def _extract_retry_after(exc: Exception) -> float | None:
+        resp = getattr(exc, "response", None)
+        headers = getattr(resp, "headers", None) if resp is not None else getattr(exc, "headers", None)
+        if not headers or not hasattr(headers, "get"):
+            return None
+        raw = headers.get("retry-after") or headers.get("Retry-After")
+        if not raw:
+            return None
+        s = str(raw).strip()
+        try:
+            return max(0.0, float(s))
+        except ValueError:
+            try:
+                dt = parsedate_to_datetime(s)
+                now = datetime.now(dt.tzinfo) if dt.tzinfo else datetime.now()
+                return max(0.0, (dt - now).total_seconds())
+            except Exception:
+                return None
+
+    @classmethod
+    def _is_retryable_error(cls, exc: Exception) -> bool:
+        status = cls._extract_status_code(exc)
+        if status is not None:
+            if status in (429, 500, 502, 503, 529):
+                return True
+            if 400 <= status < 500:
+                return False
+        if isinstance(exc, (TimeoutError, ConnectionError)):
+            return True
+        mro_names = " ".join(c.__name__ for c in type(exc).__mro__)
+        retry_markers = ("Timeout", "Connection", "ConnectError", "NetworkError", "RemoteProtocolError", "TransportError", "ReadError", "WriteError")
+        return any(m in mro_names for m in retry_markers)
+
+    def _call_with_retry(
+        self,
+        fn: Callable[[], Any],
+        provider_name: str,
+        on_turn: Callable[[], None] | None = None,
+        on_heartbeat: Callable[[], None] | None = None,
+        is_stopping: Callable[[], bool] | None = None,
+    ) -> Any:
+        delays = (5.0, 15.0, 45.0)
+        for attempt in range(len(delays) + 1):
+            try:
+                return fn()
+            except Exception as exc:
+                self._notify_turn(on_turn)
+                if attempt >= len(delays) or not self._is_retryable_error(exc):
+                    raise
+                retry_after = self._extract_retry_after(exc)
+                wait_sec = min(60.0, retry_after) if (retry_after is not None and retry_after > 0) else delays[attempt]
+                self.log.warning("%s lỗi tạm thời (thử lại %d/%d sau %.1fs): %s", provider_name, attempt + 1, len(delays), wait_sec, exc)
+                deadline = time.monotonic() + wait_sec
+                while True:
+                    if is_stopping is not None and is_stopping():
+                        raise
+                    if on_heartbeat is not None:
+                        try:
+                            on_heartbeat()
+                        except Exception:
+                            pass
+                    rem = deadline - time.monotonic()
+                    if rem <= 0:
+                        break
+                    time.sleep(min(1.0, rem))
+
+    def _notify_turn(self, on_turn: Callable[[], None] | None) -> None:
+        if on_turn is not None:
+            try:
+                on_turn()
+            except Exception as exc:
+                self.log.warning("Gia hạn lease sau turn LLM thất bại (bỏ qua): %s", exc)
 
     # ------------------------------------------------------------------ Anthropic Claude
     def _run_anthropic(
@@ -102,60 +226,147 @@ class LlmClient:
         tools: list[dict[str, Any]],
         executor: Callable[[str, dict[str, Any]], dict[str, Any]],
         max_turns: int,
+        on_turn: Callable[[], None] | None = None,
+        on_heartbeat: Callable[[], None] | None = None,
+        is_stopping: Callable[[], bool] | None = None,
     ) -> dict[str, Any]:
         import anthropic  # type: ignore
 
         api_key = get_secret_env(self.llm_cfg.get("api_key_env", "MES_AGENT_LLM_API_KEY"))
         if not api_key:
             raise RuntimeError("Thiếu biến môi trường khóa API LLM cho Anthropic.")
-        client = anthropic.Anthropic(api_key=api_key, timeout=180.0)
+        client = anthropic.Anthropic(api_key=api_key, timeout=90.0, max_retries=0)
         model = self.model_for(tier)
         messages: list[dict[str, Any]] = [{"role": "user", "content": user_prompt}]
         total_in, total_out = 0, 0
+        total_cache_read, total_cache_creation = 0, 0
         final_text = ""
 
-        max_tok = 12288 if tier == "dreaming" else 8192
-        for turn in range(1, max_turns + 1):
-            resp = client.messages.create(
-                model=model,
-                max_tokens=max_tok,
-                system=system_prompt,
-                tools=tools,
-                messages=messages,
-            )
-            usage = getattr(resp, "usage", None)
-            if usage:
-                total_in += int(getattr(usage, "input_tokens", 0) or 0)
-                total_out += int(getattr(usage, "output_tokens", 0) or 0)
+        prompt_cache = bool(self.llm_cfg.get("prompt_cache", True))
+        if tier == "dreaming":
+            max_tok = 12288
+            effort: str | None = None
+        elif tier == "handover":
+            max_tok = 8192
+            effort = "medium"
+        else:
+            raw_mt = self.llm_cfg.get("max_tokens_live")
+            if raw_mt is None:
+                raw_mt = (self.cfg.get("worker") or {}).get("max_tokens_live", 4096)
+            max_tok = int(raw_mt)
+            raw_eff = self.llm_cfg.get("effort_live")
+            if raw_eff is None:
+                raw_eff = (self.cfg.get("worker") or {}).get("effort_live", "low")
+            effort = str(raw_eff).strip() or None
 
-            assistant_blocks = []
-            tool_results = []
-            text_parts = []
-            for b in resp.content:
-                btype = getattr(b, "type", "")
-                if btype == "text":
-                    text_parts.append(b.text)
-                    assistant_blocks.append({"type": "text", "text": b.text})
-                elif btype == "tool_use":
-                    assistant_blocks.append({"type": "tool_use", "id": b.id, "name": b.name, "input": b.input})
-                    res = executor(b.name, b.input or {})
-                    tool_results.append(
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": b.id,
-                            "content": json.dumps(res, ensure_ascii=False),
-                        }
+        system_arg: Any = (
+            [{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}]
+            if (prompt_cache and system_prompt.strip())
+            else system_prompt
+        )
+
+        try:
+            for turn in range(1, max_turns + 1):
+                create_kwargs: dict[str, Any] = {
+                    "model": model,
+                    "max_tokens": max_tok,
+                    "system": system_arg,
+                    "tools": tools,
+                    "messages": messages,
+                }
+                if prompt_cache:
+                    create_kwargs["cache_control"] = {"type": "ephemeral"}
+                if effort and not self._effort_disabled:
+                    create_kwargs["output_config"] = {"effort": effort}
+
+                try:
+                    resp = self._call_with_retry(
+                        lambda kw=create_kwargs: client.messages.create(**kw),
+                        "Anthropic",
+                        on_turn=on_turn,
+                        on_heartbeat=on_heartbeat,
+                        is_stopping=is_stopping,
                     )
-            if text_parts:
-                final_text = "\n".join(text_parts)
-            self.log.info("Anthropic %s turn %d/%d: stop=%s, tool_calls=%d, tok=%d/%d", model, turn, max_turns, getattr(resp, "stop_reason", ""), len(tool_results), total_in, total_out)
-            messages.append({"role": "assistant", "content": assistant_blocks})
-            if not tool_results:
-                break
-            messages.append({"role": "user", "content": tool_results})
+                except Exception as exc:
+                    err_txt = str(exc).lower()
+                    if (
+                        "output_config" in create_kwargs
+                        and self._extract_status_code(exc) == 400
+                        and ("effort" in err_txt or "output_config" in err_txt)
+                    ):
+                        self._effort_disabled = True
+                        self.log.warning("Anthropic API trả 400 do tham số effort — bỏ output_config trong tiến trình (%s).", exc)
+                        create_kwargs.pop("output_config", None)
+                        resp = self._call_with_retry(
+                            lambda kw=create_kwargs: client.messages.create(**kw),
+                            "Anthropic",
+                            on_turn=on_turn,
+                            on_heartbeat=on_heartbeat,
+                            is_stopping=is_stopping,
+                        )
+                    else:
+                        raise
 
-        self.budget.record(total_in, total_out)
-        return {"provider": "anthropic", "model": model, "summary": final_text, "in_tokens": total_in, "out_tokens": total_out}
+                self._notify_turn(on_turn)
+                stop_reason = getattr(resp, "stop_reason", "") or ""
+                if stop_reason == "max_tokens":
+                    self.log.warning("Anthropic dừng giữa chừng do max_tokens=%d (tier=%s, turn=%d/%d).", max_tok, tier, turn, max_turns)
+
+                usage = getattr(resp, "usage", None)
+                if usage:
+                    total_in += int(getattr(usage, "input_tokens", 0) or 0)
+                    total_out += int(getattr(usage, "output_tokens", 0) or 0)
+                    total_cache_read += int(getattr(usage, "cache_read_input_tokens", 0) or 0)
+                    total_cache_creation += int(getattr(usage, "cache_creation_input_tokens", 0) or 0)
+
+                assistant_blocks = []
+                tool_results = []
+                text_parts = []
+                for b in resp.content:
+                    btype = getattr(b, "type", "")
+                    if btype == "text":
+                        text_parts.append(b.text)
+                        assistant_blocks.append({"type": "text", "text": b.text})
+                    elif btype == "tool_use":
+                        assistant_blocks.append({"type": "tool_use", "id": b.id, "name": b.name, "input": b.input})
+                        res = executor(b.name, b.input or {})
+                        tool_results.append(
+                            {
+                                "type": "tool_result",
+                                "tool_use_id": b.id,
+                                "content": json.dumps(res, ensure_ascii=False),
+                            }
+                        )
+                if text_parts:
+                    final_text = "\n".join(text_parts)
+                self.log.info(
+                    "Anthropic %s turn %d/%d: stop=%s, tool_calls=%d, tok=%d/%d, cache r/w=%d/%d",
+                    model,
+                    turn,
+                    max_turns,
+                    stop_reason,
+                    len(tool_results),
+                    total_in,
+                    total_out,
+                    total_cache_read,
+                    total_cache_creation,
+                )
+                messages.append({"role": "assistant", "content": assistant_blocks})
+                if not tool_results:
+                    break
+                messages.append({"role": "user", "content": tool_results})
+        finally:
+            if (total_in + total_out + total_cache_read + total_cache_creation) > 0:
+                self.budget.record(total_in, total_out, total_cache_read, total_cache_creation)
+        return {
+            "provider": "anthropic",
+            "model": model,
+            "summary": final_text,
+            "in_tokens": total_in,
+            "out_tokens": total_out,
+            "cache_read_input_tokens": total_cache_read,
+            "cache_creation_input_tokens": total_cache_creation,
+        }
 
     # ------------------------------------------------------------------ Google Gemini
     def _run_gemini(
@@ -166,6 +377,9 @@ class LlmClient:
         tools: list[dict[str, Any]],
         executor: Callable[[str, dict[str, Any]], dict[str, Any]],
         max_turns: int,
+        on_turn: Callable[[], None] | None = None,
+        on_heartbeat: Callable[[], None] | None = None,
+        is_stopping: Callable[[], bool] | None = None,
     ) -> dict[str, Any]:
         from google import genai  # type: ignore
         from google.genai import types  # type: ignore
@@ -173,7 +387,7 @@ class LlmClient:
         api_key = get_secret_env(self.llm_cfg.get("api_key_env", "MES_AGENT_LLM_API_KEY"))
         if not api_key:
             raise RuntimeError("Thiếu biến môi trường khóa API LLM cho Gemini.")
-        client = genai.Client(api_key=api_key)
+        client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=90_000))
         model = self.model_for(tier)
 
         decls = []
@@ -190,40 +404,49 @@ class LlmClient:
         total_in, total_out = 0, 0
         final_text = ""
 
-        for _ in range(max_turns):
-            resp = client.models.generate_content(
-                model=model,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_prompt,
-                    tools=tool_cfg,
-                    temperature=0.2,
-                ),
-            )
-            um = getattr(resp, "usage_metadata", None)
-            if um:
-                total_in += int(getattr(um, "prompt_token_count", 0) or 0)
-                total_out += int(getattr(um, "candidates_token_count", 0) or 0)
+        try:
+            for _ in range(max_turns):
+                resp = self._call_with_retry(
+                    lambda: client.models.generate_content(
+                        model=model,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_prompt,
+                            tools=tool_cfg,
+                            temperature=0.2,
+                        ),
+                    ),
+                    "Gemini",
+                    on_turn=on_turn,
+                    on_heartbeat=on_heartbeat,
+                    is_stopping=is_stopping,
+                )
+                self._notify_turn(on_turn)
+                um = getattr(resp, "usage_metadata", None)
+                if um:
+                    total_in += int(getattr(um, "prompt_token_count", 0) or 0)
+                    total_out += int(getattr(um, "candidates_token_count", 0) or 0)
 
-            cand = resp.candidates[0] if resp.candidates else None
-            if not cand or not cand.content:
-                break
-            contents.append(cand.content)
-            fn_calls = [p.function_call for p in (cand.content.parts or []) if getattr(p, "function_call", None)]
-            txt_parts = [p.text for p in (cand.content.parts or []) if getattr(p, "text", None)]
-            if txt_parts:
-                final_text = "\n".join(txt_parts)
-            if not fn_calls:
-                break
+                cand = resp.candidates[0] if resp.candidates else None
+                if not cand or not cand.content:
+                    break
+                contents.append(cand.content)
+                fn_calls = [p.function_call for p in (cand.content.parts or []) if getattr(p, "function_call", None)]
+                txt_parts = [p.text for p in (cand.content.parts or []) if getattr(p, "text", None)]
+                if txt_parts:
+                    final_text = "\n".join(txt_parts)
+                if not fn_calls:
+                    break
 
-            reply_parts = []
-            for fc in fn_calls:
-                args = dict(fc.args) if fc.args else {}
-                res = executor(fc.name, args)
-                reply_parts.append(types.Part.from_function_response(name=fc.name, response=res))
-            contents.append(types.Content(role="user", parts=reply_parts))
-
-        self.budget.record(total_in, total_out)
+                reply_parts = []
+                for fc in fn_calls:
+                    args = dict(fc.args) if fc.args else {}
+                    res = executor(fc.name, args)
+                    reply_parts.append(types.Part.from_function_response(name=fc.name, response=res))
+                contents.append(types.Content(role="user", parts=reply_parts))
+        finally:
+            if (total_in + total_out) > 0:
+                self.budget.record(total_in, total_out)
         return {"provider": "gemini", "model": model, "summary": final_text, "in_tokens": total_in, "out_tokens": total_out}
 
     # ------------------------------------------------------------------ Mock tất định cho E2E test offline

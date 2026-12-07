@@ -12,7 +12,9 @@ import os
 import signal
 import socket
 import sys
+import threading
 import time
+from datetime import datetime
 from pathlib import Path
 
 from agent.config import load_config, setup_logger
@@ -33,7 +35,16 @@ def _on_signal(signum, frame):
 _LAST_BUDGET_LOG = 0.0
 
 
-def run_cycle(db: AgentDb, watcher: AgentWatcher, runner: LiveAgentRunner, cfg: dict, worker_id: str, log, force_scan: bool = False) -> int:
+def run_cycle(
+    db: AgentDb,
+    watcher: AgentWatcher,
+    runner: LiveAgentRunner,
+    cfg: dict,
+    worker_id: str,
+    log,
+    force_scan: bool = False,
+    on_heartbeat=None,
+) -> int:
     global _LAST_BUDGET_LOG
     w = cfg["worker"]
     reclaimed, _ = db.reclaim_stale_leases(int(w["max_retries"]))
@@ -44,25 +55,47 @@ def run_cycle(db: AgentDb, watcher: AgentWatcher, runner: LiveAgentRunner, cfg: 
 
     processed = 0
     while not _STOP:
-        batch = db.claim_next_batch(worker_id, int(w["debounce_sec"]), int(w["lease_sec"]))
+        if on_heartbeat is not None:
+            on_heartbeat()
+        over_budget, used_tok, limit_tok = runner.llm.budget.is_exceeded()
+        if over_budget:
+            now_m = time.monotonic()
+            if now_m - _LAST_BUDGET_LOG >= 1800:
+                log.warning(
+                    "Đã chạm trần ngân sách token ngày (%d/%d) — tạm hoãn sự kiện thường, chỉ xử lý SHIFT_HANDOVER, FOLLOWUP_CHECK, AGENT_FEEDBACK.",
+                    used_tok,
+                    limit_tok,
+                )
+                _LAST_BUDGET_LOG = now_m
+            batch = db.claim_next_batch(
+                worker_id,
+                int(w["debounce_sec"]),
+                int(w["lease_sec"]),
+                only_event_types=("SHIFT_HANDOVER", "FOLLOWUP_CHECK", "AGENT_FEEDBACK"),
+            )
+        else:
+            _LAST_BUDGET_LOG = 0.0
+            batch = db.claim_next_batch(worker_id, int(w["debounce_sec"]), int(w["lease_sec"]))
         if not batch:
             break
         ids = [int(e["EventId"]) for e in batch]
         try:
-            final_status = runner.handle_batch(batch)
+            final_status = runner.handle_batch(batch, on_heartbeat=on_heartbeat, is_stopping=lambda: _STOP)
             db.finish_events(ids, final_status)
             processed += len(ids)
-            _LAST_BUDGET_LOG = 0.0
         except BudgetExceededError as be:
-            now = time.monotonic()
-            if now - _LAST_BUDGET_LOG >= 300:
+            now_m = time.monotonic()
+            if now_m - _LAST_BUDGET_LOG >= 1800:
                 log.warning("%s — giữ nguyên sự kiện ở PENDING (tạm chờ nâng trần hoặc sang ngày mới).", be)
-                _LAST_BUDGET_LOG = now
+                _LAST_BUDGET_LOG = now_m
             db.release_without_penalty(ids, str(be))
             break
         except Exception as exc:
             log.exception("Lỗi xử lý batch %s: %s", ids, exc)
-            db.release_for_retry(ids, str(exc), max_retries=int(w["max_retries"]))
+            if any(str(e.get("EventType") or "") in ("FOLLOWUP_CHECK", "AGENT_FEEDBACK") for e in batch):
+                db.release_without_penalty(ids, str(exc))
+            else:
+                db.release_for_retry(ids, str(exc), max_retries=int(w["max_retries"]))
             break
     return processed
 
@@ -91,6 +124,7 @@ def _acquire_lock_with_retry(db: AgentDb, log, once: bool) -> bool:
 
 
 def main() -> int:
+    global _LAST_BUDGET_LOG
     ap = argparse.ArgumentParser(description="Always-on MES Agent Worker")
     ap.add_argument("--config", default=r"C:\InjectionMES\MesAgent\config.json", help="Đường dẫn tệp config.json")
     ap.add_argument("--once", action="store_true", help="Chỉ chạy 1 chu kỳ rồi thoát (dùng cho kiểm thử)")
@@ -118,45 +152,137 @@ def main() -> int:
 
     log.info("=== Khởi động Always-on MES Agent Worker (%s, provider=%s, budget=%s, db=%s) ===",
              worker_id, cfg["llm"]["provider"], cfg["worker"].get("daily_token_budget"), cfg["sql"]["database"])
+
+    try:
+        requeued, skipped = db.requeue_budget_errors()
+        if requeued or skipped:
+            log.info("Khởi động: khôi phục %d sự kiện ERROR hết ngân sách về PENDING (%d quá hạn -> SKIPPED).", requeued, skipped)
+    except Exception as exc:
+        log.warning("Không thể kiểm tra khôi phục ERROR ngân sách lúc khởi động: %s", exc)
+
+    last_heartbeat = time.monotonic()
+
+    def _touch_heartbeat() -> None:
+        nonlocal last_heartbeat
+        last_heartbeat = time.monotonic()
+
+    stop_wd = threading.Event()
+
+    def _watchdog_loop() -> None:
+        while not stop_wd.wait(30.0):
+            if _STOP:
+                break
+            wd_sec = int((cfg.get("worker") or {}).get("watchdog_sec", 900))
+            if wd_sec > 0 and (time.monotonic() - last_heartbeat) > wd_sec:
+                log.critical("Watchdog: vòng lặp chính không phản hồi quá %ds — thoát khẩn (exit 3).", wd_sec)
+                os._exit(3)
+
+    if not args.once:
+        threading.Thread(target=_watchdog_loop, name="mes-agent-watchdog", daemon=True).start()
+
     try:
         if args.once:
             n = run_cycle(db, watcher, runner, cfg, worker_id, log, force_scan=args.force_scan)
             log.info("Hoàn tất chế độ --once (đã xử lý %d sự kiện).", n)
             return 0
 
+        cur_day = datetime.now().strftime("%Y-%m-%d")
+        last_hb_log = time.monotonic()
+        total_processed = 0
         backoff = 0
+        pending_requeue = False
         while not _STOP:
+            _touch_heartbeat()
             try:
+                today_str = datetime.now().strftime("%Y-%m-%d")
+                if today_str != cur_day:
+                    req, skp = db.requeue_budget_errors()
+                    cur_day = today_str
+                    _LAST_BUDGET_LOG = 0.0
+                    if req or skp:
+                        log.info("Sang ngày mới %s: khôi phục %d sự kiện ERROR ngân sách về PENDING (%d quá hạn -> SKIPPED).", today_str, req, skp)
+
+                if pending_requeue:
+                    try:
+                        req, skp = db.requeue_budget_errors()
+                        pending_requeue = False
+                        if req or skp:
+                            log.info("Thử lại thành công: khôi phục %d sự kiện ERROR ngân sách về PENDING (%d quá hạn -> SKIPPED).", req, skp)
+                    except Exception as exc:
+                        log.warning("Thử lại requeue_budget_errors thất bại (sẽ thử lại chu kỳ sau): %s", exc)
+
                 # Tự nạp nóng config.json nếu Quản trị vừa lưu Cài đặt hệ thống trên MES Web
                 if cfg_path.exists():
                     mt = cfg_path.stat().st_mtime
                     if mt != cfg_mtime:
+                        old_budget = int(cfg["worker"].get("daily_token_budget", 1200000))
                         new_cfg = load_config(cfg_path)
                         cfg.clear()
                         cfg.update(new_cfg)
                         llm.reload_config(cfg)
                         runner.reload_config(cfg)
+                        watcher.reload_config(cfg)
                         poll_sec = max(2, int(cfg["worker"]["poll_interval_sec"]))
                         cfg_mtime = mt
+                        new_budget = int(cfg["worker"].get("daily_token_budget", 1200000))
                         log.info("Đã nạp nóng cấu hình Agent mới (provider=%s, model=%s, budget=%s).",
-                                 cfg["llm"]["provider"], llm.model_for("live"), cfg["worker"].get("daily_token_budget"))
+                                 cfg["llm"]["provider"], llm.model_for("live"), new_budget)
+                        if new_budget > old_budget or (old_budget > 0 and new_budget <= 0):
+                            _LAST_BUDGET_LOG = 0.0
+                            try:
+                                req, skp = db.requeue_budget_errors()
+                                pending_requeue = False
+                                if req or skp:
+                                    log.info("Trần ngân sách tăng (%d -> %d): khôi phục %d sự kiện ERROR về PENDING (%d quá hạn -> SKIPPED).", old_budget, new_budget, req, skp)
+                            except Exception as exc:
+                                pending_requeue = True
+                                log.warning("Không thể khôi phục ERROR khi trần tăng (%d -> %d), đặt cờ thử lại: %s", old_budget, new_budget, exc)
 
-                run_cycle(db, watcher, runner, cfg, worker_id, log)
+                lock_state = db.ensure_worker_lock()
+                if lock_state == "CONFLICT":
+                    for attempt in range(1, 4):
+                        if _STOP:
+                            return 0
+                        log.warning("Mất khóa sp_getapplock (CONFLICT) — thử lấy lại lần %d/3 sau 10s...", attempt)
+                        for _ in range(10):
+                            if _STOP:
+                                return 0
+                            _touch_heartbeat()
+                            time.sleep(1)
+                        lock_state = db.ensure_worker_lock()
+                        if lock_state != "CONFLICT":
+                            break
+                if lock_state == "REACQUIRED":
+                    log.warning("Phiên khóa sp_getapplock bị mất (SQL restart?) — đã lấy lại khóa thành công.")
+                elif lock_state == "CONFLICT":
+                    log.error("Mất khóa sp_getapplock và có worker khác đang giữ khóa — thoát (exit 4).")
+                    return 4
+
+                total_processed += run_cycle(db, watcher, runner, cfg, worker_id, log, on_heartbeat=_touch_heartbeat)
                 backoff = 0
+
+                now_m = time.monotonic()
+                if now_m - last_hb_log >= 1800:
+                    tok_today = llm.budget.effective_tokens_today()
+                    log.info("Heartbeat: còn sống, đã xử lý %d sự kiện, token hôm nay %d.", total_processed, tok_today)
+                    last_hb_log = now_m
             except Exception as exc:
                 backoff = min(300, max(15, backoff * 2 if backoff else 15))
                 log.exception("Lỗi vòng lặp Worker (nghỉ %ds trước khi thử lại): %s", backoff, exc)
                 for _ in range(backoff):
                     if _STOP:
                         break
+                    _touch_heartbeat()
                     time.sleep(1)
                 continue
 
             for _ in range(poll_sec):
                 if _STOP:
                     break
+                _touch_heartbeat()
                 time.sleep(1)
     finally:
+        stop_wd.set()
         db.release_worker_lock()
         log.info("=== MES Agent Worker đã dừng sạch ===")
     return 0

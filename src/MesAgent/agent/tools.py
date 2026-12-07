@@ -19,6 +19,28 @@ from .db import AgentDb
 from .memory_io import MemoryStore
 
 
+def _truncate_kakao_safe(text: str, max_len: int = 750) -> str:
+    """Cắt KakaoText an toàn theo ranh giới dòng <= max_len - 1 ký tự + '…'."""
+    if len(text) <= max_len:
+        return text
+    limit = max(1, max_len - 1)
+    lines = text.splitlines()
+    kept: list[str] = []
+    for ln in lines:
+        cand = "\n".join([*kept, ln]) if kept else ln
+        if len(cand) <= limit:
+            kept.append(ln)
+        else:
+            break
+    if kept:
+        return "\n".join(kept).rstrip() + "…"
+    head = text[:limit]
+    sp = head.rfind(" ")
+    if sp > limit // 2:
+        head = head[:sp]
+    return head.rstrip() + "…"
+
+
 def _clean_display_text(raw: Any) -> str:
     """Làm sạch văn bản trước khi đưa ra Outbox Web MES: bỏ thẻ XML rò rỉ, chuyển \\n thành xuống dòng thật, gỡ Markdown thừa."""
     s = str(raw or "").strip()
@@ -36,13 +58,13 @@ def _clean_display_text(raw: Any) -> str:
 LIVE_TOOL_SPECS: list[dict[str, Any]] = [
     {
         "name": "sql_read_query",
-        "description": "Đọc dữ liệu MES chỉ-đọc qua danh sách truy vấn định sẵn: machines_now, recent_shots, downtime_24h, micro_stops_2h, io_status, shift_metrics, critical_alarms, param_churn_2h, escalations.",
+        "description": "Đọc dữ liệu MES chỉ-đọc qua danh sách truy vấn định sẵn: machines_now, recent_shots, downtime_24h, micro_stops_2h, io_status, shift_metrics, critical_alarms, param_churn_2h, escalations, shift_notes_24h.",
         "input_schema": {
             "type": "object",
             "properties": {
                 "query_name": {
                     "type": "string",
-                    "enum": ["machines_now", "recent_shots", "downtime_24h", "micro_stops_2h", "io_status", "shift_metrics", "critical_alarms", "param_churn_2h", "escalations"],
+                    "enum": ["machines_now", "recent_shots", "downtime_24h", "micro_stops_2h", "io_status", "shift_metrics", "critical_alarms", "param_churn_2h", "escalations", "shift_notes_24h"],
                 },
                 "params": {"type": "object", "description": "Tham số lọc tùy chọn (vd: machine_code, limit, shift_date, shift_id)"},
             },
@@ -127,12 +149,22 @@ LIVE_TOOL_SPECS: list[dict[str, Any]] = [
 
 
 class LiveToolExecutor:
-    def __init__(self, db: AgentDb, mem: MemoryStore, cooldown_min: int, log: logging.Logger, followup_max_per_task: int = 3):
+    def __init__(
+        self,
+        db: AgentDb,
+        mem: MemoryStore,
+        cooldown_min: int,
+        log: logging.Logger,
+        followup_max_per_task: int = 3,
+        current_event_type: str = "",
+    ):
         self.db = db
         self.mem = mem
         self.cooldown_min = cooldown_min
         self.followup_max_per_task = followup_max_per_task
         self.log = log
+        self.current_event_type = current_event_type
+        self._handover_kakao_warned = False
         self.actions_log: list[dict[str, Any]] = []
 
     def execute(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
@@ -186,24 +218,36 @@ class LiveToolExecutor:
             kakao_text = _clean_display_text(kakao_raw) if kakao_raw else None
             if not title or not body_md:
                 raise ValueError("Thiếu title hoặc body_md (nội dung có thể bị cắt ngắn — hãy rút gọn và gọi lại).")
+            if kind == "SHIFT_HANDOVER" and kakao_text and len(kakao_text) > 750:
+                if not self._handover_kakao_warned:
+                    self._handover_kakao_warned = True
+                    raise ValueError(
+                        f"KakaoText dài {len(kakao_text)} ký tự, tối đa 750 – hãy rút gọn và gọi lại"
+                    )
+                kakao_text = _truncate_kakao_safe(kakao_text, 750)
             dedup = (args.get("dedup_key") or "").strip()
             mc = (args.get("machine_code") or "").strip() or None
             sev = str(args.get("severity") or "INFO").upper()
-            if kind == "ALERT" and dedup and self.mem.was_outbox_sent_recently(dedup, self.cooldown_min):
+            ev_group = (self.current_event_type or "GENERAL").strip().upper()
+            stored_dedup = dedup or None
+            if kind == "ALERT" and mc:
+                stored_dedup = (dedup if dedup.startswith(f"{ev_group}|") else f"{ev_group}|{dedup or mc}")[:120]
+            if kind == "ALERT" and dedup and (
+                (stored_dedup and self.mem.was_outbox_sent_recently(stored_dedup, self.cooldown_min))
+                or self.mem.was_outbox_sent_recently(dedup, self.cooldown_min)
+            ):
                 return {"sent": False, "suppressed": True, "reason": f"Đã gửi cùng dedup_key trong {self.cooldown_min} phút qua"}
-            dedup_prefix = None
-            if dedup:
-                head = dedup.split(":", 1)[0]
-                dedup_prefix = f"{head}:" if ":" in dedup and head else dedup
-            if kind == "ALERT" and mc and sev != "HIGH" and self.db.has_recent_alert_for_machine(mc, self.cooldown_min, dedup_prefix=dedup_prefix):
-                return {"sent": False, "suppressed": True, "reason": f"Máy {mc} đã có cảnh báo đang mở trong {self.cooldown_min} phút qua (gộp chống spam)"}
+            if kind == "ALERT" and mc:
+                merged = self.db.merge_open_alert_by_group(mc, ev_group, title, body_md, sev, hours=12)
+                if merged is not None:
+                    return {"sent": False, "merged_into": merged["outbox_id"]}
             oid = self.db.publish_outbox(
                 kind=kind,
                 severity=str(args.get("severity") or "INFO"),
                 title=title,
                 body_md=body_md,
                 kakao_text=kakao_text,
-                dedup_key=dedup or None,
+                dedup_key=stored_dedup,
                 machine_code=args.get("machine_code"),
                 ref_task_id=args.get("ref_task_id"),
                 shift_date=args.get("shift_date"),
@@ -214,7 +258,7 @@ class LiveToolExecutor:
                     "outbox_id": oid,
                     "kind": kind,
                     "severity": str(args.get("severity") or "INFO"),
-                    "dedup_key": dedup or None,
+                    "dedup_key": stored_dedup,
                     "machine_code": args.get("machine_code"),
                     "ref_task_id": args.get("ref_task_id"),
                     "title": title,

@@ -327,6 +327,16 @@ def atomic_swap_and_commit(mem: MemoryStore, staging: Path, today_iso: str, log)
         dm.unlink()
 
     with mem.lock(timeout=60.0):
+        # Lưu các dòng góp ý live (có thể vừa ghi trong lúc Dreaming chạy) để gộp lại sau khi đè instructions/
+        live_fb_path = mem.root / "instructions" / "feedback_live.md"
+        live_fb_lines: list[str] = []
+        if live_fb_path.exists() and live_fb_path.is_file():
+            live_fb_lines = [
+                ln.strip()
+                for ln in live_fb_path.read_text(encoding="utf-8-sig", errors="ignore").splitlines()
+                if ln.strip()
+            ]
+
         # Xóa file/thư mục đã bỏ trong staging (chỉ những mục không phải .git, _staging, .memory.lock)
         keep_top = {".git", "_staging", ".memory.lock"}
         staging_names = {p.name for p in staging.iterdir()}
@@ -347,6 +357,21 @@ def atomic_swap_and_commit(mem: MemoryStore, staging: Path, today_iso: str, log)
                 shutil.copytree(src, dst)
             else:
                 shutil.copy2(src, dst)
+
+        if live_fb_lines:
+            stg_fb_lines: list[str] = []
+            if live_fb_path.exists() and live_fb_path.is_file():
+                stg_fb_lines = [
+                    ln.strip()
+                    for ln in live_fb_path.read_text(encoding="utf-8-sig", errors="ignore").splitlines()
+                    if ln.strip()
+                ]
+            seen = set(stg_fb_lines)
+            extra_lines = [ln for ln in live_fb_lines if ln not in seen]
+            if extra_lines:
+                live_fb_path.parent.mkdir(parents=True, exist_ok=True)
+                live_fb_path.write_text("\n".join(stg_fb_lines + extra_lines) + "\n", encoding="utf-8", newline="\n")
+        mem.prune_feedback_live(days=3, max_lines=40, max_bytes=4096, use_lock=False)
 
     shutil.rmtree(staging, ignore_errors=True)
 
@@ -395,6 +420,11 @@ def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, injec
         if inject_bloat_lines > 0:
             mf = staging / "MEMORY.md"
             mf.write_text(mf.read_text(encoding="utf-8") + "\n".join(f"- bloat line {i}" for i in range(inject_bloat_lines)) + "\n", encoding="utf-8")
+
+        # Dọn feedback_live.md còn các dòng trong 3 ngày gần nhất sau khi đúc kết thành công
+        removed_fb = mem.prune_feedback_live(days=3, target_root=staging)
+        if removed_fb:
+            log.info("Đã dọn %d dòng cũ (>3 ngày) trong instructions/feedback_live.md.", removed_fb)
 
         # Luôn tái tạo INDEX.md chuẩn 1 dòng/tệp trên _staging/
         rebuild_index(staging)

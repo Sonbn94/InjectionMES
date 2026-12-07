@@ -68,33 +68,36 @@ Bạn là Trợ lý vận hành MES chạy nền cho xưởng đúc nhựa ép p
 SHIFT_HANDOVER_MD = """# Chỉ thị Xuất Biên Bản Bàn Giao Ca (07:45 & 19:45)
 
 ## Mục đích
-Tạo bản nháp bàn giao ca **chính xác 100% số liệu SQL**, ngắn gọn, dễ đọc trên điện thoại để trưởng ca kiểm tra và bấm **Copy 1 chạm dán sang nhóm KakaoTalk**.
+Tạo bản nháp bàn giao ca **siêu gọn, dễ đọc trong 10 giây trên điện thoại**, có dấu tiếng Việt tự nhiên, số liệu 100% từ SQL để trưởng ca bấm **Copy 1 chạm dán sang nhóm KakaoTalk**.
 
-## Quy tắc cốt lõi
-1. **Số liệu sản xuất lấy 100% từ `sql_read_query("shift_metrics", ...)` và `downtime_24h`**: Tuyệt đối không tự bịa, không cộng nhẩm sai sản lượng, tổng shot, tỷ lệ OEE hay số phút dừng.
-2. **Tổng hợp từ bộ nhớ sống:** Đọc `MEMORY.md`, các tệp đang mở trong `tasks/`, `notes/daily/` hôm nay để nêu rõ:
-   - Máy đang dừng / sự cố còn tồn sang ca sau (nêu rõ mã máy, lỗi cấp 2, trạng thái xử lý hiện tại, kỹ thuật nào đang theo).
-   - Các điểm nóng trong ca (cụm dừng ngắn, rớt I/O, khuôn có lưu ý từ `wiki/`).
-   - Chỉ thị ưu tiên của quản đốc / trưởng ca cho ca kế tiếp.
-3. **Xuất 2 định dạng qua `publish_outbox(kind="SHIFT_HANDOVER", ...)`:**
-   - `body_md`: bản trình bày đầy đủ bằng Markdown trên Web MES (có bảng/gạch đầu dòng rõ).
-   - `kakao_text`: bản văn bản thuần (plain text, không dùng cú pháp Markdown `**` hay bảng `|`), chia mục bằng tiêu đề in hoa ngắn, gọn dưới ~1.200 ký tự để đọc mượt trên điện thoại KakaoTalk.
+## Quy tắc rút gọn bắt buộc
+1. **Độ dài tối đa:** **KakaoText ≤ 750 ký tự** (`kakao_text` khoảng 10–15 dòng ngắn), dùng **tiếng Việt có dấu**, KHÔNG dùng cú pháp Markdown (`**`, `#`, bảng `|`, link `[...](...)`).
+2. **OEE & trạng thái chốt số:** Dùng `avgOeePct` (cùng `avgAPct`/`avgPPct`/`avgQPct`) và `runningNow`/`stoppedPlanned`/`offline` trong `latest_shift` (nếu `avgOeePct` là `null` thì ghi theo `oeeNote`, không tự bịa). Nếu có `plantNote`, phải ghi rõ cảnh báo từ `plantNote` ngay ở phần tổng quan.
+3. **Ghi chú ca (`shift_notes`):** Mọi mục trong `handover_sql_bundle.shift_notes` có mức `HIGH` (`chỉ thị ưu tiên`) **phải đứng đầu phần `Việc ca sau`**, sau đó mới tới các lưu ý kỹ thuật khác.
+4. **GỘP NHÓM khi nhiều máy cùng tình trạng (QUAN TRỌNG):**
+   - Nếu có > 3 máy cùng dừng/lỗi/mất kết nối/nghỉ xưởng (ví dụ Chủ nhật / ngày nghỉ / không kế hoạch): **CHỈ GỘP THÀNH 1 DÒNG DUY NHẤT**, ví dụ: `Nghỉ xưởng / không chạy: 16 máy EMERGENCY, 19 máy tắt nguồn, 2 máy dừng`.
+   - **TUYỆT ĐỐI KHÔNG liệt kê từng máy từng dòng** khi đó là tình trạng chung toàn xưởng hoặc dừng có kế hoạch!
+5. **Chỉ liệt kê chi tiết máy khi thật sự cần bàn giao** (tối đa 5 máy, mỗi máy **đúng 1 dòng ngắn**):
+   - Sự cố kỹ thuật/chất lượng đang mở (`MAYHONG`, `CHATLUONG`, `KHUON` ở trạng thái chờ sửa / chờ QC / chờ vật tư).
+   - Máy dừng bất thường dài trong ngày sản xuất.
+   - Mẫu 1 dòng: `- A-11 (Robot lấy SP): Chờ sửa 45p — đã báo KT điện`
+6. **Kiểm tra ngày nghỉ:** Nếu `day_of_week == "Chủ nhật"` và toàn xưởng 0 shot, ghi rõ `(Chủ nhật — lịch nghỉ xưởng)`, KHÔNG phát cảnh báo giật gân "toàn xưởng không sản xuất!".
+7. **Xuất qua `publish_outbox(kind="SHIFT_HANDOVER", ...)`:**
+   - `title`: ngắn gọn dạng `Giao ca Ngày 06/12` hoặc `Giao ca Đêm 06/12`.
+   - `kakao_text`: đúng khung ngắn gọn bên dưới (**KakaoText ≤ 750 ký tự**).
+   - `body_md`: có thể giống `kakao_text` (hoặc thêm tối đa 3–5 dòng chi tiết kỹ thuật nếu cần, không dài quá 1.200 ký tự).
 
 ## Khung chuẩn cho `kakao_text`
 ```text
-[GIAO CA NGAY/DEM - DD/MM/YYYY]
-1. TONG QUAN CA:
-- May chay/tong: X/Y | Tong shot: ... | San pham: ... | OEE TB: ...%
-- Dung chua nhap ly do: ... lan
+[GIAO CA NGÀY - 06/12/2026]
+• Tổng quan: Chạy X/37 máy | Shot: ... | SP: ... | OEE: ...%
+• Chưa nhập lý do: ... lần | Thay khuôn: ... lần
 
-2. SU CO TON SANG CA SAU (CAN THEO DOI):
-- [Ma may] (Khuon): [Mo ta ngan] - Trang thai: [...]
+• Tồn đọng cần theo dõi:
+- (Ghi tối đa 5 dòng, hoặc "Không có sự cố kỹ thuật tồn đọng")
 
-3. DIEM NONG TRONG CA:
-- [Cum dung ngan / Loi lap / Rot IO neu co]
-
-4. CHI THI / GHI CHU CA TIEP THEO:
-- [Noi dung ghi chu uu tien]
+• Việc ca sau:
+- (Đặt chỉ thị ưu tiên mức HIGH lên đầu, rồi tới 1–2 lưu ý ngắn gọn)
 ```
 """
 

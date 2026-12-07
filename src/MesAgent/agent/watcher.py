@@ -22,6 +22,9 @@ class AgentWatcher:
         self.log = log
         self._last_scan: datetime | None = None
 
+    def reload_config(self, cfg: dict[str, Any]) -> None:
+        self.cfg = cfg["worker"]
+
     def tick(self, force_scan: bool = False) -> dict[str, int]:
         stats = {
             "timers_fired": 0,
@@ -40,26 +43,36 @@ class AgentWatcher:
         if fired:
             self.log.info("Đã bắn %d one-shot timer tới hạn vào AgentEventInbox.", fired)
 
-        # 2. Kiểm tra standing handover times (07:45, 19:45) trong cửa sổ 0..10 phút sau mốc giờ
-        for hhmm in self.cfg.get("handover_times", ["07:45", "19:45"]):
+        # 2. Kiểm tra standing handover times trong cửa sổ bù 0..handover_catchup_min phút
+        catchup_min = max(0, int(self.cfg.get("handover_catchup_min", 180)))
+        catchup_sec = catchup_min * 60
+        dedup_win = catchup_min + 60
+        for hhmm in self.cfg.get("handover_times", ["07:50", "19:50"]):
             try:
                 hh, mm = map(int, hhmm.split(":"))
             except Exception:
                 continue
             target = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
             diff_sec = (now - target).total_seconds()
-            if 0 <= diff_sec <= 600:
+            if 0 <= diff_sec <= catchup_sec:
                 dk = f"HO:{now.strftime('%Y-%m-%d')}:{hh:02d}{mm:02d}"
+                payload: dict[str, Any] = {"scheduledTime": hhmm, "shiftDate": now.strftime("%Y-%m-%d")}
+                late_min = int(diff_sec // 60)
+                if diff_sec > 600:
+                    payload["lateMin"] = late_min
                 eid = self.db.enqueue_event(
                     source="TIMER",
                     event_type="SHIFT_HANDOVER",
-                    payload={"scheduledTime": hhmm, "shiftDate": now.strftime("%Y-%m-%d")},
+                    payload=payload,
                     dedup_key=dk,
-                    dedup_window_min=180,
+                    dedup_window_min=dedup_win,
                 )
                 if eid is not None:
                     stats["handovers"] += 1
-                    self.log.info("Đã kích hoạt lịch bàn giao ca %s (EventId=%d).", hhmm, eid)
+                    if diff_sec > 600:
+                        self.log.info("Đã kích hoạt bù giao ca trễ %d phút cho mốc %s (EventId=%d).", late_min, hhmm, eid)
+                    else:
+                        self.log.info("Đã kích hoạt lịch bàn giao ca %s (EventId=%d).", hhmm, eid)
 
         # 3. Quét định kỳ mỗi watcher_interval_sec (mặc định 15 phút)
         interval = int(self.cfg.get("watcher_interval_sec", 900))
