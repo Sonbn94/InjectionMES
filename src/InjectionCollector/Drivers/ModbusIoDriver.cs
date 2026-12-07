@@ -104,6 +104,7 @@ namespace InjectionCollector.Drivers
     ///   "AutoInput":1, "AlarmInput":2, "RunInput":-1, // -1 = không dùng
     ///   "InputsAreCoils":false, "AutoActiveLow":false, "AlarmActiveLow":false,
     ///   "AlarmHoldSec":0, "AutoHoldSec":0,  // giữ trạng thái thêm N giây để chống đèn nhấp nháy
+    ///   "ShotOnlyInAuto":true,              // tùy chọn ghi đè (mặc định theo SysSettings "modbusShotAutoOnly"): chỉ tính shot khi AutoInput đang bật
     ///   "CheckMoxaSetup":false }
     /// Ví dụ Moxa ioLogik E2214:
     /// { "Port":502,"UnitId":1,"TimeoutMs":2000,"ShotSource":"Counter","CounterChannel":0,"CounterHolding":false,"Counter32":true,"CounterLowWordFirst":false,"AutoInput":1,"AlarmInput":2,"RunInput":3,"AlarmHoldSec":5,"AutoHoldSec":3,"CheckMoxaSetup":true }
@@ -115,6 +116,7 @@ namespace InjectionCollector.Drivers
         readonly int _port, _timeout, _cycleIn, _autoIn, _alarmIn, _runIn, _counterCh;
         readonly byte _unit;
         readonly bool _useCounter, _counterHolding, _counter32, _lowFirst, _coils, _autoLow, _alarmLow, _checkMoxa;
+        readonly bool? _shotOnlyInAuto;
         readonly double _alarmHoldSec, _autoHoldSec;
         long? _raw16; long _wrap16;                 // bộ đếm 16 bit: giá trị thô lần trước + phần đã quay vòng
         readonly ushort _counterReg;
@@ -148,6 +150,7 @@ namespace InjectionCollector.Drivers
             _alarmHoldSec = MiniJson.Num(cfg, "AlarmHoldSec", 0);
             _autoHoldSec = MiniJson.Num(cfg, "AutoHoldSec", 0);
             _checkMoxa = Bool(cfg, "CheckMoxaSetup", false);
+            _shotOnlyInAuto = cfg != null && cfg.ContainsKey("ShotOnlyInAuto") ? (bool?)Bool(cfg, "ShotOnlyInAuto", true) : null;
         }
 
         static bool Bool(Dictionary<string, object> d, string k, bool def)
@@ -200,6 +203,7 @@ namespace InjectionCollector.Drivers
         public Reading Read()
         {
             var r = new Reading();
+            bool shotOnlyInAuto = _shotOnlyInAuto ?? SysSettings.Bool("modbusShotAutoOnly");
             try
             {
                 int maxIn = Math.Max(Math.Max(_cycleIn, _autoIn), Math.Max(_alarmIn, _runIn));
@@ -228,7 +232,8 @@ namespace InjectionCollector.Drivers
                     if (!_useCounter && _cycleIn >= 0)
                     {
                         bool b = bits[_cycleIn];
-                        if (_lastCycleBit == false && b) r.ExtraShots = 1;      // sườn lên = 1 shot
+                        if (_lastCycleBit == false && b && !(shotOnlyInAuto && r.AutoMode == false))
+                            r.ExtraShots = 1;      // sườn lên = 1 shot (bỏ qua nếu chạy tay khi bật lọc Auto)
                         _lastCycleBit = b;
                     }
                 }
@@ -245,6 +250,7 @@ namespace InjectionCollector.Drivers
                         _raw16 = n; n += _wrap16;
                     }
                     r.ShotCounter = n;
+                    if (shotOnlyInAuto && r.AutoMode == false) r.IgnoreShots = true;
                 }
             }
             catch (Exception)

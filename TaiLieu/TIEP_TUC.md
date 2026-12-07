@@ -1,4 +1,4 @@
-﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 19/11/2026, đã cài hết đến gói 19k; gói cũ đã gom vào LuuTru\GoiCapNhat_2026-11)
+﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 07/12/2026, đã cài hết 88/88 gói tháng 12 đến gói 2026-12-07e; gói tháng 11 đã gom vào LuuTru\GoiCapNhat_2026-11)
 
 > Quy tắc: cập nhật file này sau mỗi lần sửa phần mềm. Nếu file dài quá ~200 dòng → tạo `TIEP_TUC_2.md`, chép mục "Trạng thái hiện tại" + "Việc còn mở" sang, ở đây chỉ để lại 1 dòng tóm tắt + đường dẫn.
 > Lịch sử chi tiết: `LICH_SU_CAP_NHAT.md` (thư mục này, mục a…z) và `..\LICH_SU_CAP_NHAT.md` (thư mục gốc). Tổng quan dự án: `..\CLAUDE.md`, `README.md`.
@@ -21,6 +21,25 @@
 - Lỗi heredoc của Bash tool: `\\` trong heredoc bị rút thành `\` → script Python có đường dẫn Windows nên viết bằng Write tool rồi chạy `python -I file.py`.
 
 ## 3. Trạng thái hiện tại
+
+### Thống kê trạng thái cài đặt toàn dự án (07/12/2026 11:22)
+- **Gói cập nhật (`CapNhat\`, tháng 12/2026)**: **88 / 88 gói đã cài (`DA_CAI.txt`)**, **0 gói chờ** (gói tháng 11 lưu tại `LuuTru\GoiCapNhat_2026-11\`):
+  - `2026-12-01` (20 gói `01a`–`01t`): QR khuôn theo số tem, đọc lại KHSX định kỳ, lịch sử shot khuôn, OCR xoay vòng nhiều key & trần chi phí, tiến độ ca / PO tuần, nhật ký lý do dừng.
+  - `2026-12-02` (25 gói `02a`–`02y`): Shot khuôn danh sách, tem QR tải PNG, hoàn thiện KHSX & tối ưu UI/báo cáo.
+  - `2026-12-03` (16 gói `03a`–`03p`): Tháo shot không cộng, gia cố Collector (Modbus 16-bit, Sumitomo, TakeOver), hiệu năng SQL OEE, phân quyền & giao dịch Web.
+  - `2026-12-04` (12 gói `04a`–`04l`): PWA/PageContext, SQL applock OEE, tối ưu DB Collector, giao diện mobile ShotHour / OEE / Rejects & phiếu sản lượng ca.
+  - `2026-12-06` (10 gói `06a`–`06j`): Always-on MES Agent, leo thang dừng lâu 2 lớp, vai trò Văn phòng (`Office`), tách quyền Nhập / Sửa-Xóa, OCR Claude Vision API, sửa/xóa lịch sử lý do dừng, tự gán `KHONGKH` xả nhựa trước nghỉ.
+  - `2026-12-07` (5 gói `07a`–`07e`): tách 3 hiệu suất OEE + bật máy sớm sau đêm nghỉ (`SQL 77–78`), chuyển ô cài đặt sang select box & chip (`07b`), nhóm cài đặt & log MES Agent (`07c`), lịch sử đổi KHSX & danh mục lý do dừng cấp 2 (`SQL 79–80`, `07d`), **Moxa chỉ tính shot khi máy đang Auto (`07e`)**.
+- **Database (`.\SQLEXPRESS01`, DB `MES`, RCSI ON)**: **82 script SQL** (`01_Schema.sql` → `80_DanhMucLyDoDungCap2.sql` + `99_SelfTest.sql`).
+- **Dịch vụ Windows & Tác vụ nền**:
+  - Windows Services (4/4 `Running`): `InjectionCollector`, `MesWeb` (`HTTP 8080: 200`), `Grafana`, `MSSQL$SQLEXPRESS01`.
+  - Scheduled Tasks: `InjectionMES_AgentWorker` (`Running`), `InjectionMES_AgentDreaming` (`Ready`), `InjectionMES Backup` (`Ready`).
+- **Máy ép đang giám sát (37 máy `Enabled = 1` trong `dbo.Machine`)**:
+  - FANUC (`Focas`): **22 máy** (5 Running, 4 Idle, 11 Alarm, 2 Offline lúc kiểm tra 11:21).
+  - Sumitomo (`SumitomoIII`): **8 máy** (6 Running, 1 Idle, 0 Alarm, 1 Offline).
+  - Moxa (`ModbusIO`, mẫu `MOXA-E2210`): **7 máy** (`A-15`..`A-18`, `B-12`..`B-14`; 2 máy online `A-16`/`A-17`, 5 máy Offline chờ đấu/bật).
+
+- **07/12/2026 – gói `2026-12-07e_moxa_shot_chi_auto` (Moxa / Modbus chỉ tính shot khi máy đang Auto: thêm `SysSettings` `modbusShotAutoOnly` mặc định `true`, cờ `Reading.IgnoreShots`, cập nhật `ModbusIoDriver.cs` cả chế độ `Counter`/`Edge` & `MachineRunner.cs` bỏ qua xung khi `AutoMode == false` nhưng vẫn đồng bộ mốc `_lastCounter` + `MachineLive.ShotCount` để tránh cộng dồn khi bật Auto/restart; `InjectionCollector.exe` + `MesWeb.exe`, không đổi DB) – ĐÃ CÀI 07/12 11:22, THÀNH CÔNG (4 dịch vụ Running, HTTP 8080: 200, khớp SHA-256).**
 - **30/11/2026 – gói `2026-11-30j_toi_uu_toc_do_ocr` (Tối ưu tốc độ Gemini OCR: `ShrinkJpegForApi` 900/1024px khi gọi API nhưng giữ ảnh gốc 1600px để cắt `_so.jpg`, `thinkingLevel: minimal`, `maxOutputTokens: 320`, tắt `Expect100Continue` — giảm độ trễ từ 6,5s xuống ~2,1–2,9s; chỉ `MesWeb.exe`) – ĐÃ CÀI 30/11 15:41, THÀNH CÔNG (web 200, 4 dịch vụ Running).**
 - **30/11/2026 – gói `2026-11-30i_ocr_shot_counter_dataset` (OCR tự đọc số & tự cắt vùng số bộ đếm shot khuôn bằng API `POST /api/moldcounter/ocr` + xuất dataset train model offline `GET /api/moldcounter/dataset` CSV, tái sử dụng `CropFile` `_so.jpg` giữ vĩnh viễn + `CounterValue` + `Geo` trên `dbo.MoldCounter`; `MesWeb.exe` + `app.js`, không đổi DB) – ĐÃ CÀI 30/11 15:29, THÀNH CÔNG (web 200, 4 dịch vụ Running).**
 - **30/11/2026 – gói `2026-11-30h_chong_trung_khuon_tag` (Chuẩn hóa chống trùng khuôn bỏ `_`/`-`/khoảng trắng trong `MoldTagOcr.cs` & `Api.cs`; khóa `/api/qr/assign` theo rule `catalog`; bổ sung phân quyền riêng theo tên người dùng `viewUsers`/`editUsers` trong `Access.cs`, `WebServer.cs`, `app.js`, `app.css`; không đổi DB) – ĐÃ CÀI 30/11 14:51, THÀNH CÔNG (web 200, 4 dịch vụ Running).**

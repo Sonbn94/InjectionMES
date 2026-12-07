@@ -60,6 +60,7 @@ namespace InjectionCollector.Core
             I(GCol, "recoverMaxShots", "Bù shot sau mất kết nối tối đa", 20000, 0, 1000000, "shot", "Khi nối lại sau mất kết nối, nếu số shot tăng ≤ mức này và hợp lý theo chu kỳ → tự bù shot (0 = tắt bù shot).", false, "Collector"),
             N(GCol, "recoverMinCycleFactor", "Chu kỳ ngắn nhất khi bù shot = hệ số × chu kỳ chuẩn", 0.8, 0.1, 1, "× chu kỳ", "Giới hạn an toàn khi bù shot: số shot bù tối đa = thời gian mất kết nối ÷ (hệ số × chu kỳ chuẩn).", false, "Collector"),
             I(GCol, "offlineOnStopSec", "Dịch vụ ngừng quá thời gian này → ghi khoảng đó là Mất kết nối", 120, 30, 3600, "giây", "Khi khởi động lại Collector sau gián đoạn vượt ngưỡng này → ghi khoảng trống là Mất kết nối thay vì tính nhầm thành Chạy.", false, "Collector"),
+            B(GCol, "modbusShotAutoOnly", "Moxa / Modbus: chỉ tính shot khi máy đang Auto", true, "Bật = bỏ qua xung bộ đếm Moxa khi tín hiệu Auto tắt (chạy tay / chỉnh khuôn), chỉ tính shot khi máy ở chế độ Auto (áp dụng cho máy có khai AutoInput; có thể ghi đè riêng từng mẫu bằng ShotOnlyInAuto trong ConfigJson).", false, "Collector"),
 
             // ---- OEE & hiệu suất
             I(GOee, "oeeIntervalMin", "Chu kỳ tính OEE", 5, 1, 60, "phút", "Collector tự chạy tính lại OEE ca hôm nay và hôm qua theo chu kỳ này (web vẫn tính tức thì khi gán lý do / nhập lỗi / đổi lịch).", false, "Collector"),

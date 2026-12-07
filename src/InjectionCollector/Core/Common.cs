@@ -43,6 +43,8 @@ namespace InjectionCollector.Core
         public bool? AutoMode;
         /// <summary>Số shot driver tự đếm thêm (Modbus đếm sườn xung) – cộng dồn vào bộ đếm.</summary>
         public int ExtraShots;
+        /// <summary>true = bỏ qua xung bộ đếm lần đọc này (vd. Moxa đếm khi máy không ở chế độ Auto): vẫn cập nhật mốc bộ đếm để không cộng dồn về sau, nhưng không ghi shot.</summary>
+        public bool IgnoreShots;
         /// <summary>Tên các thông số CÀI ĐẶT (theo dõi thay đổi, không lưu theo shot). Có thể null.</summary>
         public HashSet<string> Setpoints;
         /// <summary>Tên các thông số chỉ lấy mẫu định kỳ (không lưu theo shot). Có thể null.</summary>

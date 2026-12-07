@@ -1,0 +1,6 @@
+Goi 2026-12-07e_moxa_shot_chi_auto (07/12/2026)
+- ModbusIoDriver.cs + Common.cs + MachineRunner.cs: bo sung logic chi tinh shot khi may Moxa (ModbusIO) dang o che do Auto (AutoInput bat, co tinh AutoActiveLow va AutoHoldSec).
+  + Khi may khong o che do Auto (chay tay / chinh khuon): bo qua xung bo dem (IgnoreShots = true, khong ghi dbo.Shot, khong doi LastShotTime), nhung van cap nhat moc _lastCounter va dong bo ngay MachineLive.ShotCount de khi bat lai Auto hoac khoi dong lai Collector khong bi cong don xung chay tay.
+  + Ho tro ca che do Counter (16-bit/32-bit) va Edge; khong anh huong may ModbusIO chua khai AutoInput va cac giao thuc FANUC / Sumitomo / Euromap63.
+- SysSettings.cs (dung chung Collector + MesWeb): them tuy chon dong modbusShotAutoOnly (mac dinh bat = true) trong nhom "Thu thap du lieu may" (co the ghi de rieng tung mau bang ShotOnlyInAuto trong ConfigJson).
+- Khong doi schema DB; chi cap nhat InjectionCollector.exe + MesWeb.exe.

@@ -252,7 +252,7 @@ namespace InjectionCollector
         void Process(Reading r)
         {
             DateTime now = DateTime.Now;
-            bool wroteShot = false;
+            bool wroteShot = false, counterMoved = false;
 
             // ---- chu kỳ chuẩn của khuôn hiện tại (làm mới mỗi phút; nạp trước bộ đếm để giới hạn bù shot đúng)
             if ((now - _stdLoaded).TotalSeconds > 60)
@@ -272,7 +272,15 @@ namespace InjectionCollector
             if (counter.HasValue)
             {
                 int shots = 0; bool recovered = false;
-                if (_lastCounter.HasValue)
+                if (r.IgnoreShots)
+                {
+                    if (_lastCounter.HasValue && counter.Value != _lastCounter.Value)
+                    {
+                        counterMoved = true;
+                        Log.Info(Info.Code + ": bỏ qua bộ đếm khi không ở chế độ Auto (" + _lastCounter + " → " + counter + ")");
+                    }
+                }
+                else if (_lastCounter.HasValue)
                 {
                     long d = counter.Value - _lastCounter.Value;
                     if (d > 0 && d <= MaxShotJump) { shots = (int)d; recovered = d > 1 && _lastCounterAt.HasValue && (now - _lastCounterAt.Value).TotalSeconds > 60; }
@@ -360,7 +368,7 @@ namespace InjectionCollector
             }
             bool changed = SetStatus(st, alarmStops ? r.AlarmText : (st == MachineStatus.Idle && doorIdle ? "MỞ CỬA" : null), null, at);
 
-            if (!changed && (wroteShot || (now - _lastLive).TotalSeconds >= LiveWriteEverySec))
+            if (!changed && (wroteShot || counterMoved || (now - _lastLive).TotalSeconds >= LiveWriteEverySec))
                 WriteLive();
 
             TrackSetpoints(r, now);

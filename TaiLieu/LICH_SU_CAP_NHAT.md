@@ -7,6 +7,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-07 (e) – Moxa / Modbus chỉ tính shot khi máy đang Auto (gói `2026-12-07e_moxa_shot_chi_auto`)
+- **Cài:** 07/12/2026 11:22 (`Collector\InjectionCollector.exe`, `Web\MesWeb.exe`; không SQL / không đổi giao diện JS/CSS). Backup: `C:\InjectionMES\Backup\2026-12-07e_moxa_shot_chi_auto_20261207_112217\`.
+- **Lý do:** bộ đếm phần cứng trên module Moxa ioLogik E2210 tăng cả khi máy đang chạy tay / chỉnh khuôn (tín hiệu `AutoInput` tắt), gây đếm thừa shot vào sản lượng và OEE.
+- **Nội dung:**
+  - `src\InjectionCollector\Core\SysSettings.cs`: thêm tùy chọn cài đặt động `modbusShotAutoOnly` (mặc định `true`) trong nhóm *Thu thập dữ liệu máy* để Quản trị bật/tắt trên web (có thể ghi đè từng mẫu bằng `ShotOnlyInAuto` trong `ConfigJson`).
+  - `src\InjectionCollector\Core\Common.cs`, `Drivers\ModbusIoDriver.cs`, `MachineRunner.cs`: thêm cờ `Reading.IgnoreShots`; khi bật lọc và `AutoMode == false` (chỉ áp dụng máy có khai `AutoInput`, giữ nguyên `AutoActiveLow` & `AutoHoldSec`) thì không ghi `dbo.Shot` và không đổi `LastShotTime`, nhưng vẫn cập nhật mốc `_lastCounter` và đồng bộ ngay `MachineLive.ShotCount` để khi bật lại Auto hoặc khởi động lại Collector không bị cộng dồn xung chạy tay (hỗ trợ cả `Counter` 16/32-bit và `Edge`).
+- **Kiểm tra:** MSBuild `Release|x86` 0 lỗi. Sau cài production: `THÀNH CÔNG`, khớp SHA-256 cả `InjectionCollector.exe` & `MesWeb.exe`, 4 dịch vụ `Running`, `HTTP 8080: 200`.
+- **Quay lại:** chép Backup trên vào `C:\InjectionMES\Web` và `C:\InjectionMES\Collector` (dừng 2 dịch vụ `MesWeb` và `InjectionCollector` trước).
+
+---
 ## 2026-12-07 (b) – Chuyển các ô cài đặt cố định / danh mục sang select box & chip chọn (gói `2026-12-07b_caidat_selectbox`)
 - **Cài:** 07/12/2026 08:50 (`Web\wwwroot\app.js`, `Web\wwwroot\app.css`, khung PWA mã `4fcfd9d0`; không SQL / không thay `MesWeb.exe` / không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup\2026-12-07b_caidat_selectbox_20261207_085043\Web`.
 - **Lý do:** giảm sai sót gõ tay cho Quản trị khi chỉnh các cài đặt có tập giá trị cố định hoặc chọn từ danh mục Lý do dừng.
@@ -2507,3 +2517,9 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-07a_oee_lydodung_batmaysom** lúc 2026-12-07 08:10:03 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07a_oee_lydodung_batmaysom_20261207_080950`
 
 > **Đã cài gói 2026-12-07b_caidat_selectbox** lúc 2026-12-07 08:50:50 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07b_caidat_selectbox_20261207_085043`
+
+> **Đã cài gói 2026-12-07c_agent_settings_log_fix** lúc 2026-12-07 09:14:52 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07c_agent_settings_log_fix_20261207_091440`
+
+> **Đã cài gói 2026-12-07d_lich_su_khsx_oee** lúc 2026-12-07 10:24:47 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07d_lich_su_khsx_oee_20261207_102435`
+
+> **Đã cài gói 2026-12-07e_moxa_shot_chi_auto** lúc 2026-12-07 11:22:36 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07e_moxa_shot_chi_auto_20261207_112217`
