@@ -1,0 +1,5 @@
+﻿Ngày: 07/12/2026
+Lý do: Sửa lỗi UI/UX trang Trợ lý AI (cảnh báo không tự biến mất ngay sau khi bấm Sửa sai) và bổ sung đổi tên đăng nhập (userid) + xóa người dùng trên trang Quản lý người dùng.
+Thay đổi:
+- AgentApi.cs & app.js: đóng ngay thẻ ALERT khi gửi Sửa sai, cập nhật giao diện tức thì + khóa nút chống bấm đúp cho Xác nhận/Ẩn/Sửa sai, tự theo dõi bản nháp khi Tạo lại biên bản giao ca.
+- Api.cs, Access.cs, Auth.cs, app.js, 82_QuyenXoaNguoiDung.sql: cho phép Quản trị đổi tên đăng nhập (userid) và xóa tài khoản người dùng (đồng bộ phân quyền riêng, thu hồi phiên, chặn tự xóa hoặc xóa Admin hoạt động cuối cùng).

@@ -1,22 +1,32 @@
-﻿CẬP NHẬT – 2026-12-04 09:50:56
-Gói: 2026-12-04d_web_stream_on_dinh
+﻿CẬP NHẬT – 2026-12-07 14:46:35
+Gói: 2026-12-07i_smed_kiem_soat_va_quyen_nhap
 Lý do / nội dung:
-   Ngày: 04/12/2026
-   Lý do: hoàn thiện rà soát Web (Gói B3 – tối ưu bộ nhớ tải file lớn, chống zip bomb, ổn định OCR và quyền CsAction).
-   Thay đổi: WebServer.cs thêm FileResult stream trực tiếp từ đĩa ra OutputStream cho FileInbox/Backup/ShotReport (tránh nạp file 90MB-1GB lên LOH); Xlsx.cs chặn zip bomb tối đa 250MB/5000 entries; MoldTagOcr.cs tổng hạn giờ 90s cho vòng xoay vòng key x model; WorkCalendar.cs không cache snapshot lỗi; Sql.Audit ghi log khi lỗi; CheckSheet.ActionUpdate kiểm tra Role >= Supervisor và TryParse ID.
+   Ngày: 07/12/2026
+   Lý do: Triển khai kiểm soát chặt chẽ Thời gian thay khuôn (SMED Giai đoạn 1 + 2) và sửa 4 lỗi phân quyền Nhập (canCreate) / Sửa-Xóa (canEdit) phát hiện qua kiểm toán toàn hệ thống.
+   Thay đổi:
+   - Database\83_SmedKiemSoat.sql: thêm Machine.ClampTon (lực kẹp Tấn), thêm ChangeType/Technician/BackdateReason/OverReason/OverNote/OverBy/OverAt/AutoReasonApplied vào dbo.MoldChange, bổ sung lý do cấp 2 thay khuôn vào dbo.StopReasonL2.
+   - SysSettings.cs & SystemSettings.cs: thêm 23 cài đặt động cho SMED (cửa sổ đo, số shot ổn định, giữ ổn định, định mức 3 cỡ máy Nhỏ/Trung/Lớn, tự động gán lý do dừng, ngưỡng lùi giờ & chốt chặn máy đang chạy).
+   - Api.cs & Access.cs: thêm ClampTon ở Danh mục Máy, API /api/moldchanges/techs, chốt chặn máy đang chạy & ghi lùi giờ, tự động gán lý do dừng KHUONKH/KHUON theo 6 quy tắc chặt (không ghi đè, không nuốt dừng > 4h, hoàn tác sạch khi xóa).
+   - Analysis.cs: bỏ N+1 query, trừ dừng ngoài khuôn (KHONGKH/BAOTRI...) khỏi StopMin, siết StableShot (giữ ổn định 5p), gắn cờ Ghi trễ / Dính chờ KH, định mức theo cỡ máy, đối chiếu Phế khởi động, API giải trình vượt chuẩn (/api/analysis/changeovers/{id}/explain) và khối summary (Median, % Đạt, xu hướng, KTV/Ca/Cỡ máy/Pareto vượt chuẩn).
+   - app.js, app.css & MoldCondition.cs: nâng cấp UI Thay khuôn & Phân tích SMED (biểu đồ xu hướng + Pareto, giải trình ca đỏ, 4 tab tổng hợp, xuất Excel); đồng thời sửa 4 lỗi phân quyền canCreate/canEdit ở Điều kiện đúc, Bàn giao ca, Quét QR xác nhận và Check sheet.
+1. Chạy 83_SmedKiemSoat.sql ...
+   Changed database context to 'MES'.
+   83_SmedKiemSoat.sql: hoàn tất.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-04d_web_stream_on_dinh_20261204_095056\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-07i_smed_kiem_soat_va_quyen_nhap_20261207_144635\Web
    + MesWeb.exe
+   + wwwroot\app.css
+   + wwwroot\app.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
-   5 dòng cuối web_20261204.log:
-     2026-12-04 09:41:29 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-04 09:44:57 Điều kiện đúc: tự lưu A-22 #588 CHANGE (3 thông số đổi)
-     2026-12-04 09:50:56 === MesWeb đã dừng ===
-     2026-12-04 09:51:00 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-04 09:51:00 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+   5 dòng cuối web_20261207.log:
+     2026-12-07 14:46:23 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-12-07 14:46:28 KHSX: Lỗi đọc file: Bulk copy failed. User does not have ALTER TABLE permission on table 'dbo.PlanShiftChange'. ALTER TABLE permission is required on the target table of a bulk copy operation if the table has triggers or check constraints, but 'FIRE_TRIGGERS' or 'CHECK_CONSTRAINTS' bulk hints are not specified as options to the bulk copy command.
+     2026-12-07 14:46:32 === MesWeb đã dừng ===
+     2026-12-07 14:46:39 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-07 14:46:39 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-04d_web_stream_on_dinh_20261204_095056\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-07i_smed_kiem_soat_va_quyen_nhap_20261207_144635\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
