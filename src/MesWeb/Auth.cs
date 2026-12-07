@@ -110,8 +110,10 @@ namespace MesWeb
             if (s.Expires < DateTime.Now) { Remove(token); return null; }
             if ((DateTime.Now - s.Checked).TotalSeconds > 60)
             {
-                var t = Sql.Query("SELECT Role, Active, VpnAccess FROM dbo.AppUser WHERE UserId = @id", "@id", s.UserId);
+                var t = Sql.Query("SELECT UserName, FullName, Role, Active, VpnAccess FROM dbo.AppUser WHERE UserId = @id", "@id", s.UserId);
                 if (t.Rows.Count != 1 || !Convert.ToBoolean(t.Rows[0]["Active"])) { Remove(token); return null; }
+                s.UserName = Convert.ToString(t.Rows[0]["UserName"]);
+                s.FullName = Convert.ToString(t.Rows[0]["FullName"]);
                 s.Vpn = Convert.ToBoolean(t.Rows[0]["VpnAccess"]);
                 Role r;
                 if (Enum.TryParse(Convert.ToString(t.Rows[0]["Role"]), true, out r)) s.Role = r;

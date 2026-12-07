@@ -83,6 +83,7 @@ namespace MesWeb
             w.Map("GET", "/api/users", Role.Admin, c => Sql.Query(
                 "SELECT UserId, UserName, FullName, Role, Active, MustChangePassword, VpnAccess, CreatedAt, LastLogin FROM dbo.AppUser ORDER BY UserName"));
             w.Map("POST", "/api/users", Role.Admin, SaveUser);
+            w.Map("DELETE", "/api/users/{id}", Role.Admin, DeleteUser);
             MoldShotApi.Register(w);                                       // shot khuôn: ảnh bộ đếm, bảo dưỡng (18/11/2026)
             CheckSheetApi.Register(w);                                     // check sheet điện tử (23/11/2026)
             QrApi.Register(w);                                             // quét QR khuôn (mã tài sản) / máy đúc (mã máy) (18/11/2026)
@@ -1741,7 +1742,9 @@ namespace MesWeb
 
             if (string.IsNullOrEmpty(idText))
             {
-                string user = c.Need("userName");
+                string user = c.Need("userName").Trim();
+                if (user.Length == 0 || user.Length > 50 || user.IndexOfAny(new[] { '\r', '\n' }) >= 0)
+                    throw new ApiException(400, "Tên đăng nhập không hợp lệ (1–50 ký tự).");
                 string err = Passwords.CheckStrength(pass);
                 if (err != null) throw new ApiException(400, err);
                 if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.AppUser WHERE UserName = @u", "@u", user)) > 0) throw new ApiException(409, "Tên đăng nhập đã tồn tại.");
@@ -1753,17 +1756,77 @@ namespace MesWeb
 
             int id = Ctx.ParseInt(idText, "userId");
             if (id == c.Session.UserId && (role != Role.Admin || !active)) throw new ApiException(400, "Không thể tự hạ quyền hoặc khóa chính tài khoản đang đăng nhập.");
+            var cur = Sql.Query("SELECT UserName, Role, Active FROM dbo.AppUser WHERE UserId = @id", "@id", id);
+            if (cur.Rows.Count != 1) throw new ApiException(404, "Không tìm thấy người dùng.");
+            string oldUser = Convert.ToString(cur.Rows[0]["UserName"]);
+            string oldRole = Convert.ToString(cur.Rows[0]["Role"]);
+            bool oldActive = Convert.ToBoolean(cur.Rows[0]["Active"]);
+            string newUser = c.S("userName", oldUser).Trim();
+            if (newUser.Length == 0 || newUser.Length > 50 || newUser.IndexOfAny(new[] { '\r', '\n' }) >= 0)
+                throw new ApiException(400, "Tên đăng nhập không hợp lệ (1–50 ký tự).");
+            bool renamed = !string.Equals(oldUser, newUser, StringComparison.Ordinal);
+            if (renamed && Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.AppUser WHERE UserName = @u AND UserId <> @id", "@u", newUser, "@id", id)) > 0)
+                throw new ApiException(409, "Tên đăng nhập đã tồn tại.");
+            if (string.Equals(oldRole, "Admin", StringComparison.OrdinalIgnoreCase) && oldActive && (role != Role.Admin || !active))
+            {
+                int otherAdmins = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.AppUser WHERE Role = N'Admin' AND Active = 1 AND UserId <> @id", "@id", id));
+                if (otherAdmins == 0) throw new ApiException(400, "Không thể khóa hoặc hạ quyền tài khoản Quản trị đang hoạt động cuối cùng.");
+            }
             if (pass != "")
             {
                 string err = Passwords.CheckStrength(pass);
                 if (err != null) throw new ApiException(400, err);
             }
-            int n = Sql.Exec("UPDATE dbo.AppUser SET FullName = @f, Role = @r, Active = @a, VpnAccess = @v WHERE UserId = @id", "@f", full, "@r", role.ToString(), "@a", active, "@v", vpn, "@id", id);
+            int n = Sql.Exec("UPDATE dbo.AppUser SET UserName = @u, FullName = @f, Role = @r, Active = @a, VpnAccess = @v WHERE UserId = @id",
+                "@u", newUser, "@f", full, "@r", role.ToString(), "@a", active, "@v", vpn, "@id", id);
             if (n == 0) throw new ApiException(404, "Không tìm thấy người dùng.");
             if (pass != "") Passwords.Set(id, pass, true);
-            if (id != c.Session.UserId && (!active || pass != "")) { Sessions.RemoveUser(id); RememberTokens.RemoveUser(id); }   // buộc đăng nhập lại (cả máy đã ghi nhớ)
-            c.Audit("Sửa người dùng", "#" + id + " → " + role + (active ? "" : ", khóa") + (pass != "" ? ", đặt lại mật khẩu" : "") + (vpn ? ", cho dùng VPN" : ", không dùng VPN"));
-            return null;
+            if (renamed) Access.RenameOrRemoveUser(oldUser, newUser);
+            if (id == c.Session.UserId)
+            {
+                c.Session.UserName = newUser;
+                c.Session.FullName = full;
+                if (renamed) Sessions.RemoveUser(id, c.Session.Token);
+            }
+            else if (!active || pass != "" || renamed)
+            {
+                Sessions.RemoveUser(id);
+                RememberTokens.RemoveUser(id);   // buộc đăng nhập lại (cả máy đã ghi nhớ)
+            }
+            c.Audit("Sửa người dùng", (renamed ? oldUser + " → " + newUser : newUser) + " (#" + id + ") → " + role + (active ? "" : ", khóa") + (pass != "" ? ", đặt lại mật khẩu" : "") + (vpn ? ", cho dùng VPN" : ", không dùng VPN"));
+            return Json.Obj("selfRenamed", id == c.Session.UserId && renamed, "userName", newUser, "fullName", full);
+        }
+
+        static object DeleteUser(Ctx c)
+        {
+            int id = c.RInt("id");
+            if (id == c.Session.UserId) throw new ApiException(400, "Không thể tự xóa chính tài khoản đang đăng nhập.");
+            var cur = Sql.Query("SELECT UserName, FullName, Role, Active FROM dbo.AppUser WHERE UserId = @id", "@id", id);
+            if (cur.Rows.Count != 1) throw new ApiException(404, "Không tìm thấy người dùng.");
+            string userName = Convert.ToString(cur.Rows[0]["UserName"]);
+            string fullName = Convert.ToString(cur.Rows[0]["FullName"]);
+            string role = Convert.ToString(cur.Rows[0]["Role"]);
+            bool active = Convert.ToBoolean(cur.Rows[0]["Active"]);
+            if (string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase) && active)
+            {
+                int otherAdmins = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.AppUser WHERE Role = N'Admin' AND Active = 1 AND UserId <> @id", "@id", id));
+                if (otherAdmins == 0) throw new ApiException(400, "Không thể xóa tài khoản Quản trị đang hoạt động cuối cùng.");
+            }
+            Sessions.RemoveUser(id);
+            RememberTokens.RemoveUser(id);
+            try
+            {
+                int n = Sql.Exec("DELETE FROM dbo.AppUser WHERE UserId = @id", "@id", id);
+                if (n == 0) throw new ApiException(404, "Không tìm thấy người dùng.");
+            }
+            catch (System.Data.SqlClient.SqlException ex)
+            {
+                Program.Log("Xóa người dùng #" + id + " (" + userName + ") lỗi SQL: " + ex.Message);
+                throw new ApiException(500, "Chưa xóa được tài khoản (cần chạy Database\\82_QuyenXoaNguoiDung.sql hoặc kiểm tra nhật ký máy chủ).");
+            }
+            Access.RenameOrRemoveUser(userName, null);
+            c.Audit("Xóa người dùng", userName + (string.IsNullOrEmpty(fullName) ? "" : " (" + fullName + ")") + " (#" + id + ", " + role + ")");
+            return Json.Obj("ok", true);
         }
     }
 }

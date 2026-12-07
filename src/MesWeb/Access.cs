@@ -353,5 +353,66 @@ namespace MesWeb
             Sql.Audit(c.Session.UserName, c.Client, "Phân quyền", json == null ? "Trả về mặc định" : json);
             return Get(c);
         }
+
+        /// <summary>Đồng bộ tên đăng nhập trong cấu hình phân quyền riêng (WebSetting 'Access') khi đổi tên hoặc xóa user.</summary>
+        internal static void RenameOrRemoveUser(string oldName, string newName)
+        {
+            if (string.IsNullOrWhiteSpace(oldName)) return;
+            try
+            {
+                object rawObj = Sql.Scalar("SELECT Value FROM dbo.WebSetting WHERE Name = N'Access'");
+                if (rawObj == null || rawObj == DBNull.Value) return;
+                string raw = Convert.ToString(rawObj);
+                if (string.IsNullOrWhiteSpace(raw)) return;
+                var root = MiniJson.Parse(raw) as Dictionary<string, object>;
+                if (root == null) return;
+                object po;
+                if (!root.TryGetValue("pages", out po) || !(po is Dictionary<string, object>)) return;
+                var pages = (Dictionary<string, object>)po;
+                bool changed = false;
+                string[] keys = { "viewUsers", "createUsers", "editUsers" };
+                foreach (var kv in pages)
+                {
+                    var p = kv.Value as Dictionary<string, object>;
+                    if (p == null) continue;
+                    foreach (var k in keys)
+                    {
+                        object arrObj;
+                        if (!p.TryGetValue(k, out arrObj) || !(arrObj is List<object>)) continue;
+                        var arr = (List<object>)arrObj;
+                        var next = new List<object>();
+                        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        bool listChanged = false;
+                        foreach (var item in arr)
+                        {
+                            string u = item == null ? "" : item.ToString().Trim();
+                            if (u.Length == 0) continue;
+                            if (string.Equals(u, oldName, StringComparison.OrdinalIgnoreCase))
+                            {
+                                listChanged = true;
+                                if (!string.IsNullOrWhiteSpace(newName) && seen.Add(newName)) next.Add(newName);
+                            }
+                            else if (seen.Add(u))
+                            {
+                                next.Add(u);
+                            }
+                        }
+                        if (listChanged)
+                        {
+                            changed = true;
+                            if (next.Count > 0) p[k] = next;
+                            else p.Remove(k);
+                        }
+                    }
+                }
+                if (!changed) return;
+                Sql.Exec("UPDATE dbo.WebSetting SET Value = @v, UpdatedAt = SYSDATETIME() WHERE Name = N'Access'", "@v", Json.Write(root));
+                lock (_lock) _cache = null;
+            }
+            catch (Exception ex)
+            {
+                Program.Log("Phân quyền: lỗi đồng bộ đổi/xóa user (" + oldName + "): " + ex.Message);
+            }
+        }
     }
 }

@@ -612,8 +612,16 @@ namespace MesWeb
                 "@actor", c.Session.UserName,
                 "@role", MapRole(c.Session.Role),
                 "@pl", Json.Write(payload));
+            int dismissed = 0;
+            if (outboxId.HasValue)
+            {
+                dismissed = Sql.Exec(
+                    "UPDATE dbo.AgentOutbox SET Status = 'DISMISSED', AckBy = @u, AckAt = SYSDATETIME(), UpdatedAt = SYSDATETIME() " +
+                    "WHERE OutboxId = @oid AND Kind = 'ALERT' AND Status IN ('NEW','ACK')",
+                    "@u", c.Session.UserName, "@oid", outboxId.Value);
+            }
             c.Audit("Góp ý sửa sai Trợ lý AI", (machine != "" ? machine + ": " : "") + (text.Length > 120 ? text.Substring(0, 120) + "…" : text));
-            return new Dictionary<string, object> { { "eventId", id } };
+            return new Dictionary<string, object> { { "eventId", id }, { "dismissed", dismissed > 0 } };
         }
 
         static object TriggerHandover(Ctx c)
