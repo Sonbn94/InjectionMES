@@ -1,0 +1,1 @@
+﻿Trợ lý AI: hàm so thông số khi máy chạy lại (fn_AgentCondDiff) bỏ sai số đọc/làm tròn – chỉ coi là khác khi lệch > 0.01 và > 0.1% giá trị cũ (A-07 báo nhầm 412 -> 411.98).

@@ -7,6 +7,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-07 (n) – Trợ lý AI: bỏ sai số đọc khi so thông số chạy lại (gói `2026-12-07n_agent_condiff_saiso`)
+- **Cài:** 07/12/2026 23:08 (`Database\84_AgentThongSoKhuon.sql`; không Web/Collector, không cần khởi động lại dịch vụ/worker). Backup: `C:\InjectionMES\Backup6-12-07n_agent_condiff_saiso_20261207_230854`.
+- **Lý do:** sau cài gói m, A-07 bị cảnh báo PARAM_DIFF vì EjectStartPos/MoldOpenFull 412 → 411.98 (sai số đọc/làm tròn của máy).
+- **Nội dung:** `Database\84_AgentThongSoKhuon.sql`: `fn_AgentCondDiff` coi là khác khi lệch > 0.01 VÀ > 0.1% giá trị bản cũ (`0.001 * ABS(pv.Value)`); CREATE OR ALTER idempotent.
+- **Kiểm tra:** SQL chạy trên MES_THU; E2E MES Agent 9/9 đạt; `99_SelfTest.sql` MES_THU đạt; KiemTra settings 1 trang x 3 cỡ 0 lỗi; sau cài: hàm trên MES có điều kiện mới, quyền SELECT `mes_agent_ro` còn, `fn_AgentCondDiff(N'A-07', '2026-12-07 20:05')` trả 0 dòng.
+- **Quay lại:** chạy lại script `84_AgentThongSoKhuon.sql` bản trước từ commit `dae2c9d` (`git show dae2c9d:Database/84_AgentThongSoKhuon.sql`).
+
 ## 2026-12-07 (m) – Trợ lý AI: cảnh báo chỉnh thông số theo ngữ cảnh + sửa Check sheet báo nhầm phiếu chờ gửi (gói `2026-12-07m_agent_thongso_checksheet`)
 - **Cài:** 07/12/2026 23:04 (`Database\84_AgentThongSoKhuon.sql`, `Web\MesWeb.exe`, `Web\wwwroot\app.js`; không cài Collector; đã khởi động lại worker MES Agent). Backup: `C:\InjectionMES\Backup\2026-12-07m_agent_thongso_checksheet_20261207_230403`.
 - **Lý do:** (1) A-22 tối 07/12 dừng lỗi EMERGENCY, thợ dò thông số (94 lần đổi, 0 shot) nhưng AI báo "chỉnh thông số dồn dập 47 lần/2h" – đếm tổng dòng nhật ký `ParamChange`, không phân biệt máy chạy/dừng; phiên bản điều kiện đúc (`MoldCondition`, 20 shot ổn định) vốn không lưu. (2) Check sheet: phiếu gửi xong (toast "Đã lưu.") nhưng khung "1 phiếu chờ gửi" không vẽ lại; bấm "Gửi ngay" với hàng đợi rỗng báo "Chưa gửi được (kiểm tra mạng)".
@@ -2614,3 +2621,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-07l_agent_always_on** lúc 2026-12-07 22:27:33 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07l_agent_always_on_20261207_222725`
 
 > **Đã cài gói 2026-12-07m_agent_thongso_checksheet** lúc 2026-12-07 23:04:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07m_agent_thongso_checksheet_20261207_230403`
+
+> **Đã cài gói 2026-12-07n_agent_condiff_saiso** lúc 2026-12-07 23:08:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07n_agent_condiff_saiso_20261207_230854`

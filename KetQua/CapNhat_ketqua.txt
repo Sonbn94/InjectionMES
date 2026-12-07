@@ -1,23 +1,18 @@
-﻿CẬP NHẬT – 2026-12-07 23:04:03
-Gói: 2026-12-07m_agent_thongso_checksheet
+﻿CẬP NHẬT – 2026-12-07 23:08:54
+Gói: 2026-12-07n_agent_condiff_saiso
 Lý do / nội dung:
-   (1) Trợ lý AI: cảnh báo chỉnh thông số theo ngữ cảnh – chỉ cảnh báo khi máy đang chạy (đếm theo đợt chỉnh), chỉnh lúc máy dừng/lỗi chỉ ghi vào bản giao ca, máy chạy lại đủ 20 shot thì so với phiên bản điều kiện đúc trước đó và báo nếu khác. (2) Check sheet: phiếu đã gửi xong vẫn hiện '1 phiếu chờ gửi', bấm Gửi ngay báo nhầm 'Chưa gửi được'.
+   Trợ lý AI: hàm so thông số khi máy chạy lại (fn_AgentCondDiff) bỏ sai số đọc/làm tròn – chỉ coi là khác khi lệch > 0.01 và > 0.1% giá trị cũ (A-07 báo nhầm 412 -> 411.98).
 1. Chạy 84_AgentThongSoKhuon.sql ...
    Changed database context to 'MES'.
-2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-07m_agent_thongso_checksheet_20261207_230403\Web
-   + MesWeb.exe
-   + wwwroot\app.js
-   Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261207.log:
-     2026-12-07 22:48:30 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-07 23:00:01 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-07 23:04:03 === MesWeb đã dừng ===
-     2026-12-07 23:04:07 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-07 23:04:07 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-07 23:04:12 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1137 dòng KH ca, 76 mã, ngày 23/10–01/01, PO tuần 32 mã, bỏ 100 mã không Injection
+     2026-12-07 23:04:34 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-12-07 23:04:38 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-07 23:05:38 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-07 23:06:07 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 07/12/2026 (file năm khác?).
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-07m_agent_thongso_checksheet_20261207_230403\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-07n_agent_condiff_saiso_20261207_230854\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

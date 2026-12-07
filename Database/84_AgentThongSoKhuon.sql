@@ -112,7 +112,8 @@ RETURN
         ) pv ON pv.ParamName = cur.ParamName
         -- chỉ so thông số có ở CẢ hai bên (thông số mới xuất hiện / không đọc được không tính là "bị chỉnh")
         WHERE pv.Value IS NOT NULL AND cur.Value IS NOT NULL
-          AND ABS(cur.Value - pv.Value) > 1e-6
+          AND ABS(cur.Value - pv.Value) > 0.01
+          AND ABS(cur.Value - pv.Value) > 0.001 * ABS(pv.Value)   -- bỏ sai số đọc/làm tròn (VD 412 -> 411.98)
     ) d
 );
 GO
