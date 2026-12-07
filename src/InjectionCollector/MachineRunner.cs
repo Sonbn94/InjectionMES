@@ -42,6 +42,7 @@ namespace InjectionCollector
         DateTime _lastLive = DateTime.MinValue;
         string _lastError, _alarmText, _paramsJson;
         double? _lastCycle;
+        DateTime _lastIgnoreShotLog = DateTime.MinValue;
         // 26/11/2026: tự nhận biết máy mở cửa lấy hàng bằng tay (FANUC báo EMERGENCY khi cửa mở): lúc ra các shot có EMERGENCY xen giữa
         readonly Queue<DateTime> _emgShots = new Queue<DateTime>();
         bool _emgSinceShot;
@@ -222,7 +223,8 @@ namespace InjectionCollector
                     Sleep(5000);
                     continue;
                 }
-                Sleep(rd != null && rd.MorePending ? 50 : Math.Max(50, Info.PollIntervalMs));      // 07/12/2026: hạ sàn PollIntervalMs xuống 50 ms cho Modbus đo pha chu kỳ (trước đây 200 ms)
+                int minPoll = string.Equals(Info.Protocol, "ModbusIO", StringComparison.OrdinalIgnoreCase) ? 50 : 200;
+                Sleep(rd != null && rd.MorePending ? 50 : Math.Max(minPoll, Info.PollIntervalMs));      // 07/12/2026: sàn 50 ms chỉ cho ModbusIO đo pha chu kỳ; giao thức khác giữ 200 ms
             }
 
             try { _driver.Dispose(); } catch { }
@@ -277,7 +279,11 @@ namespace InjectionCollector
                     if (_lastCounter.HasValue && counter.Value != _lastCounter.Value)
                     {
                         counterMoved = true;
-                        Log.Info(Info.Code + ": bỏ qua bộ đếm khi không ở chế độ Auto (" + _lastCounter + " → " + counter + ")");
+                        if ((now - _lastIgnoreShotLog).TotalMinutes >= 10)
+                        {
+                            _lastIgnoreShotLog = now;
+                            Log.Info(Info.Code + ": bỏ qua bộ đếm khi không ở chế độ Auto (" + _lastCounter + " → " + counter + ")");
+                        }
                     }
                 }
                 else if (_lastCounter.HasValue)

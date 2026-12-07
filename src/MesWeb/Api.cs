@@ -1305,7 +1305,7 @@ namespace MesWeb
                 if (SmedInstalled())
                 {
                     bool hasDet = AgentApi.HasDetailCols();
-                    string tag = "[MC#" + id + "]%";
+                    string tag = "[[]MC#" + id + "]%"; // "[[]" = chu '[' trong LIKE
                     if (hasDet)
                         tx.Exec("UPDATE dbo.StatusEvent SET ReasonCode = NULL, Note = NULL, ReasonL2Json = NULL, UpdatedBy = NULL " +
                                 "WHERE MachineId = @m AND UpdatedBy LIKE N'%(tự gán thay khuôn)%' AND Note LIKE @tag", "@m", machine, "@tag", tag);
@@ -1995,11 +1995,10 @@ namespace MesWeb
                 int otherAdmins = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.AppUser WHERE Role = N'Admin' AND Active = 1 AND UserId <> @id", "@id", id));
                 if (otherAdmins == 0) throw new ApiException(400, "Không thể xóa tài khoản Quản trị đang hoạt động cuối cùng.");
             }
-            Sessions.RemoveUser(id);
-            RememberTokens.RemoveUser(id);
+            int n;
             try
             {
-                int n = Sql.Exec("DELETE FROM dbo.AppUser WHERE UserId = @id", "@id", id);
+                n = Sql.Exec("DELETE FROM dbo.AppUser WHERE UserId = @id", "@id", id);
                 if (n == 0) throw new ApiException(404, "Không tìm thấy người dùng.");
             }
             catch (System.Data.SqlClient.SqlException ex)
@@ -2007,7 +2006,12 @@ namespace MesWeb
                 Program.Log("Xóa người dùng #" + id + " (" + userName + ") lỗi SQL: " + ex.Message);
                 throw new ApiException(500, "Chưa xóa được tài khoản (cần chạy Database\\82_QuyenXoaNguoiDung.sql hoặc kiểm tra nhật ký máy chủ).");
             }
-            Access.RenameOrRemoveUser(userName, null);
+            if (n > 0)
+            {
+                Sessions.RemoveUser(id);
+                RememberTokens.RemoveUser(id);
+                Access.RenameOrRemoveUser(userName, null);
+            }
             c.Audit("Xóa người dùng", userName + (string.IsNullOrEmpty(fullName) ? "" : " (" + fullName + ")") + " (#" + id + ", " + role + ")");
             return Json.Obj("ok", true);
         }

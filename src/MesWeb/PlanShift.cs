@@ -779,6 +779,7 @@ namespace MesWeb
                     // 2. Doc ban cu trong khoang minDate..maxDate truoc khi xoa de so sanh diff
                     var oldPlan = new Dictionary<PlanKey, OldPlanSnap>();
                     var shiftStarts = new Dictionary<int, TimeSpan>();
+                    var prodSnap = new Dictionary<PlanKey, long>();
                     if (hasHistTables)
                     {
                         using (var cmd = new SqlCommand("SELECT ShiftDate, ShiftId, ItemCode, Vendor, Model, Item, Color, PlanQty FROM dbo.PlanShift WHERE ShiftDate BETWEEN @a AND @b", conn, tx))
@@ -867,6 +868,40 @@ namespace MesWeb
                                     DeltaQty = delta,
                                     LeadTimeHours = leadH
                                 });
+                            }
+
+                            // Chup san luong thuc te TRUO C khi DELETE PlanShift (07/12/2026: tranh REMOVE/chia lai lam sai ProducedAtChange)
+                            if (changes.Count > 0)
+                            {
+                                var snapDates = new HashSet<DateTime>();
+                                foreach (var ch in changes)
+                                    if (ch.ShiftDate >= today.AddDays(-7) && ch.ShiftDate <= today)
+                                        snapDates.Add(ch.ShiftDate);
+
+                                foreach (var d in snapDates)
+                                {
+                                    try
+                                    {
+                                        using (var cmd = new SqlCommand("SELECT ShiftId, ItemCode, Produced FROM dbo.fn_PlanShiftProgress(@d)", conn, tx))
+                                        {
+                                            cmd.CommandTimeout = 30;
+                                            cmd.Parameters.Add("@d", SqlDbType.Date).Value = d;
+                                            using (var rd = cmd.ExecuteReader())
+                                            {
+                                                while (rd.Read())
+                                                {
+                                                    var pk = new PlanKey(d, rd.GetInt32(0), rd.GetString(1));
+                                                    long pv = rd.IsDBNull(2) ? 0L : Convert.ToInt64(rd.GetValue(2));
+                                                    prodSnap[pk] = pv;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        Program.Log("KHSX chụp sản lượng (" + d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "): " + ex.Message);
+                                    }
+                                }
                             }
                         }
                     }
@@ -980,37 +1015,9 @@ namespace MesWeb
                         }
                     }
 
-                    // 5. Neu co thay doi that -> chup ProducedAtChange va luu PlanRevision + PlanShiftChange
+                    // 5. Neu co thay doi that -> gan ProducedAtChange da chup truoc DELETE va luu PlanRevision + PlanShiftChange
                     if (hasHistTables && changes.Count > 0)
                     {
-                        var prodSnap = new Dictionary<PlanKey, long>();
-                        var snapDates = new HashSet<DateTime>();
-                        foreach (var ch in changes)
-                            if (ch.ChangeType != "PO_CHANGE" && ch.ShiftDate >= today.AddDays(-7) && ch.ShiftDate <= today)
-                                snapDates.Add(ch.ShiftDate);
-
-                        foreach (var d in snapDates)
-                        {
-                            try
-                            {
-                                using (var cmd = new SqlCommand("SELECT ShiftId, ItemCode, Produced FROM dbo.fn_PlanShiftProgress(@d)", conn, tx))
-                                {
-                                    cmd.CommandTimeout = 30;
-                                    cmd.Parameters.Add("@d", SqlDbType.Date).Value = d;
-                                    using (var rd = cmd.ExecuteReader())
-                                    {
-                                        while (rd.Read())
-                                        {
-                                            var pk = new PlanKey(d, rd.GetInt32(0), rd.GetString(1));
-                                            long pv = rd.IsDBNull(2) ? 0L : Convert.ToInt64(rd.GetValue(2));
-                                            prodSnap[pk] = pv;
-                                        }
-                                    }
-                                }
-                            }
-                            catch { }
-                        }
-
                         foreach (var ch in changes)
                         {
                             if (ch.ChangeType == "PO_CHANGE") continue;

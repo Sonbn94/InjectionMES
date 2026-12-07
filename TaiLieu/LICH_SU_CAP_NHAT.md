@@ -7,6 +7,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-07 (k) – Sửa lỗi tìm ra khi review các gói 07/12 (gói `2026-12-07k_sua_sau_review_0712`)
+- **Cài:** 07/12/2026 21:44 (`Web\MesWeb.exe` + `Collector\InjectionCollector.exe`; không SQL; đã khởi động lại worker MES Agent để nạp Python). Backup: `C:\InjectionMES\Backup\2026-12-07k_sua_sau_review_0712_20261207_214403`.
+- **Nội dung:** `Api.cs` (hoàn tác SMED khi xóa MoldChange dùng mẫu LIKE `[[]MC#id]%`; xóa người dùng DELETE trước rồi mới gỡ phiên/mã ghi nhớ); `PlanShift.cs` (chụp `ProducedAtChange` trước khi xóa KH cũ, lỗi chụp chỉ log); `PlanChanges.cs` (trạng thái Đang chạy / Hồi tố, không tính KPI phản ứng, bọc ngoặc WHERE, log thay catch rỗng); `ModbusIoDriver.cs` (xóa thời gian pha cũ khi reset, giữ CycleTime chờ gắn shot); `MachineRunner.cs` (sàn poll 50 ms chỉ ModbusIO, log chạy tay tối đa 1 dòng/máy/10 phút); MES Agent `runner.py`/`tools.py`/`db.py`/`worker.py` (FOLLOWUP_CHECK chỉ tự đóng khi ≥3 shot/15 phút, hẹn lại khi cooldown, tối đa 3 lần/24h, chống spam ALERT theo máy + tiền tố dedup_key, cooldown nạp nóng).
+- **Kiểm tra:** MSBuild 0 lỗi; KiemTra trang analysis, users, molds 3 cỡ 0 lỗi; py_compile OK; sau cài 4 dịch vụ Running, HTTP 8080 = 200, log Collector/Web không lỗi mới, worker Agent chạy lại không Traceback.
+- **Quay lại:** dừng `MesWeb` / `InjectionCollector`, chép `Backup\…` vào `Web` / `Collector`.
+
 ## 2026-12-07 (j) – Sửa lỗi KHSX không cập nhật: bulk copy PlanShiftChange thiếu quyền ALTER (gói `2026-12-07j_sua_khsx_bulk_check`)
 - **Cài:** 07/12/2026 20:35 (`Web\MesWeb.exe`; không SQL, không đổi `app.js`/`app.css`, không dừng `InjectionCollector`). Backup: `C:\InjectionMES\Backup6-12-07j_sua_khsx_bulk_check_20261207_203546\Web`.
 - **Lý do:** từ 07/12 13:32 MesWeb log mỗi 10 s `KHSX: Lỗi đọc file: Bulk copy failed … ALTER TABLE permission on table dbo.PlanShiftChange` (602 lần/ngày); cả giao dịch đọc KHSX bị hoàn tác nên KHSX không cập nhật khi file đổi.
@@ -2587,3 +2593,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-07i_smed_kiem_soat_va_quyen_nhap** lúc 2026-12-07 14:46:43 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07i_smed_kiem_soat_va_quyen_nhap_20261207_144635`
 
 > **Đã cài gói 2026-12-07j_sua_khsx_bulk_check** lúc 2026-12-07 20:35:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07j_sua_khsx_bulk_check_20261207_203546`
+
+> **Đã cài gói 2026-12-07k_sua_sau_review_0712** lúc 2026-12-07 21:44:18 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07k_sua_sau_review_0712_20261207_214403`

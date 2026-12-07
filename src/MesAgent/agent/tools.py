@@ -127,10 +127,11 @@ LIVE_TOOL_SPECS: list[dict[str, Any]] = [
 
 
 class LiveToolExecutor:
-    def __init__(self, db: AgentDb, mem: MemoryStore, cooldown_min: int, log: logging.Logger):
+    def __init__(self, db: AgentDb, mem: MemoryStore, cooldown_min: int, log: logging.Logger, followup_max_per_task: int = 3):
         self.db = db
         self.mem = mem
         self.cooldown_min = cooldown_min
+        self.followup_max_per_task = followup_max_per_task
         self.log = log
         self.actions_log: list[dict[str, Any]] = []
 
@@ -190,7 +191,11 @@ class LiveToolExecutor:
             sev = str(args.get("severity") or "INFO").upper()
             if kind == "ALERT" and dedup and self.mem.was_outbox_sent_recently(dedup, self.cooldown_min):
                 return {"sent": False, "suppressed": True, "reason": f"Đã gửi cùng dedup_key trong {self.cooldown_min} phút qua"}
-            if kind == "ALERT" and mc and sev != "HIGH" and self.db.has_recent_alert_for_machine(mc, self.cooldown_min):
+            dedup_prefix = None
+            if dedup:
+                head = dedup.split(":", 1)[0]
+                dedup_prefix = f"{head}:" if ":" in dedup and head else dedup
+            if kind == "ALERT" and mc and sev != "HIGH" and self.db.has_recent_alert_for_machine(mc, self.cooldown_min, dedup_prefix=dedup_prefix):
                 return {"sent": False, "suppressed": True, "reason": f"Máy {mc} đã có cảnh báo đang mở trong {self.cooldown_min} phút qua (gộp chống spam)"}
             oid = self.db.publish_outbox(
                 kind=kind,
@@ -223,6 +228,7 @@ class LiveToolExecutor:
                 machine_code=args.get("machine_code"),
                 ref_task_id=args.get("ref_task_id"),
                 reason=str(args["reason"]),
+                max_per_task=self.followup_max_per_task,
             )
 
         raise ValueError(f"Tool không hợp lệ: {name}")

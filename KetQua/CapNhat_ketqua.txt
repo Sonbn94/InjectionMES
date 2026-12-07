@@ -1,20 +1,24 @@
-﻿CẬP NHẬT – 2026-12-07 20:35:46
-Gói: 2026-12-07j_sua_khsx_bulk_check
+﻿CẬP NHẬT – 2026-12-07 21:44:02
+Gói: 2026-12-07k_sua_sau_review_0712
 Lý do / nội dung:
-   Sửa lỗi KHSX không cập nhật khi file đổi: bulk copy vào dbo.PlanShiftChange dùng SqlBulkCopyOptions.CheckConstraints (bảng có CHECK CK_PlanShiftChange_Type nên Default đòi quyền ALTER TABLE mà mes_app không có, MesWeb log lỗi mỗi 10 giây). Chỉ đổi MesWeb.exe, không SQL, không Collector.
+   Sửa lỗi tìm ra khi review các gói 07/12: hoàn tác SMED khi xóa MoldChange (mẫu LIKE [[]MC#id]%); xóa người dùng DELETE trước rồi mới gỡ phiên; KHSX chụp ProducedAtChange trước khi xóa KH cũ; PlanChanges thêm trạng thái Đang chạy / Hồi tố, không tính vào KPI phản ứng; Moxa ModbusIO xóa thời gian pha cũ khi reset, giữ CycleTime chờ gắn shot, sàn poll 50 ms chỉ cho ModbusIO, giảm log chạy tay; MES Agent follow-up chỉ tự đóng khi có >=3 shot trong 15 phút, giới hạn 3 lần/24h, chống spam ALERT theo máy + tiền tố dedup_key.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-07j_sua_khsx_bulk_check_20261207_203546\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-07k_sua_sau_review_0712_20261207_214403\Web
    + MesWeb.exe
    Dịch vụ MesWeb: Running
+2. Cập nhật Collector (dịch vụ InjectionCollector)
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-07k_sua_sau_review_0712_20261207_214403\Collector
+   + InjectionCollector.exe
+   Dịch vụ InjectionCollector: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261207.log:
-     2026-12-07 20:35:46 === MesWeb đã dừng ===
-     2026-12-07 20:35:50 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-07 20:35:50 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-12-07 20:35:54 KHSX thay đổi (Rev #751): +2 thêm, -5 hủy, ↑0 tăng, ↓0 giảm, PO 1, Δ=-75388
-     2026-12-07 20:35:54 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1137 dòng KH ca, 76 mã, ngày 23/10–01/01, PO tuần 32 mã, bỏ 100 mã không Injection
+     2026-12-07 21:42:50 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 07/12/2026 (file năm khác?).
+     2026-12-07 21:44:03 === MesWeb đã dừng ===
+     2026-12-07 21:44:06 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-07 21:44:06 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-07 21:44:11 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1137 dòng KH ca, 76 mã, ngày 23/10–01/01, PO tuần 32 mã, bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-07j_sua_khsx_bulk_check_20261207_203546\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-07k_sua_sau_review_0712_20261207_214403\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

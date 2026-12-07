@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from .db import AgentDb
@@ -17,6 +17,17 @@ from .memory_io import MemoryStore
 from .tools import LIVE_TOOL_SPECS, LiveToolExecutor
 
 
+def _parse_ts(val: Any) -> datetime | None:
+    if isinstance(val, datetime):
+        return val.replace(tzinfo=None) if val.tzinfo else val
+    if not val:
+        return None
+    try:
+        return datetime.fromisoformat(str(val).strip()[:19])
+    except ValueError:
+        return None
+
+
 class LiveAgentRunner:
     def __init__(self, db: AgentDb, mem: MemoryStore, llm: LlmClient, cfg: dict[str, Any], log: logging.Logger):
         self.db = db
@@ -24,6 +35,9 @@ class LiveAgentRunner:
         self.llm = llm
         self.cfg = cfg["worker"]
         self.log = log
+
+    def reload_config(self, cfg: dict[str, Any]) -> None:
+        self.cfg = cfg["worker"]
 
     def handle_batch(self, events: list[dict[str, Any]]) -> str:
         """Trả trạng thái cuối của batch: 'DONE' hoặc 'SKIPPED'."""
@@ -61,14 +75,29 @@ class LiveAgentRunner:
                     st0 = int(m0.get("Status") or 0)
                     if st0 == 1:
                         shots0 = self.db.read_query("recent_shots", {"machine_code": mc, "limit": 5})
-                        if len(shots0) >= 3:
+                        cutoff = datetime.now() - timedelta(minutes=15)
+                        recent_ok = [s for s in shots0 if (ts := _parse_ts(s.get("Ts"))) is not None and ts >= cutoff]
+                        if len(recent_ok) >= 3:
                             if ref_task:
                                 self.db.resolve_task_snapshot(ref_task)
-                            self.mem.append_daily_note(f"[Auto 0-token] {mc} đã chạy lại ổn định ({len(shots0)} shot gần nhất) — tự đóng theo dõi {ref_task or ''}.")
+                            self.mem.append_daily_note(f"[Auto 0-token] {mc} đã chạy lại ổn định ({len(recent_ok)} shot trong 15 phút qua) — tự đóng theo dõi {ref_task or ''}.")
                             self.mem.append_transcript({"event_id": events[-1]["EventId"], "event_type": ev_type, "machine_code": mc, "decision": "AUTO_RESOLVED_NO_LLM", "reason": "machine_running_ok"})
                             self.log.info("FOLLOWUP_CHECK 0-token: %s đã chạy lại ổn định -> tự đóng theo dõi.", mc)
                             return "SKIPPED"
                     elif self.db.has_recent_alert_for_machine(mc, cooldown_min):
+                        max_fu = int(self.cfg.get("followup_max_per_task", 3))
+                        delay_fu = max(30, min(240, cooldown_min))
+                        try:
+                            fu_res = self.db.schedule_followup(
+                                delay_min=delay_fu,
+                                machine_code=mc,
+                                ref_task_id=ref_task,
+                                reason="Hẹn lại sau thời gian chờ cảnh báo",
+                                max_per_task=max_fu,
+                            )
+                            self.log.info("FOLLOWUP_CHECK 0-token: %s cooldown -> hẹn lại %d phút: %s", mc, delay_fu, fu_res)
+                        except Exception as fu_exc:
+                            self.log.warning("FOLLOWUP_CHECK 0-token: hẹn lại cho %s lỗi: %s", mc, fu_exc)
                         self.mem.append_transcript({"event_id": events[-1]["EventId"], "event_type": ev_type, "machine_code": mc, "decision": "SKIPPED_COOLDOWN_NO_LLM", "reason": f"alert_already_open_{cooldown_min}m"})
                         self.log.info("FOLLOWUP_CHECK 0-token: %s đã có cảnh báo mở trong %d phút qua -> bỏ qua không gọi LLM.", mc, cooldown_min)
                         return "SKIPPED"
@@ -211,7 +240,13 @@ class LiveAgentRunner:
         )
 
         # 4. Chạy Tool Loop
-        executor = LiveToolExecutor(self.db, self.mem, int(self.cfg.get("outbox_cooldown_min", 60)), self.log)
+        executor = LiveToolExecutor(
+            self.db,
+            self.mem,
+            int(self.cfg.get("outbox_cooldown_min", 60)),
+            self.log,
+            followup_max_per_task=int(self.cfg.get("followup_max_per_task", 3)),
+        )
         res = self.llm.run_tool_loop(
             tier=tier,
             system_prompt=system_prompt,

@@ -135,6 +135,7 @@ def main() -> int:
                         cfg.clear()
                         cfg.update(new_cfg)
                         llm.reload_config(cfg)
+                        runner.reload_config(cfg)
                         poll_sec = max(2, int(cfg["worker"]["poll_interval_sec"]))
                         cfg_mtime = mt
                         log.info("Đã nạp nóng cấu hình Agent mới (provider=%s, model=%s, budget=%s).",

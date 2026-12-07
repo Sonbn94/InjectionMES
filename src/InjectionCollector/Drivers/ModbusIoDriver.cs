@@ -122,6 +122,7 @@ namespace InjectionCollector.Drivers
         readonly bool? _shotOnlyInAuto;
         readonly double _alarmHoldSec, _autoHoldSec;
         long? _raw16; long _wrap16;                 // bộ đếm 16 bit: giá trị thô lần trước + phần đã quay vòng
+        long? _prevCounter;
         readonly ushort _counterReg;
         ModbusTcpClient _c;
         bool? _lastCycleBit;
@@ -132,6 +133,7 @@ namespace InjectionCollector.Drivers
         double? _injStart, _holdStart, _chargeStart, _moldOpenStart, _coolStart, _cycleStart;
         bool _injMeasuredThisPulse;
         double? _lastInjSec, _lastHoldSec, _lastFillHoldSec, _lastChargeSec, _lastCoolSec, _lastMoldOpenSec, _lastCycleSec;
+        double? _pendingCycleSec;
 
         static double MonoSec() { return System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency; }
 
@@ -140,6 +142,8 @@ namespace InjectionCollector.Drivers
             _prevInj = _prevHold = _prevCharge = _prevMoldOpen = null;
             _injStart = _holdStart = _chargeStart = _moldOpenStart = _coolStart = _cycleStart = null;
             _injMeasuredThisPulse = false;
+            _lastInjSec = _lastHoldSec = _lastFillHoldSec = _lastChargeSec = _lastCoolSec = _lastMoldOpenSec = _lastCycleSec = null;
+            _pendingCycleSec = null;
         }
 
         public bool IsConnected { get { return _c != null; } }
@@ -292,7 +296,11 @@ namespace InjectionCollector.Drivers
                                     if (_cycleStart.HasValue)
                                     {
                                         var cyc = ValidDur(tNow - _cycleStart.Value, 3600.0);
-                                        if (cyc.HasValue) { _lastCycleSec = cyc; r.CycleTimeSec = cyc; }
+                                        if (cyc.HasValue)
+                                        {
+                                            _lastCycleSec = cyc;
+                                            _pendingCycleSec = cyc;
+                                        }
                                     }
                                     _cycleStart = tNow;
                                     _injStart = tNow;
@@ -415,6 +423,13 @@ namespace InjectionCollector.Drivers
                     r.ShotCounter = n;
                     if (shotOnlyInAuto && r.AutoMode == false) r.IgnoreShots = true;
                 }
+                bool hasShot = !r.IgnoreShots && (r.ExtraShots > 0 || (r.ShotCounter.HasValue && _prevCounter.HasValue && (r.ShotCounter.Value > _prevCounter.Value || (r.ShotCounter.Value > 0 && r.ShotCounter.Value <= 5 && r.ShotCounter.Value < _prevCounter.Value))));
+                if (hasShot && !r.CycleTimeSec.HasValue && _pendingCycleSec.HasValue)
+                {
+                    r.CycleTimeSec = _pendingCycleSec;
+                    _pendingCycleSec = null;
+                }
+                if (r.ShotCounter.HasValue) _prevCounter = r.ShotCounter.Value;
             }
             catch (Exception)
             {

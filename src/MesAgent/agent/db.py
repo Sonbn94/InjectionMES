@@ -254,18 +254,24 @@ class AgentDb:
             cn.commit()
 
     # ------------------------------------------------------------------ One-shot Timers
-    def has_recent_alert_for_machine(self, machine_code: str, cooldown_min: int = 120) -> bool:
-        """Kiểm tra trong cooldown_min phút qua đã có thẻ ALERT đang mở (NEW/ACK) cho máy này chưa."""
+    def has_recent_alert_for_machine(
+        self, machine_code: str, cooldown_min: int = 120, dedup_prefix: str | None = None
+    ) -> bool:
+        """Kiểm tra trong cooldown_min phút qua đã có thẻ ALERT đang mở (NEW/ACK) cho máy này (hoặc cùng loại dedup_prefix) chưa."""
         if not machine_code:
             return False
         with self.connect() as cn:
             cur = cn.cursor()
-            cur.execute(
+            sql = (
                 "SELECT TOP (1) OutboxId FROM dbo.AgentOutbox "
                 "WHERE Kind = 'ALERT' AND Status IN ('NEW','ACK') AND MachineCode = ? "
-                "AND CreatedAt >= DATEADD(minute, -?, SYSDATETIME())",
-                (machine_code, max(5, int(cooldown_min))),
+                "AND CreatedAt >= DATEADD(minute, -?, SYSDATETIME())"
             )
+            params: list[Any] = [machine_code, max(5, int(cooldown_min))]
+            if dedup_prefix:
+                sql += " AND DedupKey LIKE ?"
+                params.append(f"{dedup_prefix}%")
+            cur.execute(sql, tuple(params))
             return cur.fetchone() is not None
 
     def schedule_followup(
@@ -274,7 +280,7 @@ class AgentDb:
         machine_code: str | None,
         ref_task_id: str | None,
         reason: str,
-        max_per_task: int = 1,
+        max_per_task: int = 3,
     ) -> dict[str, Any]:
         delay = max(30, min(240, int(delay_min)))
         with self.connect() as cn:

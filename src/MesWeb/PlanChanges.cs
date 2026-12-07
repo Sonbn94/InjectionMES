@@ -62,7 +62,7 @@ namespace MesWeb
                 "SELECT TOP (60) r.RevisionId, r.DetectedAt, r.SourceName, r.MinDate, r.MaxDate, " +
                 "  r.AddedCount, r.RemovedCount, r.IncreasedCount, r.DecreasedCount, r.PoChangedCount, r.NetDeltaQty " +
                 "FROM dbo.PlanRevision r " +
-                "WHERE r.DetectedAt >= @a AND r.DetectedAt < @b " +
+                "WHERE (r.DetectedAt >= @a AND r.DetectedAt < @b) " +
                 "   OR EXISTS (SELECT 1 FROM dbo.PlanShiftChange sc WHERE sc.RevisionId = r.RevisionId AND sc.ShiftDate BETWEEN @d1 AND @d2) " +
                 "ORDER BY r.DetectedAt DESC, r.RevisionId DESC",
                 "@a", from, "@b", toEnd, "@d1", from, "@d2", to);
@@ -88,10 +88,23 @@ namespace MesWeb
                 where + " ORDER BY c.ChangedAt DESC, c.ShiftDate DESC, c.ChangeId DESC",
                 args.ToArray());
 
-            // 3. Lấy sản lượng thực tế hiện tại/cuối ca cho các ngày có trong chDt (<= Today)
+            // 3. Lấy sản lượng thực tế hiện tại/cuối ca cho các ngày có trong chDt (<= Today) và khung giờ ca
+            var shiftBounds = new Dictionary<int, Tuple<TimeSpan, TimeSpan>>();
+            try
+            {
+                DataTable sdt = Sql.Query("SELECT ShiftId, StartTime, EndTime FROM dbo.Shift");
+                foreach (DataRow sr in sdt.Rows)
+                {
+                    if (sr["StartTime"] is DBNull || sr["EndTime"] is DBNull) continue;
+                    shiftBounds[Convert.ToInt32(sr["ShiftId"])] = Tuple.Create((TimeSpan)sr["StartTime"], (TimeSpan)sr["EndTime"]);
+                }
+            }
+            catch (Exception ex) { Program.Log("PlanChanges Shift: " + ex.Message); }
+
             var prodFinal = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
             var prodDates = new HashSet<DateTime>();
-            DateTime today = DateTime.Today;
+            DateTime now = DateTime.Now;
+            DateTime today = now.Date;
             foreach (DataRow r in chDt.Rows)
             {
                 if (Convert.ToString(r["ChangeType"]) == "PO_CHANGE") continue;
@@ -110,7 +123,7 @@ namespace MesWeb
                         prodFinal[k] = pv;
                     }
                 }
-                catch { }
+                catch (Exception ex) { Program.Log("PlanChanges fn_PlanShiftProgress (" + d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "): " + ex.Message); }
             }
 
             // 4. Tổng hợp KPI + Top mã đổi nhiều + gán nhãn phản ứng Sản xuất
@@ -165,23 +178,45 @@ namespace MesWeb
                 {
                     reactionCode = "PO"; reactionLabel = "PO tuần";
                 }
-                else if (sd <= today && prodEnd.HasValue)
+                else if (leadH.HasValue && leadH.Value < 0)
                 {
-                    if (ct == "ADD" || ct == "INCREASE")
+                    reactionCode = "RETRO"; reactionLabel = "Hồi tố";
+                }
+                else
+                {
+                    Tuple<TimeSpan, TimeSpan> sb;
+                    bool hasSb = shiftBounds.TryGetValue(sid, out sb);
+                    DateTime shiftStart = hasSb ? sd.Add(sb.Item1) : sd;
+                    DateTime shiftEnd = hasSb ? (sb.Item2 <= sb.Item1 ? sd.AddDays(1).Add(sb.Item2) : sd.Add(sb.Item2)) : sd.AddDays(1);
+                    bool shiftStarted = hasSb ? now >= shiftStart : sd <= today;
+                    bool shiftEnded = hasSb ? now >= shiftEnd : sd < today;
+
+                    if (!shiftStarted)
                     {
-                        if (newQ > 0 && prodEnd.Value >= newQ * 0.9)
-                        { reactionCode = "MET"; reactionLabel = "Đáp ứng kịp"; metCnt++; }
-                        else
-                        { reactionCode = "MISS"; reactionLabel = "Chưa đạt KH mới"; missCnt++; }
+                        reactionCode = "WAIT"; reactionLabel = "Chưa tới ca";
                     }
-                    else if (ct == "REMOVE" || ct == "DECREASE")
+                    else if (!shiftEnded)
                     {
-                        if (prodAt.HasValue && prodAt.Value > newQ)
-                        { reactionCode = "OVER"; reactionLabel = "Đã chạy lố trước khi giảm"; overCnt++; }
-                        else if (prodEnd.Value <= newQ * 1.05)
-                        { reactionCode = "STOP_OK"; reactionLabel = "Dừng kịp"; stopOkCnt++; }
-                        else
-                        { reactionCode = "OVER"; reactionLabel = "Chạy vượt KH mới"; overCnt++; }
+                        reactionCode = "WAIT"; reactionLabel = "Đang chạy";
+                    }
+                    else if (sd <= today && prodEnd.HasValue)
+                    {
+                        if (ct == "ADD" || ct == "INCREASE")
+                        {
+                            if (newQ > 0 && prodEnd.Value >= newQ * 0.9)
+                            { reactionCode = "MET"; reactionLabel = "Đáp ứng kịp"; metCnt++; }
+                            else
+                            { reactionCode = "MISS"; reactionLabel = "Chưa đạt KH mới"; missCnt++; }
+                        }
+                        else if (ct == "REMOVE" || ct == "DECREASE")
+                        {
+                            if (prodAt.HasValue && prodAt.Value > newQ)
+                            { reactionCode = "OVER"; reactionLabel = "Đã chạy lố trước khi giảm"; overCnt++; }
+                            else if (prodEnd.Value <= newQ * 1.05)
+                            { reactionCode = "STOP_OK"; reactionLabel = "Dừng kịp"; stopOkCnt++; }
+                            else
+                            { reactionCode = "OVER"; reactionLabel = "Chạy vượt KH mới"; overCnt++; }
+                        }
                     }
                 }
 
