@@ -188,6 +188,7 @@ namespace MesWeb
             s.Map("GET", "/api/agent/logs", Role.Viewer, Logs);
             s.Map("POST", "/api/agent/shift-note", Role.Supervisor, ShiftNote);
             s.Map("POST", "/api/agent/outbox/ack", Role.Supervisor, OutboxAck);
+            s.Map("POST", "/api/agent/task/close", Role.Supervisor, TaskClose);
             s.Map("POST", "/api/agent/feedback", Role.Supervisor, Feedback);
             s.Map("POST", "/api/agent/handover/trigger", Role.Supervisor, TriggerHandover);
             s.Map("POST", "/api/agent/ask", Role.Viewer, Ask);
@@ -243,6 +244,11 @@ namespace MesWeb
                 w["param_burst_threshold"] = SysSettings.Int("agentParamBurstThreshold");
                 w["param_run_shots_15"] = SysSettings.Int("agentParamRunShots15");
                 w["cond_stable_shots"] = SysSettings.Int("condStableShots");
+                w["alert_alarm_stale_min"] = SysSettings.Int("alert_alarm_stale_min");
+                w["alert_resolve_stop_min"] = SysSettings.Int("alert_resolve_stop_min");
+                w["alert_resolve_alarm_min"] = SysSettings.Int("alert_resolve_alarm_min");
+                w["alert_resolve_battery_hours"] = SysSettings.Int("alert_resolve_battery_hours");
+                w["alert_resolve_stable_min"] = SysSettings.Int("alert_resolve_stable_min");
 
                 var htRaw = (SysSettings.Text("agentHandoverTimes") ?? "").Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 var htList = new List<object>();
@@ -612,13 +618,88 @@ namespace MesWeb
             if (!long.TryParse(c.Need("outboxId"), out outboxId) || outboxId <= 0)
                 throw new ApiException(400, "Mã Outbox không hợp lệ.");
             string st = c.Need("status").Trim().ToUpperInvariant();
-            if (st != "ACK" && st != "COPIED" && st != "DISMISSED")
+            if (st != "ACK" && st != "COPIED" && st != "DISMISSED" && st != "RESOLVED")
                 throw new ApiException(400, "Trạng thái cập nhật không hợp lệ.");
+            if (st == "RESOLVED")
+            {
+                string note = (c.S("note", "") ?? "").Trim();
+                if (note.Length > 300) note = note.Substring(0, 300);
+                int nr = Sql.Exec(
+                    "UPDATE dbo.AgentOutbox SET Status = 'RESOLVED', AckBy = @u, AckAt = SYSDATETIME(), UpdatedAt = SYSDATETIME() " +
+                    "WHERE OutboxId = @id AND Kind = 'ALERT' AND Status IN ('NEW','ACK')",
+                    "@u", c.Session.UserName, "@id", outboxId);
+                if (nr == 0) throw new ApiException(409, "Cảnh báo không còn mở (đã được xử lý hoặc tự đóng).");
+
+                var metaDt = Sql.Query("SELECT MachineCode, RefTaskId FROM dbo.AgentOutbox WHERE OutboxId = @id", "@id", outboxId);
+                string machine = metaDt.Rows.Count > 0 && !(metaDt.Rows[0]["MachineCode"] is DBNull) ? Convert.ToString(metaDt.Rows[0]["MachineCode"]).Trim() : "";
+                string taskId = metaDt.Rows.Count > 0 && !(metaDt.Rows[0]["RefTaskId"] is DBNull) ? Convert.ToString(metaDt.Rows[0]["RefTaskId"]).Trim() : "";
+
+                var payload = new Dictionary<string, object>
+                {
+                    { "outboxId", outboxId },
+                    { "machineCode", machine == "" ? null : machine },
+                    { "refTaskId", taskId == "" ? null : taskId },
+                    { "note", note == "" ? null : note },
+                    { "by", c.Session.UserName }
+                };
+                Sql.Exec(
+                    "INSERT INTO dbo.AgentEventInbox (Source, EventType, MachineCode, RefTaskId, ActorName, ActorRole, PayloadJson) " +
+                    "VALUES ('USER_ACTION', 'ALERT_RESOLVED', @m, @t, @actor, @role, @pl)",
+                    "@m", machine == "" ? (object)DBNull.Value : machine,
+                    "@t", taskId == "" ? (object)DBNull.Value : taskId,
+                    "@actor", c.Session.UserName,
+                    "@role", MapRole(c.Session.Role),
+                    "@pl", Json.Write(payload));
+                c.Audit("Đã xử lý cảnh báo Trợ lý AI", (machine != "" ? machine + ": " : "") + (note != "" ? (note.Length > 120 ? note.Substring(0, 120) + "…" : note) : "#" + outboxId));
+                return new Dictionary<string, object> { { "ok", true }, { "status", st } };
+            }
             int n = Sql.Exec(
                 "UPDATE dbo.AgentOutbox SET Status = @st, AckBy = @u, AckAt = SYSDATETIME(), UpdatedAt = SYSDATETIME() WHERE OutboxId = @id",
                 "@st", st, "@u", c.Session.UserName, "@id", outboxId);
             if (n == 0) throw new ApiException(404, "Không tìm thấy bản ghi Outbox.");
             return new Dictionary<string, object> { { "ok", true }, { "status", st } };
+        }
+
+        static object TaskClose(Ctx c)
+        {
+            if (!HasInbox()) throw new ApiException(400, "Chưa cài bảng Agent.");
+            long outboxId;
+            if (!long.TryParse(c.Need("outboxId"), out outboxId) || outboxId <= 0)
+                throw new ApiException(400, "Mã Outbox không hợp lệ.");
+            string note = (c.S("note", "") ?? "").Trim();
+            if (note.Length > 300) note = note.Substring(0, 300);
+
+            var dt = Sql.Query(
+                "SELECT RefTaskId, MachineCode FROM dbo.AgentOutbox WHERE OutboxId = @id AND Kind = 'TASK_SNAPSHOT'",
+                "@id", outboxId);
+            if (dt.Rows.Count == 0)
+                throw new ApiException(404, "Không tìm thấy task theo dõi.");
+            string taskId = dt.Rows[0]["RefTaskId"] is DBNull ? "" : Convert.ToString(dt.Rows[0]["RefTaskId"]).Trim();
+            string machine = dt.Rows[0]["MachineCode"] is DBNull ? "" : Convert.ToString(dt.Rows[0]["MachineCode"]).Trim();
+
+            int nt = Sql.Exec(
+                "UPDATE dbo.AgentOutbox SET Status = 'RESOLVED', AckBy = @u, AckAt = SYSDATETIME(), UpdatedAt = SYSDATETIME() " +
+                "WHERE OutboxId = @id AND Kind = 'TASK_SNAPSHOT' AND Status IN ('NEW','ACK')",
+                "@u", c.Session.UserName, "@id", outboxId);
+            if (nt == 0) throw new ApiException(409, "Task không còn mở (đã được đóng).");
+
+            var payload = new Dictionary<string, object>
+            {
+                { "taskId", taskId == "" ? null : taskId },
+                { "machineCode", machine == "" ? null : machine },
+                { "note", note == "" ? null : note },
+                { "by", c.Session.UserName }
+            };
+            Sql.Exec(
+                "INSERT INTO dbo.AgentEventInbox (Source, EventType, MachineCode, RefTaskId, ActorName, ActorRole, PayloadJson) " +
+                "VALUES ('USER_ACTION', 'TASK_CLOSE', @m, @t, @actor, @role, @pl)",
+                "@m", machine == "" ? (object)DBNull.Value : machine,
+                "@t", taskId == "" ? (object)DBNull.Value : taskId,
+                "@actor", c.Session.UserName,
+                "@role", MapRole(c.Session.Role),
+                "@pl", Json.Write(payload));
+            c.Audit("Đóng task Trợ lý AI", (machine != "" ? machine + " · " : "") + (taskId != "" ? taskId : "#" + outboxId) + (note != "" ? ": " + (note.Length > 100 ? note.Substring(0, 100) + "…" : note) : ""));
+            return new Dictionary<string, object> { { "ok", true }, { "status", "RESOLVED" }, { "taskId", taskId == "" ? null : taskId } };
         }
 
         static object Feedback(Ctx c)

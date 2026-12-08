@@ -112,6 +112,11 @@ namespace InjectionCollector.Core
             I(GAgent, "agentParamBurstGapMin", "Đổi thông số: khoảng cách tách đợt chỉnh", 5, 1, 60, "phút", "Các lần đổi thông số cách nhau ít hơn số phút này tính là 1 đợt chỉnh.", false, "Agent"),
             I(GAgent, "agentParamBurstThreshold", "Đổi thông số: số đợt chỉnh khi đang chạy để cảnh báo", 4, 2, 50, "đợt/2h", "Máy đang ra shot mà bị chỉnh từ số đợt này trở lên trong 2 giờ thì Trợ lý AI cảnh báo. Chỉnh lúc máy dừng/lỗi chỉ ghi vào bản giao ca.", false, "Agent"),
             I(GAgent, "agentParamRunShots15", "Đổi thông số: số shot 15 phút trước để coi là đang chạy", 3, 1, 50, "shot", "Lúc đổi thông số, máy có từ số shot này trong 15 phút trước thì coi là đang chạy.", false, "Agent"),
+            I(GAgent, "alert_alarm_stale_min", "Bỏ qua alarm PLC đã kết thúc quá", 120, 10, 1440, "phút", "Lỗi PLC đã hết quá số phút này trước lúc quét sẽ không gửi cảnh báo lặp.", false, "Agent"),
+            I(GAgent, "alert_resolve_stop_min", "Tự đóng cảnh báo dừng máy khi chạy lại liên tục", 15, 5, 240, "phút", "Cảnh báo dừng máy tự đóng (RESOLVED) khi máy đã chạy liên tục đủ số phút này.", false, "Agent"),
+            I(GAgent, "alert_resolve_alarm_min", "Tự đóng cảnh báo lỗi PLC khi hết lỗi và chạy liên tục", 30, 5, 480, "phút", "Cảnh báo lỗi PLC (trừ pin yếu) tự đóng khi hết alarm và máy chạy liên tục đủ số phút này.", false, "Agent"),
+            I(GAgent, "alert_resolve_battery_hours", "Tự đóng cảnh báo pin PLC yếu khi không tái diễn", 48, 1, 720, "giờ", "Cảnh báo pin PLC yếu tự đóng nếu không tái diễn alarm pin trong số giờ này (hoặc bấm Đã xử lý).", false, "Agent"),
+            I(GAgent, "alert_resolve_stable_min", "Tự đóng cảnh báo thông số / dừng ngắn khi chạy ổn định", 60, 10, 480, "phút", "Cảnh báo dừng vụn, chỉnh thông số nhiều đợt hoặc chạy lại khác thông số chuẩn tự đóng khi chạy ổn định đủ số phút này.", false, "Agent"),
             T(GAgent, "agentDataDir", "Thư mục dữ liệu & log của MES Agent trên server", "C:\\InjectionMES\\MesAgent", "Thư mục chứa config.json và thư mục con logs\\ của MES Agent để đồng bộ cài đặt và đọc thống kê log lên web.", false, "Web"),
 
             // ---- Kế hoạch sản xuất (30/11/2026)

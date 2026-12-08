@@ -632,6 +632,30 @@ class AgentDb:
             )
             cn.commit()
 
+    def open_alerts(self) -> list[dict[str, Any]]:
+        """Lấy danh sách ALERT đang mở (NEW/ACK) gắn với mã máy."""
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "SELECT OutboxId, MachineCode, DedupKey, Title, CreatedAt, UpdatedAt "
+                "FROM dbo.AgentOutbox "
+                "WHERE Kind = 'ALERT' AND Status IN ('NEW','ACK') AND MachineCode IS NOT NULL"
+            )
+            return _rows_to_dicts(cur)
+
+    def resolve_alert(self, outbox_id: int, note: str = "") -> int:
+        """Đóng (RESOLVED) một thẻ ALERT đang mở theo OutboxId."""
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "UPDATE dbo.AgentOutbox SET Status = 'RESOLVED', UpdatedAt = SYSDATETIME() "
+                "WHERE OutboxId = ? AND Status IN ('NEW','ACK')",
+                (int(outbox_id),),
+            )
+            cnt = int(cur.rowcount or 0)
+            cn.commit()
+            return cnt
+
     def dismiss_outbox_for_feedback(self, machine_code: str | None, ref_task_id: str | None) -> int:
         """Tự động đóng (DISMISSED) các thẻ ALERT cũ đang NEW khớp RefTaskId hoặc MachineCode khi admin gửi Sửa sai AI."""
         if not ref_task_id and not machine_code:
@@ -759,6 +783,33 @@ class AgentDb:
                     cur.execute(
                         "SELECT * FROM dbo.vw_AgentCriticalAlarms ORDER BY ActiveCount DESC, OccurrenceCount DESC, LastAt DESC"
                     )
+                return _rows_to_dicts(cur)
+
+            if query_name == "alarm_last":
+                mc = (p.get("machine_code") or "").strip()
+                if not mc:
+                    raise ValueError("alarm_last yêu cầu tham số machine_code")
+                clauses_al = ["m.Enabled = 1", "m.Code = ?"]
+                args_al: list[Any] = [mc]
+                raw_likes = p.get("likes")
+                like_list: list[str] = []
+                if isinstance(raw_likes, (list, tuple)):
+                    like_list = [str(x).strip() for x in raw_likes if str(x or "").strip()]
+                elif p.get("like"):
+                    like_list = [str(p.get("like")).strip()]
+                if like_list:
+                    or_parts = ["UPPER(ISNULL(a.Message, N'')) LIKE UPPER(?)" for _ in like_list]
+                    clauses_al.append("(" + " OR ".join(or_parts) + ")")
+                    args_al.extend(like_list)
+                where_al = " AND ".join(clauses_al)
+                cur.execute(
+                    "SELECT MAX(a.StartTime) AS LastAt, "
+                    "ISNULL(SUM(CASE WHEN a.EndTime IS NULL AND a.StartTime >= DATEADD(hour, -24, SYSDATETIME()) THEN 1 ELSE 0 END), 0) AS ActiveCount "
+                    "FROM dbo.AlarmLog a "
+                    "JOIN dbo.Machine m ON m.MachineId = a.MachineId "
+                    f"WHERE {where_al}",
+                    tuple(args_al),
+                )
                 return _rows_to_dicts(cur)
 
             if query_name == "param_churn_2h":

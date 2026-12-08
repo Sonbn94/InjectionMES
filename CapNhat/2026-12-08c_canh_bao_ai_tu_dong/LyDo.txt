@@ -1,0 +1,1 @@
+﻿Trợ lý AI – cảnh báo: hết báo lặp alarm PLC cũ; tự đóng cảnh báo khi máy chạy ổn định (ngưỡng trong Cài đặt → Trợ lý AI); nút Đã xem / Đã xử lý / Đóng task, bỏ nút Ẩn.

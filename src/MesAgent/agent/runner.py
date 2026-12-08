@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import shutil
 from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any, Callable
@@ -298,6 +300,124 @@ class LiveAgentRunner:
             self.log.info("AGENT_FEEDBACK 0-token: [%s] %s (dismissed=%d).", ev_mc or "TOÀN XƯỞNG", card_type, dismissed)
         return "DONE"
 
+    def _handle_alert_resolved(self, events: list[dict[str, Any]]) -> str:
+        """Xử lý ALERT_RESOLVED 0-token từ Web: ghi daily note và cập nhật task nếu có."""
+        for ev in events:
+            try:
+                pl = json.loads(ev.get("PayloadJson") or "{}")
+            except Exception:
+                pl = {}
+            outbox_id = pl.get("outboxId") or ""
+            mc = (pl.get("machineCode") or ev.get("MachineCode") or "").strip() or "-"
+            ref_task = (pl.get("refTaskId") or ev.get("RefTaskId") or "").strip() or None
+            note = str(pl.get("note") or "").strip()
+            by = str(pl.get("by") or ev.get("ActorName") or "Xuong").strip() or "Xuong"
+
+            oid_int: int | None = None
+            if not isinstance(outbox_id, bool) and str(outbox_id).strip():
+                try:
+                    oid_int = int(str(outbox_id).strip())
+                except (TypeError, ValueError):
+                    oid_int = None
+            if oid_int is not None and oid_int > 0:
+                try:
+                    self.db.resolve_alert(oid_int, note)
+                except Exception as exc:
+                    self.log.warning("Không đóng được AgentOutbox %s sau ALERT_RESOLVED: %s", oid_int, exc)
+
+            try:
+                self.mem.append_daily_note(f"[Web] {by} báo đã xử lý cảnh báo {outbox_id} máy {mc}: {note}")
+            except Exception as exc:
+                self.log.warning("Không ghi được daily note sau ALERT_RESOLVED: %s", exc)
+            if ref_task:
+                try:
+                    old_task = self.mem.read_file(f"tasks/{ref_task}.md")
+                    if old_task:
+                        extra = f"- [Web] {by} báo đã xử lý cảnh báo {outbox_id}" + (f" ({note})" if note else "") + " -> chuyển `monitoring`.\n"
+                        md = old_task.replace("`open`", "`monitoring`").rstrip() + "\n" + extra
+                        self.mem.upsert_task(ref_task, md)
+                except Exception as exc:
+                    self.log.warning("Không cập nhật được tệp task %s sau ALERT_RESOLVED: %s", ref_task, exc)
+
+            try:
+                self.mem.append_transcript(
+                    {
+                        "event_id": ev["EventId"],
+                        "event_type": "ALERT_RESOLVED",
+                        "machine_code": None if mc == "-" else mc,
+                        "ref_task_id": ref_task,
+                        "outbox_id": outbox_id,
+                        "actor": by,
+                        "decision": "ALERT_RESOLVED_BY_USER",
+                    }
+                )
+            except Exception as exc:
+                self.log.warning("Không ghi được transcript sau ALERT_RESOLVED: %s", exc)
+            self.log.info("ALERT_RESOLVED 0-token: outbox=%s máy %s by=%s.", outbox_id, mc, by)
+        return "SKIPPED"
+
+    def _handle_task_close(self, events: list[dict[str, Any]]) -> str:
+        """Xử lý TASK_CLOSE 0-token từ Web: chuyển task sang tasks/archive/ và đóng TASK_SNAPSHOT."""
+        for ev in events:
+            try:
+                pl = json.loads(ev.get("PayloadJson") or "{}")
+            except Exception:
+                pl = {}
+            raw_tid = (pl.get("taskId") or ev.get("RefTaskId") or "").strip()
+            task_id = raw_tid[:-3] if raw_tid.endswith(".md") else raw_tid
+            if not task_id or task_id.startswith(".") or not re.fullmatch(r"[\w\-.]+", task_id):
+                self.log.warning("TASK_CLOSE: task_id không hợp lệ %r — bỏ qua.", raw_tid)
+                return "SKIPPED"
+            mc = (pl.get("machineCode") or ev.get("MachineCode") or "").strip() or None
+            by = str(pl.get("by") or ev.get("ActorName") or "Xuong").strip() or "Xuong"
+            note = str(pl.get("note") or "").strip()
+
+            try:
+                with self.mem.lock():
+                    src = self.mem.safe_resolve(f"tasks/{task_id}.md")
+                    dst = self.mem.safe_resolve(f"tasks/archive/{task_id}.md")
+                    if src.exists() and src.is_file():
+                        if note:
+                            old_txt = src.read_text(encoding="utf-8-sig", errors="ignore").rstrip()
+                            src.write_text(
+                                old_txt + f"\n- [Web] {by} đóng task ({note}).\n",
+                                encoding="utf-8",
+                                newline="\n",
+                            )
+                        dst.parent.mkdir(parents=True, exist_ok=True)
+                        if dst.exists():
+                            stamp = datetime.now().strftime("%Y%m%d%H%M%S")
+                            dst = self.mem.safe_resolve(f"tasks/archive/{task_id}_{stamp}.md")
+                        shutil.move(str(src), str(dst))
+            except Exception as exc:
+                self.log.warning("Không chuyển được task %s vào archive: %s", task_id, exc)
+                raise
+
+            try:
+                self.db.resolve_task_snapshot(task_id)
+            except Exception as exc:
+                self.log.warning("Không đóng được TASK_SNAPSHOT %s: %s", task_id, exc)
+
+            try:
+                self.mem.append_daily_note(f"[Web] {by} đóng task {task_id}" + (f": {note}" if note else ""))
+            except Exception as exc:
+                self.log.warning("Không ghi được daily note sau TASK_CLOSE: %s", exc)
+            try:
+                self.mem.append_transcript(
+                    {
+                        "event_id": ev["EventId"],
+                        "event_type": "TASK_CLOSE",
+                        "machine_code": mc,
+                        "ref_task_id": task_id,
+                        "actor": by,
+                        "decision": "TASK_CLOSED_BY_USER",
+                    }
+                )
+            except Exception as exc:
+                self.log.warning("Không ghi được transcript sau TASK_CLOSE: %s", exc)
+            self.log.info("TASK_CLOSE 0-token: task=%s máy=%s by=%s.", task_id, mc or "-", by)
+        return "SKIPPED"
+
     def handle_batch(
         self,
         events: list[dict[str, Any]],
@@ -326,7 +446,7 @@ class LiveAgentRunner:
             self.log.info("Bỏ qua LLM (0 token) cho %d sự kiện thường ngày (%s).", len(events), why)
             return "SKIPPED"
 
-        # 1b. Xử lý 0-token cho FOLLOWUP_CHECK và AGENT_FEEDBACK
+        # 1b. Xử lý 0-token cho FOLLOWUP_CHECK, AGENT_FEEDBACK, ALERT_RESOLVED, TASK_CLOSE
         ev_type = str(events[-1].get("EventType") or "")
         mc = events[-1].get("MachineCode")
         ref_task = events[-1].get("RefTaskId")
@@ -334,6 +454,10 @@ class LiveAgentRunner:
             return self._handle_followup_check(events[-1], mc, ref_task)
         if ev_type == "AGENT_FEEDBACK":
             return self._handle_agent_feedback(events)
+        if ev_type == "ALERT_RESOLVED":
+            return self._handle_alert_resolved(events)
+        if ev_type == "TASK_CLOSE":
+            return self._handle_task_close(events)
 
         # 2. Xác định tier model (handover dùng model mạnh; sự kiện trực ca dùng model nhẹ)
         is_handover = ev_type == "SHIFT_HANDOVER"

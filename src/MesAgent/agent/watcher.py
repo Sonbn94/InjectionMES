@@ -114,6 +114,7 @@ class AgentWatcher:
             "critical_alarms": 0,
             "param_churn": 0,
             "escalations": 0,
+            "auto_resolved": 0,
         }
         now = datetime.now()
 
@@ -163,6 +164,10 @@ class AgentWatcher:
         stats["micro_stops"] = self._scan_micro_stops(now)
         stats["io_offline"] = self._scan_io_offline(now)
         stats["critical_alarms"] = self._scan_critical_alarms(now)
+        try:
+            stats["auto_resolved"] = self._sweep_auto_resolve(now)
+        except Exception as exc:
+            self.log.warning("Lỗi quét tự đóng cảnh báo: %s", exc)
         stats["param_churn"] = self._scan_param_churn(now)
         stats["escalations"] = self._scan_escalations(now)
         return stats
@@ -269,6 +274,7 @@ class AgentWatcher:
         except Exception as exc:
             self.log.warning("Bỏ qua quét critical_alarms (có thể chưa chạy 73_AgentMes_NangCao.sql): %s", exc)
             return 0
+        stale_min = max(1, int(self.cfg.get("alert_alarm_stale_min", 120)))
         day_bucket = now.strftime("%Y-%m-%d")
         added = 0
         for r in rows:
@@ -276,15 +282,20 @@ class AgentWatcher:
             cat = str(r.get("AlarmCategory") or "OTHER_CRITICAL")
             cnt = int(r.get("OccurrenceCount") or 0)
             active = int(r.get("ActiveCount") or 0)
+            last_dt = _parse_ts(r.get("LastAt"))
+            if active == 0 and last_dt is not None and (now - last_dt).total_seconds() > stale_min * 60:
+                continue
             # Với OTHER_CRITICAL chỉ báo khi đang active hoặc lặp >= 2 lần; BATTERY_LOW / POWER_PHASE / OVERTRAVEL báo ngay
             if cat == "OTHER_CRITICAL" and active == 0 and cnt < 2:
                 continue
+            ts_dt = last_dt or _parse_ts(r.get("FirstAt"))
+            ts_tag = ts_dt.strftime("%Y%m%d%H%M") if ts_dt is not None else day_bucket
             eid = self.db.enqueue_event(
                 source="WATCHER",
                 event_type="CRITICAL_ALARM",
                 machine_code=mc,
-                dedup_key=f"ALARM:{mc}:{cat}:{day_bucket}",
-                dedup_window_min=720,
+                dedup_key=f"ALARM:{mc}:{cat}:{ts_tag}",
+                dedup_window_min=2880,
                 payload={
                     "machineCode": mc,
                     "alarmCategory": cat,
@@ -299,6 +310,89 @@ class AgentWatcher:
                 added += 1
                 self.log.info("Phát hiện lỗi PLC nghiêm trọng máy %s [%s] (%d lần/24h) -> EventId=%d", mc, cat, cnt, eid)
         return added
+
+    def _sweep_auto_resolve(self, now: datetime) -> int:
+        """Tự đóng (RESOLVED) các cảnh báo mở khi máy đã chạy ổn định hoặc alarm pin đã qua ngưỡng."""
+        alerts = self.db.open_alerts()
+        if not alerts:
+            return 0
+        machines = {
+            str(m.get("Code") or "").strip(): m
+            for m in self.db.read_query("machines_now")
+            if m.get("Code")
+        }
+        stop_th = float(self.cfg.get("alert_resolve_stop_min", 15))
+        alarm_th = float(self.cfg.get("alert_resolve_alarm_min", 30))
+        bat_hours = float(self.cfg.get("alert_resolve_battery_hours", 48))
+        bat_min_th = bat_hours * 60.0
+        stable_th = float(self.cfg.get("alert_resolve_stable_min", 60))
+
+        bat_hints = ("battery", "pin thấp", "pin thap", "pin plc", "pin yếu", "pin yeu")
+        resolved = 0
+        for a in alerts:
+            oid = int(a["OutboxId"])
+            mc = str(a.get("MachineCode") or "").strip()
+            dk = str(a.get("DedupKey") or "")
+            title = str(a.get("Title") or "")
+            created_dt = _parse_ts(a.get("CreatedAt"))
+            if not mc or created_dt is None or "|" not in dk:
+                continue
+            updated_dt = _parse_ts(a.get("UpdatedAt"))
+            ref_dt = max(created_dt, updated_dt) if updated_dt is not None else created_dt
+            alert_type = dk.split("|", 1)[0].strip().upper()
+            age_min = (now - ref_dt).total_seconds() / 60.0
+
+            m = machines.get(mc)
+            last_upd = _parse_ts(m.get("LastUpdate")) if m is not None else None
+            is_fresh = (last_upd is not None) and ((now - last_upd).total_seconds() <= 300.0)
+            is_running = (m is not None) and int(m.get("Status") or 0) == 1 and is_fresh
+            status_min = 0.0
+            if is_running and m is not None:
+                since_dt = _parse_ts(m.get("StatusSince"))
+                if since_dt is not None:
+                    status_min = (now - since_dt).total_seconds() / 60.0
+
+            note = ""
+            if alert_type == "STOP_ESCALATION":
+                if age_min >= stop_th and is_running and status_min >= stop_th:
+                    note = f"máy đã chạy lại {int(status_min)} phút"
+            elif alert_type == "CRITICAL_ALARM":
+                haystack = f"{dk}\n{title}".lower()
+                if any(k in haystack for k in bat_hints):
+                    if age_min >= bat_min_th:
+                        try:
+                            al_rows = self.db.read_query(
+                                "alarm_last",
+                                {"machine_code": mc, "likes": ["%BATTER%", "%Pin thấp%", "%Pin thap%"]},
+                            )
+                        except Exception as exc:
+                            self.log.warning("Lỗi kiểm tra alarm_last cho máy %s: %s", mc, exc)
+                            continue
+                        row = al_rows[0] if al_rows else {}
+                        active_cnt = int(row.get("ActiveCount") or 0)
+                        last_at = _parse_ts(row.get("LastAt"))
+                        if active_cnt == 0 and (last_at is None or (now - last_at).total_seconds() >= bat_min_th * 60.0):
+                            note = f"không tái diễn alarm BATTERY trong {int(bat_hours)} giờ"
+                elif age_min >= alarm_th and is_running and status_min >= alarm_th:
+                    try:
+                        crit_rows = self.db.read_query("critical_alarms", {"machine_code": mc})
+                    except Exception as exc:
+                        self.log.warning("Lỗi kiểm tra critical_alarms cho máy %s: %s", mc, exc)
+                        continue
+                    if not any(int(r.get("ActiveCount") or 0) > 0 for r in crit_rows):
+                        note = f"máy đã chạy ổn định {int(status_min)} phút"
+            elif alert_type in ("MICRO_STOP_CLUSTER", "PARAM_CHURN", "PARAM_DIFF"):
+                if age_min >= stable_th and is_running and status_min >= stable_th:
+                    note = f"máy đã chạy ổn định {int(status_min)} phút"
+
+            if not note:
+                continue
+            if self.db.resolve_alert(oid, note) > 0:
+                resolved += 1
+                if self.mem is not None:
+                    self.mem.append_daily_note(f"[Auto 0-token] Tự đóng cảnh báo {oid} máy {mc} [{alert_type}]: {note}.")
+                self.log.info("Tự đóng cảnh báo %s máy %s [%s]: %s", oid, mc, alert_type, note)
+        return resolved
 
     def _scan_param_churn(self, now: datetime) -> int:
         """Phát hiện chỉnh thông số theo ngữ cảnh: tách đợt (chạy báo PARAM_CHURN, dừng chỉ log, chạy lại đối chiếu điều kiện đúc)."""

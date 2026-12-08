@@ -73,6 +73,7 @@ namespace MesWeb
             new[] { "*", "/api/agent/ask", null },
             new[] { "*", "/api/agent/chat", null },
             new[] { "E", "/api/agent/outbox/ack", "handover" },
+            new[] { "E", "/api/agent/task/close", "handover" },
             new[] { "*", "/api/agent/", "handover" },
             new[] { "W", "/api/moldchanges", "molds" },
             new[] { "E", "/api/moldshot/confirm/", "moldshot" },

@@ -1,30 +1,22 @@
-﻿CẬP NHẬT – 2026-12-08 08:05:25
-Gói: 2026-12-08b_pm_theo_bo_dem
+﻿CẬP NHẬT – 2026-12-08 10:35:53
+Gói: 2026-12-08c_canh_bao_ai_tu_dong
 Lý do / nội dung:
-   Ngày: 08/12/2026
-   Lý do: Anh Sơn yêu cầu % PM khuôn tính theo số thực tế trên bộ đếm khuôn; chỉ dùng shot máy khi chưa có lần đọc có ảnh và đã xác nhận (SM-X526B #9 trước báo 139% do cộng shot máy, bộ đếm chỉ ~93%). Kèm giới hạn Trợ lý AI chỉ hỏi đáp về MES/sản xuất của xưởng.
-   Thay đổi:
-   - Database\86_PmTheoBoDem.sql: vw_MoldShotStatus – ShotsSinceMaint = chuỗi hiệu số bộ đếm giữa các lần đọc hợp lệ (có số, OK/Đã xác nhận, có ảnh; IsReset = đếm lại từ 0) + shot máy cho đoạn trước lần đọc đầu, sau lần đọc cuối, đoạn số giảm, và đoạn tăng vô lý (> số giây ÷ moldCounterMinCycleSec). Thêm cột PmCounterShots, PmMachineShots, PmBadSegments.
-   - SysSettings: cài đặt mới moldCounterMinCycleSec (mặc định 10 giây).
-   - 99_SelfTest.sql: 3 ca kiểm PM bộ đếm. huongdan.html: giải thích cách tính % PM.
-   - MES Agent: prompt hỏi đáp chỉ trả lời về MES/sản xuất (câu ngoài phạm vi từ chối, không tra dữ liệu); đổi tỉ lệ MaintPct/OEE sang %.
-1. Chạy 86_PmTheoBoDem.sql ...
-   Changed database context to 'MES'.
-   86_PmTheoBoDem: xong
+   Trợ lý AI – cảnh báo: hết báo lặp alarm PLC cũ; tự đóng cảnh báo khi máy chạy ổn định (ngưỡng trong Cài đặt → Trợ lý AI); nút Đã xem / Đã xử lý / Đóng task, bỏ nút Ẩn.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08b_pm_theo_bo_dem_20261208_080525\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08c_canh_bao_ai_tu_dong_20261208_103553\Web
    + MesWeb.exe
+   + wwwroot\app.js
    + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261208.log:
-     2026-12-08 08:00:52 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-08 08:03:22 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-08 08:05:25 === MesWeb đã dừng ===
-     2026-12-08 08:05:29 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-08 08:05:29 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-08 10:23:33 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-08 10:29:02 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-08 10:35:53 === MesWeb đã dừng ===
+     2026-12-08 10:35:57 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-08 10:35:57 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08b_pm_theo_bo_dem_20261208_080525\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08c_canh_bao_ai_tu_dong_20261208_103553\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

@@ -7,6 +7,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-08 (c) – Trợ lý AI: cảnh báo tự đóng khi máy ổn định, hết báo lặp alarm cũ, nút Đã xử lý / Đóng task (gói `2026-12-08c_canh_bao_ai_tu_dong`)
+- **Cài:** 08/12/2026 10:36 (`Web\MesWeb.exe`, `Web\wwwroot\app.js`, `huongdan.html`; không SQL, không Collector; MesAgent chạy thẳng từ `src\MesAgent` nên Claude chính khởi động lại tác vụ `InjectionMES_AgentWorker`). Backup: `C:\InjectionMES\Backup\2026-12-08c_canh_bao_ai_tu_dong_20261208_103553`.
+- **Vấn đề:** 11 cảnh báo "Mới" tồn đọng dù 6 máy đã chạy ổn; B-05 bị báo lại alarm POWER đã kết thúc từ 07/12 10:59 (dedup theo ngày + cửa sổ 24 h); không có nút "Đã xử lý", task không đóng được trên web.
+- **Sửa MesAgent** (`src/MesAgent/agent/watcher.py`, `db.py`, `runner.py`, `config.py`): dedup alarm theo LastAt, bỏ qua alarm đã kết thúc > `alert_alarm_stale_min` (120 phút); `_sweep_auto_resolve` tự đóng: STOP_ESCALATION chạy ≥ 15 phút, CRITICAL_ALARM hết alarm + chạy ≥ 30 phút, pin PLC không tái diễn 48 giờ, MICRO_STOP_CLUSTER/PARAM_CHURN/PARAM_DIFF chạy ≥ 60 phút (máy coi là chạy chỉ khi LastUpdate ≤ 5 phút); xử lý 0-token sự kiện web ALERT_RESOLVED / TASK_CLOSE (chuyển task vào tasks/archive).
+- **Sửa Web:** `AgentApi.cs` (OutboxAck thêm RESOLVED + ghi AgentEventInbox ALERT_RESOLVED, API mới POST /api/agent/task/close, chặn bấm trùng 409), `Access.cs` RouteMap, `SysSettings.cs` 5 ngưỡng `alert_*` (chỉnh ở Cài đặt → Trợ lý AI), `SystemSettings.cs` đồng bộ key `alert_*` + `condStableShots` sang `MesAgent\config.json` (sửa lỗi cũ condStableShots không đồng bộ), `app.js` nút Đã xem / Đã xử lý / Đóng task, bỏ nút Ẩn, `huongdan.html`.
+- **Kiểm tra:** MES_THU 7 tình huống tự đóng/giữ lại đạt; API đạt; giao diện 1366/375 đạt; ChuTrinh handover,settings: 2 trang × 3 cỡ 0 lỗi; MesWeb RUNNING sau cài.
+- **Kế hoạch:** `TaiLieu\KE_HOACH_CANH_BAO_AI.md`.
+- **Quay lại:** chép lại `MesWeb.exe`/wwwroot từ Backup và `git revert` commit này, khởi động lại worker MES Agent.
+
+---
 ## 2026-12-08 – Dọn dẹp: gom gói tháng 12 (01–07) vào LuuTru, xóa Backup cũ, thu gọn chỉ dẫn Claude (không phải gói cài)
 - **Lý do:** anh Sơn yêu cầu dọn project, thu gọn chỉ dẫn lạc hậu và các file backup / update đi kèm.
 - **Đã làm:** gom 99 gói đã cài `CapNhat\2026-12-01a…2026-12-07n` → `LuuTru\GoiCapNhat_2026-12\` (chỉ giữ LyDo, DA_CAI, SQL: 226 file, 0,7 MB; bỏ bản sao exe/js/css/html ~200 MB – vẫn còn trong lịch sử git); giữ gói 08a/08b. Xóa 91 thư mục `Backup\<gói>_*` trước 06/12 (~190 MB; giữ 28 thư mục 06–08/12) và `bin\Debug` (18,6 MB). Thu gọn `CLAUDE.md`, `TaiLieu\TIEP_TUC.md` (51 → 8 KB), skill `giao-hydrogen` / `dong-goi-cai-dat` / `mes-sql-expert` (commit c747c88).
@@ -2649,3 +2659,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-08a_agent_hoi_dap** lúc 2026-12-08 07:49:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08a_agent_hoi_dap_20261208_074947`
 
 > **Đã cài gói 2026-12-08b_pm_theo_bo_dem** lúc 2026-12-08 08:05:33 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08b_pm_theo_bo_dem_20261208_080525`
+
+> **Đã cài gói 2026-12-08c_canh_bao_ai_tu_dong** lúc 2026-12-08 10:36:01 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08c_canh_bao_ai_tu_dong_20261208_103553`

@@ -4123,6 +4123,38 @@ function pageHandover(page, params, ctx) {
     drawTabs();
     renderSide();
   }
+  function removeTaskLocal(outboxId) {
+    if (!data || !data.tasks) return;
+    data.tasks = data.tasks.filter(function (x) { return x.OutboxId !== outboxId; });
+    delete openCards['t:' + outboxId];
+    drawTabs();
+    renderSide();
+  }
+  function openResolveAlert(a) {
+    dialog('Xác nhận đã xử lý cảnh báo', [
+      { name: 'note', label: 'Ghi chú xử lý (tùy chọn)', type: 'text', placeholder: 'VD: Đã thay pin / siết lại giắc cảm biến' }
+    ], function (v) {
+      var note = String(v.note || '').trim().slice(0, 300);
+      return api('POST', '/api/agent/outbox/ack', { outboxId: a.OutboxId, status: 'RESOLVED', note: note }).then(function () {
+        removeAlertLocal(a.OutboxId);
+        refreshAgentBadge();
+        toast('Đã đánh dấu xử lý xong cảnh báo.');
+        load();
+      });
+    }, { note: hoTitle(a.MachineCode, a.Title), okText: 'Đã xử lý' });
+  }
+  function openCloseTask(t) {
+    dialog('Đóng task theo dõi', [
+      { name: 'note', label: 'Ghi chú đóng task (tùy chọn)', type: 'text', placeholder: 'VD: Máy đã chạy ổn định sau xử lý' }
+    ], function (v) {
+      var note = String(v.note || '').trim().slice(0, 300);
+      return api('POST', '/api/agent/task/close', { outboxId: t.OutboxId, note: note }).then(function () {
+        removeTaskLocal(t.OutboxId);
+        toast('Đã đóng task theo dõi.');
+        load();
+      });
+    }, { note: hoTitle(t.MachineCode, t.Title), okText: 'Đóng task' });
+  }
   function setRowBtnsDisabled(wrap, dis) {
     Array.prototype.forEach.call(wrap.querySelectorAll('button'), function (el) { el.disabled = dis; });
   }
@@ -4271,31 +4303,21 @@ function pageHandover(page, params, ctx) {
       alerts.forEach(function (a) {
         var acts = h('div', { class: 'ho-iact' });
         if (edit && a.Status === 'NEW') {
-          var ackBtn = btn('Xác nhận', function () {
+          var ackBtn = btn('Đã xem', function () {
             setRowBtnsDisabled(acts, true);
             setBusy(ackBtn, true, 'Đang lưu…');
             api('POST', '/api/agent/outbox/ack', { outboxId: a.OutboxId, status: 'ACK' }).then(function () {
               a.Status = 'ACK';
               drawTabs(); renderSide(); refreshAgentBadge();
-              toast('Đã xác nhận cảnh báo.');
+              toast('Đã đánh dấu đã xem.');
               load();
             }, function (e) { setBusy(ackBtn, false); setRowBtnsDisabled(acts, false); fail(e); });
           }, 'sm', 'check');
           acts.appendChild(ackBtn);
         }
         if (edit) {
+          acts.appendChild(btn('Đã xử lý', function () { openResolveAlert(a); }, 'primary sm', 'shield-check'));
           acts.appendChild(btn('Sửa sai', function () { openFeedback(a, true); }, 'sm', 'pencil'));
-          var hideBtn = btn('Ẩn', function () {
-            setRowBtnsDisabled(acts, true);
-            setBusy(hideBtn, true, 'Đang ẩn…');
-            api('POST', '/api/agent/outbox/ack', { outboxId: a.OutboxId, status: 'DISMISSED' }).then(function () {
-              removeAlertLocal(a.OutboxId);
-              refreshAgentBadge();
-              toast('Đã ẩn cảnh báo.');
-              load();
-            }, function (e) { setBusy(hideBtn, false); setRowBtnsDisabled(acts, false); fail(e); });
-          }, 'sm', 'x');
-          acts.appendChild(hideBtn);
         }
         alertCard.appendChild(makeFoldCard(
           'a:' + a.OutboxId, sevCls(a.Severity), hoTitle(a.MachineCode, a.Title),
@@ -4309,10 +4331,13 @@ function pageHandover(page, params, ctx) {
       taskCard.appendChild(h('div', { class: 'empty', text: 'Không có Task tồn đọng.' }));
     } else {
       tasks.forEach(function (t) {
+        var tActs = edit ? h('div', { class: 'ho-iact' }, [
+          btn('Đóng task', function () { openCloseTask(t); }, 'sm', 'x')
+        ]) : null;
         taskCard.appendChild(makeFoldCard(
           't:' + t.OutboxId, sevCls(t.Severity), hoTitle(t.MachineCode, t.Title),
           fmtDT(t.UpdatedAt || t.CreatedAt).slice(0, 16), '',
-          h('div', { class: 'ho-ibody', text: hoClean(t.BodyMd) }), null));
+          h('div', { class: 'ho-ibody', text: hoClean(t.BodyMd) }), tActs));
       });
     }
   }

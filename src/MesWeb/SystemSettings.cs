@@ -95,7 +95,7 @@ namespace MesWeb
                     AnalysisApi.RecalcOee(DateTime.Today.AddDays(-(days - 1)), DateTime.Today);
                 }
                 // Đổi tuỳ chọn MES Agent → đồng bộ ngay sang MesAgent\config.json (Worker tự nạp nóng sau ~12s)
-                if (changedKeys.Any(k => k.StartsWith("agent", StringComparison.OrdinalIgnoreCase)))
+                if (changedKeys.Any(k => k.StartsWith("agent", StringComparison.OrdinalIgnoreCase) || k.StartsWith("alert_", StringComparison.OrdinalIgnoreCase) || k == "condStableShots"))
                     AgentApi.SyncConfigFromSettings();
             }
             return Get(c);
