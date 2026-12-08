@@ -7098,16 +7098,38 @@ function tagEditor(ta) {
 }
 
 function pageCatalog(page, params) {
-  var TABLES = [['machine', 'Máy'], ['machinetemplate', 'Mẫu cấu hình máy'], ['mold', 'Khuôn'], ['shift', 'Ca'], ['shiftbreak', 'Giờ nghỉ'], ['workcalendar', 'Lịch sản xuất'], ['crew', 'Tổ / kíp'], ['employee', 'Nhân viên'], ['crewroster', 'Lịch chuyển ca'], ['stopreason', 'Lý do dừng'], ['stopreasonl2', 'Lý do dừng cấp 2'], ['defecttype', 'Loại lỗi đúc'],
-    ['shotreason', 'Lý do lệch số đếm'], ['dtnote', 'Ghi chú nhanh (dừng máy)'], ['paramlabel', 'Tên thông số'], ['paramgroup', 'Nhóm thông số'], ['rejectkind', 'Loại phế']];   // workcalendar: SQL 53 (29/11/2026); crew/employee/crewroster: SQL 87 (08/12/2026)
-  if (canView(pageById('progress'))) TABLES.push(['planmatch', 'Ghép khuôn']);
+  var CAT_GROUPS = [
+    { id: 'equip', name: 'Máy & khuôn', tabs: [['machine', 'Máy'], ['machinetemplate', 'Mẫu cấu hình máy'], ['mold', 'Khuôn']].concat(canView(pageById('progress')) ? [['planmatch', 'Ghép khuôn']] : []) },
+    { id: 'people', name: 'Ca & nhân sự', tabs: [['shift', 'Ca'], ['shiftbreak', 'Giờ nghỉ'], ['workcalendar', 'Lịch sản xuất'], ['crew', 'Tổ / kíp'], ['employee', 'Nhân viên'], ['crewroster', 'Lịch chuyển ca']] },
+    { id: 'stop', name: 'Dừng máy & chất lượng', tabs: [['stopreason', 'Lý do dừng'], ['stopreasonl2', 'Lý do dừng cấp 2'], ['dtnote', 'Ghi chú nhanh (dừng máy)'], ['defecttype', 'Loại lỗi đúc'], ['rejectkind', 'Loại phế']] },
+    { id: 'param', name: 'Thông số', tabs: [['paramlabel', 'Tên thông số'], ['paramgroup', 'Nhóm thông số']] }
+  ];   // workcalendar: SQL 53 (29/11/2026); crew/employee/crewroster: SQL 87 (08/12/2026)
+  var TABLES = [];
+  CAT_GROUPS.forEach(function (g) { TABLES = TABLES.concat(g.tabs); });
+  function groupOf(id) {
+    for (var i = 0; i < CAT_GROUPS.length; i++) {
+      if (CAT_GROUPS[i].tabs.some(function (t) { return t[0] === id; })) return CAT_GROUPS[i].id;
+    }
+    return 'equip';
+  }
   var cur = (params && params.tab && TABLES.some(function (t) { return t[0] === params.tab; })) ? params.tab : 'machine';
   var matchQ = params && params.q ? String(params.q) : '', tabStop = null;
+  var grpBar = h('div', { class: 'csseg', style: 'margin-bottom:8px;flex-wrap:wrap;max-width:100%' });
+  CAT_GROUPS.forEach(function (g) {
+    grpBar.appendChild(h('button', {
+      text: g.name, 'data-g': g.id,
+      onclick: function () { if (groupOf(cur) !== g.id) { cur = g.tabs[0][0]; catQ.value = ''; load(); } }
+    }));
+  });
   var tabs = h('div', { class: 'tabs' }), body = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });
-  TABLES.forEach(function (t) { tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], onclick: function () { if (cur !== t[0]) catQ.value = ''; cur = t[0]; load(); } })); });
+  CAT_GROUPS.forEach(function (g) {
+    g.tabs.forEach(function (t) {
+      tabs.appendChild(h('button', { text: t[1], 'data-id': t[0], 'data-g': g.id, onclick: function () { if (cur !== t[0]) catQ.value = ''; cur = t[0]; load(); } }));
+    });
+  });
   // ô tìm (19/11/2026): lọc theo mọi cột, nhiều từ, không dấu – vd. "seowon pogo" ra khuôn của khách SEOWON có chữ POGO
   var catQ = h('input', { type: 'search', style: 'width:280px' }), catN = h('span', { class: 'hint' });
-  page.appendChild(tabs); page.appendChild(body);
+  page.appendChild(grpBar); page.appendChild(tabs); page.appendChild(body);
 
   function isCrewCol(name) { return (cur === 'employee' && name === 'CrewCode') || (cur === 'crewroster' && (name === 'DayCrew' || name === 'NightCrew')); }
   function crewText(v) { return !v ? '' : (state._crewMap && state._crewMap[v]) || v; }
@@ -7403,7 +7425,12 @@ function pageCatalog(page, params) {
     var oldWrap = body.querySelector('.tablewrap'), pageEl = body.closest('.page');
     var pos = tabChanged ? null : { t: oldWrap ? oldWrap.scrollTop : 0, l: oldWrap ? oldWrap.scrollLeft : 0, p: pageEl ? pageEl.scrollTop : 0, w: window.scrollY };
     var oldKeys = state._catMeta && !tabChanged ? new Set(state._catMeta.rows.map(function (r) { return String(r[state._catMeta.key]); })) : null;
-    tabs.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-id') === cur); });
+    var curGrp = groupOf(cur);
+    grpBar.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-g') === curGrp); });
+    tabs.querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-id') === cur);
+      b.style.display = b.getAttribute('data-g') === curGrp ? '' : 'none';
+    });
     if (cur === 'planmatch') {
       clear(body);
       var q0 = matchQ; matchQ = '';

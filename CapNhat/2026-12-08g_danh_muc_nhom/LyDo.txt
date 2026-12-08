@@ -1,0 +1,1 @@
+﻿Danh mục chia 4 nhóm (Máy & khuôn · Ca & nhân sự · Dừng máy & chất lượng · Thông số), ẩn tab Lý do lệch số đếm.

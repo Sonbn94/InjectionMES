@@ -1,25 +1,20 @@
-﻿CẬP NHẬT – 2026-12-08 16:30:46
-Gói: 2026-12-08f_to_kip
+﻿CẬP NHẬT – 2026-12-08 16:45:41
+Gói: 2026-12-08g_danh_muc_nhom
 Lý do / nội dung:
-   Tổ/kíp: thêm bảng Tổ, Nhân viên, Lịch chuyển ca (tab mới trong Danh mục); tự tính tổ của mỗi ca (fn_CrewOfShift, vw_OeeShiftCrew), tự đổi ca mỗi crewRotateDays (14) ngày sau ngày chuyển cuối; API /api/crew/current.
-1. Chạy 87_ToKip.sql ...
-   Changed database context to 'MES'.
-   87_ToKip: xong
+   Danh mục chia 4 nhóm (Máy & khuôn · Ca & nhân sự · Dừng máy & chất lượng · Thông số), ẩn tab Lý do lệch số đếm.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08f_to_kip_20261208_163046\Web
-   + MesWeb.exe
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08g_danh_muc_nhom_20261208_164541\Web
    + wwwroot\app.js
-   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261208.log:
-     2026-12-08 16:25:57 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-08 16:28:57 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-08 16:30:46 === MesWeb đã dừng ===
-     2026-12-08 16:30:50 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-08 16:30:50 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-08 16:34:19 Điều kiện đúc: tự lưu A-05 #785 CHANGE (3 thông số đổi)
+     2026-12-08 16:40:20 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-08 16:45:42 === MesWeb đã dừng ===
+     2026-12-08 16:45:45 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-08 16:45:45 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08f_to_kip_20261208_163046\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08g_danh_muc_nhom_20261208_164541\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

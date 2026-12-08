@@ -7,6 +7,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-08g – Danh mục chia 4 nhóm tab (gói `2026-12-08g_danh_muc_nhom`)
+- **Trạng thái:** ĐÃ CÀI 08/12/2026 16:45:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08g_danh_muc_nhom_20261208_164541`. Chỉ Web (JS), không SQL, không Collector.
+- **Nội dung:** Danh mục quá nhiều tab (18) → hàng nút nhóm (Máy & khuôn · Ca & nhân sự · Dừng máy & chất lượng · Thông số) + hàng tab con chỉ hiện tab của nhóm đang chọn; ẩn tab "Lý do lệch số đếm" trên web (bảng `ShotDiffReason` giữ nguyên, không xóa bảng nào); liên kết `#catalog?tab=…` mở đúng nhóm. File: `src/MesWeb/wwwroot/app.js` (`pageCatalog`).
+- **Đã kiểm:** ChayKiemTra catalog 0 lỗi ở 1366/375 trên MES_THU; bấm thử chuyển nhóm/tab/deep link đạt.
+- **Quay lại:** cài lại bản trong Backup trên hoặc `git revert` commit gói này.
+- Lưu ý: mục "2026-12-08g – Andon TV" bên dưới không phải gói (cùng chữ g, chỉ trùng tên).
+---
 ## 2026-12-08f – Tổ / kíp & Lịch chuyển ca (gói `2026-12-08f_to_kip`)
 - **Trạng thái:** ĐÃ CÀI 08/12/2026 16:30:54 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08f_to_kip_20261208_163046`. Có SQL (`Database\87_ToKip.sql`), không Collector.
 - **Nội dung:** 2 tổ luân phiên 2 tuần ngày / 2 tuần đêm. SQL 87_ToKip.sql: bảng Crew, Employee, CrewRoster, hàm fn_CrewOfShift, view vw_OeeShiftCrew, GRANT. Danh mục thêm tab Tổ / kíp, Nhân viên, Lịch chuyển ca (dòng trạng thái ca hiện tại + đổi ca dự kiến). Cài đặt hệ thống thêm `crewRotateDays` (mặc định 14, 0 = không tự đổi). Hoãn/kéo dài = thêm dòng lịch. HDSD có mục mới. API `/api/crew/current`.
@@ -2706,3 +2713,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-08e_ly_do_khac_goi_y** lúc 2026-12-08 15:45:01 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08e_ly_do_khac_goi_y_20261208_154452`
 
 > **Đã cài gói 2026-12-08f_to_kip** lúc 2026-12-08 16:30:54 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08f_to_kip_20261208_163046`
+
+> **Đã cài gói 2026-12-08g_danh_muc_nhom** lúc 2026-12-08 16:45:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08g_danh_muc_nhom_20261208_164541`
