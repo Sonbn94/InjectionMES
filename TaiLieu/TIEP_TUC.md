@@ -9,7 +9,7 @@
 - MSBuild: `C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe`. sqlcmd chạy từ PowerShell: `sqlcmd -S "localhost\SQLEXPRESS01" -E -d MES` (từ Bash lỗi kết nối).
 - Dịch vụ: `InjectionCollector`, `MesWeb` (HTTP 8080, HTTPS 8443 cho camera / app), `Grafana`, `MSSQL$SQLEXPRESS01`. Tác vụ: `InjectionMES_AgentWorker`, `InjectionMES_AgentDreaming`, `InjectionMES Backup`.
 - Máy chủ thử: DB `MES_THU` + `bin\ThuWeb` cổng 8099 (`CongCu\MayChuThu\`, xem `README.md` trong đó). Khi chạy SQL thử trên MES_THU: bỏ dòng `USE MES;`.
-- Server chỉ có **1 SSD** (C: và E: cùng ổ) → sao lưu DB + ảnh cần ra NAS/USB.
+- Ổ đĩa (08/12): C: còn ~34 GB trống (DB MES + MES_THU ở đây), D: ~1,9 TB trống (sao lưu `D:\MES_Backup`, ảnh `D:\MES_Anh`); không còn ổ E:.
 
 ## 2. Cách cập nhật server (đã chốt)
 1. Sửa `src\…` → build nếu đổi C#.
@@ -34,13 +34,13 @@
 - Tên thông số tiếng Việt: Danh mục → Tên / Nhóm thông số (bảng `ParamLabel` / `ParamGroup`); `PLABELS` trong app.js chỉ là dự phòng.
 - Camera / khung quét QR chỉ có khi mở **https://<server>:8443**; HTTP thì dùng app camera của điện thoại.
 - Quy đổi FANUC đã xác nhận: áp kgf/cm² = (raw − 3355392)/2576.61 × (36/D)², làm tròn; lực đẩy % = 100 − raw×100/65536 (`UWord`); T66 ×0.0001 s; lực kẹp D1218 ×0.1 Ton; D284 lỗi áp phun = áp suất (có bù). Máy .11 = D32 → áp ×1.265625.
-- Code tham khảo: `ShotReport.cs` (báo cáo shot 3 khách Samkwang / Seowon / UIL), `Xlsx.cs` (sửa .xlsx có sẵn), `CommMonitor.cs` (giám sát truyền thông), `src\FanucMatcher` (dò địa chỉ FOCAS, `DiaChi.csv`), `CongCu\XUAT_DU_LIEU_OCR.bat` (xuất ảnh bộ đếm → `E:\MES_DuLieuOCR`).
+- Code tham khảo: `ShotReport.cs` (báo cáo shot 3 khách Samkwang / Seowon / UIL), `Xlsx.cs` (sửa .xlsx có sẵn), `CommMonitor.cs` (giám sát truyền thông), `src\FanucMatcher` (dò địa chỉ FOCAS, `DiaChi.csv`), `CongCu\XUAT_DU_LIEU_OCR.bat` (xuất ảnh bộ đếm → `<ổ lưu trữ>:\MES_DuLieuOCR`).
 
 ## 5. Việc còn mở
 - **Moxa**: so shot MES với bộ đếm máy trên A-16/A-17 (địa chỉ Modbus lấy từ manual 2012, chưa ghi nhận đối chiếu trên module thật); 5 máy còn lại chờ đấu. Relay (SetOutput) chưa gắn chức năng – anh Sơn chốt sau.
 - **OCR local bộ đếm shot**: theo `KE_HOACH_OCR_LOCAL.md` khi đủ ≥ 500 ảnh nhãn tin cậy (mỗi kiểu ≥ 150; 01/12 mới 93).
 - **Báo cáo shot khách hàng**: Quản trị nạp file khách gửi gần nhất cho từng khách; khuôn trong file chưa có trong MES (Samkwang 7, Seowon 28, UIL 8) cần thêm mã tài sản. Email tự động chưa làm (cần người nhận + tài khoản gửi).
-- **Bảo mật**: đổi 3 mật khẩu cũ còn trong lịch sử git (`Scripts\doi_mat_khau.bat`); sao lưu ra ngoài ổ (NAS/USB).
+- **Bảo mật**: đổi 3 mật khẩu cũ còn trong lịch sử git (`Scripts\doi_mat_khau.bat`); sao lưu thêm 1 bản ra ngoài máy (NAS/Drive).
 - **FANUC chưa rõ**: gia tốc D296 (hệ số 1 chưa so màn hình), D1155 chưa rõ nghĩa, T66 A-02…05 = 0.01 s cần so màn hình máy.
 - Hai khuôn chưa có số tài sản: F971-REAR MAIN BTM#2, EF-BX620 2ND-POGO LOWER#1.
 - Báo lệch điều kiện đúc nâng cao, chuẩn hóa màu CSS (448 mã màu → biến): làm sau, ý kiến ở `KE_HOACH_MO_RONG.md`.

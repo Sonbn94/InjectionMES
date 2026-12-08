@@ -7,6 +7,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-08 – Dọn dẹp: gom gói tháng 12 (01–07) vào LuuTru, xóa Backup cũ, thu gọn chỉ dẫn Claude (không phải gói cài)
+- **Lý do:** anh Sơn yêu cầu dọn project, thu gọn chỉ dẫn lạc hậu và các file backup / update đi kèm.
+- **Đã làm:** gom 99 gói đã cài `CapNhat\2026-12-01a…2026-12-07n` → `LuuTru\GoiCapNhat_2026-12\` (chỉ giữ LyDo, DA_CAI, SQL: 226 file, 0,7 MB; bỏ bản sao exe/js/css/html ~200 MB – vẫn còn trong lịch sử git); giữ gói 08a/08b. Xóa 91 thư mục `Backup\<gói>_*` trước 06/12 (~190 MB; giữ 28 thư mục 06–08/12) và `bin\Debug` (18,6 MB). Thu gọn `CLAUDE.md`, `TaiLieu\TIEP_TUC.md` (51 → 8 KB), skill `giao-hydrogen` / `dong-goi-cai-dat` / `mes-sql-expert` (commit c747c88).
+- **Không đụng:** dịch vụ, DB, `Web\`, `Collector\`, `D:\MES_Backup`, `Data\`, `bin\ThuWeb` / `ThuData`, `MesAgent\`.
+- **Quay lại:** file gói cũ lấy từ git (`git show c747c88:CapNhat/<gói>/<file>`); `CapNhatTatCa.ps1` tự bỏ qua thư mục gói rỗng khi máy khác kéo bản mới.
+
+---
 ## 2026-12-08 (b) – Shot khuôn: % PM theo số bộ đếm khuôn + Trợ lý AI chỉ hỏi về MES (gói `2026-12-08b_pm_theo_bo_dem`)
 - **Cài:** 08/12/2026 08:05 (`Database\86_PmTheoBoDem.sql`, `Web\MesWeb.exe`, `huongdan.html`; không Collector; đã khởi động lại worker MES Agent, ChatWorker chạy lại không lỗi). Backup: `C:\InjectionMES\Backup\2026-12-08b_pm_theo_bo_dem_20261208_080525`
 - **Lý do:** anh Sơn yêu cầu % PM khuôn tính theo số thực tế trên bộ đếm khuôn; chỉ dùng shot máy khi chưa có lần đọc có ảnh và đã xác nhận (SM-X526B #9 trước báo 139% do cộng shot máy, bộ đếm chỉ ~93%). Kèm giới hạn Trợ lý AI chỉ hỏi đáp về MES/sản xuất của xưởng.
