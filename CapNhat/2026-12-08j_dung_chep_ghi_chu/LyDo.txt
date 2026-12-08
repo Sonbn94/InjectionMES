@@ -1,0 +1,1 @@
+﻿Lý do dừng tự động 'cùng lần dừng' chép cả ghi chú + lý do cấp 2 sang bản ghi sau của cùng lần dừng

@@ -80,7 +80,11 @@ namespace MesWeb
                 else if (shortCode != "" && !ongoing && (now - en).TotalSeconds >= run && sec >= shortMinSec && sec < minM * 60) { code = shortCode; why = "dừng ngắn"; }   // 4. dừng ngắn dưới ngưỡng hỏi (chờ chạy lại >= runSec mới chốt)
                 if (code == null) continue;
                 DowntimeLog.Write((string)r["Ids"], code, null, "Tự động: " + why, "auto", true);
-                int n = Sql.Exec("UPDATE dbo.StatusEvent SET ReasonCode = @r, UpdatedBy = @u WHERE ReasonCode IS NULL AND Status IN (0, 2, 3) AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
+                // 08/12/2026: "cùng lần dừng" chép cả ghi chú + lý do cấp 2 của bản ghi đã gán trong lần dừng (trước chỉ chép mã → bản ghi sau trống ghi chú)
+                string copyNote = why != "cùng lần dừng" ? "" :
+                    ", Note = ISNULL(Note, (SELECT TOP 1 x.Note FROM dbo.StatusEvent x WHERE x.ReasonCode = @r AND NULLIF(LTRIM(x.Note), N'') IS NOT NULL AND x.Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ',')) ORDER BY x.StartTime DESC)), " +
+                    "ReasonL2Json = ISNULL(ReasonL2Json, (SELECT TOP 1 x.ReasonL2Json FROM dbo.StatusEvent x WHERE x.ReasonCode = @r AND ISNULL(x.ReasonL2Json, N'') NOT IN (N'', N'[]') AND x.Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ',')) ORDER BY x.StartTime DESC))";
+                int n = Sql.Exec("UPDATE dbo.StatusEvent SET ReasonCode = @r, UpdatedBy = @u" + copyNote + " WHERE ReasonCode IS NULL AND Status IN (0, 2, 3) AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",
                                  "@r", code, "@u", "Tự động: " + why, "@ids", (string)r["Ids"]);
                 total += n;
                 if (n > 0 && !string.Equals(code, shortCode, StringComparison.OrdinalIgnoreCase)) { if (recalcFrom == null || st < recalcFrom) recalcFrom = st; if (recalcTo == null || en > recalcTo) recalcTo = en; }

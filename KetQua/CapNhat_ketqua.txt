@@ -1,20 +1,20 @@
-﻿CẬP NHẬT – 2026-12-08 20:33:03
-Gói: 2026-12-08i_agent_ho_so
+﻿CẬP NHẬT – 2026-12-08 20:56:36
+Gói: 2026-12-08j_dung_chep_ghi_chu
 Lý do / nội dung:
-   MES Agent: hồ sơ máy/khuôn tự sinh + Trợ lý AI tra sâu hơn (GĐ1)
+   Lý do dừng tự động 'cùng lần dừng' chép cả ghi chú + lý do cấp 2 sang bản ghi sau của cùng lần dừng
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08i_agent_ho_so_20261208_203303\Web
-   + wwwroot\huongdan.html
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08j_dung_chep_ghi_chu_20261208_205636\Web
+   + MesWeb.exe
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261208.log:
-     2026-12-08 20:28:47 Lý do dừng tự động: đã gán 7 sự kiện.
-     2026-12-08 20:30:47 Điều kiện đúc: tự lưu B-09 #787 CHANGE (4 thông số đổi)
-     2026-12-08 20:33:04 === MesWeb đã dừng ===
-     2026-12-08 20:33:06 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-08 20:33:06 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-08 20:48:37 Lý do dừng tự động: đã gán 3 sự kiện.
+     2026-12-08 20:51:36 Điều kiện đúc: tự lưu A-21 #790 CHANGE (2 thông số đổi)
+     2026-12-08 20:56:36 === MesWeb đã dừng ===
+     2026-12-08 20:56:39 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-08 20:56:39 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08i_agent_ho_so_20261208_203303\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08j_dung_chep_ghi_chu_20261208_205636\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
