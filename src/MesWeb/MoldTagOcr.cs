@@ -75,6 +75,20 @@ namespace MesWeb
             public long InTok, OutTok;
         }
 
+        static readonly System.Threading.SemaphoreSlim OcrGate = new System.Threading.SemaphoreSlim(3);
+
+        static bool IsAllowedProviderEndpoint(string engine, string endpoint)
+        {
+            Uri u;
+            if (!Uri.TryCreate(endpoint, UriKind.Absolute, out u)) return false;
+            if (!string.Equals(u.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)) return false;
+            if (string.Equals(engine, "gemini", StringComparison.OrdinalIgnoreCase))
+                return string.Equals(u.Host, "generativelanguage.googleapis.com", StringComparison.OrdinalIgnoreCase);
+            if (string.Equals(engine, "claude", StringComparison.OrdinalIgnoreCase))
+                return string.Equals(u.Host, "api.anthropic.com", StringComparison.OrdinalIgnoreCase);
+            return true;
+        }
+
         static readonly Dictionary<string, IMoldTagOcrProvider> Providers = new Dictionary<string, IMoldTagOcrProvider>(StringComparer.OrdinalIgnoreCase)
         {
             { "gemini", new GeminiOcrProvider() },
@@ -422,8 +436,11 @@ namespace MesWeb
             string engNow = eng ?? CurrentOptions().Engine;
             if (ep != null && engNow != "local_cmd")
             {
-                if (ep.Trim().Length > 200) throw new ApiException(400, "Địa chỉ (endpoint) tối đa 200 ký tự.");
-                sysPatch["moldOcrEndpoint"] = ep.Trim(); changes.Add("endpoint=" + (ep.Trim() == "" ? "(mặc định)" : ep.Trim()));
+                string epTrim = ep.Trim();
+                if (epTrim.Length > 200) throw new ApiException(400, "Địa chỉ (endpoint) tối đa 200 ký tự.");
+                if (epTrim != "" && (engNow == "gemini" || engNow == "claude") && !IsAllowedProviderEndpoint(engNow, epTrim))
+                    throw new ApiException(400, "Endpoint chỉ được là máy chủ chính thức của Google / Anthropic.");
+                sysPatch["moldOcrEndpoint"] = epTrim; changes.Add("endpoint=" + (epTrim == "" ? "(mặc định)" : epTrim));
             }
 
             if (sysPatch.Count > 0)
@@ -455,7 +472,8 @@ namespace MesWeb
             string dataUrl = c.S("photo", "");
             if (string.IsNullOrWhiteSpace(dataUrl)) throw new ApiException(400, "Chưa có ảnh tag khuôn.");
             byte[] jpeg = DecodeJpeg(dataUrl);
-            var opt = CurrentOptions(c.S("engine", null));
+            string reqEngine = c.Session != null && c.Session.Role >= Role.Admin ? c.S("engine", null) : null;
+            var opt = CurrentOptions(reqEngine);
             IMoldTagOcrProvider provider;
             if (!Providers.TryGetValue(opt.Engine, out provider))
                 throw new ApiException(400, "Bộ OCR không được hỗ trợ: " + opt.Engine);
@@ -463,7 +481,11 @@ namespace MesWeb
             byte[] apiJpeg = ShrinkJpegForApi(jpeg, 1024, 82);
             string usedModel;
             long ms;
-            OcrRawResult raw = RecognizeLogged(provider, apiJpeg, opt, SystemPrompt, "tag khuôn", out usedModel, out ms);
+            OcrRawResult raw;
+            if (!OcrGate.Wait(60000))
+                throw new ApiException(503, "Máy chủ đang bận đọc ảnh, thử lại sau ít giây.");
+            try { raw = RecognizeLogged(provider, apiJpeg, opt, SystemPrompt, "tag khuôn", out usedModel, out ms); }
+            finally { OcrGate.Release(); }
             var parsed = NormalizeParsed(raw.Fields);
             string matchedBy;
             var matched = FindExistingMold(parsed, out matchedBy);
@@ -662,6 +684,8 @@ namespace MesWeb
             object midObj; int? moldId = null;
             if (c.Body.TryGetValue("moldId", out midObj) && midObj != null && Convert.ToString(midObj) != "")
                 moldId = Convert.ToInt32(midObj, CultureInfo.InvariantCulture);
+            if (moldId.HasValue && moldId.Value > 0)
+                Access.RequireEdit("catalog", c, "Tài khoản chỉ có quyền Nhập mới, không được cập nhật khuôn đã có.");
             object vo;
             var vals = c.Body.TryGetValue("values", out vo) ? vo as Dictionary<string, object> : null;
             if (vals == null) throw new ApiException(400, "Thiếu dữ liệu khuôn cần lưu.");
@@ -1345,7 +1369,8 @@ namespace MesWeb
             string dataUrl = c.S("photo", "");
             if (string.IsNullOrWhiteSpace(dataUrl)) throw new ApiException(400, "Chưa có ảnh bộ đếm.");
             byte[] jpeg = DecodeJpeg(dataUrl);
-            var opt = CurrentOptions(c.S("engine", null));
+            string reqEngine = c.Session != null && c.Session.Role >= Role.Admin ? c.S("engine", null) : null;
+            var opt = CurrentOptions(reqEngine);
             IMoldTagOcrProvider provider;
             if (!Providers.TryGetValue(opt.Engine, out provider))
                 throw new ApiException(400, "Bộ OCR không được hỗ trợ: " + opt.Engine);
@@ -1353,7 +1378,11 @@ namespace MesWeb
             byte[] apiJpeg = ShrinkJpegForApi(jpeg, 900, 80);
             string usedModel;
             long ms;
-            OcrRawResult res = RecognizeLogged(provider, apiJpeg, opt, CounterPrompt, "bộ đếm", out usedModel, out ms);
+            OcrRawResult res;
+            if (!OcrGate.Wait(60000))
+                throw new ApiException(503, "Máy chủ đang bận đọc ảnh, thử lại sau ít giây.");
+            try { res = RecognizeLogged(provider, apiJpeg, opt, CounterPrompt, "bộ đếm", out usedModel, out ms); }
+            finally { OcrGate.Release(); }
             var f = res.Fields ?? new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
 
             string rawDigits = "";
@@ -1601,6 +1630,7 @@ namespace MesWeb
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var req = (HttpWebRequest)WebRequest.Create(url);
+            req.AllowAutoRedirect = false;
             req.Method = "POST";
             req.ContentType = "application/json; charset=utf-8";
             req.Timeout = timeoutMs;
@@ -1667,9 +1697,10 @@ namespace MesWeb
             {
                 if (string.IsNullOrEmpty(opt.ApiKey))
                     throw new ApiException(400, "Chưa cấu hình Gemini API Key. Quản trị vào Hệ thống → Cài đặt hệ thống (chip OCR) để nhập API Key (hoặc chuyển sang bộ OCR offline).");
-                string url = string.IsNullOrEmpty(opt.Endpoint)
-                    ? "https://generativelanguage.googleapis.com/v1beta/models/" + Uri.EscapeDataString(opt.Model) + ":generateContent"
-                    : opt.Endpoint;
+                string defaultUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + Uri.EscapeDataString(opt.Model) + ":generateContent";
+                string url = !string.IsNullOrEmpty(opt.Endpoint) && IsAllowedProviderEndpoint("gemini", opt.Endpoint)
+                    ? opt.Endpoint
+                    : defaultUrl;
 
                 var genCfg = Json.Obj("temperature", 0.0, "responseMimeType", "application/json", "maxOutputTokens", 320);
                 string mres = (SysSettings.Text("moldOcrMediaRes") ?? "").Trim().ToUpperInvariant();   // giảm token ảnh: LOW ≈ 280, MEDIUM ≈ 560, HIGH ≈ 1120 (mặc định Gemini 3)
@@ -1738,9 +1769,9 @@ namespace MesWeb
             {
                 if (string.IsNullOrEmpty(opt.ApiKey))
                     throw new ApiException(400, "Chưa cấu hình Claude API Key. Quản trị vào Hệ thống → Cài đặt hệ thống (chip OCR) để nhập API Key (sk-ant-...) hoặc cấu hình biến môi trường MES_AGENT_LLM_API_KEY trên server.");
-                string url = string.IsNullOrEmpty(opt.Endpoint)
-                    ? "https://api.anthropic.com/v1/messages"
-                    : opt.Endpoint;
+                string url = !string.IsNullOrEmpty(opt.Endpoint) && IsAllowedProviderEndpoint("claude", opt.Endpoint)
+                    ? opt.Endpoint
+                    : "https://api.anthropic.com/v1/messages";
                 string model = string.IsNullOrWhiteSpace(opt.Model) ? DefaultClaudeModel : opt.Model;
 
                 var payload = Json.Obj(

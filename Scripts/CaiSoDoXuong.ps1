@@ -32,6 +32,8 @@ check_for_plugin_updates = false
 
 [users]
 default_theme = dark
+allow_sign_up = false
+allow_org_create = false
 
 [date_formats]
 default_timezone = browser
@@ -46,6 +48,17 @@ hide_version = true
 # Mo http://server:3000 la vao thang so do xuong
 [dashboards]
 default_home_dashboard_path = C:/InjectionMES/Grafana/dashboards/00-so-do-xuong.json
+
+# Bao mat: Grafana chi dung trong LAN + Tailscale (firewall LocalSubnet), khong mo ra Internet
+[security]
+disable_gravatar = true
+cookie_samesite = strict
+
+[snapshots]
+external_enabled = false
+
+[public_dashboards]
+enabled = false
 
 # Server chi dung datasource MSSQL - khong nap plugin khac (them 18/11/2026, ToiUuServer2.ps1)
 [plugins]

@@ -169,6 +169,7 @@ namespace MesWeb
 
         static object SetStd(Ctx c)
         {
+            Access.RequireEdit("cond", c, "Tài khoản chỉ có quyền Nhập mới, không có quyền đặt / bỏ điều kiện CHUẨN.");
             int id = BodyInt(c, "id");
             bool on = c.S("on", "true") != "false";
             Std(c, id, on);

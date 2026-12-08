@@ -539,7 +539,11 @@ namespace MesWeb
                 if (s.CloudType == "folder" && !Path.IsPathRooted(s.Url)) throw new ApiException(400, "Nhập đường dẫn thư mục (\\\\máy\\thư mục hoặc E:\\…).");
                 if (s.CloudType == "email" && (s.SmtpHost == "" || s.MailTo == "")) throw new ApiException(400, "Nhập máy chủ SMTP và địa chỉ nhận.");
                 if (s.CloudType == "inet" && (s.Url == "" || s.User == "")) throw new ApiException(400, "Nhập địa chỉ Drive và tài khoản.");
-                if (s.CloudType == "inet") s.Url = InetDriveTarget.Origin(s.Url);   // lưu gọn https://mail.kbtech.biz
+            }
+            if (s.CloudType == "inet" && s.Url != "")
+            {
+                s.Url = InetDriveTarget.Origin(s.Url);   // lưu gọn https://mail.kbtech.biz
+                CheckPublicHttps(s.Url);
             }
             Save(s, c.Session.UserName);
             var now = ToJson(s, false); var diff = now.Where(kv => !old.ContainsKey(kv.Key) || Json.Write(old[kv.Key]) != Json.Write(kv.Value)).Select(kv => kv.Key + "=" + Json.Write(kv.Value));
@@ -702,6 +706,44 @@ namespace MesWeb
         ///    → user-fm-list-trash {data:{path:"trash/<thư mục>/"}} → user-fm-delete-file (xóa hẳn đúng file đó, không xóa cả thư mục).
         /// API nội bộ có thể đổi khi iNET nâng cấp – lỗi sẽ hiện ở Lịch sử + thông báo "Sự cố hệ thống MES".
         /// </summary>
+        static void CheckPublicHttps(string url)
+        {
+            const string msg = "Địa chỉ lưu trữ Internet phải là https công cộng.";
+            Uri u;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out u) || !string.Equals(u.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(u.DnsSafeHost))
+                throw new ApiException(400, msg);
+            System.Net.IPAddress[] addrs;
+            System.Net.IPAddress parsed;
+            if (System.Net.IPAddress.TryParse(u.DnsSafeHost, out parsed)) addrs = new[] { parsed };
+            else
+            {
+                try { addrs = System.Net.Dns.GetHostAddresses(u.DnsSafeHost); }
+                catch { throw new ApiException(400, msg); }
+            }
+            if (addrs == null || addrs.Length == 0) throw new ApiException(400, msg);
+            foreach (var raw in addrs)
+            {
+                var ip = raw.IsIPv4MappedToIPv6 ? raw.MapToIPv4() : raw;
+                if (System.Net.IPAddress.IsLoopback(ip)) throw new ApiException(400, msg);
+                byte[] b = ip.GetAddressBytes();
+                if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                {
+                    if (b[0] == 0 || b[0] == 10 || b[0] == 127 ||
+                        (b[0] == 169 && b[1] == 254) ||
+                        (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+                        (b[0] == 192 && b[1] == 168) ||
+                        (b[0] == 100 && b[1] >= 64 && b[1] <= 127))
+                        throw new ApiException(400, msg);
+                }
+                else if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+                {
+                    if (ip.Equals(System.Net.IPAddress.IPv6Any) || ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6Multicast || (b[0] & 0xFE) == 0xFC)
+                        throw new ApiException(400, msg);
+                }
+                else throw new ApiException(400, msg);
+            }
+        }
+
         class InetDriveTarget : ICloudTarget
         {
             readonly string _url, _user, _pass;
@@ -725,8 +767,10 @@ namespace MesWeb
 
             Dictionary<string, object> Send(string url, string json, bool login = false)
             {
+                CheckPublicHttps(url);
                 System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
                 var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
+                req.AllowAutoRedirect = false;
                 req.Method = "POST"; req.ContentType = "application/json"; req.Accept = "application/json"; req.CookieContainer = _jar;
                 req.UserAgent = "InjectionMES-SaoLuu"; req.Timeout = 60000; req.ReadWriteTimeout = 60000;
                 var body = Encoding.UTF8.GetBytes(json); req.ContentLength = body.Length;
@@ -798,7 +842,9 @@ namespace MesWeb
                 var a = Api("user-fm-fast-upload-file", Json.Obj("fileName", key, "nameAction", "", "size", size, "share_id", ""));
                 var v = MiniJson.Obj(a, "values"); string put = v == null ? "" : MiniJson.Str(v, "url", "");
                 if (put == "") throw new BackupException("Drive iNET không cấp địa chỉ tải lên (" + Msg(a) + ").");
+                CheckPublicHttps(put);
                 var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(put);
+                req.AllowAutoRedirect = false;
                 req.Method = "PUT"; req.ContentType = "application/octet-stream"; req.ContentLength = size; req.Timeout = 1800000; req.ReadWriteTimeout = 1800000; req.AllowWriteStreamBuffering = false;
                 using (var st = req.GetRequestStream()) using (var fs = File.OpenRead(local)) fs.CopyTo(st, 1 << 20);
                 try { using (var res = (System.Net.HttpWebResponse)req.GetResponse()) { if ((int)res.StatusCode >= 300) throw new BackupException("Tải lên kho Drive lỗi HTTP " + (int)res.StatusCode + "."); } }

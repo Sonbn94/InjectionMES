@@ -159,6 +159,7 @@ namespace MesWeb
                 if (!AllowedEndpoint(u)) { res.Error = "Địa chỉ push không thuộc dịch vụ push được phép."; return res; }
                 byte[] body = Encrypt(Encoding.UTF8.GetBytes(json), FromB64u(p256dh), FromB64u(auth));
                 var req = (HttpWebRequest)WebRequest.Create(u);
+                req.AllowAutoRedirect = false;
                 req.Method = "POST"; req.Timeout = 5000; req.ReadWriteTimeout = 5000;   // 03/12/2026 (D4.7): 5 giây / thiết bị
                 req.ContentType = "application/octet-stream"; req.ContentLength = body.Length;
                 req.Headers["Content-Encoding"] = "aes128gcm";

@@ -173,6 +173,7 @@ namespace MesWeb
                                      "FROM dbo.Machine m LEFT JOIN dbo.MachineLive l ON l.MachineId = m.MachineId WHERE m.Enabled = 1 ORDER BY m.SortOrder, m.Code").Rows.Cast<DataRow>().ToList();
             var outs = Sql.Query("SELECT MachineId, StartTime, EndTime FROM dbo.vw_CommOutage WHERE Status = 0 AND (EndTime IS NULL OR EndTime >= @a)", "@a", d7).Rows.Cast<DataRow>().ToList();
             var s1 = StatsBy(d1, now); var s1h = StatsBy(now.AddHours(-1), now);
+            bool showTech = c.Session != null && c.Session.Role >= Role.Engineer;
             var list = new List<object>();
             foreach (var m in machines)
             {
@@ -190,7 +191,7 @@ namespace MesWeb
                 Func<DateTime, int> outCount = from => outs.Count(x => Convert.ToInt32(x["MachineId"]) == id && (x["EndTime"] is DBNull || (DateTime)x["EndTime"] >= from));
                 double o24 = outMin(d1), o7 = outMin(d7);
                 Dictionary<string, object> a1, ah; s1.TryGetValue(id, out a1); s1h.TryGetValue(id, out ah);
-                list.Add(Json.Obj("machineId", id, "code", m["Code"], "ip", m["IpAddress"], "status", m["Status"], "since", m["StatusSince"], "lastUpdate", m["LastUpdate"], "ageSec", m["AgeSec"], "lastError", m["LastError"],
+                list.Add(Json.Obj("machineId", id, "code", m["Code"], "ip", showTech ? m["IpAddress"] : null, "status", m["Status"], "since", m["StatusSince"], "lastUpdate", m["LastUpdate"], "ageSec", m["AgeSec"], "lastError", showTech ? m["LastError"] : null,
                                   "up24", Math.Round(100.0 * (1 - o24 / (24 * 60)), 2), "up7", Math.Round(100.0 * (1 - o7 / (7 * 24 * 60)), 2),
                                   "outages24", outCount(d1), "outages7", outCount(d7), "outMin24", Math.Round(o24, 1), "outMin7", Math.Round(o7, 1),
                                   "h1", ah, "h24", a1));

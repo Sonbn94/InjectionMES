@@ -214,6 +214,7 @@ namespace MesWeb
 
         static object Delete(Ctx c)
         {
+            Access.RequireEdit("progress", c, "Tài khoản chỉ có quyền Nhập mới, không được xóa KHSX đã có.");
             int planId = BodyInt(c, "planId", 0);
             if (planId <= 0) throw new ApiException(400, "Thiếu thông tin: planId");
             var dt = Sql.Query("SELECT PlanCode, Source FROM dbo.ProductionPlan WHERE PlanId = @id", "@id", planId);
@@ -232,7 +233,7 @@ namespace MesWeb
             lock (_statLk)
             {
                 return Json.Obj(
-                    "file", _file,
+                    "file", string.IsNullOrEmpty(_file) ? _file : Path.GetFileName(_file),
                     "sheet", _sheet,
                     "lastCheck", _lastCheck,
                     "lastImport", _lastImport,

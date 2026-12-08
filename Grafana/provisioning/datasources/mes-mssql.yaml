@@ -11,7 +11,7 @@ datasources:
     url: localhost:14330
     user: mes_grafana
     isDefault: true
-    editable: true
+    editable: false
     jsonData:
       database: MES
       maxOpenConns: 10

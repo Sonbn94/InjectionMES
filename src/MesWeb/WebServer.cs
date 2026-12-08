@@ -177,6 +177,21 @@ namespace MesWeb
             ThreadPool.QueueUserWorkItem(_ => Handle(http));
         }
 
+        static bool ShouldSendHsts(HttpListenerRequest req)
+        {
+            try { if (!req.IsSecureConnection) return false; } catch { return false; }
+            string host = req.Headers["Host"];
+            if (string.IsNullOrWhiteSpace(host)) return false;
+            host = host.Trim();
+            if (host.StartsWith("[")) return false;
+            int colon = host.IndexOf(':');
+            if (colon >= 0) host = host.Substring(0, colon);
+            // LAN dùng http://MES-SERVER:8080 không có dấu chấm — chỉ bật HSTS cho tên miền thật trên HTTPS
+            if (host.Length == 0 || host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host.IndexOf('.') < 0) return false;
+            IPAddress ip;
+            return !IPAddress.TryParse(host, out ip);
+        }
+
         void Handle(HttpListenerContext http)
         {
             var swReq = System.Diagnostics.Stopwatch.StartNew(); bool apiReq = false;
@@ -186,7 +201,8 @@ namespace MesWeb
                 res.Headers["X-Content-Type-Options"] = "nosniff";
                 res.Headers["X-Frame-Options"] = "DENY";
                 res.Headers["Referrer-Policy"] = "same-origin";
-                res.Headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'";
+                res.Headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'";
+                if (ShouldSendHsts(http.Request)) res.Headers["Strict-Transport-Security"] = "max-age=31536000";
 
                 string path = http.Request.Url.AbsolutePath;
                 apiReq = path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
@@ -257,7 +273,11 @@ namespace MesWeb
                     bool ok = true;
                     for (int i = 0; i < parts.Length && ok; i++)
                     {
-                        if (r.Parts[i].StartsWith("{")) vars[r.Parts[i].Trim('{', '}')] = Uri.UnescapeDataString(parts[i]);
+                        if (r.Parts[i].StartsWith("{"))
+                        {
+                            try { vars[r.Parts[i].Trim('{', '}')] = Uri.UnescapeDataString(parts[i]); }
+                            catch (UriFormatException) { throw new ApiException(400, "Đường dẫn không hợp lệ."); }
+                        }
                         else ok = string.Equals(r.Parts[i], parts[i], StringComparison.OrdinalIgnoreCase);
                     }
                     if (!ok) continue;
@@ -317,7 +337,8 @@ namespace MesWeb
 
                 if (req.HasEntityBody && !route.RawBody)
                 {
-                    if (req.ContentLength64 > MaxBody) throw new ApiException(413, "Dữ liệu gửi lên quá lớn.");
+                    int maxBody = route.MinRole.HasValue ? MaxBody : 65536;   // route ẩn danh chỉ nhận tối đa 64 KB
+                    if (req.ContentLength64 > maxBody) throw new ApiException(413, "Dữ liệu gửi lên quá lớn.");
                     string text;
                     using (var sr = new StreamReader(req.InputStream, Encoding.UTF8))       // đọc có giới hạn: gửi kiểu chunked không có Content-Length (24/11/2026)
                     {
@@ -325,7 +346,7 @@ namespace MesWeb
                         while ((k = sr.Read(buf, 0, buf.Length)) > 0)
                         {
                             sbb.Append(buf, 0, k);
-                            if (sbb.Length > MaxBody) throw new ApiException(413, "Dữ liệu gửi lên quá lớn.");
+                            if (sbb.Length > maxBody) throw new ApiException(413, "Dữ liệu gửi lên quá lớn.");
                         }
                         text = sbb.ToString();
                     }
@@ -471,7 +492,9 @@ namespace MesWeb
             var res = http.Response;
             if (http.Request.HttpMethod != "GET" && http.Request.HttpMethod != "HEAD") { res.StatusCode = 405; return; }
             if (path == "/" || path == "") path = "/index.html";
-            string rel = Uri.UnescapeDataString(path).TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
+            string rel;
+            try { rel = Uri.UnescapeDataString(path).TrimStart('/').Replace('/', Path.DirectorySeparatorChar); }
+            catch (UriFormatException) { res.StatusCode = 400; return; }
             string full = Path.GetFullPath(Path.Combine(_root, rel));
             string ext = Path.GetExtension(full);
             // chỉ phục vụ file nằm TRONG wwwroot và có đuôi cho phép

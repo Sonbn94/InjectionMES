@@ -7,6 +7,19 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-08h – Bảo mật trước khi mở Internet (gói `2026-12-08h_bao_mat_internet`)
+- **Trạng thái:** ĐÃ CÀI 08/12/2026 17:28:19 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08h_bao_mat_internet_20261208_172811`. Chỉ Web (C#), không SQL, không Collector.
+- **Nội dung:**
+  - Siết bảo mật MesWeb trước khi mở cổng 443 ra Internet: `/api/setup` chỉ từ localhost; chống dò mật khẩu theo IP và theo tài khoản (ngoài LAN), giới hạn đoán cookie ghi nhớ.
+  - Đổi mật khẩu / đổi vai trò / khóa tài khoản thì hủy phiên cũ; HSTS khi truy cập bằng tên miền HTTPS, CSP chặt hơn; giới hạn 64 KB cho API ẩn danh.
+  - Chặn gọi URL nội bộ ở sao lưu Internet + OCR, tắt redirect; chặn thêm đuôi file nguy hiểm khi tải lên.
+  - Bổ sung kiểm quyền Sửa/Xóa (điều kiện chuẩn, xóa KHSX, khuôn); ẩn IP máy / lỗi kỹ thuật / đường dẫn máy chủ với vai trò thấp; nhật ký Agent chỉ Kỹ sư trở lên.
+  - Cấu hình máy chủ đã làm tay 08/12: bật Windows Firewall cả 3 hồ sơ (chặn mặc định chiều vào), RDP chỉ LocalSubnet (+Tailscale), cổng 443 cho mọi nơi để NAT từ router, tắt dịch vụ SQL Browser + luật 1433/1434, tắt luật thừa (Wireless Display, Solitaire, Remote Assistance); sao lưu firewall ở `RiengTu\` (không commit).
+  - Grafana: `custom.ini` thêm allow_sign_up/allow_org_create = false, [security] disable_gravatar + cookie_samesite strict, tắt external snapshots + public dashboards; datasource `editable: false`; đã khởi động lại Grafana; `CaiGrafana.ps1` / `CaiSoDoXuong.ps1` cập nhật tương ứng. Grafana KHÔNG mở ra Internet.
+- **Đã kiểm:** build 0 lỗi; ChayKiemTra toàn bộ 31 trang × 3 cỡ 0 lỗi; API 8099: CSP có base-uri/object-src/form-action, không HSTS trên http, URL % hỏng → 404 (không 500), login body 100 KB → 413, sai mật khẩu lần 6 → 429, /api/setup từ IP LAN → 403.
+- **Quay lại:** cài lại bản trong Backup trên hoặc `git revert` commit gói này; firewall: `netsh advfirewall import` file sao lưu trong `RiengTu\`.
+
+---
 ## 2026-12-08g – Danh mục chia 4 nhóm tab (gói `2026-12-08g_danh_muc_nhom`)
 - **Trạng thái:** ĐÃ CÀI 08/12/2026 16:45:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08g_danh_muc_nhom_20261208_164541`. Chỉ Web (JS), không SQL, không Collector.
 - **Nội dung:** Danh mục quá nhiều tab (18) → hàng nút nhóm (Máy & khuôn · Ca & nhân sự · Dừng máy & chất lượng · Thông số) + hàng tab con chỉ hiện tab của nhóm đang chọn; ẩn tab "Lý do lệch số đếm" trên web (bảng `ShotDiffReason` giữ nguyên, không xóa bảng nào); liên kết `#catalog?tab=…` mở đúng nhóm. File: `src/MesWeb/wwwroot/app.js` (`pageCatalog`).
@@ -2715,3 +2728,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-08f_to_kip** lúc 2026-12-08 16:30:54 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08f_to_kip_20261208_163046`
 
 > **Đã cài gói 2026-12-08g_danh_muc_nhom** lúc 2026-12-08 16:45:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08g_danh_muc_nhom_20261208_164541`
+
+> **Đã cài gói 2026-12-08h_bao_mat_internet** lúc 2026-12-08 17:28:19 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08h_bao_mat_internet_20261208_172811`

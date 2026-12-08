@@ -1,20 +1,20 @@
-﻿CẬP NHẬT – 2026-12-08 16:45:41
-Gói: 2026-12-08g_danh_muc_nhom
+﻿CẬP NHẬT – 2026-12-08 17:28:11
+Gói: 2026-12-08h_bao_mat_internet
 Lý do / nội dung:
-   Danh mục chia 4 nhóm (Máy & khuôn · Ca & nhân sự · Dừng máy & chất lượng · Thông số), ẩn tab Lý do lệch số đếm.
+   Siết bảo mật MesWeb trước khi mở cổng 443 ra Internet: khởi tạo /api/setup chỉ từ localhost; chống dò mật khẩu theo IP và theo tài khoản (ngoài LAN), giới hạn đoán cookie ghi nhớ; đổi mật khẩu / đổi vai trò / khóa tài khoản thì hủy phiên cũ; HSTS khi truy cập bằng tên miền HTTPS, CSP chặt hơn; giới hạn 64 KB cho API ẩn danh; chặn gọi URL nội bộ ở sao lưu Internet + OCR, tắt redirect; chặn thêm đuôi file nguy hiểm khi tải lên; bổ sung kiểm quyền Sửa/Xóa (điều kiện chuẩn, xóa KHSX, khuôn); ẩn IP máy / lỗi kỹ thuật / đường dẫn máy chủ với vai trò thấp; nhật ký Agent chỉ Kỹ sư trở lên.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08g_danh_muc_nhom_20261208_164541\Web
-   + wwwroot\app.js
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08h_bao_mat_internet_20261208_172811\Web
+   + MesWeb.exe
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261208.log:
-     2026-12-08 16:34:19 Điều kiện đúc: tự lưu A-05 #785 CHANGE (3 thông số đổi)
-     2026-12-08 16:40:20 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-08 16:45:42 === MesWeb đã dừng ===
-     2026-12-08 16:45:45 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-08 16:45:45 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-08 17:18:16 Lý do dừng tự động: đã gán 2 sự kiện.
+     2026-12-08 17:22:16 Lý do dừng tự động: bỏ dừng ngắn ở 4 sự kiện (dừng dài)
+     2026-12-08 17:28:11 === MesWeb đã dừng ===
+     2026-12-08 17:28:15 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-08 17:28:15 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08g_danh_muc_nhom_20261208_164541\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08h_bao_mat_internet_20261208_172811\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

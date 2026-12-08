@@ -115,6 +115,11 @@ namespace MesWeb
         /// <summary>Lần chạy đầu tiên (bảng AppUser trống): tạo tài khoản Quản trị.</summary>
         static object Setup(Ctx c)
         {
+            System.Net.IPAddress ip;
+            if (!System.Net.IPAddress.TryParse(c.Client ?? "", out ip)) ip = null;
+            if (ip != null && ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+            if (ip == null || !System.Net.IPAddress.IsLoopback(ip))
+                throw new ApiException(403, "Chỉ khởi tạo được từ chính máy chủ (localhost).");
             string user = c.Need("userName"), pass = c.S("password", "");
             string err = Passwords.CheckStrength(pass);
             if (err != null) throw new ApiException(400, err);
@@ -132,8 +137,12 @@ namespace MesWeb
         static object Login(Ctx c)
         {
             string user = c.Need("userName"), pass = c.S("password", "");
-            string key = user + "|" + c.Client;
-            int locked = LoginThrottle.Begin(key);
+            bool lan = NetZone.IsLan(c.Client);
+            string key = "uip|" + c.Client + "|" + user, ipKey = "ip|" + c.Client, userKey = "user|" + user;
+            // khóa theo IP (4×) và theo user ngoài LAN (2×) dùng hằng số tránh 1 IP thử nhiều tài khoản hoặc nhiều IP dò 1 tài khoản Internet
+            int lockIp = LoginThrottle.Check(ipKey), lockUser = lan ? 0 : LoginThrottle.Check(userKey);
+            int lockKey = (lockIp > 0 || lockUser > 0) ? LoginThrottle.Check(key) : LoginThrottle.Begin(key);
+            int locked = Math.Max(lockKey, Math.Max(lockIp, lockUser));
             if (locked > 0) throw new ApiException(429, "Đăng nhập sai quá nhiều lần. Thử lại sau " + locked + " giây.");
 
             var t = Sql.Query("SELECT UserId, UserName, FullName, Role, PasswordHash, Salt, Iterations, Active, MustChangePassword, VpnAccess FROM dbo.AppUser WHERE UserName = @u", "@u", user);
@@ -142,6 +151,8 @@ namespace MesWeb
                       && Passwords.Verify(pass, (byte[])t.Rows[0]["Salt"], Convert.ToInt32(t.Rows[0]["Iterations"]), (byte[])t.Rows[0]["PasswordHash"]);
             if (!ok)
             {
+                LoginThrottle.Begin(ipKey, 4);
+                if (!lan) LoginThrottle.Begin(userKey, 2);
                 Sql.Audit(user, c.Client, "Đăng nhập thất bại");
                 throw new ApiException(401, "Sai tên đăng nhập hoặc mật khẩu, hoặc tài khoản đã bị khóa.");
             }
@@ -188,7 +199,13 @@ namespace MesWeb
             Passwords.Set(c.Session.UserId, pw, false);
             c.Session.MustChange = false;
             Sessions.RemoveUser(c.Session.UserId, c.Session.Token);                // phiên đang mở ở thiết bị khác cũng phải đăng nhập lại
-            RememberTokens.RemoveUser(c.Session.UserId, WebServer.RememberOf(c));   // thiết bị khác đã ghi nhớ phải đăng nhập lại bằng mật khẩu mới
+            bool hadRem = !string.IsNullOrEmpty(WebServer.RememberOf(c));
+            RememberTokens.RemoveUser(c.Session.UserId);                            // xóa mọi LoginToken cũ (kể cả thiết bị hiện tại)
+            if (hadRem)
+            {
+                string rem = RememberTokens.Create(c.Session.UserId, c.Client, c.Http.Request.UserAgent);
+                if (rem != null) c.SetCookies.Add(WebServer.RememberCookie(c, rem)); else WebServer.ClearRememberCookie(c);
+            }
             c.Audit("Đổi mật khẩu");
             return null;
         }
@@ -2091,13 +2108,18 @@ namespace MesWeb
             if (n == 0) throw new ApiException(404, "Không tìm thấy người dùng.");
             if (pass != "") Passwords.Set(id, pass, true);
             if (renamed) Access.RenameOrRemoveUser(oldUser, newUser);
+            bool roleChanged = !string.Equals(oldRole, role.ToString(), StringComparison.OrdinalIgnoreCase);
             if (id == c.Session.UserId)
             {
                 c.Session.UserName = newUser;
                 c.Session.FullName = full;
-                if (renamed) Sessions.RemoveUser(id, c.Session.Token);
+                if (renamed || pass != "" || roleChanged)
+                {
+                    Sessions.RemoveUser(id, c.Session.Token);
+                    RememberTokens.RemoveUser(id);
+                }
             }
-            else if (!active || pass != "" || renamed)
+            else if (!active || pass != "" || renamed || roleChanged)
             {
                 Sessions.RemoveUser(id);
                 RememberTokens.RemoveUser(id);   // buộc đăng nhập lại (cả máy đã ghi nhớ)

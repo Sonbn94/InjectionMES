@@ -201,7 +201,10 @@ namespace MesWeb
         public static Session Restore(string token, string client, string userAgent, out string newToken)
         {
             newToken = null;
-            if (string.IsNullOrEmpty(token) || token.Length != 64) return null;
+            string remKey = "rem|" + client;
+            if (LoginThrottle.Check(remKey) > 0) return null;   // IP đoán token remember quá ngưỡng → bỏ qua cookie, không ném lỗi
+            if (string.IsNullOrEmpty(token)) return null;
+            if (token.Length != 64) { LoginThrottle.Hit(remKey, 20); return null; }   // 20 lần/cửa sổ: chống dò cookie remember khi mở ra Internet
             var h = HashOf(token);
             string hk = Convert.ToBase64String(h);
             lock (LockForHash(hk))
@@ -218,7 +221,7 @@ namespace MesWeb
                 {
                     var t = Sql.Query("SELECT u.UserId, u.UserName, u.FullName, u.Role, u.MustChangePassword, u.VpnAccess FROM dbo.LoginToken k " +
                                       "JOIN dbo.AppUser u ON u.UserId = k.UserId WHERE k.TokenHash = @h AND k.ExpiresAt > SYSDATETIME() AND u.Active = 1", "@h", h);
-                    if (t.Rows.Count != 1) { Remove(token); return null; }
+                    if (t.Rows.Count != 1) { LoginThrottle.Hit(remKey, 20); Remove(token); return null; }
                     var r = t.Rows[0];
                     Role role;
                     if (!Enum.TryParse(Convert.ToString(r["Role"]), true, out role)) return null;
@@ -285,8 +288,17 @@ namespace MesWeb
         class Entry { public int Tries; public DateTime Until, First; }
         static readonly ConcurrentDictionary<string, Entry> Map = new ConcurrentDictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>Gọi trước khi kiểm mật khẩu. Trả số giây còn bị khóa (0 = được thử).</summary>
-        public static int Begin(string key)
+        /// <summary>Kiểm tra khóa có đang bị chặn không (không tăng đếm). Trả số giây còn lại (0 = được thử).</summary>
+        public static int Check(string key)
+        {
+            Entry e;
+            if (!Map.TryGetValue(key, out e)) return 0;
+            var now = DateTime.Now;
+            lock (e) { return e.Until > now ? (int)(e.Until - now).TotalSeconds + 1 : 0; }
+        }
+
+        /// <summary>Tăng đếm với ngưỡng maxTries (trả số giây bị khóa nếu vừa chạm ngưỡng, 0 = được thử).</summary>
+        public static int Hit(string key, int maxTries)
         {
             var now = DateTime.Now;
             if (Map.Count > 2000)
@@ -295,11 +307,17 @@ namespace MesWeb
             lock (e)
             {
                 if (e.Until > now) return (int)(e.Until - now).TotalSeconds + 1;
-                int win = SysSettings.Int("loginWindowMin"), max = SysSettings.Int("loginMaxFails"), lockMin = SysSettings.Int("loginLockMin");   // Cài đặt hệ thống
+                int win = SysSettings.Int("loginWindowMin"), lockMin = SysSettings.Int("loginLockMin");   // Cài đặt hệ thống
                 if ((now - e.First).TotalMinutes > win) { e.Tries = 0; e.First = now; }
-                if (++e.Tries > max) { e.Until = now.AddMinutes(lockMin); e.Tries = 0; e.First = now; return lockMin * 60; }
+                if (++e.Tries > maxTries) { e.Until = now.AddMinutes(lockMin); e.Tries = 0; e.First = now; return lockMin * 60; }
                 return 0;
             }
+        }
+
+        /// <summary>Gọi trước khi kiểm mật khẩu (ngưỡng factor × loginMaxFails). Trả số giây còn bị khóa (0 = được thử).</summary>
+        public static int Begin(string key, int factor = 1)
+        {
+            return Hit(key, SysSettings.Int("loginMaxFails") * factor);
         }
 
         public static void Success(string key) { Entry e; Map.TryRemove(key, out e); }

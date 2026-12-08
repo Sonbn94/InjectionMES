@@ -185,7 +185,7 @@ namespace MesWeb
         {
             s.Map("GET", "/api/agent/dashboard", Role.Viewer, Dashboard);
             s.Map("GET", "/api/agent/badge", Role.Viewer, Badge);
-            s.Map("GET", "/api/agent/logs", Role.Viewer, Logs);
+            s.Map("GET", "/api/agent/logs", Role.Engineer, Logs);
             s.Map("POST", "/api/agent/shift-note", Role.Supervisor, ShiftNote);
             s.Map("POST", "/api/agent/outbox/ack", Role.Supervisor, OutboxAck);
             s.Map("POST", "/api/agent/task/close", Role.Supervisor, TaskClose);

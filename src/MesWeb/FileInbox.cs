@@ -17,7 +17,10 @@ namespace MesWeb
         static readonly HashSet<string> BlockedExt = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             ".exe", ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse",
-            ".wsf", ".wsh", ".msi", ".msp", ".scr", ".com", ".pif", ".hta", ".cpl", ".dll", ".sys", ".up"
+            ".wsf", ".wsh", ".msi", ".msp", ".scr", ".com", ".pif", ".hta", ".cpl", ".dll", ".sys", ".up",
+            ".html", ".htm", ".xhtml", ".shtml", ".svg", ".svgz", ".xml", ".xsl", ".mht", ".mhtml",
+            ".lnk", ".url", ".scf", ".reg", ".jar", ".ws", ".msc", ".appref-ms", ".settingcontent-ms",
+            ".iso", ".img", ".vhd", ".vhdx"
         };
         static readonly Dictionary<string, string> MimeMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -43,8 +46,15 @@ namespace MesWeb
             string cfg = SysSettings.Text("uploadDir");
             if (!string.IsNullOrWhiteSpace(cfg))
             {
-                try { return Path.GetFullPath(cfg.Trim()); }
-                catch { throw new ApiException(500, "Đường dẫn thư mục lưu file không hợp lệ: " + cfg); }
+                string full;
+                try { full = Path.GetFullPath(cfg.Trim()); }
+                catch { throw new ApiException(500, "Đường dẫn thư mục lưu file không hợp lệ."); }
+                string fullDir = full.TrimEnd('\\', '/') + "\\";
+                string baseDir = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd('\\', '/') + "\\";
+                string wwwDir = Path.GetFullPath(Path.Combine(baseDir, "wwwroot")).TrimEnd('\\', '/') + "\\";
+                if (fullDir.StartsWith(baseDir, StringComparison.OrdinalIgnoreCase) || fullDir.StartsWith(wwwDir, StringComparison.OrdinalIgnoreCase))
+                    throw new ApiException(500, "Thư mục lưu file không được nằm trong thư mục chương trình MES.");
+                return full;
             }
             if (Directory.Exists(@"E:\")) return @"E:\MES_NhanFile";
             if (Directory.Exists(@"D:\")) return @"D:\MES_NhanFile";

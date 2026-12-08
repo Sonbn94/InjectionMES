@@ -368,7 +368,14 @@ namespace MesWeb
         static object Photo(Ctx c)
         {
             NeedInstalled();
-            var f = Sql.Scalar("SELECT FileName FROM dbo.CsPhoto WHERE Id = @i", "@i", c.RInt("id")) as string;
+            var dt = Sql.Query("SELECT FileName, Attached, UploadedBy FROM dbo.CsPhoto WHERE Id = @i", "@i", c.RInt("id"));
+            if (dt.Rows.Count == 0) throw new ApiException(404, "Không có ảnh.");
+            var r = dt.Rows[0];
+            bool attached = !(r["Attached"] is DBNull) && Convert.ToBoolean(r["Attached"]);
+            string uploader = r["UploadedBy"] as string;
+            if (!attached && (c.Session == null || (c.Session.Role != Role.Admin && !string.Equals(uploader, c.Session.UserName, StringComparison.OrdinalIgnoreCase))))
+                throw new ApiException(404, "Không có ảnh.");
+            var f = r["FileName"] as string;
             if (f == null) throw new ApiException(404, "Không có ảnh.");
             byte[] bytes = PhotoStore.Read(f);
             if (bytes == null) throw new ApiException(404, "Ảnh đã được dọn.");
