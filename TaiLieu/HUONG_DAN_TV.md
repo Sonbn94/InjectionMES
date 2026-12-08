@@ -20,5 +20,11 @@ Playlist nằm trong cơ sở dữ liệu của Grafana nên tạo bằng tài k
 - Đặt lệnh trên vào **Startup** của Windows để TV tự mở khi bật máy; tắt chế độ ngủ màn hình.
 - Sửa nội dung dashboard: đăng nhập admin Grafana (TV không sửa được).
 
+## TV Android (Smart TV) – hình bị kéo dãn / mất hàng dưới (08/12/2026)
+Nguyên nhân: trình duyệt TV Android báo khung nhìn nhỏ (thường 960×540 dù màn 4K/FHD), còn dashboard thiết kế cho **1920×1080** – hàng của Grafana cao cố định 30 px nên ngang co lại, dọc bị cắt.
+1. Thêm `&autofitpanels` vào địa chỉ để dashboard luôn vừa khít chiều cao màn hình: `http://192.168.10.10:3000/d/mes-floor?kiosk&autofitpanels` (playlist: `.../playlists/play/<mã>?kiosk&autofitpanels`).
+2. Mở bằng app **Grafana TV 1.2** (app tự build của xưởng, nguồn `GrafanaTV_source`): ô *Khung thiết kế* = `1920`, *Zoom* = `100` → app khóa khung nhìn 1920×1080 rồi co vừa màn hình, đúng tỉ lệ như trên máy tính. App tự thêm `kiosk&autofitpanels`.
+3. Muốn luân phiên nhiều dashboard: dùng **1 link playlist** (`Scripts\TaoPlaylistGrafana.ps1`) thay cho nhiều link trong app – Grafana chuyển màn trong cùng trang, không tải lại toàn bộ (~5 MB JS mỗi lần) nên nhanh hơn nhiều trên TV.
+
 ## Sửa / thêm panel Andon
 Nguồn: `CongCu\TaoDashboardAndon.ps1` (chỉnh rồi chạy lại để ghi `Grafana\dashboards\05-andon-tv.json`; Grafana tự nạp lại sau tối đa 60 giây). Dữ liệu lấy từ view `vw_MachineOverview`, `vw_MoldShotStatus`, `vw_CsActionFlat`, `vw_CsResultFlat` (tài khoản chỉ đọc `mes_grafana`).
