@@ -487,6 +487,7 @@ class LiveAgentRunner:
                     )
 
         machine_wiki = self.mem.read_file(f"wiki/machines/{mc}.md") if mc else ""
+        machine_qc = self.mem.read_file(f"qc/machines/{mc}.md") if mc else ""
         task_md = self.mem.read_file(f"tasks/{ref_task}.md") if ref_task else ""
         machine_snap = self.db.read_query("machines_now", {"machine_code": mc}) if mc else []
         open_tasks = self.mem.list_open_tasks()
@@ -683,6 +684,7 @@ class LiveAgentRunner:
             "handover_sql_bundle": handover_bundle,
             "open_tasks": open_tasks,
             "machine_wiki": machine_wiki[:wiki_limit] if machine_wiki else None,
+            "machine_qc": machine_qc[:1100] if machine_qc else None,
             "ref_task_content": task_md[:wiki_limit] if task_md else None,
         }
         extra_hint = (

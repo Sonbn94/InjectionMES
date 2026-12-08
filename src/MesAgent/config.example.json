@@ -29,6 +29,12 @@
     "handover_times": ["07:45", "19:45"],
     "daily_token_budget": 1200000
   },
+  "qc_import": {
+    "enabled": true,
+    "inbox_dir": "D:\\MES_NhanFile",
+    "pattern": "KakaoTalk_*.txt",
+    "check_interval_sec": 600
+  },
   "chat": {
     "daily_tokens": 300000
   },

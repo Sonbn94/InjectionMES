@@ -7,6 +7,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-08e – Agent AI: nhập log Kakao QC-INJ làm dữ liệu chất lượng
+- **Lý do:** bổ sung lịch sử kiểm tra chất lượng PQC (lỗi phát sinh theo máy, model, item, cavity) từ nhóm KakaoTalk `QC-INJ` để Trợ lý AI và Live Agent tra cứu khi phân tích sự cố / trả lời hỏi đáp.
+- **Nội dung:** (1) `src/MesAgent/agent/qc_kakao.py` (`parse_kakao`, `import_files`, `query`) phân tích tệp `KakaoTalk_*.txt` (UTF-8), ẩn danh hoàn toàn (không lưu tên người gửi hay `@nhắc tên`), chuẩn hóa mã máy (`A3`→`A-03`, `B1+4`→`B-01`, `B-04`), gộp `qc/pqc_records.jsonl` không trùng theo SHA-1 và sinh tóm tắt `qc/machines/*.md`, `qc/models/*.md`, `qc/_TONG_HOP.md`; (2) `worker.py` tự kiểm tra `qc_import.inbox_dir` (mặc định `D:\MES_NhanFile`, chu kỳ 600 giây) và có CLI `src/MesAgent/import_qc_kakao.py`; (3) tool `qc_history` cấp cho cả Live Agent và Chat hỏi đáp; (4) `runner.py` nạp sẵn `machine_qc` theo máy.
+- **Chuẩn hóa vòng 2:** gắn thẻ lỗi chuẩn hóa `defect_tags` (26 thẻ lỗi chính + `khác`) để gom nhóm tóm tắt theo `model · item · thẻ (cav)` và `top_defects`; lọc mã máy hợp lệ theo `wiki/machines/*.md` (mặc định `A-01..A-25`, `B-01..B-14`), mã ngoài tập chỉ giữ `machine_raw` và trả `count: 0` khi truy vấn.
+- **Cách dùng:** tải tệp xuất lịch sử KakaoTalk (`KakaoTalk_*.txt`) lên máy chủ qua trang **Tải file lên server** (`D:\MES_NhanFile`), Agent tự động nạp trong ≤ 10 phút; hoặc chạy tay `python import_qc_kakao.py --config <config.json> [--inbox D:\MES_NhanFile] [--force]`.
+- **Kiểm tra:** `py_compile` đạt; import log 08/07–08/12/2026 = 4.256 phiếu (~1 s, chạy lại không trùng, không còn `@tên`, chỉ 110 phiếu thẻ `khác`); `qc_history` thử qua ChatToolExecutor (lọc model/lỗi không dấu, tham số sai kiểu, mã máy rác A92); đã nạp vào `memory_thu` và `memory` thật.
+- **Áp dụng:** 08/12/2026 13:50 khởi động lại tác vụ `InjectionMES_AgentWorker` (không Web/Collector/SQL).
+- **Quay lại:** `git revert` commit này và đặt `"qc_import": {"enabled": false}` trong `config.json` (thư mục `memory/qc/` giữ nguyên không ảnh hưởng luồng khác).
+
+---
 ## 2026-12-08 (d) – Log Web: ghi nhật ký bị từ chối quyền, bỏ log ngắt kết nối, deadlock tự nối lý do dừng, OCR JSON hỏng (gói `2026-12-08d_log_web_tu_choi_quyen`)
 - **Cài:** 08/12/2026 12:41 (`Web\MesWeb.exe`; không SQL, không Collector). Backup: `C:\InjectionMES\Backup\2026-12-08d_log_web_tu_choi_quyen_20261208_124132`.
 - **Nội dung:** rà log Web + nhật ký thao tác 08/12: (1) bị từ chối quyền (VPN/4G, Phân quyền, vai trò thấp) giờ ghi AuditLog "Bị từ chối quyền", chống lặp 10 phút/người/API; (2) bỏ ghi log khi máy khách tự ngắt kết nối (HttpListenerException ~100 dòng rác/tuần); (3) job tự nối lý do dừng bị deadlock (SQL 1205) → chạy lại ở lần gọi kế tiếp, không chờ 20 s; (4) OCR: Gemini trả JSON hỏng → thử cặp key/model khác, hết cặp thì báo 502 "AI trả kết quả không đọc được – bấm Đọc lại OCR hoặc nhập tay" thay vì lỗi 500.
@@ -49,7 +59,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 - **Quay lại:** đặt `agentChatDailyTokens` = 0 để tắt hỏi đáp ngay (không cần cài lại); hoặc chép lại MesWeb.exe/wwwroot từ Backup và `git revert` commit này rồi khởi động lại worker. Bảng/view mới để nguyên không ảnh hưởng.
 
 ## 2026-12-07 (n) – Trợ lý AI: bỏ sai số đọc khi so thông số chạy lại (gói `2026-12-07n_agent_condiff_saiso`)
-- **Cài:** 07/12/2026 23:08 (`Database\84_AgentThongSoKhuon.sql`; không Web/Collector, không cần khởi động lại dịch vụ/worker). Backup: `C:\InjectionMES\Backup�6-12-07n_agent_condiff_saiso_20261207_230854`.
+- **Cài:** 07/12/2026 23:08 (`Database\84_AgentThongSoKhuon.sql`; không Web/Collector, không cần khởi động lại dịch vụ/worker). Backup: `C:\InjectionMES\Backup�6-12-07n_agent_condiff_saiso_20261207_230854`.
 - **Lý do:** sau cài gói m, A-07 bị cảnh báo PARAM_DIFF vì EjectStartPos/MoldOpenFull 412 → 411.98 (sai số đọc/làm tròn của máy).
 - **Nội dung:** `Database\84_AgentThongSoKhuon.sql`: `fn_AgentCondDiff` coi là khác khi lệch > 0.01 VÀ > 0.1% giá trị bản cũ (`0.001 * ABS(pv.Value)`); CREATE OR ALTER idempotent.
 - **Kiểm tra:** SQL chạy trên MES_THU; E2E MES Agent 9/9 đạt; `99_SelfTest.sql` MES_THU đạt; KiemTra settings 1 trang x 3 cỡ 0 lỗi; sau cài: hàm trên MES có điều kiện mới, quyền SELECT `mes_agent_ro` còn, `fn_AgentCondDiff(N'A-07', '2026-12-07 20:05')` trả 0 dòng.

@@ -17,6 +17,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from agent import qc_kakao
 from agent.chat import ChatWorker
 from agent.config import load_config, setup_logger
 from agent.db import AgentDb
@@ -200,6 +201,7 @@ def main() -> int:
         total_processed = 0
         backoff = 0
         pending_requeue = False
+        last_qc_import: float | None = None
         while not _STOP:
             _touch_heartbeat()
             try:
@@ -266,6 +268,32 @@ def main() -> int:
                 elif lock_state == "CONFLICT":
                     log.error("Mất khóa sp_getapplock và có worker khác đang giữ khóa — thoát (exit 4).")
                     return 4
+
+                # Chỉ worker chính đang giữ khóa mới nạp log Kakao QC-INJ
+                try:
+                    qc_cfg = cfg.get("qc_import") or {}
+                    if isinstance(qc_cfg, dict) and qc_cfg.get("enabled", True):
+                        qc_interval = max(30, int(qc_cfg.get("check_interval_sec", 600)))
+                        now_qc = time.monotonic()
+                        if last_qc_import is None or (now_qc - last_qc_import) >= qc_interval:
+                            last_qc_import = now_qc
+                            qc_inbox = Path(str(qc_cfg.get("inbox_dir") or r"D:\MES_NhanFile"))
+                            if qc_inbox.exists() and qc_inbox.is_dir():
+                                qc_res = qc_kakao.import_files(
+                                    Path(cfg["memory_dir"]),
+                                    qc_inbox,
+                                    pattern=str(qc_cfg.get("pattern") or "KakaoTalk_*.txt"),
+                                    log=log,
+                                )
+                                if qc_res.get("changed"):
+                                    log.info(
+                                        "Đã nạp log QC KakaoTalk: +%d phiếu mới (tổng %d phiếu từ %d tệp).",
+                                        int(qc_res.get("new_records", 0)),
+                                        int(qc_res.get("total", 0)),
+                                        int(qc_res.get("files", 0)),
+                                    )
+                except Exception as exc:
+                    log.warning("Lỗi nạp log QC KakaoTalk (bỏ qua, thử lại sau): %s", exc)
 
                 total_processed += run_cycle(db, watcher, runner, cfg, worker_id, log, on_heartbeat=_touch_heartbeat)
                 backoff = 0

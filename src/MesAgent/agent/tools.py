@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-Bộ 6 Tool an toàn cấp cho Live Agent:
+Bộ 7 Tool an toàn cấp cho Live Agent:
 1. sql_read_query       : Chỉ gọi 6 view read-only whitelist (vw_Agent*)
 2. read_memory_file     : Chỉ đọc trong memory_dir (chặn traversal & .git)
 3. append_daily_note    : Ghi nối đuôi vào notes/daily/YYYY-MM-DD.md (hoặc notes/users/)
 4. upsert_task          : Tạo/cập nhật tasks/<task_id>.md + đồng bộ TASK_SNAPSHOT lên dbo.AgentOutbox
 5. publish_outbox       : Gửi bản nháp giao ca / cảnh báo ra dbo.AgentOutbox + outbox_log/ (có cooldown chống spam)
 6. schedule_followup    : Đặt One-shot Timer trong dbo.AgentTimer (trần 3 lần/task)
+7. qc_history           : Tra lịch sử lỗi chất lượng PQC từ log Kakao QC-INJ (chỉ đọc)
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import logging
 import re
 from typing import Any
 
+from . import qc_kakao
 from .db import AgentDb
 from .memory_io import MemoryStore
 
@@ -151,7 +153,47 @@ LIVE_TOOL_SPECS: list[dict[str, Any]] = [
             "required": ["delay_min", "reason"],
         },
     },
+    {
+        "name": "qc_history",
+        "description": "Tra lịch sử lỗi chất lượng PQC (nhóm Kakao QC-INJ, từ 07/2026): lọc theo machine_code, model, item, defect (lỗi, vd 'burr', 'thiếu nhựa'), days, limit. Dùng khi hỏi máy/model/item hay bị lỗi gì, lỗi lặp lại, lần cuối bị lỗi X. Tổng hợp toàn xưởng: read_memory_file qc/_TONG_HOP.md.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "machine_code": {"type": "string"},
+                "model": {"type": "string"},
+                "item": {"type": "string"},
+                "defect": {"type": "string"},
+                "days": {"type": "integer", "minimum": 1, "maximum": 400},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 80},
+            },
+        },
+    },
 ]
+
+
+def _opt_str(val: Any) -> str | None:
+    return None if val is None else str(val)
+
+
+def _opt_int(val: Any, default: int) -> int:
+    if val is None or isinstance(val, bool):
+        return default
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return default
+
+
+def _query_qc_history(mem: MemoryStore, args: dict[str, Any]) -> dict[str, Any]:
+    return qc_kakao.query(
+        mem.root,
+        machine_code=_opt_str(args.get("machine_code")),
+        model=_opt_str(args.get("model")),
+        item=_opt_str(args.get("item")),
+        defect=_opt_str(args.get("defect")),
+        days=_opt_int(args.get("days"), 90),
+        limit=_opt_int(args.get("limit"), 30),
+    )
 
 
 class LiveToolExecutor:
@@ -281,10 +323,13 @@ class LiveToolExecutor:
                 max_per_task=self.followup_max_per_task,
             )
 
+        if name == "qc_history":
+            return _query_qc_history(self.mem, args)
+
         raise ValueError(f"Tool không hợp lệ: {name}")
 
 
-CHAT_ALLOWED_TOOLS = frozenset({"sql_read_query", "read_memory_file"})
+CHAT_ALLOWED_TOOLS = frozenset({"sql_read_query", "read_memory_file", "qc_history"})
 CHAT_TOOL_SPECS: list[dict[str, Any]] = [
     t for t in LIVE_TOOL_SPECS if t["name"] in CHAT_ALLOWED_TOOLS
 ]
@@ -311,6 +356,8 @@ class ChatToolExecutor:
                 res: dict[str, Any] = {"count": len(rows), "rows": rows[:80]}
                 if len(rows) > 80:
                     res["truncated"] = True
+            elif name == "qc_history":
+                res = _query_qc_history(self.mem, a)
             else:
                 content = self.mem.read_file(str(a["relative_path"]))
                 res = {"exists": bool(content), "content": content}
