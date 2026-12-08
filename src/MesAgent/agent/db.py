@@ -879,10 +879,251 @@ class AgentDb:
                 )
                 return _rows_to_dicts(cur)
 
+            if query_name == "oee_daily":
+                mc = (p.get("machine_code") or "").strip()
+                try:
+                    days = max(1, min(31, int(p.get("days", 7))))
+                except (TypeError, ValueError):
+                    days = 7
+                group_by = str(p.get("group_by") or "").strip().lower()
+                if group_by not in ("shift", "day", "machine"):
+                    group_by = "day" if mc else "machine"
+                clauses_oee = ["ShiftDate >= DATEADD(day, -?, CAST(SYSDATETIME() AS date))"]
+                args_oee: list[Any] = [days]
+                if mc:
+                    clauses_oee.append("MachineCode = ?")
+                    args_oee.append(mc)
+                where_oee = " AND ".join(clauses_oee)
+                if group_by == "shift":
+                    cur.execute(
+                        f"SELECT TOP (400) ShiftDate, ShiftId, ShiftName, MachineCode, Area, "
+                        f"Shots, TotalParts, RejectParts, PlannedSec, RunSec, AlarmSec, OfflineSec, "
+                        f"Availability, Performance, Quality, OEE "
+                        f"FROM dbo.vw_AgentOeeDaily WHERE {where_oee} "
+                        f"ORDER BY ShiftDate DESC, ShiftId DESC, MachineCode",
+                        tuple(args_oee),
+                    )
+                else:
+                    # Cộng sản lượng/thời gian, A/P/Q/OEE tính trung bình trọng số theo PlannedSec (fallback AVG)
+                    wavg_cols = ", ".join(
+                        f"CAST(CASE WHEN SUM(CASE WHEN {col} IS NOT NULL THEN PlannedSec ELSE 0 END) > 0 "
+                        f"THEN SUM(CAST({col} AS float) * PlannedSec) / SUM(CASE WHEN {col} IS NOT NULL THEN PlannedSec ELSE 0 END) "
+                        f"ELSE AVG(CAST({col} AS float)) END AS decimal(6,4)) AS {col}"
+                        for col in ("Availability", "Performance", "Quality", "OEE")
+                    )
+                    agg_cols = (
+                        f"MAX(Area) AS Area, "
+                        f"SUM(Shots) AS Shots, SUM(TotalParts) AS TotalParts, SUM(RejectParts) AS RejectParts, "
+                        f"SUM(PlannedSec) AS PlannedSec, SUM(RunSec) AS RunSec, SUM(AlarmSec) AS AlarmSec, SUM(OfflineSec) AS OfflineSec, "
+                        f"{wavg_cols}"
+                    )
+                    if group_by == "machine":
+                        cur.execute(
+                            f"SELECT TOP (400) * FROM ("
+                            f"SELECT MachineCode, COUNT(DISTINCT ShiftDate) AS Days, {agg_cols} "
+                            f"FROM dbo.vw_AgentOeeDaily WHERE {where_oee} "
+                            f"GROUP BY MachineCode"
+                            f") AS t ORDER BY CASE WHEN OEE IS NULL THEN 1 ELSE 0 END, OEE ASC, MachineCode",
+                            tuple(args_oee),
+                        )
+                    else:
+                        cur.execute(
+                            f"SELECT TOP (400) ShiftDate, MachineCode, {agg_cols} "
+                            f"FROM dbo.vw_AgentOeeDaily WHERE {where_oee} "
+                            f"GROUP BY ShiftDate, MachineCode "
+                            f"ORDER BY ShiftDate DESC, MachineCode",
+                            tuple(args_oee),
+                        )
+                return _rows_to_dicts(cur)
+
+            if query_name == "reject_summary":
+                mc = (p.get("machine_code") or "").strip()
+                try:
+                    days = max(1, min(31, int(p.get("days", 7))))
+                except (TypeError, ValueError):
+                    days = 7
+                clauses_rej = ["ShiftDate >= DATEADD(day, -?, CAST(SYSDATETIME() AS date))"]
+                args_rej: list[Any] = [days]
+                if mc:
+                    clauses_rej.append("MachineCode = ?")
+                    args_rej.append(mc)
+                where_rej = " AND ".join(clauses_rej)
+                cur.execute(
+                    f"SELECT TOP (100) MachineCode, ISNULL(DefectType, N'(Chưa phân loại)') AS DefectType, "
+                    f"Kind, SUM(Qty) AS TotalQty, COUNT(*) AS EntryCount "
+                    f"FROM dbo.vw_AgentRejectDaily WHERE {where_rej} "
+                    f"GROUP BY MachineCode, ISNULL(DefectType, N'(Chưa phân loại)'), Kind "
+                    f"ORDER BY TotalQty DESC, MachineCode",
+                    tuple(args_rej),
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "production_orders":
+                mc = (p.get("machine_code") or "").strip()
+                ic = (p.get("item_code") or "").strip()
+                scope = str(p.get("scope") or "running").strip().lower()
+                clauses_po = ["Status <> 'Removed'"]
+                args_po: list[Any] = []
+                if scope == "running":
+                    clauses_po.append("Status = 'Active' AND StartDate <= CAST(SYSDATETIME() AS date)")
+                elif scope == "upcoming":
+                    clauses_po.append("StartDate > CAST(SYSDATETIME() AS date)")
+                if mc:
+                    clauses_po.append(r"(MachineCode = ? OR (',' + REPLACE(ISNULL(MachinesRunning, N''), N' ', N'') + N',') LIKE ? ESCAPE '\')")
+                    args_po.append(mc)
+                    args_po.append(f"%,{self._escape_like_prefix(mc)},%")
+                if ic:
+                    clauses_po.append(r"ItemCode LIKE ? ESCAPE '\'")
+                    args_po.append(f"%{self._escape_like_prefix(ic)}%")
+                where_po = " AND ".join(clauses_po)
+                cur.execute(
+                    f"SELECT TOP (50) PlanCode, ItemCode, ItemName, MachineCode, PlanQty, "
+                    f"StartDate, DueDate, Status, Produced, MachinesRunning, Parts2h "
+                    f"FROM dbo.vw_AgentPlanProgress WHERE {where_po} "
+                    f"ORDER BY CASE Status WHEN 'Active' THEN 0 ELSE 1 END, StartDate ASC, PlanCode",
+                    tuple(args_po),
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "plan_now":
+                ic = (p.get("item_code") or "").strip()
+                if ic:
+                    cur.execute(
+                        r"SELECT TOP (100) ItemCode, ShiftDate, ShiftId, ShiftPlan, ShiftProduced, "
+                        r"WeekStart, WeekProduced, PoWeek, ShiftFrac, WeekFrac, UpdatedAt "
+                        r"FROM dbo.vw_AgentPlanNow WHERE ItemCode LIKE ? ESCAPE '\' "
+                        r"ORDER BY ShiftPlan DESC, ItemCode",
+                        (f"%{self._escape_like_prefix(ic)}%",),
+                    )
+                else:
+                    cur.execute(
+                        "SELECT TOP (100) ItemCode, ShiftDate, ShiftId, ShiftPlan, ShiftProduced, "
+                        "WeekStart, WeekProduced, PoWeek, ShiftFrac, WeekFrac, UpdatedAt "
+                        "FROM dbo.vw_AgentPlanNow ORDER BY ShiftPlan DESC, ItemCode"
+                    )
+                return _rows_to_dicts(cur)
+
+            if query_name == "mold_counters":
+                mold_code = (p.get("mold_code") or "").strip()
+                only_due = bool(p.get("only_due"))
+                clauses_mc = ["Active = 1"]
+                args_mc: list[Any] = []
+                if mold_code:
+                    pat = f"%{self._escape_like_prefix(mold_code)}%"
+                    clauses_mc.append(r"(Code LIKE ? ESCAPE '\' OR Model LIKE ? ESCAPE '\' OR Item LIKE ? ESCAPE '\')")
+                    args_mc.extend([pat, pat, pat])
+                if only_due:
+                    clauses_mc.append("MaintLevel >= 1")
+                where_mc = " AND ".join(clauses_mc)
+                cur.execute(
+                    f"SELECT TOP (100) Code, Model, Item, ProductName, Cavity, Active, NoCounter, "
+                    f"MaintIntervalShots, EstValue, ShotsSinceMaint, MaintPct, MaintLevel, "
+                    f"MountedMachineCode, MountedSince "
+                    f"FROM dbo.vw_AgentMoldCounter WHERE {where_mc} "
+                    f"ORDER BY MaintPct DESC, Code",
+                    tuple(args_mc),
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "mold_on_machine":
+                mc = (p.get("machine_code") or "").strip()
+                if mc:
+                    cur.execute(
+                        "SELECT MachineCode, MoldCode, ProductName, MoldModel, MoldItem, MoldStart, "
+                        "ItemCode, DeclaredItemCode, ItemShots "
+                        "FROM dbo.vw_AgentMoldOnMachine WHERE MachineCode = ?",
+                        (mc,),
+                    )
+                else:
+                    cur.execute(
+                        "SELECT MachineCode, MoldCode, ProductName, MoldModel, MoldItem, MoldStart, "
+                        "ItemCode, DeclaredItemCode, ItemShots "
+                        "FROM dbo.vw_AgentMoldOnMachine ORDER BY MachineCode"
+                    )
+                return _rows_to_dicts(cur)
+
             raise ValueError(f"Truy vấn không nằm trong whitelist cho phép: {query_name}")
 
     def run_cleanup(self, keep_days: int = 90) -> None:
         with self.connect() as cn:
             cur = cn.cursor()
             cur.execute("EXEC dbo.usp_AgentCleanup @KeepDays = ?", (keep_days,))
+            cn.commit()
+
+    # ------------------------------------------------------------------ AgentChat (Hỏi đáp Trợ lý AI)
+    def reclaim_stale_chat(self, max_retries: int = 2) -> int:
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "UPDATE dbo.AgentChat "
+                "SET Status = CASE WHEN RetryCount + 1 > ? THEN 'ERROR' ELSE 'PENDING' END, "
+                "    RetryCount = RetryCount + 1, LockedUntil = NULL, "
+                "    ErrorText = CASE WHEN RetryCount + 1 > ? THEN N'Quá thời gian xử lý câu hỏi' ELSE ErrorText END, "
+                "    AnsweredAt = CASE WHEN RetryCount + 1 > ? THEN SYSDATETIME() ELSE AnsweredAt END "
+                "WHERE Status = 'RUNNING' AND LockedUntil IS NOT NULL AND LockedUntil < SYSDATETIME()",
+                (int(max_retries), int(max_retries), int(max_retries)),
+            )
+            cnt = int(cur.rowcount or 0)
+            cn.commit()
+            return cnt
+
+    def claim_next_chat(self, lease_sec: int = 120) -> dict[str, Any] | None:
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "WITH next_q AS ("
+                "  SELECT TOP (1) Id FROM dbo.AgentChat WITH (READPAST, UPDLOCK, ROWLOCK) "
+                "  WHERE Status = 'PENDING' ORDER BY CreatedAt ASC, Id ASC"
+                ") "
+                "UPDATE c SET Status = 'RUNNING', LockedUntil = DATEADD(second, ?, SYSDATETIME()) "
+                "OUTPUT INSERTED.Id, INSERTED.ThreadId, INSERTED.UserName, INSERTED.UserRole, "
+                "       INSERTED.Question, INSERTED.PageCtx, INSERTED.CreatedAt "
+                "FROM dbo.AgentChat c JOIN next_q n ON n.Id = c.Id",
+                (max(30, int(lease_sec)),),
+            )
+            rows = _rows_to_dicts(cur)
+            cn.commit()
+            if not rows:
+                return None
+            rows[0]["ThreadId"] = str(rows[0]["ThreadId"])
+            return rows[0]
+
+    def get_chat_thread_history(
+        self, thread_id: str, user_name: str, before_id: int, limit: int = 6
+    ) -> list[dict[str, Any]]:
+        lim = max(1, min(10, int(limit)))
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                f"SELECT TOP ({lim}) Id, Question, Answer, CreatedAt "
+                "FROM dbo.AgentChat "
+                "WHERE ThreadId = ? AND UserName = ? AND Id < ? AND Status = 'DONE' AND Answer IS NOT NULL "
+                "ORDER BY Id DESC",
+                (str(thread_id), str(user_name), int(before_id)),
+            )
+            rows = _rows_to_dicts(cur)
+            rows.reverse()
+            return rows
+
+    def finish_chat(self, chat_id: int, answer: str, tokens_in: int, tokens_out: int) -> None:
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "UPDATE dbo.AgentChat "
+                "SET Status = 'DONE', Answer = ?, TokensIn = ?, TokensOut = ?, "
+                "    ErrorText = NULL, LockedUntil = NULL, AnsweredAt = SYSDATETIME() "
+                "WHERE Id = ?",
+                (answer, max(0, int(tokens_in)), max(0, int(tokens_out)), int(chat_id)),
+            )
+            cn.commit()
+
+    def fail_chat(self, chat_id: int, error_text: str, answer: str | None = None) -> None:
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "UPDATE dbo.AgentChat "
+                "SET Status = 'ERROR', Answer = ?, ErrorText = ?, LockedUntil = NULL, AnsweredAt = SYSDATETIME() "
+                "WHERE Id = ?",
+                (answer, (error_text or "")[:500], int(chat_id)),
+            )
             cn.commit()

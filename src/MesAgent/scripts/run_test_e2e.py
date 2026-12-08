@@ -17,8 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = Path(r"C:\InjectionMES\MesAgent")
 sys.path.insert(0, str(ROOT))
 
+from agent.chat import ChatWorker
 from agent.config import load_config
 from agent.db import AgentDb
+from agent.llm import LlmClient
+from agent.memory_io import MemoryStore
+from agent.tools import ChatToolExecutor
 from agent.watcher import AgentWatcher, group_param_bursts
 from init_memory import init_memory, fetch_machines_from_sql
 
@@ -55,6 +59,8 @@ def main() -> int:
     with db.connect() as cn:
         cur = cn.cursor()
         cur.execute("DELETE FROM dbo.AgentEventInbox; DELETE FROM dbo.AgentTimer; DELETE FROM dbo.AgentOutbox;")
+        if cur.execute("SELECT OBJECT_ID(N'dbo.AgentChat', N'U')").fetchone()[0] is not None:
+            cur.execute("DELETE FROM dbo.AgentChat;")
         cur.execute("SELECT MachineId FROM dbo.Machine WHERE Code = 'A-11'")
         row = cur.fetchone()
         assert_true(row is not None, "Tìm thấy máy A-11 trong MES_THU")
@@ -416,7 +422,73 @@ def main() -> int:
         cn.cursor().execute("DELETE FROM dbo.Shot WHERE MachineId = ? AND Ts >= DATEADD(hour, -4, SYSDATETIME())", (a11_id,))
         cn.commit()
 
-    print("\n=== TẤT CẢ 9/9 BÀI KIỂM THỬ E2E ĐỀU ĐẠT! ===")
+    # ------------------------------------------------------------------ TEST 10: Hỏi đáp Trợ lý AI (ChatWorker + 6 truy vấn mới)
+    print("\n=== TEST 10: ChatWorker (mock) & 6 truy vấn chỉ-đọc mới ===")
+    with db.connect() as cn:
+        has_chat_tbl = cn.cursor().execute("SELECT OBJECT_ID(N'dbo.AgentChat', N'U')").fetchone()[0] is not None
+    if not has_chat_tbl:
+        print("  [SKIP] Chưa cài Database/85_AgentHoiDap.sql trên MES_THU — bỏ qua TEST 10.")
+    else:
+        for qn, qp in (
+            ("oee_daily", {"days": 7, "group_by": "day"}),
+            ("oee_daily", {"days": 3, "group_by": "shift", "machine_code": "A-11"}),
+            ("reject_summary", {"days": 7}),
+            ("production_orders", {"scope": "all"}),
+            ("plan_now", {}),
+            ("mold_counters", {"only_due": False}),
+            ("mold_on_machine", {"machine_code": "A-11"}),
+        ):
+            res_q = db.read_query(qn, qp)
+            assert_true(isinstance(res_q, list), f"Truy vấn chỉ-đọc {qn} trả về danh sách hợp lệ ({len(res_q)} dòng)")
+
+        c_exec = ChatToolExecutor(db, MemoryStore(mem_dir), logging.getLogger("e2e_chat_tool"))
+        blk = c_exec.execute("publish_outbox", {"kind": "ALERT", "title": "x", "body_md": "y"})
+        assert_true("error" in blk, "ChatToolExecutor chặn tool ghi (publish_outbox)")
+
+        import uuid
+        tid10 = str(uuid.uuid4())
+        with db.connect() as cn:
+            cur = cn.cursor()
+            cid1 = int(
+                cur.execute(
+                    "INSERT INTO dbo.AgentChat (ThreadId, UserName, UserRole, Question, PageCtx) "
+                    "OUTPUT INSERTED.Id VALUES (?, N'truongca1', 'Supervisor', N'Xưởng hôm nay chạy sao?', N'#overview')",
+                    (tid10,),
+                ).fetchone()[0]
+            )
+            cn.commit()
+
+        chat_cfg = json.loads(json.dumps(cfg))
+        chat_cfg.setdefault("chat", {})["daily_tokens"] = 300000
+        chat_log = logging.getLogger("e2e_chat")
+        chat_llm = LlmClient(chat_cfg, chat_log, budget_prefix="chatusage", daily_limit_override=300000, zero_means_disabled=True)
+        cw = ChatWorker(CFG_PATH, chat_cfg, chat_log, db=db, mem=MemoryStore(mem_dir), llm=chat_llm)
+        n_chat = cw.run_once()
+        assert_true(n_chat == 1, "ChatWorker xử lý 1 câu hỏi PENDING")
+        with db.connect() as cn:
+            r10 = cn.cursor().execute("SELECT Status, Answer FROM dbo.AgentChat WHERE Id = ?", (cid1,)).fetchone()
+        assert_true(r10[0] == "DONE" and "[Mock Trợ lý AI]" in str(r10[1] or ""), "Câu hỏi chuyển DONE kèm câu trả lời mock")
+
+        with db.connect() as cn:
+            cur = cn.cursor()
+            cid2 = int(
+                cur.execute(
+                    "INSERT INTO dbo.AgentChat (ThreadId, UserName, UserRole, Question, Status, RetryCount, LockedUntil) "
+                    "OUTPUT INSERTED.Id VALUES (?, N'truongca1', 'Supervisor', N'Test timeout', 'RUNNING', 2, DATEADD(minute, -5, SYSDATETIME()))",
+                    (tid10,),
+                ).fetchone()[0]
+            )
+            cn.commit()
+        rec_cnt = db.reclaim_stale_chat(max_retries=2)
+        with db.connect() as cn:
+            st_rec = cn.cursor().execute("SELECT Status, RetryCount FROM dbo.AgentChat WHERE Id = ?", (cid2,)).fetchone()
+        assert_true(rec_cnt >= 1 and st_rec[0] == "ERROR" and int(st_rec[1]) == 3, "Quá hạn LockedUntil vượt 2 lần thử lại -> ERROR")
+
+        with db.connect() as cn:
+            cn.cursor().execute("DELETE FROM dbo.AgentChat WHERE ThreadId = ?", (tid10,))
+            cn.commit()
+
+    print("\n=== TẤT CẢ 10/10 BÀI KIỂM THỬ E2E ĐỀU ĐẠT! ===")
     return 0
 
 

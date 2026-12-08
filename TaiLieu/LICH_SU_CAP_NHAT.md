@@ -7,6 +7,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-08 (a) – Trợ lý AI: hỏi đáp trên web (gói `2026-12-08a_agent_hoi_dap`)
+- **Cài:** 08/12/2026 07:49 (`Database\85_AgentHoiDap.sql`, `Web\MesWeb.exe`, `Web\wwwroot\app.js`, `app.css`, `huongdan.html`; không Collector; đã khởi động lại worker MES Agent). Backup: `C:\InjectionMES\Backup\2026-12-08a_agent_hoi_dap_20261208_074947`.
+- **Lý do:** anh Sơn yêu cầu hỏi đáp trực tiếp với Trợ lý AI MES; chốt: nút nổi mọi trang, quyền mặc định Tổ trưởng trở lên chỉnh được trong Cài đặt hệ thống, thêm truy vấn mới, trần token riêng.
+- **Nội dung:** SQL 85: bảng `dbo.AgentChat` + 6 view chỉ-đọc `vw_Agent*` (OEE ngày, phế phẩm, lệnh SX, KHSX ca/tuần, bộ đếm khuôn, khuôn trên máy), GRANT `mes_app`, `mes_agent_ro`. MesWeb: API `/api/agent/ask`, `/api/agent/chat`, `/api/agent/chat/threads`; cài đặt `agentChatMinRole` (Supervisor), `agentChatDailyTokens` (300000/ngày, 0 = tắt), `agentChatPerUserDaily` (30). Giao diện: nút nổi + khung chat, mục hướng dẫn "Hỏi Trợ lý AI". MES Agent: luồng ChatWorker riêng (poll 2 s, chỉ 2 tool đọc, ngân sách token `chatusage_YYYYMMDD.json`), 6 truy vấn mới; `oee_daily` group_by machine xếp hạng thấp nhất trước.
+- **Kiểm tra:** MSBuild Release|x86 đạt; node --check đạt; SQL 85 chạy 2 lần trên MES_THU; E2E MES Agent 10/10; KiemTra 31 trang × 3 cỡ 0 lỗi; kịch bản HoiDap_AI đạt; thử thật Haiku trên MES_THU câu "Máy nào OEE thấp nhất 7 ngày qua?" đúng (B-01 8,32%, ~7k token); sau cài: MesWeb Running, HTTP 8080 = 200, bảng AgentChat + 6 view tồn tại trên MES, worker khởi động lại 07:50 có "ChatWorker đã khởi động", không có "Lỗi vòng lặp ChatWorker".
+- **Quay lại:** đặt `agentChatDailyTokens` = 0 để tắt hỏi đáp ngay (không cần cài lại); hoặc chép lại MesWeb.exe/wwwroot từ Backup và `git revert` commit này rồi khởi động lại worker. Bảng/view mới để nguyên không ảnh hưởng.
+
 ## 2026-12-07 (n) – Trợ lý AI: bỏ sai số đọc khi so thông số chạy lại (gói `2026-12-07n_agent_condiff_saiso`)
 - **Cài:** 07/12/2026 23:08 (`Database\84_AgentThongSoKhuon.sql`; không Web/Collector, không cần khởi động lại dịch vụ/worker). Backup: `C:\InjectionMES\Backup�6-12-07n_agent_condiff_saiso_20261207_230854`.
 - **Lý do:** sau cài gói m, A-07 bị cảnh báo PARAM_DIFF vì EjectStartPos/MoldOpenFull 412 → 411.98 (sai số đọc/làm tròn của máy).
@@ -2623,3 +2630,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-07m_agent_thongso_checksheet** lúc 2026-12-07 23:04:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07m_agent_thongso_checksheet_20261207_230403`
 
 > **Đã cài gói 2026-12-07n_agent_condiff_saiso** lúc 2026-12-07 23:08:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07n_agent_condiff_saiso_20261207_230854`
+
+> **Đã cài gói 2026-12-08a_agent_hoi_dap** lúc 2026-12-08 07:49:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08a_agent_hoi_dap_20261208_074947`

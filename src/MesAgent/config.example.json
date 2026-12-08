@@ -29,6 +29,9 @@
     "handover_times": ["07:45", "19:45"],
     "daily_token_budget": 1200000
   },
+  "chat": {
+    "daily_tokens": 300000
+  },
   "llm": {
     "provider": "anthropic",
     "api_key_env": "MES_AGENT_LLM_API_KEY",

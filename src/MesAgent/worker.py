@@ -17,6 +17,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from agent.chat import ChatWorker
 from agent.config import load_config, setup_logger
 from agent.db import AgentDb
 from agent.llm import BudgetExceededError, LlmClient
@@ -167,6 +168,7 @@ def main() -> int:
         last_heartbeat = time.monotonic()
 
     stop_wd = threading.Event()
+    chat_thread: threading.Thread | None = None
 
     def _watchdog_loop() -> None:
         while not stop_wd.wait(30.0):
@@ -179,6 +181,13 @@ def main() -> int:
 
     if not args.once:
         threading.Thread(target=_watchdog_loop, name="mes-agent-watchdog", daemon=True).start()
+        chat_worker = ChatWorker(cfg_path, cfg, log)
+        chat_thread = threading.Thread(
+            target=lambda: chat_worker.run_loop(stop_wd, is_stopping=lambda: _STOP),
+            name="mes-agent-chat",
+            daemon=True,
+        )
+        chat_thread.start()
 
     try:
         if args.once:
@@ -283,6 +292,8 @@ def main() -> int:
                 time.sleep(1)
     finally:
         stop_wd.set()
+        if chat_thread is not None:
+            chat_thread.join(timeout=5.0)
         db.release_worker_lock()
         log.info("=== MES Agent Worker đã dừng sạch ===")
     return 0

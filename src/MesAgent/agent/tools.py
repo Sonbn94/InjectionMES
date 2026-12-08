@@ -58,15 +58,21 @@ def _clean_display_text(raw: Any) -> str:
 LIVE_TOOL_SPECS: list[dict[str, Any]] = [
     {
         "name": "sql_read_query",
-        "description": "Đọc dữ liệu MES chỉ-đọc qua danh sách truy vấn định sẵn: machines_now, recent_shots, downtime_24h, micro_stops_2h, io_status, shift_metrics, critical_alarms, param_churn_2h, escalations, shift_notes_24h.",
+        "description": "Đọc dữ liệu MES chỉ-đọc qua danh sách truy vấn định sẵn: machines_now, recent_shots, downtime_24h, micro_stops_2h, io_status, shift_metrics, critical_alarms, param_churn_2h, escalations, shift_notes_24h, oee_daily, reject_summary, production_orders, plan_now, mold_counters, mold_on_machine. oee_daily params: days (1-31), machine_code, group_by machine|day|shift (machine = xếp hạng OEE từng máy, thấp nhất trước – dùng cho câu hỏi so sánh/xếp hạng).",
         "input_schema": {
             "type": "object",
             "properties": {
                 "query_name": {
                     "type": "string",
-                    "enum": ["machines_now", "recent_shots", "downtime_24h", "micro_stops_2h", "io_status", "shift_metrics", "critical_alarms", "param_churn_2h", "escalations", "shift_notes_24h"],
+                    "enum": [
+                        "machines_now", "recent_shots", "downtime_24h", "micro_stops_2h",
+                        "io_status", "shift_metrics", "critical_alarms", "param_churn_2h",
+                        "escalations", "shift_notes_24h",
+                        "oee_daily", "reject_summary", "production_orders",
+                        "plan_now", "mold_counters", "mold_on_machine",
+                    ],
                 },
-                "params": {"type": "object", "description": "Tham số lọc tùy chọn (vd: machine_code, limit, shift_date, shift_id)"},
+                "params": {"type": "object", "description": "Tham số lọc tùy chọn (vd: machine_code, mold_code, item_code, days, group_by, scope, only_due, limit, shift_date, shift_id)"},
             },
             "required": ["query_name"],
         },
@@ -276,3 +282,41 @@ class LiveToolExecutor:
             )
 
         raise ValueError(f"Tool không hợp lệ: {name}")
+
+
+CHAT_ALLOWED_TOOLS = frozenset({"sql_read_query", "read_memory_file"})
+CHAT_TOOL_SPECS: list[dict[str, Any]] = [
+    t for t in LIVE_TOOL_SPECS if t["name"] in CHAT_ALLOWED_TOOLS
+]
+
+
+class ChatToolExecutor:
+    """Executor chỉ-đọc dành riêng cho luồng Hỏi đáp Trợ lý AI."""
+
+    def __init__(self, db: AgentDb, mem: MemoryStore, log: logging.Logger):
+        self.db = db
+        self.mem = mem
+        self.log = log
+        self.actions_log: list[dict[str, Any]] = []
+
+    def execute(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        if name not in CHAT_ALLOWED_TOOLS:
+            msg = f"Tool không được phép trong chế độ hỏi đáp (chỉ đọc): {name}"
+            self.actions_log.append({"tool": name, "ok": False, "error": msg})
+            return {"error": msg}
+        try:
+            a = args or {}
+            if name == "sql_read_query":
+                rows = self.db.read_query(str(a["query_name"]), a.get("params") or {})
+                res: dict[str, Any] = {"count": len(rows), "rows": rows[:80]}
+                if len(rows) > 80:
+                    res["truncated"] = True
+            else:
+                content = self.mem.read_file(str(a["relative_path"]))
+                res = {"exists": bool(content), "content": content}
+            self.actions_log.append({"tool": name, "ok": True, "args_keys": sorted(a.keys())})
+            return res
+        except Exception as exc:
+            self.log.warning("ChatTool %s lỗi: %s", name, exc)
+            self.actions_log.append({"tool": name, "ok": False, "error": str(exc)})
+            return {"error": str(exc)}

@@ -1,0 +1,7 @@
+﻿Ngày: 08/12/2026
+Lý do: Thêm chức năng hỏi đáp với Trợ lý AI MES – nút nổi "Trợ lý AI" ở mọi trang, hỏi tiếng Việt về máy, dừng, OEE, phế phẩm, KHSX, bộ đếm khuôn; MES Agent tra dữ liệu chỉ-đọc rồi trả lời.
+Thay đổi:
+- Database\85_AgentHoiDap.sql: bảng dbo.AgentChat + 6 view chỉ-đọc vw_Agent* (OEE ngày, phế phẩm, lệnh SX, KHSX ca/tuần, bộ đếm khuôn, khuôn trên máy); GRANT mes_app, mes_agent_ro.
+- MesWeb: API /api/agent/ask, /api/agent/chat, /api/agent/chat/threads (kiểm quyền theo cài đặt agentChatMinRole, giới hạn câu/người/ngày); cài đặt mới agentChatMinRole (mặc định Supervisor), agentChatDailyTokens (300000/ngày, 0 = tắt), agentChatPerUserDaily (30).
+- Giao diện: nút nổi + khung chat (app.js, app.css), mục hướng dẫn "Hỏi Trợ lý AI" (huongdan.html).
+- MES Agent (Python): luồng ChatWorker riêng (poll 2 s, chỉ 2 tool đọc, ngân sách token riêng chatusage_YYYYMMDD.json), 6 truy vấn mới (oee_daily có xếp hạng theo máy, reject_summary, production_orders, plan_now, mold_counters, mold_on_machine).

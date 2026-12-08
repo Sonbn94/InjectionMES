@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 import time
 import unicodedata
 from datetime import datetime
@@ -25,15 +26,24 @@ class BudgetExceededError(RuntimeError):
 
 
 class TokenBudget:
-    def __init__(self, log_dir: str | Path, daily_limit: int):
+    def __init__(
+        self,
+        log_dir: str | Path,
+        daily_limit: int,
+        file_prefix: str = "usage",
+        zero_means_disabled: bool = False,
+    ):
         self.log_dir = Path(log_dir)
         self.daily_limit = max(0, int(daily_limit))
+        self.file_prefix = file_prefix
+        self.zero_means_disabled = zero_means_disabled
+        self._lock = threading.Lock()
 
     def _file(self) -> Path:
         self.log_dir.mkdir(parents=True, exist_ok=True)
-        return self.log_dir / f"usage_{datetime.now().strftime('%Y%m%d')}.json"
+        return self.log_dir / f"{self.file_prefix}_{datetime.now().strftime('%Y%m%d')}.json"
 
-    def read_today(self) -> dict[str, int]:
+    def _read_today_unlocked(self) -> dict[str, int]:
         p = self._file()
         empty = {
             "input_tokens": 0,
@@ -49,6 +59,10 @@ class TokenBudget:
         except Exception:
             return empty
 
+    def read_today(self) -> dict[str, int]:
+        with self._lock:
+            return self._read_today_unlocked()
+
     def effective_tokens_today(self) -> int:
         u = self.read_today()
         return int(
@@ -63,6 +77,8 @@ class TokenBudget:
     def is_exceeded(self) -> tuple[bool, int, int]:
         total = self.effective_tokens_today()
         if self.daily_limit <= 0:
+            if self.zero_means_disabled:
+                return True, total, 0
             return False, total, self.daily_limit
         return total >= self.daily_limit, total, self.daily_limit
 
@@ -72,29 +88,52 @@ class TokenBudget:
             raise BudgetExceededError(f"Đã chạm trần ngân sách token ngày ({total}/{limit}).")
 
     def record(self, in_tok: int, out_tok: int, cache_read_tok: int = 0, cache_creation_tok: int = 0) -> None:
-        u = self.read_today()
-        u["input_tokens"] = int(u.get("input_tokens", 0)) + max(0, int(in_tok))
-        u["output_tokens"] = int(u.get("output_tokens", 0)) + max(0, int(out_tok))
-        u["cache_read_input_tokens"] = int(u.get("cache_read_input_tokens", 0)) + max(0, int(cache_read_tok))
-        u["cache_creation_input_tokens"] = int(u.get("cache_creation_input_tokens", 0)) + max(0, int(cache_creation_tok))
-        u["calls"] = int(u.get("calls", 0)) + 1
-        self._file().write_text(json.dumps(u, ensure_ascii=False, indent=2), encoding="utf-8")
+        with self._lock:
+            u = self._read_today_unlocked()
+            u["input_tokens"] = int(u.get("input_tokens", 0)) + max(0, int(in_tok))
+            u["output_tokens"] = int(u.get("output_tokens", 0)) + max(0, int(out_tok))
+            u["cache_read_input_tokens"] = int(u.get("cache_read_input_tokens", 0)) + max(0, int(cache_read_tok))
+            u["cache_creation_input_tokens"] = int(u.get("cache_creation_input_tokens", 0)) + max(0, int(cache_creation_tok))
+            u["calls"] = int(u.get("calls", 0)) + 1
+            self._file().write_text(json.dumps(u, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 class LlmClient:
-    def __init__(self, cfg: dict[str, Any], log: logging.Logger):
+    def __init__(
+        self,
+        cfg: dict[str, Any],
+        log: logging.Logger,
+        budget_prefix: str = "usage",
+        daily_limit_override: int | None = None,
+        zero_means_disabled: bool = False,
+    ):
         self.cfg = cfg
         self.llm_cfg = cfg["llm"]
         self.provider = str(self.llm_cfg.get("provider", "anthropic")).lower()
         self.log = log
-        self.budget = TokenBudget(cfg["log_dir"], int(cfg["worker"].get("daily_token_budget", 1200000)))
+        limit = (
+            int(daily_limit_override)
+            if daily_limit_override is not None
+            else int(cfg["worker"].get("daily_token_budget", 1200000))
+        )
+        self.budget = TokenBudget(
+            cfg["log_dir"],
+            limit,
+            file_prefix=budget_prefix,
+            zero_means_disabled=zero_means_disabled,
+        )
         self._effort_disabled = False
 
-    def reload_config(self, cfg: dict[str, Any]) -> None:
+    def reload_config(self, cfg: dict[str, Any], daily_limit_override: int | None = None) -> None:
         self.cfg = cfg
         self.llm_cfg = cfg["llm"]
         self.provider = str(self.llm_cfg.get("provider", "anthropic")).lower()
-        self.budget.daily_limit = max(0, int(cfg["worker"].get("daily_token_budget", 1200000)))
+        limit = (
+            int(daily_limit_override)
+            if daily_limit_override is not None
+            else int(cfg["worker"].get("daily_token_budget", 1200000))
+        )
+        self.budget.daily_limit = max(0, limit)
 
     def model_for(self, tier: str) -> str:
         models = self.llm_cfg.get("models", {}).get(self.provider, {})
@@ -457,6 +496,18 @@ class LlmClient:
         ctx: dict[str, Any],
     ) -> dict[str, Any]:
         """Mô phỏng chính xác quyết định của Agent bằng đúng các tool thật để kiểm thử đầu cuối 100% không cần mạng."""
+        if tier == "chat" or "chat_question" in ctx:
+            q = str(ctx.get("chat_question") or "").strip()
+            m_res = executor("sql_read_query", {"query_name": "machines_now"})
+            m_rows = m_res.get("rows") or []
+            running = sum(1 for r in m_rows if int(r.get("Status") or 0) == 1)
+            stopped = sum(1 for r in m_rows if int(r.get("Status") or 0) in (2, 3))
+            ans = (
+                f"[Mock Trợ lý AI] Em đã tra cứu dữ liệu hiện tại cho câu hỏi \"{q[:120]}\":\n"
+                f"- Tổng số máy đang theo dõi: {len(m_rows)} máy (đang chạy: {running} máy, dừng/lỗi: {stopped} máy)."
+            )
+            return {"provider": "mock", "model": "mock-deterministic", "summary": ans, "in_tokens": 0, "out_tokens": 0}
+
         events = ctx.get("events") or []
         if not events:
             return {"provider": "mock", "model": "mock-deterministic", "summary": "Không có sự kiện", "in_tokens": 0, "out_tokens": 0}

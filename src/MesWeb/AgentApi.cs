@@ -16,6 +16,29 @@ namespace MesWeb
     {
         static bool? _hasInbox;
         static bool? _hasDetailCols;
+        static bool? _hasChat;
+
+        static bool HasChatTable()
+        {
+            if (_hasChat == true) return true;
+            try
+            {
+                object o = Sql.Scalar("SELECT OBJECT_ID(N'dbo.AgentChat', N'U')");
+                _hasChat = o != null && o != DBNull.Value;
+                return _hasChat == true;
+            }
+            catch { return false; }
+        }
+
+        static Role ChatMinRole()
+        {
+            string raw = (SysSettings.Text("agentChatMinRole") ?? "").Trim();
+            Role r;
+            int tmp;
+            if (!int.TryParse(raw, out tmp) && Enum.TryParse(raw, true, out r) && Enum.IsDefined(typeof(Role), r))
+                return r;
+            return Role.Supervisor;
+        }
 
         static readonly HashSet<string> AllowedWorkflows = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -167,6 +190,9 @@ namespace MesWeb
             s.Map("POST", "/api/agent/outbox/ack", Role.Supervisor, OutboxAck);
             s.Map("POST", "/api/agent/feedback", Role.Supervisor, Feedback);
             s.Map("POST", "/api/agent/handover/trigger", Role.Supervisor, TriggerHandover);
+            s.Map("POST", "/api/agent/ask", Role.Viewer, Ask);
+            s.Map("GET", "/api/agent/chat", Role.Viewer, ChatHistory);
+            s.Map("GET", "/api/agent/chat/threads", Role.Viewer, ChatThreads);
         }
 
         static string GetAgentDir()
@@ -227,6 +253,9 @@ namespace MesWeb
                 }
                 if (htList.Count == 0) { htList.Add("07:45"); htList.Add("19:45"); }
                 w["handover_times"] = htList;
+
+                var chat = EnsureDict(root, "chat");
+                chat["daily_tokens"] = SysSettings.Int("agentChatDailyTokens");
 
                 var llm = EnsureDict(root, "llm");
                 string prov = (SysSettings.Text("agentProvider") ?? "anthropic").Trim().ToLowerInvariant();
@@ -450,7 +479,8 @@ namespace MesWeb
                     { "modelLive", SysSettings.Text("agentModelLive") },
                     { "modelDreaming", SysSettings.Text("agentModelDreaming") },
                     { "lastDreamingAt", lastDreamingAt },
-                    { "today", usageByDay[todayYmd] }
+                    { "today", usageByDay[todayYmd] },
+                    { "chatToday", ReadUsageFile(Path.Combine(logDir, "chatusage_" + todayYmd + ".json"), todayYmd, SysSettings.Int("agentChatDailyTokens")) }
                 } },
                 { "usage", usageList },
                 { "eventSummary", eventSummary },
@@ -653,6 +683,123 @@ namespace MesWeb
                 "@pl", Json.Write(payload));
             c.Audit("Yêu cầu tạo nháp bàn giao ca", sd.ToString("dd/MM/yyyy") + " (ca #" + shId + ")");
             return new Dictionary<string, object> { { "eventId", id } };
+        }
+
+        static object Ask(Ctx c)
+        {
+            if (c.Session.Role < ChatMinRole())
+                throw new ApiException(403, "Tài khoản không có quyền sử dụng Trợ lý AI.");
+            if (!HasChatTable())
+                throw new ApiException(400, "Chưa cài bảng hỏi đáp Agent (SQL 85_AgentHoiDap.sql).");
+            if (SysSettings.Int("agentChatDailyTokens") <= 0)
+                throw new ApiException(403, "Trợ lý hỏi đáp đang tắt.");
+
+            string question = (c.S("question", "") ?? "").Trim();
+            if (question.Length == 0)
+                throw new ApiException(400, "Vui lòng nhập câu hỏi.");
+            if (question.Length > 2000)
+                throw new ApiException(400, "Câu hỏi tối đa 2.000 ký tự.");
+
+            string tidRaw = (c.S("threadId", "") ?? "").Trim();
+            Guid tid;
+            if (tidRaw == "") tid = Guid.NewGuid();
+            else if (!Guid.TryParse(tidRaw, out tid))
+                throw new ApiException(400, "Mã hội thoại không hợp lệ.");
+
+            string pageCtx = (c.S("pageCtx", "") ?? "").Trim();
+            if (pageCtx.Length > 200) pageCtx = pageCtx.Substring(0, 200);
+
+            int limitToday = SysSettings.Int("agentChatPerUserDaily");
+            int usedToday = Convert.ToInt32(Sql.Scalar(
+                "SELECT COUNT(*) FROM dbo.AgentChat WHERE UserName = @u AND CreatedAt >= CAST(CAST(SYSDATETIME() AS date) AS datetime2(0))",
+                "@u", c.Session.UserName) ?? 0);
+            if (usedToday >= limitToday)
+                throw new ApiException(429, "Đã hết lượt hỏi hôm nay (" + usedToday + "/" + limitToday + ").");
+
+            object idObj = Sql.Scalar(
+                "INSERT INTO dbo.AgentChat (ThreadId, UserName, UserRole, Question, PageCtx) " +
+                "OUTPUT INSERTED.Id VALUES (@tid, @u, @r, @q, @ctx)",
+                "@tid", tid,
+                "@u", c.Session.UserName,
+                "@r", c.Session.Role.ToString(),
+                "@q", question,
+                "@ctx", pageCtx == "" ? (object)DBNull.Value : pageCtx);
+
+            return new Dictionary<string, object>
+            {
+                { "id", Convert.ToInt64(idObj) },
+                { "threadId", tid.ToString() },
+                { "usedToday", usedToday + 1 },
+                { "limitToday", limitToday }
+            };
+        }
+
+        static object ChatHistory(Ctx c)
+        {
+            if (c.Session.Role < ChatMinRole())
+                throw new ApiException(403, "Tài khoản không có quyền sử dụng Trợ lý AI.");
+            int limitToday = SysSettings.Int("agentChatPerUserDaily");
+            bool enabled = SysSettings.Int("agentChatDailyTokens") > 0;
+            if (!HasChatTable())
+            {
+                return new Dictionary<string, object>
+                {
+                    { "installed", false },
+                    { "items", new object[0] },
+                    { "workerRunning", false },
+                    { "usedToday", 0 },
+                    { "limitToday", limitToday },
+                    { "enabled", enabled }
+                };
+            }
+
+            int usedToday = Convert.ToInt32(Sql.Scalar(
+                "SELECT COUNT(*) FROM dbo.AgentChat WHERE UserName = @u AND CreatedAt >= CAST(CAST(SYSDATETIME() AS date) AS datetime2(0))",
+                "@u", c.Session.UserName) ?? 0);
+            string tidRaw = (c.Q("threadId") ?? "").Trim();
+            object items = new object[0];
+            if (tidRaw != "")
+            {
+                Guid tid;
+                if (!Guid.TryParse(tidRaw, out tid))
+                    throw new ApiException(400, "Mã hội thoại không hợp lệ.");
+                long afterId = 0;
+                long.TryParse(c.Q("afterId"), out afterId);
+                items = Sql.Query(
+                    "SELECT TOP (100) Id, ThreadId, Question, Answer, Status, ErrorText, CreatedAt, AnsweredAt " +
+                    "FROM dbo.AgentChat WHERE ThreadId = @tid AND UserName = @u AND Id > @after ORDER BY Id ASC",
+                    "@tid", tid,
+                    "@u", c.Session.UserName,
+                    "@after", afterId);
+            }
+            return new Dictionary<string, object>
+            {
+                { "installed", true },
+                { "items", items },
+                { "workerRunning", IsWorkerRunning() },
+                { "usedToday", usedToday },
+                { "limitToday", limitToday },
+                { "enabled", enabled }
+            };
+        }
+
+        static object ChatThreads(Ctx c)
+        {
+            if (c.Session.Role < ChatMinRole())
+                throw new ApiException(403, "Tài khoản không có quyền sử dụng Trợ lý AI.");
+            if (!HasChatTable())
+                return new Dictionary<string, object> { { "installed", false }, { "threads", new object[0] } };
+
+            var threads = Sql.Query(
+                "WITH g AS (" +
+                "  SELECT ThreadId, COUNT(*) AS MessageCount, MIN(CreatedAt) AS CreatedAt, MAX(CreatedAt) AS LastAt, MIN(Id) AS FirstId " +
+                "  FROM dbo.AgentChat WHERE UserName = @u GROUP BY ThreadId" +
+                ") " +
+                "SELECT TOP (10) g.ThreadId, c.Question AS FirstQuestion, g.MessageCount, g.CreatedAt, g.LastAt " +
+                "FROM g JOIN dbo.AgentChat c ON c.Id = g.FirstId " +
+                "ORDER BY g.LastAt DESC, g.FirstId DESC",
+                "@u", c.Session.UserName);
+            return new Dictionary<string, object> { { "installed", true }, { "threads", threads } };
         }
     }
 }
