@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-08 (b) – Shot khuôn: % PM theo số bộ đếm khuôn + Trợ lý AI chỉ hỏi về MES (gói `2026-12-08b_pm_theo_bo_dem`)
+- **Cài:** 08/12/2026 08:05 (`Database\86_PmTheoBoDem.sql`, `Web\MesWeb.exe`, `huongdan.html`; không Collector; đã khởi động lại worker MES Agent, ChatWorker chạy lại không lỗi). Backup: `C:\InjectionMES\Backup\2026-12-08b_pm_theo_bo_dem_20261208_080525`
+- **Lý do:** anh Sơn yêu cầu % PM khuôn tính theo số thực tế trên bộ đếm khuôn; chỉ dùng shot máy khi chưa có lần đọc có ảnh và đã xác nhận (SM-X526B #9 trước báo 139% do cộng shot máy, bộ đếm chỉ ~93%). Kèm giới hạn Trợ lý AI chỉ hỏi đáp về MES/sản xuất của xưởng.
+- **Nội dung:** `vw_MoldShotStatus`: `ShotsSinceMaint` = chuỗi hiệu số bộ đếm giữa các lần đọc hợp lệ (có số, OK/Đã xác nhận, có ảnh; IsReset = đếm lại từ 0) + shot máy cho đoạn trước lần đọc đầu, sau lần đọc cuối, đoạn số giảm, và đoạn tăng vô lý (> số giây ÷ `moldCounterMinCycleSec`); thêm cột `PmCounterShots`, `PmMachineShots`, `PmBadSegments`. SysSettings: cài đặt mới `moldCounterMinCycleSec` (mặc định 10 giây). `99_SelfTest.sql`: 3 ca kiểm PM bộ đếm. `huongdan.html`: giải thích cách tính % PM. MES Agent: prompt hỏi đáp chỉ trả lời về MES/sản xuất (câu ngoài phạm vi từ chối, không tra dữ liệu); đổi tỉ lệ MaintPct/OEE sang %.
+- **Kiểm tra:** SQL 86 trên MES_THU; 99_SelfTest tất cả đúng (3 ca PM mới); MES_THU: khuôn 32 (69.245→450.341 trong 9 ngày) và 173 (+313k trong 2,5 h) bị chặn → 3,5% / 20,9% thay vì 1274% / 1066%; 0 khuôn > 200%; AI thử 4 câu ngoài phạm vi đều từ chối (~100 token, không gọi tool); KiemTra 4 trang × 3 cỡ 0 lỗi. Sau cài (MES): 258 khuôn, 0 khuôn MaintPct > 2 (tỉ lệ); khuôn 32 = 0,05 / 135 = 1,24 / 173 = 0,21 / 184 = 0,93; view trả tức thì; web 8080 trả 200; ChatWorker khởi động lại 08:05:48, 0 lỗi vòng lặp.
+- **Quay lại:** chạy lại phần `CREATE OR ALTER VIEW vw_MoldShotStatus` trong `Database\65_ThaoShotKhongCong.sql`; prompt AI: `git revert`.
+
+---
 ## 2026-12-08 (a) – Trợ lý AI: hỏi đáp trên web (gói `2026-12-08a_agent_hoi_dap`)
 - **Cài:** 08/12/2026 07:49 (`Database\85_AgentHoiDap.sql`, `Web\MesWeb.exe`, `Web\wwwroot\app.js`, `app.css`, `huongdan.html`; không Collector; đã khởi động lại worker MES Agent). Backup: `C:\InjectionMES\Backup\2026-12-08a_agent_hoi_dap_20261208_074947`.
 - **Lý do:** anh Sơn yêu cầu hỏi đáp trực tiếp với Trợ lý AI MES; chốt: nút nổi mọi trang, quyền mặc định Tổ trưởng trở lên chỉnh được trong Cài đặt hệ thống, thêm truy vấn mới, trần token riêng.
@@ -2632,3 +2640,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-07n_agent_condiff_saiso** lúc 2026-12-07 23:08:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-07n_agent_condiff_saiso_20261207_230854`
 
 > **Đã cài gói 2026-12-08a_agent_hoi_dap** lúc 2026-12-08 07:49:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08a_agent_hoi_dap_20261208_074947`
+
+> **Đã cài gói 2026-12-08b_pm_theo_bo_dem** lúc 2026-12-08 08:05:33 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08b_pm_theo_bo_dem_20261208_080525`

@@ -1,0 +1,7 @@
+﻿Ngày: 08/12/2026
+Lý do: Anh Sơn yêu cầu % PM khuôn tính theo số thực tế trên bộ đếm khuôn; chỉ dùng shot máy khi chưa có lần đọc có ảnh và đã xác nhận (SM-X526B #9 trước báo 139% do cộng shot máy, bộ đếm chỉ ~93%). Kèm giới hạn Trợ lý AI chỉ hỏi đáp về MES/sản xuất của xưởng.
+Thay đổi:
+- Database\86_PmTheoBoDem.sql: vw_MoldShotStatus – ShotsSinceMaint = chuỗi hiệu số bộ đếm giữa các lần đọc hợp lệ (có số, OK/Đã xác nhận, có ảnh; IsReset = đếm lại từ 0) + shot máy cho đoạn trước lần đọc đầu, sau lần đọc cuối, đoạn số giảm, và đoạn tăng vô lý (> số giây ÷ moldCounterMinCycleSec). Thêm cột PmCounterShots, PmMachineShots, PmBadSegments.
+- SysSettings: cài đặt mới moldCounterMinCycleSec (mặc định 10 giây).
+- 99_SelfTest.sql: 3 ca kiểm PM bộ đếm. huongdan.html: giải thích cách tính % PM.
+- MES Agent: prompt hỏi đáp chỉ trả lời về MES/sản xuất (câu ngoài phạm vi từ chối, không tra dữ liệu); đổi tỉ lệ MaintPct/OEE sang %.

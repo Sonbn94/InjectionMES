@@ -470,6 +470,56 @@ PRINT N'vw_MoldShotStatus tháo shot: EstValue trước xác nhận / sau xác n
 IF ISNULL(@dEst1, -1) <> 1120 OR ISNULL(@dEst2, -1) <> 1050 OR ISNULL(@dEst3, -1) <> 1080
 BEGIN SET @fail += 1; PRINT N'>>> SAI: vw_MoldShotStatus cộng shot máy sau dòng xác nhận Khuôn tháo shot'; END
 
+/* ---- (f) vw_MoldShotStatus (SQL 86): ShotsSinceMaint = chuỗi bộ đếm hợp lệ (có ảnh + OK/Confirmed) + shot máy đoạn chưa có số đọc ---- */
+DECLARE @s4mF int, @s4moldF int;
+INSERT dbo.Mold (Code, ProductName, Cavity, StdCycleSec) VALUES (N'__S4F__', N'thử F', 2, 20);  SET @s4moldF = SCOPE_IDENTITY();
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__S4_F__', N'Máy thử PM bộ đếm', 1);         SET @s4mF = SCOPE_IDENTITY();
+INSERT dbo.MoldChange (MachineId, MoldId, StartTime) VALUES (@s4mF, @s4moldF, DATEADD(hour, 8, @s4e0));
+INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES (@s4mF, DATEADD(minute, 510, @s4e0), 300, 300, 20);  -- 08:30: 300 shot trước lần đọc đầu
+INSERT dbo.MoldCounter (MoldId, Kind, MachineId, ReadAt, CounterValue, Status, PhotoFile)
+    VALUES (@s4moldF, 'Check', @s4mF, DATEADD(hour, 9, @s4e0), 1000, 'OK', N'test_r1.jpg');
+INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES (@s4mF, DATEADD(minute, 570, @s4e0), 550, 250, 20);  -- 09:30: 250 shot máy giữa R1-R2 (khác 100)
+INSERT dbo.MoldCounter (MoldId, Kind, MachineId, ReadAt, CounterValue, Status, PhotoFile)
+    VALUES (@s4moldF, 'Check', @s4mF, DATEADD(hour, 10, @s4e0), 1100, 'Confirmed', N'test_r2.jpg');
+INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES (@s4mF, DATEADD(minute, 630, @s4e0), 590, 40, 20);   -- 10:30: 40 shot sau R2
+INSERT dbo.MoldCounter (MoldId, Kind, MachineId, ReadAt, CounterValue, Status, PhotoFile)
+    VALUES (@s4moldF, 'Check', @s4mF, DATEADD(hour, 11, @s4e0), 5000, 'Pending', N'test_pend.jpg');                              -- 11:00: Pending không được dùng
+
+DECLARE @fCnt1 bigint, @fMac1 bigint, @fTot1 bigint;
+SELECT @fCnt1 = PmCounterShots, @fMac1 = PmMachineShots, @fTot1 = ShotsSinceMaint FROM dbo.vw_MoldShotStatus WHERE MoldId = @s4moldF;
+PRINT N'vw_MoldShotStatus PM bộ đếm (bỏ qua Pending): Counter/Machine/Total = ' + CONCAT(@fCnt1, ' / ', @fMac1, ' / ', @fTot1) + N'   (đúng: 100 / 340 / 440)';
+IF ISNULL(@fCnt1, -1) <> 100 OR ISNULL(@fMac1, -1) <> 340 OR ISNULL(@fTot1, -1) <> 440
+BEGIN SET @fail += 1; PRINT N'>>> SAI: vw_MoldShotStatus tính PmCounterShots / PmMachineShots / ShotsSinceMaint (có dòng Pending)'; END
+
+/* lần đọc thứ 3 nhỏ hơn lần 2 (Status OK, có ảnh, IsReset=0) -> đoạn R2->R3 dùng shot máy (40 + 80 = 120) */
+INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES (@s4mF, DATEADD(minute, 690, @s4e0), 670, 80, 20);   -- 11:30: thêm 80 shot trước R3
+INSERT dbo.MoldCounter (MoldId, Kind, MachineId, ReadAt, CounterValue, Status, PhotoFile, IsReset)
+    VALUES (@s4moldF, 'Check', @s4mF, DATEADD(hour, 12, @s4e0), 900, 'OK', N'test_r3.jpg', 0);
+INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES (@s4mF, DATEADD(minute, 750, @s4e0), 685, 15, 20);   -- 12:30: 15 shot sau R3
+
+DECLARE @fCnt2 bigint, @fMac2 bigint, @fTot2 bigint;
+SELECT @fCnt2 = PmCounterShots, @fMac2 = PmMachineShots, @fTot2 = ShotsSinceMaint FROM dbo.vw_MoldShotStatus WHERE MoldId = @s4moldF;
+PRINT N'vw_MoldShotStatus PM bộ đếm (lần 3 < lần 2, IsReset=0): Counter/Machine/Total = ' + CONCAT(@fCnt2, ' / ', @fMac2, ' / ', @fTot2) + N'   (đúng: 100 / 435 / 535)';
+IF ISNULL(@fCnt2, -1) <> 100 OR ISNULL(@fMac2, -1) <> 435 OR ISNULL(@fTot2, -1) <> 535
+BEGIN SET @fail += 1; PRINT N'>>> SAI: vw_MoldShotStatus không thay thế đoạn hiệu âm (IsReset=0) bằng shot máy'; END
+
+/* bộ đếm tăng vọt vô lý (2 lần đọc hợp lệ cách 1 giờ, tăng 50.000 > 3600/10 = 360) -> PmCounterShots = 0, PmBadSegments = 1, dùng shot máy (120) */
+DECLARE @s4mF2 int, @s4moldF2 int;
+INSERT dbo.Mold (Code, ProductName, Cavity, StdCycleSec) VALUES (N'__S4F2__', N'thử F2', 2, 20);  SET @s4moldF2 = SCOPE_IDENTITY();
+INSERT dbo.Machine (Code, Name, Enabled) VALUES (N'__S4_F2__', N'Máy thử nhảy bộ đếm', 1);       SET @s4mF2 = SCOPE_IDENTITY();
+INSERT dbo.MoldChange (MachineId, MoldId, StartTime) VALUES (@s4mF2, @s4moldF2, DATEADD(hour, 8, @s4e0));
+INSERT dbo.MoldCounter (MoldId, Kind, MachineId, ReadAt, CounterValue, Status, PhotoFile)
+    VALUES (@s4moldF2, 'Check', @s4mF2, DATEADD(hour, 9, @s4e0), 1000, 'OK', N'test_f2_r1.jpg');
+INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES (@s4mF2, DATEADD(minute, 570, @s4e0), 120, 120, 20);  -- 09:30: 120 shot máy giữa R1-R2
+INSERT dbo.MoldCounter (MoldId, Kind, MachineId, ReadAt, CounterValue, Status, PhotoFile)
+    VALUES (@s4moldF2, 'Check', @s4mF2, DATEADD(hour, 10, @s4e0), 51000, 'Confirmed', N'test_f2_r2.jpg');
+
+DECLARE @fCnt3 bigint, @fMac3 bigint, @fTot3 bigint, @fBad3 int;
+SELECT @fCnt3 = PmCounterShots, @fMac3 = PmMachineShots, @fTot3 = ShotsSinceMaint, @fBad3 = PmBadSegments FROM dbo.vw_MoldShotStatus WHERE MoldId = @s4moldF2;
+PRINT N'vw_MoldShotStatus PM bộ đếm (tăng vọt 50000 / 1h): Counter/Machine/Total/Bad = ' + CONCAT(@fCnt3, ' / ', @fMac3, ' / ', @fTot3, ' / ', @fBad3) + N'   (đúng: 0 / 120 / 120 / 1)';
+IF ISNULL(@fCnt3, -1) <> 0 OR ISNULL(@fMac3, -1) <> 120 OR ISNULL(@fTot3, -1) <> 120 OR ISNULL(@fBad3, -1) <> 1
+BEGIN SET @fail += 1; PRINT N'>>> SAI: vw_MoldShotStatus không chặn đoạn bộ đếm tăng vọt vô lý'; END
+
 /* ---- (e) fn_PlanShiftProgress: khuôn dùng chung 2 mã; MachineItemRun; dòng PoOnly từ PlanWeekPo ---- */
 IF OBJECT_ID(N'dbo.fn_PlanShiftProgress') IS NOT NULL AND OBJECT_ID(N'dbo.PlanWeekPo', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.MachineItemRun', N'U') IS NOT NULL
 BEGIN

@@ -1,32 +1,30 @@
-﻿CẬP NHẬT – 2026-12-08 07:49:47
-Gói: 2026-12-08a_agent_hoi_dap
+﻿CẬP NHẬT – 2026-12-08 08:05:25
+Gói: 2026-12-08b_pm_theo_bo_dem
 Lý do / nội dung:
    Ngày: 08/12/2026
-   Lý do: Thêm chức năng hỏi đáp với Trợ lý AI MES – nút nổi "Trợ lý AI" ở mọi trang, hỏi tiếng Việt về máy, dừng, OEE, phế phẩm, KHSX, bộ đếm khuôn; MES Agent tra dữ liệu chỉ-đọc rồi trả lời.
+   Lý do: Anh Sơn yêu cầu % PM khuôn tính theo số thực tế trên bộ đếm khuôn; chỉ dùng shot máy khi chưa có lần đọc có ảnh và đã xác nhận (SM-X526B #9 trước báo 139% do cộng shot máy, bộ đếm chỉ ~93%). Kèm giới hạn Trợ lý AI chỉ hỏi đáp về MES/sản xuất của xưởng.
    Thay đổi:
-   - Database\85_AgentHoiDap.sql: bảng dbo.AgentChat + 6 view chỉ-đọc vw_Agent* (OEE ngày, phế phẩm, lệnh SX, KHSX ca/tuần, bộ đếm khuôn, khuôn trên máy); GRANT mes_app, mes_agent_ro.
-   - MesWeb: API /api/agent/ask, /api/agent/chat, /api/agent/chat/threads (kiểm quyền theo cài đặt agentChatMinRole, giới hạn câu/người/ngày); cài đặt mới agentChatMinRole (mặc định Supervisor), agentChatDailyTokens (300000/ngày, 0 = tắt), agentChatPerUserDaily (30).
-   - Giao diện: nút nổi + khung chat (app.js, app.css), mục hướng dẫn "Hỏi Trợ lý AI" (huongdan.html).
-   - MES Agent (Python): luồng ChatWorker riêng (poll 2 s, chỉ 2 tool đọc, ngân sách token riêng chatusage_YYYYMMDD.json), 6 truy vấn mới (oee_daily có xếp hạng theo máy, reject_summary, production_orders, plan_now, mold_counters, mold_on_machine).
-1. Chạy 85_AgentHoiDap.sql ...
+   - Database\86_PmTheoBoDem.sql: vw_MoldShotStatus – ShotsSinceMaint = chuỗi hiệu số bộ đếm giữa các lần đọc hợp lệ (có số, OK/Đã xác nhận, có ảnh; IsReset = đếm lại từ 0) + shot máy cho đoạn trước lần đọc đầu, sau lần đọc cuối, đoạn số giảm, và đoạn tăng vô lý (> số giây ÷ moldCounterMinCycleSec). Thêm cột PmCounterShots, PmMachineShots, PmBadSegments.
+   - SysSettings: cài đặt mới moldCounterMinCycleSec (mặc định 10 giây).
+   - 99_SelfTest.sql: 3 ca kiểm PM bộ đếm. huongdan.html: giải thích cách tính % PM.
+   - MES Agent: prompt hỏi đáp chỉ trả lời về MES/sản xuất (câu ngoài phạm vi từ chối, không tra dữ liệu); đổi tỉ lệ MaintPct/OEE sang %.
+1. Chạy 86_PmTheoBoDem.sql ...
    Changed database context to 'MES'.
-   85_AgentHoiDap: xong
+   86_PmTheoBoDem: xong
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08a_agent_hoi_dap_20261208_074947\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08b_pm_theo_bo_dem_20261208_080525\Web
    + MesWeb.exe
-   + wwwroot\app.css
-   + wwwroot\app.js
    + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261208.log:
-     2026-12-08 07:48:26 Lỗi xử lý yêu cầu: The specified network name is no longer available
-     2026-12-08 07:49:47 === MesWeb đã dừng ===
-     2026-12-08 07:49:52 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-08 07:49:52 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-12-08 07:49:55 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1110 dòng KH ca, 75 mã, ngày 24/10–01/01, PO tuần 32 mã, bỏ 100 mã không Injection
+     2026-12-08 08:00:52 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-08 08:03:22 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-08 08:05:25 === MesWeb đã dừng ===
+     2026-12-08 08:05:29 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-08 08:05:29 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08a_agent_hoi_dap_20261208_074947\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08b_pm_theo_bo_dem_20261208_080525\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
