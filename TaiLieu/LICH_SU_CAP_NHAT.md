@@ -7,6 +7,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-08g – Andon TV: thêm cột Model, Item vào bảng Tiến độ theo mã hàng
+- **Trạng thái:** ĐÃ ÁP DỤNG 08/12/2026 (ghi thẳng `Grafana/dashboards/05-andon-tv.json`, TV tự nạp; không gói, không SQL).
+- **Lý do:** anh Sơn yêu cầu – mã hàng dài khó nhận biết trên TV.
+- **Nội dung:** `CongCu/TaoDashboardAndon.ps1` (`$sqlTienDo`): thêm cột `Model`, `Item` sau `Mã hàng`, lấy từ `dbo.PlanShift` (ngày ca mới nhất), thiếu thì `dbo.PlanWeekPo`; không có thì `—`. Đã xem trước trên Grafana thử 3099 (1920×1080).
+- **Quay lại:** `git revert` commit này rồi chạy lại `TaoDashboardAndon.ps1 -Out Grafana\dashboards-andon-tv.json`.
+
+---
 ## 2026-12-08f – Lý do dừng: gợi ý chuyển mã khi chọn Khác, tự gán Dừng ngắn < 60 giây
 - **Trạng thái:** ĐÃ CÀI 08/12/2026 15:45 (gói `2026-12-08e_ly_do_khac_goi_y`, chỉ Web; thử downtime/machine/oee/settings 0 lỗi). Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08e_ly_do_khac_goi_y_20261208_154452`.
 - **Lý do:** giảm tỉ lệ gán `KHAC` khi người dùng gõ ghi chú trùng mục cấp 2 đã có của mã khác, đồng thời cho phép tự gán `DUNGNGAN` cả với các lần dừng chớp nhoáng < 60 giây.

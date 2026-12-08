@@ -163,7 +163,7 @@ WITH s AS (
               ELSE 100.0 * CAST(ISNULL(s.WeekProduced, 0) AS float) / (s.PoWeek * CASE WHEN s.WeekFrac > 1 THEN 1.0 ELSE s.WeekFrac END) END AS gt
   FROM s
 )
-SELECT c.ItemCode AS [Mã hàng],
+SELECT c.ItemCode AS [Mã hàng], ISNULL(mi.Model, N'—') AS [Model], ISNULL(mi.Item, N'—') AS [Item],
        ISNULL((
          SELECT STRING_AGG(d.MachineCode, N', ') WITHIN GROUP (ORDER BY d.MachineCode)
          FROM (
@@ -187,6 +187,7 @@ SELECT c.ItemCode AS [Mã hàng],
                  + CASE WHEN c.gt IS NULL THEN N'' WHEN c.gt >= 90 THEN NCHAR(8203) WHEN c.gt >= 75 THEN NCHAR(8204) ELSE NCHAR(8205) END
        END AS [% tuần]
 FROM c
+OUTER APPLY (SELECT TOP 1 x.Model, x.Item FROM (SELECT p.Model, p.Item, p.ShiftDate AS d FROM dbo.PlanShift p WHERE p.ItemCode = c.ItemCode AND ISNULL(p.Item, N'') <> N'' UNION ALL SELECT w.Model, w.Item, '19000101' FROM dbo.PlanWeekPo w WHERE w.ItemCode = c.ItemCode AND ISNULL(w.Item, N'') <> N'') x ORDER BY x.d DESC) mi
 ORDER BY CASE WHEN ISNULL(c.ShiftPlan, 0) > 0 THEN 0 ELSE 1 END,
          CASE WHEN COALESCE(c.gc, c.gt) IS NULL THEN 1 ELSE 0 END,
          COALESCE(c.gc, c.gt) ASC,
@@ -217,6 +218,7 @@ $pErr.fieldConfig.defaults.color = @{ mode = 'thresholds' }
 $pErr.fieldConfig.defaults.thresholds = @{ mode = 'absolute'; steps = @(@{ color = '#2C3235'; value = $null }, @{ color = '#dc2626'; value = 1 }) }
 $tienDo = Table 'TIẾN ĐỘ THEO MÃ HÀNG' 0 10 17 17 $sqlTienDo @(
   @{ matcher = @{ id = 'byName'; options = 'Mã hàng' }; properties = @(@{ id = 'custom.width'; value = 220 }) },
+  @{ matcher = @{ id = 'byName'; options = 'Model' }; properties = @(@{ id = 'custom.width'; value = 130 }) },
   @{ matcher = @{ id = 'byName'; options = 'Ca SL / KH' }; properties = @(@{ id = 'custom.align'; value = 'center' }) },
   @{ matcher = @{ id = 'byName'; options = '% ca' }; properties = $pctProps },
   @{ matcher = @{ id = 'byName'; options = 'Tuần SL / PO' }; properties = @(@{ id = 'custom.align'; value = 'center' }) },
