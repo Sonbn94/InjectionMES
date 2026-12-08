@@ -154,7 +154,9 @@ function fail(e) { toast(e.message || String(e), true); }
 var SYS_DEF = { oeeGoodPct: 85, oeeWarnPct: 60, moldChangeWarnMin: 60, moldChangeBadMin: 120, cycleSlowPct: 5, backupLateHours: 26, overviewRefreshSec: 10,
   commUpWarn: 99, commUpBad: 95, commLossWarn: 2, commLossBad: 10, commReadWarnMs: 300, commReadBadMs: 1000, commFailWarnPct: 1, commFailBadPct: 5, commOutWarn: 3, commDataOldSec: 120,
   srvCpuWarn: 70, srvCpuBad: 90, srvRamWarn: 80, srvRamBad: 90, srvDiskCWarnGB: 50, srvDiskCBadGB: 20, srvDiskDataWarnGB: 100, srvDiskDataBadGB: 20, srvSqlWarnMs: 50, srvSqlBadMs: 200,
-  srvWebWarnMs: 300, srvWebBadMs: 1000, srvCollectorWarnSec: 120, srvCollectorBadSec: 300, rememberDays: 30, pwMinLen: 8, pwNeedMix: true, dtDetailMinMinutes: 30, serverIp: '192.168.70.250', vpnIp: '100.111.198.54',
+  srvWebWarnMs: 300, srvWebBadMs: 1000, srvCollectorWarnSec: 120, srvCollectorBadSec: 300, rememberDays: 30, pwMinLen: 8, pwNeedMix: true, dtDetailMinMinutes: 30,
+  dtOtherSuggest: 'KHUON:Vệ sinh khuôn,KHUON:Đứt gate / Tắc nhựa,VATLIEU:Hết SUS / Insert,VATLIEU:Hết nhựa,MAYHONG:Robot lấy SP,THUKHUON:Test máy / Hiệu chuẩn,KHUON:Chỉnh thông số ép',
+  serverIp: '192.168.70.250', vpnIp: '100.111.198.54',
   agentChatMinRole: 'Supervisor', agentChatDailyTokens: 300000 };
 function sysv(k) { var x = state.sys; return x && x[k] !== undefined && x[k] !== null ? x[k] : SYS_DEF[k]; }
 /** Màu OEE theo ngưỡng cài đặt: 0 đỏ, 1 vàng, 2 xanh (v là tỉ lệ 0–1). */
@@ -3882,13 +3884,71 @@ function dtAssign(rows, grouped, code, note, reasonL2, workflowStatus) {
 /** Bảng chọn nhanh cho 1 lần dừng: 1 chạm lưu ngay cho lý do đơn giản (< 30p); mở chip cấp 2 + nút Lưu cho nhóm kỹ thuật / >= 30p / Khác. */
 function dtQuick(rows, grouped, after) {
   var r = rows[0], err = h('div', { class: 'err' }), note = dtNoteBox(), busy = false;
-  var curCode = r.ReasonCode || '', selL2 = dtParseL2(r.ReasonL2Json), l2Box = h('div', { class: 'l2box' });
+  var curCode = r.ReasonCode || '', selL2 = dtParseL2(r.ReasonL2Json), sugBox = h('div', { class: 'dtq-sug', style: 'display:none' }), l2Box = h('div', { class: 'l2box' });
   if (r.Note) note.value = r.Note;
   if (r.WorkflowStatus) note.workflow = r.WorkflowStatus;
   var stopMin = Number(r.Minutes) || 0, detailMin = Number(sysv('dtDetailMinMinutes')) || 30;
   var info = r.Machine + ' · ' + fmtDT(r.StartTime) + ' → ' + (r.Ongoing ? 'đang dừng' : fmtDT(r.EndTime)) + ' · ' + num(r.Minutes, 1) + ' phút' +
     (r.AlarmText ? ' · lỗi: ' + r.AlarmText : '') + (r.OffMinutes > 0 ? ' · tắt máy / mất KN: ' + num(r.OffMinutes, 1) + ' phút' : '') + (r.MoldChanges ? ' · có lắp/tháo khuôn' : '');
 
+  function normTxt(s) {
+    var x = String(s || '').toLowerCase().replace(/đ/g, 'd');
+    return (x.normalize ? x.normalize('NFD') : x).replace(/[\u0300-\u036f]/g, '');
+  }
+  function buildSug() {
+    var reasons = dtReasons(), rName = {}, activeL2 = {};
+    reasons.forEach(function (x) {
+      if (!x || !x.id || x.id === 'KHAC') return;
+      var id = String(x.id).toUpperCase();
+      if (!rName[id]) rName[id] = String(x.name || id).replace(/ \(có kế hoạch\)$/, '');
+      if (!activeL2[id]) activeL2[id] = dtL2List(id) || [];
+    });
+    var out = [], seen = {};
+    function addItem(code, l2) {
+      var k = code + '|' + l2;
+      if (seen[k] || out.length >= 8) return;
+      seen[k] = 1;
+      out.push({ code: code, reasonName: rName[code] || code, l2: l2 });
+    }
+    var q = normTxt(note.value);
+    if (q.length >= 3) {
+      var qWords = q.split(/[\s/]+/).filter(function (w) { return w.length >= 3; });
+      reasons.forEach(function (x) {
+        var code = String(x.id || '').toUpperCase();
+        if (!code || code === 'KHAC' || !activeL2[code]) return;
+        activeL2[code].forEach(function (lbl) {
+          var nm = normTxt(lbl);
+          if (nm.indexOf(q) >= 0) { addItem(code, lbl); return; }
+          var nWords = nm.split(/[\s/]+/).filter(Boolean), hits = 0, used = {};
+          qWords.forEach(function (w) { if (!used[w] && nWords.indexOf(w) >= 0) { used[w] = 1; hits++; } });
+          if (hits >= (nWords.length <= 2 ? 1 : 2)) addItem(code, lbl);
+        });
+      });
+    }
+    String(sysv('dtOtherSuggest') || '').split(',').forEach(function (raw) {
+      var p = raw.trim(), ix = p.indexOf(':');
+      if (ix <= 0) return;
+      var code = p.slice(0, ix).trim().toUpperCase(), want = p.slice(ix + 1).trim();
+      if (!code || code === 'KHAC' || !want || !activeL2[code]) return;
+      var match = activeL2[code].filter(function (lbl) { return lbl === want || normTxt(lbl) === normTxt(want); })[0];
+      if (match) addItem(code, match);
+    });
+    return out;
+  }
+  function drawSug(code) {
+    clear(sugBox);
+    if (code !== 'KHAC') { sugBox.style.display = 'none'; return; }
+    var items = buildSug();
+    if (!items.length) { sugBox.style.display = 'none'; return; }
+    sugBox.style.display = '';
+    items.forEach(function (it) {
+      sugBox.appendChild(h('button', { type: 'button', class: 'dtq-sugchip', onclick: function () {
+        selL2 = [it.l2];
+        pad.value = it.code;
+        pad.onPick(it.code);
+      } }, [it.l2, h('small', { text: ' · ' + it.reasonName })]));
+    });
+  }
   function needsDetail(code) {
     if (!code) return false;
     if (dtL2List(code) || code === 'KHAC') return true;
@@ -3930,6 +3990,7 @@ function dtQuick(rows, grouped, after) {
   saveBtn.style.display = curCode ? '' : 'none';
   var pad = reasonPad(function (code) {
     err.textContent = '';
+    drawSug(code);
     if (needsDetail(code)) {
       drawL2(code);
       saveBtn.style.display = '';
@@ -3939,6 +4000,8 @@ function dtQuick(rows, grouped, after) {
       submit(code);
     }
   }, curCode, r.Suggest);
+  note.input.addEventListener('input', function () { if (pad.value === 'KHAC') drawSug('KHAC'); });
+  drawSug(curCode);
   drawL2(curCode);
   if (curCode && (curCode === 'KHAC' || stopMin >= detailMin))
     note.input.placeholder = 'Ghi chú chi tiết (từ 5 ký tự nếu không chọn cấp 2)';
@@ -3965,7 +4028,7 @@ function dtQuick(rows, grouped, after) {
     h('div', { class: 'dlgh' }, [h('h3', { text: 'Chọn lý do dừng' }), h('button', { type: 'button', class: 'dlgx', 'aria-label': 'Đóng', text: '✕', onclick: close })]),
     h('div', { class: 'body' }, [h('div', { class: 'note', text: info }),
       r.ReasonName ? h('div', { class: 'note', text: 'Lý do hiện tại: ' + r.ReasonName }) : null,
-      pad.el, l2Box, note.el]), err,
+      pad.el, sugBox, l2Box, note.el]), err,
     h('div', { class: 'foot' }, [clearBtn, btn('Đóng', close, '', 'x'), saveBtn])]));
   document.addEventListener('keydown', key);
   document.body.appendChild(ov);

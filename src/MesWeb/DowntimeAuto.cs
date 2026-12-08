@@ -35,7 +35,7 @@ namespace MesWeb
         {
             int minM, run; Api.DtCfg(out minM, out run);
             bool cal = SysSettings.Bool("dtAutoCalendar"); int preHolMin = cal ? SysSettings.Int("dtAutoPreHolidayMin") : 0; int noShotH = SysSettings.Int("dtAutoNoShotHours"), longH = SysSettings.Int("dtAutoLongHours");
-            string shortCode = (SysSettings.Text("dtShortReason") ?? "").Trim(); int stickyMin = Math.Max(1, SysSettings.Int("dtStickyMinShots"));
+            string shortCode = (SysSettings.Text("dtShortReason") ?? "").Trim(); int shortMinSec = Math.Max(0, SysSettings.Int("dtShortMinSec")); int stickyMin = Math.Max(1, SysSettings.Int("dtStickyMinShots"));
             var sticky = (SysSettings.Text("dtStickyReasons") ?? "").Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim().ToUpperInvariant()).ToList();
             int days = Math.Max(2, Math.Min(14, SysSettings.Int("dtInheritMaxDays")));
             // Chỉ dùng mã lý do có thật trong dbo.StopReason (tránh lỗi khóa ngoại / mã gõ sai)
@@ -77,7 +77,7 @@ namespace MesWeb
                 else if (longH > 0 && sec >= longH * 3600L) { code = "KHONGKH"; why = "dừng quá " + longH + " giờ"; }   // 2b. dừng liên tục ≥ N giờ (anh Sơn duyệt 30/11: chấp nhận gán nhầm khi máy hỏng, người dùng sửa lại)
                 else if (noShotH > 0 && !(r["ShotsAround"] is DBNull) && Convert.ToInt64(r["ShotsAround"]) == 0 && sec >= minM * 60
                          && (ongoing ? (now - st).TotalHours >= noShotH : (now - en).TotalHours >= noShotH)) { code = "KHONGKH"; why = "không có shot"; }   // 3. không shot ±N giờ
-                else if (shortCode != "" && !ongoing && (now - en).TotalSeconds >= run && sec >= 60 && sec < minM * 60) { code = shortCode; why = "dừng ngắn"; }   // 4. dừng ngắn dưới ngưỡng hỏi (chờ chạy lại >= runSec mới chốt)
+                else if (shortCode != "" && !ongoing && (now - en).TotalSeconds >= run && sec >= shortMinSec && sec < minM * 60) { code = shortCode; why = "dừng ngắn"; }   // 4. dừng ngắn dưới ngưỡng hỏi (chờ chạy lại >= runSec mới chốt)
                 if (code == null) continue;
                 DowntimeLog.Write((string)r["Ids"], code, null, "Tự động: " + why, "auto", true);
                 int n = Sql.Exec("UPDATE dbo.StatusEvent SET ReasonCode = @r, UpdatedBy = @u WHERE ReasonCode IS NULL AND Status IN (0, 2, 3) AND Id IN (SELECT CAST(value AS bigint) FROM STRING_SPLIT(@ids, ','))",

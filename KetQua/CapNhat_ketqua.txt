@@ -1,20 +1,23 @@
-﻿CẬP NHẬT – 2026-12-08 12:41:32
-Gói: 2026-12-08d_log_web_tu_choi_quyen
+﻿CẬP NHẬT – 2026-12-08 15:44:52
+Gói: 2026-12-08e_ly_do_khac_goi_y
 Lý do / nội dung:
-   Rà log Web + nhật ký thao tác 08/12: (1) bị từ chối quyền (VPN/4G, Phân quyền, vai trò thấp) giờ ghi AuditLog "Bị từ chối quyền", chống lặp 10 phút/người/API; (2) bỏ ghi log khi máy khách tự ngắt kết nối (HttpListenerException ~100 dòng rác/tuần); (3) job tự nối lý do dừng bị deadlock (SQL 1205) → chạy lại ở lần gọi kế tiếp, không chờ 20 s; (4) OCR: Gemini trả JSON hỏng → thử cặp key/model khác, hết cặp thì báo 502 "AI trả kết quả không đọc được – bấm Đọc lại OCR hoặc nhập tay" thay vì lỗi 500.
+   Lý do dừng: khi chọn Khác hiện chip gợi ý chuyển sang đúng mã + cấp 2 (giữ ghi chú, cấu hình dtOtherSuggest); tự gán Dừng ngắn cả lần dừng < 60 giây (tùy chọn dtShortMinSec, mặc định 0). Phân tích 30 ngày: 37% lần gán là Khác, dừng < 60 giây không bao giờ được tự gán.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08d_log_web_tu_choi_quyen_20261208_124132\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08e_ly_do_khac_goi_y_20261208_154452\Web
    + MesWeb.exe
+   + wwwroot\app.css
+   + wwwroot\app.js
+   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261208.log:
-     2026-12-08 12:37:29 Lý do dừng tự động: đã gán 4 sự kiện.
-     2026-12-08 12:41:28 Điều kiện đúc: tự lưu B-07 #775 CHANGE (1 thông số đổi)
-     2026-12-08 12:41:32 === MesWeb đã dừng ===
-     2026-12-08 12:41:36 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-08 12:41:36 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-08 15:35:09 Lý do dừng tự động: đã gán 3 sự kiện.
+     2026-12-08 15:44:52 === MesWeb đã dừng ===
+     2026-12-08 15:44:57 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-08 15:44:57 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-08 15:45:00 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1108 dòng KH ca, 75 mã, ngày 24/10–01/01, PO tuần 33 mã, bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08d_log_web_tu_choi_quyen_20261208_124132\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08e_ly_do_khac_goi_y_20261208_154452\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

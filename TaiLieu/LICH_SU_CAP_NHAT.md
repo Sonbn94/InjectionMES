@@ -7,6 +7,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-08f – Lý do dừng: gợi ý chuyển mã khi chọn Khác, tự gán Dừng ngắn < 60 giây
+- **Trạng thái:** ĐÃ CÀI 08/12/2026 15:45 (gói `2026-12-08e_ly_do_khac_goi_y`, chỉ Web; thử downtime/machine/oee/settings 0 lỗi). Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08e_ly_do_khac_goi_y_20261208_154452`.
+- **Lý do:** giảm tỉ lệ gán `KHAC` khi người dùng gõ ghi chú trùng mục cấp 2 đã có của mã khác, đồng thời cho phép tự gán `DUNGNGAN` cả với các lần dừng chớp nhoáng < 60 giây.
+- **Nội dung:** (1) `src/InjectionCollector/Core/SysSettings.cs` + `src/MesWeb/DowntimeAuto.cs`: thêm cài đặt `dtShortMinSec` (mặc định `0` giây, nhóm Lý do dừng) thay mức cố định `60` giây ở luật 4 tự gán `DUNGNGAN`; thêm cài đặt `dtOtherSuggest` (`ui=true`, mặc định 7 cặp `MÃ:Tên cấp 2`); (2) `src/MesWeb/wwwroot/app.js` (`SYS_DEF`, `dtQuick`) + `app.css` (`.dtq-sug`, `.dtq-sugchip`): khi chọn `KHAC`, hiện tối đa 8 chip gợi ý (ưu tiên mục cấp 2 khớp không dấu theo ghi chú đang gõ ≥ 3 ký tự, tiếp theo danh sách `dtOtherSuggest` còn Active) để bấm chuyển sang đúng mã + chọn sẵn cấp 2 và giữ nguyên ghi chú; (3) `src/MesWeb/wwwroot/huongdan.html`: bổ sung hướng dẫn chọn Khác gợi ý chuyển mã, tự gán Dừng ngắn < 1 phút và vị trí chỉnh `dtShortMinSec` / `dtOtherSuggest`.
+- **Quay lại:** `git revert` commit này hoặc chỉnh `dtShortMinSec` = `60` và xóa trống `dtOtherSuggest` trong Cài đặt hệ thống.
+
+---
 ## 2026-12-08e – Agent AI: nhập log Kakao QC-INJ làm dữ liệu chất lượng
 - **Lý do:** bổ sung lịch sử kiểm tra chất lượng PQC (lỗi phát sinh theo máy, model, item, cavity) từ nhóm KakaoTalk `QC-INJ` để Trợ lý AI và Live Agent tra cứu khi phân tích sự cố / trả lời hỏi đáp.
 - **Nội dung:** (1) `src/MesAgent/agent/qc_kakao.py` (`parse_kakao`, `import_files`, `query`) phân tích tệp `KakaoTalk_*.txt` (UTF-8), ẩn danh hoàn toàn (không lưu tên người gửi hay `@nhắc tên`), chuẩn hóa mã máy (`A3`→`A-03`, `B1+4`→`B-01`, `B-04`), gộp `qc/pqc_records.jsonl` không trùng theo SHA-1 và sinh tóm tắt `qc/machines/*.md`, `qc/models/*.md`, `qc/_TONG_HOP.md`; (2) `worker.py` tự kiểm tra `qc_import.inbox_dir` (mặc định `D:\MES_NhanFile`, chu kỳ 600 giây) và có CLI `src/MesAgent/import_qc_kakao.py`; (3) tool `qc_history` cấp cho cả Live Agent và Chat hỏi đáp; (4) `runner.py` nạp sẵn `machine_qc` theo máy.
@@ -2682,3 +2689,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-08c_canh_bao_ai_tu_dong** lúc 2026-12-08 10:36:01 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08c_canh_bao_ai_tu_dong_20261208_103553`
 
 > **Đã cài gói 2026-12-08d_log_web_tu_choi_quyen** lúc 2026-12-08 12:41:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08d_log_web_tu_choi_quyen_20261208_124132`
+
+> **Đã cài gói 2026-12-08e_ly_do_khac_goi_y** lúc 2026-12-08 15:45:01 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08e_ly_do_khac_goi_y_20261208_154452`

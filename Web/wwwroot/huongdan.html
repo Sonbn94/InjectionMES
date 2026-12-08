@@ -343,7 +343,7 @@
       <ol>
         <li><span class="n">1</span>Chọn <b>Máy</b> (hoặc để “Tất cả”), hoặc <span class="n">2</span>bấm <span class="btnlike w"><i class="qri"></i>QR máy</span> rồi quét tem trên máy đúc – tự tải danh sách.</li>
         <li><span class="n">3</span>Đổi “Từ ngày” nếu cần rồi bấm <span class="btnlike">Tải</span>. Mặc định chỉ hiện lần <b>chưa có lý do</b>.</li>
-        <li><span class="n">4</span><b>Nhanh nhất – từng lần dừng:</b> bấm nút <span class="btnlike w">Chọn lý do</span> (viền cam) ở lần dừng đó → hiện bảng nút lý do to có biểu tượng. Cần ghi chú thì điền trước (bấm ghi chú gần đây để điền nhanh), rồi <b>bấm 1 lý do là lưu luôn</b>. Lý do có chữ <b>gợi ý</b> (viền vàng, xếp đầu) do máy tính đoán – kiểm tra lại cho đúng.</li>
+        <li><span class="n">4</span><b>Nhanh nhất – từng lần dừng:</b> bấm nút <span class="btnlike w">Chọn lý do</span> (viền cam) ở lần dừng đó → hiện bảng nút lý do to có biểu tượng. Cần ghi chú thì điền trước (bấm ghi chú gần đây để điền nhanh), rồi <b>bấm 1 lý do là lưu luôn</b>. Lý do có chữ <b>gợi ý</b> (viền vàng, xếp đầu) do máy tính đoán – kiểm tra lại cho đúng. Nếu chọn <b>Khác</b>, bên trên ô ghi chú sẽ hiện các gợi ý chi tiết của mã phù hợp: bấm vào để chuyển thẳng sang đúng mã + chi tiết mà vẫn giữ nội dung ghi chú đã gõ.</li>
         <li><span class="n">5</span><b>Nhiều lần cùng nguyên nhân:</b> <b>tích ô vuông</b> ở các lần đó → hiện khung <b>Gán cùng lý do</b>: bấm chọn 1 lý do (nút chuyển xanh), ghi chú nếu cần.</li>
         <li><span class="n">6</span>Lý do bạn hay dùng trên điện thoại này tự xếp lên đầu.</li>
         <li><span class="n">7</span>Bấm <span class="btnlike">Gán lý do cho … lần</span>. Lần đã gán biến khỏi danh sách. Gán nhầm: bấm lại tên lý do ở dòng đó để đổi (bỏ tích “Chỉ lần chưa có lý do” để thấy lần đã gán).</li>
@@ -354,14 +354,14 @@
 
   <h3>Hệ thống tự gán lý do (không cần nhập)</h3>
   <ul class="check">
-    <li>Dừng <b>dưới 15 phút</b> → tự gán <b>Dừng ngắn (tự động)</b>, vẫn tính vào OEE.</li>
+    <li>Dừng <b>dưới 15 phút</b> (kể cả dừng ngắn dưới 1 phút) → tự gán <b>Dừng ngắn (tự động)</b>, vẫn tính vào OEE.</li>
     <li>Lần dừng nằm trọn trong <b>ngày / ca nghỉ</b> theo Lịch sản xuất (Chủ nhật, ngày Lễ…) → <b>Không có KHSX</b>.</li>
     <li>Máy <b>không có shot nào 12 giờ trước và sau</b> lần dừng → <b>Không có KHSX</b>.</li>
     <li>Dừng <b>liên tục từ 24 giờ</b> (kể cả đang dừng) → <b>Không có KHSX</b>. Nếu thực ra máy hỏng / bảo trì: bỏ tích “Chỉ lần chưa có lý do”, bấm tên lý do ở dòng đó để sửa.</li>
     <li>Lần dừng trước đã ghi <b>Không có KHSX / Bảo trì / Khuôn không KH</b> → các lần dừng sau tự nhận cùng lý do cho tới khi máy chạy lại ra shot.</li>
     <li>Một lần dừng đã có lý do mà còn sót đoạn chưa có → đoạn đó tự nhận cùng lý do.</li>
   </ul>
-  <div class="tip">Lý do tự gán không bao giờ ghi đè lý do người đã nhập. Quản trị chỉnh các ngưỡng ở <b>Cài đặt hệ thống → Lý do dừng</b>.</div>
+  <div class="tip">Lý do tự gán không bao giờ ghi đè lý do người đã nhập. Quản trị chỉnh các ngưỡng ở <b>Cài đặt hệ thống → Lý do dừng</b> (ngưỡng giây tối thiểu tự gán Dừng ngắn ở <code>dtShortMinSec</code>, danh sách gợi ý chuyển mã khi chọn Khác ở <code>dtOtherSuggest</code>).</div>
 
   <h3 id="p5b">Tab Chưa gán theo ca (Tổ trưởng trở lên)</h3>
   <div class="step two">

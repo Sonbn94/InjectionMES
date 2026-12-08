@@ -1,0 +1,1 @@
+﻿Lý do dừng: khi chọn Khác hiện chip gợi ý chuyển sang đúng mã + cấp 2 (giữ ghi chú, cấu hình dtOtherSuggest); tự gán Dừng ngắn cả lần dừng < 60 giây (tùy chọn dtShortMinSec, mặc định 0). Phân tích 30 ngày: 37% lần gán là Khác, dừng < 60 giây không bao giờ được tự gán.
