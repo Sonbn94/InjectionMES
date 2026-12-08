@@ -245,6 +245,14 @@ WHERE NOT (
             string detailSel = HasDetailCols()
                 ? ", l.ReasonL2Json, l.WorkflowStatus"
                 : ", CAST(NULL AS nvarchar(400)) AS ReasonL2Json, CAST(NULL AS varchar(20)) AS WorkflowStatus";
+            bool hasCrew = Api.CrewShiftFnInstalled();
+            string crewSel = hasCrew
+                ? ", cw.CrewCode, crw.Name AS CrewName"
+                : ", CAST(NULL AS varchar(10)) AS CrewCode, CAST(NULL AS nvarchar(50)) AS CrewName";
+            string crewJoin = hasCrew
+                ? "\nOUTER APPLY dbo.fn_ShiftOfTime(l.StartTime) sh\nOUTER APPLY dbo.fn_CrewOfShift(sh.ShiftDate, sh.ShiftId) cw\nLEFT JOIN dbo.Crew crw ON crw.Code = cw.CrewCode"
+                : "";
+            string crewWhere = hasCrew ? "\n  AND (@cr IS NULL OR cw.CrewCode = @cr)" : "";
 
             return Sql.Query(@"
 SELECT TOP (5000)
@@ -263,20 +271,21 @@ SELECT TOP (5000)
     l.OldMixed,
     l.NewReason,
     r2.Name AS NewReasonName,
-    l.Note" + detailSel + @"
+    l.Note" + detailSel + crewSel + @"
 FROM dbo.DowntimeReasonLog l
 JOIN dbo.Machine m ON m.MachineId = l.MachineId
 LEFT JOIN dbo.StopReason r1 ON r1.Code = l.OldReason
-LEFT JOIN dbo.StopReason r2 ON r2.Code = l.NewReason
+LEFT JOIN dbo.StopReason r2 ON r2.Code = l.NewReason" + crewJoin + @"
 WHERE l.Ts >= @from AND l.Ts < @to
   AND ISNULL(l.NewReason, '') <> ''
   AND (@m IS NULL OR l.MachineId = @m)
-  AND (@src = '' OR l.Source = @src)
+  AND (@src = '' OR l.Source = @src)" + crewWhere + @"
 ORDER BY l.Ts DESC, l.Id DESC",
                 "@from", fromDate,
                 "@to", toExcl,
                 "@m", machineId.HasValue ? (object)machineId.Value : null,
-                "@src", src);
+                "@src", src,
+                "@cr", (object)Api.CrewParam(c));
         }
     }
 }

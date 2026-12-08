@@ -368,6 +368,9 @@
     <li>Khai báo trong <b>Danh mục → Tổ / kíp</b> (mã, tên tổ), <b>Nhân viên</b> (mã NV, họ tên, tổ, trưởng ca, tài khoản MES nếu có) và <b>Lịch chuyển ca</b> (từ ngày nào tổ nào làm ca ngày, tổ nào làm ca đêm).</li>
     <li>Sau dòng lịch cuối cùng, hệ thống tự đảo ca ngày/đêm giữa 2 tổ sau mỗi <b>14 ngày</b> (chỉnh số ngày ở <b>Cài đặt hệ thống → Tổ/kíp: số ngày mỗi lượt ca</b>, <code>0</code> = không tự đổi).</li>
     <li>Khi hoãn hoặc kéo dài thời gian chuyển ca: chỉ cần thêm 1 dòng mới vào <b>Lịch chuyển ca</b> với ngày chuyển ca thực tế.</li>
+    <li><b>Tự nhận tổ đang làm ca theo nhân viên online MES:</b> mỗi 5 phút hệ thống đếm nhân viên của từng tổ đang đăng nhập web MES có thao tác gần đây; tổ có nhiều lượt online nhất trong ca và đạt ngưỡng tối thiểu sẽ được ưu tiên ghi cho ca đó thay Lịch chuyển ca (chưa đủ dữ liệu vẫn giữ theo lịch).</li>
+    <li>Cấu hình trong <b>Cài đặt hệ thống</b> gồm 3 mục: <b>Tự nhận tổ đang làm ca theo nhân viên online MES</b> (bật/tắt), <b>Coi là online nếu có thao tác trong</b> (mặc định <code>15</code> phút) và <b>Số nhân viên online tối thiểu để nhận tổ</b> (mặc định <code>2</code> người).</li>
+    <li>Để hệ thống đếm được nhân viên online theo tổ, bắt buộc điền đúng <b>Tài khoản MES</b> trong danh mục <b>Nhân viên</b> và tích <b>Trưởng ca</b> cho trưởng ca mỗi tổ.</li>
   </ul>
 
   <h3 id="p5b">Tab Chưa gán theo ca (Tổ trưởng trở lên)</h3>

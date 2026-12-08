@@ -409,16 +409,19 @@ namespace MesWeb
         {
             DateTime from, to; Days(c, out from, out to);
             int minM, run; Api.DtCfg(out minM, out run);
+            string cr = Api.CrewShiftFnInstalled() ? Api.CrewParam(c) : null;
+            string crewJoin = cr != null ? "OUTER APPLY dbo.fn_ShiftOfTime(a.StartTime) sh OUTER APPLY dbo.fn_CrewOfShift(sh.ShiftDate, sh.ShiftId) cw " : "";
+            string crewWhere = cr != null ? " AND cw.CrewCode = @cr" : "";
             var t = Sql.Query(Api.DtGroupSql +
                 ", z AS (SELECT a.MachineId, a.StopSec, a.ErrSec, CASE WHEN a.StopSec < @sec THEN N'Dừng ngắn (dưới ' + CAST(@min AS nvarchar(5)) + N' phút)' " +
                 "  WHEN a.Reasons = 0 THEN N'Chưa có lý do' WHEN a.Reasons > 1 THEN N'Nhiều lý do' ELSE r.Name END AS Reason, " +
                 "  CASE WHEN a.StopSec < @sec THEN 'SHORT' WHEN a.Reasons = 0 THEN 'NONE' WHEN a.Reasons > 1 THEN 'MULTI' ELSE a.ReasonCode END AS Code, " +
                 "  CASE WHEN a.Reasons = 1 AND r.IsPlanned = 1 THEN 1 ELSE 0 END AS Planned " +
-                "  FROM a LEFT JOIN dbo.StopReason r ON r.Code = a.ReasonCode WHERE a.StartTime >= @f AND a.StartTime < @t) " +
+                "  FROM a LEFT JOIN dbo.StopReason r ON r.Code = a.ReasonCode " + crewJoin + "WHERE a.StartTime >= @f AND a.StartTime < @t" + crewWhere + ") " +
                 "SELECT z.Code, z.Reason, z.Planned, m.Code AS Machine, COUNT(*) AS Stops, CAST(SUM(z.StopSec) / 60.0 AS decimal(12,1)) AS Minutes, " +
                 "CAST(SUM(z.ErrSec) / 60.0 AS decimal(12,1)) AS ErrMinutes FROM z JOIN dbo.Machine m ON m.MachineId = z.MachineId " +
                 "GROUP BY z.Code, z.Reason, z.Planned, m.Code ORDER BY Minutes DESC",
-                "@f", from, "@t", to.AddDays(1), "@m", (object)c.QInt("machine"), "@run", run, "@sec", minM * 60, "@min", minM, "@incOff", Api.DtIncludeOffline() ? 1 : 0);
+                "@f", from, "@t", to.AddDays(1), "@m", (object)c.QInt("machine"), "@run", run, "@sec", minM * 60, "@min", minM, "@incOff", Api.DtIncludeOffline() ? 1 : 0, "@cr", (object)cr);
             return Json.Obj("from", from.ToString("yyyy-MM-dd"), "to", to.ToString("yyyy-MM-dd"), "minMinutes", minM, "rows", t);
         }
 

@@ -38,6 +38,7 @@ namespace MesWeb
             try { DowntimeAuto.StopTimer(); } catch { }
             try { PlanApi.StopTimer(); } catch { }
             try { CommMonitorApi.StopTimer(); } catch { }
+            try { CrewOnlineJob.StopTimer(); } catch { }
             try { ShotHourApi.StopTimer(); } catch { }
             try { PlanSnapJob.StopTimer(); } catch { }
             try { ShotReportApi.StopTimer(); } catch { }
@@ -111,6 +112,7 @@ namespace MesWeb
             DowntimeAuto.Start();                      // tự gán lý do dừng mỗi 60 giây (30/11/2026)
             PlanApi.Start();                            // tự đọc file Excel KHSX mỗi 10 giây
             CommMonitorApi.Start();                     // ping máy + lấy mẫu máy chủ mỗi phút
+            CrewOnlineJob.Start();                      // lấy mẫu nhân viên tổ online mỗi 5 phút
             ShotHourApi.Start();                        // tính shot theo giờ mỗi 5 phút
             PlanSnapJob.Start();                        // ghi tiến độ KH ca / PO tuần cho Grafana mỗi phút
             ShotReportApi.StartAuto();                  // tự tạo báo cáo shot khách hàng sau giờ chốt mỗi ngày

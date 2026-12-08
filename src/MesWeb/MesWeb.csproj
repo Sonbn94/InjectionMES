@@ -61,6 +61,7 @@
     <Compile Include="PhotoStore.cs" />
     <Compile Include="CheckSheet.cs" />
     <Compile Include="CommMonitor.cs" />
+    <Compile Include="CrewOnline.cs" />
     <Compile Include="Qr.cs" />
     <Compile Include="WebPush.cs" />
     <Compile Include="Notify.cs" />

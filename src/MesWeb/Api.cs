@@ -231,7 +231,8 @@ namespace MesWeb
                 // danh mục Tên / Nhóm thông số, Loại phế (SQL 42, 26/11/2026); chưa cài thì web dùng danh sách có sẵn trong app.js
                 "paramGroups", SysCatalogInstalled() ? Sql.Query("SELECT Name AS name, SortOrder AS o FROM dbo.ParamGroup ORDER BY SortOrder, Name") : null,
                 "paramLabels", SysCatalogInstalled() ? Sql.Query("SELECT ParamName AS n, GroupName AS g, Label AS l, SortOrder AS o FROM dbo.ParamLabel") : null,
-                "rejectKinds", SysCatalogInstalled() ? Sql.Query("SELECT Kind AS id, Name AS name, IsStartup AS startup FROM dbo.RejectKind WHERE Active = 1 ORDER BY SortOrder, Kind") : null);
+                "rejectKinds", SysCatalogInstalled() ? Sql.Query("SELECT Kind AS id, Name AS name, IsStartup AS startup FROM dbo.RejectKind WHERE Active = 1 ORDER BY SortOrder, Kind") : null,
+                "crews", CrewInstalled() ? Sql.Query("SELECT Code AS id, Name AS name FROM dbo.Crew WHERE Active = 1 ORDER BY SortOrder, Code") : null);
         }
 
         static bool? _l2Inst;
@@ -301,9 +302,16 @@ namespace MesWeb
         static object Oee(Ctx c)
         {
             DateTime from, to; Range(c, out from, out to, 24 * 7);
+            if (CrewInstalled())
+                return Sql.Query(
+                    "SELECT TOP (5000) o.MachineId, o.ShiftId, o.ShiftStart, o.ShiftEnd, o.ShiftDate, s.Name AS ShiftName, m.Code AS MachineCode, o.Shots, o.TotalParts, o.RejectParts, o.BreakSec, o.PlannedStopSec, o.PlannedSec, o.RunSec, o.IdleSec, o.AlarmSec, o.OfflineSec, " +
+                    "o.Availability, o.Performance, o.Quality, o.OEE, o.CrewCode, o.CrewName FROM dbo.vw_OeeShiftCrew o " +
+                    "JOIN dbo.Machine m ON m.MachineId = o.MachineId JOIN dbo.Shift s ON s.ShiftId = o.ShiftId " +
+                    "WHERE o.ShiftStart >= @f AND o.ShiftStart < @t AND (@m IS NULL OR o.MachineId = @m) AND (@cr IS NULL OR o.CrewCode = @cr) ORDER BY o.ShiftStart DESC, m.Code",
+                    "@f", from, "@t", to, "@m", (object)c.QInt("machine"), "@cr", (object)CrewParam(c));
             return Sql.Query(
                 "SELECT TOP (5000) MachineId, ShiftId, ShiftStart, ShiftEnd, ShiftDate, ShiftName, MachineCode, Shots, TotalParts, RejectParts, BreakSec, PlannedStopSec, PlannedSec, RunSec, IdleSec, AlarmSec, OfflineSec, " +
-                "Availability, Performance, Quality, OEE FROM dbo.vw_OeeShift " +
+                "Availability, Performance, Quality, OEE, CAST(NULL AS varchar(10)) AS CrewCode, CAST(NULL AS nvarchar(50)) AS CrewName FROM dbo.vw_OeeShift " +
                 "WHERE ShiftStart >= @f AND ShiftStart < @t AND (@m IS NULL OR MachineId = @m) ORDER BY ShiftStart DESC, MachineCode",
                 "@f", from, "@t", to, "@m", (object)c.QInt("machine"));
         }
@@ -587,6 +595,7 @@ namespace MesWeb
             // 27/11/2026 (gói 27f): lọc StatusEvent theo ngày TRƯỚC khi tính LEAD (view vw_StatusInterval tính LEAD trên cả bảng rồi mới lọc → chậm dần theo lịch sử).
             // Sự kiện kế tiếp luôn bắt đầu sau @f nên EndTime y như view.
             bool det = AgentApi.HasDetailCols();
+            bool hasCrew = CrewShiftFnInstalled();
             int detSec = DtDetailSec();
             string detIn = det ? ", e.ReasonL2Json, e.WorkflowStatus" : "";
             string detOut = det ? ", e.ReasonL2Json, e.WorkflowStatus" : "";
@@ -595,18 +604,28 @@ namespace MesWeb
                   "AND ISNULL(LTRIM(RTRIM(e.ReasonL2Json)), N'') IN (N'', N'[]') AND LEN(LTRIM(RTRIM(ISNULL(e.Note, N'')))) < 5) " +
                   "OR (e.ReasonCode = 'DUNGNGAN' AND DATEDIFF(second, e.StartTime, e.EndTime) >= 900) THEN 1 ELSE 0 END"
                 : "0";
+            string crewCols = hasCrew
+                ? ", cw.CrewCode, crw.Name AS CrewName"
+                : ", CAST(NULL AS varchar(10)) AS CrewCode, CAST(NULL AS nvarchar(50)) AS CrewName";
+            string crewJoins = hasCrew
+                ? "OUTER APPLY dbo.fn_ShiftOfTime(e.StartTime) sh OUTER APPLY dbo.fn_CrewOfShift(sh.ShiftDate, sh.ShiftId) cw LEFT JOIN dbo.Crew crw ON crw.Code = cw.CrewCode "
+                : "";
+            string crewWhere = hasCrew ? "AND (@cr IS NULL OR cw.CrewCode = @cr) " : "";
             return Sql.Query(
                 "WITH e AS (SELECT e.Id, e.MachineId, e.StartTime, e.Status, e.AlarmText, e.ReasonCode, e.Note" + detIn + ", " +
                 "  ISNULL(LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id), SYSDATETIME()) AS EndTime " +
                 "  FROM dbo.StatusEvent e WHERE e.StartTime >= @f AND (@m IS NULL OR e.MachineId = @m)) " +
                 "SELECT TOP (5000) e.Id, m.Code AS Machine, e.StartTime, e.EndTime, CAST(DATEDIFF(second, e.StartTime, e.EndTime) / 60.0 AS decimal(9,1)) AS Minutes, " +
-                "e.Status, e.AlarmText, e.ReasonCode, r.Name AS ReasonName, e.Note" + detOut + ", " + needExpr + " AS NeedDetail " +
+                "e.Status, e.AlarmText, e.ReasonCode, r.Name AS ReasonName, e.Note" + detOut + ", " + needExpr + " AS NeedDetail" + crewCols + " " +
                 "FROM e JOIN dbo.Machine m ON m.MachineId = e.MachineId LEFT JOIN dbo.StopReason r ON r.Code = e.ReasonCode " +
+                crewJoins +
                 "WHERE (e.Status IN (2, 3) OR (@incOff = 1 AND e.Status = 0)) AND DATEDIFF(second, e.StartTime, e.EndTime) >= @sec " +
+                crewWhere +
                 "AND (@only = 0 OR ((e.ReasonCode IS NULL OR (" + needExpr + ") = 1) AND e.EndTime >= @sf)) ORDER BY e.StartTime DESC",
                 "@f", DtFrom(c, DateTime.Today.AddDays(-1)), "@m", (object)c.QInt("machine"), "@sf", DtShiftFrom(),
                 "@sec", (c.QInt("minMinutes") ?? 3) * 60, "@detSec", detSec,
-                "@only", c.Q("onlyNoReason", "1") == "1" ? 1 : 0, "@incOff", DtIncludeOffline() ? 1 : 0);
+                "@only", c.Q("onlyNoReason", "1") == "1" ? 1 : 0, "@incOff", DtIncludeOffline() ? 1 : 0,
+                "@cr", (object)CrewParam(c));
         }
 
         // ================================================================== lần dừng đã gộp (19/11/2026) – giải thích: PHUONG_AN_LY_DO_DUNG.md
@@ -718,13 +737,14 @@ namespace MesWeb
         static object DowntimeGroups(Ctx c)
         {
             int minM, run; DtCfg(out minM, out run);       // 03/12/2026 (D4.1): GET chỉ đọc – DtInherit do timer DowntimeAuto chạy mỗi 60 giây
-            return DtGroupsQuery(DtFrom(c, DateTime.Today.AddDays(-1)), c.QInt("machine"), c.QInt("minMinutes") ?? minM, c.Q("onlyNoReason", "1") == "1", DtShiftFrom(), run);
+            return DtGroupsQuery(DtFrom(c, DateTime.Today.AddDays(-1)), c.QInt("machine"), c.QInt("minMinutes") ?? minM, c.Q("onlyNoReason", "1") == "1", DtShiftFrom(), run, true, CrewParam(c));
         }
 
         /// <summary>Lần dừng đã gộp (dùng chung cho trang Lý do dừng và Báo cáo chưa gán theo ca). sf = chỉ lấy lần chưa có lý do kết thúc từ mốc này.</summary>
-        static DataTable DtGroupsQuery(DateTime from, int? machine, int min, bool onlyNoReason, DateTime sf, int run, bool includeNeedDetail = true)
+        static DataTable DtGroupsQuery(DateTime from, int? machine, int min, bool onlyNoReason, DateTime sf, int run, bool includeNeedDetail = true, string crew = null)
         {
             bool det = AgentApi.HasDetailCols();
+            bool hasCrew = CrewShiftFnInstalled();
             int detSec = DtDetailSec();
             string cte = det
                 ? DtGroupSql.Replace("e.ReasonCode, e.Note, ", "e.ReasonCode, e.Note, e.ReasonL2Json, e.WorkflowStatus, ")
@@ -738,6 +758,13 @@ namespace MesWeb
                   "  OR (a.ReasonCode = 'DUNGNGAN' AND a.StopSec >= 900)" +
                   ") THEN 1 ELSE 0 END"
                 : "0";
+            string crewCols = hasCrew
+                ? ", cw.CrewCode, crw.Name AS CrewName"
+                : ", CAST(NULL AS varchar(10)) AS CrewCode, CAST(NULL AS nvarchar(50)) AS CrewName";
+            string crewJoins = hasCrew
+                ? "OUTER APPLY dbo.fn_ShiftOfTime(a.StartTime) sh OUTER APPLY dbo.fn_CrewOfShift(sh.ShiftDate, sh.ShiftId) cw LEFT JOIN dbo.Crew crw ON crw.Code = cw.CrewCode "
+                : "";
+            string crewWhere = hasCrew ? "AND (@cr IS NULL OR cw.CrewCode = @cr) " : "";
             var t = Sql.Query(cte +
                 "SELECT TOP (3000) a.MachineId, m.Code AS Machine, a.StartTime, a.EndTime, CAST(a.StopSec / 60.0 AS decimal(9,1)) AS Minutes, " +
                 "CAST(DATEDIFF(second, a.StartTime, a.EndTime) / 60.0 AS decimal(9,1)) AS SpanMinutes, a.Events, CAST(a.ErrSec / 60.0 AS decimal(9,1)) AS ErrMinutes, " +
@@ -745,15 +772,17 @@ namespace MesWeb
                 "a.NoReason, a.Reasons, a.ReasonCode, CASE WHEN a.Reasons = 1 THEN r.Name WHEN a.Reasons > 1 THEN N'Nhiều lý do' END AS ReasonName, a.Ids, " +
                 "CASE WHEN a.EndTime >= DATEADD(second, -5, SYSDATETIME()) THEN 1 ELSE 0 END AS Ongoing, " +
                 "a.AlarmText, a.Note" + detOut + ", " + needExpr + " AS NeedDetail, " +
-                "x.MoldChanges, sg.Code AS Suggest, sg.Name AS SuggestName " +
+                "x.MoldChanges, sg.Code AS Suggest, sg.Name AS SuggestName" + crewCols + " " +
                 "FROM a JOIN dbo.Machine m ON m.MachineId = a.MachineId LEFT JOIN dbo.StopReason r ON r.Code = a.ReasonCode " +
+                crewJoins +
                 "CROSS APPLY (SELECT COUNT(*) AS MoldChanges FROM dbo.MoldChange mc WHERE mc.MachineId = a.MachineId " +
                 "  AND mc.StartTime >= DATEADD(minute, -10, a.StartTime) AND mc.StartTime <= DATEADD(minute, 10, a.EndTime)) x " +
                 // gợi ý (người dùng vẫn phải bấm gán): dừng >= 4 giờ, lỗi < 10% thời gian → Không có kế hoạch; ngắn hơn mà có lắp/tháo khuôn → Thay khuôn
                 "LEFT JOIN dbo.StopReason sg ON sg.Code = CASE WHEN a.StopSec >= 4 * 3600 AND a.ErrSec * 10 < a.StopSec THEN 'KHONGKH' WHEN x.MoldChanges > 0 THEN 'KHUON' END " +
-                "WHERE a.EndTime >= @f AND a.StopSec >= @sec AND (@only = 0 OR ((a.NoReason > 0 OR (@incDet = 1 AND (" + needExpr + ") = 1)) AND a.EndTime >= @sf)) ORDER BY a.StartTime DESC",
+                "WHERE a.EndTime >= @f AND a.StopSec >= @sec " + crewWhere +
+                "AND (@only = 0 OR ((a.NoReason > 0 OR (@incDet = 1 AND (" + needExpr + ") = 1)) AND a.EndTime >= @sf)) ORDER BY a.StartTime DESC",
                 "@f", from, "@m", (object)machine, "@run", run, "@sf", sf, "@detSec", detSec, "@incDet", includeNeedDetail ? 1 : 0,
-                "@sec", Math.Max(0, min) * 60, "@only", onlyNoReason ? 1 : 0, "@incOff", DtIncludeOffline() ? 1 : 0);
+                "@sec", Math.Max(0, min) * 60, "@only", onlyNoReason ? 1 : 0, "@incOff", DtIncludeOffline() ? 1 : 0, "@cr", (object)crew);
             if (onlyNoReason && SysSettings.Bool("holidaySkipNotify"))
             {
                 double minSec = Math.Max(0, min) * 60.0;
@@ -777,6 +806,11 @@ namespace MesWeb
             var names = new Dictionary<int, string>();
             foreach (DataRow r in Sql.Query("SELECT ShiftId, Name FROM dbo.Shift").Rows) names[Convert.ToInt32(r[0])] = (string)r[1];
             t.Columns.Add("ShiftDate", typeof(DateTime)); t.Columns.Add("ShiftId", typeof(int)); t.Columns.Add("ShiftName", typeof(string)); t.Columns.Add("CurrentShift", typeof(int));
+            bool hasCrew = CrewShiftFnInstalled();
+            if (!t.Columns.Contains("CrewCode")) t.Columns.Add("CrewCode", typeof(string));
+            if (!t.Columns.Contains("CrewName")) t.Columns.Add("CrewName", typeof(string));
+            var crewCache = hasCrew ? new Dictionary<Tuple<DateTime, int>, Tuple<string, string>>() : null;
+            string cr = hasCrew ? CrewParam(c) : null;
             DateTime curD; int curId; WorkCalendar.ShiftOf(DateTime.Now, out curD, out curId);
             for (int i = t.Rows.Count - 1; i >= 0; i--)
             {
@@ -784,6 +818,27 @@ namespace MesWeb
                 WorkCalendar.ShiftOf((DateTime)r["EndTime"], out d, out id);
                 if (d < from || d >= to) { t.Rows.RemoveAt(i); continue; }
                 r["ShiftDate"] = d; r["ShiftId"] = id; r["ShiftName"] = names.TryGetValue(id, out nm) ? nm : "Ca " + id; r["CurrentShift"] = d == curD && id == curId ? 1 : 0;
+                if (hasCrew)
+                {
+                    Tuple<string, string> cv = null;
+                    if (id > 0)
+                    {
+                        var key = Tuple.Create(d, id);
+                        if (!crewCache.TryGetValue(key, out cv))
+                        {
+                            var dtC = Sql.Query("SELECT TOP (1) fn.CrewCode, c.Name AS CrewName FROM dbo.fn_CrewOfShift(@d, @s) fn LEFT JOIN dbo.Crew c ON c.Code = fn.CrewCode", "@d", d, "@s", id);
+                            cv = dtC.Rows.Count > 0
+                                ? Tuple.Create(dtC.Rows[0]["CrewCode"] == DBNull.Value ? null : Convert.ToString(dtC.Rows[0]["CrewCode"]),
+                                               dtC.Rows[0]["CrewName"] == DBNull.Value ? null : Convert.ToString(dtC.Rows[0]["CrewName"]))
+                                : Tuple.Create((string)null, (string)null);
+                            crewCache[key] = cv;
+                        }
+                    }
+                    if (cr != null && !string.Equals(cv != null ? cv.Item1 : null, cr, StringComparison.OrdinalIgnoreCase))
+                    { t.Rows.RemoveAt(i); continue; }
+                    r["CrewCode"] = cv != null && cv.Item1 != null ? (object)cv.Item1 : DBNull.Value;
+                    r["CrewName"] = cv != null && cv.Item2 != null ? (object)cv.Item2 : DBNull.Value;
+                }
             }
             return t;
         }
@@ -1579,7 +1634,7 @@ namespace MesWeb
             catch (SqlException) { return new string[0]; }
         }
 
-        static bool? _crewInst;
+        static bool? _crewInst, _crewShiftFnInst;
         static bool IsCrewTable(string name) { return name == "Crew" || name == "Employee" || name == "CrewRoster"; }
         static bool CrewInstalled()
         {
@@ -1587,6 +1642,19 @@ namespace MesWeb
             try { _crewInst = Convert.ToInt32(Sql.Scalar("SELECT CASE WHEN OBJECT_ID(N'dbo.Crew', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.Employee', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.CrewRoster', N'U') IS NOT NULL THEN 1 ELSE 0 END")) == 1; }
             catch { _crewInst = false; }
             return _crewInst == true;
+        }
+        /// <summary>Đã cài 88_ToTheoOnline.sql phần hàm dbo.fn_ShiftOfTime (kèm fn_CrewOfShift / Crew) chưa.</summary>
+        internal static bool CrewShiftFnInstalled()
+        {
+            if (_crewShiftFnInst == true) return true;
+            try { _crewShiftFnInst = Convert.ToInt32(Sql.Scalar("SELECT CASE WHEN OBJECT_ID(N'dbo.fn_ShiftOfTime') IS NOT NULL AND OBJECT_ID(N'dbo.fn_CrewOfShift') IS NOT NULL AND OBJECT_ID(N'dbo.Crew', N'U') IS NOT NULL THEN 1 ELSE 0 END")) == 1; }
+            catch { _crewShiftFnInst = false; }
+            return _crewShiftFnInst == true;
+        }
+        internal static string CrewParam(Ctx c)
+        {
+            string v = c.Q("crew");
+            return string.IsNullOrWhiteSpace(v) ? null : v.Trim();
         }
         static string[] CrewCodes()
         {
@@ -1601,18 +1669,69 @@ namespace MesWeb
             string shiftName = shiftId > 0 ? Convert.ToString(Sql.Scalar("SELECT Name FROM dbo.Shift WHERE ShiftId = @s", "@s", shiftId) ?? "") : "";
             if (!CrewInstalled())
                 return Json.Obj("shiftDate", shiftDate.ToString("yyyy-MM-dd"), "shiftId", shiftId, "shiftName", shiftName,
-                    "crewCode", null, "crewName", null, "nextSwitch", null);
+                    "crewCode", null, "crewName", null, "crewSource", null, "leader", null, "online", new object[0], "nextSwitch", null);
 
-            string crewCode = null, crewName = null;
+            bool hasOnlineTbl = CrewOnlineJob.Installed();
+            string crewCode = null, crewName = null, crewSource = null;
             if (shiftId > 0)
             {
-                var dt = Sql.Query(
-                    "SELECT fn.CrewCode, c.Name AS CrewName FROM dbo.fn_CrewOfShift(@d, @s) fn LEFT JOIN dbo.Crew c ON c.Code = fn.CrewCode",
-                    "@d", shiftDate, "@s", shiftId);
+                string qCrew = hasOnlineTbl
+                    ? "SELECT fn.CrewCode, c.Name AS CrewName, fn.CrewSource FROM dbo.fn_CrewOfShift(@d, @s) fn LEFT JOIN dbo.Crew c ON c.Code = fn.CrewCode"
+                    : "SELECT fn.CrewCode, c.Name AS CrewName FROM dbo.fn_CrewOfShift(@d, @s) fn LEFT JOIN dbo.Crew c ON c.Code = fn.CrewCode";
+                var dt = Sql.Query(qCrew, "@d", shiftDate, "@s", shiftId);
                 if (dt.Rows.Count > 0)
                 {
                     crewCode = dt.Rows[0]["CrewCode"] == DBNull.Value ? null : Convert.ToString(dt.Rows[0]["CrewCode"]);
                     crewName = dt.Rows[0]["CrewName"] == DBNull.Value ? null : Convert.ToString(dt.Rows[0]["CrewName"]);
+                    if (hasOnlineTbl)
+                        crewSource = dt.Rows[0]["CrewSource"] == DBNull.Value ? null : Convert.ToString(dt.Rows[0]["CrewSource"]);
+                }
+            }
+
+            string leader = null;
+            if (!string.IsNullOrEmpty(crewCode))
+            {
+                var dtL = Sql.Query("SELECT FullName FROM dbo.Employee WHERE Active = 1 AND IsLeader = 1 AND CrewCode = @c ORDER BY EmpCode", "@c", crewCode);
+                if (dtL.Rows.Count > 0)
+                {
+                    var names = new List<string>();
+                    foreach (DataRow r in dtL.Rows)
+                    {
+                        string nm = r["FullName"] == DBNull.Value ? "" : Convert.ToString(r["FullName"]).Trim();
+                        if (nm.Length > 0) names.Add(nm);
+                    }
+                    if (names.Count > 0) leader = string.Join(" / ", names.ToArray());
+                }
+            }
+
+            var onlineList = new List<object>();
+            if (hasOnlineTbl)
+            {
+                int mins = SysSettings.Int("crewOnlineMinutes");
+                if (mins <= 0) mins = 15;
+                var nowMap = CrewOnlineJob.CountOnlineByCrew(DateTime.Now.AddMinutes(-mins));
+                var statMap = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase);
+                if (shiftId > 0)
+                {
+                    var dtS = Sql.Query("SELECT CrewCode, PeakUsers, Samples FROM dbo.ShiftCrewOnline WHERE ShiftDate = @d AND ShiftId = @s",
+                        "@d", shiftDate.Date, "@s", shiftId);
+                    foreach (DataRow r in dtS.Rows)
+                    {
+                        string cc = Convert.ToString(r["CrewCode"]);
+                        int pk = r["PeakUsers"] == DBNull.Value ? 0 : Convert.ToInt32(r["PeakUsers"]);
+                        int sp = r["Samples"] == DBNull.Value ? 0 : Convert.ToInt32(r["Samples"]);
+                        statMap[cc] = new[] { pk, sp };
+                    }
+                }
+                var dtC = Sql.Query("SELECT Code, Name FROM dbo.Crew WHERE Active = 1 ORDER BY SortOrder, Code");
+                foreach (DataRow r in dtC.Rows)
+                {
+                    string cc = Convert.ToString(r["Code"]);
+                    string cn = r["Name"] == DBNull.Value ? cc : Convert.ToString(r["Name"]);
+                    int nowCnt = nowMap.ContainsKey(cc) ? nowMap[cc] : 0;
+                    int[] st = statMap.ContainsKey(cc) ? statMap[cc] : null;
+                    onlineList.Add(Json.Obj("crewCode", cc, "crewName", cn, "now", nowCnt,
+                        "peak", st != null ? st[0] : 0, "samples", st != null ? st[1] : 0));
                 }
             }
 
@@ -1635,7 +1754,8 @@ namespace MesWeb
             }
 
             return Json.Obj("shiftDate", shiftDate.ToString("yyyy-MM-dd"), "shiftId", shiftId, "shiftName", shiftName,
-                "crewCode", crewCode, "crewName", crewName, "nextSwitch", nextSwitch);
+                "crewCode", crewCode, "crewName", crewName, "crewSource", crewSource, "leader", leader,
+                "online", onlineList.ToArray(), "nextSwitch", nextSwitch);
         }
 
         /// <summary>Kiểm tra Tags trong cấu hình: tên không trống / không trùng, địa chỉ PMC không trùng (cùng vùng, địa chỉ, bit).</summary>

@@ -15,7 +15,7 @@ namespace MesWeb
         public string Token, UserName, FullName, Client;
         public int UserId;
         public Role Role;
-        public DateTime Expires, Checked;
+        public DateTime Expires, Checked, LastSeen;
         /// <summary>Mật khẩu do quản trị đặt: phải đổi trước khi dùng các chức năng khác.</summary>
         public bool MustChange;
         /// <summary>Tài khoản được tick "Cho dùng VPN" (SQL 43): được đăng nhập từ ngoài mạng công ty.</summary>
@@ -95,7 +95,7 @@ namespace MesWeb
             var s = new Session
             {
                 Token = BitConverter.ToString(b).Replace("-", ""), UserId = userId, UserName = userName, FullName = fullName,
-                Role = role, Client = client, Expires = DateTime.Now.AddHours(Hours), Checked = DateTime.Now
+                Role = role, Client = client, Expires = DateTime.Now.AddHours(Hours), Checked = DateTime.Now, LastSeen = DateTime.Now
             };
             All[s.Token] = s;
             foreach (var old in All.Values.Where(x => x.Expires < DateTime.Now).ToList()) { Session o; All.TryRemove(old.Token, out o); }
@@ -119,8 +119,22 @@ namespace MesWeb
                 if (Enum.TryParse(Convert.ToString(t.Rows[0]["Role"]), true, out r)) s.Role = r;
                 s.Checked = DateTime.Now;
             }
-            s.Expires = DateTime.Now.AddHours(Hours);        // gia hạn khi còn dùng
+            DateTime now = DateTime.Now;
+            s.Expires = now.AddHours(Hours);                 // gia hạn khi còn dùng
+            s.LastSeen = now;
             return s;
+        }
+
+        public static int[] OnlineUserIds(DateTime since)
+        {
+            DateTime now = DateTime.Now;
+            var ids = new HashSet<int>();
+            foreach (var s in All.Values)
+            {
+                if (s != null && s.Expires >= now && s.LastSeen >= since && s.UserId > 0)
+                    ids.Add(s.UserId);
+            }
+            return ids.ToArray();
         }
 
         public static void Remove(string token) { Session s; if (token != null) All.TryRemove(token, out s); }
