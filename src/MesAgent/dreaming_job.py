@@ -23,10 +23,12 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from agent import qc_kakao
 from agent.config import load_config, setup_logger
 from agent.db import AgentDb
 from agent.llm import LlmClient
 from agent.memory_io import MemoryStore
+from agent.profiles import run_profiles
 from init_memory import rebuild_index
 
 MAX_MEMORY_LINES = 150
@@ -53,7 +55,7 @@ DREAMING_TOOL_SPECS: list[dict[str, Any]] = [
     },
     {
         "name": "write_staging_file",
-        "description": "Ghi đè nội dung tệp trong _staging/ (CHỈ cho phép: MEMORY.md, wiki/*, tasks/*).",
+        "description": "Ghi đè nội dung tệp trong _staging/ (CHỈ cho phép: MEMORY.md, wiki/* trừ wiki/profiles/, tasks/*).",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -81,6 +83,37 @@ def _dir_size_bytes(path: Path) -> int:
     return sum(p.stat().st_size for p in path.rglob("*") if p.is_file())
 
 
+def _wiki_size_excluding_profiles(wiki_dir: Path) -> int:
+    if not wiki_dir.exists():
+        return 0
+    profiles_dir = (wiki_dir / "profiles").resolve()
+    total = 0
+    for p in wiki_dir.rglob("*"):
+        if not p.is_file():
+            continue
+        try:
+            p.resolve().relative_to(profiles_dir)
+            continue
+        except ValueError:
+            total += p.stat().st_size
+    return total
+
+
+def _ensure_profiles_in_index(root: Path) -> None:
+    idx = root / "INDEX.md"
+    sum_prof = root / "wiki" / "profiles" / "_TONG_HOP.md"
+    if not idx.exists() or not sum_prof.exists():
+        return
+    txt = idx.read_text(encoding="utf-8-sig", errors="ignore")
+    if "wiki/profiles/_TONG_HOP.md" in txt:
+        return
+    extra = (
+        "\n## Hồ sơ máy & khuôn (tự sinh)\n"
+        "- `wiki/profiles/_TONG_HOP.md`: Tổng hợp OEE, dừng máy, alarm, phế phẩm 30 ngày & khuôn sắp PM\n"
+    )
+    idx.write_text(txt.rstrip() + "\n" + extra, encoding="utf-8", newline="\n")
+
+
 def _safe_staging_path(staging: Path, rel_path: str) -> Path:
     clean = rel_path.replace("\\", "/").strip().lstrip("/")
     if not clean or ".." in clean.split("/") or clean.startswith(".git"):
@@ -90,12 +123,39 @@ def _safe_staging_path(staging: Path, rel_path: str) -> Path:
     return full
 
 
-def build_daily_metrics(db: AgentDb) -> dict[str, Any]:
+def build_daily_metrics(db: AgentDb, mem_root: Path | None = None, log=None) -> dict[str, Any]:
     machines = db.read_query("machines_now")
     downtime_24h = db.read_query("downtime_24h", {"limit": 100})
     micro_stops = db.read_query("micro_stops_2h")
     io_status = db.read_query("io_status")
     shifts = db.read_query("shift_metrics")
+
+    def _safe_read(qname: str, qparams: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        try:
+            return db.read_query(qname, qparams)
+        except Exception as exc:
+            if log:
+                log.warning("build_daily_metrics bỏ qua %s: %s", qname, exc)
+            return []
+
+    oee_daily = _safe_read("oee_daily", {"days": 1, "group_by": "machine"})
+    reject_summary = _safe_read("reject_summary", {"days": 1})
+    mold_due = _safe_read("mold_counters", {"only_due": True})
+    if not mold_due:
+        all_mc = _safe_read("mold_counters", {"only_due": False})
+        mold_due = [
+            r for r in all_mc
+            if (r.get("MaintPct") is not None and float(r["MaintPct"]) >= 0.90)
+            or int(r.get("MaintLevel") or 0) >= 1
+        ]
+    qc_24h: dict[str, Any] = {}
+    if mem_root is not None:
+        try:
+            qc_24h = qc_kakao.query(mem_root, days=1, limit=20)
+        except Exception as exc:
+            if log:
+                log.warning("build_daily_metrics bỏ qua qc_kakao: %s", exc)
+            qc_24h = {}
 
     cycle_deviations = []
     for m in machines:
@@ -116,6 +176,10 @@ def build_daily_metrics(db: AgentDb) -> dict[str, Any]:
 
     io_issues = [r for r in io_status if int(r.get("LiveStatus") or 0) == 0 or float(r.get("FailPct30m") or 0) >= 20.0]
     return {
+        "oee_daily_1d": oee_daily[:45],
+        "reject_summary_1d": reject_summary[:30],
+        "mold_due_pm": mold_due[:25],
+        "qc_24h_summary": qc_24h,
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "machine_count": len(machines),
         "downtime_24h_count": len(downtime_24h),
@@ -156,8 +220,8 @@ def validate_guardrails(mem_root: Path, staging: Path) -> list[str]:
         if len(raw) > MAX_MEMORY_BYTES:
             errors.append(f"MEMORY.md vượt trần dung lượng: {len(raw)} bytes > {MAX_MEMORY_BYTES} bytes.")
 
-    old_wiki = _dir_size_bytes(mem_root / "wiki")
-    new_wiki = _dir_size_bytes(staging / "wiki")
+    old_wiki = _wiki_size_excluding_profiles(mem_root / "wiki")
+    new_wiki = _wiki_size_excluding_profiles(staging / "wiki")
     max_wiki = max(int(old_wiki * 1.20), old_wiki + 8192)
     if old_wiki > 0 and new_wiki > max_wiki:
         errors.append(f"Thư mục wiki/ tăng vượt ngưỡng cho phép: {old_wiki} -> {new_wiki} bytes (trần {max_wiki}).")
@@ -280,6 +344,8 @@ def _run_llm_dreaming(staging: Path, cfg: dict[str, Any], log) -> list[str]:
                 rel = str(args.get("relative_path") or "").replace("\\", "/").strip().lstrip("/")
                 if not rel or "content" not in args:
                     return {"error": "Thiếu relative_path hoặc content (nội dung có thể bị cắt ngắn — hãy viết gọn hơn và gọi lại)."}
+                if rel == "wiki/profiles" or rel.startswith("wiki/profiles/"):
+                    return {"error": f"Không được sửa thư mục tự sinh wiki/profiles/ (từ chối: {rel})"}
                 if not (rel == "MEMORY.md" or rel.startswith("wiki/") or rel.startswith("tasks/")):
                     return {"error": f"Dreaming chỉ được ghi MEMORY.md, wiki/* hoặc tasks/* (từ chối: {rel})"}
                 p = _safe_staging_path(staging, rel)
@@ -306,6 +372,7 @@ def _run_llm_dreaming(staging: Path, cfg: dict[str, Any], log) -> list[str]:
     user_prompt = (
         f"Hôm nay là {datetime.now().strftime('%Y-%m-%d %H:%M')}. Hãy chạy chu kỳ Dreaming trên _staging/.\n"
         "Trước tiên liệt kê và đọc notes/daily, notes/users, tasks, transcripts mới nhất và đối chiếu với daily_metrics.json dưới đây.\n"
+        "Đọc `wiki/profiles/_TONG_HOP.md` và hồ sơ máy/khuôn có vấn đề để rút quy luật đã kiểm chứng vào `wiki/machines/<Code>.md` / `wiki/molds/<Code>.md` (thủ công, `[Verified YYYY-MM-DD]`); KHÔNG sửa `wiki/profiles/` (tự sinh).\n"
         "Sau đó cập nhật wiki/ (kèm [Verified YYYY-MM-DD]), archive các task monitoring ổn định >= 24h và tinh gọn MEMORY.md (<= 150 dòng / <= 15KB).\n\n"
         "```json\n" + metrics[:24000] + "\n```"
     )
@@ -405,9 +472,13 @@ def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, injec
 
     log.info("=== Bắt đầu chu kỳ Dreaming (%s, provider=%s, db=%s) ===", today_iso, cfg["llm"]["provider"], cfg["sql"]["database"])
     try:
-        # 1. Snapshot + SQL metrics
+        # 1. Cập nhật hồ sơ tự sinh trước khi snapshot sang staging + SQL metrics
+        try:
+            run_profiles(cfg, db, mem, log)
+        except Exception as exc:
+            log.warning("Lỗi cập nhật hồ sơ máy/khuôn trước Dreaming (bỏ qua): %s", exc)
         snapshot_to_staging(mem, staging)
-        metrics = build_daily_metrics(db)
+        metrics = build_daily_metrics(db, mem_root=mem.root, log=log)
         (staging / "daily_metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
 
         # 2. Gọi LLM Dreaming (hoặc chế độ mock khi test)
@@ -428,6 +499,7 @@ def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, injec
 
         # Luôn tái tạo INDEX.md chuẩn 1 dòng/tệp trên _staging/
         rebuild_index(staging)
+        _ensure_profiles_in_index(staging)
 
         # 3. Kiểm tra Guardrails cứng
         errs = validate_guardrails(mem.root, staging)

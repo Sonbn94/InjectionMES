@@ -23,6 +23,7 @@ from agent.config import load_config, setup_logger
 from agent.db import AgentDb
 from agent.llm import BudgetExceededError, LlmClient
 from agent.memory_io import MemoryStore
+from agent.profiles import run_profiles
 from agent.runner import LiveAgentRunner
 from agent.watcher import AgentWatcher
 
@@ -202,6 +203,7 @@ def main() -> int:
         backoff = 0
         pending_requeue = False
         last_qc_import: float | None = None
+        last_profiles_run: float | None = None
         while not _STOP:
             _touch_heartbeat()
             try:
@@ -294,6 +296,32 @@ def main() -> int:
                                     )
                 except Exception as exc:
                     log.warning("Lỗi nạp log QC KakaoTalk (bỏ qua, thử lại sau): %s", exc)
+
+                # Sinh hồ sơ máy/khuôn (bỏ qua khung 02:00–03:30 khi Dreaming chạy)
+                try:
+                    prof_cfg = cfg.get("profiles") or {}
+                    if isinstance(prof_cfg, dict) and prof_cfg.get("enabled", True):
+                        now_dt = datetime.now()
+                        hhmm = now_dt.hour * 60 + now_dt.minute
+                        if not (120 <= hhmm <= 210):
+                            prof_interval = max(300, int(prof_cfg.get("interval_sec", 21600)))
+                            now_prof = time.monotonic()
+                            if last_profiles_run is None or (now_prof - last_profiles_run) >= prof_interval:
+                                last_profiles_run = now_prof
+                                _touch_heartbeat()
+                                t_prof = time.monotonic()
+                                prof_res = run_profiles(cfg, db, mem, log)
+                                _touch_heartbeat()
+                                log.info(
+                                    "Đã cập nhật hồ sơ máy/khuôn trong %.2fs: %d máy, %d khuôn (%d ngày snapshot).",
+                                    time.monotonic() - t_prof,
+                                    int(prof_res.get("machines", 0)),
+                                    int(prof_res.get("molds", 0)),
+                                    int(prof_res.get("snapshot_days", 0)),
+                                )
+                except Exception as exc:
+                    _touch_heartbeat()
+                    log.warning("Lỗi sinh hồ sơ máy/khuôn (bỏ qua, thử lại sau): %s", exc)
 
                 total_processed += run_cycle(db, watcher, runner, cfg, worker_id, log, on_heartbeat=_touch_heartbeat)
                 backoff = 0

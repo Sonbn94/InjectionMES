@@ -35,8 +35,14 @@
     "pattern": "KakaoTalk_*.txt",
     "check_interval_sec": 600
   },
+  "profiles": {
+    "enabled": true,
+    "interval_sec": 21600,
+    "days": 30
+  },
   "chat": {
-    "daily_tokens": 300000
+    "daily_tokens": 300000,
+    "max_turns": 10
   },
   "llm": {
     "provider": "anthropic",

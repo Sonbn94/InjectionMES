@@ -22,6 +22,8 @@ from agent.config import load_config
 from agent.db import AgentDb
 from agent.llm import LlmClient
 from agent.memory_io import MemoryStore
+from agent.profiles import build_profiles, run_profiles
+from agent.runner import _select_handover_prod_orders
 from agent.tools import ChatToolExecutor
 from agent.watcher import AgentWatcher, group_param_bursts
 from init_memory import init_memory, fetch_machines_from_sql
@@ -488,7 +490,230 @@ def main() -> int:
             cn.cursor().execute("DELETE FROM dbo.AgentChat WHERE ThreadId = ?", (tid10,))
             cn.commit()
 
-    print("\n=== TẤT CẢ 10/10 BÀI KIỂM THỬ E2E ĐỀU ĐẠT! ===")
+    # ------------------------------------------------------------------ TEST 11: Hồ sơ máy/khuôn & tool mở rộng cho Chat
+    print("\n=== TEST 11: Hồ sơ máy/khuôn tự sinh & tool mở rộng ===")
+    prof_res = run_profiles(cfg, db, MemoryStore(mem_dir), logging.getLogger("e2e_profiles"))
+    sum_prof_file = mem_dir / "wiki" / "profiles" / "_TONG_HOP.md"
+    prof_m_files = list((mem_dir / "wiki" / "profiles" / "machines").glob("*.md"))
+    snap_file = mem_dir / "notes" / "metrics" / f"{today_iso}.json"
+    assert_true(
+        sum_prof_file.exists() and sum_prof_file.stat().st_size <= 6144,
+        f"run_profiles sinh _TONG_HOP.md <= 6KB ({sum_prof_file.stat().st_size if sum_prof_file.exists() else 0} bytes)",
+    )
+    assert_true(
+        len(prof_m_files) >= 1 and int(prof_res.get("machines", 0)) >= 1,
+        f"run_profiles sinh {len(prof_m_files)} hồ sơ máy",
+    )
+    assert_true(snap_file.exists(), f"Đã lưu daily snapshot {snap_file.name}")
+
+    yesterday_iso = (datetime.now().date() - timedelta(days=1)).strftime("%Y-%m-%d")
+    y_snap_file = mem_dir / "notes" / "metrics" / f"{yesterday_iso}.json"
+    assert_true(y_snap_file.exists(), f"Đã lưu snapshot hôm qua {y_snap_file.name}")
+    today_snap = json.loads(snap_file.read_text(encoding="utf-8-sig"))
+    y_snap = json.loads(y_snap_file.read_text(encoding="utf-8-sig"))
+    assert_true(bool(today_snap.get("saved_at")), "Snapshot hôm nay có saved_at")
+    assert_true(
+        "tạm tính tới" in sum_prof_file.read_text(encoding="utf-8"),
+        "_TONG_HOP.md ghi rõ số liệu hôm nay tạm tính tới HH:MM",
+    )
+    assert_true(
+        all(str(r.get("ShiftDate") or "")[:10] == today_iso for r in (today_snap.get("oee_daily") or []) if isinstance(r, dict))
+        and all(str(r.get("ShiftDate") or "")[:10] == today_iso for r in (today_snap.get("reject_summary") or []) if isinstance(r, dict)),
+        "Snapshot hôm nay không chứa dòng ShiftDate khác ngày của file",
+    )
+    assert_true(
+        all(str(r.get("ShiftDate") or "")[:10] == yesterday_iso for r in (y_snap.get("oee_daily") or []) if isinstance(r, dict))
+        and all(str(r.get("ShiftDate") or "")[:10] == yesterday_iso for r in (y_snap.get("reject_summary") or []) if isinstance(r, dict))
+        and y_snap.get("downtime_24h") is None
+        and y_snap.get("critical_alarms") is None
+        and y_snap.get("escalations") is None,
+        "Snapshot hôm qua chỉ chứa ShiftDate hôm qua và đặt null cho khóa cửa sổ tương đối",
+    )
+
+    import tempfile
+
+    class _FakeProfDb:
+        def read_query(self, qname, params=None):
+            if qname == "machines_now":
+                return [{
+                    "Code": "A-11", "Area": "A", "StatusName": "Đang chạy",
+                    "StopMin": 0, "MoldCode": "M-1",
+                    "LastCycleSec": 20.639999389648438, "StdCycleSec": 18.5,
+                }]
+            return []
+
+    with tempfile.TemporaryDirectory() as tmp_prof_dir:
+        tmp_mem = MemoryStore(tmp_prof_dir)
+        mdir_tmp = Path(tmp_prof_dir) / "notes" / "metrics"
+        mdir_tmp.mkdir(parents=True, exist_ok=True)
+        d1_iso = (datetime.now().date() - timedelta(days=1)).strftime("%Y-%m-%d")
+        d2_iso = today_iso
+        shared_dt = {
+            "FirstEventId": 88001, "MachineCode": "A-11", "StopSec": 600,
+            "StartTime": f"{d1_iso} 23:50:00", "ReasonCode": "MAYHONG",
+            "ReasonName": "Hỏng máy", "IsPlanned": False,
+        }
+        shared_al = {
+            "MachineCode": "A-11", "AlarmCategory": "BATTERY_LOW",
+            "AlarmMessage": "Pin yếu", "OccurrenceCount": 3,
+            "FirstAt": f"{d1_iso} 23:40:00", "LastAt": f"{d1_iso} 23:40:00",
+        }
+        (mdir_tmp / f"{d1_iso}.json").write_text(
+            json.dumps({
+                "day": d1_iso,
+                "saved_at": f"{d1_iso} 23:55:00",
+                "oee_daily": [{"ShiftDate": d1_iso, "MachineCode": "A-11", "OEE": 0.50}],
+                "reject_summary": [{"ShiftDate": d1_iso, "MachineCode": "A-11", "DefectType": "Bavia", "Kind": "LoiDuc", "TotalQty": 5, "EntryCount": 1}],
+                "downtime_24h": [shared_dt],
+                "critical_alarms": [shared_al],
+            }, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        (mdir_tmp / f"{d2_iso}.json").write_text(
+            json.dumps({
+                "day": d2_iso,
+                "saved_at": f"{d2_iso} 08:15:00",
+                "oee_daily": [{"ShiftDate": d1_iso, "MachineCode": "A-11", "OEE": 0.80}],
+                "reject_summary": [{"ShiftDate": d1_iso, "MachineCode": "A-11", "DefectType": "Bavia", "Kind": "LoiDuc", "TotalQty": 7, "EntryCount": 1}],
+                "downtime_24h": [shared_dt],
+                "downtime_24h_truncated": True,
+                "critical_alarms": [shared_al],
+            }, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        build_profiles(_FakeProfDb(), tmp_mem, logging.getLogger("e2e_prof_dedup"), days=30)
+        a11_prof_txt = (Path(tmp_prof_dir) / "wiki" / "profiles" / "machines" / "A-11.md").read_text(encoding="utf-8")
+        assert_true(
+            "10 phút (1 lần" in a11_prof_txt
+            and "3 lần/" in a11_prof_txt
+            and "7 sp" in a11_prof_txt
+            and f"{d1_iso[5:]}:80.0%" in a11_prof_txt
+            and "20.64s" in a11_prof_txt
+            and "20.6399" not in a11_prof_txt
+            and "(có thể thiếu – > 500 sự kiện/24h)" in a11_prof_txt,
+            "build_profiles khử trùng FirstEventId/alarm/OEE/phế theo ShiftDate, làm tròn cycle và cảnh báo truncated",
+        )
+
+    class _FakeProfDbV3:
+        def read_query(self, qname, params=None):
+            if qname == "machines_now":
+                return [
+                    {"Code": "A-11", "Area": "A", "StatusName": "Đang chạy"},
+                    {"Code": "B-11", "Area": "B", "StatusName": "Dừng"},
+                ]
+            if qname == "oee_daily":
+                today_d = datetime.now().date()
+                rows_o = [
+                    {
+                        "ShiftDate": (today_d - timedelta(days=i)).strftime("%Y-%m-%d"),
+                        "MachineCode": "A-11",
+                        "TotalParts": 100,
+                        "RejectParts": 2,
+                        "PlannedSec": 3600,
+                        "Availability": 0.9,
+                        "Performance": 0.9,
+                        "Quality": 0.98,
+                        "OEE": 0.8,
+                    }
+                    for i in range(8)  # 8 ngày: phải lọc bỏ hôm nay - 7
+                ]
+                rows_o.append(
+                    {
+                        "ShiftDate": today_d.strftime("%Y-%m-%d"),
+                        "MachineCode": "B-11",
+                        "TotalParts": 0,
+                        "RejectParts": 0,
+                        "PlannedSec": 3600,
+                        "OEE": 0.0,
+                    }
+                )
+                return rows_o
+            return []
+
+    with tempfile.TemporaryDirectory() as tmp_v3_dir:
+        tmp_v3_mem = MemoryStore(tmp_v3_dir)
+        mdir_v3 = Path(tmp_v3_dir) / "notes" / "metrics"
+        mdir_v3.mkdir(parents=True, exist_ok=True)
+        long_reason = "Hệ thống kẹp khuôn và tay gắp robot gặp sự cố kéo dài bất thường"
+        (mdir_v3 / f"{today_iso}.json").write_text(
+            json.dumps({
+                "day": today_iso,
+                "saved_at": f"{today_iso} 10:00:00",
+                "downtime_24h": [
+                    {"FirstEventId": 1, "MachineCode": "A-11", "StopSec": 3600, "StartTime": f"{today_iso} 01:00:00", "ReasonCode": "KHONGKH", "ReasonName": "Không có KHSX / Nghỉ", "IsPlanned": False},
+                    {"FirstEventId": 2, "MachineCode": "A-11", "StopSec": 1800, "StartTime": f"{today_iso} 02:00:00", "ReasonCode": "KHUONKH", "ReasonName": "Thay khuôn theo kế hoạch", "IsPlanned": True},
+                    {"FirstEventId": 3, "MachineCode": "A-11", "StopSec": 900, "StartTime": f"{today_iso} 03:00:00", "ReasonCode": "SUCO", "ReasonName": long_reason, "IsPlanned": False},
+                    {"FirstEventId": 4, "MachineCode": "A-11", "StopSec": 600, "StartTime": f"{today_iso} 04:00:00", "ReasonCode": None, "ReasonName": None, "IsPlanned": False},
+                    {"FirstEventId": 5, "MachineCode": "B-11", "StopSec": 300, "StartTime": f"{today_iso} 05:00:00", "ReasonCode": "KHAC", "ReasonName": "Lý do khác", "IsPlanned": False},
+                ],
+            }, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        build_profiles(_FakeProfDbV3(), tmp_v3_mem, logging.getLogger("e2e_prof_v3"), days=30)
+        v3_sum = (Path(tmp_v3_dir) / "wiki" / "profiles" / "_TONG_HOP.md").read_text(encoding="utf-8")
+        v3_a11 = (Path(tmp_v3_dir) / "wiki" / "profiles" / "machines" / "A-11.md").read_text(encoding="utf-8")
+        assert_true(
+            "TB 7 ngày (7 ngày)" in v3_a11
+            and "## Top lý do dừng sự cố (30 ngày)" in v3_a11
+            and "Dừng có kế hoạch: tổng 90 phút" in v3_a11
+            and "KHONGKH" not in v3_sum
+            and "## Chất lượng dữ liệu" in v3_sum
+            and "Chưa nhập lý do" in v3_sum
+            and "KHAC" in v3_sum
+            and "Không chạy / chưa có dữ liệu 7 ngày: B-11" in v3_sum
+            and "…)" in v3_sum,
+            "build_profiles vòng 3: tách dừng kế hoạch, chất lượng dữ liệu, gom máy SP=0, cắt ranh giới từ và lọc OEE <= 7 ngày",
+        )
+
+    po_sample = [
+        {"PlanCode": "PO-DONE", "ItemCode": "X1", "MachineCode": "A-01", "PlanQty": 100, "Produced": 50, "DueDate": "2020-01-01", "Status": "Done"},
+        {"PlanCode": "PO-FULL", "ItemCode": "X2", "MachineCode": "A-02", "PlanQty": 100, "Produced": 100, "DueDate": "2020-01-01", "Status": "Active"},
+        *[
+            {"PlanCode": f"PO-ACT-{i:02d}", "ItemCode": "X3", "MachineCode": "A-03", "PlanQty": 100, "Produced": 10, "DueDate": "2099-12-31", "Status": "Active"}
+            for i in range(18)
+        ],
+        {"PlanCode": "PO-HOLD-LATE", "ItemCode": "X4", "MachineCode": "A-04", "PlanQty": 100, "Produced": 20, "DueDate": "2020-01-02", "Status": "Hold"},
+    ]
+    po_picked = _select_handover_prod_orders(po_sample, today_iso, limit=15)
+    po_map = {r["planCode"]: r for r in po_picked}
+    assert_true(
+        "PO-DONE" not in po_map
+        and po_map.get("PO-HOLD-LATE", {}).get("overdue") is True
+        and po_picked[0]["planCode"] == "PO-HOLD-LATE"
+        and po_map.get("PO-FULL", {}).get("overdue") is False,
+        "_select_handover_prod_orders lọc đúng lệnh trễ (loại Done/đủ SL, ưu tiên Hold trễ trước khi cắt top 15)",
+    )
+
+    c11_exec = ChatToolExecutor(db, MemoryStore(mem_dir), logging.getLogger("e2e_chat_p11"))
+    lm_res = c11_exec.execute("list_memory_files", {"subdir": "wiki/profiles/machines"})
+    assert_true(
+        isinstance(lm_res.get("files"), list) and len(lm_res["files"]) >= 1,
+        f"list_memory_files liệt kê được {len(lm_res.get('files') or [])} hồ sơ máy",
+    )
+    blk_path = c11_exec.execute("list_memory_files", {"subdir": "../secret"})
+    assert_true("error" in blk_path, "list_memory_files chặn path traversal")
+    ah_res = c11_exec.execute("agent_history", {"days": 7})
+    assert_true(
+        isinstance(ah_res.get("rows"), list) and all("AckBy" not in r for r in ah_res["rows"]),
+        f"agent_history trả về {len(ah_res.get('rows') or [])} dòng và không lộ AckBy",
+    )
+    cd_res = c11_exec.execute("sql_read_query", {"query_name": "cond_diff", "params": {"machine_code": "A-11"}})
+    assert_true(isinstance(cd_res.get("rows"), list), "cond_diff hoạt động khi bỏ qua tham số before")
+
+    class _FakeBigDb:
+        def read_query(self, qname, params=None):
+            return [{"i": idx} for idx in range(160)]
+
+    big_exec = ChatToolExecutor(_FakeBigDb(), MemoryStore(mem_dir), logging.getLogger("e2e_big"))
+    big_res = big_exec.execute("sql_read_query", {"query_name": "machines_now"})
+    assert_true(
+        big_res.get("truncated") is True
+        and len(big_res.get("rows") or []) == 150
+        and "150/160" in str(big_res.get("note") or ""),
+        "sql_read_query cắt 150/160 dòng kèm truncated=True và note hướng dẫn lọc",
+    )
+
+    print("\n=== TẤT CẢ 11/11 BÀI KIỂM THỬ E2E ĐỀU ĐẠT! ===")
     return 0
 
 

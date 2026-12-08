@@ -60,7 +60,7 @@ def _clean_display_text(raw: Any) -> str:
 LIVE_TOOL_SPECS: list[dict[str, Any]] = [
     {
         "name": "sql_read_query",
-        "description": "Đọc dữ liệu MES chỉ-đọc qua danh sách truy vấn định sẵn: machines_now, recent_shots, downtime_24h, micro_stops_2h, io_status, shift_metrics, critical_alarms, param_churn_2h, escalations, shift_notes_24h, oee_daily, reject_summary, production_orders, plan_now, mold_counters, mold_on_machine. oee_daily params: days (1-31), machine_code, group_by machine|day|shift (machine = xếp hạng OEE từng máy, thấp nhất trước – dùng cho câu hỏi so sánh/xếp hạng).",
+        "description": "Đọc dữ liệu MES chỉ-đọc qua danh sách truy vấn định sẵn: machines_now, recent_shots, downtime_24h, micro_stops_2h, io_status, shift_metrics, critical_alarms, param_churn_2h, escalations, shift_notes_24h, oee_daily, reject_summary, production_orders, plan_now, mold_counters, mold_on_machine, param_changes_recent, alarm_last, cond_diff. oee_daily params: days (1-31), machine_code, group_by machine|day|shift (machine = xếp hạng OEE từng máy, thấp nhất trước). param_changes_recent params tùy chọn: machine_code, since (yyyy-mm-dd HH:MM:SS). alarm_last params: machine_code (tùy chọn; bỏ trống trả 50 máy mới nhất), like/likes (lọc nội dung). cond_diff params: machine_code (bắt buộc), before (yyyy-mm-dd HH:MM:SS, mặc định hiện tại).",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -72,20 +72,30 @@ LIVE_TOOL_SPECS: list[dict[str, Any]] = [
                         "escalations", "shift_notes_24h",
                         "oee_daily", "reject_summary", "production_orders",
                         "plan_now", "mold_counters", "mold_on_machine",
+                        "param_changes_recent", "alarm_last", "cond_diff",
                     ],
                 },
-                "params": {"type": "object", "description": "Tham số lọc tùy chọn (vd: machine_code, mold_code, item_code, days, group_by, scope, only_due, limit, shift_date, shift_id)"},
+                "params": {"type": "object", "description": "Tham số lọc tùy chọn (vd: machine_code, mold_code, item_code, days, group_by, scope, only_due, limit, shift_date, shift_id, since, before, like, likes)"},
             },
             "required": ["query_name"],
         },
     },
     {
         "name": "read_memory_file",
-        "description": "Đọc nội dung 1 tệp trong thư mục mes_memory/ theo đường dẫn tương đối (vd: wiki/machines/A-11.md, tasks/T-20261206-A-11-robot.md).",
+        "description": "Đọc nội dung 1 tệp trong thư mục mes_memory/ theo đường dẫn tương đối (vd: wiki/machines/A-11.md, wiki/profiles/machines/A-11.md, tasks/T-20261206-A-11-robot.md).",
         "input_schema": {
             "type": "object",
             "properties": {"relative_path": {"type": "string"}},
             "required": ["relative_path"],
+        },
+    },
+    {
+        "name": "list_memory_files",
+        "description": "Liệt kê tên tệp (không nội dung, tối đa 200) trong thư mục bộ nhớ: wiki, wiki/profiles/machines, wiki/profiles/molds, qc, qc/machines, qc/models, notes/metrics, tasks.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"subdir": {"type": "string", "description": "Thư mục con tương đối (vd: wiki/profiles/machines, notes/metrics, tasks)"}},
+            "required": ["subdir"],
         },
     },
     {
@@ -184,6 +194,41 @@ def _opt_int(val: Any, default: int) -> int:
         return default
 
 
+_LIST_MEMORY_ALLOWED_PREFIXES = ("wiki", "qc", "notes/metrics", "tasks")
+SQL_ROW_LIMIT = 150
+
+
+def _format_sql_rows(rows: list[dict[str, Any]], limit: int = SQL_ROW_LIMIT) -> dict[str, Any]:
+    total = len(rows)
+    res: dict[str, Any] = {"count": total, "rows": rows[:limit]}
+    if total > limit:
+        res["truncated"] = True
+        res["note"] = f"Chỉ trả {limit}/{total} dòng – hãy lọc theo machine_code/days hoặc dùng group_by"
+    return res
+
+
+def _list_memory_files(mem: MemoryStore, subdir: str) -> dict[str, Any]:
+    raw = str(subdir or "").strip()
+    if not raw or raw.startswith(("/", "\\")) or ":" in raw:
+        raise ValueError(f"Đường dẫn thư mục không hợp lệ: {subdir}")
+    clean = raw.replace("\\", "/").strip("/")
+    parts = [p for p in clean.split("/") if p]
+    if not parts or ".." in parts:
+        raise ValueError(f"Đường dẫn thư mục không hợp lệ: {subdir}")
+    clean = "/".join(parts)
+    if not any(clean == pref or clean.startswith(pref + "/") for pref in _LIST_MEMORY_ALLOWED_PREFIXES):
+        raise ValueError(f"Thư mục không nằm trong danh sách cho phép: {clean}")
+    full = mem.safe_resolve(clean)
+    if not full.exists() or not full.is_dir():
+        return {"subdir": clean, "count": 0, "files": []}
+    names = sorted(p.name for p in full.iterdir() if p.is_file() and not p.name.startswith("."))
+    total = len(names)
+    res: dict[str, Any] = {"subdir": clean, "count": total, "files": names[:200]}
+    if total > 200:
+        res["truncated"] = True
+    return res
+
+
 def _query_qc_history(mem: MemoryStore, args: dict[str, Any]) -> dict[str, Any]:
     return qc_kakao.query(
         mem.root,
@@ -228,11 +273,14 @@ class LiveToolExecutor:
     def _dispatch(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         if name == "sql_read_query":
             rows = self.db.read_query(str(args["query_name"]), args.get("params") or {})
-            return {"count": len(rows), "rows": rows[:80]}
+            return _format_sql_rows(rows)
 
         if name == "read_memory_file":
             content = self.mem.read_file(str(args["relative_path"]))
             return {"exists": bool(content), "content": content}
+
+        if name == "list_memory_files":
+            return _list_memory_files(self.mem, str(args.get("subdir") or ""))
 
         if name == "append_daily_note":
             if args.get("kind") == "user_feedback":
@@ -329,9 +377,25 @@ class LiveToolExecutor:
         raise ValueError(f"Tool không hợp lệ: {name}")
 
 
-CHAT_ALLOWED_TOOLS = frozenset({"sql_read_query", "read_memory_file", "qc_history"})
+AGENT_HISTORY_TOOL_SPEC: dict[str, Any] = {
+    "name": "agent_history",
+    "description": "Tra lịch sử cảnh báo, bàn giao ca và task của MES Agent trong dbo.AgentOutbox (tối đa 50 dòng, không trả tên người). Dùng khi hỏi trước đó Agent đã cảnh báo gì hoặc lịch sử cảnh báo của máy.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "machine_code": {"type": "string", "description": "Mã máy tùy chọn (vd: A-11)"},
+            "days": {"type": "integer", "minimum": 1, "maximum": 31, "description": "Số ngày gần nhất (1–31, mặc định 7)"},
+            "kind": {"type": "string", "enum": ["ALERT", "SHIFT_HANDOVER", "TASK_SNAPSHOT"]},
+        },
+    },
+}
+
+CHAT_ALLOWED_TOOLS = frozenset({
+    "sql_read_query", "read_memory_file", "list_memory_files", "qc_history", "agent_history",
+})
 CHAT_TOOL_SPECS: list[dict[str, Any]] = [
-    t for t in LIVE_TOOL_SPECS if t["name"] in CHAT_ALLOWED_TOOLS
+    *[t for t in LIVE_TOOL_SPECS if t["name"] in CHAT_ALLOWED_TOOLS],
+    AGENT_HISTORY_TOOL_SPEC,
 ]
 
 
@@ -353,11 +417,19 @@ class ChatToolExecutor:
             a = args or {}
             if name == "sql_read_query":
                 rows = self.db.read_query(str(a["query_name"]), a.get("params") or {})
-                res: dict[str, Any] = {"count": len(rows), "rows": rows[:80]}
-                if len(rows) > 80:
-                    res["truncated"] = True
+                res = _format_sql_rows(rows)
             elif name == "qc_history":
                 res = _query_qc_history(self.mem, a)
+            elif name == "list_memory_files":
+                res = _list_memory_files(self.mem, str(a.get("subdir") or ""))
+            elif name == "agent_history":
+                rows = self.db.read_outbox_history(
+                    machine_code=_opt_str(a.get("machine_code")),
+                    days=_opt_int(a.get("days"), 7),
+                    kind=_opt_str(a.get("kind")),
+                    limit=50,
+                )
+                res = {"count": len(rows), "rows": rows}
             else:
                 content = self.mem.read_file(str(a["relative_path"]))
                 res = {"exists": bool(content), "content": content}

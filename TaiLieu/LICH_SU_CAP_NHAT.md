@@ -7,6 +7,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-08i – MES Agent: hồ sơ máy/khuôn tự sinh + Trợ lý AI tra sâu hơn
+- **Lý do:** trước đây Agent chỉ có dữ liệu 24–48 giờ và chưa có hồ sơ tổng hợp theo máy/khuôn nên khi hỏi đáp hoặc bàn giao ca khó tra lịch sử dài ngày hay nguyên nhân lặp lại.
+- **Nội dung:** (1) `src/MesAgent/agent/profiles.py` (`save_daily_snapshot`, `build_profiles`, `run_profiles`): tự chụp `notes/metrics/YYYY-MM-DD.json` hằng ngày (lọc đúng `ShiftDate == day_iso`, khóa cửa sổ tương đối chỉ lưu ở ngày hôm nay / ghi `null` ở hôm qua nếu chưa có, `downtime_24h` limit 500 kèm cờ `downtime_24h_truncated`, ghi `saved_at`, ghi trong `mem.lock()`, xóa ảnh > 45 ngày) và tổng hợp bằng Python (0 token, khử trùng downtime/alarm/OEE-phế theo `ShiftDate` ưu tiên snapshot mới nhất, làm tròn số thực 1–2 chữ số, ghi rõ tạm tính tới `HH:MM` và cảnh báo nếu bị cắt 500 dòng) ra `wiki/profiles/machines/*.md`, `wiki/profiles/molds/*.md` (≤ 8 KB, xóa hồ sơ cũ > 60 ngày) và `wiki/profiles/_TONG_HOP.md` (≤ 6 KB); (2) `worker.py` + `agent/config.py` + `config.example.json`: chạy `run_profiles` lúc khởi động và mỗi 6 giờ (`profiles.interval_sec = 21600`, bỏ qua khung 02:00–03:30), giữ `_touch_heartbeat` và log thời gian chạy; (3) `dreaming_job.py`: gọi `run_profiles` trước snapshot staging, bổ sung 4 khóa mới lên đầu `daily_metrics.json` (OEE/phế/khuôn ≥ 90% PM/QC 24h) để không bị cắt khi cắt chuỗi 24.000 ký tự, loại `wiki/profiles/` khỏi phép đo tăng 20% và cấm Dreaming sửa `wiki/profiles/`, thêm con trỏ vào `INDEX.md`; (4) `agent/chat.py`, `agent/tools.py`, `agent/db.py`: nạp `_TONG_HOP.md` + `feedback_live.md` vào prompt chat, nâng `chat.max_turns` mặc định 10, mở `param_changes_recent`/`alarm_last`/`cond_diff`, thêm `group_by="machine_day"` (`oee_daily`), `group_by="day"` (`reject_summary`) và `scope="overdue"` (`production_orders`), nâng trần trả SQL lên 150 dòng kèm `truncated` + `note`, thêm tool `list_memory_files` và `agent_history` (`read_outbox_history`, không trả `AckBy`); (5) `agent/runner.py`: bổ sung phế phẩm, KHSX trễ/đang chạy (lọc đúng `DueDate < hôm nay`, `Produced < PlanQty`, loại `Done`/`Removed` trước khi cắt top 15), khuôn ≥ 90% PM, QC 12h và top 5 máy tệ nhất vào `handover_bundle`; (6) `scripts/run_test_e2e.py` (ca 11) + `src/MesWeb/wwwroot/huongdan.html`.
+- **Cách dùng:** mở nút **Hỏi Trợ lý AI** để hỏi lịch sử tới 30 ngày của máy/khuôn (tích lũy dần từ 08/12/2026), ví dụ *"Máy A-05 tháng này hay dừng vì gì?"* hoặc *"Khuôn X236 hay lỗi gì?"*.
+- **Kiểm tra:** py_compile đạt; E2E MES Agent 11/11 (55 kiểm) trên MES_THU; review độc lập 2 lượt đạt (SQL tham số hóa, không lộ AckBy, guardrail dreaming); chạy thử `run_profiles` chỉ-đọc trên số liệu thật → 37 hồ sơ máy, 102 hồ sơ khuôn, `_TONG_HOP.md` 4 KB, 1,8 giây.
+- **Cài:** 08/12/2026 20:33:11 – THÀNH CÔNG, Backup: `C:\InjectionMES\Backup6-12-08i_agent_ho_so_20261208_203303`. Sau cài: tác vụ `InjectionMES_AgentWorker` Running (đã End/Run), log worker có ChatWorker khởi động + "Đã cập nhật hồ sơ máy/khuôn trong 2.36s: 37 máy, 102 khuôn", không Traceback; `_TONG_HOP.md` 4031 byte; huongdan.html HTTP 200.
+- **Áp dụng:** khởi động lại tác vụ `InjectionMES_AgentWorker` (không Web/Collector/SQL).
+- **Quay lại:** `git revert` commit này và khởi động lại worker (hoặc đặt `"profiles": {"enabled": false}` trong `config.json`).
+
+---
 ## 2026-12-08h – Bảo mật trước khi mở Internet (gói `2026-12-08h_bao_mat_internet`)
 - **Trạng thái:** ĐÃ CÀI 08/12/2026 17:28:19 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08h_bao_mat_internet_20261208_172811`. Chỉ Web (C#), không SQL, không Collector.
 - **Nội dung:**
@@ -2730,3 +2740,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-08g_danh_muc_nhom** lúc 2026-12-08 16:45:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08g_danh_muc_nhom_20261208_164541`
 
 > **Đã cài gói 2026-12-08h_bao_mat_internet** lúc 2026-12-08 17:28:19 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08h_bao_mat_internet_20261208_172811`
+
+> **Đã cài gói 2026-12-08i_agent_ho_so** lúc 2026-12-08 20:33:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08i_agent_ho_so_20261208_203303`

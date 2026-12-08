@@ -679,6 +679,43 @@ class AgentDb:
             cn.commit()
             return cnt
 
+    def read_outbox_history(
+        self,
+        machine_code: str | None = None,
+        days: int = 7,
+        kind: str | None = None,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        """Tra lịch sử AgentOutbox (không trả AckBy)."""
+        try:
+            d = max(1, min(31, int(days if days is not None else 7)))
+        except (TypeError, ValueError):
+            d = 7
+        try:
+            lim = max(1, min(200, int(limit if limit is not None else 50)))
+        except (TypeError, ValueError):
+            lim = 50
+        clauses = ["CreatedAt >= DATEADD(day, -?, SYSDATETIME())"]
+        args: list[Any] = [d]
+        mc = (machine_code or "").strip()
+        if mc:
+            clauses.append("MachineCode = ?")
+            args.append(mc)
+        kd = (kind or "").strip().upper()
+        if kd:
+            clauses.append("Kind = ?")
+            args.append(kd)
+        where_sql = " AND ".join(clauses)
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                f"SELECT TOP ({lim}) OutboxId, Kind, Severity, MachineCode, Title, Status, CreatedAt, AckAt "
+                f"FROM dbo.AgentOutbox WHERE {where_sql} "
+                f"ORDER BY CreatedAt DESC, OutboxId DESC",
+                tuple(args),
+            )
+            return _rows_to_dicts(cur)
+
     # ------------------------------------------------------------------ Whitelisted Read-Only Queries
     def outbox_exists(self, dedup_key: str, hours: int = 24) -> bool:
         """Đã có AgentOutbox cùng DedupKey trong `hours` giờ gần nhất chưa."""
@@ -732,7 +769,7 @@ class AgentDb:
 
             if query_name == "downtime_24h":
                 mc = (p.get("machine_code") or "").strip()
-                limit = max(1, min(100, int(p.get("limit", 30))))
+                limit = max(1, min(500, int(p.get("limit", 30))))
                 if mc:
                     cur.execute(
                         f"SELECT TOP ({limit}) * FROM dbo.vw_AgentDowntime24h WHERE MachineCode = ? ORDER BY StartTime DESC",
@@ -787,10 +824,11 @@ class AgentDb:
 
             if query_name == "alarm_last":
                 mc = (p.get("machine_code") or "").strip()
-                if not mc:
-                    raise ValueError("alarm_last yêu cầu tham số machine_code")
-                clauses_al = ["m.Enabled = 1", "m.Code = ?"]
-                args_al: list[Any] = [mc]
+                clauses_al = ["m.Enabled = 1"]
+                args_al: list[Any] = []
+                if mc:
+                    clauses_al.append("m.Code = ?")
+                    args_al.append(mc)
                 raw_likes = p.get("likes")
                 like_list: list[str] = []
                 if isinstance(raw_likes, (list, tuple)):
@@ -802,14 +840,26 @@ class AgentDb:
                     clauses_al.append("(" + " OR ".join(or_parts) + ")")
                     args_al.extend(like_list)
                 where_al = " AND ".join(clauses_al)
-                cur.execute(
-                    "SELECT MAX(a.StartTime) AS LastAt, "
-                    "ISNULL(SUM(CASE WHEN a.EndTime IS NULL AND a.StartTime >= DATEADD(hour, -24, SYSDATETIME()) THEN 1 ELSE 0 END), 0) AS ActiveCount "
-                    "FROM dbo.AlarmLog a "
-                    "JOIN dbo.Machine m ON m.MachineId = a.MachineId "
-                    f"WHERE {where_al}",
-                    tuple(args_al),
-                )
+                if mc:
+                    cur.execute(
+                        "SELECT MAX(a.StartTime) AS LastAt, "
+                        "ISNULL(SUM(CASE WHEN a.EndTime IS NULL AND a.StartTime >= DATEADD(hour, -24, SYSDATETIME()) THEN 1 ELSE 0 END), 0) AS ActiveCount "
+                        "FROM dbo.AlarmLog a "
+                        "JOIN dbo.Machine m ON m.MachineId = a.MachineId "
+                        f"WHERE {where_al}",
+                        tuple(args_al),
+                    )
+                else:
+                    cur.execute(
+                        "SELECT TOP (50) m.Code AS MachineCode, MAX(a.StartTime) AS LastAt, "
+                        "ISNULL(SUM(CASE WHEN a.EndTime IS NULL AND a.StartTime >= DATEADD(hour, -24, SYSDATETIME()) THEN 1 ELSE 0 END), 0) AS ActiveCount "
+                        "FROM dbo.AlarmLog a "
+                        "JOIN dbo.Machine m ON m.MachineId = a.MachineId "
+                        f"WHERE {where_al} "
+                        "GROUP BY m.Code "
+                        "ORDER BY MAX(a.StartTime) DESC",
+                        tuple(args_al),
+                    )
                 return _rows_to_dicts(cur)
 
             if query_name == "param_churn_2h":
@@ -920,12 +970,17 @@ class AgentDb:
 
             if query_name == "cond_diff":
                 mc = (p.get("machine_code") or "").strip()
+                if not mc:
+                    raise ValueError("cond_diff yêu cầu tham số machine_code")
                 before = p.get("before")
-                if not mc or not before:
-                    raise ValueError("cond_diff yêu cầu tham số machine_code và before")
-                before_val = before.strftime("%Y-%m-%d %H:%M:%S") if isinstance(before, datetime) else str(before).strip()
+                if isinstance(before, datetime):
+                    before_val = before.strftime("%Y-%m-%d %H:%M:%S")
+                elif before is not None and str(before).strip():
+                    before_val = str(before).strip()
+                else:
+                    before_val = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 cur.execute(
-                    "SELECT * FROM dbo.fn_AgentCondDiff(?, CAST(? AS datetime2(0)))",
+                    "SELECT * FROM dbo.fn_AgentCondDiff(?, TRY_CAST(? AS datetime2(0)))",
                     (mc, before_val),
                 )
                 return _rows_to_dicts(cur)
@@ -937,7 +992,7 @@ class AgentDb:
                 except (TypeError, ValueError):
                     days = 7
                 group_by = str(p.get("group_by") or "").strip().lower()
-                if group_by not in ("shift", "day", "machine"):
+                if group_by not in ("shift", "day", "machine", "machine_day"):
                     group_by = "day" if mc else "machine"
                 clauses_oee = ["ShiftDate >= DATEADD(day, -?, CAST(SYSDATETIME() AS date))"]
                 args_oee: list[Any] = [days]
@@ -993,32 +1048,53 @@ class AgentDb:
                     days = max(1, min(31, int(p.get("days", 7))))
                 except (TypeError, ValueError):
                     days = 7
+                group_by = str(p.get("group_by") or "").strip().lower()
+                by_day = group_by == "day" or bool(p.get("by_day"))
                 clauses_rej = ["ShiftDate >= DATEADD(day, -?, CAST(SYSDATETIME() AS date))"]
                 args_rej: list[Any] = [days]
                 if mc:
                     clauses_rej.append("MachineCode = ?")
                     args_rej.append(mc)
                 where_rej = " AND ".join(clauses_rej)
-                cur.execute(
-                    f"SELECT TOP (100) MachineCode, ISNULL(DefectType, N'(Chưa phân loại)') AS DefectType, "
-                    f"Kind, SUM(Qty) AS TotalQty, COUNT(*) AS EntryCount "
-                    f"FROM dbo.vw_AgentRejectDaily WHERE {where_rej} "
-                    f"GROUP BY MachineCode, ISNULL(DefectType, N'(Chưa phân loại)'), Kind "
-                    f"ORDER BY TotalQty DESC, MachineCode",
-                    tuple(args_rej),
-                )
+                if by_day:
+                    cur.execute(
+                        f"SELECT TOP (400) ShiftDate, MachineCode, ISNULL(DefectType, N'(Chưa phân loại)') AS DefectType, "
+                        f"Kind, SUM(Qty) AS TotalQty, COUNT(*) AS EntryCount "
+                        f"FROM dbo.vw_AgentRejectDaily WHERE {where_rej} "
+                        f"GROUP BY ShiftDate, MachineCode, ISNULL(DefectType, N'(Chưa phân loại)'), Kind "
+                        f"ORDER BY ShiftDate DESC, TotalQty DESC, MachineCode",
+                        tuple(args_rej),
+                    )
+                else:
+                    cur.execute(
+                        f"SELECT TOP (100) MachineCode, ISNULL(DefectType, N'(Chưa phân loại)') AS DefectType, "
+                        f"Kind, SUM(Qty) AS TotalQty, COUNT(*) AS EntryCount "
+                        f"FROM dbo.vw_AgentRejectDaily WHERE {where_rej} "
+                        f"GROUP BY MachineCode, ISNULL(DefectType, N'(Chưa phân loại)'), Kind "
+                        f"ORDER BY TotalQty DESC, MachineCode",
+                        tuple(args_rej),
+                    )
                 return _rows_to_dicts(cur)
 
             if query_name == "production_orders":
                 mc = (p.get("machine_code") or "").strip()
                 ic = (p.get("item_code") or "").strip()
                 scope = str(p.get("scope") or "running").strip().lower()
+                try:
+                    limit = max(1, min(500, int(p.get("limit", 50))))
+                except (TypeError, ValueError):
+                    limit = 50
                 clauses_po = ["Status <> 'Removed'"]
                 args_po: list[Any] = []
                 if scope == "running":
                     clauses_po.append("Status = 'Active' AND StartDate <= CAST(SYSDATETIME() AS date)")
                 elif scope == "upcoming":
                     clauses_po.append("StartDate > CAST(SYSDATETIME() AS date)")
+                elif scope == "overdue":
+                    clauses_po.append(
+                        "Status <> 'Done' AND DueDate IS NOT NULL "
+                        "AND DueDate < CAST(SYSDATETIME() AS date) AND Produced < PlanQty"
+                    )
                 if mc:
                     clauses_po.append(r"(MachineCode = ? OR (',' + REPLACE(ISNULL(MachinesRunning, N''), N' ', N'') + N',') LIKE ? ESCAPE '\')")
                     args_po.append(mc)
@@ -1027,11 +1103,16 @@ class AgentDb:
                     clauses_po.append(r"ItemCode LIKE ? ESCAPE '\'")
                     args_po.append(f"%{self._escape_like_prefix(ic)}%")
                 where_po = " AND ".join(clauses_po)
+                order_po = (
+                    "ORDER BY DueDate ASC, StartDate ASC, PlanCode"
+                    if scope == "overdue"
+                    else "ORDER BY CASE Status WHEN 'Active' THEN 0 ELSE 1 END, StartDate ASC, PlanCode"
+                )
                 cur.execute(
-                    f"SELECT TOP (50) PlanCode, ItemCode, ItemName, MachineCode, PlanQty, "
+                    f"SELECT TOP ({limit}) PlanCode, ItemCode, ItemName, MachineCode, PlanQty, "
                     f"StartDate, DueDate, Status, Produced, MachinesRunning, Parts2h "
                     f"FROM dbo.vw_AgentPlanProgress WHERE {where_po} "
-                    f"ORDER BY CASE Status WHEN 'Active' THEN 0 ELSE 1 END, StartDate ASC, PlanCode",
+                    f"{order_po}",
                     tuple(args_po),
                 )
                 return _rows_to_dicts(cur)

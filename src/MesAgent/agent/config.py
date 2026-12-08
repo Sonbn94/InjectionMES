@@ -46,6 +46,13 @@ def load_config(path: str | Path) -> dict[str, Any]:
     l.setdefault("prompt_cache", True)
     l.setdefault("max_tokens_live", 4096)
     l.setdefault("effort_live", "low")
+    p = cfg.setdefault("profiles", {})
+    p.setdefault("enabled", True)
+    p.setdefault("interval_sec", 21600)
+    p.setdefault("days", 30)
+    ch = cfg.setdefault("chat", {})
+    ch.setdefault("daily_tokens", 300000)
+    ch.setdefault("max_turns", 10)
     return cfg
 
 

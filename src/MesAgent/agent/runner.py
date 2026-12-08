@@ -13,6 +13,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
+from . import qc_kakao
 from .db import AgentDb
 from .filter import PLANNED_CODES, should_skip_llm
 from .llm import LlmClient
@@ -67,6 +68,62 @@ def _parse_ts(val: Any) -> datetime | None:
         return datetime.fromisoformat(str(val).strip()[:19])
     except ValueError:
         return None
+
+
+_PO_FINISHED_STATUSES = frozenset({"DONE", "REMOVED", "CANCELLED", "CLOSED"})
+
+
+def _is_po_overdue(row: dict[str, Any], today_iso: str) -> bool:
+    status = str(row.get("Status") or "").strip().upper()
+    if status in _PO_FINISHED_STATUSES:
+        return False
+    due = str(row.get("DueDate") or "").strip()[:10]
+    if not due or due >= today_iso:
+        return False
+    try:
+        plan_qty = float(row["PlanQty"]) if row.get("PlanQty") is not None else None
+        produced = float(row["Produced"]) if row.get("Produced") is not None else None
+        if plan_qty is not None and produced is not None and produced >= plan_qty:
+            return False
+    except (TypeError, ValueError):
+        pass
+    return True
+
+
+def _select_handover_prod_orders(
+    po_rows: list[dict[str, Any]], today_iso: str, limit: int = 15
+) -> list[dict[str, Any]]:
+    seen: set[str] = set()
+    unique_rows: list[dict[str, Any]] = []
+    for r in po_rows:
+        pc = str(r.get("PlanCode") or "").strip()
+        if pc and pc in seen:
+            continue
+        if pc:
+            seen.add(pc)
+        unique_rows.append(r)
+
+    overdue_rows = [r for r in unique_rows if _is_po_overdue(r, today_iso)]
+    overdue_rows.sort(key=lambda r: (str(r.get("DueDate") or "")[:10], str(r.get("PlanCode") or "")))
+    overdue_ids = {id(r) for r in overdue_rows}
+    active_rows = [
+        r for r in unique_rows
+        if id(r) not in overdue_ids and str(r.get("Status") or "").strip().upper() == "ACTIVE"
+    ]
+    picked = (overdue_rows + active_rows)[:limit]
+    return [
+        {
+            "planCode": r.get("PlanCode"),
+            "itemCode": r.get("ItemCode"),
+            "machine": r.get("MachineCode"),
+            "planQty": r.get("PlanQty"),
+            "produced": r.get("Produced"),
+            "dueDate": r.get("DueDate"),
+            "status": r.get("Status"),
+            "overdue": id(r) in overdue_ids,
+        }
+        for r in picked
+    ]
 
 
 class LiveAgentRunner:
@@ -592,6 +649,97 @@ class LiveAgentRunner:
 
             wd_names = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"]
             now_dt = datetime.now()
+            today_iso_ho = now_dt.strftime("%Y-%m-%d")
+
+            reject_top10: list[dict[str, Any]] = []
+            try:
+                rj_rows = self.db.read_query("reject_summary", {"days": 1})
+                reject_top10 = [
+                    {
+                        "machine": r.get("MachineCode"),
+                        "defect": r.get("DefectType"),
+                        "kind": r.get("Kind"),
+                        "qty": r.get("TotalQty"),
+                    }
+                    for r in rj_rows[:10]
+                ]
+            except Exception:
+                reject_top10 = []
+
+            prod_orders_top15: list[dict[str, Any]] = []
+            try:
+                po_all = self.db.read_query("production_orders", {"scope": "all", "limit": 500})
+                po_overdue = self.db.read_query("production_orders", {"scope": "overdue", "limit": 100})
+                prod_orders_top15 = _select_handover_prod_orders([*po_overdue, *po_all], today_iso_ho, limit=15)
+            except Exception:
+                prod_orders_top15 = []
+
+            mold_due_pm_top10: list[dict[str, Any]] = []
+            try:
+                mc_rows = self.db.read_query("mold_counters", {"only_due": False})
+                due_list = [
+                    r for r in mc_rows
+                    if (r.get("MaintPct") is not None and float(r["MaintPct"]) >= 0.90)
+                    or int(r.get("MaintLevel") or 0) >= 1
+                ]
+                mold_due_pm_top10 = [
+                    {
+                        "code": r.get("Code"),
+                        "model": r.get("Model"),
+                        "maintPct": round(float(r.get("MaintPct") or 0) * 100.0, 1),
+                        "shotsSinceMaint": r.get("ShotsSinceMaint"),
+                        "interval": r.get("MaintIntervalShots"),
+                        "mountedMachine": r.get("MountedMachineCode"),
+                    }
+                    for r in due_list[:10]
+                ]
+            except Exception:
+                mold_due_pm_top10 = []
+
+            qc_12h: list[dict[str, Any]] = []
+            try:
+                qc_res = qc_kakao.query(self.mem.root, days=1, limit=25)
+                cutoff_12h = (now_dt - timedelta(hours=12)).strftime("%Y-%m-%d %H:%M")
+                for r in qc_res.get("rows") or []:
+                    dt_s = f"{r.get('date', '')} {r.get('time', '')}".strip()
+                    if dt_s >= cutoff_12h:
+                        qc_12h.append(
+                            {
+                                "at": dt_s,
+                                "machines": r.get("machines"),
+                                "model": r.get("model"),
+                                "item": r.get("item"),
+                                "defect": r.get("defect"),
+                                "ng": r.get("ng"),
+                                "check": r.get("check"),
+                            }
+                        )
+                    if len(qc_12h) >= 10:
+                        break
+            except Exception:
+                qc_12h = []
+
+            worst_profiles_str = ""
+            try:
+                prof_sum = self.mem.read_file("wiki/profiles/_TONG_HOP.md", max_bytes=6144)
+                if prof_sum:
+                    in_rank = False
+                    picked: list[str] = []
+                    for ln in prof_sum.splitlines():
+                        s = ln.strip()
+                        if s.startswith("## Xếp hạng máy"):
+                            in_rank = True
+                            continue
+                        if in_rank and s.startswith("## "):
+                            break
+                        if in_rank and s.startswith("- "):
+                            picked.append(s)
+                            if len(picked) >= 5:
+                                break
+                    worst_profiles_str = "\n".join(picked).encode("utf-8")[:1500].decode("utf-8", errors="ignore")
+            except Exception:
+                worst_profiles_str = ""
+
             handover_bundle = {
                 "day_of_week": wd_names[now_dt.weekday()],
                 "is_sunday": now_dt.weekday() == 6,
@@ -652,6 +800,11 @@ class LiveAgentRunner:
                     for n in shift_notes
                 ],
                 "param_adjust_while_stopped": param_adjust_while_stopped,
+                "reject_summary": reject_top10,
+                "production_orders": prod_orders_top15,
+                "mold_due_pm": mold_due_pm_top10,
+                "qc_recent_12h": qc_12h,
+                "worst_machines_profiles": worst_profiles_str or None,
             }
 
         system_parts = [
@@ -691,6 +844,7 @@ class LiveAgentRunner:
             "Số liệu SQL ca hiện tại đã được nạp sẵn đầy đủ trong `handover_sql_bundle`; "
             "KHÔNG cần gọi lại `sql_read_query` trừ khi thật sự cần tra thêm 1 máy cụ thể. "
             "Nếu `shift_notes` có chỉ thị ưu tiên (`priority='HIGH'`), phải đặt chỉ thị ưu tiên đứng đầu phần `Việc ca sau`. "
+            "Dùng các mục mới trong `handover_sql_bundle` (`reject_summary`, `production_orders`, `mold_due_pm`, `qc_recent_12h`, `worst_machines_profiles`) để nêu ngắn phế phẩm cao, lệnh trễ và khuôn sắp đến hạn PM (>= 90%). "
             "Hãy gọi ngay `publish_outbox(kind='SHIFT_HANDOVER', ...)` với đủ `title`, `body_md` và `kakao_text` gọn dễ đọc (KakaoText <= 750 ký tự).\n"
             if is_handover
             else (
