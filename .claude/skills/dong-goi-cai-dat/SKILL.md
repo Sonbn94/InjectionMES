@@ -36,7 +36,7 @@ Thêm mục MỚI lên đầu (ngay sau dòng `---` đầu tiên), theo mẫu:
 File này các phiên khác cũng sửa → dùng Edit chèn, không Write đè.
 
 ## 3. Commit + push
-- Được commit khi: anh Sơn yêu cầu, HOẶC thay đổi < 20 dòng do Claude tự sửa đã kiểm tra đạt (CLAUDE.md). Gói do Hydrogen làm → hỏi trước.
+- Được commit khi: anh Sơn yêu cầu, HOẶC thay đổi ≤ 5 dòng do Claude tự sửa đã kiểm tra đạt (CLAUDE.md). Gói do Hydrogen làm → hỏi trước.
 - CẤM `git stash`, `git reset --hard`, `git rebase`, không commit `MatKhau.txt`. Phiên phụ: chỉ add file mình sửa; anh Sơn nói "commit toàn bộ" thì `git add -A` sau khi rà bí mật (config chỉ được có placeholder `XEM_FILE_MatKhau.txt`, không API key / token).
 - Message: `goi yyyy-MM-ddX: <tóm tắt không dấu>` + gạch đầu dòng + dòng `Co-Authored-By` theo nhắc của hệ thống. Kiểm tra `git status -sb` = `## master...origin/master`.
 

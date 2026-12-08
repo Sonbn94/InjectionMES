@@ -4,7 +4,7 @@ description: >-
   Kỹ năng chuyên sâu về SQL Server 2025 Express (.\SQLEXPRESS01, cổng 14330, DB MES,
   RCSI ON, UTC+7) và T-SQL cho dự án InjectionMES: tối ưu truy vấn OEE/báo cáo/shot,
   phân tích Execution Plan, xử lý parameter sniffing, thiết kế index tiết kiệm dung
-  lượng bản Express (10 GB / 1.4 GB RAM), quản lý transaction tránh khóa Collector,
+  lượng bản Express 2025 (50 GB / 1.4 GB RAM), quản lý transaction tránh khóa Collector,
   và viết script migration idempotent chuẩn dự án. Kích hoạt khi tối ưu truy vấn chậm,
   thiết kế bảng/index/view/SP mới, hoặc kiểm tra sức khỏe DB MES.
 ---
@@ -16,7 +16,7 @@ Skill này tổng hợp thực hành tốt nhất về **T-SQL & SQL Server Perf
 > **Thông số môi trường bắt buộc nhớ:**
 > - Instance: **`.\SQLEXPRESS01`**, cổng **`14330`** *(TUYỆT ĐỐI KHÔNG đụng `.\SQLEXPRESS` cổng `1433` của Wise Eye)*.
 > - Database thật: **`MES`** (RCSI = `ON`, múi giờ xưởng **UTC+7**).
-> - Giới hạn bản Express: **10 GB/DB**, **~1.4 GB RAM Buffer Pool**, tối đa 4 core/1 socket → mọi truy vấn và index phải ưu tiên **ít Logical Reads, gọn dung lượng, không quét thừa**.
+> - Giới hạn bản Express: **50 GB/DB** (SQL Server 2025 Express), **~1.4 GB RAM Buffer Pool**, tối đa 4 core/1 socket → mọi truy vấn và index phải ưu tiên **ít Logical Reads, gọn dung lượng, không quét thừa**.
 > - An toàn: Mọi thử nghiệm thay đổi schema/dữ liệu phải chạy trên **`MES_THU`** (bỏ dòng `USE MES;`). Hỏi xác nhận anh Sơn trước khi đổi schema hoặc chạy lên `MES` thật.
 
 ---
@@ -62,7 +62,7 @@ Tập trung vào **Logical Reads** (quan trọng nhất với Buffer Pool 1.4 GB
 1. **Quy tắc thứ tự cột khóa (Key Columns):**
    - **Equality (`=`)** đặt trước → **Inequality (`>=`, `<`, `BETWEEN`)** đặt sau → **Sort (`ORDER BY`)** khớp hướng nếu cần.
    - Ví dụ phổ biến trên bảng dữ liệu máy/shot: `(MayId, ThoiGian)` + `INCLUDE (SoShot, TrangThai, ...)`.
-2. **Cân bằng Đọc vs Ghi & Giới hạn 10 GB của Express:**
+2. **Cân bằng Đọc vs Ghi & Giới hạn 50 GB của Express:**
    - Các bảng được `InjectionCollector` ghi liên tục theo chu kỳ ép (shot, trạng thái máy, thông số PLC): **hạn chế tối đa số lượng Nonclustered Index** để tránh chậm ghi và phình dung lượng file `.mdf`.
    - Ưu tiên **Filtered Index** (`WHERE KetThuc IS NULL` hoặc `WHERE DangChay = 1`) cho các bảng cần tra cứu nhanh bản ghi đang mở (lệnh đang chạy, dừng máy chưa đóng, khuôn đang lắp).
    - Trước khi tạo index mới, kiểm tra các index hiện có trên bảng để **mở rộng (`INCLUDE`) hoặc gom lại** thay vì tạo chồng chéo.

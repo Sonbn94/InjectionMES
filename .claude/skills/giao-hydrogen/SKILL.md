@@ -43,7 +43,7 @@ Chạy bằng Bash `run_in_background`: `cmd //c "C:\\InjectionMES\\CongCu\\Hydr
 6. Kiểm thử (skill `thu-may-chu-thu`) → đóng gói (skill `dong-goi-cai-dat`).
 
 ## Khi nào Claude tự sửa
-Theo CLAUDE.md (ngưỡng do anh Sơn chốt) hoặc khi Hydrogen hết hạn mức (agy báo quota / rate limit). Ghi rõ trong báo cáo phần nào Claude tự sửa và vì sao.
+Chỉ ≤ 5 dòng hiển nhiên (CLAUDE.md). Hydrogen hết hạn mức (agy báo quota / rate limit) → giao subagent `general-purpose` `model: sonnet` cùng đặc tả (cấm commit/cài/dừng service), Claude review. Ghi rõ trong báo cáo phần nào Claude / Sonnet sửa và vì sao.
 
 ## Đo hiệu quả
 Mỗi lượt có dòng thời gian trong báo cáo. Lượt `giao` > 6 phút hoặc `hoi` trả lời sai neo → đặc tả / câu hỏi thiếu phạm vi (thêm khoảng dòng, tên hàm).
