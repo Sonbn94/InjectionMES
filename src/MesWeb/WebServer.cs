@@ -195,7 +195,8 @@ namespace MesWeb
             }
             catch (Exception ex)
             {
-                Program.Log("Lỗi xử lý yêu cầu: " + ex.Message);
+                if (!(ex is HttpListenerException) && !(ex is IOException && ex.InnerException is HttpListenerException) && !(ex is ObjectDisposedException))
+                    Program.Log("Lỗi xử lý yêu cầu: " + ex.Message);
             }
             finally
             {
@@ -217,6 +218,25 @@ namespace MesWeb
 
         /// <summary>Mã lỗi ngắn (6 ký tự) để người dùng báo lại và tra nhật ký web.</summary>
         static string ErrId() { return Guid.NewGuid().ToString("N").Substring(0, 6).ToUpperInvariant(); }
+
+        static readonly Dictionary<string, DateTime> _deniedAt = new Dictionary<string, DateTime>();
+        static void AuditDenied(Ctx ctx, string user, string method, string path, string lyDo)
+        {
+            try
+            {
+                string key = user + "|" + method + " " + path;
+                DateTime now = DateTime.UtcNow;
+                lock (_deniedAt)
+                {
+                    DateTime prev;
+                    if (_deniedAt.TryGetValue(key, out prev) && (now - prev).TotalMinutes < 10) return;
+                    if (_deniedAt.Count > 2000) _deniedAt.Clear();
+                    _deniedAt[key] = now;
+                }
+                Sql.Audit(user, ctx.Client, "Bị từ chối quyền", method + " " + path + " – " + lyDo);
+            }
+            catch { }
+        }
 
         // ------------------------------------------------------------------ API
         void HandleApi(HttpListenerContext http, string path)
@@ -267,7 +287,9 @@ namespace MesWeb
                 }
                 if (ctx.Session != null && NetZone.Blocked(ctx.Client, ctx.Session.Vpn))      // VPN / 4G: chỉ tài khoản được tick "Cho dùng VPN"
                 {
+                    string u = ctx.Session.UserName;
                     Sessions.Remove(ctx.Session.Token); ClearSessionCookie(ctx); ctx.Session = null;
+                    AuditDenied(ctx, u, req.HttpMethod, path, "VPN/4G");
                     throw new ApiException(403, "Tài khoản này chưa được phép truy cập từ ngoài mạng công ty (VPN / 4G).");
                 }
                 if (route.MinRole.HasValue)
@@ -278,9 +300,16 @@ namespace MesWeb
                     if (page != null)
                     {
                         if (!Access.Allowed(page, act, ctx.Session.Role, ctx.Session.UserName))
+                        {
+                            AuditDenied(ctx, ctx.Session.UserName, req.HttpMethod, path, "Phân quyền: " + page + "/" + act);
                             throw new ApiException(403, "Chức năng này đang tắt hoặc tài khoản của bạn không được phép (Quản trị → Phân quyền & tính năng).");
+                        }
                     }
-                    else if (ctx.Session.Role < route.MinRole.Value) throw new ApiException(403, "Tài khoản không có quyền thực hiện thao tác này.");
+                    else if (ctx.Session.Role < route.MinRole.Value)
+                    {
+                        AuditDenied(ctx, ctx.Session.UserName, req.HttpMethod, path, "Vai trò thấp hơn yêu cầu");
+                        throw new ApiException(403, "Tài khoản không có quyền thực hiện thao tác này.");
+                    }
                 }
 
                 if (ctx.Session != null && ctx.Session.MustChange && route.MinRole.HasValue && !path.EndsWith("/password", StringComparison.OrdinalIgnoreCase))

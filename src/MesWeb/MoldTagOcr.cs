@@ -1233,6 +1233,7 @@ namespace MesWeb
             var totalSw = Stopwatch.StartNew();
             bool busy = false;
             bool hadBadKey = false;
+            bool badReply = false;
             const int MaxTotalMs = 90000;
             for (int i = 0; i < pairs.Count; i++)
             {
@@ -1310,6 +1311,12 @@ namespace MesWeb
                         Program.Log("OCR " + what + ": model " + m + " không dùng được (404) – bỏ qua hôm nay: " + Cut(Regex.Replace(msg, @"\s+", " "), 300));
                         continue;
                     }
+                    if (ex is FormatException)
+                    {
+                        badReply = true;
+                        Program.Log("OCR " + what + ": " + m + " (" + key.Label + ") trả kết quả không đọc được sau " + attemptMs + " ms – thử cặp khác: " + Cut(Regex.Replace(msg, @"\s+", " "), 200));
+                        continue;
+                    }
                     Program.Log("OCR " + what + " lỗi (" + m + ", " + attemptMs + " ms): " + Cut(msg, 300));
                     throw;
                 }
@@ -1317,6 +1324,8 @@ namespace MesWeb
 
             ms = totalSw.ElapsedMilliseconds;
             modelUsed = "";
+            if (badReply && !busy && !hadBadKey)
+                throw new ApiException(502, "AI trả kết quả không đọc được – bấm Đọc lại OCR hoặc nhập tay.");
             if (busy)
                 throw new ApiException(503, isClaude
                     ? "Máy chủ AI của Anthropic (Claude) đang quá tải – hãy nhập tay hoặc bấm Đọc lại OCR sau ít phút."

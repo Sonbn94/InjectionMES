@@ -7,6 +7,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-08 (d) – Log Web: ghi nhật ký bị từ chối quyền, bỏ log ngắt kết nối, deadlock tự nối lý do dừng, OCR JSON hỏng (gói `2026-12-08d_log_web_tu_choi_quyen`)
+- **Cài:** 08/12/2026 12:41 (`Web\MesWeb.exe`; không SQL, không Collector). Backup: `C:\InjectionMES\Backup\2026-12-08d_log_web_tu_choi_quyen_20261208_124132`.
+- **Nội dung:** rà log Web + nhật ký thao tác 08/12: (1) bị từ chối quyền (VPN/4G, Phân quyền, vai trò thấp) giờ ghi AuditLog "Bị từ chối quyền", chống lặp 10 phút/người/API; (2) bỏ ghi log khi máy khách tự ngắt kết nối (HttpListenerException ~100 dòng rác/tuần); (3) job tự nối lý do dừng bị deadlock (SQL 1205) → chạy lại ở lần gọi kế tiếp, không chờ 20 s; (4) OCR: Gemini trả JSON hỏng → thử cặp key/model khác, hết cặp thì báo 502 "AI trả kết quả không đọc được – bấm Đọc lại OCR hoặc nhập tay" thay vì lỗi 500.
+- **File:** `src/MesWeb/WebServer.cs` (AuditDenied, catch ngoài cùng), `src/MesWeb/Api.cs` (DtInherit), `src/MesWeb/MoldTagOcr.cs` (RecognizeLogged).
+- **Đã kiểm:** ChuTrinh trên MES_THU: build MesWeb, KiemTra downtime, moldcounter, users, overview × 3 cỡ – 0 lỗi; Viewer gọi `/api/backup/settings` 2 lần → 403, AuditLog ghi 1 dòng "Bị từ chối quyền".
+- **Ghi chú:** lỗi KHSX thiếu quyền ALTER TABLE trên PlanShiftChange ngày 07/12 (750 dòng) đã hết nhờ SqlBulkCopyOptions.CheckConstraints, nhập 08/12 bình thường. Còn tồn: báo cáo shot UIL tự tạo lỗi thiếu cột ngày (anh Sơn hoãn).
+- **Quay lại:** chép `Web\MesWeb.exe` từ thư mục Backup trên (dừng/chạy lại MesWeb).
+
+---
 ## 2026-12-08 (c) – Trợ lý AI: cảnh báo tự đóng khi máy ổn định, hết báo lặp alarm cũ, nút Đã xử lý / Đóng task (gói `2026-12-08c_canh_bao_ai_tu_dong`)
 - **Cài:** 08/12/2026 10:36 (`Web\MesWeb.exe`, `Web\wwwroot\app.js`, `huongdan.html`; không SQL, không Collector; MesAgent chạy thẳng từ `src\MesAgent` nên Claude chính khởi động lại tác vụ `InjectionMES_AgentWorker`). Backup: `C:\InjectionMES\Backup\2026-12-08c_canh_bao_ai_tu_dong_20261208_103553`.
 - **Vấn đề:** 11 cảnh báo "Mới" tồn đọng dù 6 máy đã chạy ổn; B-05 bị báo lại alarm POWER đã kết thúc từ 07/12 10:59 (dedup theo ngày + cửa sổ 24 h); không có nút "Đã xử lý", task không đóng được trên web.
@@ -2661,3 +2670,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-08b_pm_theo_bo_dem** lúc 2026-12-08 08:05:33 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08b_pm_theo_bo_dem_20261208_080525`
 
 > **Đã cài gói 2026-12-08c_canh_bao_ai_tu_dong** lúc 2026-12-08 10:36:01 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08c_canh_bao_ai_tu_dong_20261208_103553`
+
+> **Đã cài gói 2026-12-08d_log_web_tu_choi_quyen** lúc 2026-12-08 12:41:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08d_log_web_tu_choi_quyen_20261208_124132`

@@ -679,6 +679,11 @@ namespace MesWeb
                 }
                 DowntimeAuto.Run(false);
             }
+            catch (SqlException sx) when (sx.Number == 1205)
+            {
+                lock (_dtInheritLock) _dtInheritAt = DateTime.MinValue;
+                Program.Log("Lý do dừng: tự nối bị deadlock – sẽ chạy lại lần sau");
+            }
             catch (Exception ex) { Program.Log("Lý do dừng: tự nối lý do lỗi – " + ex.Message); }
         }
 
