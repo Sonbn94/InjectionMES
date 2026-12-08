@@ -7,6 +7,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-08f – Tổ / kíp & Lịch chuyển ca (gói `2026-12-08f_to_kip`)
+- **Trạng thái:** ĐÃ CÀI 08/12/2026 16:30:54 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08f_to_kip_20261208_163046`. Có SQL (`Database\87_ToKip.sql`), không Collector.
+- **Nội dung:** 2 tổ luân phiên 2 tuần ngày / 2 tuần đêm. SQL 87_ToKip.sql: bảng Crew, Employee, CrewRoster, hàm fn_CrewOfShift, view vw_OeeShiftCrew, GRANT. Danh mục thêm tab Tổ / kíp, Nhân viên, Lịch chuyển ca (dòng trạng thái ca hiện tại + đổi ca dự kiến). Cài đặt hệ thống thêm `crewRotateDays` (mặc định 14, 0 = không tự đổi). Hoãn/kéo dài = thêm dòng lịch. HDSD có mục mới. API `/api/crew/current`.
+- **Đã kiểm tra:** build 0 lỗi, SelfTest MES_THU đạt, ChayKiemTra catalog 0 lỗi 3 cỡ; SQL 87 chạy lặp không lỗi; sau cài OBJECT_ID CrewRoster / fn_CrewOfShift / vw_OeeShiftCrew đều khác NULL.
+
+---
 ## 2026-12-08g – Andon TV: thêm cột Model, Item vào bảng Tiến độ theo mã hàng
 - **Trạng thái:** ĐÃ ÁP DỤNG 08/12/2026 (ghi thẳng `Grafana/dashboards/05-andon-tv.json`, TV tự nạp; không gói, không SQL).
 - **Lý do:** anh Sơn yêu cầu – mã hàng dài khó nhận biết trên TV.
@@ -2698,3 +2704,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-08d_log_web_tu_choi_quyen** lúc 2026-12-08 12:41:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08d_log_web_tu_choi_quyen_20261208_124132`
 
 > **Đã cài gói 2026-12-08e_ly_do_khac_goi_y** lúc 2026-12-08 15:45:01 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08e_ly_do_khac_goi_y_20261208_154452`
+
+> **Đã cài gói 2026-12-08f_to_kip** lúc 2026-12-08 16:30:54 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08f_to_kip_20261208_163046`

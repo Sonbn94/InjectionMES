@@ -79,6 +79,7 @@ namespace MesWeb
             w.Map("POST", "/api/catalog/{table}", Role.Engineer, CatalogSave);
             w.Map("POST", "/api/catalog/{table}/import", Role.Engineer, CatalogImport);
             w.Map("DELETE", "/api/catalog/{table}/{key}", Role.Engineer, CatalogDelete);
+            w.Map("GET", "/api/crew/current", Role.Viewer, CrewCurrent);
 
             // ---- quản trị
             w.Map("GET", "/api/users", Role.Admin, c => Sql.Query(
@@ -1387,6 +1388,26 @@ namespace MesWeb
                 C("ShiftId", "int", "Mã ca").H("để trống = cả ngày; hoặc ID ca ở tab Ca (vd. 1 = Ca ngày, 2 = Ca đêm)"),
                 C("IsWorking", "bool", "Có KHSX").H("1 = có KHSX (đi làm, vd. Chủ nhật tăng ca), 0 = nghỉ xưởng (vd. ngày Lễ)"),
                 C("Note", "text", "Ghi chú").H("vd. Tăng ca Chủ nhật / Nghỉ Lễ 30/4") } } },
+            // SQL 87 (08/12/2026): tổ / kíp, nhân viên và lịch chuyển ca
+            { "crew", new Table { Name = "Crew", Title = "Tổ / kíp", Key = "Code", Identity = false, OrderBy = "SortOrder, Code", Unique = new[] { "Code" }, Cols = new[] {
+                C("Code", "text", "Mã tổ", true).H("chữ/số không dấu ≤ 10 ký tự, vd. TOA"),
+                C("Name", "text", "Tên tổ", true).H("vd. Tổ A"),
+                C("SortOrder", "int", "Thứ tự", true),
+                C("Active", "bool", "Đang dùng"),
+                C("Note", "text", "Ghi chú") } } },
+            { "employee", new Table { Name = "Employee", Title = "Nhân viên", Key = "EmpCode", Identity = false, OrderBy = "CrewCode, IsLeader DESC, EmpCode", Unique = new[] { "EmpCode" }, Cols = new[] {
+                C("EmpCode", "text", "Mã NV", true).H("vd. PR12345"),
+                C("FullName", "text", "Họ tên", true),
+                C("CrewCode", "select", "Tổ").From(CrewCodes),
+                C("IsLeader", "bool", "Trưởng ca"),
+                C("UserName", "text", "Tài khoản MES").H("vd. nva.inj, để trống nếu chưa có"),
+                C("Active", "bool", "Đang dùng"),
+                C("Note", "text", "Ghi chú") } } },
+            { "crewroster", new Table { Name = "CrewRoster", Title = "Lịch chuyển ca", Key = "Id", Identity = true, OrderBy = "FromDate DESC", Unique = new[] { "FromDate" }, Cols = new[] {
+                C("FromDate", "date", "Từ ngày", true),
+                C("DayCrew", "select", "Tổ ca ngày", true).From(CrewCodes),
+                C("NightCrew", "select", "Tổ ca đêm", true).From(CrewCodes),
+                C("Note", "text", "Ghi chú") } } },
             // Icon = tên icon Tabler (tabler.io/icons), chọn trong bảng icon trên web; Đang dùng bỏ tích = ẩn khỏi bảng chọn, lịch sử vẫn giữ (26/11/2026 – SQL 36)
             { "stopreason", new Table { Name = "StopReason", Title = "Lý do dừng", Key = "Code", Identity = false, OrderBy = "SortOrder, Category, Code", Unique = new[] { "Code" }, Cols = new[] {
                 C("Code", "text", "Mã", true).H("chữ / số không dấu, tối đa 10 ký tự, vd. MAYHONG"), C("Name", "text", "Tên lý do", true), C("Category", "text", "Nhóm"), C("Icon", "icon", "Icon").H("tên icon Tabler, vd. tool"),
@@ -1425,6 +1446,8 @@ namespace MesWeb
             var t = TableOf(c);
             if (t.Name == "WorkCalendar" && !WorkCalendar.Installed())
                 throw new ApiException(400, "Chưa cài Database\\53_LichSanXuat_OeeChuNhat.sql.");
+            if (IsCrewTable(t.Name) && !CrewInstalled())
+                throw new ApiException(400, "Chưa cài Database\\87_ToKip.sql.");
             var activeCols = ActiveCols(t);
             var cols = activeCols.Select(x => (object)Json.Obj("name", x.Name, "type", x.Type, "label", x.Label, "hint", x.Hint, "aliases", x.Old, "required", x.Required, "options", x.Opts)).ToList();
             string list = string.Join(", ", new[] { t.Key }.Concat(activeCols.Where(x => x.Name != t.Key).Select(x => x.Name)));
@@ -1441,7 +1464,7 @@ namespace MesWeb
                 cols.Add(Json.Obj("name", "UpdatedBy", "type", "text", "label", "Người sửa gần nhất", "readonly", true));
                 cols.Add(Json.Obj("name", "UpdatedAt", "type", "datetime", "label", "Sửa gần nhất", "readonly", true));
             }
-            else if (t.Name == "WorkCalendar")
+            else if (t.Name == "WorkCalendar" || t.Name == "CrewRoster")
             {
                 list += ", UpdatedBy, UpdatedAt";
                 cols.Add(Json.Obj("name", "UpdatedBy", "type", "text", "label", "Người sửa", "readonly", true));
@@ -1537,6 +1560,65 @@ namespace MesWeb
         {
             try { return Sql.Query("SELECT Code FROM dbo.MachineTemplate ORDER BY Code").Rows.Cast<DataRow>().Select(r => Convert.ToString(r[0])).ToArray(); }
             catch (SqlException) { return new string[0]; }
+        }
+
+        static bool? _crewInst;
+        static bool IsCrewTable(string name) { return name == "Crew" || name == "Employee" || name == "CrewRoster"; }
+        static bool CrewInstalled()
+        {
+            if (_crewInst == true) return true;
+            try { _crewInst = Convert.ToInt32(Sql.Scalar("SELECT CASE WHEN OBJECT_ID(N'dbo.Crew', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.Employee', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.CrewRoster', N'U') IS NOT NULL THEN 1 ELSE 0 END")) == 1; }
+            catch { _crewInst = false; }
+            return _crewInst == true;
+        }
+        static string[] CrewCodes()
+        {
+            try { return Sql.Query("SELECT Code FROM dbo.Crew WHERE Active = 1 ORDER BY SortOrder, Code").Rows.Cast<DataRow>().Select(r => Convert.ToString(r[0])).ToArray(); }
+            catch (SqlException) { return new string[0]; }
+        }
+        static object CrewCurrent(Ctx c)
+        {
+            DateTime shiftDate;
+            int shiftId;
+            WorkCalendar.ShiftOf(DateTime.Now, out shiftDate, out shiftId);
+            string shiftName = shiftId > 0 ? Convert.ToString(Sql.Scalar("SELECT Name FROM dbo.Shift WHERE ShiftId = @s", "@s", shiftId) ?? "") : "";
+            if (!CrewInstalled())
+                return Json.Obj("shiftDate", shiftDate.ToString("yyyy-MM-dd"), "shiftId", shiftId, "shiftName", shiftName,
+                    "crewCode", null, "crewName", null, "nextSwitch", null);
+
+            string crewCode = null, crewName = null;
+            if (shiftId > 0)
+            {
+                var dt = Sql.Query(
+                    "SELECT fn.CrewCode, c.Name AS CrewName FROM dbo.fn_CrewOfShift(@d, @s) fn LEFT JOIN dbo.Crew c ON c.Code = fn.CrewCode",
+                    "@d", shiftDate, "@s", shiftId);
+                if (dt.Rows.Count > 0)
+                {
+                    crewCode = dt.Rows[0]["CrewCode"] == DBNull.Value ? null : Convert.ToString(dt.Rows[0]["CrewCode"]);
+                    crewName = dt.Rows[0]["CrewName"] == DBNull.Value ? null : Convert.ToString(dt.Rows[0]["CrewName"]);
+                }
+            }
+
+            string nextSwitch = null;
+            object nextFuture = Sql.Scalar("SELECT TOP (1) FromDate FROM dbo.CrewRoster WHERE FromDate > @d ORDER BY FromDate ASC", "@d", shiftDate);
+            if (nextFuture is DateTime)
+            {
+                nextSwitch = ((DateTime)nextFuture).ToString("yyyy-MM-dd");
+            }
+            else
+            {
+                object lastFromObj = Sql.Scalar("SELECT TOP (1) FromDate FROM dbo.CrewRoster WHERE FromDate <= @d ORDER BY FromDate DESC", "@d", shiftDate);
+                int n = SysSettings.Int("crewRotateDays");
+                if (lastFromObj is DateTime && n > 0)
+                {
+                    DateTime lastFrom = ((DateTime)lastFromObj).Date;
+                    int flips = (int)(shiftDate.Date - lastFrom).TotalDays / n;
+                    nextSwitch = lastFrom.AddDays(n * (flips + 1)).ToString("yyyy-MM-dd");
+                }
+            }
+
+            return Json.Obj("shiftDate", shiftDate.ToString("yyyy-MM-dd"), "shiftId", shiftId, "shiftName", shiftName,
+                "crewCode", crewCode, "crewName", crewName, "nextSwitch", nextSwitch);
         }
 
         /// <summary>Kiểm tra Tags trong cấu hình: tên không trống / không trùng, địa chỉ PMC không trùng (cùng vùng, địa chỉ, bit).</summary>
@@ -1670,6 +1752,39 @@ namespace MesWeb
                         throw new DupException("Đã có lịch cho ngày " + wd.ToString("dd/MM/yyyy") + (sid.HasValue ? " ca " + sid.Value : " (cả ngày)") + ".");
                     break;
                 }
+                case "Crew":
+                {
+                    string code = Convert.ToString(g("Code") ?? "").Trim();
+                    if (code != "" && !System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-Za-z0-9_.-]{1,10}$"))
+                        throw new ApiException(400, "Mã tổ chỉ gồm chữ / số không dấu, tối đa 10 ký tự.");
+                    break;
+                }
+                case "Employee":
+                {
+                    string emp = Convert.ToString(g("EmpCode") ?? "").Trim();
+                    if (emp.Length > 20) throw new ApiException(400, "Mã NV tối đa 20 ký tự.");
+                    string un = Convert.ToString(g("UserName") ?? "").Trim();
+                    if (un != "")
+                    {
+                        string k = key ?? emp;
+                        object dup = Sql.Scalar("SELECT TOP (1) EmpCode FROM dbo.Employee WHERE UserName = @u AND EmpCode <> @k", "@u", un, "@k", k);
+                        if (dup != null && !(dup is DBNull))
+                            throw new ApiException(409, "Tài khoản MES " + un + " đã gán cho nhân viên " + dup + ".");
+                    }
+                    break;
+                }
+                case "CrewRoster":
+                {
+                    DateTime fd = ((DateTime)g("FromDate")).Date;
+                    if (fd.Year < 2020 || fd.Year > 2100) throw new ApiException(400, "Từ ngày phải trong khoảng 2020 – 2100.");
+                    string dc = Convert.ToString(g("DayCrew") ?? "").Trim();
+                    string nc = Convert.ToString(g("NightCrew") ?? "").Trim();
+                    if (dc == nc) throw new ApiException(400, "Tổ ca ngày và Tổ ca đêm phải khác nhau.");
+                    object dup = Sql.Scalar("SELECT TOP (1) Id FROM dbo.CrewRoster WHERE FromDate = @d AND (@id IS NULL OR Id <> @id)", "@d", fd, "@id", (object)id);
+                    if (dup != null && !(dup is DBNull))
+                        throw new DupException("Đã có lịch chuyển ca từ ngày " + fd.ToString("dd/MM/yyyy") + ".");
+                    break;
+                }
             }
         }
         static string Hm(TimeSpan t) { return t.Hours.ToString("00") + ":" + t.Minutes.ToString("00"); }
@@ -1728,6 +1843,8 @@ namespace MesWeb
         static object CatalogImport(Ctx c)
         {
             var t = TableOf(c);
+            if (IsCrewTable(t.Name) && !CrewInstalled())
+                throw new ApiException(400, "Chưa cài Database\\87_ToKip.sql.");
             object rowsObj;
             var rows = c.Body.TryGetValue("rows", out rowsObj) ? rowsObj as List<object> : null;
             if (rows == null || rows.Count == 0) throw new ApiException(400, "Không có dòng dữ liệu nào.");
@@ -1768,7 +1885,7 @@ namespace MesWeb
                     try
                     {
                         bool aud = HasAudit(t);
-                        bool updOnly = !aud && t.Name == "WorkCalendar";
+                        bool updOnly = !aud && (t.Name == "WorkCalendar" || t.Name == "CrewRoster");
                         if (aud || updOnly) { args.Add("@__who"); args.Add(c.Session.UserName); }
                         Sql.Exec("INSERT dbo." + t.Name + " (" + string.Join(", ", cols.Select(x => x.Name)) + (aud ? ", CreatedBy, CreatedAt" : updOnly ? ", UpdatedBy, UpdatedAt" : "") + ") VALUES (" + string.Join(", ", cols.Select(x => "@" + x.Name)) + (aud || updOnly ? ", @__who, SYSDATETIME()" : "") + ")", args.ToArray());
                     }
@@ -1799,6 +1916,8 @@ namespace MesWeb
             var t = TableOf(c);
             if (t.Name == "WorkCalendar" && !WorkCalendar.Installed())
                 throw new ApiException(400, "Chưa cài Database\\53_LichSanXuat_OeeChuNhat.sql.");
+            if (IsCrewTable(t.Name) && !CrewInstalled())
+                throw new ApiException(400, "Chưa cài Database\\87_ToKip.sql.");
             object valsObj;
             var vals = c.Body.TryGetValue("values", out valsObj) ? valsObj as Dictionary<string, object> : null;
             if (vals == null) throw new ApiException(400, "Thiếu dữ liệu.");
@@ -1837,7 +1956,7 @@ namespace MesWeb
             try
             {
                 bool aud = HasAudit(t);
-                bool updOnly = !aud && t.Name == "WorkCalendar";
+                bool updOnly = !aud && (t.Name == "WorkCalendar" || t.Name == "CrewRoster");
                 if (aud || updOnly) { args.Add("@__who"); args.Add(c.Session.UserName); }
                 if (isNew)
                     Sql.Exec("INSERT dbo." + t.Name + " (" + string.Join(", ", cols.Select(x => x.Name)) + (aud ? ", CreatedBy, CreatedAt" : updOnly ? ", UpdatedBy, UpdatedAt" : "") + ") VALUES (" + string.Join(", ", cols.Select(x => "@" + x.Name)) + (aud || updOnly ? ", @__who, SYSDATETIME()" : "") + ")", args.ToArray());
@@ -1889,6 +2008,8 @@ namespace MesWeb
         static object CatalogDelete(Ctx c)
         {
             var t = TableOf(c);
+            if (IsCrewTable(t.Name) && !CrewInstalled())
+                throw new ApiException(400, "Chưa cài Database\\87_ToKip.sql.");
             string key = c.Route["key"];
             DateTime? delWorkDate = null;
             if (t.Name == "WorkCalendar")

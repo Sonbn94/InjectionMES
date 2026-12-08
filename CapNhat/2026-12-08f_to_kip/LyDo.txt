@@ -1,0 +1,1 @@
+﻿Tổ/kíp: thêm bảng Tổ, Nhân viên, Lịch chuyển ca (tab mới trong Danh mục); tự tính tổ của mỗi ca (fn_CrewOfShift, vw_OeeShiftCrew), tự đổi ca mỗi crewRotateDays (14) ngày sau ngày chuyển cuối; API /api/crew/current.

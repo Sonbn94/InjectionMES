@@ -11,6 +11,7 @@ Nguồn đối chiếu: `Database/*.sql`, `src/InjectionCollector/Core/SysSettin
 | Ca ngày | `08:00` | `20:00` | `Nghỉ trưa`: `12:00` – `13:00` | Ca trong ngày |
 | Ca đêm | `20:00` | `08:00` | `Nghỉ đêm`: `00:00` – `01:00` | Ca qua đêm (`EndTime <= StartTime`) |
 
+- **Tổ / kíp (08/12/2026, nguồn: anh Sơn):** 2 tổ, mỗi tổ ~9 người do 1 trưởng ca phụ trách. 2 tổ **luân phiên 2 tuần ca ngày – 2 tuần ca đêm**; thỉnh thoảng kéo dài hoặc hoãn chuyển ca (không cố định lịch). Danh sách người theo tổ: `RiengTuNHAN_SU.md`. MES chưa lưu tổ (đang lên phương án).
 - **Số liệu ca thực tế hiện hành**: đo bằng `CongCu/VanHanh/DoHienTrang.sql` (khối `Ca làm việc & giờ nghỉ`), vì dữ liệu thực tế có thể đã sửa từ `#catalog` (trước đây từng ghi nhận `ShiftBreak` để trống).
 - **Lịch nghỉ mặc định** (`SysSettings.cs` & `53_LichSanXuat_OeeChuNhat.sql`):
   - Mặc định nghỉ Chủ nhật: `sundayDayOff = true` (ca ngày CN) và `sundayNightOff = true` (ca đêm CN: `20:00 CN → 08:00 T2`); **không ảnh hưởng** Ca đêm Thứ 7 (`20:00 T7 → 08:00 CN`).

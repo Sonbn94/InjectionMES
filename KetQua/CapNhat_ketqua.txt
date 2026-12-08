@@ -1,23 +1,25 @@
-﻿CẬP NHẬT – 2026-12-08 15:44:52
-Gói: 2026-12-08e_ly_do_khac_goi_y
+﻿CẬP NHẬT – 2026-12-08 16:30:46
+Gói: 2026-12-08f_to_kip
 Lý do / nội dung:
-   Lý do dừng: khi chọn Khác hiện chip gợi ý chuyển sang đúng mã + cấp 2 (giữ ghi chú, cấu hình dtOtherSuggest); tự gán Dừng ngắn cả lần dừng < 60 giây (tùy chọn dtShortMinSec, mặc định 0). Phân tích 30 ngày: 37% lần gán là Khác, dừng < 60 giây không bao giờ được tự gán.
+   Tổ/kíp: thêm bảng Tổ, Nhân viên, Lịch chuyển ca (tab mới trong Danh mục); tự tính tổ của mỗi ca (fn_CrewOfShift, vw_OeeShiftCrew), tự đổi ca mỗi crewRotateDays (14) ngày sau ngày chuyển cuối; API /api/crew/current.
+1. Chạy 87_ToKip.sql ...
+   Changed database context to 'MES'.
+   87_ToKip: xong
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08e_ly_do_khac_goi_y_20261208_154452\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08f_to_kip_20261208_163046\Web
    + MesWeb.exe
-   + wwwroot\app.css
    + wwwroot\app.js
    + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261208.log:
-     2026-12-08 15:35:09 Lý do dừng tự động: đã gán 3 sự kiện.
-     2026-12-08 15:44:52 === MesWeb đã dừng ===
-     2026-12-08 15:44:57 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-08 15:44:57 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-12-08 15:45:00 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1108 dòng KH ca, 75 mã, ngày 24/10–01/01, PO tuần 33 mã, bỏ 100 mã không Injection
+     2026-12-08 16:25:57 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-08 16:28:57 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-08 16:30:46 === MesWeb đã dừng ===
+     2026-12-08 16:30:50 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-08 16:30:50 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08e_ly_do_khac_goi_y_20261208_154452\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08f_to_kip_20261208_163046\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

@@ -7098,8 +7098,8 @@ function tagEditor(ta) {
 }
 
 function pageCatalog(page, params) {
-  var TABLES = [['machine', 'Máy'], ['machinetemplate', 'Mẫu cấu hình máy'], ['mold', 'Khuôn'], ['shift', 'Ca'], ['shiftbreak', 'Giờ nghỉ'], ['workcalendar', 'Lịch sản xuất'], ['stopreason', 'Lý do dừng'], ['stopreasonl2', 'Lý do dừng cấp 2'], ['defecttype', 'Loại lỗi đúc'],
-    ['shotreason', 'Lý do lệch số đếm'], ['dtnote', 'Ghi chú nhanh (dừng máy)'], ['paramlabel', 'Tên thông số'], ['paramgroup', 'Nhóm thông số'], ['rejectkind', 'Loại phế']];   // workcalendar: SQL 53 (29/11/2026)
+  var TABLES = [['machine', 'Máy'], ['machinetemplate', 'Mẫu cấu hình máy'], ['mold', 'Khuôn'], ['shift', 'Ca'], ['shiftbreak', 'Giờ nghỉ'], ['workcalendar', 'Lịch sản xuất'], ['crew', 'Tổ / kíp'], ['employee', 'Nhân viên'], ['crewroster', 'Lịch chuyển ca'], ['stopreason', 'Lý do dừng'], ['stopreasonl2', 'Lý do dừng cấp 2'], ['defecttype', 'Loại lỗi đúc'],
+    ['shotreason', 'Lý do lệch số đếm'], ['dtnote', 'Ghi chú nhanh (dừng máy)'], ['paramlabel', 'Tên thông số'], ['paramgroup', 'Nhóm thông số'], ['rejectkind', 'Loại phế']];   // workcalendar: SQL 53 (29/11/2026); crew/employee/crewroster: SQL 87 (08/12/2026)
   if (canView(pageById('progress'))) TABLES.push(['planmatch', 'Ghép khuôn']);
   var cur = (params && params.tab && TABLES.some(function (t) { return t[0] === params.tab; })) ? params.tab : 'machine';
   var matchQ = params && params.q ? String(params.q) : '', tabStop = null;
@@ -7109,8 +7109,11 @@ function pageCatalog(page, params) {
   var catQ = h('input', { type: 'search', style: 'width:280px' }), catN = h('span', { class: 'hint' });
   page.appendChild(tabs); page.appendChild(body);
 
+  function isCrewCol(name) { return (cur === 'employee' && name === 'CrewCode') || (cur === 'crewroster' && (name === 'DayCrew' || name === 'NightCrew')); }
+  function crewText(v) { return !v ? '' : (state._crewMap && state._crewMap[v]) || v; }
+  function crewOptName(o) { return (state._crewMap && state._crewMap[o]) ? state._crewMap[o] + ' (' + o + ')' : o; }
   /** Lựa chọn của cột select; cột không bắt buộc có thêm dòng trống (vd. Mẫu cấu hình = không dùng mẫu). */
-  function selOpts(c) { return (c.required ? [] : [{ id: '', name: '(không chọn)' }]).concat((c.options || []).map(function (o) { return { id: o, name: o }; })); }
+  function selOpts(c) { return (c.required ? [] : [{ id: '', name: '(không chọn)' }]).concat((c.options || []).map(function (o) { return { id: o, name: isCrewCol(c.name) ? crewOptName(o) : o }; })); }
   /** Danh sách chọn ca cho tab Lịch sản xuất (trống = cả ngày). */
   function wcShiftOpts() {
     return [{ id: '', name: 'Cả ngày (mọi ca)' }].concat((state.lookups && state.lookups.shifts || []).map(function (x) {
@@ -7144,6 +7147,7 @@ function pageCatalog(page, params) {
         if (cur === 'mold' && (c.name === 'MoldNo' || c.name === 'Code' || c.name === 'AssetCode')) v = '';   // khuôn: nhập số # mới, mã tự tạo, mã tài sản riêng
         if (cur === 'machine' && (c.name === 'IpAddress')) v = '';
         if (cur === 'machine' && c.name === 'Enabled') v = false;                              // máy mới: bật thu thập sau khi kiểm tra
+        if (cur === 'employee' && c.name === 'UserName') v = '';
       }
       var isWcShift = cur === 'workcalendar' && c.name === 'ShiftId';
       return { name: c.name, label: c.label + (c.required ? ' *' : ''), type: isWcShift ? 'select' : (c.type === 'text' ? 'text' : c.type),
@@ -7151,7 +7155,7 @@ function pageCatalog(page, params) {
         options: isWcShift ? wcShiftOpts() : (c.type === 'select' ? selOpts(c) : null), tags: cur === 'machinetemplate' && c.name === 'ConfigJson',
         readonly: !isNew && !meta.identity && c.name === meta.key };
     });
-    var lab = row ? (cur === 'workcalendar' ? fmtDateWd(row.WorkDate) : (row.Code || row.Name || row[meta.columns[0].name])) : '';
+    var lab = row ? (cur === 'workcalendar' ? fmtDateWd(row.WorkDate) : cur === 'crewroster' ? fmtDateWd(row.FromDate) : (row.Code || row.Name || row[meta.columns[0].name])) : '';
     dialog((more.step ? '(' + more.step + ') ' : '') + (copy ? 'Thêm từ bản sao "' + lab + '" – ' : isNew ? 'Thêm – ' : 'Sửa – ') + meta.title, fields, function (v) {
       return api('POST', '/api/catalog/' + cur, { key: isNew ? null : String(row[meta.key]), values: v }).then(function () {
         if (!isNew) flashKeys.add(String(row[meta.key]));
@@ -7164,7 +7168,7 @@ function pageCatalog(page, params) {
   function refreshLookups() { api('GET', '/api/lookups').then(function (l) { state.lookups = l; applyParamCatalog(l); }, function () { }); }
 
   // ---- file mẫu / xuất ra Excel
-  var FILENAME = { machine: 'May', machinetemplate: 'MauCauHinhMay', mold: 'Khuon', shift: 'Ca', shiftbreak: 'GioNghi', workcalendar: 'LichSanXuat', stopreason: 'LyDoDung', stopreasonl2: 'LyDoDungCap2', defecttype: 'LoaiLoiDuc', shotreason: 'LyDoLechSoDem', dtnote: 'GhiChuNhanhDungMay', paramlabel: 'TenThongSo', paramgroup: 'NhomThongSo', rejectkind: 'LoaiPhe' };
+  var FILENAME = { machine: 'May', machinetemplate: 'MauCauHinhMay', mold: 'Khuon', shift: 'Ca', shiftbreak: 'GioNghi', workcalendar: 'LichSanXuat', crew: 'ToKip', employee: 'NhanVien', crewroster: 'LichChuyenCa', stopreason: 'LyDoDung', stopreasonl2: 'LyDoDungCap2', defecttype: 'LoaiLoiDuc', shotreason: 'LyDoLechSoDem', dtnote: 'GhiChuNhanhDungMay', paramlabel: 'TenThongSo', paramgroup: 'NhomThongSo', rejectkind: 'LoaiPhe' };
   /** hints = true: file mẫu – tiêu đề kèm ghi chú cách nhập trong ngoặc, vd. "Mã khuôn (để trống = tự tạo Model-Item#Số)". */
   function sheetOf(meta, rows, hints) {
     var cols = editCols(meta);
@@ -7316,7 +7320,7 @@ function pageCatalog(page, params) {
   // ---- thao tác nhiều dòng kiểu Ecount: tích ô đầu dòng → Sửa / Sao chép / Xóa cho tất cả dòng đã chọn (19/11/2026)
   var selKeys = new Set(), flashKeys = new Set(), lastTab = null;
   function keyOf(meta, r) { return String(r[meta.key]); }
-  function labelOf(meta, r) { return cur === 'workcalendar' ? fmtDateWd(r.WorkDate) : (r.Code || r.Name || r[meta.columns[0].name]); }
+  function labelOf(meta, r) { return cur === 'workcalendar' ? fmtDateWd(r.WorkDate) : cur === 'crewroster' ? fmtDateWd(r.FromDate) : (r.Code || r.Name || r[meta.columns[0].name]); }
   /** Sửa nhiều dòng cùng lúc: chọn cột muốn đổi (tích "Đổi"), nhập giá trị mới → áp cho mọi dòng đã chọn; cột không tích giữ nguyên từng dòng. */
   function bulkEdit(meta, rows) {
     var skip = (meta.unique || []).concat([meta.key], cur === 'mold' ? ['MoldNo', 'Code', 'AssetCode'] : cur === 'machine' ? ['IpAddress'] : []);
@@ -7408,6 +7412,10 @@ function pageCatalog(page, params) {
     }
     api('GET', '/api/catalog/' + cur).then(function (meta) {
       state._catMeta = meta;
+      if (cur === 'crew') {
+        state._crewMap = {};
+        meta.rows.forEach(function (r) { state._crewMap[r.Code] = r.Name; });
+      }
       if (oldKeys) meta.rows.forEach(function (r) { var k = keyOf(meta, r); if (!oldKeys.has(k)) flashKeys.add(k); });   // dòng vừa thêm
       var still = new Set(meta.rows.map(function (r) { return keyOf(meta, r); }));
       Array.from(selKeys).forEach(function (k) { if (!still.has(k)) selKeys.delete(k); });
@@ -7431,6 +7439,7 @@ function pageCatalog(page, params) {
           }
           : (cur === 'workcalendar' && c.name === 'ShiftId') ? wcShiftText
           : (cur === 'workcalendar' && c.name === 'IsWorking') ? function (v) { return h('span', { class: 'badge', style: 'background:' + (v ? 'var(--run)' : 'var(--off)'), text: v ? 'Có KHSX' : 'Nghỉ xưởng' }); }
+          : isCrewCol(c.name) ? crewText
           : c.type === 'bool' ? function (v) { return v ? '✓' : ''; }
           : c.type === 'json' ? function (v) { return v ? (v.length > 60 ? v.slice(0, 60).replace(/\s+/g, ' ') + '…' : v) : ''; } : null;
         return { key: c.name, label: c.label, hint: c.hint, num: (c.type === 'int' || c.type === 'num') && !(cur === 'workcalendar' && c.name === 'ShiftId'), fmt: fmt, csv: c.type === 'photo' ? function () { return ''; } : null };
@@ -7465,6 +7474,16 @@ function pageCatalog(page, params) {
         QRSPEC[cur] ? qrIcon('In tem QR', function () { var p = g ? g.selected() : []; printQr(p.length ? p : meta.rows); }, 'qrprint') : null]));
       catQ.placeholder = cur === 'mold' ? MOLD_Q : 'Tìm trong mọi cột…';
       body.appendChild(h('div', { class: 'bar' }, [catQ, cur === 'mold' || cur === 'machine' ? qrFindBtn(catQ, cur) : null, catN]));
+      var crewSt = cur === 'crewroster' ? h('div', { class: 'bar', style: 'font-weight:600' }) : null;
+      if (crewSt) {
+        body.appendChild(crewSt);
+        api('GET', '/api/crew/current').then(function (r) {
+          var ca = r.shiftName || ('Ca ' + (r.shiftId || ''));
+          var to = r.crewName || r.crewCode || 'Chưa xếp lịch';
+          var sw = r.nextSwitch ? (r.nextSwitch.slice(8, 10) + '/' + r.nextSwitch.slice(5, 7)) : '—';
+          crewSt.textContent = 'Ca hiện tại: ' + ca + ' – ' + to + ' · Đổi ca dự kiến: ' + sw;
+        }, function () { crewSt.textContent = ''; });
+      }
       var gbox = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });
       body.appendChild(gbox);
       function draw() {
@@ -7474,6 +7493,7 @@ function pageCatalog(page, params) {
             if (cur === 'workcalendar' && c.key === 'WorkDate') return fmtDateWd(v);
             if (cur === 'workcalendar' && c.key === 'ShiftId') return wcShiftText(v);
             if (cur === 'workcalendar' && c.key === 'IsWorking') return v ? 'Có KHSX đi làm' : 'Nghỉ xưởng không KHSX';
+            if (isCrewCol(c.key)) return crewText(v) + ' ' + (v || '');
             return v === null || v === undefined || typeof v === 'boolean' ? '' : v;
           }).join(' ') + (r.MoldNo ? ' #' + r.MoldNo : ''), ws);
         });
@@ -7489,6 +7509,13 @@ function pageCatalog(page, params) {
       }
       catQ.oninput = draw;
       draw();
+      if ((cur === 'employee' || cur === 'crewroster') && !state._crewMap) {
+        api('GET', '/api/catalog/crew').then(function (cm) {
+          state._crewMap = {};
+          (cm.rows || []).forEach(function (r) { state._crewMap[r.Code] = r.Name; });
+          if (cur === 'employee' || cur === 'crewroster') draw();
+        }, function () { });
+      }
       // trả lại vị trí cuộn; nếu không có (đổi tab) thì đưa dòng vừa thêm vào tầm nhìn
       var w = body.querySelector('.tablewrap');
       if (pos) { if (w) { w.scrollTop = pos.t; w.scrollLeft = pos.l; } if (pageEl) pageEl.scrollTop = pos.p; window.scrollTo(0, pos.w); }

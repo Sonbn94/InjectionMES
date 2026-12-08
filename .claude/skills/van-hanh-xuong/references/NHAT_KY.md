@@ -17,3 +17,4 @@
 | 02/12/2026 | Xác nhận: có leader line + tổ trưởng; NG nhập ERP Ecount (có API, muốn kết nối); check sheet CN ghi giấy, tổ trưởng/leader line nhập hệ thống; sắp lắp TV giữa xưởng; không còn vai trò khác | anh Sơn |
 | 02/12/2026 | Xác nhận: sơ đồ CN → leader line → tổ trưởng → trưởng ca → quản lý; VP hành chính, QC theo ca; lý do dừng nhập < 15 phút; VP làm báo cáo shot khách | anh Sơn |
 | 02/12/2026 | Xác nhận: 2 ca dùng MES như nhau; còn ghi song song thay khuôn/shot khuôn + phiếu sản lượng ca (ý tưởng #12, #13); bảng câu hỏi đã trả lời hết | anh Sơn |
+| 08/12/2026 | Thêm: 2 tổ (mỗi tổ 1 trưởng ca) luân phiên 2 tuần ngày / 2 tuần đêm, có lúc kéo dài / hoãn; 1 kỹ sư đã nghỉ việc, xóa tài khoản | anh Sơn |
