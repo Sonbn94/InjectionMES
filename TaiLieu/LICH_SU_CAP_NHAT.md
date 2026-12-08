@@ -11,7 +11,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 - **Trạng thái:** ĐÃ ÁP DỤNG 08/12/2026 (ghi thẳng `Grafana/dashboards/05-andon-tv.json`, TV tự nạp; không gói, không SQL).
 - **Lý do:** anh Sơn yêu cầu – mã hàng dài khó nhận biết trên TV.
 - **Nội dung:** `CongCu/TaoDashboardAndon.ps1` (`$sqlTienDo`): thêm cột `Model`, `Item` sau `Mã hàng`, lấy từ `dbo.PlanShift` (ngày ca mới nhất), thiếu thì `dbo.PlanWeekPo`; không có thì `—`. Đã xem trước trên Grafana thử 3099 (1920×1080).
-- **Quay lại:** `git revert` commit này rồi chạy lại `TaoDashboardAndon.ps1 -Out Grafana\dashboards-andon-tv.json`.
+- **Quay lại:** `git revert` commit này rồi chạy lại `TaoDashboardAndon.ps1 -Out Grafana/dashboards/05-andon-tv.json`.
 
 ---
 ## 2026-12-08f – Lý do dừng: gợi ý chuyển mã khi chọn Khác, tự gán Dừng ngắn < 60 giây
