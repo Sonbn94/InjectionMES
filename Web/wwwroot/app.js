@@ -1439,15 +1439,16 @@ function pageOverview(page, params, ctx) {
         var noMoldRun = st === 1 && !r.MoldCode;   // máy chạy mà chưa khai báo khuôn → màu riêng (01/12/2026)
         var moldLine = !r.MoldCode ? 'Chưa khai báo khuôn'
           : (r.MoldModel || r.MoldItem ? (r.MoldModel || '') + ' / ' + (r.MoldItem || '') + (r.MoldNo ? ' #' + r.MoldNo : '') : 'Khuôn ' + r.MoldCode)
-            + (r.StdCycleSec ? ' · chuẩn ' + num(r.StdCycleSec) + ' s' : '');
+            ;   // chu kỳ chuẩn đã hiện ở ô Chu kỳ (09/12/2026)
+        var cySlow = r.LastCycleSec && r.StdCycleSec && r.LastCycleSec > r.StdCycleSec * (1 + sysv('cycleSlowPct') / 100);
         tiles.appendChild(h('div', { class: 'tile', 'data-mid': r.MachineId, title: 'Bấm để mở Hoạt động máy ' + r.MachineCode + ' (thay khuôn, shot khuôn, lý do dừng…)',
           onclick: function () { location.hash = '#machine?id=' + r.MachineId; } }, [
           h('div', { class: 'top', style: 'background:' + (noMoldRun ? 'var(--nomold)' : S.color), title: noMoldRun ? 'Máy đang chạy nhưng chưa khai báo khuôn' : '' }, [h('div', { class: 'code', text: r.MachineCode }),
             h('div', { class: 'st' }, [S.text, h('small', { text: dur(r.StatusMinutes) })])]),
           h('div', { class: 'cells' }, [
             planCell,
-            h('div', null, [h('small', { text: 'Chu kỳ (s)' }), h('b', { text: r.LastCycleSec ? num(r.LastCycleSec, 1) : '–' })]),
-            h('div', null, [h('small', { text: 'OEE' }), h('b', { text: r.OEE === null || r.OEE === undefined ? '–' : num(r.OEE * 100, 0) + '%' })])]),
+            h('div', { class: 'ccy', title: 'Chu kỳ thực / chuẩn (giây)' }, [h('small', { text: 'Chu kỳ' }), h('b', null, [h('span', { style: r.LastCycleSec && r.StdCycleSec ? 'color:' + (cySlow ? 'var(--idle)' : 'var(--run)') : '', text: r.LastCycleSec ? num(r.LastCycleSec, 1) : '–' }), r.StdCycleSec ? h('span', { class: 'cstd', text: '/' + num(r.StdCycleSec) }) : ''])]),   // thực màu xanh/cam theo cycleSlowPct (09/12/2026)
+            h('div', { class: 'coee' }, [h('small', { text: 'OEE' }), h('b', { text: r.OEE === null || r.OEE === undefined ? '–' : num(r.OEE * 100, 0) + '%' })])]),
           h('div', { class: 'line', title: moldLine + (r.ItemStart ? ' · chạy item từ ' + fmtDT(r.ItemStart) : ''), text: moldLine }),
           h('div', { class: 'line dim', style: st === 3 || st === 0 ? 'color:' + S.color : '', title: poTitle, text: noteText || ' ' })]));
       });
