@@ -1,0 +1,1 @@
+﻿Tự kiểm Agent đọc toàn bộ log (Agent, Dreaming, Collector, Web); thêm cài đặt 'Bỏ qua lỗi chứa (thiết bị/mạng)' để không tạo hồ sơ lỗi code từ lỗi mạng/thiết bị.

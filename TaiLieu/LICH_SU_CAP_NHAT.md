@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-09k – Tự kiểm Agent đọc toàn bộ log (Agent, Dreaming, Collector, Web) + cài đặt bỏ qua lỗi thiết bị/mạng
+- **Lý do:** anh Sơn yêu cầu bộ tự kiểm đọc toàn bộ log; trước chỉ đọc `MesAgent\Logs\worker_*.log`.
+- **Thay đổi:** (1) `self_audit.py` luật LOG_ERROR đọc thêm `MesAgent\Logs\dreaming_*.log`, `Collector\Logs\collector_*.log` (mức WARN/ERROR/FATAL, có mili giây), `Web\Logs\web_*.log` (không có mức – dòng chứa "lỗi/exception/thất bại/failed" coi là ERROR); thư mục suy từ `log_dir` hoặc `collector_log_dir`/`web_log_dir`; thiếu thư mục → bỏ qua im lặng; chữ ký nguồn Agent giữ nguyên, nguồn khác `LOG_ERROR|<NGUON>|…`; Evidence ghi nguồn + file, khung stack C# (InjectionCollector/MesWeb); lỗi Collector/Web chỉ chẩn đoán. (2) Cài đặt hệ thống nhóm Agent `agentSelfAuditLogIgnore` "Bỏ qua lỗi chứa (thiết bị/mạng)" – mặc định EW_SOCKET, lỗi socket, Kết nối thất bại, connection attempt failed, transport connection, Modbus exception, khung có dữ liệu, nonexistent network connection, network name is no longer available, semaphore timeout (đồng bộ `self_audit_log_ignore` sang `MesAgent\config.json` khi bấm Lưu). (3) `test_self_audit.py` thêm ca Collector (loại trừ + stack C#), Web (BOM, loại trừ, Invalid column name), Dreaming.
+- **Kiểm tra:** test_self_audit đạt 2 chế độ (new1=7, new2=0); MSBuild 0 lỗi; mes-reviewer không lỗi nặng (đã sửa: thiếu thư mục không ghi cảnh báo, lỗi đọc 1 file vẫn đọc file kia). Chạy trên log thật 09/12 (DB giả): 2 hồ sơ – lỗi quyền BugReport (đã sửa ở 09m) và **Web: "Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày" lặp** (lỗi thật mới); 246 cảnh báo Sumitomo khung rỗng + lỗi socket Collector bị loại trừ đúng.
+- **ĐÃ CÀI 09/12 20:36** (khởi động lại `InjectionMES_AgentWorker` 20:35; gói Web `CapNhat\2026-12-09k_tu_kiem_doc_toan_bo_log`). Quay lại: `git revert` commit này + khởi động lại worker; Web: chép `Backup\2026-12-09k_tu_kiem_doc_toan_bo_log_20261209_203630\Web` vào `Web` (dừng MesWeb trước).
+
+---
+
 ## 2026-12-09m – Tự kiểm Agent: cấp quyền đọc BugReport/AlarmLog + luật LOG_ERROR bắt lỗi lặp chậm và lỗi quyền SQL (không đóng gói, sửa thẳng worker)
 - **Lý do:** log Agent 15:09–17:15 lặp `[TuKiem] Lỗi tra DoneAt … SELECT permission was denied on the object 'BugReport' (229)` 30 phút/lần → bản 09l (không báo lại lỗi đã sửa) không có tác dụng trên MES thật (`mes_agent_ro` không đọc được `BugReport`). Bộ tự kiểm không tự phát hiện được vì luật LOG_ERROR bỏ qua mọi dòng `[TuKiem]` và chỉ xét ≥ 5 lần/60 phút. Rà toàn bộ đối tượng Agent dùng: truy vấn `alarm_last` (watcher pin thấp + tool) cũng thiếu quyền `AlarmLog`/`Machine`.
 - **Thay đổi:** (1) SQL `94_AgentQuyenCot.sql`: GRANT SELECT **theo cột** cho `mes_agent_ro` – `BugReport(Source, Signature, Status, DoneAt)` (không cấp cột nội dung/người gửi), `AlarmLog(MachineId, StartTime, EndTime, Message)`, `Machine(MachineId, Code, Enabled)`; `99_SelfTest.sql` kiểm 11 cột bằng `EXECUTE AS USER = 'mes_agent_ro'`. (2) `self_audit.py` `_check_log_error`: đọc cửa sổ 6 giờ; tạo hồ sơ khi lặp nhanh (≥ ngưỡng/60 phút như cũ), lặp chậm (≥ 3 lần trong 6 giờ, trải ≥ 60 phút) hoặc lỗi quyền/schema SQL (229/208/207, Invalid object/column, ≥ 2 lần); không bỏ qua dòng `[TuKiem] Lỗi…`; Evidence ghi lý do + gợi ý sửa bằng GRANT; chữ ký giữ nguyên. (3) `test_self_audit.py`: thêm ca lặp chậm, lỗi quyền `[TuKiem]`, lỗi hiếm (không báo).
@@ -2905,3 +2913,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-09i_bao_mat_dang_nhap** lúc 2026-12-09 14:04:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09i_bao_mat_dang_nhap_20261209_140446`
 
 > **Đã cài gói 2026-12-09j_canh_bao_troi_thong_so** lúc 2026-12-09 15:30:00 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09j_canh_bao_troi_thong_so_20261209_152952`
+
+> **Đã cài gói 2026-12-09k_tu_kiem_doc_toan_bo_log** lúc 2026-12-09 20:36:38 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09k_tu_kiem_doc_toan_bo_log_20261209_203630`

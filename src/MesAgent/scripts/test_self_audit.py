@@ -54,6 +54,9 @@ def _cleanup_db(admin_db: AgentDb) -> None:
             "    OR Signature LIKE N'LOG_ERROR|%Lỗi giả lặp chậm%'"
             "    OR Signature LIKE N'LOG_ERROR|%Lỗi giả tra quyền%'"
             "    OR Signature LIKE N'LOG_ERROR|%Lỗi giả hiếm%'"
+            "    OR Signature LIKE N'LOG_ERROR|COLLECTOR|%Lỗi giả collector%'"
+            "    OR Signature LIKE N'LOG_ERROR|WEB|%/api/x%Invalid column name%'"
+            "    OR Signature LIKE N'LOG_ERROR|DREAMING|%Lỗi giả dreaming%'"
             "  )"
         )
         cn.commit()
@@ -169,9 +172,56 @@ def main() -> int:
             lines.append(f"{ts_rare:%Y-%m-%d %H:%M:%S} [WARNING] Lỗi giả hiếm {idx}")
         log_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+        collector_dir = temp_dir / "Collector" / "Logs"
+        web_dir = temp_dir / "Web" / "Logs"
+        collector_dir.mkdir(parents=True, exist_ok=True)
+        web_dir.mkdir(parents=True, exist_ok=True)
+
+        coll_lines: list[str] = []
+        for i in range(6):
+            ts_c = now - timedelta(minutes=9 - i)
+            coll_lines.append(
+                f"{ts_c:%Y-%m-%d %H:%M:%S}.747 [WARN] A-13: Sumitomo 8501 – 460 phút, hỏi 27351 lần, 0 khung có dữ liệu"
+            )
+        for idx, ago_min in enumerate((110, 60, 10), 1):
+            ts_c = now - timedelta(minutes=ago_min)
+            coll_lines.append(f"{ts_c:%Y-%m-%d %H:%M:%S}.123 [ERROR] Lỗi giả collector ghi DB {idx}")
+            if idx == 1:
+                coll_lines.extend(
+                    [
+                        r"   at InjectionCollector.Core.Fake.Save() in C:\x\Fake.cs:line 42",
+                        r"   at System.Threading.ThreadHelper.ThreadStart()",
+                    ]
+                )
+        (collector_dir / f"collector_{now:%Y%m%d}.log").write_text("\n".join(coll_lines) + "\n", encoding="utf-8")
+
+        web_lines: list[str] = []
+        for ago_min in (110, 60, 10):
+            ts_w = now - timedelta(minutes=ago_min)
+            web_lines.append(
+                f"{ts_w:%Y-%m-%d %H:%M:%S} Lỗi xử lý yêu cầu: An operation was attempted on a nonexistent network connection"
+            )
+        for ago_min in (35, 15):
+            ts_w = now - timedelta(minutes=ago_min)
+            web_lines.append(
+                f"{ts_w:%Y-%m-%d %H:%M:%S} Lỗi [A1] [/api/x]: System.Data.SqlClient.SqlException: Invalid column name 'Fake'."
+            )
+        for ago_min in (20, 10):
+            ts_w = now - timedelta(minutes=ago_min)
+            web_lines.append(f"{ts_w:%Y-%m-%d %H:%M:%S} Lý do dừng tự động: đã gán 4 sự kiện.")
+        (web_dir / f"web_{now:%Y%m%d}.log").write_text("\n".join(web_lines) + "\n", encoding="utf-8-sig")
+
+        drm_lines: list[str] = []
+        for idx, ago_min in enumerate((110, 60, 10), 1):
+            ts_d = now - timedelta(minutes=ago_min)
+            drm_lines.append(f"{ts_d:%Y-%m-%d %H:%M:%S} [ERROR] Lỗi giả dreaming {idx}")
+        (temp_dir / f"dreaming_{now:%Y%m%d}.log").write_text("\n".join(drm_lines) + "\n", encoding="utf-8")
+
         cfg_w = dict(cfg.get("worker", {}))
         cfg_w["self_audit_log_repeat"] = 5
         cfg_w["self_audit_auto_dismiss"] = bool(args.auto_dismiss)
+        cfg_w["collector_log_dir"] = str(collector_dir)
+        cfg_w["web_log_dir"] = str(web_dir)
 
         auditor1 = SelfAuditor(db, cfg_w, log, temp_dir)
         new1 = auditor1.run(now)
@@ -179,8 +229,8 @@ def main() -> int:
         auditor2 = SelfAuditor(db, cfg_w, log, temp_dir)
         new2 = auditor2.run(now)
 
-        if new1 < 4:
-            errors.append(f"Lần chạy 1 kỳ vọng >= 4 hồ sơ mới, nhận được {new1}")
+        if new1 < 7:
+            errors.append(f"Lần chạy 1 kỳ vọng >= 7 hồ sơ mới, nhận được {new1}")
         if new2 != 0:
             errors.append(f"Lần chạy 2 kỳ vọng 0 hồ sơ mới (IsNew=0), nhận được {new2}")
 
@@ -246,6 +296,59 @@ def main() -> int:
             tk_cnt = int(cur.fetchone()[0])
             if tk_cnt != 0:
                 errors.append(f"Dòng [TuKiem] không bắt đầu bằng 'Lỗi' phải bị bỏ qua, tìm thấy {tk_cnt}")
+
+            cur.execute(
+                "SELECT Id, Signature, HitCount, Evidence FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND Signature LIKE N'LOG_ERROR|COLLECTOR|ERROR|%Lỗi giả collector%'"
+            )
+            coll_rows = cur.fetchall()
+            if len(coll_rows) != 1:
+                errors.append(f"Kỳ vọng đúng 1 BugReport collector, tìm thấy {len(coll_rows)}")
+            else:
+                if int(coll_rows[0][2]) != 2:
+                    errors.append(f"BugReport collector kỳ vọng HitCount=2, nhận được {coll_rows[0][2]}")
+                ev_c = str(coll_rows[0][3] or "")
+                if "Fake.cs:line 42" not in ev_c and "Fake.Save" not in ev_c:
+                    errors.append("BugReport collector thiếu frame C# (Fake.cs:line 42 / Fake.Save) trong Evidence")
+                if "lỗi ngoài MesAgent" not in ev_c:
+                    errors.append("BugReport collector thiếu ghi chú lỗi ngoài MesAgent")
+
+            cur.execute(
+                "SELECT COUNT(*) FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND Signature LIKE N'LOG_ERROR|COLLECTOR|%khung có dữ liệu%'"
+            )
+            if int(cur.fetchone()[0]) != 0:
+                errors.append("Lỗi collector thuộc danh sách loại trừ phải bị bỏ qua")
+
+            cur.execute(
+                "SELECT Id, Signature, HitCount FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND Signature LIKE N'LOG_ERROR|WEB|ERROR|%Invalid column name%'"
+            )
+            web_rows = cur.fetchall()
+            if len(web_rows) != 1:
+                errors.append(f"Kỳ vọng đúng 1 BugReport web, tìm thấy {len(web_rows)}")
+            elif int(web_rows[0][2]) != 2:
+                errors.append(f"BugReport web kỳ vọng HitCount=2, nhận được {web_rows[0][2]}")
+
+            cur.execute(
+                "SELECT COUNT(*) FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND ("
+                "  Signature LIKE N'LOG_ERROR|WEB|%nonexistent network connection%'"
+                "  OR Signature LIKE N'LOG_ERROR|WEB|%Lý do dừng tự động%'"
+                ")"
+            )
+            if int(cur.fetchone()[0]) != 0:
+                errors.append("Dòng web bị loại trừ hoặc dòng thường không lỗi không được tạo BugReport")
+
+            cur.execute(
+                "SELECT Id, Signature, HitCount FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND Signature LIKE N'LOG_ERROR|DREAMING|%Lỗi giả dreaming%'"
+            )
+            drm_rows = cur.fetchall()
+            if len(drm_rows) != 1:
+                errors.append(f"Kỳ vọng đúng 1 BugReport dreaming, tìm thấy {len(drm_rows)}")
+            elif int(drm_rows[0][2]) != 2:
+                errors.append(f"BugReport dreaming kỳ vọng HitCount=2, nhận được {drm_rows[0][2]}")
 
             cur.execute(
                 "SELECT OutboxId, Status FROM dbo.AgentOutbox WHERE OutboxId IN (?, ?, ?) ORDER BY OutboxId ASC",

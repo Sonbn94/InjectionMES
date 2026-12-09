@@ -252,6 +252,7 @@ namespace MesWeb
                 w["self_audit_enabled"] = SysSettings.Bool("agentSelfAuditEnabled");
                 w["self_audit_interval_min"] = SysSettings.Int("agentSelfAuditIntervalMin");
                 w["self_audit_log_repeat"] = SysSettings.Int("agentSelfAuditLogRepeat");
+                w["self_audit_log_ignore"] = SysSettings.Text("agentSelfAuditLogIgnore");
                 w["self_audit_auto_dismiss"] = SysSettings.Bool("agentSelfAuditAutoDismiss");
                 w["drift_enabled"] = SysSettings.Bool("agentDriftEnabled");
                 w["drift_pct"] = SysSettings.Int("agentDriftPct");

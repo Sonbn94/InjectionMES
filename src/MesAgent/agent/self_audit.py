@@ -2,7 +2,7 @@
 """
 Module tự kiểm (0 token LLM) cho Always-on MES Agent:
 1. DUP_ALERT: phát hiện cảnh báo trùng trong AgentOutbox (12h).
-2. LOG_ERROR: phát hiện lỗi/cảnh báo lặp trong file log worker (lặp nhanh 60 phút, lặp chậm 6 giờ, lỗi quyền/schema SQL).
+2. LOG_ERROR: phát hiện lỗi/cảnh báo lặp trong log Agent/Dreaming/Collector/Web (lặp nhanh 60 phút, lặp chậm 6 giờ, lỗi quyền/schema SQL).
 3. STUCK_EVENT: phát hiện sự kiện kẹt PENDING/PROCESSING > 30 phút trong AgentEventInbox.
 Hồ sơ đã sửa (DoneAt) chỉ mở lại khi có bằng chứng phát sinh sau DoneAt.
 Mọi dòng log sinh ra bởi module này đều mang tiền tố [TuKiem] để chống tự lặp.
@@ -23,14 +23,19 @@ _RE_TIME_HM = re.compile(r"\d{1,2}:\d{2}(?::\d{2})?")
 _RE_SHOTS = re.compile(r"\d+\s*shot\b", re.IGNORECASE)
 _RE_WS = re.compile(r"\s+")
 _RE_PREFIX_SEP = re.compile(r"[|:]")
-_RE_LOG_LINE = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+\[([A-Z]+)\]\s*(.*)$")
+_RE_LOG_LINE = re.compile(r"^\ufeff?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?:\.\d+)?\s+(?:\[([A-Z]+)\]\s*)?(.*)$")
 _RE_QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 _RE_NUM = re.compile(r"\d+")
 _RE_TB_FRAME = re.compile(r'File\s+"([^"]+)",\s+line\s+(\d+),\s+in\s+(\S+)')
+_RE_CS_FRAME = re.compile(r"\bat\s+([\w\.<>`]+)\(.*?\)\s+in\s+(.+?):line\s+(\d+)")
+_RE_WEB_ERR = re.compile(r"\blỗi\b|exception|thất bại|failed", re.IGNORECASE)
 _RE_SQL_CONFIG_ERR = re.compile(
     r"permission was denied|\(229\)|\(208\)|\(207\)|Invalid object name|Invalid column name|Could not find stored procedure",
     re.IGNORECASE,
 )
+
+_LEVEL_MAP = {"WARN": "WARNING", "FATAL": "CRITICAL"}
+_SRC_LABEL = {"AGENT": "Agent", "DREAMING": "Dreaming", "COLLECTOR": "Collector", "WEB": "Web"}
 
 _MAX_LOG_BYTES = 5 * 1024 * 1024
 _LOG_SLOW_WINDOW_MIN = 360
@@ -303,66 +308,104 @@ class SelfAuditor:
         return raw.decode("utf-8", errors="replace")
 
     def _check_log_error(self, now: datetime) -> int:
-        if self.log_dir is None or not self.log_dir.exists():
-            return 0
+        base_dir = self.log_dir
+        coll_dir = (
+            Path(self.cfg["collector_log_dir"])
+            if self.cfg.get("collector_log_dir")
+            else (base_dir.parent.parent / "Collector" / "Logs" if base_dir else None)
+        )
+        web_dir = (
+            Path(self.cfg["web_log_dir"])
+            if self.cfg.get("web_log_dir")
+            else (base_dir.parent.parent / "Web" / "Logs" if base_dir else None)
+        )
+        sources: list[tuple[str, Path | None, str]] = [
+            ("AGENT", base_dir, "worker"),
+            ("DREAMING", base_dir, "dreaming"),
+            ("COLLECTOR", coll_dir, "collector"),
+            ("WEB", web_dir, "web"),
+        ]
 
-        files: list[Path] = []
-        if now.hour < 6:
-            yest = (now - timedelta(days=1)).strftime("%Y%m%d")
-            p_yest = self.log_dir / f"worker_{yest}.log"
-            if p_yest.exists():
-                files.append(p_yest)
+        raw_ignore = str(self.cfg.get("self_audit_log_ignore") or "")
+        ignore_terms = [t.strip().lower() for t in raw_ignore.split(",") if t.strip()]
+
         today = now.strftime("%Y%m%d")
-        p_today = self.log_dir / f"worker_{today}.log"
-        if p_today.exists():
-            files.append(p_today)
-        if not files:
-            return 0
-
+        yest = (now - timedelta(days=1)).strftime("%Y%m%d")
         cutoff_fast = now - timedelta(minutes=60)
         cutoff = now - timedelta(minutes=_LOG_SLOW_WINDOW_MIN)
         entries: list[dict[str, Any]] = []
 
-        for log_path in files:
-            text = self._read_tail_text(log_path)
-            cur_entry: dict[str, Any] | None = None
-            for line in text.splitlines():
-                m = _RE_LOG_LINE.match(line)
-                if m:
-                    if cur_entry is not None:
-                        entries.append(cur_entry)
-                        cur_entry = None
-                    ts = _parse_ts(m.group(1))
-                    level = m.group(2).upper()
-                    msg = m.group(3)
-                    if (
-                        ts is not None
-                        and ts >= cutoff
-                        and level in ("WARNING", "ERROR", "CRITICAL")
-                        and ("[TuKiem]" not in line or line.split("[TuKiem]", 1)[1].lstrip().startswith("Lỗi"))
-                    ):
-                        cur_entry = {
-                            "ts": ts,
-                            "level": level,
-                            "msg": msg,
-                            "raw_line": line,
-                            "tb_lines": [],
-                        }
-                else:
-                    if cur_entry is not None:
-                        cur_entry["tb_lines"].append(line)
-            if cur_entry is not None:
-                entries.append(cur_entry)
+        for src, src_dir, prefix in sources:
+            if src_dir is None:
+                continue
+            if not src_dir.exists():
+                continue  # máy thử / dev không có Collector, Web: bỏ qua im lặng
+
+            files: list[Path] = []
+            if now.hour < 6:
+                p_yest = src_dir / f"{prefix}_{yest}.log"
+                if p_yest.exists():
+                    files.append(p_yest)
+            p_today = src_dir / f"{prefix}_{today}.log"
+            if p_today.exists():
+                files.append(p_today)
+
+            for log_path in files:
+                try:
+                    text = self._read_tail_text(log_path)
+                except Exception as exc:
+                    self.log.warning("[TuKiem] Lỗi đọc log %s: %s", src, exc)
+                    continue
+
+                cur_entry: dict[str, Any] | None = None
+                for line in text.splitlines():
+                    m = _RE_LOG_LINE.match(line)
+                    if m:
+                        if cur_entry is not None:
+                            entries.append(cur_entry)
+                            cur_entry = None
+                        ts = _parse_ts(m.group(1))
+                        raw_lvl = m.group(2)
+                        msg = m.group(3)
+                        if raw_lvl:
+                            lvl_up = raw_lvl.upper()
+                            level = _LEVEL_MAP.get(lvl_up, lvl_up)
+                        elif src == "WEB" and _RE_WEB_ERR.search(msg):
+                            level = "ERROR"
+                        else:
+                            level = ""
+                        msg_low = msg.lower()
+                        if (
+                            ts is not None
+                            and ts >= cutoff
+                            and level in ("WARNING", "ERROR", "CRITICAL")
+                            and ("[TuKiem]" not in line or line.split("[TuKiem]", 1)[1].lstrip().startswith("Lỗi"))
+                            and not (ignore_terms and any(term in msg_low for term in ignore_terms))
+                        ):
+                            cur_entry = {
+                                "src": src,
+                                "file": str(log_path),
+                                "ts": ts,
+                                "level": level,
+                                "msg": msg,
+                                "raw_line": line.lstrip("\ufeff"),
+                                "tb_lines": [],
+                            }
+                    else:
+                        if cur_entry is not None:
+                            cur_entry["tb_lines"].append(line)
+                if cur_entry is not None:
+                    entries.append(cur_entry)
 
         if not entries:
             return 0
 
-        grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+        grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
         for ent in entries:
             norm = _normalize_log_message(ent["msg"])
             if not norm:
                 continue
-            grouped[(ent["level"], norm)].append(ent)
+            grouped[(ent["src"], ent["level"], norm)].append(ent)
 
         repeat_thresh = max(2, int(self.cfg.get("self_audit_log_repeat", 5)))
 
@@ -386,10 +429,10 @@ class SelfAuditor:
             return None
 
         new_cnt = 0
-        for (level, norm), items in sorted(grouped.items()):
+        for (src, level, norm), items in sorted(grouped.items()):
             if _classify(items) is None:
                 continue
-            sig = f"LOG_ERROR|{level}|{norm}"[:200]
+            sig = f"LOG_ERROR|{level}|{norm}"[:200] if src == "AGENT" else f"LOG_ERROR|{src}|{level}|{norm}"[:200]
             done = self._done_at(sig)
             if done is not None:
                 items = [x for x in items if x["ts"] > done]
@@ -412,9 +455,21 @@ class SelfAuditor:
                         if loc not in seen_frames:
                             seen_frames.add(loc)
                             frames.append(loc)
+                    continue
+                cm = _RE_CS_FRAME.search(tb_line)
+                if cm:
+                    cs_method, cs_file, cs_line = cm.group(1), cm.group(2), cm.group(3)
+                    target_low = f"{cs_method} {cs_file}".lower()
+                    if "injectioncollector" in target_low or "mesweb" in target_low:
+                        loc = f"{cs_method}() in {cs_file}:line {cs_line}"
+                        if loc not in seen_frames:
+                            seen_frames.add(loc)
+                            frames.append(loc)
 
+            file_display = ", ".join(dict.fromkeys(x["file"] for x in items))
             ev_parts = [
                 f"Mức: {level} | Số lần: {len(items)} (60 phút: {n60}, 6 giờ: {n360}) | Lý do: {reason}",
+                f"Nguồn: {src} – {file_display}",
                 f"Lần đầu: {first_ts:%Y-%m-%d %H:%M:%S} | Lần cuối: {last_ts:%Y-%m-%d %H:%M:%S}",
                 "",
                 "Mẫu dòng log nguyên văn:",
@@ -425,7 +480,7 @@ class SelfAuditor:
             if tb_slice:
                 ev_parts.extend(["", "Khối Traceback đầu tiên:", "```", *tb_slice, "```"])
             if frames:
-                ev_parts.extend(["", "Vị trí trong MesAgent:"])
+                ev_parts.extend(["", "Vị trí trong code:"])
                 ev_parts.extend(f"- `{fr}`" for fr in frames)
             if reason == "loi_quyen_schema_sql":
                 ev_parts.extend(
@@ -434,8 +489,15 @@ class SelfAuditor:
                         "Gợi ý: lỗi quyền/schema SQL – kiểm GRANT cho mes_agent_ro trong Database/*.sql và 99_SelfTest.sql, không sửa bằng try/except.",
                     ]
                 )
+            if src in ("COLLECTOR", "WEB"):
+                ev_parts.extend(
+                    [
+                        "",
+                        "Ghi chú: lỗi ngoài MesAgent – chỉ chẩn đoán, sửa code C# cần Quản trị duyệt gói riêng.",
+                    ]
+                )
 
-            title = f"Lỗi lặp trong log Agent: {norm[:120]}"
+            title = f"Lỗi lặp trong log {_SRC_LABEL[src]}: {norm[:110]}"
             window_label = "60 phút" if reason == "lap_nhanh" else "6 giờ"
             detail = (
                 f"Luật LOG_ERROR phát hiện thông điệp mức {level} lặp {len(items)} lần trong {window_label} "

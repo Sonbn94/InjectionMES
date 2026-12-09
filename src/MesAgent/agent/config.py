@@ -46,6 +46,12 @@ def load_config(path: str | Path) -> dict[str, Any]:
     w.setdefault("self_audit_enabled", True)
     w.setdefault("self_audit_interval_min", 30)
     w.setdefault("self_audit_log_repeat", 5)
+    w.setdefault(
+        "self_audit_log_ignore",
+        "EW_SOCKET,lỗi socket,Kết nối thất bại,connection attempt failed,transport connection,"
+        "Modbus exception,khung có dữ liệu,nonexistent network connection,"
+        "network name is no longer available,semaphore timeout",
+    )
     w.setdefault("self_audit_auto_dismiss", False)
     w.setdefault("self_audit_dup_gap_min", 60)
     w.setdefault("drift_enabled", True)

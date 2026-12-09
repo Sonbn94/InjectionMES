@@ -1,20 +1,20 @@
-﻿CẬP NHẬT – 2026-12-09 15:29:52
-Gói: 2026-12-09j_canh_bao_troi_thong_so
+﻿CẬP NHẬT – 2026-12-09 20:36:30
+Gói: 2026-12-09k_tu_kiem_doc_toan_bo_log
 Lý do / nội dung:
-   Cài đặt cảnh báo sớm thông số quá trình đang trôi (MES Agent PROCESS_DRIFT): bật/tắt, ngưỡng %, danh sách thông số theo dõi, số máy gộp cảnh báo cụm – đồng bộ sang cấu hình Agent.
+   Tự kiểm Agent đọc toàn bộ log (Agent, Dreaming, Collector, Web); thêm cài đặt 'Bỏ qua lỗi chứa (thiết bị/mạng)' để không tạo hồ sơ lỗi code từ lỗi mạng/thiết bị.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-09j_canh_bao_troi_thong_so_20261209_152952\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-09k_tu_kiem_doc_toan_bo_log_20261209_203630\Web
    + MesWeb.exe
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261209.log:
-     2026-12-09 15:18:22 Lý do dừng tự động: đã gán 8 sự kiện.
-     2026-12-09 15:26:21 Điều kiện đúc: tự lưu A-03 #833 CHANGE (1 thông số đổi)
-     2026-12-09 15:29:52 === MesWeb đã dừng ===
-     2026-12-09 15:29:56 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-09 15:29:56 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-09 20:23:30 Lý do dừng tự động: đã gán 5 sự kiện.
+     2026-12-09 20:32:29 Điều kiện đúc: tự lưu A-25 #845 CHANGE (8 thông số đổi)
+     2026-12-09 20:36:30 === MesWeb đã dừng ===
+     2026-12-09 20:36:34 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-09 20:36:34 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-09j_canh_bao_troi_thong_so_20261209_152952\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-09k_tu_kiem_doc_toan_bo_log_20261209_203630\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

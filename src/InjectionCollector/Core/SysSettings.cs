@@ -130,6 +130,7 @@ namespace InjectionCollector.Core
             B(GAgent, "agentSelfAuditEnabled", "Agent tự kiểm lỗi của chính nó", true, "Định kỳ quét cảnh báo trùng, lỗi lặp trong log, sự kiện kẹt; ghi thành Báo lỗi nguồn Agent để Quản trị xem.", false, "Agent"),
             I(GAgent, "agentSelfAuditIntervalMin", "Chu kỳ tự kiểm", 30, 10, 240, "phút", null, false, "Agent"),
             I(GAgent, "agentSelfAuditLogRepeat", "Số lần một lỗi lặp trong log để tạo hồ sơ", 5, 2, 100, "lần/giờ", null, false, "Agent"),
+            T(GAgent, "agentSelfAuditLogIgnore", "Bỏ qua lỗi chứa (thiết bị/mạng)", "EW_SOCKET,lỗi socket,Kết nối thất bại,connection attempt failed,transport connection,Modbus exception,khung có dữ liệu,nonexistent network connection,network name is no longer available,semaphore timeout", "Tự kiểm đọc log Agent, Collector, Web; dòng lỗi chứa một trong các cụm này (cách nhau dấu phẩy) không tạo hồ sơ lỗi code.", false, "Agent"),
             B(GAgent, "agentSelfAuditAutoDismiss", "Tự đóng cảnh báo trùng", false, "Bật = Agent tự đóng (DISMISSED) các bản trùng, giữ bản đầu.", false, "Agent"),
             B(GAgent, "agentDriftEnabled", "Cảnh báo sớm thông số quá trình đang trôi", true, "Mỗi lượt quét so trung bình 30 phút cuối với khoảng trước đó (cửa sổ 2 giờ) khi máy đang chạy; vượt ngưỡng thì Agent đánh giá và cảnh báo.", false, "Agent"),
             I(GAgent, "agentDriftPct", "Ngưỡng trôi thông số", 10, 3, 100, "%", null, false, "Agent"),
