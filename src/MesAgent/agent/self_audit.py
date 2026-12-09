@@ -4,6 +4,7 @@ Module tự kiểm (0 token LLM) cho Always-on MES Agent:
 1. DUP_ALERT: phát hiện cảnh báo trùng trong AgentOutbox (12h).
 2. LOG_ERROR: phát hiện lỗi/cảnh báo lặp trong file log worker (60 phút).
 3. STUCK_EVENT: phát hiện sự kiện kẹt PENDING/PROCESSING > 30 phút trong AgentEventInbox.
+Hồ sơ đã sửa (DoneAt) chỉ mở lại khi có bằng chứng phát sinh sau DoneAt.
 Mọi dòng log sinh ra bởi module này đều mang tiền tố [TuKiem] để chống tự lặp.
 """
 from __future__ import annotations
@@ -79,9 +80,11 @@ class SelfAuditor:
         self.cfg = cfg_worker
         self.log = log
         self.log_dir = Path(log_dir) if log_dir else None
+        self._done_at_cache: dict[str, datetime | None] = {}
 
     def run(self, now: datetime | None = None) -> int:
         cur_now = now or datetime.now()
+        self._done_at_cache.clear()
         new_issues = 0
         for rule_name, fn in (
             ("DUP_ALERT", self._check_dup_alert),
@@ -93,6 +96,19 @@ class SelfAuditor:
             except Exception as exc:
                 self.log.warning("[TuKiem] Lỗi khi chạy luật %s: %s", rule_name, exc)
         return new_issues
+
+    def _done_at(self, sig: str) -> datetime | None:
+        if sig in self._done_at_cache:
+            return self._done_at_cache[sig]
+        try:
+            val = self.db.get_self_issue_done_at(sig)
+        except Exception as exc:
+            self.log.warning("[TuKiem] Lỗi tra DoneAt cho %s: %s", sig, exc)
+            val = None
+        if isinstance(val, datetime) and val.tzinfo:
+            val = val.replace(tzinfo=None)
+        self._done_at_cache[sig] = val
+        return val
 
     def _report(self, signature: str, title: str, detail: str, evidence: str) -> int:
         issue_id, is_new = self.db.report_self_issue(signature, "logic", title, detail, evidence)
@@ -173,6 +189,22 @@ class SelfAuditor:
         auto_dismiss = bool(self.cfg.get("self_audit_auto_dismiss", False))
         new_cnt = 0
         for prefix, dup_groups in sorted(by_prefix.items()):
+            sig = f"DUP_ALERT|{prefix}"
+            done = self._done_at(sig)
+            if done is not None:
+                kept_groups: list[tuple[str, list[dict[str, Any]]]] = []
+                for mc, cl in dup_groups:
+                    kept = [
+                        item for item in cl
+                        if (ts := _parse_ts(item.get("CreatedAt"))) is not None and ts > done
+                    ]
+                    if len(kept) >= 2:
+                        kept_groups.append((mc, kept))
+                dup_groups = kept_groups
+                if not dup_groups:
+                    self.log.debug("[TuKiem] Bỏ qua %s: bằng chứng trước lúc đã sửa %s", sig, done)
+                    continue
+
             total_alerts = sum(len(items) for _, items in dup_groups)
             machines = sorted({mc or "-" for mc, _ in dup_groups})
             dismissed_ids: list[int] = []
@@ -241,7 +273,6 @@ class SelfAuditor:
                 else:
                     ev_parts.append("Tự đóng bật nhưng không có bản trùng mới ở trạng thái NEW.")
 
-            sig = f"DUP_ALERT|{prefix}"
             title = f"Cảnh báo {prefix} bị phát trùng"
             detail = (
                 f"Luật DUP_ALERT phát hiện {total_alerts} cảnh báo loại {prefix} bị phát trùng "
@@ -331,6 +362,12 @@ class SelfAuditor:
         for (level, norm), items in sorted(grouped.items()):
             if len(items) < repeat_thresh:
                 continue
+            sig = f"LOG_ERROR|{level}|{norm}"[:200]
+            done = self._done_at(sig)
+            if done is not None:
+                items = [x for x in items if x["ts"] > done]
+                if len(items) < repeat_thresh:
+                    continue
             first_ts = min(x["ts"] for x in items)
             last_ts = max(x["ts"] for x in items)
             samples = [x["raw_line"] for x in items[:3]]
@@ -364,7 +401,6 @@ class SelfAuditor:
                 ev_parts.extend(["", "Vị trí trong MesAgent:"])
                 ev_parts.extend(f"- `{fr}`" for fr in frames)
 
-            sig = f"LOG_ERROR|{level}|{norm}"[:200]
             title = f"Lỗi lặp trong log Agent: {norm[:120]}"
             detail = (
                 f"Luật LOG_ERROR phát hiện thông điệp mức {level} lặp {len(items)} lần trong 60 phút "

@@ -770,6 +770,25 @@ class AgentDb:
                 raise RuntimeError("usp_AgentReportIssue không trả về @Id")
             return int(row[0]), bool(row[1])
 
+    def get_self_issue_done_at(self, signature: str) -> datetime | None:
+        """Lấy thời điểm DoneAt gần nhất của hồ sơ lỗi tự kiểm đã đóng (DaSua/DaCai)."""
+        sig = (signature or "").strip()[:200]
+        if not sig:
+            return None
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "SELECT MAX(DoneAt) FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND Signature = ? "
+                "AND Status IN (N'DaSua', N'DaCai') AND DoneAt IS NOT NULL",
+                (sig,),
+            )
+            row = cur.fetchone()
+        val = row[0] if row else None
+        if isinstance(val, datetime):
+            return val.replace(tzinfo=None) if val.tzinfo else val
+        return None
+
     def read_outbox_history(
         self,
         machine_code: str | None = None,

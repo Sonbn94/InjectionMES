@@ -10,6 +10,7 @@ import logging
 import shutil
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -206,6 +207,67 @@ def main() -> int:
                 errors.append(
                     f"Bản ALERT thứ 3 cách 3h (OutboxId={oid3}) phải giữ Status='NEW', thực tế '{ob_map.get(oid3)}'"
                 )
+
+        # Ca thử DoneAt: đóng hồ sơ -> chạy lại không mở mới -> chèn trùng mới sau DoneAt -> mở 1 hồ sơ mới
+        with admin_db.connect() as cn:
+            cn.cursor().execute(
+                "UPDATE dbo.BugReport SET Status = N'DaSua', DoneAt = SYSDATETIME() "
+                "WHERE Source = N'agent' AND Signature = N'DUP_ALERT|TESTDUP'"
+            )
+            cn.commit()
+
+        auditor3 = SelfAuditor(db, cfg_w, log, temp_dir)
+        new3 = auditor3.run(datetime.now())
+        if new3 != 0:
+            errors.append(f"Sau khi đặt DaSua/DoneAt kỳ vọng 0 hồ sơ mới, nhận được {new3}")
+
+        with admin_db.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "SELECT Id, Status FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND Signature = N'DUP_ALERT|TESTDUP'"
+            )
+            after_fix_rows = cur.fetchall()
+            if len(after_fix_rows) != 1:
+                errors.append(
+                    f"Sau DaSua + chạy lại, kỳ vọng vẫn đúng 1 BugReport DUP_ALERT|TESTDUP, tìm thấy {len(after_fix_rows)}"
+                )
+
+        time.sleep(1.1)  # CreatedAt / DoneAt là datetime2(0): phải sang giây sau DoneAt
+        db.publish_outbox(
+            kind="ALERT",
+            severity="WARN",
+            title=f"{mc}: cảnh báo thử tự kiểm lúc 06:04",
+            body_md="Khuôn TEST-01 | Chỉnh lúc 06:04 (đã chạy lại 20 shot)",
+            dedup_key=f"TESTDUP|{mc}|4",
+            machine_code=mc,
+        )
+        db.publish_outbox(
+            kind="ALERT",
+            severity="WARN",
+            title=f"{mc}: cảnh báo thử tự kiểm lúc 06:12",
+            body_md="Khuôn TEST-01 | Chỉnh lúc 06:12 (đã chạy lại 22 shot)",
+            dedup_key=f"TESTDUP|{mc}|5",
+            machine_code=mc,
+        )
+
+        auditor4 = SelfAuditor(db, cfg_w, log, temp_dir)
+        new4 = auditor4.run(datetime.now())
+        if new4 != 1:
+            errors.append(f"Sau khi chèn 2 cảnh báo mới sau DoneAt kỳ vọng 1 hồ sơ mới, nhận được {new4}")
+
+        with admin_db.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "SELECT Id, Status FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND Signature = N'DUP_ALERT|TESTDUP' ORDER BY Id ASC"
+            )
+            reopen_rows = cur.fetchall()
+            moi_rows = [r for r in reopen_rows if str(r[1]) == "Moi"]
+            if len(reopen_rows) != 2 or len(moi_rows) != 1:
+                errors.append(
+                    f"Sau trùng mới, kỳ vọng 2 BugReport (1 Moi), thực tế tổng={len(reopen_rows)}, Moi={len(moi_rows)}"
+                )
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
         try:
@@ -220,7 +282,7 @@ def main() -> int:
 
     print(
         f"[OK] SelfAuditor đạt toàn bộ kiểm tra trên MES_THU "
-        f"(auto_dismiss={bool(args.auto_dismiss)}, new1={new1}, new2={new2})."
+        f"(auto_dismiss={bool(args.auto_dismiss)}, new1={new1}, new2={new2}, new3={new3}, new4={new4})."
     )
     return 0
 
