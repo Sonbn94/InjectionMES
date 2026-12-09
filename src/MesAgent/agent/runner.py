@@ -25,6 +25,7 @@ ALERT_ELIGIBLE_EVENTS = frozenset({
     "STOP_ESCALATION",
     "CRITICAL_ALARM",
     "PARAM_CHURN",
+    "PROCESS_DRIFT",
     "MICRO_STOP_CLUSTER",
     "IO_OFFLINE",
     "DOWNTIME_SUBMIT",
@@ -922,6 +923,14 @@ class LiveAgentRunner:
                 + (
                     "Lưu ý PARAM_CHURN: chỉ phát sinh khi máy đang chạy; payload `burstCount2h` = số đợt chỉnh thông số.\n"
                     if ev_type == "PARAM_CHURN"
+                    else ""
+                )
+                + (
+                    "PROCESS_DRIFT: thông số quá trình đang trôi (DriftPct = % chênh trung bình 30 phút cuối so với khoảng trước trong cửa sổ windowH giờ). "
+                    "Đánh giá nguy cơ ra hàng NG bằng machine_process_trend, machine_cond_diff (có ai chỉnh setpoint không), check sheet, QC. "
+                    "scope=cluster (nhiều máy cùng trôi một thông số) thường do nguyên nhân chung như nước làm mát, nhiệt độ môi trường, lô vật liệu – nêu rõ khả năng đó và gộp thành 1 cảnh báo. "
+                    "Mặc định mức WARN; chỉ HIGH khi có dấu hiệu NG/QC lỗi đi kèm; trôi nhỏ không ảnh hưởng chất lượng thì không phát cảnh báo.\n"
+                    if ev_type == "PROCESS_DRIFT"
                     else ""
                 )
             )

@@ -253,6 +253,10 @@ namespace MesWeb
                 w["self_audit_interval_min"] = SysSettings.Int("agentSelfAuditIntervalMin");
                 w["self_audit_log_repeat"] = SysSettings.Int("agentSelfAuditLogRepeat");
                 w["self_audit_auto_dismiss"] = SysSettings.Bool("agentSelfAuditAutoDismiss");
+                w["drift_enabled"] = SysSettings.Bool("agentDriftEnabled");
+                w["drift_pct"] = SysSettings.Int("agentDriftPct");
+                w["drift_params"] = SysSettings.Text("agentDriftParams");
+                w["drift_cluster_min"] = SysSettings.Int("agentDriftClusterMin");
 
                 var htRaw = (SysSettings.Text("agentHandoverTimes") ?? "").Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 var htList = new List<object>();

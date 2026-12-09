@@ -1,0 +1,1 @@
+﻿Cài đặt cảnh báo sớm thông số quá trình đang trôi (MES Agent PROCESS_DRIFT): bật/tắt, ngưỡng %, danh sách thông số theo dõi, số máy gộp cảnh báo cụm – đồng bộ sang cấu hình Agent.

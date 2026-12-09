@@ -1442,6 +1442,24 @@ class AgentDb:
                 )
                 return _rows_to_dicts(cur)
 
+            if query_name == "process_drift_scan":
+                try:
+                    hours_pd = max(1, min(6, int(p.get("hours", 2))))
+                except (TypeError, ValueError):
+                    hours_pd = 2
+                try:
+                    min_n_pd = max(10, min(500, int(p.get("min_n", 30))))
+                except (TypeError, ValueError):
+                    min_n_pd = 30
+                cur.execute(
+                    "SELECT t.MachineCode, t.Source, t.ParamName, t.Label, t.N, t.AvgBase, t.AvgLast30m, "
+                    "t.LastValue, t.StdevV, t.DriftPct "
+                    "FROM dbo.vw_AgentMachineNow m CROSS APPLY dbo.fn_AgentProcessTrend(m.Code, ?) t "
+                    "WHERE t.N >= ? AND ABS(t.AvgBase) >= 1 AND t.AvgLast30m IS NOT NULL",
+                    (hours_pd, min_n_pd),
+                )
+                return _rows_to_dicts(cur)
+
             raise ValueError(f"Truy vấn không nằm trong whitelist cho phép: {query_name}")
 
     def run_cleanup(self, keep_days: int = 90) -> None:

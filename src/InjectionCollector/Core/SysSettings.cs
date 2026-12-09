@@ -131,6 +131,10 @@ namespace InjectionCollector.Core
             I(GAgent, "agentSelfAuditIntervalMin", "Chu kỳ tự kiểm", 30, 10, 240, "phút", null, false, "Agent"),
             I(GAgent, "agentSelfAuditLogRepeat", "Số lần một lỗi lặp trong log để tạo hồ sơ", 5, 2, 100, "lần/giờ", null, false, "Agent"),
             B(GAgent, "agentSelfAuditAutoDismiss", "Tự đóng cảnh báo trùng", false, "Bật = Agent tự đóng (DISMISSED) các bản trùng, giữ bản đầu.", false, "Agent"),
+            B(GAgent, "agentDriftEnabled", "Cảnh báo sớm thông số quá trình đang trôi", true, "Mỗi lượt quét so trung bình 30 phút cuối với khoảng trước đó (cửa sổ 2 giờ) khi máy đang chạy; vượt ngưỡng thì Agent đánh giá và cảnh báo.", false, "Agent"),
+            I(GAgent, "agentDriftPct", "Ngưỡng trôi thông số", 10, 3, 100, "%", null, false, "Agent"),
+            T(GAgent, "agentDriftParams", "Thông số theo dõi trôi (mẫu, cách nhau dấu phẩy)", "Temp*,Cushion_mm,InjPressPeak,HoldPressPeak,ChargeTime_s,InjTime_s,VpTime_s", "Tên thông số như trong dữ liệu máy; * = mọi ký tự.", false, "Agent"),
+            I(GAgent, "agentDriftClusterMin", "Số máy cùng trôi để gộp thành cảnh báo chung", 3, 2, 20, "máy", null, false, "Agent"),
 
             // ---- Kế hoạch sản xuất (30/11/2026)
             T(GPlan, "khsxFile", "File / thư mục KHSX trên server (tự đọc ngay khi file thay đổi)", "", "Đường dẫn đầy đủ trên máy chủ, VD: D:\\KHSX\\KHSX.xlsx hoặc \\\\NAS\\KHSX\\KHSX.xlsx. Để trống = chỉ nhập trên web. File đang mở trong Excel vẫn đọc được.", false, "Web"),

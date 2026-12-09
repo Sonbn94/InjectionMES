@@ -7,6 +7,7 @@ Watcher chạy thuần SQL (0 token LLM):
 """
 from __future__ import annotations
 
+import fnmatch
 import logging
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
@@ -90,6 +91,133 @@ def group_param_bursts(
     return result
 
 
+_DRIFT_PARAMS_DEFAULT = "Temp*,Cushion_mm,InjPressPeak,HoldPressPeak,ChargeTime_s,InjTime_s,VpTime_s"
+
+
+def _drift_num(val: Any, nd: int = 3) -> float | None:
+    try:
+        return round(float(val), nd)
+    except (TypeError, ValueError):
+        return None
+
+
+def build_drift_events(
+    rows: list[dict[str, Any]],
+    running: set[str],
+    mount_min: dict[str, float],
+    cfg: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Từ các dòng fn_AgentProcessTrend (đã lọc N) dựng sự kiện PROCESS_DRIFT: cụm (nhiều máy cùng trôi 1 thông số) và theo máy."""
+    thr = float(cfg.get("drift_pct", 10))
+    pats = [
+        x.strip().lower()
+        for x in str(cfg.get("drift_params") or _DRIFT_PARAMS_DEFAULT).split(",")
+        if x.strip()
+    ] or [x.lower() for x in _DRIFT_PARAMS_DEFAULT.split(",")]
+    cluster_min = max(2, int(cfg.get("drift_cluster_min", 3)))
+    after_mount = float(cfg.get("drift_after_mount_min", 45))
+    window_h = int(cfg.get("drift_window_h", 2))
+
+    picked: list[dict[str, Any]] = []
+    for r in rows:
+        mc = str(r.get("MachineCode") or "").strip()
+        pname = str(r.get("ParamName") or "").strip()
+        if not mc or not pname or mc not in running:
+            continue
+        if not any(fnmatch.fnmatchcase(pname.lower(), pt) for pt in pats):
+            continue
+        try:
+            drift = float(r.get("DriftPct"))
+        except (TypeError, ValueError):
+            continue
+        if drift != drift or abs(drift) < thr:  # bỏ NaN
+            continue
+        mm = mount_min.get(mc)
+        if mm is not None and mm < after_mount:
+            continue
+        picked.append(
+            {
+                "mc": mc,
+                "param": pname,
+                "label": str(r.get("Label") or pname),
+                "avgBase": _drift_num(r.get("AvgBase")),
+                "avgLast30m": _drift_num(r.get("AvgLast30m")),
+                "lastValue": _drift_num(r.get("LastValue")),
+                "stdev": _drift_num(r.get("StdevV")),
+                "drift": drift,
+            }
+        )
+
+    events: list[dict[str, Any]] = []
+    by_param: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for it in picked:
+        by_param[it["param"]].append(it)
+    clustered: set[str] = set()
+    for pname in sorted(by_param):
+        items = by_param[pname]
+        if len({it["mc"] for it in items}) < cluster_min:
+            continue
+        clustered.add(pname)
+        items = sorted(items, key=lambda x: -abs(x["drift"]))
+        events.append(
+            {
+                "machine_code": None,
+                "dedup_key": f"PDRIFT_CL:{pname}",
+                "payload": {
+                    "scope": "cluster",
+                    "paramName": pname,
+                    "label": items[0]["label"],
+                    "windowH": window_h,
+                    "thresholdPct": thr,
+                    "machines": [
+                        {
+                            "machineCode": it["mc"],
+                            "avgBase": it["avgBase"],
+                            "avgLast30m": it["avgLast30m"],
+                            "lastValue": it["lastValue"],
+                            "driftPct": round(it["drift"], 1),
+                        }
+                        for it in items
+                    ],
+                },
+            }
+        )
+
+    by_mc: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for it in picked:
+        if it["param"] not in clustered:
+            by_mc[it["mc"]].append(it)
+    for mc in sorted(by_mc):
+        items = sorted(by_mc[mc], key=lambda x: -abs(x["drift"]))[:6]
+        mm = mount_min.get(mc)
+        events.append(
+            {
+                "machine_code": mc,
+                "dedup_key": f"PDRIFT:{mc}",
+                "payload": {
+                    "scope": "machine",
+                    "machineCode": mc,
+                    "windowH": window_h,
+                    "thresholdPct": thr,
+                    "minSinceMount": round(mm) if mm is not None else None,
+                    "params": [
+                        {
+                            "paramName": it["param"],
+                            "label": it["label"],
+                            "avgBase": it["avgBase"],
+                            "avgLast30m": it["avgLast30m"],
+                            "lastValue": it["lastValue"],
+                            "stdev": it["stdev"],
+                            "driftPct": round(it["drift"], 1),
+                        }
+                        for it in items
+                    ],
+                },
+            }
+        )
+    return events
+
+
 class AgentWatcher:
     def __init__(self, db: AgentDb, cfg: dict[str, Any], log: logging.Logger, mem: MemoryStore | None = None):
         self.db = db
@@ -103,6 +231,7 @@ class AgentWatcher:
         self.self_auditor = SelfAuditor(self.db, self.cfg, self.log, self._log_dir)
         self._pdiff_done: set[str] = set()
         self._warned_param_view = False
+        self._warned_drift = False
         self._warned_cond_diff = False
         self._warned_shots_count = False
         self._warned_outbox_hw = False
@@ -125,6 +254,7 @@ class AgentWatcher:
             "io_offline": 0,
             "critical_alarms": 0,
             "param_churn": 0,
+            "process_drift": 0,
             "escalations": 0,
             "auto_resolved": 0,
             "tasks_resolved": 0,
@@ -187,6 +317,10 @@ class AgentWatcher:
         except Exception as exc:
             self.log.warning("Lỗi quét tự đóng task theo dõi: %s", exc)
         stats["param_churn"] = self._scan_param_churn(now)
+        try:
+            stats["process_drift"] = self._scan_process_drift(now)
+        except Exception as exc:
+            self.log.warning("Lỗi quét thông số quá trình đang trôi: %s", exc)
         stats["escalations"] = self._scan_escalations(now)
         try:
             if self.cfg.get("self_audit_enabled", True):
@@ -488,6 +622,74 @@ class AgentWatcher:
                     int(status_min),
                 )
         return resolved
+
+    def _scan_process_drift(self, now: datetime) -> int:
+        """Cảnh báo sớm thông số quá trình đang trôi (0 token): so TB 30 phút cuối với khoảng trước, chỉ máy đang chạy."""
+        if not self.cfg.get("drift_enabled", True):
+            return 0
+        try:
+            rows = self.db.read_query("process_drift_scan", {"hours": self.cfg.get("drift_window_h", 2)})
+        except Exception as exc:
+            if not self._warned_drift:
+                self._warned_drift = True
+                self.log.warning("Bỏ qua quét process_drift_scan (có thể chưa chạy 93_AgentDuLieuMoRong.sql): %s", exc)
+            return 0
+        if not rows:
+            return 0
+        running: set[str] = set()
+        for m in self.db.read_query("machines_now"):
+            mc = str(m.get("Code") or "").strip()
+            if not mc:
+                continue
+            last_upd = _parse_ts(m.get("LastUpdate"))
+            is_fresh = (last_upd is not None) and ((now - last_upd).total_seconds() <= 300.0)
+            if int(m.get("Status") or 0) == 1 and is_fresh:
+                running.add(mc)
+        if not running:
+            return 0
+        mount_min: dict[str, float] = {}
+        try:
+            latest: dict[str, datetime] = {}
+            for r in self.db.read_query("mold_history", {"days": 1, "limit": 300}):
+                mc = str(r.get("MachineCode") or "").strip()
+                st = _parse_ts(r.get("StartTime"))
+                if mc and st is not None and (mc not in latest or st > latest[mc]):
+                    latest[mc] = st
+            mount_min = {mc: max(0.0, (now - st).total_seconds() / 60.0) for mc, st in latest.items()}
+        except Exception as exc:
+            self.log.warning("Không đọc được lịch sử lắp khuôn cho quét thông số trôi: %s", exc)
+        added = 0
+        for ev in build_drift_events(rows, running, mount_min, self.cfg):
+            eid = self.db.enqueue_event(
+                source="WATCHER",
+                event_type="PROCESS_DRIFT",
+                machine_code=ev["machine_code"],
+                dedup_key=ev["dedup_key"],
+                dedup_window_min=int(self.cfg.get("drift_dedup_min", 240)),
+                payload=ev["payload"],
+            )
+            if eid is None:
+                continue
+            added += 1
+            pl = ev["payload"]
+            if pl.get("scope") == "cluster":
+                self.log.info(
+                    "PROCESS_DRIFT cụm %s: %d máy (EventId=%d).",
+                    pl.get("paramName"),
+                    len(pl.get("machines") or []),
+                    eid,
+                )
+            else:
+                top = (pl.get("params") or [{}])[0]
+                self.log.info(
+                    "PROCESS_DRIFT máy %s: %d thông số, cao nhất %s %+.1f%% (EventId=%d).",
+                    ev["machine_code"],
+                    len(pl.get("params") or []),
+                    top.get("paramName"),
+                    float(top.get("driftPct") or 0),
+                    eid,
+                )
+        return added
 
     def _scan_param_churn(self, now: datetime) -> int:
         """Phát hiện chỉnh thông số theo ngữ cảnh: tách đợt (chạy báo PARAM_CHURN, dừng chỉ log, chạy lại đối chiếu điều kiện đúc)."""
