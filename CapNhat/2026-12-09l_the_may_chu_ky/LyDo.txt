@@ -1,0 +1,1 @@
+﻿Thẻ máy Tổng quan: chu kỳ thực/chuẩn gọn (40,0/42), màu theo cycleSlowPct, OEE sát cạnh phải

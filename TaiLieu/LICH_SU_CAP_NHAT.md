@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-09l_the_may_chu_ky – Thẻ máy Tổng quan: chu kỳ thực/chuẩn, OEE sát cạnh phải
+- Gói: 2026-12-09l_the_may_chu_ky · cài 2026-12-09 22:55:58 · Backup: `C:\InjectionMES\Backup\2026-12-09l_the_may_chu_ky_20261209_225551`
+- Ô "Chu kỳ (s)" đổi thành "Chu kỳ" dạng thực/chuẩn (VD 40,0/42), bỏ đơn vị; số thực xanh khi đạt, cam khi chậm hơn chuẩn ≥ `cycleSlowPct` % (mặc định 5, Quản trị chỉnh được); "/chuẩn" chữ xám.
+- Dòng tên khuôn bỏ "· chuẩn X s" (đã có ở ô Chu kỳ).
+- OEE: máy tính căn phải sát cạnh thẻ; điện thoại "OEE 99%" sát nhau căn phải.
+- File: `app.js` (pageOverview), `app.css`. Thử MES_THU trang overview 1366/768/375: 0 lỗi.
+
 ## 2026-12-09k – Tự kiểm Agent đọc toàn bộ log (Agent, Dreaming, Collector, Web) + cài đặt bỏ qua lỗi thiết bị/mạng
 - **Lý do:** anh Sơn yêu cầu bộ tự kiểm đọc toàn bộ log; trước chỉ đọc `MesAgent\Logs\worker_*.log`.
 - **Thay đổi:** (1) `self_audit.py` luật LOG_ERROR đọc thêm `MesAgent\Logs\dreaming_*.log`, `Collector\Logs\collector_*.log` (mức WARN/ERROR/FATAL, có mili giây), `Web\Logs\web_*.log` (không có mức – dòng chứa "lỗi/exception/thất bại/failed" coi là ERROR); thư mục suy từ `log_dir` hoặc `collector_log_dir`/`web_log_dir`; thiếu thư mục → bỏ qua im lặng; chữ ký nguồn Agent giữ nguyên, nguồn khác `LOG_ERROR|<NGUON>|…`; Evidence ghi nguồn + file, khung stack C# (InjectionCollector/MesWeb); lỗi Collector/Web chỉ chẩn đoán. (2) Cài đặt hệ thống nhóm Agent `agentSelfAuditLogIgnore` "Bỏ qua lỗi chứa (thiết bị/mạng)" – mặc định EW_SOCKET, lỗi socket, Kết nối thất bại, connection attempt failed, transport connection, Modbus exception, khung có dữ liệu, nonexistent network connection, network name is no longer available, semaphore timeout (đồng bộ `self_audit_log_ignore` sang `MesAgent\config.json` khi bấm Lưu). (3) `test_self_audit.py` thêm ca Collector (loại trừ + stack C#), Web (BOM, loại trừ, Invalid column name), Dreaming.
@@ -2915,3 +2922,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-09j_canh_bao_troi_thong_so** lúc 2026-12-09 15:30:00 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09j_canh_bao_troi_thong_so_20261209_152952`
 
 > **Đã cài gói 2026-12-09k_tu_kiem_doc_toan_bo_log** lúc 2026-12-09 20:36:38 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09k_tu_kiem_doc_toan_bo_log_20261209_203630`
+
+> **Đã cài gói 2026-12-09l_the_may_chu_ky** lúc 2026-12-09 22:55:58 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09l_the_may_chu_ky_20261209_225551`

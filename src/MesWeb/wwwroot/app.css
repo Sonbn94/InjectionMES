@@ -94,6 +94,7 @@ table.grid tr.click { cursor: pointer; }
 .tile .cells small { display: block; color: var(--dim); font-size: 11.5px; }
 .tile .cells b { font-size: 16px; }
 .tile .cells small { white-space: nowrap; } .tile .cells .cplan { flex: 1.6; } .tile .cells .cplan b { white-space: nowrap; font-size: 15px; } .tile .cells .cplan small i { font-style: normal; font-weight: 700; }   /* SX / KH ca cùng cỡ chữ + % – 01/12/2026 */
+.tile .cells .cstd { color: var(--dim); font-weight: 400; } .tile .cells .coee { flex: .8; text-align: right; }   /* chu kỳ thực/chuẩn, OEE sát cạnh phải – 09/12/2026 */
 .tile .line { padding: 2px 9px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .line.dim { color: var(--dim); padding-bottom: 8px; }
 .msflag { position: absolute; right: 6px; bottom: 6px; background: var(--alarm); color: var(--surface); font-size: 11px; font-weight: 700; line-height: 1; padding: 3px 7px; border-radius: 10px; text-decoration: none; z-index: 1; }
@@ -1232,6 +1233,7 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
   .tile .cells small { font-size: 10.5px; display: inline; margin-right: 3px; white-space: nowrap; }
   .tile .cells div { display: flex; justify-content: space-between; align-items: baseline; }
   .tile .cells b { font-size: 12.5px; }
+  .tile .cells .coee { justify-content: flex-end; }
   .tile .cells .cplan { grid-column: 1 / -1; } .tile .cells .cplan b { font-size: 12.5px; }   /* điện thoại: SX / KH ca chiếm cả dòng */
   .tile .line { padding: 1px 6px; font-size: 11.5px; }
   .tile .line.dim { padding-bottom: 4px; min-height: 1.2em; }

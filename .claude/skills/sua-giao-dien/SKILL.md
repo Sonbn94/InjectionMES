@@ -32,6 +32,9 @@ Câu hỏi mẫu: "Trang `#<hash>`: hàm render (file:dòng + neo), selector CSS
 ## 3. Chụp TRƯỚC khi sửa
 `MayChuThu.ps1 DongBo` (bản hiện tại) → `ThuTay.mjs` chụp trang ở 1366×768 và 375×812 → giữ ảnh `truoc_*.png` trong scratchpad để so sau.
 
+## 3b. ẢNH MÔ PHỎNG TRƯỚC / SAU → DUYỆT RỒI MỚI SỬA CODE (anh Sơn chốt 09/12/2026, bắt buộc)
+Mọi việc sửa giao diện: **chưa đụng code** cho tới khi anh duyệt mẫu. Dựng HTML tĩnh ở `%TEMP%\cc_<viec>\mock.html` chép đúng CSS hiện tại (biến màu `:root`, rule desktop + rule `@media` điện thoại), dữ liệu lấy theo ảnh/số thật → hiển thị **TRƯỚC và SAU cạnh nhau**, cả điện thoại 375 px và máy tính → chụp Edge headless (`Start-Process msedge --headless=new --force-device-scale-factor=2 --screenshot=... -Wait`) → SendUserFile `display: "render"`, caption nêu điểm đổi. Anh góp ý → sửa mẫu, gửi lại bản mới. Anh nói "duyệt" mới sang mục 4. Sau khi sửa code vẫn gửi ảnh thật ở mục 5.
+
 ## 4. Đặc tả + giao (`giao-hydrogen`)
 Đặc tả ngắn gồm: mô tả trước → sau; cỡ màn hình; `target_files`; luật trong `LUAT_UI.md` (dán nguyên khối "Luật bắt buộc"); "**không đổi hàm dùng chung** ngoài danh sách trang đã liệt kê; nếu buộc phải đổi → liệt kê trang ảnh hưởng"; màu chỉ dùng biến trong `CHUAN_THI_GIAC.md` (không thêm mã màu mới); giao luôn kịch bản thử `CongCu/MayChuThu/KichBan/<Trang>_<Viec>.mjs` (mẫu `VD_TongQuan.mjs`) + cập nhật `huongdan.html` nếu nhãn / bố cục người dùng thấy thay đổi. `app.js` ≤ ~80 dòng / lượt.
 
