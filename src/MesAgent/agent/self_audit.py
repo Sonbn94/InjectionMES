@@ -2,7 +2,7 @@
 """
 Module tự kiểm (0 token LLM) cho Always-on MES Agent:
 1. DUP_ALERT: phát hiện cảnh báo trùng trong AgentOutbox (12h).
-2. LOG_ERROR: phát hiện lỗi/cảnh báo lặp trong file log worker (60 phút).
+2. LOG_ERROR: phát hiện lỗi/cảnh báo lặp trong file log worker (lặp nhanh 60 phút, lặp chậm 6 giờ, lỗi quyền/schema SQL).
 3. STUCK_EVENT: phát hiện sự kiện kẹt PENDING/PROCESSING > 30 phút trong AgentEventInbox.
 Hồ sơ đã sửa (DoneAt) chỉ mở lại khi có bằng chứng phát sinh sau DoneAt.
 Mọi dòng log sinh ra bởi module này đều mang tiền tố [TuKiem] để chống tự lặp.
@@ -27,8 +27,14 @@ _RE_LOG_LINE = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+\[([A-Z]+)\
 _RE_QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 _RE_NUM = re.compile(r"\d+")
 _RE_TB_FRAME = re.compile(r'File\s+"([^"]+)",\s+line\s+(\d+),\s+in\s+(\S+)')
+_RE_SQL_CONFIG_ERR = re.compile(
+    r"permission was denied|\(229\)|\(208\)|\(207\)|Invalid object name|Invalid column name|Could not find stored procedure",
+    re.IGNORECASE,
+)
 
 _MAX_LOG_BYTES = 5 * 1024 * 1024
+_LOG_SLOW_WINDOW_MIN = 360
+_LOG_SLOW_MIN_HITS = 3
 
 
 def _parse_ts(val: Any) -> datetime | None:
@@ -301,7 +307,7 @@ class SelfAuditor:
             return 0
 
         files: list[Path] = []
-        if now.hour < 1:
+        if now.hour < 6:
             yest = (now - timedelta(days=1)).strftime("%Y%m%d")
             p_yest = self.log_dir / f"worker_{yest}.log"
             if p_yest.exists():
@@ -313,7 +319,8 @@ class SelfAuditor:
         if not files:
             return 0
 
-        cutoff = now - timedelta(minutes=60)
+        cutoff_fast = now - timedelta(minutes=60)
+        cutoff = now - timedelta(minutes=_LOG_SLOW_WINDOW_MIN)
         entries: list[dict[str, Any]] = []
 
         for log_path in files:
@@ -332,7 +339,7 @@ class SelfAuditor:
                         ts is not None
                         and ts >= cutoff
                         and level in ("WARNING", "ERROR", "CRITICAL")
-                        and "[TuKiem]" not in line
+                        and ("[TuKiem]" not in line or line.split("[TuKiem]", 1)[1].lstrip().startswith("Lỗi"))
                     ):
                         cur_entry = {
                             "ts": ts,
@@ -358,18 +365,38 @@ class SelfAuditor:
             grouped[(ent["level"], norm)].append(ent)
 
         repeat_thresh = max(2, int(self.cfg.get("self_audit_log_repeat", 5)))
+
+        def _classify(subset: list[dict[str, Any]]) -> tuple[str, int, int, datetime, datetime] | None:
+            if not subset:
+                return None
+            n360 = len(subset)
+            n60 = sum(1 for x in subset if x["ts"] >= cutoff_fast)
+            first_ts = min(x["ts"] for x in subset)
+            last_ts = max(x["ts"] for x in subset)
+            is_sql_err = any(
+                _RE_SQL_CONFIG_ERR.search(x["msg"]) or any(_RE_SQL_CONFIG_ERR.search(tb) for tb in x["tb_lines"])
+                for x in subset
+            )
+            if is_sql_err and n360 >= 2:
+                return ("loi_quyen_schema_sql", n60, n360, first_ts, last_ts)
+            if n60 >= repeat_thresh:
+                return ("lap_nhanh", n60, n360, first_ts, last_ts)
+            if n360 >= _LOG_SLOW_MIN_HITS and (last_ts - first_ts) >= timedelta(minutes=60):
+                return ("lap_cham", n60, n360, first_ts, last_ts)
+            return None
+
         new_cnt = 0
         for (level, norm), items in sorted(grouped.items()):
-            if len(items) < repeat_thresh:
+            if _classify(items) is None:
                 continue
             sig = f"LOG_ERROR|{level}|{norm}"[:200]
             done = self._done_at(sig)
             if done is not None:
                 items = [x for x in items if x["ts"] > done]
-                if len(items) < repeat_thresh:
-                    continue
-            first_ts = min(x["ts"] for x in items)
-            last_ts = max(x["ts"] for x in items)
+            classified = _classify(items)
+            if classified is None:
+                continue
+            reason, n60, n360, first_ts, last_ts = classified
             samples = [x["raw_line"] for x in items[:3]]
             first_tb = next((x["tb_lines"] for x in items if x["tb_lines"]), [])
             tb_slice = first_tb[:40]
@@ -387,7 +414,7 @@ class SelfAuditor:
                             frames.append(loc)
 
             ev_parts = [
-                f"Mức: {level} | Số lần trong 60 phút: {len(items)}",
+                f"Mức: {level} | Số lần: {len(items)} (60 phút: {n60}, 6 giờ: {n360}) | Lý do: {reason}",
                 f"Lần đầu: {first_ts:%Y-%m-%d %H:%M:%S} | Lần cuối: {last_ts:%Y-%m-%d %H:%M:%S}",
                 "",
                 "Mẫu dòng log nguyên văn:",
@@ -400,10 +427,18 @@ class SelfAuditor:
             if frames:
                 ev_parts.extend(["", "Vị trí trong MesAgent:"])
                 ev_parts.extend(f"- `{fr}`" for fr in frames)
+            if reason == "loi_quyen_schema_sql":
+                ev_parts.extend(
+                    [
+                        "",
+                        "Gợi ý: lỗi quyền/schema SQL – kiểm GRANT cho mes_agent_ro trong Database/*.sql và 99_SelfTest.sql, không sửa bằng try/except.",
+                    ]
+                )
 
             title = f"Lỗi lặp trong log Agent: {norm[:120]}"
+            window_label = "60 phút" if reason == "lap_nhanh" else "6 giờ"
             detail = (
-                f"Luật LOG_ERROR phát hiện thông điệp mức {level} lặp {len(items)} lần trong 60 phút "
+                f"Luật LOG_ERROR phát hiện thông điệp mức {level} lặp {len(items)} lần trong {window_label} "
                 f"(từ {first_ts:%H:%M:%S} đến {last_ts:%H:%M:%S})."
             )
             new_cnt += self._report(sig, title, detail, "\n".join(ev_parts))

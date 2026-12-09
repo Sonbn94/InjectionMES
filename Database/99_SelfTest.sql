@@ -679,6 +679,22 @@ BEGIN
     BEGIN SET @fail += 1; PRINT N'>>> SAI: fn_AgentProcessTrend trả dữ liệu với máy không tồn tại'; END
 END
 
+/* SQL 94: quyền SELECT theo cột cho mes_agent_ro (BugReport / AlarmLog / Machine) */
+IF DATABASE_PRINCIPAL_ID(N'mes_agent_ro') IS NOT NULL
+BEGIN
+    DECLARE @miss94 int;
+    EXECUTE AS USER = N'mes_agent_ro';
+    SELECT @miss94 = COUNT(*) FROM (VALUES
+        (N'dbo.BugReport', N'Source'), (N'dbo.BugReport', N'Signature'), (N'dbo.BugReport', N'Status'), (N'dbo.BugReport', N'DoneAt'),
+        (N'dbo.AlarmLog', N'MachineId'), (N'dbo.AlarmLog', N'StartTime'), (N'dbo.AlarmLog', N'EndTime'), (N'dbo.AlarmLog', N'Message'),
+        (N'dbo.Machine', N'MachineId'), (N'dbo.Machine', N'Code'), (N'dbo.Machine', N'Enabled')) c(o, col)
+    WHERE ISNULL(HAS_PERMS_BY_NAME(c.o, N'OBJECT', N'SELECT', c.col, N'COLUMN'), 0) = 0;
+    REVERT;
+    PRINT N'Agent quyền theo cột (SQL 94): thiếu ' + CAST(@miss94 AS varchar(10)) + N' cột (đúng 0)';
+    IF @miss94 <> 0
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: mes_agent_ro thiếu quyền SELECT cột BugReport/AlarmLog/Machine (chạy 94_AgentQuyenCot.sql)'; END
+END
+
 ROLLBACK TRANSACTION;
 PRINT N'';
 IF @fail = 0 PRINT N'=== TẤT CẢ ĐỀU ĐÚNG – dữ liệu thử đã được hủy ===';

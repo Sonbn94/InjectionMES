@@ -96,3 +96,4 @@
 91_LyDoDungDoanMo.sql       *
 92_LyDoDungTuNoiTre.sql     *
 93_AgentDuLieuMoRong.sql    *
+94_AgentQuyenCot.sql        *

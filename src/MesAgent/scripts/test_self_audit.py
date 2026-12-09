@@ -48,7 +48,13 @@ def _cleanup_db(admin_db: AgentDb) -> None:
         cur.execute(
             "DELETE FROM dbo.BugReport "
             "WHERE Source = N'agent' "
-            "  AND (Signature LIKE N'DUP_ALERT|TESTDUP%' OR Signature LIKE N'LOG_ERROR|%Lỗi giả tự kiểm%')"
+            "  AND ("
+            "    Signature LIKE N'DUP_ALERT|TESTDUP%'"
+            "    OR Signature LIKE N'LOG_ERROR|%Lỗi giả tự kiểm%'"
+            "    OR Signature LIKE N'LOG_ERROR|%Lỗi giả lặp chậm%'"
+            "    OR Signature LIKE N'LOG_ERROR|%Lỗi giả tra quyền%'"
+            "    OR Signature LIKE N'LOG_ERROR|%Lỗi giả hiếm%'"
+            "  )"
         )
         cn.commit()
 
@@ -149,6 +155,18 @@ def main() -> int:
         ts_tk = now - timedelta(minutes=2)
         lines.append(f"{ts_tk:%Y-%m-%d %H:%M:%S} [WARNING] [TuKiem] Dòng tự kiểm phải được bỏ qua")
         lines.append(f"{ts_tk:%Y-%m-%d %H:%M:%S} [WARNING] [TuKiem] Dòng tự kiểm thứ hai phải bỏ qua")
+        for idx, ago_min in enumerate((110, 60, 10), 1):
+            ts_slow = now - timedelta(minutes=ago_min)
+            lines.append(f"{ts_slow:%Y-%m-%d %H:%M:%S} [WARNING] Lỗi giả lặp chậm {idx}")
+        for ago_min in (35, 5):
+            ts_perm = now - timedelta(minutes=ago_min)
+            lines.append(
+                f"{ts_perm:%Y-%m-%d %H:%M:%S} [WARNING] [TuKiem] Lỗi giả tra quyền: "
+                "The SELECT permission was denied on the object 'X' (229)"
+            )
+        for idx, ago_min in enumerate((15, 5), 1):
+            ts_rare = now - timedelta(minutes=ago_min)
+            lines.append(f"{ts_rare:%Y-%m-%d %H:%M:%S} [WARNING] Lỗi giả hiếm {idx}")
         log_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
         cfg_w = dict(cfg.get("worker", {}))
@@ -161,8 +179,8 @@ def main() -> int:
         auditor2 = SelfAuditor(db, cfg_w, log, temp_dir)
         new2 = auditor2.run(now)
 
-        if new1 < 2:
-            errors.append(f"Lần chạy 1 kỳ vọng >= 2 hồ sơ mới, nhận được {new1}")
+        if new1 < 4:
+            errors.append(f"Lần chạy 1 kỳ vọng >= 4 hồ sơ mới, nhận được {new1}")
         if new2 != 0:
             errors.append(f"Lần chạy 2 kỳ vọng 0 hồ sơ mới (IsNew=0), nhận được {new2}")
 
@@ -190,6 +208,44 @@ def main() -> int:
                 errors.append(f"Kỳ vọng đúng 1 BugReport LOG_ERROR|..., tìm thấy {len(log_rows)}")
             elif int(log_rows[0][2]) != 2:
                 errors.append(f"LOG_ERROR|... kỳ vọng HitCount=2 sau lần 2, nhận được {log_rows[0][2]}")
+
+            cur.execute(
+                "SELECT Id, Signature, HitCount, Evidence FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND Signature LIKE N'LOG_ERROR|WARNING|%Lỗi giả lặp chậm%'"
+            )
+            slow_rows = cur.fetchall()
+            if len(slow_rows) != 1:
+                errors.append(f"Kỳ vọng đúng 1 BugReport lỗi lặp chậm, tìm thấy {len(slow_rows)}")
+            elif int(slow_rows[0][2]) != 2:
+                errors.append(f"Lỗi lặp chậm kỳ vọng HitCount=2 sau lần 2, nhận được {slow_rows[0][2]}")
+
+            cur.execute(
+                "SELECT Id, Signature, HitCount, Evidence FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND Signature LIKE N'LOG_ERROR|WARNING|%Lỗi giả tra quyền%'"
+            )
+            perm_rows = cur.fetchall()
+            if len(perm_rows) != 1:
+                errors.append(f"Kỳ vọng đúng 1 BugReport lỗi tra quyền, tìm thấy {len(perm_rows)}")
+            elif int(perm_rows[0][2]) != 2:
+                errors.append(f"Lỗi tra quyền kỳ vọng HitCount=2 sau lần 2, nhận được {perm_rows[0][2]}")
+            elif "loi_quyen_schema_sql" not in str(perm_rows[0][3] or ""):
+                errors.append("BugReport lỗi tra quyền thiếu lý do loi_quyen_schema_sql trong Evidence")
+
+            cur.execute(
+                "SELECT COUNT(*) FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND Signature LIKE N'LOG_ERROR|%Lỗi giả hiếm%'"
+            )
+            rare_cnt = int(cur.fetchone()[0])
+            if rare_cnt != 0:
+                errors.append(f"Kỳ vọng 0 BugReport cho Lỗi giả hiếm, tìm thấy {rare_cnt}")
+
+            cur.execute(
+                "SELECT COUNT(*) FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND Signature LIKE N'LOG_ERROR|%Dòng tự kiểm%'"
+            )
+            tk_cnt = int(cur.fetchone()[0])
+            if tk_cnt != 0:
+                errors.append(f"Dòng [TuKiem] không bắt đầu bằng 'Lỗi' phải bị bỏ qua, tìm thấy {tk_cnt}")
 
             cur.execute(
                 "SELECT OutboxId, Status FROM dbo.AgentOutbox WHERE OutboxId IN (?, ?, ?) ORDER BY OutboxId ASC",
