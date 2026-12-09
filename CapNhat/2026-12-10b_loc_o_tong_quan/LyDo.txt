@@ -1,0 +1,1 @@
+﻿Tổng quan: bấm ô tổng Chạy / Dừng / Lỗi / Mất kết nối → chỉ hiện máy trạng thái đó (ẩn máy khác), bấm lại để hiện tất cả.

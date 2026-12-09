@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-10b_loc_o_tong_quan – Tổng quan: bấm ô tổng trạng thái để lọc máy
+- Gói: 2026-12-10b_loc_o_tong_quan · cài 2026-12-10 06:33:58 · Backup: `C:\InjectionMES\Backup\2026-12-10b_loc_o_tong_quan_20261210_063346`
+- Trang Tổng quan (`#tongquan`): 4 ô tổng trạng thái (Chạy / Dừng / Lỗi / Mất kết nối) bấm được (class `.sbox.flt`); ô đang lọc có `.on` viền `var(--accent)` nền `var(--accent-soft)`.
+- Biến `stFilter` trong `pageOverview`: thẻ máy khác trạng thái không vẽ; ô tổng, OEE, KH vẫn tính đủ máy trong Khu. Bấm lại ô để bỏ lọc, hiện tất cả.
+- Lọc chạy cùng tab Khu, giữ qua lần làm mới 30 s, mất khi rời trang.
+- Màn hình đang mở cần tải lại trang (F5) để nhận bản mới.
+- File: `app.js` (pageOverview), `app.css`. Kiểm: `node --check`; mẫu mô phỏng anh Sơn duyệt; không chạy MES_THU (ngoại lệ chỉ giao diện).
+
 ## 2026-12-10a_mau_may_dung_loi – Thẻ máy Tổng quan: máy Dừng màu vàng, máy Lỗi chia mức theo thời gian
 - Gói: 2026-12-10a_mau_may_dung_loi · cài 2026-12-10 06:30:07 · Backup: `C:\InjectionMES\Backup\2026-12-10a_mau_may_dung_loi_20261210_062955`
 - Trang Tổng quan (`#tongquan`): thanh đầu thẻ máy Dừng dùng `var(--warn)` chữ `var(--warn-ink)` (class `.idle-y`).
@@ -2935,3 +2943,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-09l_the_may_chu_ky** lúc 2026-12-09 22:55:58 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09l_the_may_chu_ky_20261209_225551`
 
 > **Đã cài gói 2026-12-10a_mau_may_dung_loi** lúc 2026-12-10 06:30:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10a_mau_may_dung_loi_20261210_062955`
+
+> **Đã cài gói 2026-12-10b_loc_o_tong_quan** lúc 2026-12-10 06:33:58 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10b_loc_o_tong_quan_20261210_063346`

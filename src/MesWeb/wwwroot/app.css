@@ -82,6 +82,7 @@ table.grid tr.click { cursor: pointer; }
 .sbox .t { color: var(--dim); font-size: 13px; }
 .sbox .v { font-size: 27px; font-weight: 700; line-height: 1.15; }
 .sbox .sub { font-size: 11px; color: var(--dim); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbox.flt { cursor: pointer; } .sbox.flt.on { outline: 2px solid var(--accent); outline-offset: -1px; background: var(--accent-soft); }   /* ô tổng Tổng quan đang lọc – 10/12/2026 */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 12px; }
 .tile { position: relative; background: var(--surface); border: 1px solid var(--line); cursor: pointer; border-radius: 4px; overflow: hidden; }
 .tile:hover { outline: 2px solid var(--accent); }
