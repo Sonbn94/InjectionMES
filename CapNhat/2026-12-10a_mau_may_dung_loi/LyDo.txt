@@ -1,0 +1,1 @@
+﻿Thẻ máy Tổng quan: máy Dừng màu vàng; máy Lỗi chia mức theo thời gian lỗi (<5 phút đỏ nhạt, 5–30 phút đỏ, ≥30 phút đỏ + viền dày); ô tổng Dừng màu vàng.

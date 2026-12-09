@@ -1441,9 +1441,10 @@ function pageOverview(page, params, ctx) {
           : (r.MoldModel || r.MoldItem ? (r.MoldModel || '') + ' / ' + (r.MoldItem || '') + (r.MoldNo ? ' #' + r.MoldNo : '') : 'Khuôn ' + r.MoldCode)
             ;   // chu kỳ chuẩn đã hiện ở ô Chu kỳ (09/12/2026)
         var cySlow = r.LastCycleSec && r.StdCycleSec && r.LastCycleSec > r.StdCycleSec * (1 + sysv('cycleSlowPct') / 100);
-        tiles.appendChild(h('div', { class: 'tile', 'data-mid': r.MachineId, title: 'Bấm để mở Hoạt động máy ' + r.MachineCode + ' (thay khuôn, shot khuôn, lý do dừng…)',
+        var stM = r.StatusMinutes || 0, stCls = st === 2 ? ' idle-y' : st === 3 && stM < 5 ? ' al-new' : '';   // Dừng vàng; Lỗi <5 / 5–30 / ≥30 phút (10/12/2026)
+        tiles.appendChild(h('div', { class: 'tile' + (st === 3 && stM >= 30 ? ' al-long' : ''), 'data-mid': r.MachineId, title: 'Bấm để mở Hoạt động máy ' + r.MachineCode + ' (thay khuôn, shot khuôn, lý do dừng…)',
           onclick: function () { location.hash = '#machine?id=' + r.MachineId; } }, [
-          h('div', { class: 'top', style: 'background:' + (noMoldRun ? 'var(--nomold)' : S.color), title: noMoldRun ? 'Máy đang chạy nhưng chưa khai báo khuôn' : '' }, [h('div', { class: 'code', text: r.MachineCode }),
+          h('div', { class: 'top' + stCls, style: stCls ? '' : 'background:' + (noMoldRun ? 'var(--nomold)' : S.color), title: noMoldRun ? 'Máy đang chạy nhưng chưa khai báo khuôn' : '' }, [h('div', { class: 'code', text: r.MachineCode }),
             h('div', { class: 'st' }, [S.text, h('small', { text: dur(r.StatusMinutes) })])]),
           h('div', { class: 'cells' }, [
             planCell,
@@ -1453,7 +1454,7 @@ function pageOverview(page, params, ctx) {
           h('div', { class: 'line dim', style: st === 3 || st === 0 ? 'color:' + S.color : '', title: poTitle, text: noteText || ' ' })]));
       });
       clear(summary);
-      summary.appendChild(sbox('Đang chạy', cnt[1], 'var(--run)', 'Đang chạy')); summary.appendChild(sbox('Dừng', cnt[2], 'var(--idle)', 'Dừng'));
+      summary.appendChild(sbox('Đang chạy', cnt[1], 'var(--run)', 'Đang chạy')); summary.appendChild(sbox('Dừng', cnt[2], 'var(--warn)', 'Dừng'));
       summary.appendChild(sbox('Lỗi', cnt[3], 'var(--alarm)', 'Lỗi')); summary.appendChild(sbox('Mất kết nối', cnt[0], 'var(--off)', 'Mất kết nối'));
       var oeeAll = null, wA = null, wP = null, wQ = null;
       if (hasW) {

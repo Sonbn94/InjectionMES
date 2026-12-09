@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-10a_mau_may_dung_loi – Thẻ máy Tổng quan: máy Dừng màu vàng, máy Lỗi chia mức theo thời gian
+- Gói: 2026-12-10a_mau_may_dung_loi · cài 2026-12-10 06:30:07 · Backup: `C:\InjectionMES\Backup\2026-12-10a_mau_may_dung_loi_20261210_062955`
+- Trang Tổng quan (`#tongquan`): thanh đầu thẻ máy Dừng dùng `var(--warn)` chữ `var(--warn-ink)` (class `.idle-y`).
+- Máy Lỗi dưới 5 phút: nền `var(--err-line)` chữ `var(--err-ink)` (`.al-new`); 5–30 phút giữ `var(--alarm)`; từ 30 phút thêm viền trong 3px `var(--alarm)` quanh thẻ (`.al-long`, box-shadow inset, không đổi kích thước thẻ).
+- Ô tổng "Dừng" đổi sang `var(--warn)`.
+- Mốc 5/30 phút cố định (anh Sơn chọn không cấu hình), dựa trên `r.StatusMinutes`.
+- Màn hình đang mở cần tải lại trang (F5) để nhận bản mới.
+- File: `app.js` (pageOverview), `app.css`. Kiểm: `node --check`; mẫu mô phỏng anh Sơn duyệt; không chạy MES_THU (ngoại lệ chỉ giao diện).
+
 ## 2026-12-09l_the_may_chu_ky – Thẻ máy Tổng quan: chu kỳ thực/chuẩn, OEE sát cạnh phải
 - Gói: 2026-12-09l_the_may_chu_ky · cài 2026-12-09 22:55:58 · Backup: `C:\InjectionMES\Backup\2026-12-09l_the_may_chu_ky_20261209_225551`
 - Ô "Chu kỳ (s)" đổi thành "Chu kỳ" dạng thực/chuẩn (VD 40,0/42), bỏ đơn vị; số thực xanh khi đạt, cam khi chậm hơn chuẩn ≥ `cycleSlowPct` % (mặc định 5, Quản trị chỉnh được); "/chuẩn" chữ xám.
@@ -2924,3 +2933,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-09k_tu_kiem_doc_toan_bo_log** lúc 2026-12-09 20:36:38 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09k_tu_kiem_doc_toan_bo_log_20261209_203630`
 
 > **Đã cài gói 2026-12-09l_the_may_chu_ky** lúc 2026-12-09 22:55:58 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09l_the_may_chu_ky_20261209_225551`
+
+> **Đã cài gói 2026-12-10a_mau_may_dung_loi** lúc 2026-12-10 06:30:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10a_mau_may_dung_loi_20261210_062955`

@@ -86,6 +86,7 @@ table.grid tr.click { cursor: pointer; }
 .tile { position: relative; background: var(--surface); border: 1px solid var(--line); cursor: pointer; border-radius: 4px; overflow: hidden; }
 .tile:hover { outline: 2px solid var(--accent); }
 .tile .top { color: var(--surface); padding: 6px 9px; display: flex; justify-content: space-between; align-items: flex-start; }
+.tile .top.idle-y { background: var(--warn); color: var(--warn-ink); } .tile .top.al-new { background: var(--err-line); color: var(--err-ink); } .tile.al-long { box-shadow: inset 0 0 0 3px var(--alarm); }   /* Dừng vàng; Lỗi <5 phút nhạt, ≥30 phút viền dày – 10/12/2026 */
 .tile .code { font-size: 21px; font-weight: 700; }
 .tile .st { text-align: right; font-size: 12px; font-weight: 700; }
 .tile .st small { display: block; font-weight: 400; }
