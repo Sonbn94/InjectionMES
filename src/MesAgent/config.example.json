@@ -31,9 +31,16 @@
   },
   "qc_import": {
     "enabled": true,
-    "inbox_dir": "D:\\MES_NhanFile",
+    "inbox_dir": "D:\\MES_KakaoQC\\inbox",
     "pattern": "KakaoTalk_*.txt",
     "check_interval_sec": 600
+  },
+  "qc_extract": {
+    "enabled": true,
+    "inbox_dir": "D:\\MES_KakaoQC\\inbox",
+    "out_dir": "D:\\MES_KakaoQC\\out",
+    "days": 3,
+    "check_interval_sec": 300
   },
   "profiles": {
     "enabled": true,

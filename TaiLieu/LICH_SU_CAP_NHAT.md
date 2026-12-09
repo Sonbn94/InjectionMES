@@ -7,6 +7,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-09h – 2026-12-09g_kakao_qc_tai_len – Laptop đẩy log KakaoTalk QC lên server, Agent tự tạo báo cáo QC theo ngày
+- **Lý do:** nhận log KakaoTalk nhóm QC từ laptop qua API có khóa riêng (`kakaoUploadKey`) vào `D:\MES_KakaoQC\inbox`; MES Agent tự tạo JSON/MD theo ngày sản xuất.
+- **Thay đổi:** (1) MesWeb: API ẩn danh `POST /api/qc-kakao/upload` bảo vệ bằng khóa `X-Upload-Key` (cài đặt "Khóa tải log KakaoTalk QC lên server", ≥ 24 ký tự, trống = tắt), chỉ nhận `KakaoTalk_*.txt` ≤ 50 MB, giới hạn 5 lần sai / 10 phút / IP (429), giữ 7 file mới nhất; thư mục `kakaoInboxDir` mặc định `D:\MES_KakaoQC\inbox`; nhật ký Cài đặt hệ thống ghi "(đã đổi)" thay cho giá trị khóa. (2) MES Agent worker: khối `qc_extract` chạy `src/MesAgent/kakao_qc_extract.py` (script của anh Sơn) khi có file mới → `D:\MES_KakaoQC\out\YYYY-MM-DD\QC_*.json/.md` + `_data\*.csv`; lần đầu `--all`, sau đó `--days max(3, số ngày từ ngày cuối)`; bỏ khung 02:00–03:30. Có hiệu lực khi worker khởi động lại. (3) `CongCu/KakaoQC`: `kakao_export.ps1` (gốc), `GuiKakaoLenServer.ps1` (gửi HTTPS, thử lại khi lỗi mạng/5xx, mã thoát 10/11/12), `ChayHangNgay.bat`, `HUONG_DAN.md` (Task Scheduler 08:05).
+- **Kiểm tra:** MES_THU 8099: POST upload 403 thiếu X-MES / sai khóa, 400 tên sai, 200 đúng + file giống bản gốc, 429 sau 5 lần sai; khóa không lọt AuditLog; `ChayKiemTra --trang=syscfg` 1 trang × 3 cỡ – 0 lỗi.
+- **ĐÃ CÀI 09/12 11:28** (chỉ Web; không SQL, không Collector; không đụng worker/config Agent). Backup: `C:\InjectionMES\Backup\2026-12-09g_kakao_qc_tai_len_20261209_112757`.
+
+---
 ## 2026-12-09g – View Grafana vw_DowntimePending24h cùng luật tự nối (gói `2026-12-09f_ly_do_tu_noi_tre_grafana`)
 - **Lý do:** view Grafana `vw_DowntimePending24h` (TV xưởng) dùng cùng luật web gói 2026-12-09e: đoạn chưa có lý do nằm sau đoạn đã có lý do trong cùng lần dừng không tính chưa có lý do (`usp_InheritStopReason` tự nối ≤ 20 giây) – hết máy hiện rồi mất trên TV.
 - **Thay đổi:** `Database\92_LyDoDungTuNoiTre.sql` (CREATE OR ALTER VIEW `dbo.vw_DowntimePending24h` thêm `PrevHasReason`, GRANT `mes_app`/`mes_grafana`); `Database\THU_TU_CAI_DAT.txt` thêm 92.
@@ -2831,3 +2838,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-09e_ly_do_tu_noi_tre** lúc 2026-12-09 10:01:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09e_ly_do_tu_noi_tre_20261209_100149`
 
 > **Đã cài gói 2026-12-09f_ly_do_tu_noi_tre_grafana** lúc 2026-12-09 10:05:28 – THÀNH CÔNG. Không tạo sao lưu (gói chỉ SQL).
+
+> **Đã cài gói 2026-12-09g_kakao_qc_tai_len** lúc 2026-12-09 11:28:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09g_kakao_qc_tai_len_20261209_112757`

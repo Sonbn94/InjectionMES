@@ -76,6 +76,7 @@
     <Compile Include="MenuLayout.cs" />
     <Compile Include="WorkCalendar.cs" />
     <Compile Include="FileInbox.cs" />
+    <Compile Include="KakaoQcUpload.cs" />
     <Compile Include="MoldTagOcr.cs" />
     <Compile Include="DowntimeAuto.cs" />
     <Compile Include="DowntimeLog.cs" />

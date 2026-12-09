@@ -384,3 +384,7 @@ __pycache__/
 *.py[cod]
 src/MesAgent/.venv/
 src/MesAgent/config.json
+
+# KakaoTalk QC upload key & log trên laptop
+CongCu/KakaoQC/khoa_tai_len.txt
+CongCu/KakaoQC/run*.log

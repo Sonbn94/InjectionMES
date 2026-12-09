@@ -47,6 +47,8 @@ namespace InjectionCollector.Core
             T(GGen, "uploadDir", "Thư mục lưu file tải từ điện thoại lên server", "", "Để trống = tự chọn ổ dữ liệu (VD: D:\\MES_NhanFile). Chỉ Quản trị dùng trang Tải file lên server.", false, "Web"),
             I(GGen, "uploadMaxMB", "Dung lượng tối đa mỗi file tải lên server", 200, 1, 1024, "MB", "Giới hạn kích thước cho mỗi file gửi từ điện thoại / trình duyệt lên server (1–1024 MB).", false, "Web"),
             T(GGen, "uploadAllowedExt", "Đuôi file cho phép tải lên server", "", "Ví dụ: .jpg,.png,.zip,.pdf (cách nhau dấu phẩy). Để trống = cho phép mọi file trừ file chạy (.exe, .bat, .ps1…).", false, "Web"),
+            T(GGen, "kakaoUploadKey", "Khóa tải log KakaoTalk QC lên server", "", "Chuỗi bí mật ≥ 24 ký tự dán vào file khóa trên laptop xuất chat KakaoTalk. Để trống = tắt chức năng nhận log.", false, "Web"),
+            T(GGen, "kakaoInboxDir", "Thư mục nhận log KakaoTalk QC", "", "Để trống = D:\\MES_KakaoQC\\inbox (MES Agent đọc thư mục này để tạo báo cáo QC theo ngày).", false, "Web"),
 
             // ---- Thu thập dữ liệu máy (MachineRunner / CollectorHost) – có hiệu lực trong ~1 phút
             N(GCol, "runWindowFactor", "Cửa sổ Chạy = hệ số × chu kỳ chuẩn", 2, 1, 10, "× chu kỳ", "Thời gian chờ tối đa giữa 2 shot. Không ra shot quá khoảng này → chuyển sang Dừng (lùi mốc về sau shot cuối 1 chu kỳ).", false, "Collector"),

@@ -8,13 +8,16 @@ Cách chạy:
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import signal
 import socket
+import subprocess
 import sys
 import threading
 import time
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from agent import qc_kakao
@@ -203,6 +206,7 @@ def main() -> int:
         backoff = 0
         pending_requeue = False
         last_qc_import: float | None = None
+        last_qc_extract: float | None = None
         last_profiles_run: float | None = None
         while not _STOP:
             _touch_heartbeat()
@@ -296,6 +300,88 @@ def main() -> int:
                                     )
                 except Exception as exc:
                     log.warning("Lỗi nạp log QC KakaoTalk (bỏ qua, thử lại sau): %s", exc)
+
+                # Trích xuất báo cáo QC theo ngày từ log KakaoTalk (bỏ qua khung 02:00–03:30 khi Dreaming chạy)
+                try:
+                    qce_cfg = cfg.get("qc_extract") or {}
+                    if isinstance(qce_cfg, dict) and qce_cfg.get("enabled", True):
+                        now_dt = datetime.now()
+                        hhmm = now_dt.hour * 60 + now_dt.minute
+                        if not (120 <= hhmm <= 210):
+                            qce_interval = max(60, int(qce_cfg.get("check_interval_sec", 300)))
+                            now_qce = time.monotonic()
+                            if last_qc_extract is None or (now_qce - last_qc_extract) >= qce_interval:
+                                last_qc_extract = now_qce
+                                qce_inbox = Path(str(qce_cfg.get("inbox_dir") or r"D:\MES_KakaoQC\inbox"))
+                                qce_out = Path(str(qce_cfg.get("out_dir") or r"D:\MES_KakaoQC\out"))
+                                if qce_inbox.exists() and qce_inbox.is_dir():
+                                    qce_files = [p for p in qce_inbox.glob("KakaoTalk_*.txt") if p.is_file()]
+                                    if qce_files:
+                                        latest = max(qce_files, key=lambda p: p.stat().st_mtime)
+                                        st = latest.stat()
+                                        cur_state = {"name": latest.name, "mtime": st.st_mtime, "size": st.st_size}
+                                        state_file = qce_out / "_state.json"
+                                        prev_state = None
+                                        if state_file.exists():
+                                            try:
+                                                prev_state = json.loads(state_file.read_text(encoding="utf-8"))
+                                            except Exception:
+                                                prev_state = None
+                                        unchanged = (
+                                            isinstance(prev_state, dict)
+                                            and prev_state.get("name") == cur_state["name"]
+                                            and prev_state.get("mtime") == cur_state["mtime"]
+                                            and prev_state.get("size") == cur_state["size"]
+                                        )
+                                        if not unchanged:
+                                            day_dates = []
+                                            if qce_out.exists():
+                                                for d in qce_out.iterdir():
+                                                    if d.is_dir() and re.match(r"^\d{4}-\d{2}-\d{2}$", d.name):
+                                                        try:
+                                                            day_dates.append(datetime.strptime(d.name, "%Y-%m-%d").date())
+                                                        except ValueError:
+                                                            pass
+                                            qce_days = max(1, int(qce_cfg.get("days", 3)))
+                                            if day_dates:
+                                                gap = (date.today() - max(day_dates)).days + 2
+                                                mode_args = ["--days", str(max(qce_days, gap))]
+                                            else:
+                                                mode_args = ["--all"]
+                                            extract_py = Path(__file__).resolve().parent / "kakao_qc_extract.py"
+                                            qce_env = os.environ.copy()
+                                            qce_env["PYTHONIOENCODING"] = "utf-8"
+                                            qce_out.mkdir(parents=True, exist_ok=True)
+                                            _touch_heartbeat()
+                                            proc = subprocess.run(
+                                                [sys.executable, str(extract_py), str(latest), "--out", str(qce_out)] + mode_args,
+                                                capture_output=True,
+                                                text=True,
+                                                encoding="utf-8",
+                                                errors="replace",
+                                                timeout=600,
+                                                env=qce_env,
+                                            )
+                                            _touch_heartbeat()
+                                            if proc.returncode == 0:
+                                                tmp_state = qce_out / "_state.json.tmp"
+                                                tmp_state.write_text(json.dumps(cur_state, ensure_ascii=False), encoding="utf-8")
+                                                os.replace(str(tmp_state), str(state_file))
+                                                last_line = ""
+                                                for ln in (proc.stdout or "").splitlines():
+                                                    if ln.strip():
+                                                        last_line = ln.strip()
+                                                log.info("Đã tạo báo cáo QC theo ngày từ %s: %s", latest.name, last_line)
+                                            else:
+                                                log.warning(
+                                                    "Lỗi tạo báo cáo QC theo ngày từ %s (exit %d): %s",
+                                                    latest.name,
+                                                    proc.returncode,
+                                                    (proc.stderr or "")[-300:],
+                                                )
+                except Exception as exc:
+                    _touch_heartbeat()
+                    log.warning("Lỗi trích xuất báo cáo QC theo ngày (bỏ qua, thử lại sau): %s", exc)
 
                 # Sinh hồ sơ máy/khuôn (bỏ qua khung 02:00–03:30 khi Dreaming chạy)
                 try:

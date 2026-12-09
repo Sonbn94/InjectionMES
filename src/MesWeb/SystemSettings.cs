@@ -71,7 +71,7 @@ namespace MesWeb
                 string oldS = had ? Json.Write(old) : "mặc định", newS = nv == null ? "mặc định" : Json.Write(nv);
                 if (oldS == newS) continue;
                 if (nv == null) saved.Remove(d.Key); else saved[d.Key] = nv;
-                changes.Add(d.Key + ": " + oldS + " → " + newS);
+                changes.Add(d.Key == "kakaoUploadKey" ? d.Key + ": (đã đổi)" : d.Key + ": " + oldS + " → " + newS);
                 changedKeys.Add(d.Key);
             }
             // ràng buộc giữa các cặp ngưỡng

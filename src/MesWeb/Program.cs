@@ -99,6 +99,7 @@ namespace MesWeb
             BugApi.Register(server);                    // báo lỗi / góp ý → Quản trị duyệt → Claude sửa (27/11/2026)
             VpnApi.Register(server);                    // trang VPN: loại, tài khoản, kết nối, thử (27/11/2026)
             FileInboxApi.Register(server);              // nhận file ảnh / zip từ điện thoại về server cho Quản trị (30/11/2026)
+            KakaoQcUploadApi.Register(server);          // laptop đẩy log KakaoTalk nhóm QC (09/12/2026)
             MoldTagOcrApi.Register(server);             // chụp ảnh tag khuôn để thêm mới / cập nhật khuôn (30/11/2026)
             PlanApi.Register(server);                    // Kế hoạch / tiến độ sản xuất (30/11/2026)
             AgentApi.Register(server);                   // Always-on MES Agent & Bàn giao ca (06/12/2026)

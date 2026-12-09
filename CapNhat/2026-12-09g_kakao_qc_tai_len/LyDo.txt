@@ -1,0 +1,1 @@
+﻿Nhận log KakaoTalk nhóm QC từ laptop qua API có khóa riêng (kakaoUploadKey) vào D:\MES_KakaoQC\inbox; MES Agent tự tạo JSON/MD theo ngày sản xuất.
