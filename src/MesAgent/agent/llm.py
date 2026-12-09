@@ -21,6 +21,9 @@ from typing import Any, Callable
 from .config import get_secret_env
 
 
+SYSTEM_CACHE_SPLIT = "\n\n<<<CACHE_SPLIT>>>\n\n"
+
+
 class BudgetExceededError(RuntimeError):
     pass
 
@@ -257,6 +260,19 @@ class LlmClient:
                 self.log.warning("Gia hạn lease sau turn LLM thất bại (bỏ qua): %s", exc)
 
     # ------------------------------------------------------------------ Anthropic Claude
+    @staticmethod
+    def _build_system_blocks(system_prompt: str, tier: str, prompt_cache: bool, ttl_cfg: str = "1h") -> Any:
+        """Dựng tham số `system`: tách phần tĩnh/động theo SYSTEM_CACHE_SPLIT, mỗi khối một breakpoint cache.
+        TTL 1h cho live/handover/chat (khi ttl_cfg là '1h'); dreaming giữ 5 phút."""
+        if not (prompt_cache and system_prompt.strip()):
+            return system_prompt.replace(SYSTEM_CACHE_SPLIT, "\n\n---\n\n")
+        cc: dict[str, Any] = {"type": "ephemeral"}
+        ttl = str(ttl_cfg or "").strip().lower()
+        if tier in ("live", "handover", "chat") and ttl == "1h":
+            cc["ttl"] = ttl
+        parts = [p for p in system_prompt.split(SYSTEM_CACHE_SPLIT, 1) if p.strip()]
+        return [{"type": "text", "text": p, "cache_control": dict(cc)} for p in parts]
+
     def _run_anthropic(
         self,
         tier: str,
@@ -298,11 +314,12 @@ class LlmClient:
                 raw_eff = (self.cfg.get("worker") or {}).get("effort_live", "low")
             effort = str(raw_eff).strip() or None
 
-        system_arg: Any = (
-            [{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}]
-            if (prompt_cache and system_prompt.strip())
-            else system_prompt
-        )
+        raw_ttl = self.llm_cfg.get("cache_ttl_live")
+        if raw_ttl is None:
+            raw_ttl = (self.cfg.get("worker") or {}).get("cache_ttl_live", "1h")
+        system_arg: Any = self._build_system_blocks(system_prompt, tier, prompt_cache, str(raw_ttl).strip())
+        if isinstance(system_arg, list):
+            self.log.debug("System prompt tách %d khối cache: %s ký tự", len(system_arg), [len(b["text"]) for b in system_arg])
 
         try:
             for turn in range(1, max_turns + 1):
@@ -450,7 +467,7 @@ class LlmClient:
                         model=model,
                         contents=contents,
                         config=types.GenerateContentConfig(
-                            system_instruction=system_prompt,
+                            system_instruction=system_prompt.replace(SYSTEM_CACHE_SPLIT, "\n\n---\n\n"),
                             tools=tool_cfg,
                             temperature=0.2,
                         ),

@@ -662,6 +662,23 @@ BEGIN
     BEGIN SET @fail += 1; PRINT N'>>> SAI: usp_AgentReportIssue không gộp đúng hồ sơ trùng Signature'; END
 END
 
+/* ---- (k) Agent dữ liệu mở rộng (SQL 93): 4 đối tượng tồn tại & fn_AgentProcessTrend chạy không lỗi ---- */
+IF OBJECT_ID(N'dbo.fn_AgentProcessTrend', N'IF') IS NULL
+   OR OBJECT_ID(N'dbo.vw_AgentCheckSheetNg', N'V') IS NULL
+   OR OBJECT_ID(N'dbo.vw_AgentMoldHistory', N'V') IS NULL
+   OR OBJECT_ID(N'dbo.vw_AgentItemRunHistory', N'V') IS NULL
+BEGIN
+    SET @fail += 1;
+    PRINT N'>>> SAI: thiếu hàm/view mở rộng dữ liệu MesAgent (SQL 93)';
+END
+ELSE
+BEGIN
+    DECLARE @cnt93 int = (SELECT COUNT(*) FROM (SELECT TOP (1) * FROM dbo.fn_AgentProcessTrend(N'__KHONG_CO__', 4)) t);
+    PRINT N'Agent dữ liệu mở rộng (SQL 93): đủ 4 đối tượng, fn_AgentProcessTrend trả ' + CAST(@cnt93 AS varchar(10)) + N' dòng (đúng 0)';
+    IF @cnt93 <> 0
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: fn_AgentProcessTrend trả dữ liệu với máy không tồn tại'; END
+END
+
 ROLLBACK TRANSACTION;
 PRINT N'';
 IF @fail = 0 PRINT N'=== TẤT CẢ ĐỀU ĐÚNG – dữ liệu thử đã được hủy ===';

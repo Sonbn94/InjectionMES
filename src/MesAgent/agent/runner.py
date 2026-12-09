@@ -16,7 +16,7 @@ from typing import Any, Callable
 from . import qc_kakao
 from .db import AgentDb
 from .filter import PLANNED_CODES, should_skip_llm
-from .llm import LlmClient
+from .llm import SYSTEM_CACHE_SPLIT, LlmClient
 from .memory_io import MemoryStore
 from .tools import LIVE_TOOL_SPECS, LiveToolExecutor
 from .watcher import group_param_bursts
@@ -127,6 +127,17 @@ def _select_handover_prod_orders(
 
 
 class LiveAgentRunner:
+    _CS_NG_KEYS = ("WorkDate", "TemplateName", "ItemKey", "ItemLabel", "ResultStatus", "NumValue", "TextValue", "Note", "ActionStatus", "ActionTitle")
+
+    @staticmethod
+    def _pick_keys(rows: Any, keys: tuple[str, ...]) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for r in rows or []:
+            d = {k: r[k] for k in keys if r.get(k) is not None}
+            if d:
+                out.append(d)
+        return out
+
     def __init__(self, db: AgentDb, mem: MemoryStore, llm: LlmClient, cfg: dict[str, Any], log: logging.Logger):
         self.db = db
         self.mem = mem
@@ -547,6 +558,36 @@ class LiveAgentRunner:
         machine_qc = self.mem.read_file(f"qc/machines/{mc}.md") if mc else ""
         task_md = self.mem.read_file(f"tasks/{ref_task}.md") if ref_task else ""
         machine_snap = self.db.read_query("machines_now", {"machine_code": mc}) if mc else []
+        machine_process_trend: list[dict[str, Any]] = []
+        machine_cond_diff: list[dict[str, Any]] = []
+        machine_checksheet_ng: list[dict[str, Any]] = []
+        machine_mold_history: list[dict[str, Any]] = []
+        if mc and not is_handover:
+            try:
+                machine_process_trend = self._pick_keys(
+                    self.db.read_query("process_trend", {"machine_code": mc, "hours": 4, "limit": 12}),
+                    ("Source", "ParamName", "Label", "AvgBase", "AvgLast30m", "LastValue", "MinV", "MaxV", "DriftPct"),
+                )
+            except Exception as exc:
+                self.log.warning("Live %s: không nạp process_trend: %s", mc, exc)
+            try:
+                machine_cond_diff = list(self.db.read_query("cond_diff", {"machine_code": mc}) or [])[:15]
+            except Exception as exc:
+                self.log.warning("Live %s: không nạp cond_diff: %s", mc, exc)
+            try:
+                machine_checksheet_ng = self._pick_keys(
+                    self.db.read_query("checksheet_ng", {"machine_code": mc, "days": 3, "limit": 10}),
+                    self._CS_NG_KEYS,
+                )
+            except Exception as exc:
+                self.log.warning("Live %s: không nạp checksheet_ng: %s", mc, exc)
+            try:
+                machine_mold_history = self._pick_keys(
+                    self.db.read_query("mold_history", {"machine_code": mc, "days": 30, "limit": 5}),
+                    ("MoldCode", "ProductName", "StartTime", "EndTime", "RunHours", "ChangeType", "OverReason"),
+                )
+            except Exception as exc:
+                self.log.warning("Live %s: không nạp mold_history: %s", mc, exc)
         open_tasks = self.mem.list_open_tasks()
         handover_bundle = None
         if is_handover:
@@ -719,6 +760,23 @@ class LiveAgentRunner:
             except Exception:
                 qc_12h = []
 
+            cs_ng_24h: list[dict[str, Any]] = []
+            try:
+                cs_ng_24h = self._pick_keys(
+                    self.db.read_query("checksheet_ng", {"days": 1, "limit": 15}),
+                    ("MachineCode",) + self._CS_NG_KEYS,
+                )
+            except Exception as exc:
+                self.log.warning("Handover: không nạp checksheet_ng_24h: %s", exc)
+            mold_changes_24h: list[dict[str, Any]] = []
+            try:
+                mold_changes_24h = self._pick_keys(
+                    self.db.read_query("mold_history", {"days": 1, "limit": 15}),
+                    ("MachineCode", "MoldCode", "StartTime", "RunHours", "ChangeType", "OverReason"),
+                )
+            except Exception as exc:
+                self.log.warning("Handover: không nạp mold_changes_24h: %s", exc)
+
             worst_profiles_str = ""
             try:
                 prof_sum = self.mem.read_file("wiki/profiles/_TONG_HOP.md", max_bytes=6144)
@@ -805,16 +863,18 @@ class LiveAgentRunner:
                 "mold_due_pm": mold_due_pm_top10,
                 "qc_recent_12h": qc_12h,
                 "worst_machines_profiles": worst_profiles_str or None,
+                "checksheet_ng_24h": cs_ng_24h or None,
+                "mold_changes_24h": mold_changes_24h or None,
             }
 
-        system_parts = [
-            live_policy,
+        dynamic_parts = [
             ("## MEMORY.md (Ngữ cảnh sống)\n" + memory_md) if memory_md.strip() else "",
             ("## INDEX.md\n" + index_md) if index_md.strip() else "",
             extra_instr,
             feedback_block,
         ]
-        system_prompt = "\n\n---\n\n".join(p for p in system_parts if p.strip())
+        dynamic_prompt = "\n\n---\n\n".join(p for p in dynamic_parts if p.strip())
+        system_prompt = live_policy + (SYSTEM_CACHE_SPLIT + dynamic_prompt if dynamic_prompt else "")
         wiki_limit = 1800 if is_handover else 1200
         user_payload = {
             "now": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -838,6 +898,10 @@ class LiveAgentRunner:
             "open_tasks": open_tasks,
             "machine_wiki": machine_wiki[:wiki_limit] if machine_wiki else None,
             "machine_qc": machine_qc[:1100] if machine_qc else None,
+            "machine_process_trend": machine_process_trend or None,
+            "machine_cond_diff": machine_cond_diff or None,
+            "machine_checksheet_ng": machine_checksheet_ng or None,
+            "machine_mold_history": machine_mold_history or None,
             "ref_task_content": task_md[:wiki_limit] if task_md else None,
         }
         extra_hint = (
@@ -850,6 +914,12 @@ class LiveAgentRunner:
             else (
                 "Trả lời cực gọn, tối đa 2-3 lượt tool. KHÔNG gọi lại `sql_read_query` cho thông tin đã có sẵn trong `machine_snapshot`. KHÔNG đặt `schedule_followup` nếu máy đã có trạng thái WAITING_REPAIR / WAITING_PARTS.\n"
                 + (
+                    "Dữ liệu máy của sự kiện (xu hướng thông số 4h, lệch setpoint chuẩn, check sheet NG 3 ngày, lịch sử khuôn 30 ngày) "
+                    "đã nạp sẵn trong machine_*; chỉ gọi sql_read_query khi cần thêm.\n"
+                    if mc
+                    else ""
+                )
+                + (
                     "Lưu ý PARAM_CHURN: chỉ phát sinh khi máy đang chạy; payload `burstCount2h` = số đợt chỉnh thông số.\n"
                     if ev_type == "PARAM_CHURN"
                     else ""
@@ -859,7 +929,7 @@ class LiveAgentRunner:
         user_prompt = (
             "Hãy xử lý gói sự kiện MES sau theo đúng chỉ thị và gọi các tool cần thiết.\n"
             + extra_hint
-            + "```json\n" + json.dumps(user_payload, ensure_ascii=False, indent=2) + "\n```"
+            + "```json\n" + json.dumps(user_payload, ensure_ascii=False, indent=2, default=str) + "\n```"
         )
 
         # 4. Chạy Tool Loop

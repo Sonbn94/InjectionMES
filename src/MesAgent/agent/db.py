@@ -1315,6 +1315,114 @@ class AgentDb:
                 )
                 return _rows_to_dicts(cur)
 
+            if query_name == "process_trend":
+                mc = (p.get("machine_code") or "").strip()
+                if not mc:
+                    raise ValueError("process_trend yêu cầu tham số machine_code")
+                try:
+                    hours = max(1, min(24, int(p.get("hours", 4))))
+                except (TypeError, ValueError):
+                    hours = 4
+                src = str(p.get("source") or "").strip().upper()
+                try:
+                    limit = max(1, min(200, int(p.get("limit", 60))))
+                except (TypeError, ValueError):
+                    limit = 60
+                args_pt: list[Any] = [mc, hours]
+                where_pt = ""
+                if src in ("SAMPLE", "SHOT"):
+                    where_pt = " WHERE Source = ?"
+                    args_pt.append(src)
+                cur.execute(
+                    f"SELECT TOP ({limit}) * FROM dbo.fn_AgentProcessTrend(?, ?){where_pt} "
+                    f"ORDER BY ABS(ISNULL(DriftPct, 0)) DESC, Source, ParamName",
+                    tuple(args_pt),
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "checksheet_ng":
+                mc = (p.get("machine_code") or "").strip()
+                try:
+                    days = max(1, min(31, int(p.get("days", 7))))
+                except (TypeError, ValueError):
+                    days = 7
+                only_open = bool(p.get("only_open"))
+                try:
+                    limit = max(1, min(300, int(p.get("limit", 80))))
+                except (TypeError, ValueError):
+                    limit = 80
+                clauses_cs = ["(WorkDate >= DATEADD(day, -?, CAST(SYSDATETIME() AS date)) OR ActionStatus IN ('New', 'Doing'))"]
+                args_cs: list[Any] = [days]
+                if mc:
+                    clauses_cs.append("MachineCode = ?")
+                    args_cs.append(mc)
+                if only_open:
+                    clauses_cs.append("ActionStatus IN ('New', 'Doing')")
+                where_cs = " AND ".join(clauses_cs)
+                cur.execute(
+                    f"SELECT TOP ({limit}) * FROM dbo.vw_AgentCheckSheetNg "
+                    f"WHERE {where_cs} "
+                    f"ORDER BY WorkDate DESC, FilledAt DESC",
+                    tuple(args_cs),
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "mold_history":
+                mc = (p.get("machine_code") or "").strip()
+                mold_code = (p.get("mold_code") or "").strip()
+                try:
+                    days = max(1, min(180, int(p.get("days", 60))))
+                except (TypeError, ValueError):
+                    days = 60
+                try:
+                    limit = max(1, min(300, int(p.get("limit", 60))))
+                except (TypeError, ValueError):
+                    limit = 60
+                clauses_mh = ["StartTime >= DATEADD(day, -?, SYSDATETIME())"]
+                args_mh: list[Any] = [days]
+                if mc:
+                    clauses_mh.append("MachineCode = ?")
+                    args_mh.append(mc)
+                if mold_code:
+                    clauses_mh.append(r"MoldCode LIKE ? ESCAPE '\'")
+                    args_mh.append(f"{self._escape_like_prefix(mold_code)}%")
+                where_mh = " AND ".join(clauses_mh)
+                cur.execute(
+                    f"SELECT TOP ({limit}) * FROM dbo.vw_AgentMoldHistory "
+                    f"WHERE {where_mh} "
+                    f"ORDER BY StartTime DESC",
+                    tuple(args_mh),
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "item_run_history":
+                mc = (p.get("machine_code") or "").strip()
+                ic = (p.get("item_code") or "").strip()
+                try:
+                    days = max(1, min(180, int(p.get("days", 60))))
+                except (TypeError, ValueError):
+                    days = 60
+                try:
+                    limit = max(1, min(300, int(p.get("limit", 60))))
+                except (TypeError, ValueError):
+                    limit = 60
+                clauses_ir = ["StartTime >= DATEADD(day, -?, SYSDATETIME())"]
+                args_ir: list[Any] = [days]
+                if mc:
+                    clauses_ir.append("MachineCode = ?")
+                    args_ir.append(mc)
+                if ic:
+                    clauses_ir.append(r"ItemCode LIKE ? ESCAPE '\'")
+                    args_ir.append(f"{self._escape_like_prefix(ic)}%")
+                where_ir = " AND ".join(clauses_ir)
+                cur.execute(
+                    f"SELECT TOP ({limit}) * FROM dbo.vw_AgentItemRunHistory "
+                    f"WHERE {where_ir} "
+                    f"ORDER BY StartTime DESC",
+                    tuple(args_ir),
+                )
+                return _rows_to_dicts(cur)
+
             raise ValueError(f"Truy vấn không nằm trong whitelist cho phép: {query_name}")
 
     def run_cleanup(self, keep_days: int = 90) -> None:

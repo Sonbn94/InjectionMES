@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 from agent.chat import ChatWorker
 from agent.config import load_config
 from agent.db import AgentDb
-from agent.llm import LlmClient
+from agent.llm import SYSTEM_CACHE_SPLIT, LlmClient
 from agent.memory_io import MemoryStore
 from agent.profiles import build_profiles, run_profiles
 from agent.runner import _select_handover_prod_orders
@@ -439,9 +439,20 @@ def main() -> int:
             ("plan_now", {}),
             ("mold_counters", {"only_due": False}),
             ("mold_on_machine", {"machine_code": "A-11"}),
+            ("process_trend", {"machine_code": "A-11", "hours": 4}),
+            ("checksheet_ng", {"machine_code": "A-11", "days": 31}),
+            ("mold_history", {"machine_code": "A-11", "days": 60}),
+            ("item_run_history", {"machine_code": "A-11", "days": 60}),
         ):
             res_q = db.read_query(qn, qp)
             assert_true(isinstance(res_q, list), f"Truy vấn chỉ-đọc {qn} trả về danh sách hợp lệ ({len(res_q)} dòng)")
+
+        pt_err = False
+        try:
+            db.read_query("process_trend", {"hours": 4})
+        except ValueError:
+            pt_err = True
+        assert_true(pt_err, "process_trend thiếu machine_code ném ValueError")
 
         c_exec = ChatToolExecutor(db, MemoryStore(mem_dir), logging.getLogger("e2e_chat_tool"))
         blk = c_exec.execute("publish_outbox", {"kind": "ALERT", "title": "x", "body_md": "y"})
@@ -711,6 +722,27 @@ def main() -> int:
         and len(big_res.get("rows") or []) == 150
         and "150/160" in str(big_res.get("note") or ""),
         "sql_read_query cắt 150/160 dòng kèm truncated=True và note hướng dẫn lọc",
+    )
+
+    sp_cfg = f"STATIC{SYSTEM_CACHE_SPLIT}DYNAMIC"
+    blk_live = LlmClient._build_system_blocks(sp_cfg, "live", True, "1h")
+    blk_dream = LlmClient._build_system_blocks(sp_cfg, "dreaming", True, "1h")
+    blk_5m = LlmClient._build_system_blocks(sp_cfg, "live", True, "5m")
+    blk_one = LlmClient._build_system_blocks("CHI_TINH", "chat", True, "1h")
+    blk_off = LlmClient._build_system_blocks(sp_cfg, "live", False, "1h")
+    assert_true(
+        isinstance(blk_live, list) and len(blk_live) == 2 and all(b["cache_control"].get("ttl") == "1h" for b in blk_live),
+        "_build_system_blocks: tier live tách 2 khối, mỗi khối ttl=1h",
+    )
+    assert_true(
+        len(blk_dream) == 2 and all("ttl" not in b["cache_control"] for b in blk_dream)
+        and all("ttl" not in b["cache_control"] for b in blk_5m),
+        "_build_system_blocks: dreaming và cấu hình 5m không gửi ttl",
+    )
+    assert_true(
+        len(blk_one) == 1 and blk_one[0]["cache_control"].get("ttl") == "1h"
+        and isinstance(blk_off, str) and SYSTEM_CACHE_SPLIT not in blk_off,
+        "_build_system_blocks: không SPLIT -> 1 khối; tắt prompt_cache -> chuỗi thường, đã thay SPLIT",
     )
 
     print("\n=== TẤT CẢ 11/11 BÀI KIỂM THỬ E2E ĐỀU ĐẠT! ===")

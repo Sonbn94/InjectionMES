@@ -24,7 +24,7 @@ def load_config(path: str | Path) -> dict[str, Any]:
     w.setdefault("max_retries", 3)
     w.setdefault("max_turns_live", 8)
     w.setdefault("max_turns_handover", 10)
-    w.setdefault("max_turns_dreaming", 16)
+    w.setdefault("max_turns_dreaming", 24)
     w.setdefault("outbox_cooldown_min", 60)
     w.setdefault("micro_stop_threshold", 5)
     w.setdefault("io_offline_cluster_min", 2)

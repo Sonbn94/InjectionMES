@@ -18,7 +18,7 @@ from typing import Any, Callable
 
 from .config import load_config
 from .db import AgentDb
-from .llm import BudgetExceededError, LlmClient
+from .llm import SYSTEM_CACHE_SPLIT, BudgetExceededError, LlmClient
 from .memory_io import MemoryStore
 from .tools import CHAT_TOOL_SPECS, ChatToolExecutor
 
@@ -117,7 +117,7 @@ class ChatWorker:
             self.log.warning("ChatWorker không nạp được config mới (dùng bản cũ): %s", exc)
 
     def _build_system_prompt(self) -> str:
-        parts = [_BASE_CHAT_PROMPT]
+        parts: list[str] = []
         try:
             mem_md = self.mem.read_file("MEMORY.md", max_bytes=8192).strip()
             if mem_md:
@@ -133,7 +133,9 @@ class ChatWorker:
                 parts.append("## Góp ý xưởng gần đây\n" + fb_live)
         except Exception:
             pass
-        return "\n\n---\n\n".join(parts)
+        if not parts:
+            return _BASE_CHAT_PROMPT
+        return _BASE_CHAT_PROMPT + SYSTEM_CACHE_SPLIT + "\n\n---\n\n".join(parts)
 
     def _build_user_prompt(self, item: dict[str, Any], history: list[dict[str, Any]]) -> str:
         hist_pairs = [

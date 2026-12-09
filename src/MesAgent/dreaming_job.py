@@ -382,7 +382,7 @@ def _run_llm_dreaming(staging: Path, cfg: dict[str, Any], log) -> list[str]:
         user_prompt=user_prompt,
         tools=DREAMING_TOOL_SPECS,
         executor=execute_tool,
-        max_turns=int(cfg["worker"].get("max_turns_dreaming", 16)),
+        max_turns=int(cfg["worker"].get("max_turns_dreaming", 24)),
     )
     return archived_ids
 
