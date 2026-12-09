@@ -7,6 +7,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-09g – View Grafana vw_DowntimePending24h cùng luật tự nối (gói `2026-12-09f_ly_do_tu_noi_tre_grafana`)
+- **Lý do:** view Grafana `vw_DowntimePending24h` (TV xưởng) dùng cùng luật web gói 2026-12-09e: đoạn chưa có lý do nằm sau đoạn đã có lý do trong cùng lần dừng không tính chưa có lý do (`usp_InheritStopReason` tự nối ≤ 20 giây) – hết máy hiện rồi mất trên TV.
+- **Thay đổi:** `Database\92_LyDoDungTuNoiTre.sql` (CREATE OR ALTER VIEW `dbo.vw_DowntimePending24h` thêm `PrevHasReason`, GRANT `mes_app`/`mes_grafana`); `Database\THU_TU_CAI_DAT.txt` thêm 92.
+- **Kiểm tra:** MES_THU + `99_SelfTest` đạt; sau cài trên MES: view chứa `PrevHasReason` = moi, `SELECT COUNT(*)` chạy không lỗi (5 dòng).
+- **ĐÃ CÀI 09/12 10:05** (chỉ SQL 92; không Web, không Collector). Backup: `C:\InjectionMES\Backup\2026-12-09f_ly_do_tu_noi_tre_grafana_20261209_100528`.
+
+---
 ## 2026-12-09f – Lý do dừng: đoạn sau đoạn đã có lý do được tự nối, không hiện rồi mất (gói `2026-12-09e_ly_do_tu_noi_tre`)
 - **Lý do:** máy đang dừng đã có lý do (tự nối) không còn hiện rồi mất trong danh sách cần nhập. Đoạn chưa có lý do nằm sau đoạn đã có lý do trong cùng lần dừng không tính "chưa có lý do" vì `usp_InheritStopReason` sẽ tự nối (trễ ≤ 20 giây). Ví dụ B-02 sáng 09/12 bật/tắt EMERGENCY liên tục.
 - **Thay đổi:** `src\MesWeb\Api.cs` – `DtGroupSql` thêm cột `PrevHasReason` (MAX có lý do của các đoạn trước trong cùng lần dừng), `NoReason` bỏ qua đoạn có `PrevHasReason = 1`; ảnh hưởng chung trang Nhập lý do dừng, số đếm badge, Notify, DowntimeAuto. Chưa đổi view `vw_DowntimePending24h` (SQL 91, Grafana).
@@ -2822,3 +2829,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-09d_ly_do_doan_mo** lúc 2026-12-09 09:48:45 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09d_ly_do_doan_mo_20261209_094837`
 
 > **Đã cài gói 2026-12-09e_ly_do_tu_noi_tre** lúc 2026-12-09 10:01:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09e_ly_do_tu_noi_tre_20261209_100149`
+
+> **Đã cài gói 2026-12-09f_ly_do_tu_noi_tre_grafana** lúc 2026-12-09 10:05:28 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09f_ly_do_tu_noi_tre_grafana_20261209_100528`

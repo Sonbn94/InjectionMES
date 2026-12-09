@@ -94,3 +94,4 @@
 89_AgentTuSua.sql           *
 90_LyDoKhacGanDung.sql      *
 91_LyDoDungDoanMo.sql       *
+92_LyDoDungTuNoiTre.sql     *

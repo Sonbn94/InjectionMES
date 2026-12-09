@@ -1,20 +1,19 @@
-﻿CẬP NHẬT – 2026-12-09 10:01:49
-Gói: 2026-12-09e_ly_do_tu_noi_tre
+﻿CẬP NHẬT – 2026-12-09 10:05:27
+Gói: 2026-12-09f_ly_do_tu_noi_tre_grafana
 Lý do / nội dung:
-   Lý do dừng: máy đang dừng đã có lý do (tự nối) không còn hiện rồi mất trong danh sách cần nhập. Đoạn chưa có lý do nằm sau đoạn đã có lý do trong cùng lần dừng không tính 'chưa có lý do' vì usp_InheritStopReason sẽ tự nối (trễ ≤ 20 giây). Ví dụ B-02 sáng 09/12 bật/tắt EMERGENCY liên tục.
-2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-09e_ly_do_tu_noi_tre_20261209_100149\Web
-   + MesWeb.exe
-   Dịch vụ MesWeb: Running
+   View Grafana vw_DowntimePending24h (TV xưởng) dùng cùng luật web gói 2026-12-09e: đoạn chưa có lý do nằm sau đoạn đã có lý do trong cùng lần dừng không tính chưa có lý do (usp_InheritStopReason tự nối ≤ 20 giây) – hết máy hiện rồi mất trên TV.
+1. Chạy 92_LyDoDungTuNoiTre.sql ...
+   Changed database context to 'MES'.
+   92_LyDoDungTuNoiTre: xong
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261209.log:
-     2026-12-09 09:50:41 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 09/12/2026 (file năm khác?).
-     2026-12-09 09:56:12 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-09 10:01:49 === MesWeb đã dừng ===
-     2026-12-09 10:01:53 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-09 10:01:53 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-09 10:01:58 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1084 dòng KH ca, 74 mã, ngày 25/10–01/01, PO tuần 33 mã, bỏ 100 mã không Injection
+     2026-12-09 10:02:18 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-12-09 10:02:22 Điều kiện đúc: tự lưu A-25 #813 CHANGE (1 thông số đổi)
+     2026-12-09 10:02:23 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-09 10:03:53 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 09/12/2026 (file năm khác?).
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-09e_ly_do_tu_noi_tre_20261209_100149\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-09f_ly_do_tu_noi_tre_grafana_20261209_100528\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

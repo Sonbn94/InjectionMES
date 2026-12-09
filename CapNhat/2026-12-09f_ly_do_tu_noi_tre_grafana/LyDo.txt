@@ -1,0 +1,1 @@
+﻿View Grafana vw_DowntimePending24h (TV xưởng) dùng cùng luật web gói 2026-12-09e: đoạn chưa có lý do nằm sau đoạn đã có lý do trong cùng lần dừng không tính chưa có lý do (usp_InheritStopReason tự nối ≤ 20 giây) – hết máy hiện rồi mất trên TV.
