@@ -99,6 +99,7 @@ class AgentWatcher:
         self._warned_param_view = False
         self._warned_cond_diff = False
         self._warned_shots_count = False
+        self._warned_outbox_hw = False
 
     def reload_config(self, cfg: dict[str, Any]) -> None:
         self.cfg = cfg["worker"]
@@ -175,7 +176,6 @@ class AgentWatcher:
     def _scan_micro_stops(self, now: datetime) -> int:
         thresh = int(self.cfg.get("micro_stop_threshold", 5))
         rows = self.db.read_query("micro_stops_2h")
-        bucket = f"{now.strftime('%Y-%m-%d')}-B{now.hour // 2:02d}"
         added = 0
         for r in rows:
             cnt = int(r.get("MicroStopCount") or 0)
@@ -186,7 +186,7 @@ class AgentWatcher:
                 source="WATCHER",
                 event_type="MICRO_STOP_CLUSTER",
                 machine_code=mc,
-                dedup_key=f"MSTOP:{mc}:{bucket}",
+                dedup_key=f"MSTOP:{mc}",
                 dedup_window_min=120,
                 payload={
                     "machineCode": mc,
@@ -205,7 +205,6 @@ class AgentWatcher:
         cluster_min = int(self.cfg.get("io_offline_cluster_min", 2))
         single_min = int(self.cfg.get("io_offline_single_min", 10))
         rows = self.db.read_query("io_status")
-        hour_bucket = now.strftime("%Y-%m-%d-%H")
         by_ip: dict[str, list[dict[str, Any]]] = defaultdict(list)
         added = 0
 
@@ -225,8 +224,8 @@ class AgentWatcher:
                     source="WATCHER",
                     event_type="IO_OFFLINE",
                     machine_code=codes[0],
-                    dedup_key=f"IO_CLUSTER:{ip}:{hour_bucket}",
-                    dedup_window_min=60,
+                    dedup_key=f"IO_CLUSTER:{ip}",
+                    dedup_window_min=240,
                     payload={
                         "scope": "CLUSTER",
                         "ipAddress": ip,
@@ -248,12 +247,14 @@ class AgentWatcher:
             off_min = int(r.get("OfflineMin") or 0)
             fail_pct = float(r.get("FailPct30m") or 0.0)
             if int(r.get("LiveStatus") or 0) == 0 and off_min >= single_min and fail_pct >= 80.0:
+                since_dt = _parse_ts(r.get("StatusSince"))
+                io_dk = f"IO_SINGLE:{mc}:{since_dt:%Y%m%d%H%M}" if since_dt is not None else f"IO_SINGLE:{mc}"
                 eid = self.db.enqueue_event(
                     source="WATCHER",
                     event_type="IO_OFFLINE",
                     machine_code=mc,
-                    dedup_key=f"IO_SINGLE:{mc}:{hour_bucket}",
-                    dedup_window_min=90,
+                    dedup_key=io_dk,
+                    dedup_window_min=240,
                     payload={
                         "scope": "SINGLE",
                         "machineCode": mc,
@@ -408,9 +409,9 @@ class AgentWatcher:
         burst_thresh = int(self.cfg.get("param_burst_threshold", 4))
         run_shots = int(self.cfg.get("param_run_shots_15", 3))
         stable_shots = int(self.cfg.get("cond_stable_shots", 20))
+        pdiff_lookback_h = max(8, int(self.cfg.get("param_diff_lookback_h", 24)))
         by_machine = group_param_bursts(rows, gap_min, run_shots)
 
-        bucket = f"{now.strftime('%Y-%m-%d')}-B{now.hour // 4:02d}"
         cutoff_2h = now - timedelta(hours=2)
         added = 0
         stopped_bursts_cnt = 0
@@ -443,7 +444,7 @@ class AgentWatcher:
                     source="WATCHER",
                     event_type="PARAM_CHURN",
                     machine_code=mc,
-                    dedup_key=f"PCHN:{mc}:{bucket}",
+                    dedup_key=f"PCHN:{mc}",
                     dedup_window_min=240,
                     payload={
                         "machineCode": mc,
@@ -472,11 +473,30 @@ class AgentWatcher:
                     break
             seq.reverse()
             if seq and not any(b["after_mount"] for b in seq):
+                try:
+                    hw = self.db.last_outbox_created_at(mc, "PARAM_DIFF|", hours=pdiff_lookback_h)
+                except Exception as exc:
+                    if not self._warned_outbox_hw:
+                        self._warned_outbox_hw = True
+                        self.log.warning("Bỏ qua kiểm tra mốc PARAM_DIFF đã báo: %s", exc)
+                    continue
+                if hw is not None:
+                    seq = [b for b in seq if b["first_at"] > hw]
+                if not seq:
+                    continue
                 ep_first = seq[0]["first_at"]
                 ep_last = seq[-1]["last_at"]
-                dk = f"PARAM_DIFF|{mc}|{ep_first:%Y%m%d%H%M}"
+                dk = f"PARAM_DIFF|{mc}|{ep_last:%Y%m%d%H%M}"
                 if dk not in self._pdiff_done:
-                    restart_candidates.append({"mc": mc, "ep_first": ep_first, "ep_last": ep_last, "dedup_key": dk})
+                    restart_candidates.append(
+                        {
+                            "mc": mc,
+                            "ep_first": ep_first,
+                            "ep_last": ep_last,
+                            "dedup_key": dk,
+                            "truncated_head": (ep_first - (now - timedelta(hours=6))).total_seconds() < gap_min * 60.0,
+                        }
+                    )
 
         if stopped_bursts_cnt:
             self.log.info("Ghi nhận %d đợt chỉnh thông số lúc máy đang dừng (không phát cảnh báo).", stopped_bursts_cnt)
@@ -528,6 +548,8 @@ class AgentWatcher:
                     f"Khuôn: {mold_code} | Chỉnh lúc máy dừng: {ep_range}",
                     f"So với {ref_kind} ({ref_ts_str}) — khác {n} thông số (đã chạy lại {shot_cnt} shot):",
                 ]
+                if cand.get("truncated_head"):
+                    header.append(f"(Đợt có thể bắt đầu trước {ep_first:%H:%M} — ngoài cửa sổ dữ liệu 6 giờ)")
                 diff_lines = [
                     f"- {r.get('ParamName')}: {_fmt_num(r.get('RefValue'))} → {_fmt_num(r.get('CurValue'))}"
                     for r in diff_rows[:15]
@@ -573,7 +595,6 @@ class AgentWatcher:
         except Exception as exc:
             self.log.warning("Bỏ qua quét escalations (có thể chưa chạy 74_AgentMes_LeoThang.sql): %s", exc)
             return 0
-        bucket4h = f"{now.strftime('%Y-%m-%d')}-B{now.hour // 4:02d}"
         added = 0
         for r in rows:
             mc = str(r["MachineCode"])
@@ -581,12 +602,12 @@ class AgentWatcher:
             lvl = str(r.get("EscLevel") or "WARN").upper()
             ev_id = r.get("EventId")
             if kind == "INTERMITTENT_STOP":
-                dk = f"ESC:{kind}:{mc}:{bucket4h}"
+                dk = f"ESC:INTERMITTENT_STOP:{mc}"
                 win = 240
             else:
                 # Mỗi đợt dừng (EventId) chỉ nhắc tối đa 1 lần ở WARN và leo thang đúng 1 lần khi chạm HIGH
                 dk = f"ESC:{kind}:{lvl}:{mc}:{ev_id}"
-                win = 720
+                win = 2880
             eid = self.db.enqueue_event(
                 source="WATCHER",
                 event_type="STOP_ESCALATION",

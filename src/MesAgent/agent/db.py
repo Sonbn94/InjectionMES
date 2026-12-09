@@ -339,6 +339,30 @@ class AgentDb:
             .replace("[", "\\[")
         )
 
+    def last_outbox_created_at(
+        self, machine_code: str, dedup_prefix: str, hours: int = 24
+    ) -> datetime | None:
+        """Lấy thời điểm CreatedAt mới nhất của ALERT theo tiền tố DedupKey trong `hours` giờ gần nhất (mọi Status)."""
+        if not machine_code or not dedup_prefix:
+            return None
+        like_pat = f"{self._escape_like_prefix(dedup_prefix)}%"
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                r"SELECT MAX(CreatedAt) FROM dbo.AgentOutbox "
+                r"WHERE Kind = 'ALERT' AND MachineCode = ? "
+                r"AND DedupKey LIKE ? ESCAPE '\' "
+                r"AND CreatedAt >= DATEADD(hour, -?, SYSDATETIME())",
+                (machine_code, like_pat, max(1, int(hours))),
+            )
+            row = cur.fetchone()
+            if not row or row[0] is None:
+                return None
+            val = row[0]
+            if isinstance(val, datetime):
+                return val.replace(tzinfo=None) if val.tzinfo else val
+            return datetime.fromisoformat(str(val).strip().replace("T", " ")[:19])
+
     def has_recent_alert_for_machine(
         self, machine_code: str, cooldown_min: int = 120, dedup_prefix: str | None = None
     ) -> bool:
