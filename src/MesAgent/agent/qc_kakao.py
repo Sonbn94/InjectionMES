@@ -69,22 +69,25 @@ _DEFECT_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
 )
 
 # Thứ tự ưu tiên tiền tố dài trước để không khớp nhầm tiền tố ngắn
+# (đã bỏ dấu: so khớp với _fold_text(dòng))
 _FIELD_PREFIXES: tuple[tuple[str, str], ...] = (
-    ("nội dung phát sinh", "defect"),
-    ("nội dung", "defect"),
-    ("time phát sinh", "shift"),
+    ("noi dung phat sinh", "defect"),
+    ("noi dung", "defect"),
+    ("time phat sinh", "shift"),
     ("cvt check", "check"),
     ("check", "check"),
     ("cavity", "cav"),
     ("cavti", "cav"),
     ("cav", "cav"),
-    ("yêu cầu", "request"),
+    ("yeu cau", "request"),
     ("model", "model"),
     ("item", "item"),
-    ("máy", "machine_raw"),
     ("may", "machine_raw"),
     ("ng", "ng"),
 )
+
+# Cảnh báo tệp sai định dạng chỉ 1 lần / (tên, mtime, size) trong vòng đời tiến trình
+_WARNED_BAD: set[tuple[str, float, int]] = set()
 
 _CACHE_LOCK = threading.Lock()
 _JSONL_CACHE: dict[str, tuple[float, int, list[dict[str, Any]]]] = {}
@@ -104,12 +107,11 @@ def _first_int(text: str) -> int | None:
 
 
 def get_valid_machines(mem_root: str | Path) -> set[str]:
-    """Lấy tập mã máy hợp lệ từ wiki/machines/*.md; rỗng hoặc không có thì dùng mặc định A-01..A-25, B-01..B-14."""
+    """Lấy tập mã máy hợp lệ = HỢP của wiki/machines/*.md và mặc định A-01..A-25, B-01..B-14 (máy chưa có wiki vẫn hợp lệ)."""
     wdir = Path(mem_root) / "wiki" / "machines"
     if wdir.exists() and wdir.is_dir():
         found = {p.stem.strip().upper() for p in wdir.glob("*.md") if p.is_file() and p.stem.strip()}
-        if found:
-            return found
+        return found | set(DEFAULT_VALID_MACHINES)
     return set(DEFAULT_VALID_MACHINES)
 
 
@@ -207,12 +209,14 @@ def _extract_pqc_record(
     body_lines: list[str],
     valid_machines: AbstractSet[str] | None = DEFAULT_VALID_MACHINES,
 ) -> dict[str, Any] | None:
-    fl_low = first_line.lower()
-    if "pqc" not in fl_low and "kiểm tra lỗi" not in fl_low:
+    first_line = unicodedata.normalize("NFC", first_line or "")
+    body_lines = [unicodedata.normalize("NFC", x) for x in body_lines]
+    fl = _fold_text(first_line)
+    if "pqc" not in fl and "kiem tra loi" not in fl:
         return None
     body_text = "\n".join(body_lines)
-    body_low = body_text.lower()
-    if "nội dung" not in body_low and "máy" not in body_low:
+    bt = _fold_text(body_text)
+    if "noi dung" not in bt and "may" not in bt:
         return None
 
     fields: dict[str, str] = {
@@ -230,10 +234,10 @@ def _extract_pqc_record(
         s = ln.lstrip(" \t-*•·").strip()
         if not s:
             continue
-        s_low = s.lower()
         for pref, key in _FIELD_PREFIXES:
             plen = len(pref)
-            if s_low.startswith(pref) and (len(s) == plen or s[plen] in (" ", "\t", ":")):
+            # Chỉ bỏ dấu phần đầu dòng: dòng có chữ Hàn phía sau vẫn nhận đúng tiền tố
+            if _fold_text(s[:plen]) == pref and (len(s) == plen or s[plen] in (" ", "\t", ":")):
                 val = s[plen:].lstrip(" \t:").strip()
                 fields[key] = _clean_mentions(val)
                 break
@@ -254,8 +258,15 @@ def _extract_pqc_record(
 
     raw_key = f"{cur_date}|{time_24}|{machine_raw}|{model}|{item}|{cav}|{defect}"
     rec_key = hashlib.sha1(raw_key.encode("utf-8")).hexdigest()[:16]
+    prod_date = cur_date
+    if time_24 < "08:00":
+        try:
+            prod_date = (datetime.strptime(cur_date, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+        except ValueError:
+            prod_date = cur_date
     return {
         "date": cur_date,
+        "prod_date": prod_date,
         "time": time_24,
         "machines": machines,
         "machine_raw": machine_raw,
@@ -275,6 +286,7 @@ def _extract_pqc_record(
 def parse_kakao(
     path: str | Path,
     valid_machines: AbstractSet[str] | None = DEFAULT_VALID_MACHINES,
+    stats: dict | None = None,
 ) -> list[dict[str, Any]]:
     """Phân tích tệp KakaoTalk_*.txt (UTF-8) thành danh sách phiếu PQC (đã ẩn danh)."""
     p = Path(path)
@@ -283,6 +295,8 @@ def parse_kakao(
     cur_time: str | None = None
     cur_first: str = ""
     cur_body: list[str] = []
+    date_lines = 0
+    msg_lines = 0
 
     def _flush_msg() -> None:
         nonlocal cur_time, cur_first, cur_body
@@ -306,6 +320,7 @@ def parse_kakao(
             stripped = line.strip()
             dm = _DATE_RE.match(stripped)
             if dm:
+                date_lines += 1
                 _flush_msg()
                 try:
                     cur_date = datetime.strptime(dm.group(1), "%B %d, %Y").strftime("%Y-%m-%d")
@@ -315,6 +330,7 @@ def parse_kakao(
 
             mm = _MSG_RE.match(line)
             if mm:
+                msg_lines += 1
                 _flush_msg()
                 try:
                     cur_time = datetime.strptime(mm.group(2), "%I:%M %p").strftime("%H:%M")
@@ -328,6 +344,10 @@ def parse_kakao(
                 cur_body.append(line)
 
     _flush_msg()
+    if stats is not None:
+        stats["date_lines"] = date_lines
+        stats["msg_lines"] = msg_lines
+        stats["records"] = len(records)
     return records
 
 
@@ -628,12 +648,31 @@ def import_files(
 
     valid_machines = get_valid_machines(mroot)
     new_records = 0
-    for p, _ in to_process:
-        for rec in parse_kakao(p, valid_machines=valid_machines):
+    bad_files: list[str] = []
+    good: list[tuple[Path, list[Any]]] = []
+    for p, sig in to_process:
+        st: dict[str, int] = {}
+        recs = parse_kakao(p, valid_machines=valid_machines, stats=st)
+        if (st.get("date_lines", 0) == 0 or st.get("msg_lines", 0) == 0) and sig[1] > 1024:
+            bad_files.append(p.name)
+            wk = (p.name, float(sig[0]), int(sig[1]))
+            if log and wk not in _WARNED_BAD:
+                _WARNED_BAD.add(wk)
+                log.warning(
+                    "Tệp QC KakaoTalk %s không nhận dạng được định dạng (0 dòng ngày/tin nhắn) – cần xuất KakaoTalk PC ở giao diện English; chưa đánh dấu đã nạp.",
+                    p.name,
+                )
+            continue
+        good.append((p, sig))
+        for rec in recs:
             k = rec["key"]
             if k not in by_key:
                 new_records += 1
             by_key[k] = rec
+
+    if not good:
+        return {"changed": False, "bad_files": bad_files}
+    to_process = good
 
     all_records = sorted(
         by_key.values(),
@@ -671,6 +710,7 @@ def import_files(
         "files": len(to_process),
         "new_records": new_records,
         "total": len(all_records),
+        "bad_files": bad_files,
     }
 
 

@@ -275,15 +275,18 @@ def main() -> int:
                     log.error("Mất khóa sp_getapplock và có worker khác đang giữ khóa — thoát (exit 4).")
                     return 4
 
-                # Chỉ worker chính đang giữ khóa mới nạp log Kakao QC-INJ
+                # Chỉ worker chính đang giữ khóa mới nạp log Kakao QC-INJ (bỏ qua khung 02:00–03:30:
+                # Dreaming chụp và chép đè memory/ gồm qc/ nên không được ghi song song)
                 try:
                     qc_cfg = cfg.get("qc_import") or {}
-                    if isinstance(qc_cfg, dict) and qc_cfg.get("enabled", True):
+                    now_dt = datetime.now()
+                    hhmm = now_dt.hour * 60 + now_dt.minute
+                    if isinstance(qc_cfg, dict) and qc_cfg.get("enabled", True) and not (120 <= hhmm <= 210):
                         qc_interval = max(30, int(qc_cfg.get("check_interval_sec", 600)))
                         now_qc = time.monotonic()
                         if last_qc_import is None or (now_qc - last_qc_import) >= qc_interval:
                             last_qc_import = now_qc
-                            qc_inbox = Path(str(qc_cfg.get("inbox_dir") or r"D:\MES_NhanFile"))
+                            qc_inbox = Path(str(qc_cfg.get("inbox_dir") or r"D:\MES_KakaoQC\inbox"))
                             if qc_inbox.exists() and qc_inbox.is_dir():
                                 qc_res = qc_kakao.import_files(
                                     Path(cfg["memory_dir"]),

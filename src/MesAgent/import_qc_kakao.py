@@ -17,13 +17,13 @@ def main() -> int:
 
     ap = argparse.ArgumentParser(description="Nạp log KakaoTalk nhóm QC-INJ vào mes_memory/qc/")
     ap.add_argument("--config", default=r"C:\InjectionMES\MesAgent\config.json", help="Đường dẫn tệp config.json")
-    ap.add_argument("--inbox", default=None, help=r"Thư mục chứa file KakaoTalk_*.txt (mặc định đọc từ config hoặc D:\MES_NhanFile)")
+    ap.add_argument("--inbox", default=None, help=r"Thư mục chứa file KakaoTalk_*.txt (mặc định đọc từ config hoặc D:\MES_KakaoQC\inbox)")
     ap.add_argument("--force", action="store_true", help="Ép phân tích lại toàn bộ tệp dù không đổi mtime/size")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
     qc_cfg = cfg.get("qc_import") or {}
-    inbox_dir = Path(args.inbox or qc_cfg.get("inbox_dir") or r"D:\MES_NhanFile")
+    inbox_dir = Path(args.inbox or qc_cfg.get("inbox_dir") or r"D:\MES_KakaoQC\inbox")
     pattern = str(qc_cfg.get("pattern") or "KakaoTalk_*.txt")
 
     res = import_files(
