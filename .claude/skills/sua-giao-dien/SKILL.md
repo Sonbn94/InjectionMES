@@ -39,6 +39,7 @@ Mọi việc sửa giao diện: **chưa đụng code** cho tới khi anh duyệt
 Đặc tả ngắn gồm: mô tả trước → sau; cỡ màn hình; `target_files`; luật trong `LUAT_UI.md` (dán nguyên khối "Luật bắt buộc"); "**không đổi hàm dùng chung** ngoài danh sách trang đã liệt kê; nếu buộc phải đổi → liệt kê trang ảnh hưởng"; màu chỉ dùng biến trong `CHUAN_THI_GIAC.md` (không thêm mã màu mới); giao luôn kịch bản thử `CongCu/MayChuThu/KichBan/<Trang>_<Viec>.mjs` (mẫu `VD_TongQuan.mjs`) + cập nhật `huongdan.html` nếu nhãn / bố cục người dùng thấy thay đổi. `app.js` ≤ ~80 dòng / lượt.
 
 ## 5. Thử + duyệt ảnh (`thu-may-chu-thu`)
+**Chỉ sửa giao diện** (JS hiển thị / CSS / HTML tĩnh, không đổi API, SQL, C#, `Access`, đăng nhập) → **KHÔNG chạy thử MES_THU** (anh Sơn chốt 09/12/2026): ảnh mô phỏng đã duyệt (mục 3b) + review diff + `node --check` là đủ → đóng gói `DongGoi -Cai` thẳng. Các bước dưới chỉ dùng khi có đụng logic / API / dữ liệu.
 1. Review diff bằng `hoi` (hoặc agent `mes-reviewer`): soát thêm `innerHTML` với dữ liệu, `type="number"`, mã màu `#xxxxxx` mới, chữ hướng dẫn trên màn hình.
 2. `DongBo` → chạy kịch bản: 1366×768, 1280×768, 375×812 (+ 375×420 nếu có ô nhập). Đạt khi: không cuộn ngang, `DO_TRAN` = 0, nhãn không xuống dòng, chiều cao thẻ ổn định, không lỗi JS, gán tạm dữ liệu dài nhất vẫn đạt, trang dùng chung hàm bị sửa cũng đạt.
 3. **Gửi ảnh trước / sau cho anh Sơn** (SendUserFile, `display: "render"`, caption: màn hình + cỡ + dữ liệu giả nếu có) → **chờ anh duyệt**.
