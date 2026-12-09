@@ -8,7 +8,8 @@
 param(
     [string]$RoomName = "INJECTION & QC TEAM",
     [string]$OutDir   = "E:\KakaoQC\_kakao_export",
-    [int]$KeepDays    = 7
+    [int]$KeepDays    = 7,
+    [string]$DoneDialogTitle = "Export Chats"
 )
 
 $ErrorActionPreference = "Stop"
@@ -28,6 +29,7 @@ public class W32 {
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
 }
 "@
 
@@ -56,6 +58,45 @@ function Focus-Window($h) {
     [void][W32]::SetForegroundWindow($h)
     Start-Sleep -Milliseconds 600
     return ([W32]::GetForegroundWindow() -eq $h)
+}
+
+function Close-ExportDialog($title = $DoneDialogTitle) {
+    try {
+        $kakaoPids = @(Get-Process -Name "KakaoTalk" -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+        if ($kakaoPids.Count -eq 0) {
+            Log "Khong thay hop thoai $title (bo qua)."
+            return $false
+        }
+        for ($i = 0; $i -lt 15; $i++) {
+            $script:dlgFound = [IntPtr]::Zero
+            [W32]::EnumWindows({
+                param($h, $p)
+                if ([W32]::IsWindowVisible($h)) {
+                    $sb = New-Object System.Text.StringBuilder 512
+                    [void][W32]::GetWindowText($h, $sb, 512)
+                    [uint32]$procId = 0
+                    [void][W32]::GetWindowThreadProcessId($h, [ref]$procId)
+                    if ($sb.ToString() -eq $title -and $kakaoPids -contains [int]$procId) {
+                        $script:dlgFound = $h
+                        return $false
+                    }
+                }
+                return $true
+            }, [IntPtr]::Zero) | Out-Null
+            if ($script:dlgFound -ne [IntPtr]::Zero) {
+                [void][W32]::PostMessage($script:dlgFound, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+                Start-Sleep -Milliseconds 300
+                Log "Da dong hop thoai $title."
+                return $true
+            }
+            Start-Sleep -Milliseconds 500
+        }
+        Log "Khong thay hop thoai $title (bo qua)."
+        return $false
+    } catch {
+        Log ("Loi khi dong hop thoai {0}: {1}" -f $title, $_.Exception.Message)
+        return $false
+    }
 }
 
 # ---------------------------------------------------------------
@@ -102,6 +143,7 @@ for ($i = 0; $i -lt 60; $i++) {
         $last = $size
     }
 }
+Close-ExportDialog | Out-Null
 [void][W32]::ShowWindow($h, 6)   # thu nho lai phong chat
 
 if (-not $ok) { Log "LOI: khong thay file $outFile sau 30 giay."; exit 5 }
