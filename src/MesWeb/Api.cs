@@ -700,14 +700,15 @@ namespace MesWeb
                     "s AS (SELECT *, DATEDIFF(second, StartTime, EndTime) AS Sec FROM e), " +
                     "g AS (SELECT *, SUM(CASE WHEN Status = 1 AND Sec >= @run THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS Grp, " +
                     "  SUM(CASE WHEN Status = 1 THEN Sec ELSE 0 END) OVER (PARTITION BY MachineId ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS RunCum FROM s), " +
+                    // 09/12/2026: không cắt cụt đuôi (tự nối) – tránh lặp đuôi
                     "k AS (SELECT Id, MachineId, Grp, StartTime, ReasonCode, Note, UpdatedBy, RunCum, " +
-                    "  CASE WHEN ReasonCode IS NOT NULL AND ISNULL(UpdatedBy, N'') NOT LIKE N'% (tự nối)' THEN 1 ELSE 0 END AS IsManual, " +
-                    "  SUM(CASE WHEN ReasonCode IS NOT NULL AND ISNULL(UpdatedBy, N'') NOT LIKE N'% (tự nối)' THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId, Grp ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS C FROM g WHERE Status IN (2, 3) OR (@incOff = 1 AND Status = 0)), " +
+                    "  CASE WHEN ReasonCode IS NOT NULL AND ISNULL(UpdatedBy, N'') NOT LIKE N'% (tự nối%' THEN 1 ELSE 0 END AS IsManual, " +
+                    "  SUM(CASE WHEN ReasonCode IS NOT NULL AND ISNULL(UpdatedBy, N'') NOT LIKE N'% (tự nối%' THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId, Grp ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS C FROM g WHERE Status IN (2, 3) OR (@incOff = 1 AND Status = 0)), " +
                     "p AS (SELECT Id, ReasonCode AS Own, C, RunCum, MAX(CASE WHEN IsManual = 1 THEN ReasonCode END) OVER (PARTITION BY MachineId, Grp, C) AS ReasonCode, " +
                     "  MAX(CASE WHEN IsManual = 1 THEN Note END) OVER (PARTITION BY MachineId, Grp, C) AS Note, " +
                     "  MAX(CASE WHEN IsManual = 1 THEN UpdatedBy END) OVER (PARTITION BY MachineId, Grp, C) AS UpdatedBy, " +
                     "  MAX(CASE WHEN IsManual = 1 THEN RunCum END) OVER (PARTITION BY MachineId, Grp, C) AS RunAtReason FROM k) " +
-                    "UPDATE se SET ReasonCode = p.ReasonCode, Note = ISNULL(se.Note, p.Note), UpdatedBy = CASE WHEN p.UpdatedBy LIKE N'% (tự nối)' THEN p.UpdatedBy ELSE LEFT(ISNULL(p.UpdatedBy, N'') + N' (tự nối)', 50) END " +
+                    "UPDATE se SET ReasonCode = p.ReasonCode, Note = ISNULL(se.Note, p.Note), UpdatedBy = CASE WHEN p.UpdatedBy LIKE N'% (tự nối)' THEN p.UpdatedBy ELSE LEFT(ISNULL(p.UpdatedBy, N''), 41) + N' (tự nối)' END " +
                     "OUTPUT inserted.StartTime FROM dbo.StatusEvent se JOIN p ON p.Id = se.Id WHERE se.ReasonCode IS NULL AND p.Own IS NULL AND p.C > 0 AND (p.RunCum - ISNULL(p.RunAtReason, p.RunCum)) < @run", "@run", run, "@incOff", incOff);
                 if (fb.Rows.Count > 0)
                 {

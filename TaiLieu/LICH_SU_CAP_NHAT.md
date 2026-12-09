@@ -7,6 +7,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-09d – Lý do dừng: gán đúng thay cho Lý do khác (gói 2026-12-09c_ly_do_khac_gan_dung)
+- **Lý do:** phân tích 03–09/12: các đoạn gán KHAC có ghi chú gần hết thuộc mã có sẵn ("stop 5h"/"hết kh"/"đủ kế hoạch" = Không có KHSX bị tính nhầm dừng ngoài kế hoạch ~1.485 phút; "vệ sinh khuôn", "đứt gét", "test khuôn", "chỉnh robot", "jic khoan gết"…); gợi ý cũ chỉ khớp tên chip, không bắt viết tắt và bỏ qua mã không có chip.
+- **Nội dung:** (1) `app.js`: hàm dùng chung `dtNorm` + `dtGuessReasons` (luật từ khóa khớp nguyên từ theo cài đặt mới `dtOtherKeywords` → khớp tên chip cấp 2 → danh sách tĩnh `dtOtherSuggest`); chip gợi ý hiện khi chọn Khác hoặc chưa chọn mã mà đã gõ ghi chú, gợi ý được cả mã không có chip (KHONGKH); `dtAssign` hỏi lại "Chuyển / Giữ Khác" khi lưu Khác mà ghi chú giống lý do có sẵn (cả gán từng lần và hàng loạt). (2) `SysSettings.cs` + `SYS_DEF`: cài đặt `dtOtherKeywords` (MÃ[:Tên cấp 2]=từ1|từ2;…), mặc định gồm viết tắt thực tế; tẩy nòng / làm sạch trục vít / chấm đen / lỏng màu → Chất lượng (anh Sơn 09/12: nguyên nhân chấm đen, lỏng màu). (3) `Api.cs` tự nối: không cắt cụt đuôi (LEFT 41 + " (tự nối)"), nhận diện dòng tự nối bằng "% (tự nối%" — trước đây tên dài bị cắt đuôi rồi nối lặp. (4) SQL `90_LyDoKhacGanDung.sql`: thêm chip MAYHONG "Máy phụ trợ (nước nóng / bơm mỡ / băng tải)", CHATLUONG "Tẩy nòng / Làm sạch trục vít"; dọn UpdatedBy bị lặp/cắt cụt "(tự nối)" (661 dòng), giữ nguyên "(tự gán thay khuôn)". (5) `huongdan.html` + kịch bản `LyDoKhacGoiY.mjs`.
+- **Cài:** 09/12/2026 08:55 (Web + SQL 90 lên MES; Collector không cài). Backup: `C:\InjectionMES\Backup\2026-12-09c_ly_do_khac_gan_dung_20261209_085454`.
+- **Kiểm tra:** ChuTrinh ĐẠT – MES_THU downtime/machine/oee/settings × 3 cỡ: 4 trang × 3 cỡ – 0 lỗi; kịch bản gợi ý + kiểm từ khóa (stop 5h→KHONGKH, jic khoan gết→MAYHONG, đứt gét→KHUON, tét khuôn→THUKHUON, tẩy nòng…→CHATLUONG, đã xử lý xong→không gợi ý) đạt; review mes-reviewer. Sau cài trên MES: 2 chip mới có (MAYHONG 80, CHATLUONG 55), dòng UpdatedBy lặp "(tự nối) (tự…" = 0, web trả 200.
+- **Dữ liệu:** 09/12 09:00 chuyển 115 đoạn KHAC có ghi chú (08–09/12) bằng SqlClient trong 1 giao dịch: 107 → `KHONGKH` ("stop 5h", "hết kh", "đủ kế hoạch", 1.485 phút), 6 → `CHATLUONG` · "Tẩy nòng / Làm sạch trục vít", 2 → `KHUON` · "Đổi màu / Vệ sinh nòng" ("phòi nhựa"); giữ KHAC "đã xử lý xong"; chạy lại `usp_CalcOee` 08–09/12. Các đoạn KHAC không ghi chú (2.707, chủ yếu trước 02/12) giữ nguyên.
+- **Quay lại:** `git revert` commit; SQL 90 chỉ thêm chip (tắt Active nếu không cần) và chuẩn hóa chuỗi UpdatedBy.
+
+---
 ## 2026-12-09c – Rút gọn trang Cài đặt hệ thống (gói 2026-12-09b_he_thong_rut_gon)
 - **Lý do:** Rút gọn trang Cài đặt hệ thống: thêm nút Nâng cao (ẩn thông số kỹ thuật, vẫn hiện khi tìm kiếm / Đã đổi), gộp 31 cặp/bộ thông số liên quan (vàng/đỏ, mục tiêu SMED, Chủ nhật, khóa đăng nhập…) vào 1 dòng; mặc định 61 dòng thay 175. Không đổi khóa / giá trị. Phân tích trước: 175 tùy chọn, chỉ 10 từng được chỉnh trên MES.
 - **Nội dung:** Web (JS/CSS/HDSD). `SYS_ADV` + `sysIsAdv` (khóa nâng cao, localStorage nhớ bật/tắt), `SYS_ROWS` (dòng gộp, link mặc định trả cả các ô, Đã đổi = OR), CSS `.syssubs/.syssub/.sysctrl.wide/.sysscope.s-adv`, HDSD thêm tip Cài đặt hệ thống.
@@ -2792,3 +2801,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-09a_agent_tu_kiem** lúc 2026-12-09 07:35:41 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09a_agent_tu_kiem_20261209_073533`
 
 > **Đã cài gói 2026-12-09b_he_thong_rut_gon** lúc 2026-12-09 08:22:32 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09b_he_thong_rut_gon_20261209_082225`
+
+> **Đã cài gói 2026-12-09c_ly_do_khac_gan_dung** lúc 2026-12-09 08:55:02 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09c_ly_do_khac_gan_dung_20261209_085454`

@@ -1,0 +1,1 @@
+﻿Giảm gán "Lý do khác" sai: nhận ra lý do từ ghi chú theo từ khóa, hỏi lại khi lưu Khác; sửa lỗi lặp đuôi (tự nối); thêm chip cấp 2.

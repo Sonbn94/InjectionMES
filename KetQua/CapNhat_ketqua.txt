@@ -1,22 +1,26 @@
-﻿CẬP NHẬT – 2026-12-09 08:22:25
-Gói: 2026-12-09b_he_thong_rut_gon
+﻿CẬP NHẬT – 2026-12-09 08:54:54
+Gói: 2026-12-09c_ly_do_khac_gan_dung
 Lý do / nội dung:
-   Rút gọn trang Cài đặt hệ thống: thêm nút Nâng cao (ẩn thông số kỹ thuật, vẫn hiện khi tìm kiếm / Đã đổi), gộp 31 cặp/bộ thông số liên quan (vàng/đỏ, mục tiêu SMED, Chủ nhật, khóa đăng nhập…) vào 1 dòng; mặc định 61 dòng thay 175. Không đổi khóa / giá trị.
+   Giảm gán "Lý do khác" sai: nhận ra lý do từ ghi chú theo từ khóa, hỏi lại khi lưu Khác; sửa lỗi lặp đuôi (tự nối); thêm chip cấp 2.
+1. Chạy 90_LyDoKhacGanDung.sql ...
+   Changed database context to 'MES'.
+   90_LyDoKhacGanDung: đã dọn 661 dòng StatusEvent.UpdatedBy
+   90_LyDoKhacGanDung: xong
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-09b_he_thong_rut_gon_20261209_082225\Web
-   + wwwroot\app.css
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-09c_ly_do_khac_gan_dung_20261209_085454\Web
+   + MesWeb.exe
    + wwwroot\app.js
    + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261209.log:
-     2026-12-09 07:58:08 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-09 08:05:08 Lý do dừng tự động: đã gán 10 sự kiện.
-     2026-12-09 08:22:25 === MesWeb đã dừng ===
-     2026-12-09 08:22:28 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-09 08:22:28 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-09 08:45:59 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-09 08:47:59 Lý do dừng tự động: đã gán 2 sự kiện.
+     2026-12-09 08:54:54 === MesWeb đã dừng ===
+     2026-12-09 08:54:58 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-09 08:54:58 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-09b_he_thong_rut_gon_20261209_082225\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-09c_ly_do_khac_gan_dung_20261209_085454\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

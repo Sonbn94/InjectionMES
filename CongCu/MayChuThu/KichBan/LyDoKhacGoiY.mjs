@@ -32,5 +32,22 @@ export default async function ({ go, size, ev, shot, sleep, log, DO_TRAN, errors
     await ev(`document.querySelector('.overlay.dtq .dlgx').click()`);
     await sleep(300);
   }
+  const kwCheck = await ev(`(() => {
+    const r1 = dtGuessReasons('stop 5h', false);
+    const r2 = dtGuessReasons('sửa jic khoan gết', false);
+    const r3 = dtGuessReasons('đứt gét', false);
+    const r4 = dtGuessReasons('tét khuôn', false);
+    const r5 = dtGuessReasons('đã xử lý xong', false); const r6 = dtGuessReasons('tẩy nòng làm sạch trục vít', false);
+    return {
+      ok: (r1[0] && r1[0].code) === 'KHONGKH'
+        && (r2[0] && r2[0].code) === 'MAYHONG'
+        && (r3[0] && r3[0].code) === 'KHUON'
+        && (r4[0] && r4[0].code) === 'THUKHUON' && (r6[0] && r6[0].code) === 'CHATLUONG'
+        && r5.length === 0,
+      r1: r1[0], r2: r2[0], r3: r3[0], r4: r4[0], n5: r5.length
+    };
+  })()`);
+  log('kwCheck', JSON.stringify(kwCheck));
+  if (!kwCheck.ok) throw new Error('dtGuessReasons sai: ' + JSON.stringify(kwCheck));
   log("loi JS", JSON.stringify(errors()));
 }

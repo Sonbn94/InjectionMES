@@ -156,6 +156,7 @@ var SYS_DEF = { oeeGoodPct: 85, oeeWarnPct: 60, moldChangeWarnMin: 60, moldChang
   srvCpuWarn: 70, srvCpuBad: 90, srvRamWarn: 80, srvRamBad: 90, srvDiskCWarnGB: 50, srvDiskCBadGB: 20, srvDiskDataWarnGB: 100, srvDiskDataBadGB: 20, srvSqlWarnMs: 50, srvSqlBadMs: 200,
   srvWebWarnMs: 300, srvWebBadMs: 1000, srvCollectorWarnSec: 120, srvCollectorBadSec: 300, rememberDays: 30, pwMinLen: 8, pwNeedMix: true, dtDetailMinMinutes: 30,
   dtOtherSuggest: 'KHUON:Vệ sinh khuôn,KHUON:Đứt gate / Tắc nhựa,VATLIEU:Hết SUS / Insert,VATLIEU:Hết nhựa,MAYHONG:Robot lấy SP,THUKHUON:Test máy / Hiệu chuẩn,KHUON:Chỉnh thông số ép',
+  dtOtherKeywords: 'MAYHONG:Jig=jig|jic|dap get|dap gate|cat gate|cat get|khoan get|khoan gate;MAYHONG:Robot lấy SP=robot;MAYHONG:Gia nhiệt / Đầu phun=hong nhiet|gia nhiet;MAYHONG:Máy phụ trợ=may nuoc|bom mo|bang tai;THUKHUON:Test máy / Hiệu chuẩn=test may|tet may;THUKHUON:Test mẫu R&D=rd|r&d;THUKHUON:Thử khuôn mới=test khuon|tet khuon|thu khuon;KHONGKH=het kh|het ke hoach|du ke hoach|du kh|khong co ke hoach|ko co ke hoach|kg co ke hoach|khong kh|ko kh|stop 5h|nghi ca;NHANSU:Không có người thay máy=nguoi thay may|thay may;NHANSU:Dừng giải lao=giai lao|an com|gio an|di an;VATLIEU:Hết SUS / Insert=het sus|het insert|sus;VATLIEU:Hết nhựa=het nhua;KHUON:Vệ sinh khuôn=ve sinh khuon;KHUON:Đứt gate / Tắc nhựa=gate|get|gete|tac nhua|ket nhua;KHUON:Kẹt pin / Chốt đẩy / Slide=ket pin|ket bin|chot day|slide;CHATLUONG:Tẩy nòng / Làm sạch trục vít=tay nong|lam sach truc vit|cham den|long mau;KHUON:Đổi màu / Vệ sinh nòng=doi mau|phoi nhua;KHUON:Chỉnh thông số ép=chinh cam|chinh thong so;CHATLUONG:Chờ QC duyệt mẫu=qc',
   serverIp: '192.168.70.250', vpnIp: '100.111.198.54',
   agentChatMinRole: 'Supervisor', agentChatDailyTokens: 300000 };
 function sysv(k) { var x = state.sys; return x && x[k] !== undefined && x[k] !== null ? x[k] : SYS_DEF[k]; }
@@ -3864,33 +3865,110 @@ function dtNoteBox() {
   Object.defineProperty(box, 'workflow', { get: function () { return wfVal; }, set: function (v) { wfVal = ''; if (v) setWf(v); else setWf(''); } });
   return box;
 }
+function dtNorm(s) {
+  var x = String(s || '').toLowerCase().replace(/đ/g, 'd');
+  return (x.normalize ? x.normalize('NFD') : x).replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9&]+/g, ' ').trim();
+}
+function dtGuessReasons(noteText, withStatic) {
+  var reasons = dtReasons(), rName = {}, activeL2 = {};
+  reasons.forEach(function (x) {
+    if (!x || !x.id || x.id === 'KHAC') return;
+    var id = String(x.id).toUpperCase();
+    if (!rName[id]) rName[id] = String(x.name || id).replace(/ \(có kế hoạch\)$/, '');
+    if (!activeL2[id]) activeL2[id] = dtL2List(id);
+  });
+  var out = [], seen = {};
+  function addItem(code, l2) {
+    var k = code + '|' + l2;
+    if (seen[k] || out.length >= 8) return;
+    seen[k] = 1;
+    out.push({ code: code, reasonName: rName[code] || code, l2: l2 });
+  }
+  var q = dtNorm(noteText), padded = q ? ' ' + q + ' ' : '';
+  if (padded) {
+    String(sysv('dtOtherKeywords') || '').split(';').forEach(function (rule) {
+      if (out.length >= 8) return;
+      var eq = rule.indexOf('=');
+      if (eq <= 0) return;
+      var left = rule.slice(0, eq).trim(), kws = rule.slice(eq + 1);
+      var col = left.indexOf(':');
+      var code = (col >= 0 ? left.slice(0, col) : left).trim().toUpperCase();
+      var want = col >= 0 ? left.slice(col + 1).trim() : '';
+      if (!code || code === 'KHAC' || !rName[code]) return;
+      var hit = kws.split('|').some(function (kw) {
+        var k = dtNorm(kw);
+        return k && padded.indexOf(' ' + k + ' ') >= 0;
+      });
+      if (!hit) return;
+      var l2 = '', list = activeL2[code];
+      if (want && list && list.length) {
+        var wn = dtNorm(want);
+        l2 = list.filter(function (lbl) { return dtNorm(lbl) === wn; })[0]
+          || list.filter(function (lbl) { return dtNorm(lbl).indexOf(wn) >= 0; })[0] || '';
+      }
+      addItem(code, l2);
+    });
+  }
+  if (q.length >= 3) {
+    var qWords = q.split(' ').filter(function (w) { return w.length >= 3; });
+    reasons.forEach(function (x) {
+      var code = String(x.id || '').toUpperCase();
+      if (!code || code === 'KHAC' || !activeL2[code]) return;
+      activeL2[code].forEach(function (lbl) {
+        var nm = dtNorm(lbl);
+        if (nm.indexOf(q) >= 0) { addItem(code, lbl); return; }
+        var nWords = nm.split(' ').filter(Boolean), hits = 0, used = {};
+        qWords.forEach(function (w) { if (!used[w] && nWords.indexOf(w) >= 0) { used[w] = 1; hits++; } });
+        if (hits >= (nWords.length <= 2 ? 1 : 2)) addItem(code, lbl);
+      });
+    });
+  }
+  if (withStatic) {
+    String(sysv('dtOtherSuggest') || '').split(',').forEach(function (raw) {
+      var p = raw.trim(), ix = p.indexOf(':');
+      if (ix <= 0) return;
+      var code = p.slice(0, ix).trim().toUpperCase(), want = p.slice(ix + 1).trim();
+      if (!code || code === 'KHAC' || !want || !activeL2[code]) return;
+      var match = activeL2[code].filter(function (lbl) { return lbl === want || dtNorm(lbl) === dtNorm(want); })[0];
+      if (match) addItem(code, match);
+    });
+  }
+  return out;
+}
 /** Gán lý do cho các dòng (lần dừng gộp hoặc từng sự kiện); kèm chi tiết cấp 2 và trạng thái xử lý. */
 function dtAssign(rows, grouped, code, note, reasonL2, workflowStatus) {
   var noteTrim = String(note || '').trim(), l2 = Array.isArray(reasonL2) ? reasonL2 : [];
-  if (code === 'KHAC' && noteTrim.length < 5 && !l2.length) {
-    var m0 = 'Lý do Khác: bắt buộc nhập ghi chú (từ 5 ký tự).';
-    toast(m0, true); return Promise.reject(new Error(m0));
-  }
-  var rObj = (state.lookups.reasons || []).filter(function (x) { return x.id === code; })[0];
-  var planned = rObj && / \(có kế hoạch\)$/.test(rObj.name);
-  var detailMin = Number(sysv('dtDetailMinMinutes')) || 30;
-  var maxMin = rows.reduce(function (mx, x) { return Math.max(mx, Number(x.Minutes) || 0); }, 0);
-  if (!planned && code !== 'DUNGNGAN' && detailMin > 0 && maxMin >= detailMin && !l2.length && noteTrim.length < 5) {
-    var m1 = 'Dừng sự cố từ ' + detailMin + ' phút: chọn ít nhất 1 chi tiết cấp 2 hoặc nhập ghi chú (từ 5 ký tự).';
-    toast(m1, true); return Promise.reject(new Error(m1));
-  }
-  var body;
-  if (rows.length === 1 && rows[0].logId) {
-    body = { logId: rows[0].logId, reason: code, note: noteTrim, reasonL2: l2, workflowStatus: workflowStatus || '' };
-  } else {
-    var ids = [];
-    rows.forEach(function (r) { if (r.Ids) String(r.Ids).split(',').forEach(function (x) { ids.push(+x); }); else ids.push(r.Id); });
-    body = { ids: ids, reason: code, note: noteTrim, reasonL2: l2, workflowStatus: workflowStatus || '', groups: grouped ? rows.length : '' };
-  }
-  return api('POST', '/api/downtime/reason', body).then(function () {
-    var u = lsJson('mes.dtUse', {}); u[code] = (u[code] || 0) + 1; lsJsonSet('mes.dtUse', u);
-    if (noteTrim) { var ns = lsJson('mes.dtNotes', []).filter(function (t) { return t !== noteTrim; }); ns.unshift(noteTrim); lsJsonSet('mes.dtNotes', ns.slice(0, 10)); }
-    toast('Đã gán "' + (rObj ? rObj.name : code) + '" cho ' + rows.length + (grouped ? ' lần dừng.' : ' dòng.'));
+  var guess = (code === 'KHAC' && noteTrim && !l2.length) ? dtGuessReasons(noteTrim, false)[0] : null;
+  var ask = guess ? confirmDlg('Ghi chú "' + noteTrim + '" giống lý do: ' + guess.reasonName + (guess.l2 ? ' · ' + guess.l2 : '') + '. Chuyển sang lý do này?',
+    { title: 'Kiểm tra Lý do khác', okText: 'Chuyển', cancelText: 'Giữ Khác', danger: false }).then(function (ok) {
+      if (ok) { code = guess.code; l2 = guess.l2 ? [guess.l2] : []; }
+    }) : Promise.resolve();
+  return ask.then(function () {
+    if (code === 'KHAC' && noteTrim.length < 5 && !l2.length) {
+      var m0 = 'Lý do Khác: bắt buộc nhập ghi chú (từ 5 ký tự).';
+      toast(m0, true); return Promise.reject(new Error(m0));
+    }
+    var rObj = (state.lookups.reasons || []).filter(function (x) { return x.id === code; })[0];
+    var planned = rObj && / \(có kế hoạch\)$/.test(rObj.name);
+    var detailMin = Number(sysv('dtDetailMinMinutes')) || 30;
+    var maxMin = rows.reduce(function (mx, x) { return Math.max(mx, Number(x.Minutes) || 0); }, 0);
+    if (!planned && code !== 'DUNGNGAN' && detailMin > 0 && maxMin >= detailMin && !l2.length && noteTrim.length < 5) {
+      var m1 = 'Dừng sự cố từ ' + detailMin + ' phút: chọn ít nhất 1 chi tiết cấp 2 hoặc nhập ghi chú (từ 5 ký tự).';
+      toast(m1, true); return Promise.reject(new Error(m1));
+    }
+    var body;
+    if (rows.length === 1 && rows[0].logId) {
+      body = { logId: rows[0].logId, reason: code, note: noteTrim, reasonL2: l2, workflowStatus: workflowStatus || '' };
+    } else {
+      var ids = [];
+      rows.forEach(function (r) { if (r.Ids) String(r.Ids).split(',').forEach(function (x) { ids.push(+x); }); else ids.push(r.Id); });
+      body = { ids: ids, reason: code, note: noteTrim, reasonL2: l2, workflowStatus: workflowStatus || '', groups: grouped ? rows.length : '' };
+    }
+    return api('POST', '/api/downtime/reason', body).then(function () {
+      var u = lsJson('mes.dtUse', {}); u[code] = (u[code] || 0) + 1; lsJsonSet('mes.dtUse', u);
+      if (noteTrim) { var ns = lsJson('mes.dtNotes', []).filter(function (t) { return t !== noteTrim; }); ns.unshift(noteTrim); lsJsonSet('mes.dtNotes', ns.slice(0, 10)); }
+      toast('Đã gán "' + (rObj ? rObj.name : code) + '" cho ' + rows.length + (grouped ? ' lần dừng.' : ' dòng.'));
+    });
   });
 }
 /** Bảng chọn nhanh cho 1 lần dừng: 1 chạm lưu ngay cho lý do đơn giản (< 30p); mở chip cấp 2 + nút Lưu cho nhóm kỹ thuật / >= 30p / Khác. */
@@ -3903,62 +3981,21 @@ function dtQuick(rows, grouped, after) {
   var info = r.Machine + ' · ' + fmtDT(r.StartTime) + ' → ' + (r.Ongoing ? 'đang dừng' : fmtDT(r.EndTime)) + ' · ' + num(r.Minutes, 1) + ' phút' +
     (r.AlarmText ? ' · lỗi: ' + r.AlarmText : '') + (r.OffMinutes > 0 ? ' · tắt máy / mất KN: ' + num(r.OffMinutes, 1) + ' phút' : '') + (r.MoldChanges ? ' · có lắp/tháo khuôn' : '');
 
-  function normTxt(s) {
-    var x = String(s || '').toLowerCase().replace(/đ/g, 'd');
-    return (x.normalize ? x.normalize('NFD') : x).replace(/[\u0300-\u036f]/g, '');
-  }
-  function buildSug() {
-    var reasons = dtReasons(), rName = {}, activeL2 = {};
-    reasons.forEach(function (x) {
-      if (!x || !x.id || x.id === 'KHAC') return;
-      var id = String(x.id).toUpperCase();
-      if (!rName[id]) rName[id] = String(x.name || id).replace(/ \(có kế hoạch\)$/, '');
-      if (!activeL2[id]) activeL2[id] = dtL2List(id) || [];
-    });
-    var out = [], seen = {};
-    function addItem(code, l2) {
-      var k = code + '|' + l2;
-      if (seen[k] || out.length >= 8) return;
-      seen[k] = 1;
-      out.push({ code: code, reasonName: rName[code] || code, l2: l2 });
-    }
-    var q = normTxt(note.value);
-    if (q.length >= 3) {
-      var qWords = q.split(/[\s/]+/).filter(function (w) { return w.length >= 3; });
-      reasons.forEach(function (x) {
-        var code = String(x.id || '').toUpperCase();
-        if (!code || code === 'KHAC' || !activeL2[code]) return;
-        activeL2[code].forEach(function (lbl) {
-          var nm = normTxt(lbl);
-          if (nm.indexOf(q) >= 0) { addItem(code, lbl); return; }
-          var nWords = nm.split(/[\s/]+/).filter(Boolean), hits = 0, used = {};
-          qWords.forEach(function (w) { if (!used[w] && nWords.indexOf(w) >= 0) { used[w] = 1; hits++; } });
-          if (hits >= (nWords.length <= 2 ? 1 : 2)) addItem(code, lbl);
-        });
-      });
-    }
-    String(sysv('dtOtherSuggest') || '').split(',').forEach(function (raw) {
-      var p = raw.trim(), ix = p.indexOf(':');
-      if (ix <= 0) return;
-      var code = p.slice(0, ix).trim().toUpperCase(), want = p.slice(ix + 1).trim();
-      if (!code || code === 'KHAC' || !want || !activeL2[code]) return;
-      var match = activeL2[code].filter(function (lbl) { return lbl === want || normTxt(lbl) === normTxt(want); })[0];
-      if (match) addItem(code, match);
-    });
-    return out;
-  }
+  function buildSug() { return dtGuessReasons(note.value, true); }
   function drawSug(code) {
     clear(sugBox);
-    if (code !== 'KHAC') { sugBox.style.display = 'none'; return; }
-    var items = buildSug();
+    if (code !== 'KHAC' && (code || note.value.length < 3)) { sugBox.style.display = 'none'; return; }
+    var items = code === 'KHAC' ? buildSug() : dtGuessReasons(note.value, false);
     if (!items.length) { sugBox.style.display = 'none'; return; }
     sugBox.style.display = '';
     items.forEach(function (it) {
+      var kids = [it.l2 || it.reasonName];
+      if (it.l2) kids.push(h('small', { text: ' · ' + it.reasonName }));
       sugBox.appendChild(h('button', { type: 'button', class: 'dtq-sugchip', onclick: function () {
-        selL2 = [it.l2];
+        selL2 = it.l2 ? [it.l2] : [];
         pad.value = it.code;
         pad.onPick(it.code);
-      } }, [it.l2, h('small', { text: ' · ' + it.reasonName })]));
+      } }, kids));
     });
   }
   function needsDetail(code) {
@@ -4012,7 +4049,7 @@ function dtQuick(rows, grouped, after) {
       submit(code);
     }
   }, curCode, r.Suggest);
-  note.input.addEventListener('input', function () { if (pad.value === 'KHAC') drawSug('KHAC'); });
+  note.input.addEventListener('input', function () { if (pad.value === 'KHAC' || !pad.value) drawSug(pad.value); });
   drawSug(curCode);
   drawL2(curCode);
   if (curCode && (curCode === 'KHAC' || stopMin >= detailMin))
