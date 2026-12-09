@@ -121,7 +121,7 @@ namespace MesWeb
             if (ip == null || !System.Net.IPAddress.IsLoopback(ip))
                 throw new ApiException(403, "Chỉ khởi tạo được từ chính máy chủ (localhost).");
             string user = c.Need("userName"), pass = c.S("password", "");
-            string err = Passwords.CheckStrength(pass);
+            string err = Passwords.CheckStrength(pass, user);
             if (err != null) throw new ApiException(400, err);
             Sql.Tx(tx =>
             {
@@ -142,8 +142,16 @@ namespace MesWeb
             // khóa theo IP (4×) và theo user ngoài LAN (2×) dùng hằng số tránh 1 IP thử nhiều tài khoản hoặc nhiều IP dò 1 tài khoản Internet
             int lockIp = LoginThrottle.Check(ipKey), lockUser = lan ? 0 : LoginThrottle.Check(userKey);
             int lockKey = (lockIp > 0 || lockUser > 0) ? LoginThrottle.Check(key) : LoginThrottle.Begin(key);
+            if (lockIp == 0 && lockUser == 0 && lockKey > 0)
+                NotifyApi.Security("lockuip|" + c.Client + "|" + user, "Khóa đăng nhập: sai mật khẩu nhiều lần",
+                    "Tài khoản " + user + " từ địa chỉ " + c.Client + " nhập sai quá nhiều lần. Tạm khóa " + SysSettings.Int("loginLockMin") + " phút.");
             int locked = Math.Max(lockKey, Math.Max(lockIp, lockUser));
             if (locked > 0) throw new ApiException(429, "Đăng nhập sai quá nhiều lần. Thử lại sau " + locked + " giây.");
+            if (NetZone.PlainOutside(c.Client, WebServer.IsHttps(c)))
+            {
+                Sql.Audit(user, c.Client, "Đăng nhập bị chặn", "ngoài mạng công ty qua HTTP (không mã hóa)");
+                throw new ApiException(403, "Từ ngoài mạng công ty phải đăng nhập qua HTTPS (địa chỉ https://…:8443).");
+            }
 
             var t = Sql.Query("SELECT UserId, UserName, FullName, Role, PasswordHash, Salt, Iterations, Active, MustChangePassword, VpnAccess FROM dbo.AppUser WHERE UserName = @u", "@u", user);
             if (t.Rows.Count != 1) Passwords.Verify(pass, DummySalt, Passwords.DefaultIterations, DummySalt);   // cùng thời gian dù tên không có (không lộ tên đăng nhập)
@@ -151,8 +159,14 @@ namespace MesWeb
                       && Passwords.Verify(pass, (byte[])t.Rows[0]["Salt"], Convert.ToInt32(t.Rows[0]["Iterations"]), (byte[])t.Rows[0]["PasswordHash"]);
             if (!ok)
             {
-                LoginThrottle.Begin(ipKey, 4);
-                if (!lan) LoginThrottle.Begin(userKey, 2);
+                int a = LoginThrottle.Begin(ipKey, 4);
+                int b = !lan ? LoginThrottle.Begin(userKey, 2) : 0;
+                if (a > 0)
+                    NotifyApi.Security("lockip|" + c.Client, "Khóa đăng nhập: dò mật khẩu",
+                        "Địa chỉ " + c.Client + " nhập sai quá nhiều lần (lần cuối: tài khoản " + user + "). Tạm khóa " + SysSettings.Int("loginLockMin") + " phút.");
+                if (b > 0)
+                    NotifyApi.Security("lockuser|" + user, "Khóa đăng nhập: dò mật khẩu tài khoản",
+                        "Tài khoản " + user + " bị nhập sai mật khẩu nhiều lần từ ngoài mạng công ty (lần cuối từ " + c.Client + "). Tạm khóa " + SysSettings.Int("loginLockMin") + " phút.");
                 Sql.Audit(user, c.Client, "Đăng nhập thất bại");
                 throw new ApiException(401, "Sai tên đăng nhập hoặc mật khẩu, hoặc tài khoản đã bị khóa.");
             }
@@ -169,6 +183,17 @@ namespace MesWeb
             s.MustChange = Convert.ToBoolean(r["MustChangePassword"]);
             s.Vpn = Convert.ToBoolean(r["VpnAccess"]);
             Sql.Exec("UPDATE dbo.AppUser SET LastLogin = SYSDATETIME() WHERE UserId = @id", "@id", s.UserId);
+            if (!lan)
+            {
+                try
+                {
+                    var seen = Sql.Scalar("SELECT TOP 1 1 FROM dbo.AuditLog WHERE Action = N'Đăng nhập' AND UserName = @u AND Computer = @c AND Ts >= DATEADD(day, -90, SYSDATETIME())", "@u", s.UserName, "@c", c.Client);
+                    if (seen == null || seen == DBNull.Value)
+                        NotifyApi.Security("newip|" + s.UserName + "|" + c.Client, "Đăng nhập từ địa chỉ ngoài mới",
+                            "Tài khoản " + s.UserName + " vừa đăng nhập từ " + c.Client + " (ngoài mạng công ty, lần đầu trong 90 ngày).");
+                }
+                catch { }
+            }
             Sql.Audit(s.UserName, c.Client, "Đăng nhập");
             c.SetCookies.Add(WebServer.SessionCookie(c, s.Token));
             // Ghi nhớ đăng nhập (21/11/2026): mã cũ của thiết bị (nếu có) bỏ đi, tích ô thì cấp mã mới
@@ -194,7 +219,7 @@ namespace MesWeb
             if (t.Rows.Count != 1 || !Passwords.Verify(old, (byte[])t.Rows[0]["Salt"], Convert.ToInt32(t.Rows[0]["Iterations"]), (byte[])t.Rows[0]["PasswordHash"]))
                 throw new ApiException(400, "Mật khẩu hiện tại không đúng.");
             if (pw == old) throw new ApiException(400, "Mật khẩu mới phải khác mật khẩu cũ.");
-            string err = Passwords.CheckStrength(pw);
+            string err = Passwords.CheckStrength(pw, c.Session.UserName);
             if (err != null) throw new ApiException(400, err);
             Passwords.Set(c.Session.UserId, pw, false);
             c.Session.MustChange = false;
@@ -2197,7 +2222,7 @@ namespace MesWeb
                 string user = c.Need("userName").Trim();
                 if (user.Length == 0 || user.Length > 50 || user.IndexOfAny(new[] { '\r', '\n' }) >= 0)
                     throw new ApiException(400, "Tên đăng nhập không hợp lệ (1–50 ký tự).");
-                string err = Passwords.CheckStrength(pass);
+                string err = Passwords.CheckStrength(pass, user);
                 if (err != null) throw new ApiException(400, err);
                 if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.AppUser WHERE UserName = @u", "@u", user)) > 0) throw new ApiException(409, "Tên đăng nhập đã tồn tại.");
                 Passwords.Create(user, full, role, pass, true);
@@ -2226,7 +2251,7 @@ namespace MesWeb
             }
             if (pass != "")
             {
-                string err = Passwords.CheckStrength(pass);
+                string err = Passwords.CheckStrength(pass, newUser);
                 if (err != null) throw new ApiException(400, err);
             }
             int n = Sql.Exec("UPDATE dbo.AppUser SET UserName = @u, FullName = @f, Role = @r, Active = @a, VpnAccess = @v WHERE UserId = @id",

@@ -109,6 +109,7 @@ namespace MesWeb
             MoldConditionApi.StartAuto();               // tự chụp điều kiện đúc mỗi 60 giây
             try { PhotoStore.MigrateOld(); } catch (Exception ex) { Log("Ảnh: lỗi chuyển thư mục ảnh cũ: " + ex.Message); }   // 1 lần: ảnh cũ → Root\Mục\năm\tháng
             PhotoStore.StartCleanup();                  // xóa ảnh quá hạn lưu, mọi mục (mỗi ngày)
+            LoginThrottle.Seed();                       // khôi phục bộ đếm sai mật khẩu từ AuditLog
             NotifyApi.Start();                          // dò sự cố gửi thông báo mỗi 30 giây
             DowntimeAuto.Start();                      // tự gán lý do dừng mỗi 60 giây (30/11/2026)
             PlanApi.Start();                            // tự đọc file Excel KHSX mỗi 10 giây

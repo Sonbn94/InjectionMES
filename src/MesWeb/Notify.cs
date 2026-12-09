@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
@@ -470,6 +471,39 @@ namespace MesWeb
             finally { Interlocked.Exchange(ref _busy, 0); }
         }
         static void LogErr(string m) { if ((DateTime.Now - _lastErr).TotalMinutes >= 30) { _lastErr = DateTime.Now; Program.Log(m); } }
+
+        static readonly ConcurrentDictionary<string, DateTime> _secSent = new ConcurrentDictionary<string, DateTime>();
+
+        internal static void Security(string key, string title, string body)
+        {
+            if (!InjectionCollector.Core.SysSettings.Bool("loginAlert") || string.IsNullOrEmpty(key)) return;
+            DateTime now = DateTime.UtcNow, prev;
+            if (_secSent.TryGetValue(key, out prev) && (now - prev).TotalMinutes < 30) return;
+            _secSent[key] = now;
+            if (_secSent.Count > 500)
+                foreach (var k in _secSent.Where(kv => (now - kv.Value).TotalMinutes >= 30).Select(kv => kv.Key).ToList())
+                { DateTime old; _secSent.TryRemove(k, out old); }
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    if (!Installed()) return;
+                    string ek = key.Length > 200 ? key.Substring(0, 200) : key;
+                    string t = string.IsNullOrEmpty(title) ? "Cảnh báo bảo mật" : (title.Length > 200 ? title.Substring(0, 200) : title);
+                    string b = body == null ? "" : (body.Length > 1000 ? body.Substring(0, 1000) : body);
+                    long id = Convert.ToInt64(Sql.Scalar(
+                        "INSERT dbo.Notification (RuleCode, EventKey, Title, Body, Url, Urgent, MachineId, ResolvedAt) OUTPUT INSERTED.Id VALUES ('SECURITY', @k, @t, @b, '#audit', 0, @m, SYSDATETIME())",
+                        "@k", ek, "@t", t, "@b", b, "@m", DBNull.Value));
+                    var dt = Sql.Query("SELECT UserId FROM dbo.AppUser WHERE Active = 1 AND Role = 'Admin'");
+                    var users = new List<int>();
+                    foreach (DataRow r in dt.Rows) users.Add(Convert.ToInt32(r["UserId"]));
+                    if (users.Count > 0)
+                        Sql.Exec("INSERT dbo.NotificationUser (NotificationId, UserId) SELECT @n, CAST(value AS int) FROM STRING_SPLIT(@u, ',')", "@n", id, "@u", string.Join(",", users));
+                    Push(id, users, Load(), t, b, "#audit", false, false, "mes-sec-" + ek);
+                }
+                catch (Exception ex) { LogErr("Thông báo bảo mật: " + ex.Message); }
+            });
+        }
 
         internal static string FillText(string tpl, Dictionary<string, string> vars)
         {

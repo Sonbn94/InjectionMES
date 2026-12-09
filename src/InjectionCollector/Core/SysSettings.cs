@@ -238,7 +238,10 @@ namespace InjectionCollector.Core
             I(GSec, "loginLockMin", "Thời gian khoá đăng nhập khi sai quá ngưỡng", 5, 1, 1440, "phút", "Số phút tạm chặn đăng nhập sau khi nhập sai mật khẩu vượt số lần cho phép.", false),
             I(GSec, "pwMinLen", "Mật khẩu tối thiểu", 8, 6, 64, "ký tự", "Độ dài ký tự tối thiểu bắt buộc khi Quản trị tạo tài khoản hoặc người dùng đổi mật khẩu.", true),
             B(GSec, "pwNeedMix", "Mật khẩu phải có cả chữ và số", true, "Bật = mật khẩu bắt buộc chứa ít nhất 1 chữ cái và 1 chữ số để tăng an toàn.", true),
+            B(GSec, "pwBlockWeak", "Chặn mật khẩu dễ đoán", true, "Bật = không cho đặt mật khẩu chứa tên đăng nhập, toàn 1 ký tự lặp lại, dãy số / phím liên tiếp hoặc nằm trong danh sách mật khẩu phổ biến (12345678, password, abc12345, admin123…).", true),
             B(GSec, "vpnRestrict", "Truy cập từ ngoài mạng công ty (VPN / 4G) chỉ cho tài khoản được tick \"Cho dùng VPN\"", true, "Tắt = ai cũng đăng nhập được từ ngoài nếu vào được mạng. Bật = chỉ tài khoản được tick ở Quản trị → Người dùng.", false),
+            B(GSec, "loginHttpsOutside", "Từ ngoài mạng công ty chỉ được đăng nhập qua HTTPS", true, "Bật = máy ở ngoài (VPN / 4G / Internet) vào bằng http:// sẽ bị từ chối, phải dùng https://…:8443 để mật khẩu không đi trên mạng dạng chữ thường.", false),
+            B(GSec, "loginAlert", "Báo Quản trị khi có dấu hiệu dò mật khẩu hoặc đăng nhập từ ngoài lần đầu", true, "Gửi thông báo (chuông + đẩy nếu đã bật) tới mọi tài khoản Quản trị khi một tài khoản / địa chỉ bị khóa do sai mật khẩu nhiều lần, hoặc khi một tài khoản đăng nhập từ địa chỉ ngoài mạng công ty chưa từng dùng trong 90 ngày.", false),
             T(GSec, "lanExtra", "Dải mạng nội bộ thêm (ngoài 192.168.x, 10.x, 172.16-31.x)", "", "Dạng CIDR như 100.64.0.0/10, cách nhau dấu phẩy (chỉ nhập nếu có dải LAN riêng; để trống nếu không cần).", false),
         };
 

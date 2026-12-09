@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-09i_bao_mat_dang_nhap – Tăng cường bảo mật đăng nhập (gói 2–4)
+- **Lý do:** anh Sơn 09/12 yêu cầu tăng cường bảo mật đăng nhập; tra AuditLog thấy truy cập từ Internet qua router (SNAT 192.168.71.1) bị coi là LAN.
+- **Thay đổi:** (2) Tùy chọn `loginHttpsOutside` (mặc định bật): từ ngoài LAN đăng nhập / dùng phiên / khôi phục ghi nhớ qua HTTP → 403, phải dùng https://…:8443 (`NetZone.PlainOutside`, Api.Login, WebServer.HandleApi). (3) Tùy chọn `loginAlert`: `NotifyApi.Security` gửi thông báo loại SECURITY ("Bảo mật") tới mọi Quản trị khi khóa đăng nhập do sai nhiều lần (theo IP / tài khoản / tài khoản+IP) hoặc đăng nhập thành công từ địa chỉ ngoài chưa dùng trong 90 ngày; chống trùng 30 phút, chạy nền. `LoginThrottle.Seed()` lúc khởi động đọc "Đăng nhập thất bại" trong AuditLog để giữ đếm qua lần khởi động lại. (4) Tùy chọn `pwBlockWeak`: chặn mật khẩu chứa tên đăng nhập, 1 ký tự lặp, dãy liên tiếp, 40 mật khẩu phổ biến (chỉ khi đặt / đổi). HDSD thêm mục bảo mật.
+- **Kiểm tra:** MSBuild 0 lỗi; mes-reviewer không lỗi chặn; MES_THU 8099: tạo user mật khẩu `abc12345`/`aaaaaaaa`/`12345678`/chứa tên → 400, mạnh → OK; 6 lần sai → 429 + 1 thông báo SECURITY tới 2 Quản trị; đăng nhập HTTP từ 100.111.198.54 → 403 + AuditLog "Đăng nhập bị chặn"; ChuTrinh users,notify,syscfg 0 lỗi × 3 cỡ. Chưa thử Seed (máy chủ thử chạy /nojobs).
+- **Lưu ý:** router đang SNAT truy cập Internet thành 192.168.71.1 → gói 2/3 với truy cập Internet chỉ có tác dụng khi router giữ IP nguồn hoặc đóng chuyển cổng (việc của anh Sơn, gói 1 chưa làm).
+- **ĐÃ CÀI 09/12/2026 14:04** (chỉ Web). Sao lưu: `C:\InjectionMES\Backup\2026-12-09i_bao_mat_dang_nhap_20261209_140446`. Quay lại: khôi phục từ Backup hoặc tắt 3 tùy chọn trong Cài đặt hệ thống → Bảo mật.
+
+---
 ## 2026-12-09h_cai_dat_chu_dai – Nâng giới hạn ô chữ Cài đặt hệ thống lên 4000 ký tự
 - **Lý do:** Cài đặt hệ thống báo "Từ khóa nhận ra lý do từ ghi chú: quá dài" khi bấm Lưu (mặc định `dtOtherKeywords` ~1.100 ký tự > giới hạn 200) → không lưu được bất kỳ cài đặt nào.
 - **Sửa:** `src/MesWeb/SystemSettings.cs` dòng 57 `t.Length > 200` → `t.Length > 4000` (cột `WebSetting.Value` là nvarchar(max)).
@@ -2857,3 +2865,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-09g_kakao_qc_tai_len** lúc 2026-12-09 11:28:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09g_kakao_qc_tai_len_20261209_112757`
 
 > **Đã cài gói 2026-12-09h_cai_dat_chu_dai** lúc 2026-12-09 12:30:58 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09h_cai_dat_chu_dai_20261209_123049`
+
+> **Đã cài gói 2026-12-09i_bao_mat_dang_nhap** lúc 2026-12-09 14:04:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09i_bao_mat_dang_nhap_20261209_140446`

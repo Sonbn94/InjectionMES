@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Security.Cryptography;
 using InjectionCollector.Core;
@@ -67,6 +68,8 @@ namespace MesWeb
 
         /// <summary>Từ ngoài mạng công ty mà tài khoản không được dùng VPN → chặn (nếu Quản trị bật giới hạn).</summary>
         public static bool Blocked(string ip, bool vpnFlag) { return SysSettings.Bool("vpnRestrict") && !vpnFlag && !IsLan(ip); }
+        /// <summary>Từ ngoài mạng công ty dùng HTTP thường (không mã hóa) → chặn nếu Quản trị bật chỉ cho HTTPS.</summary>
+        public static bool PlainOutside(string ip, bool https) { return !https && SysSettings.Bool("loginHttpsOutside") && !IsLan(ip); }
     }
 
     /// <summary>Phiên đăng nhập giữ trong bộ nhớ của dịch vụ (khởi động lại dịch vụ = mọi người đăng nhập lại).</summary>
@@ -335,6 +338,30 @@ namespace MesWeb
         }
 
         public static void Success(string key) { Entry e; Map.TryRemove(key, out e); }
+
+        /// <summary>Khôi phục bộ đếm sai mật khẩu từ AuditLog khi khởi động lại dịch vụ.</summary>
+        public static void Seed()
+        {
+            try
+            {
+                int win = SysSettings.Int("loginWindowMin");
+                var dt = Sql.Query("SELECT TOP (2000) UserName, Computer, COUNT(*) AS N FROM dbo.AuditLog WHERE Action = N'Đăng nhập thất bại' AND Ts >= DATEADD(minute, -@w, SYSDATETIME()) GROUP BY UserName, Computer", "@w", win);
+                foreach (DataRow r in dt.Rows)
+                {
+                    string user = Convert.ToString(r["UserName"]);
+                    string ip = Convert.ToString(r["Computer"]);
+                    int n = Convert.ToInt32(r["N"]);
+                    bool lan = NetZone.IsLan(ip);
+                    for (int i = 0; i < n; i++)
+                    {
+                        Begin("uip|" + ip + "|" + user);
+                        Begin("ip|" + ip, 4);
+                        if (!lan) Begin("user|" + user, 2);
+                    }
+                }
+            }
+            catch { }
+        }
     }
     /// <summary>Băm mật khẩu PBKDF2 (muối ngẫu nhiên 16 byte, 100.000 vòng, kết quả 32 byte) – cùng định dạng bảng AppUser.</summary>
     internal static class Passwords
@@ -361,12 +388,37 @@ namespace MesWeb
             return diff == 0;
         }
 
+        static readonly HashSet<string> Common = new HashSet<string>
+        {
+            "12345678", "123456789", "1234567890", "87654321", "11111111", "88888888", "66668888", "12341234",
+            "123123123", "123456aa", "123456a@", "a1234567", "a12345678", "abc12345", "abc123456", "abcd1234",
+            "aa123456", "qwerty12", "qwerty123", "1q2w3e4r", "1qaz2wsx", "zaq12wsx", "password", "password1",
+            "passw0rd", "p@ssw0rd", "admin123", "admin1234", "administrator", "welcome1", "iloveyou1", "matkhau1",
+            "matkhau123", "kbtech123", "kbtech2026", "injection1", "mes12345", "mes123456", "test1234", "demo1234"
+        };
+
         /// <summary>null nếu hợp lệ, ngược lại là thông báo lỗi.</summary>
-        public static string CheckStrength(string pw)
+        public static string CheckStrength(string pw, string userName = null)
         {
             int min = SysSettings.Int("pwMinLen");   // Cài đặt hệ thống
             if (pw == null || pw.Length < min) return "Mật khẩu tối thiểu " + min + " ký tự.";
             if (SysSettings.Bool("pwNeedMix") && (!pw.Any(char.IsDigit) || !pw.Any(char.IsLetter))) return "Mật khẩu phải có cả chữ và số.";
+            if (SysSettings.Bool("pwBlockWeak"))
+            {
+                string low = pw.ToLowerInvariant();
+                if (!string.IsNullOrEmpty(userName))
+                {
+                    string u = userName.Trim().ToLowerInvariant();
+                    if (u.Length >= 3 && low.Contains(u)) return "Mật khẩu không được chứa tên đăng nhập.";
+                    int dot = u.IndexOf('.');
+                    if (dot >= 3 && low.Contains(u.Substring(0, dot))) return "Mật khẩu không được chứa tên đăng nhập.";
+                }
+                if (low.Length > 0 && low.All(ch => ch == low[0])) return "Mật khẩu không được là 1 ký tự lặp lại.";
+                if ("01234567890123456789".Contains(low) || "98765432109876543210".Contains(low)
+                    || "abcdefghijklmnopqrstuvwxyz".Contains(low) || "qwertyuiopasdfghjklzxcvbnm".Contains(low))
+                    return "Mật khẩu là dãy liên tiếp, quá dễ đoán.";
+                if (Common.Contains(low)) return "Mật khẩu này quá phổ biến, hãy chọn mật khẩu khác.";
+            }
             return null;
         }
 

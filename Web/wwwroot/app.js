@@ -9844,7 +9844,7 @@ function pageNotify(page) {
   }
   function logTab() {
     var from = h('input', { type: 'date', value: dateInput(hoursAgo(168)) }), names = {}, shown = [];
-    (S ? S.defs : []).forEach(function (d) { names[d.code] = d.name; }); names.TEST = 'Gửi thử';
+    (S ? S.defs : []).forEach(function (d) { names[d.code] = d.name; }); names.TEST = 'Gửi thử'; names.SECURITY = 'Bảo mật';
     var cols = [{ key: 'CreatedAt', label: 'Lúc', fmt: fmtDT }, { key: 'RuleCode', label: 'Loại', fmt: function (v) { return names[v] || v; } },
       { key: 'Title', label: 'Tiêu đề', wrap: true }, { key: 'Body', label: 'Nội dung', wrap: true },
       { key: 'Recipients', label: 'Người nhận / đã đọc', fmt: function (v, r) { return v + ' / ' + r.ReadCount; } },

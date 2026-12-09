@@ -1,0 +1,1 @@
+﻿Tăng cường bảo mật đăng nhập: từ ngoài mạng công ty chỉ đăng nhập qua HTTPS; báo Quản trị khi bị dò mật khẩu / đăng nhập từ địa chỉ ngoài mới; giữ đếm sai mật khẩu qua lần khởi động lại; chặn mật khẩu dễ đoán.

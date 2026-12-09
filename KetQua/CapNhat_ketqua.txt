@@ -1,20 +1,22 @@
-﻿CẬP NHẬT – 2026-12-09 12:30:49
-Gói: 2026-12-09h_cai_dat_chu_dai
+﻿CẬP NHẬT – 2026-12-09 14:04:46
+Gói: 2026-12-09i_bao_mat_dang_nhap
 Lý do / nội dung:
-   Cài đặt hệ thống báo 'Từ khóa nhận ra lý do từ ghi chú: quá dài' khi bấm Lưu (mặc định dtOtherKeywords ~1.100 ký tự > giới hạn 200) → không lưu được bất kỳ cài đặt nào; nâng giới hạn ô chữ lên 4000 (cột WebSetting.Value là nvarchar(max)).
+   Tăng cường bảo mật đăng nhập: từ ngoài mạng công ty chỉ đăng nhập qua HTTPS; báo Quản trị khi bị dò mật khẩu / đăng nhập từ địa chỉ ngoài mới; giữ đếm sai mật khẩu qua lần khởi động lại; chặn mật khẩu dễ đoán.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-09h_cai_dat_chu_dai_20261209_123049\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-09i_bao_mat_dang_nhap_20261209_140446\Web
    + MesWeb.exe
+   + wwwroot\app.js
+   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261209.log:
-     2026-12-09 12:17:30 Điều kiện đúc: tự lưu B-10 #820 CHANGE (2 thông số đổi)
-     2026-12-09 12:24:32 Lý do dừng tự động: đã gán 3 sự kiện.
-     2026-12-09 12:30:49 === MesWeb đã dừng ===
-     2026-12-09 12:30:54 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-09 12:30:54 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-09 13:50:25 Lý do dừng tự động: đã gán 2 sự kiện.
+     2026-12-09 14:04:46 === MesWeb đã dừng ===
+     2026-12-09 14:04:51 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-09 14:04:51 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-09 14:04:55 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1084 dòng KH ca, 74 mã, ngày 25/10–01/01, PO tuần 33 mã, bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-09h_cai_dat_chu_dai_20261209_123049\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-09i_bao_mat_dang_nhap_20261209_140446\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

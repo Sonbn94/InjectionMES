@@ -297,7 +297,7 @@ namespace MesWeb
                     // Ghi nhớ đăng nhập (21/11/2026): phiên mất (khởi động lại dịch vụ / quá giờ) → tự tạo phiên mới từ cookie mes_rem
                     // 26/11/2026: mã ghi nhớ đổi mới mỗi lần dùng (mã cũ hết sau 2 phút) – mã lộ chỉ dùng được 1 lần
                     var rk = ReadCookie(req, RememberCookieName);
-                    if (rk != null)
+                    if (rk != null && !NetZone.PlainOutside(ctx.Client, req.IsSecureConnection))
                     {
                         string nt;
                         ctx.Session = RememberTokens.Restore(rk, ctx.Client, req.UserAgent, out nt);
@@ -311,6 +311,14 @@ namespace MesWeb
                     Sessions.Remove(ctx.Session.Token); ClearSessionCookie(ctx); ctx.Session = null;
                     AuditDenied(ctx, u, req.HttpMethod, path, "VPN/4G");
                     throw new ApiException(403, "Tài khoản này chưa được phép truy cập từ ngoài mạng công ty (VPN / 4G).");
+                }
+                if (ctx.Session != null && !path.Equals("/api/logout", StringComparison.OrdinalIgnoreCase)
+                    && NetZone.PlainOutside(ctx.Client, req.IsSecureConnection))
+                {
+                    string u = ctx.Session.UserName;
+                    Sessions.Remove(ctx.Session.Token); ClearSessionCookie(ctx); ctx.Session = null;
+                    AuditDenied(ctx, u, req.HttpMethod, path, "HTTP ngoài mạng");
+                    throw new ApiException(403, "Từ ngoài mạng công ty phải dùng HTTPS (https://…:8443).");
                 }
                 if (route.MinRole.HasValue)
                 {
@@ -442,7 +450,7 @@ namespace MesWeb
         // Cookie (26/11/2026): vào bằng HTTPS → tên "__Secure-…" + cờ Secure (trình duyệt không gửi qua HTTP thường);
         // vào bằng HTTP → tên thường như cũ. Hai tên khác nhau nên dùng xen kẽ http :8080 và https :8443 trên cùng máy không đè nhau.
         const string SecurePrefix = "__Secure-";
-        static bool IsHttps(Ctx c) { try { return c.Http.Request.IsSecureConnection; } catch { return false; } }
+        internal static bool IsHttps(Ctx c) { try { return c.Http.Request.IsSecureConnection; } catch { return false; } }
 
         static string ReadCookie(HttpListenerRequest req, string name)
         {

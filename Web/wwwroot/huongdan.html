@@ -180,6 +180,13 @@
       <div class="tip">Mỗi người dùng tài khoản riêng, không đưa mật khẩu cho người khác – mọi thao tác nhập liệu đều ghi tên người nhập. Muốn đổi lại mật khẩu sau này: <b>Menu → nút 🔑</b> ở dòng tên tài khoản cuối menu. Đổi mật khẩu / đăng xuất / Quản trị khóa tài khoản thì các máy đã ghi nhớ phải đăng nhập lại.</div>
     </div>
   </div>
+  <h3>Bảo mật đăng nhập &amp; Quản trị</h3>
+  <ul class="check">
+    <li><b>Từ ngoài mạng công ty (VPN / 4G):</b> bắt buộc truy cập qua <span class="addr">https://…:8443</span> (mọi yêu cầu đăng nhập hoặc dùng phiên qua <code>http://</code> từ ngoài sẽ bị từ chối).</li>
+    <li><b>Cảnh báo Quản trị:</b> hệ thống tự gửi thông báo (chuông + đẩy nếu đã bật) tới mọi tài khoản Quản trị khi có tài khoản / địa chỉ bị khóa do dò mật khẩu hoặc có đăng nhập từ địa chỉ ngoài công ty lần đầu trong 90 ngày; bộ đếm sai mật khẩu được giữ lại qua các lần khởi động lại dịch vụ.</li>
+    <li><b>Chặn mật khẩu dễ đoán:</b> khi tạo tài khoản hoặc đổi mật khẩu, hệ thống chặn mật khẩu chứa tên đăng nhập, toàn 1 ký tự lặp lại, dãy số / bàn phím liên tiếp (<code>12345678</code>, <code>qwerty123</code>…) hoặc nằm trong danh sách mật khẩu phổ biến (<code>password</code>, <code>admin123</code>, <code>abc12345</code>…).</li>
+    <li><b>Cài đặt hệ thống → Bảo mật:</b> có 3 tùy chọn bật/tắt mới gồm <i>Từ ngoài mạng công ty chỉ được đăng nhập qua HTTPS</i>, <i>Báo Quản trị khi có dấu hiệu dò mật khẩu hoặc đăng nhập từ ngoài lần đầu</i> và <i>Chặn mật khẩu dễ đoán</i>.</li>
+  </ul>
 </section>
 
 <!-- ============================================================ 2 -->
