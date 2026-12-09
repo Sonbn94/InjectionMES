@@ -42,7 +42,8 @@ if ([string]::IsNullOrWhiteSpace($File)) {
     }
     foreach ($item in $outLines) {
         $isErr = $item -is [System.Management.Automation.ErrorRecord]
-        $line = (if ($isErr) { $item.Exception.Message } else { [string]$item }).Trim()
+        $line = $(if ($isErr) { $item.Exception.Message } else { [string]$item })
+        $line = ([string]$line).Trim()
         if ([string]::IsNullOrWhiteSpace($line)) { continue }
         if (-not $isErr -and (Test-Path -LiteralPath $line -PathType Leaf)) {
             $targetFile = $line
