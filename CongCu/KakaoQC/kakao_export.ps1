@@ -13,15 +13,21 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$ScriptVer = "2026-12-09c"
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
 using System;
 using System.Text;
 using System.Runtime.InteropServices;
 public class W32 {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left, Top, Right, Bottom; }
     public delegate bool EnumProc(IntPtr h, IntPtr p);
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr p);
     [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
@@ -33,7 +39,51 @@ public class W32 {
 }
 "@
 
-function Log($msg) { [Console]::Error.WriteLine(("[{0}] {1}" -f (Get-Date -Format "HH:mm:ss"), $msg)) }  # stderr -> run.log; stdout chi co duong dan file
+function Log($msg) {
+    $now = Get-Date
+    [Console]::Error.WriteLine(("[{0}] {1}" -f $now.ToString("HH:mm:ss"), $msg))  # stderr -> run.log; stdout chi co duong dan file
+    try {
+        if ($PSScriptRoot) {
+            $logFile = Join-Path $PSScriptRoot "kakao_export.log"
+            $oldLog  = Join-Path $PSScriptRoot "kakao_export.old.log"
+            if ((Test-Path $logFile) -and ((Get-Item $logFile).Length -gt 1MB)) {
+                Move-Item -Path $logFile -Destination $oldLog -Force
+            }
+            $line = "[{0}] {1}" -f $now.ToString("yyyy-MM-dd HH:mm:ss"), $msg
+            [System.IO.File]::AppendAllText($logFile, $line + "`r`n", [System.Text.Encoding]::UTF8)
+        }
+    } catch {}
+}
+
+function Get-KakaoWindows {
+    $kakaoPids = @(Get-Process -Name "KakaoTalk" -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+    if ($kakaoPids.Count -eq 0) { return @() }
+    $script:kWins = New-Object System.Collections.ArrayList
+    [W32]::EnumWindows({
+        param($h, $p)
+        if ([W32]::IsWindowVisible($h)) {
+            [uint32]$procId = 0
+            [void][W32]::GetWindowThreadProcessId($h, [ref]$procId)
+            if ($kakaoPids -contains [int]$procId) {
+                $sbT = New-Object System.Text.StringBuilder 512
+                [void][W32]::GetWindowText($h, $sbT, 512)
+                $sbC = New-Object System.Text.StringBuilder 256
+                [void][W32]::GetClassName($h, $sbC, 256)
+                $rect = New-Object W32+RECT
+                [void][W32]::GetWindowRect($h, [ref]$rect)
+                [void]$script:kWins.Add([PSCustomObject]@{
+                    Handle = $h
+                    Title  = $sbT.ToString()
+                    Class  = $sbC.ToString()
+                    W      = ($rect.Right - $rect.Left)
+                    H      = ($rect.Bottom - $rect.Top)
+                })
+            }
+        }
+        return $true
+    }, [IntPtr]::Zero) | Out-Null
+    return $script:kWins.ToArray()
+}
 
 function Find-RoomWindow($title) {
     $kakaoPids = @(Get-Process -Name "KakaoTalk" -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
@@ -60,38 +110,49 @@ function Focus-Window($h) {
     return ([W32]::GetForegroundWindow() -eq $h)
 }
 
-function Close-ExportDialog($title = $DoneDialogTitle) {
+function Close-ExportDialog($title = $DoneDialogTitle, $before = @(), $roomHandle = [IntPtr]::Zero) {
     try {
-        $kakaoPids = @(Get-Process -Name "KakaoTalk" -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
-        if ($kakaoPids.Count -eq 0) {
-            Log "Khong thay hop thoai $title (bo qua)."
-            return $false
-        }
-        for ($i = 0; $i -lt 15; $i++) {
-            $script:dlgFound = [IntPtr]::Zero
-            [W32]::EnumWindows({
-                param($h, $p)
-                if ([W32]::IsWindowVisible($h)) {
-                    $sb = New-Object System.Text.StringBuilder 512
-                    [void][W32]::GetWindowText($h, $sb, 512)
-                    [uint32]$procId = 0
-                    [void][W32]::GetWindowThreadProcessId($h, [ref]$procId)
-                    if ($sb.ToString() -eq $title -and $kakaoPids -contains [int]$procId) {
-                        $script:dlgFound = $h
-                        return $false
+        for ($i = 0; $i -lt 20; $i++) {
+            $wins = @(Get-KakaoWindows)
+            if ($i -eq 0) {
+                foreach ($w in $wins) {
+                    Log ("cua so: 0x{0:X} '{1}' class={2} {3}x{4}" -f $w.Handle.ToInt64(), $w.Title, $w.Class, $w.W, $w.H)
+                }
+            }
+            $cands = @($wins | Where-Object {
+                ($_.Title -eq $title) -or (
+                    ($before -notcontains $_.Handle) -and
+                    ($_.Handle -ne $roomHandle) -and
+                    ($_.W -ge 150 -and $_.W -le 900) -and
+                    ($_.H -ge 100 -and $_.H -le 700)
+                )
+            })
+            $closedAny = $false
+            foreach ($c in $cands) {
+                $hex = "0x{0:X}" -f $c.Handle.ToInt64()
+                Log ("thu dong: {0} '{1}' class={2} {3}x{4}" -f $hex, $c.Title, $c.Class, $c.W, $c.H)
+                [void][W32]::PostMessage($c.Handle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+                Start-Sleep -Milliseconds 500
+                if ([W32]::IsWindow($c.Handle) -and [W32]::IsWindowVisible($c.Handle)) {
+                    [void](Focus-Window $c.Handle)
+                    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+                    Start-Sleep -Milliseconds 500
+                    if ([W32]::IsWindow($c.Handle) -and [W32]::IsWindowVisible($c.Handle)) {
+                        [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+                        Start-Sleep -Milliseconds 300
                     }
                 }
-                return $true
-            }, [IntPtr]::Zero) | Out-Null
-            if ($script:dlgFound -ne [IntPtr]::Zero) {
-                [void][W32]::PostMessage($script:dlgFound, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
-                Start-Sleep -Milliseconds 300
-                Log "Da dong hop thoai $title."
-                return $true
+                if ([W32]::IsWindow($c.Handle) -and [W32]::IsWindowVisible($c.Handle)) {
+                    Log ("van con: {0}" -f $hex)
+                } else {
+                    Log ("da dong: {0}" -f $hex)
+                    $closedAny = $true
+                }
             }
+            if ($closedAny) { return $true }
             Start-Sleep -Milliseconds 500
         }
-        Log "Khong thay hop thoai $title (bo qua)."
+        Log "Khong thay hop thoai xuat xong"
         return $false
     } catch {
         Log ("Loi khi dong hop thoai {0}: {1}" -f $title, $_.Exception.Message)
@@ -100,6 +161,7 @@ function Close-ExportDialog($title = $DoneDialogTitle) {
 }
 
 # ---------------------------------------------------------------
+Log "kakao_export.ps1 $ScriptVer bat dau"
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $outFile = Join-Path $OutDir ("KakaoTalk_{0}_auto.txt" -f (Get-Date -Format "yyyyMMdd_HHmmss"))
 
@@ -111,6 +173,7 @@ if ($h -eq [IntPtr]::Zero) {
 if (-not (Focus-Window $h)) { Log "LOI: khong dua duoc cua so phong chat len truoc."; exit 3 }
 
 # Ctrl+S -> hop thoai Save As
+$before = @(Get-KakaoWindows | ForEach-Object { $_.Handle })
 [System.Windows.Forms.SendKeys]::SendWait("^s")
 $dlg = [IntPtr]::Zero
 for ($i = 0; $i -lt 40; $i++) {
@@ -143,7 +206,7 @@ for ($i = 0; $i -lt 60; $i++) {
         $last = $size
     }
 }
-Close-ExportDialog | Out-Null
+Close-ExportDialog -before $before -roomHandle $h | Out-Null
 [void][W32]::ShowWindow($h, 6)   # thu nho lai phong chat
 
 if (-not $ok) { Log "LOI: khong thay file $outFile sau 30 giay."; exit 5 }
