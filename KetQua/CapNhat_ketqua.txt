@@ -1,23 +1,20 @@
-﻿CẬP NHẬT – 2026-12-09 09:48:37
-Gói: 2026-12-09d_ly_do_doan_mo
+﻿CẬP NHẬT – 2026-12-09 10:01:49
+Gói: 2026-12-09e_ly_do_tu_noi_tre
 Lý do / nội dung:
-   Ly do dung: doan dang mo (Collector vua sinh, chua tu noi) khong tinh 'chua co ly do' khi lan dung da co ly do; ma gop lay ma co tong thoi luong lon nhat thay MIN (A21 KHAC -> KHONGKH). SQL 91 cap nhat vw_DowntimePending24h cung luat.
-1. Chạy 91_LyDoDungDoanMo.sql ...
-   Changed database context to 'MES'.
-   91_LyDoDungDoanMo: xong
+   Lý do dừng: máy đang dừng đã có lý do (tự nối) không còn hiện rồi mất trong danh sách cần nhập. Đoạn chưa có lý do nằm sau đoạn đã có lý do trong cùng lần dừng không tính 'chưa có lý do' vì usp_InheritStopReason sẽ tự nối (trễ ≤ 20 giây). Ví dụ B-02 sáng 09/12 bật/tắt EMERGENCY liên tục.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-09d_ly_do_doan_mo_20261209_094837\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-09e_ly_do_tu_noi_tre_20261209_100149\Web
    + MesWeb.exe
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261209.log:
-     2026-12-09 09:46:56 OCR bộ đếm: khuôn #117 AI đọc 5804 – nghi sai: chỉ đọc được 6/7 chữ số, có thể thiếu số
-     2026-12-09 09:47:01 OCR bộ đếm: 1829 ms · gemini-3-flash-preview · Key 1 (dự phòng) · 830+61 tok
-     2026-12-09 09:48:37 === MesWeb đã dừng ===
-     2026-12-09 09:48:41 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-09 09:48:41 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-09 09:50:41 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 09/12/2026 (file năm khác?).
+     2026-12-09 09:56:12 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-09 10:01:49 === MesWeb đã dừng ===
+     2026-12-09 10:01:53 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-09 10:01:53 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-09d_ly_do_doan_mo_20261209_094837\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-09e_ly_do_tu_noi_tre_20261209_100149\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

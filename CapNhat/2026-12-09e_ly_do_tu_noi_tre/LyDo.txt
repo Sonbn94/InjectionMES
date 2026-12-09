@@ -1,0 +1,1 @@
+﻿Lý do dừng: máy đang dừng đã có lý do (tự nối) không còn hiện rồi mất trong danh sách cần nhập. Đoạn chưa có lý do nằm sau đoạn đã có lý do trong cùng lần dừng không tính 'chưa có lý do' vì usp_InheritStopReason sẽ tự nối (trễ ≤ 20 giây). Ví dụ B-02 sáng 09/12 bật/tắt EMERGENCY liên tục.

@@ -7,6 +7,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-09f – Lý do dừng: đoạn sau đoạn đã có lý do được tự nối, không hiện rồi mất (gói `2026-12-09e_ly_do_tu_noi_tre`)
+- **Lý do:** máy đang dừng đã có lý do (tự nối) không còn hiện rồi mất trong danh sách cần nhập. Đoạn chưa có lý do nằm sau đoạn đã có lý do trong cùng lần dừng không tính "chưa có lý do" vì `usp_InheritStopReason` sẽ tự nối (trễ ≤ 20 giây). Ví dụ B-02 sáng 09/12 bật/tắt EMERGENCY liên tục.
+- **Thay đổi:** `src\MesWeb\Api.cs` – `DtGroupSql` thêm cột `PrevHasReason` (MAX có lý do của các đoạn trước trong cùng lần dừng), `NoReason` bỏ qua đoạn có `PrevHasReason = 1`; ảnh hưởng chung trang Nhập lý do dừng, số đếm badge, Notify, DowntimeAuto. Chưa đổi view `vw_DowntimePending24h` (SQL 91, Grafana).
+- **Kiểm tra:** `ChuTrinh -Trang downtime` 1 trang × 3 cỡ – 0 lỗi.
+- **ĐÃ CÀI 09/12 10:01** (chỉ Web; không SQL, không Collector). Backup: `C:\InjectionMES\Backup\2026-12-09e_ly_do_tu_noi_tre_20261209_100149`.
+
+---
 ## 2026-12-09e – Lý do dừng: đoạn đang mở không tính "chưa có lý do", mã gộp lấy mã dài nhất (gói `2026-12-09d_ly_do_doan_mo`)
 - **Lỗi:** trang Lý do dừng hiện "Nhiều lý do (còn 1 lần chưa có)" và bắt nhập lại dù đã gán lý do — do đoạn dừng mới Collector vừa sinh (ReasonCode NULL) chưa được timer tự nối (60 s) mà vẫn bị đếm NoReason. Máy chớp trạng thái liên tục (A21) gần như lúc nào cũng có đoạn như vậy.
 - **Lỗi phụ:** mã của lần dừng lấy MIN(ReasonCode) theo chữ cái → lần dừng KHONGKH 7 giờ + KHAC 7 phút hiện KHAC.
@@ -2813,3 +2820,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-09c_ly_do_khac_gan_dung** lúc 2026-12-09 08:55:02 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09c_ly_do_khac_gan_dung_20261209_085454`
 
 > **Đã cài gói 2026-12-09d_ly_do_doan_mo** lúc 2026-12-09 09:48:45 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09d_ly_do_doan_mo_20261209_094837`
+
+> **Đã cài gói 2026-12-09e_ly_do_tu_noi_tre** lúc 2026-12-09 10:01:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09e_ly_do_tu_noi_tre_20261209_100149`
