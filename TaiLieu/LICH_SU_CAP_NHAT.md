@@ -11,7 +11,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 - **Lý do:** view Grafana `vw_DowntimePending24h` (TV xưởng) dùng cùng luật web gói 2026-12-09e: đoạn chưa có lý do nằm sau đoạn đã có lý do trong cùng lần dừng không tính chưa có lý do (`usp_InheritStopReason` tự nối ≤ 20 giây) – hết máy hiện rồi mất trên TV.
 - **Thay đổi:** `Database\92_LyDoDungTuNoiTre.sql` (CREATE OR ALTER VIEW `dbo.vw_DowntimePending24h` thêm `PrevHasReason`, GRANT `mes_app`/`mes_grafana`); `Database\THU_TU_CAI_DAT.txt` thêm 92.
 - **Kiểm tra:** MES_THU + `99_SelfTest` đạt; sau cài trên MES: view chứa `PrevHasReason` = moi, `SELECT COUNT(*)` chạy không lỗi (5 dòng).
-- **ĐÃ CÀI 09/12 10:05** (chỉ SQL 92; không Web, không Collector). Backup: `C:\InjectionMES\Backup\2026-12-09f_ly_do_tu_noi_tre_grafana_20261209_100528`.
+- **ĐÃ CÀI 09/12 10:05** (chỉ SQL 92; không Web, không Collector). Không tạo Backup (gói chỉ SQL) – view cũ = bản trong `Database/91_LyDoDungDoanMo.sql`.
 
 ---
 ## 2026-12-09f – Lý do dừng: đoạn sau đoạn đã có lý do được tự nối, không hiện rồi mất (gói `2026-12-09e_ly_do_tu_noi_tre`)
@@ -2830,4 +2830,4 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 
 > **Đã cài gói 2026-12-09e_ly_do_tu_noi_tre** lúc 2026-12-09 10:01:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09e_ly_do_tu_noi_tre_20261209_100149`
 
-> **Đã cài gói 2026-12-09f_ly_do_tu_noi_tre_grafana** lúc 2026-12-09 10:05:28 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09f_ly_do_tu_noi_tre_grafana_20261209_100528`
+> **Đã cài gói 2026-12-09f_ly_do_tu_noi_tre_grafana** lúc 2026-12-09 10:05:28 – THÀNH CÔNG. Không tạo sao lưu (gói chỉ SQL).
