@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-09e – Lý do dừng: đoạn đang mở không tính "chưa có lý do", mã gộp lấy mã dài nhất (gói `2026-12-09d_ly_do_doan_mo`)
+- **Lỗi:** trang Lý do dừng hiện "Nhiều lý do (còn 1 lần chưa có)" và bắt nhập lại dù đã gán lý do — do đoạn dừng mới Collector vừa sinh (ReasonCode NULL) chưa được timer tự nối (60 s) mà vẫn bị đếm NoReason. Máy chớp trạng thái liên tục (A21) gần như lúc nào cũng có đoạn như vậy.
+- **Lỗi phụ:** mã của lần dừng lấy MIN(ReasonCode) theo chữ cái → lần dừng KHONGKH 7 giờ + KHAC 7 phút hiện KHAC.
+- **Sửa:** `src/MesWeb/Api.cs` DtGroupSql — thêm IsOpen (đoạn cuối máy), CTE k0 (RcSec, GrpHasReason), NoReason bỏ đoạn đang mở khi lần dừng đã có lý do; ReasonCode = mã có tổng giây lớn nhất (RR = 1). `Database/91_LyDoDungDoanMo.sql`: vw_DowntimePending24h cùng luật NoReason.
+- **Kiểm:** MES_THU 3 trang (downtime, machine, oee) × 3 cỡ 0 lỗi; ca giả đoạn đang mở NoReason 1 → 0; DB MES (SELECT) từ 06:00: 38 lần dừng, NoReason>0 vẫn 4, chỉ đổi mã A21 + máy 9 KHAC → KHONGKH; tốc độ 216 → 209 ms.
+- **ĐÃ CÀI 09/12 09:48** (Web + SQL 91; không Collector). Quay lại: `Backup\2026-12-09d_ly_do_doan_mo_20261209_094837\Web`.
+
+---
 ## 2026-12-09d – Lý do dừng: gán đúng thay cho Lý do khác (gói 2026-12-09c_ly_do_khac_gan_dung)
 - **Lý do:** phân tích 03–09/12: các đoạn gán KHAC có ghi chú gần hết thuộc mã có sẵn ("stop 5h"/"hết kh"/"đủ kế hoạch" = Không có KHSX bị tính nhầm dừng ngoài kế hoạch ~1.485 phút; "vệ sinh khuôn", "đứt gét", "test khuôn", "chỉnh robot", "jic khoan gết"…); gợi ý cũ chỉ khớp tên chip, không bắt viết tắt và bỏ qua mã không có chip.
 - **Nội dung:** (1) `app.js`: hàm dùng chung `dtNorm` + `dtGuessReasons` (luật từ khóa khớp nguyên từ theo cài đặt mới `dtOtherKeywords` → khớp tên chip cấp 2 → danh sách tĩnh `dtOtherSuggest`); chip gợi ý hiện khi chọn Khác hoặc chưa chọn mã mà đã gõ ghi chú, gợi ý được cả mã không có chip (KHONGKH); `dtAssign` hỏi lại "Chuyển / Giữ Khác" khi lưu Khác mà ghi chú giống lý do có sẵn (cả gán từng lần và hàng loạt). (2) `SysSettings.cs` + `SYS_DEF`: cài đặt `dtOtherKeywords` (MÃ[:Tên cấp 2]=từ1|từ2;…), mặc định gồm viết tắt thực tế; tẩy nòng / làm sạch trục vít / chấm đen / lỏng màu → Chất lượng (anh Sơn 09/12: nguyên nhân chấm đen, lỏng màu). (3) `Api.cs` tự nối: không cắt cụt đuôi (LEFT 41 + " (tự nối)"), nhận diện dòng tự nối bằng "% (tự nối%" — trước đây tên dài bị cắt đuôi rồi nối lặp. (4) SQL `90_LyDoKhacGanDung.sql`: thêm chip MAYHONG "Máy phụ trợ (nước nóng / bơm mỡ / băng tải)", CHATLUONG "Tẩy nòng / Làm sạch trục vít"; dọn UpdatedBy bị lặp/cắt cụt "(tự nối)" (661 dòng), giữ nguyên "(tự gán thay khuôn)". (5) `huongdan.html` + kịch bản `LyDoKhacGoiY.mjs`.
@@ -2803,3 +2811,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-09b_he_thong_rut_gon** lúc 2026-12-09 08:22:32 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09b_he_thong_rut_gon_20261209_082225`
 
 > **Đã cài gói 2026-12-09c_ly_do_khac_gan_dung** lúc 2026-12-09 08:55:02 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09c_ly_do_khac_gan_dung_20261209_085454`
+
+> **Đã cài gói 2026-12-09d_ly_do_doan_mo** lúc 2026-12-09 09:48:45 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09d_ly_do_doan_mo_20261209_094837`

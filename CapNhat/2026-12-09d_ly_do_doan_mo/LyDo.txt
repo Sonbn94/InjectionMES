@@ -1,0 +1,1 @@
+﻿Ly do dung: doan dang mo (Collector vua sinh, chua tu noi) khong tinh 'chua co ly do' khi lan dung da co ly do; ma gop lay ma co tong thoi luong lon nhat thay MIN (A21 KHAC -> KHONGKH). SQL 91 cap nhat vw_DowntimePending24h cung luat.
