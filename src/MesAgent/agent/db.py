@@ -703,6 +703,49 @@ class AgentDb:
             cn.commit()
             return cnt
 
+    def dismiss_outbox_duplicate(self, outbox_id: int) -> int:
+        """Tự đóng (DISMISSED) một thẻ ALERT trùng lặp còn trạng thái NEW."""
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "UPDATE dbo.AgentOutbox "
+                "SET Status = 'DISMISSED', AckBy = N'agent-tukiem', AckAt = SYSDATETIME(), UpdatedAt = SYSDATETIME() "
+                "WHERE OutboxId = ? AND Status = 'NEW'",
+                (int(outbox_id),),
+            )
+            cnt = int(cur.rowcount or 0)
+            cn.commit()
+            return cnt
+
+    def report_self_issue(
+        self,
+        signature: str,
+        kind: str,
+        title: str,
+        detail: str,
+        evidence: str,
+    ) -> tuple[int, bool]:
+        """Gọi dbo.usp_AgentReportIssue ghi/cộng dồn hồ sơ lỗi tự kiểm theo Signature."""
+        sig = (signature or "").strip()[:200]
+        k = (kind or "logic").strip()[:20]
+        ttl = (title or "").strip()[:190]
+        dtl = (detail or "").strip()[:2000]
+        evd = (evidence or "")[:60000]
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "SET NOCOUNT ON; "
+                "DECLARE @Id int, @IsNew bit; "
+                "EXEC dbo.usp_AgentReportIssue ?, ?, ?, ?, ?, @Id OUTPUT, @IsNew OUTPUT; "
+                "SELECT @Id, @IsNew;",
+                (sig, k, ttl, dtl, evd),
+            )
+            row = cur.fetchone()
+            cn.commit()
+            if not row or row[0] is None:
+                raise RuntimeError("usp_AgentReportIssue không trả về @Id")
+            return int(row[0]), bool(row[1])
+
     def read_outbox_history(
         self,
         machine_code: str | None = None,
@@ -1196,6 +1239,56 @@ class AgentDb:
                         "ItemCode, DeclaredItemCode, ItemShots "
                         "FROM dbo.vw_AgentMoldOnMachine ORDER BY MachineCode"
                     )
+                return _rows_to_dicts(cur)
+
+            if query_name == "self_audit_alerts":
+                try:
+                    hours = max(1, min(72, int(p.get("hours", 12))))
+                except (TypeError, ValueError):
+                    hours = 12
+                cur.execute(
+                    "SELECT OutboxId, CreatedAt, Status, MachineCode, DedupKey, Title, BodyMd "
+                    "FROM dbo.AgentOutbox "
+                    "WHERE Kind = 'ALERT' AND CreatedAt >= DATEADD(hour, -?, SYSDATETIME()) "
+                    "ORDER BY CreatedAt ASC, OutboxId ASC",
+                    (hours,),
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "self_audit_stuck_events":
+                try:
+                    mins = max(1, min(10080, int(p.get("minutes", 30))))
+                except (TypeError, ValueError):
+                    mins = 30
+                before = p.get("before")
+                if isinstance(before, datetime):
+                    before_val = before.strftime("%Y-%m-%d %H:%M:%S")
+                elif before is not None and str(before).strip():
+                    before_val = str(before).strip()
+                else:
+                    before_val = ""
+                if before_val:
+                    cond_sql = "Status IN ('PENDING', 'PROCESSING') AND CreatedAt < TRY_CAST(? AS datetime2(0))"
+                    cond_args: tuple[Any, ...] = (before_val, before_val)
+                else:
+                    cond_sql = "Status IN ('PENDING', 'PROCESSING') AND CreatedAt < DATEADD(minute, -?, SYSDATETIME())"
+                    cond_args = (mins, mins)
+                cur.execute(
+                    f"SELECT g.EventType, g.StuckCount, g.OldestAt, g.MaxEventId, "
+                    f"  STUFF((SELECT TOP (5) N', ' + CAST(i.EventId AS nvarchar(20)) + N'(' + i.Status + N')' "
+                    f"         FROM dbo.AgentEventInbox i "
+                    f"         WHERE i.EventType = g.EventType AND {cond_sql} "
+                    f"         ORDER BY i.EventId DESC "
+                    f"         FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, N'') AS SampleIds "
+                    f"FROM ("
+                    f"  SELECT EventType, COUNT(*) AS StuckCount, MIN(CreatedAt) AS OldestAt, MAX(EventId) AS MaxEventId "
+                    f"  FROM dbo.AgentEventInbox "
+                    f"  WHERE {cond_sql} "
+                    f"  GROUP BY EventType"
+                    f") g "
+                    f"ORDER BY g.OldestAt ASC",
+                    cond_args,
+                )
                 return _rows_to_dicts(cur)
 
             raise ValueError(f"Truy vấn không nằm trong whitelist cho phép: {query_name}")

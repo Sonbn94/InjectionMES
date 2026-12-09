@@ -17,7 +17,10 @@ namespace MesWeb
         static readonly string[] Kinds = { "ui", "logic", "data", "other" };
         static readonly string[] KindNames = { "Giao diện", "Logic / tính toán", "Dữ liệu sai", "Khác" };
         static readonly Dictionary<string, string> StatusNames = new Dictionary<string, string>
-        { { "Moi", "chờ Quản trị" }, { "DaDuyet", "đã duyệt" }, { "DangSua", "đang sửa" }, { "DaSua", "đã sửa" }, { "TuChoi", "từ chối" } };
+        {
+            { "Moi", "chờ Quản trị" }, { "DaDuyet", "đã duyệt" }, { "DangSua", "đang sửa" }, { "DaSua", "đã sửa" }, { "TuChoi", "từ chối" },
+            { "ChoCai", "chờ đồng ý cài" }, { "DongYCai", "đã đồng ý cài" }, { "DaCai", "đã cài" }, { "HoanTac", "đã hoàn tác" }
+        };
 
         public static void Register(WebServer w)
         {
@@ -50,7 +53,7 @@ namespace MesWeb
             string st = c.Q("status");
             return Safe<object>(() => Sql.Query(
                 "SELECT Id, CreatedAt, CreatedBy, FullName, Kind, Title, Detail, PageId, Device, CASE WHEN PhotoFile IS NULL THEN 0 ELSE 1 END AS HasPhoto, " +
-                "Status, AdminNote, ReviewedBy, ReviewedAt, DoneAt, DoneNote FROM dbo.BugReport " +
+                "Status, AdminNote, ReviewedBy, ReviewedAt, DoneAt, DoneNote, Source FROM dbo.BugReport " +
                 "WHERE (@all = 1 OR CreatedBy = @u) AND (@st IS NULL OR Status = @st) ORDER BY CreatedAt DESC, Id DESC",
                 "@all", IsAdmin(c) ? 1 : 0, "@u", c.Session.UserName, "@st", (object)st ?? DBNull.Value));
         }
@@ -155,7 +158,8 @@ namespace MesWeb
         {
             try
             {
-                var t = Sql.Query("SELECT * FROM dbo.BugReport WHERE Id = @i", "@i", id);
+                var t = Sql.Query("SELECT Id, Title, Kind, FullName, CreatedBy, CreatedAt, PageId, Device, AdminNote, ReviewedBy, ReviewedAt, PhotoFile, Detail, " +
+                                  "Source, Signature, HitCount, LastSeenAt, Evidence FROM dbo.BugReport WHERE Id = @i", "@i", id);
                 if (t.Rows.Count == 0) return null;
                 var r = t.Rows[0];
                 string dir = Path.Combine(Dir(), "DaDuyet"); Directory.CreateDirectory(dir);
@@ -163,10 +167,18 @@ namespace MesWeb
                 bool hasPhoto = false;
                 if (photoRel != null) { var b = PhotoStore.Read(photoRel); if (b != null) { File.WriteAllBytes(Path.Combine(dir, baseName + ".jpg"), b); hasPhoto = true; } }
                 int ki = Array.IndexOf(Kinds, Convert.ToString(r["Kind"]));
+                string src = r["Source"] == DBNull.Value ? "web" : Convert.ToString(r["Source"]);
+                bool isAgent = string.Equals(src, "agent", StringComparison.OrdinalIgnoreCase);
                 var sb = new StringBuilder();
                 sb.AppendLine("# " + baseName + " – " + Convert.ToString(r["Title"]));
                 sb.AppendLine();
                 sb.AppendLine("- Trạng thái: Đã duyệt (Quản trị " + Convert.ToString(r["ReviewedBy"]) + " duyệt " + Convert.ToDateTime(r["ReviewedAt"]).ToString("dd/MM/yyyy HH:mm") + ") – cho Claude sửa");
+                if (isAgent)
+                {
+                    int hit = r["HitCount"] == DBNull.Value ? 1 : Convert.ToInt32(r["HitCount"]);
+                    string lastSeen = r["LastSeenAt"] == DBNull.Value ? "(không rõ)" : Convert.ToDateTime(r["LastSeenAt"]).ToString("dd/MM/yyyy HH:mm");
+                    sb.AppendLine("- **Nguồn:** MES Agent tự kiểm (lặp " + hit + " lần, gần nhất " + lastSeen + ")");
+                }
                 sb.AppendLine("- Loại: " + (ki >= 0 ? KindNames[ki] : "Khác"));
                 sb.AppendLine("- Người báo: " + (r["FullName"] == DBNull.Value ? "" : Convert.ToString(r["FullName"]) + " / ") + Convert.ToString(r["CreatedBy"]) + " lúc " + Convert.ToDateTime(r["CreatedAt"]).ToString("dd/MM/yyyy HH:mm"));
                 sb.AppendLine("- Trang gặp lỗi: " + (r["PageId"] == DBNull.Value ? "(không rõ)" : "#" + Convert.ToString(r["PageId"])));
@@ -177,6 +189,13 @@ namespace MesWeb
                 sb.AppendLine("## Mô tả");
                 sb.AppendLine();
                 sb.AppendLine(r["Detail"] == DBNull.Value ? "(người báo không mô tả thêm – xem tiêu đề + ảnh)" : Convert.ToString(r["Detail"]));
+                if (isAgent)
+                {
+                    sb.AppendLine();
+                    sb.AppendLine("## Hồ sơ của Agent");
+                    sb.AppendLine();
+                    sb.AppendLine(r["Evidence"] == DBNull.Value ? "" : Convert.ToString(r["Evidence"]));
+                }
                 string file = Path.Combine(dir, baseName + ".md");
                 File.WriteAllText(file, sb.ToString(), new UTF8Encoding(true));
                 return file;

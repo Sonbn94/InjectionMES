@@ -1,0 +1,1 @@
+﻿Agent tự kiểm: định kỳ phát hiện cảnh báo trùng, lỗi lặp trong log, sự kiện kẹt → ghi Báo lỗi nguồn Agent; bước 1 kế hoạch TaiLieu/KE_HOACH_AGENT_TU_SUA.md

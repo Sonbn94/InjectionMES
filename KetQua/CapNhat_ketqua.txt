@@ -1,32 +1,23 @@
-﻿CẬP NHẬT – 2026-12-08 22:44:55
-Gói: 2026-12-08k_to_theo_online
+﻿CẬP NHẬT – 2026-12-09 07:35:33
+Gói: 2026-12-09a_agent_tu_kiem
 Lý do / nội dung:
-   Ngày: 08/12/2026
-   Lý do: anh Sơn yêu cầu - định danh tổ đang làm ca theo số nhân viên của tổ đang online MES (mỗi tổ 1 trưởng ca), có công tắc bật/tắt trong Cài đặt; hiện Tổ trong các báo cáo OEE, lý do dừng máy.
-   Thay đổi:
-   - SQL 88_ToTheoOnline.sql: bảng ShiftCrewOnline; fn_CrewOfShift ưu tiên tổ online (trả thêm CrewSource online/lich); vw_OeeShiftCrew thêm CrewSource; hàm fn_ShiftOfTime (thời điểm -> ca); GRANT mes_app / mes_grafana.
-   - Cài đặt hệ thống: crewOnlineAuto (bật), crewOnlineMinutes (15 phút), crewOnlineMinUsers (2 người).
-   - MesWeb: CrewOnline.cs đếm nhân viên online theo tổ mỗi 5 phút (không đếm trước giờ vào ca); Session.LastSeen; /api/crew/current trả trưởng ca + số online; cột / lọc Tổ ở /api/oee, /api/downtime, /api/downtime/groups, /api/downtime/unassigned, /api/downtime/log, lọc Tổ ở /api/analysis/stops; lookup crews.
-   - app.js: cột + lọc Tổ ở OEE (bảng ca, chi tiết máy, CSV), Lý do dừng (nhập, chưa gán, nhật ký), Phân tích tab Dừng máy; dòng Ca hiện tại ở Lịch chuyển ca.
-   - huongdan.html: mục tự nhận tổ theo online.
-   Không dừng InjectionCollector.
-1. Chạy 88_ToTheoOnline.sql ...
+   Agent tự kiểm: định kỳ phát hiện cảnh báo trùng, lỗi lặp trong log, sự kiện kẹt → ghi Báo lỗi nguồn Agent; bước 1 kế hoạch TaiLieu/KE_HOACH_AGENT_TU_SUA.md
+1. Chạy 89_AgentTuSua.sql ...
    Changed database context to 'MES'.
+   89_AgentTuSua: xong
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-08k_to_theo_online_20261208_224456\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-09a_agent_tu_kiem_20261209_073533\Web
    + MesWeb.exe
-   + wwwroot\app.js
-   + wwwroot\huongdan.html
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
-   5 dòng cuối web_20261208.log:
-     2026-12-08 22:40:11 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-08 22:44:56 === MesWeb đã dừng ===
-     2026-12-08 22:45:04 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-08 22:45:04 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-12-08 22:45:04 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1108 dòng KH ca, 75 mã, ngày 24/10–01/01, PO tuần 33 mã, bỏ 100 mã không Injection
+   5 dòng cuối web_20261209.log:
+     2026-12-09 07:12:00 OCR bộ đếm: 3225 ms · gemini-3-flash-preview · Key 1 (dự phòng) · 830+73 tok
+     2026-12-09 07:12:32 OCR bộ đếm: 1348 ms · gemini-3-flash-preview · Key 1 (dự phòng) · 830+72 tok
+     2026-12-09 07:35:33 === MesWeb đã dừng ===
+     2026-12-09 07:35:37 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-09 07:35:37 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-08k_to_theo_online_20261208_224456\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-09a_agent_tu_kiem_20261209_073533\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

@@ -10,10 +10,12 @@ from __future__ import annotations
 import logging
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from .db import AgentDb
 from .memory_io import MemoryStore
+from .self_audit import SelfAuditor
 
 
 def _parse_ts(val: Any) -> datetime | None:
@@ -95,6 +97,10 @@ class AgentWatcher:
         self.log = log
         self.mem = mem or (MemoryStore(cfg["memory_dir"]) if cfg.get("memory_dir") else None)
         self._last_scan: datetime | None = None
+        self._started_at: datetime = datetime.now()
+        self._log_dir: Path | None = Path(cfg["log_dir"]) if cfg.get("log_dir") else None
+        self._last_self_audit: datetime | None = None
+        self.self_auditor = SelfAuditor(self.db, self.cfg, self.log, self._log_dir)
         self._pdiff_done: set[str] = set()
         self._warned_param_view = False
         self._warned_cond_diff = False
@@ -105,6 +111,11 @@ class AgentWatcher:
         self.cfg = cfg["worker"]
         if self.mem is None and cfg.get("memory_dir"):
             self.mem = MemoryStore(cfg["memory_dir"])
+        if self._log_dir is None and cfg.get("log_dir"):
+            self._log_dir = Path(cfg["log_dir"])
+        self.self_auditor.cfg = self.cfg
+        if self.self_auditor.log_dir is None and self._log_dir is not None:
+            self.self_auditor.log_dir = self._log_dir
 
     def tick(self, force_scan: bool = False) -> dict[str, int]:
         stats = {
@@ -116,6 +127,7 @@ class AgentWatcher:
             "param_churn": 0,
             "escalations": 0,
             "auto_resolved": 0,
+            "self_audit": 0,
         }
         now = datetime.now()
 
@@ -171,6 +183,18 @@ class AgentWatcher:
             self.log.warning("Lỗi quét tự đóng cảnh báo: %s", exc)
         stats["param_churn"] = self._scan_param_churn(now)
         stats["escalations"] = self._scan_escalations(now)
+        try:
+            if self.cfg.get("self_audit_enabled", True):
+                sa_interval_sec = max(1, int(self.cfg.get("self_audit_interval_min", 30))) * 60
+                if self._last_self_audit is None:
+                    due_sa = force_scan or (now - self._started_at).total_seconds() >= 300
+                else:
+                    due_sa = force_scan or (now - self._last_self_audit).total_seconds() >= sa_interval_sec
+                if due_sa:
+                    self._last_self_audit = now
+                    stats["self_audit"] = self.self_auditor.run(now)
+        except Exception as exc:
+            self.log.warning("[TuKiem] Lỗi chạy tự kiểm định kỳ: %s", exc)
         return stats
 
     def _scan_micro_stops(self, now: datetime) -> int:

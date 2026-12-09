@@ -124,6 +124,10 @@ namespace InjectionCollector.Core
             I(GAgent, "alert_resolve_battery_hours", "Tự đóng cảnh báo pin PLC yếu khi không tái diễn", 48, 1, 720, "giờ", "Cảnh báo pin PLC yếu tự đóng nếu không tái diễn alarm pin trong số giờ này (hoặc bấm Đã xử lý).", false, "Agent"),
             I(GAgent, "alert_resolve_stable_min", "Tự đóng cảnh báo thông số / dừng ngắn khi chạy ổn định", 60, 10, 480, "phút", "Cảnh báo dừng vụn, chỉnh thông số nhiều đợt hoặc chạy lại khác thông số chuẩn tự đóng khi chạy ổn định đủ số phút này.", false, "Agent"),
             T(GAgent, "agentDataDir", "Thư mục dữ liệu & log của MES Agent trên server", "C:\\InjectionMES\\MesAgent", "Thư mục chứa config.json và thư mục con logs\\ của MES Agent để đồng bộ cài đặt và đọc thống kê log lên web.", false, "Web"),
+            B(GAgent, "agentSelfAuditEnabled", "Agent tự kiểm lỗi của chính nó", true, "Định kỳ quét cảnh báo trùng, lỗi lặp trong log, sự kiện kẹt; ghi thành Báo lỗi nguồn Agent để Quản trị xem.", false, "Agent"),
+            I(GAgent, "agentSelfAuditIntervalMin", "Chu kỳ tự kiểm", 30, 10, 240, "phút", null, false, "Agent"),
+            I(GAgent, "agentSelfAuditLogRepeat", "Số lần một lỗi lặp trong log để tạo hồ sơ", 5, 2, 100, "lần/giờ", null, false, "Agent"),
+            B(GAgent, "agentSelfAuditAutoDismiss", "Tự đóng cảnh báo trùng", false, "Bật = Agent tự đóng (DISMISSED) các bản trùng, giữ bản đầu.", false, "Agent"),
 
             // ---- Kế hoạch sản xuất (30/11/2026)
             T(GPlan, "khsxFile", "File / thư mục KHSX trên server (tự đọc ngay khi file thay đổi)", "", "Đường dẫn đầy đủ trên máy chủ, VD: D:\\KHSX\\KHSX.xlsx hoặc \\\\NAS\\KHSX\\KHSX.xlsx. Để trống = chỉ nhập trên web. File đang mở trong Excel vẫn đọc được.", false, "Web"),

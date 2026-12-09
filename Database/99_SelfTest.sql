@@ -637,6 +637,31 @@ BEGIN
 END
 ELSE PRINT N'(Chưa có vw_DowntimePending24h – bỏ qua mục i)';
 
+/* ---- (j) Agent tự kiểm (SQL 89): cột BugReport.Source / Evidence và thủ tục usp_AgentReportIssue ---- */
+IF COL_LENGTH(N'dbo.BugReport', N'Source') IS NULL
+   OR COL_LENGTH(N'dbo.BugReport', N'Evidence') IS NULL
+   OR OBJECT_ID(N'dbo.usp_AgentReportIssue', N'P') IS NULL
+BEGIN
+    SET @fail += 1;
+    PRINT N'>>> SAI: thiếu cột BugReport.Source/Evidence hoặc thủ tục dbo.usp_AgentReportIssue (SQL 89)';
+END
+ELSE
+BEGIN
+    DECLARE @agId1 int, @agNew1 bit, @agId2 int, @agNew2 bit, @agHits int;
+    EXEC dbo.usp_AgentReportIssue
+        @Signature = N'__TEST_AGENT_SIG__', @Kind = N'logic',
+        @Title = N'Thử tự kiểm', @Detail = N'Chi tiết thử', @Evidence = N'Bằng chứng 1',
+        @Id = @agId1 OUTPUT, @IsNew = @agNew1 OUTPUT;
+    EXEC dbo.usp_AgentReportIssue
+        @Signature = N'__TEST_AGENT_SIG__', @Kind = N'logic',
+        @Title = N'Thử tự kiểm', @Detail = N'Chi tiết thử', @Evidence = N'Bằng chứng 2',
+        @Id = @agId2 OUTPUT, @IsNew = @agNew2 OUTPUT;
+    EXEC sp_executesql N'SELECT @h = HitCount FROM dbo.BugReport WHERE Id = @id', N'@id int, @h int OUTPUT', @id = @agId1, @h = @agHits OUTPUT;
+    PRINT N'Agent tự kiểm (SQL 89): Id1/Id2=' + CONCAT(@agId1, '/', @agId2) + N', IsNew=' + CONCAT(@agNew1, '/', @agNew2) + N' (1/0), HitCount=' + CONCAT(@agHits, '') + N' (2)';
+    IF ISNULL(@agId1, 0) <= 0 OR @agId2 <> @agId1 OR ISNULL(@agNew1, 0) <> 1 OR ISNULL(@agNew2, 1) <> 0 OR ISNULL(@agHits, 0) <> 2
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: usp_AgentReportIssue không gộp đúng hồ sơ trùng Signature'; END
+END
+
 ROLLBACK TRANSACTION;
 PRINT N'';
 IF @fail = 0 PRINT N'=== TẤT CẢ ĐỀU ĐÚNG – dữ liệu thử đã được hủy ===';

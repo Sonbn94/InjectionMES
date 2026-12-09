@@ -1,0 +1,229 @@
+# -*- coding: utf-8 -*-
+"""
+Bài thử module tự kiểm (SelfAuditor) trên DB thử MES_THU.
+Từ chối chạy (exit 2) nếu DB_NAME() khác MES_THU.
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import shutil
+import sys
+import tempfile
+from datetime import datetime, timedelta
+from pathlib import Path
+
+_AGENT_ROOT = Path(__file__).resolve().parent.parent
+if str(_AGENT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_AGENT_ROOT))
+
+from agent.config import load_config
+from agent.db import AgentDb
+from agent.self_audit import SelfAuditor
+
+_TRUSTED_CONN_STR = (
+    "Driver={ODBC Driver 18 for SQL Server};"
+    "Server=localhost,14330;"
+    "Database=MES_THU;"
+    "Trusted_Connection=yes;"
+    "TrustServerCertificate=yes"
+)
+
+
+def _check_db_name(db: AgentDb, label: str) -> bool:
+    with db.connect() as cn:
+        row = cn.cursor().execute("SELECT DB_NAME()").fetchone()
+    db_name = str(row[0] if row else "").strip()
+    if db_name.upper() != "MES_THU":
+        print(f"[LOI] Từ chối chạy: kết nối {label} đang trỏ tới DB '{db_name}' (bắt buộc 'MES_THU').")
+        return False
+    return True
+
+
+def _cleanup_db(admin_db: AgentDb) -> None:
+    with admin_db.connect() as cn:
+        cur = cn.cursor()
+        cur.execute("DELETE FROM dbo.AgentOutbox WHERE Kind = 'ALERT' AND DedupKey LIKE 'TESTDUP|%'")
+        cur.execute(
+            "DELETE FROM dbo.BugReport "
+            "WHERE Source = N'agent' "
+            "  AND (Signature LIKE N'DUP_ALERT|TESTDUP%' OR Signature LIKE N'LOG_ERROR|%Lỗi giả tự kiểm%')"
+        )
+        cn.commit()
+
+
+def _build_logger() -> logging.Logger:
+    log = logging.getLogger("test_self_audit")
+    log.setLevel(logging.INFO)
+    if not log.handlers:
+        sh = logging.StreamHandler()
+        sh.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S"))
+        log.addHandler(sh)
+    return log
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Kiểm thử SelfAuditor trên MES_THU.")
+    ap.add_argument("--config", default=r"C:\InjectionMES\MesAgent\config.thu.json", help="Đường dẫn file cấu hình MES_THU")
+    ap.add_argument("--auto-dismiss", action="store_true", help="Bật self_audit_auto_dismiss khi kiểm thử")
+    ap.add_argument("--trusted", action="store_true", help="Dùng Windows Auth cho bước chuẩn bị và dọn dẹp DB")
+    args = ap.parse_args()
+
+    cfg = load_config(args.config)
+    db = AgentDb(cfg["sql"])
+    if args.trusted:
+        admin_db = AgentDb(cfg["sql"])
+        admin_db._conn_str = lambda: _TRUSTED_CONN_STR  # type: ignore[method-assign]
+    else:
+        admin_db = db
+
+    if not _check_db_name(db, "AgentDb"):
+        return 2
+    if admin_db is not db and not _check_db_name(admin_db, "Trusted"):
+        return 2
+
+    log = _build_logger()
+    temp_dir = Path(tempfile.mkdtemp(prefix="mes_self_audit_"))
+    errors: list[str] = []
+
+    try:
+        try:
+            _cleanup_db(admin_db)
+        except Exception as exc:
+            print(f"[LOI] Không dọn được dữ liệu cũ trước khi thử (thử thêm --trusted): {exc}")
+            return 1
+
+        machines = db.read_query("machines_now")
+        if not machines:
+            print("[LOI] Không tìm thấy máy nào trong vw_AgentMachineNow.")
+            return 1
+        mc = str(machines[0]["Code"])
+
+        oid1 = db.publish_outbox(
+            kind="ALERT",
+            severity="WARN",
+            title=f"{mc}: cảnh báo thử tự kiểm lúc 05:04",
+            body_md="Khuôn TEST-01 | Chỉnh lúc 05:04 (đã chạy lại 25 shot)",
+            dedup_key=f"TESTDUP|{mc}|1",
+            machine_code=mc,
+        )
+        oid2 = db.publish_outbox(
+            kind="ALERT",
+            severity="WARN",
+            title=f"{mc}: cảnh báo thử tự kiểm lúc 05:19",
+            body_md="Khuôn TEST-01 | Chỉnh lúc 05:19 (đã chạy lại 30 shot)",
+            dedup_key=f"TESTDUP|{mc}|2",
+            machine_code=mc,
+        )
+        oid3 = db.publish_outbox(
+            kind="ALERT",
+            severity="WARN",
+            title=f"{mc}: cảnh báo thử tự kiểm lúc 05:34",
+            body_md="Khuôn TEST-01 | Chỉnh lúc 05:34 (đã chạy lại 35 shot)",
+            dedup_key=f"TESTDUP|{mc}|3",
+            machine_code=mc,
+        )
+        with admin_db.connect() as cn:
+            cn.cursor().execute(
+                "UPDATE dbo.AgentOutbox SET CreatedAt = DATEADD(HOUR, -3, CreatedAt) WHERE OutboxId = ?",
+                (oid3,),
+            )
+            cn.commit()
+
+        now = datetime.now()
+        log_file = temp_dir / f"worker_{now:%Y%m%d}.log"
+        lines: list[str] = []
+        for i in range(6):
+            ts = now - timedelta(minutes=9 - i)
+            lines.append(f"{ts:%Y-%m-%d %H:%M:%S} [WARNING] Lỗi giả tự kiểm {123 + i}")
+            if i == 0:
+                lines.extend(
+                    [
+                        "Traceback (most recent call last):",
+                        r'  File "C:\InjectionMES\src\MesAgent\agent\watcher.py", line 170, in tick',
+                        "    self._scan_param_churn(now)",
+                        "RuntimeError: Lỗi giả tự kiểm traceback",
+                    ]
+                )
+        ts_tk = now - timedelta(minutes=2)
+        lines.append(f"{ts_tk:%Y-%m-%d %H:%M:%S} [WARNING] [TuKiem] Dòng tự kiểm phải được bỏ qua")
+        lines.append(f"{ts_tk:%Y-%m-%d %H:%M:%S} [WARNING] [TuKiem] Dòng tự kiểm thứ hai phải bỏ qua")
+        log_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        cfg_w = dict(cfg.get("worker", {}))
+        cfg_w["self_audit_log_repeat"] = 5
+        cfg_w["self_audit_auto_dismiss"] = bool(args.auto_dismiss)
+
+        auditor1 = SelfAuditor(db, cfg_w, log, temp_dir)
+        new1 = auditor1.run(now)
+
+        auditor2 = SelfAuditor(db, cfg_w, log, temp_dir)
+        new2 = auditor2.run(now)
+
+        if new1 < 2:
+            errors.append(f"Lần chạy 1 kỳ vọng >= 2 hồ sơ mới, nhận được {new1}")
+        if new2 != 0:
+            errors.append(f"Lần chạy 2 kỳ vọng 0 hồ sơ mới (IsNew=0), nhận được {new2}")
+
+        with admin_db.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "SELECT Id, Signature, HitCount, Status, Evidence FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND Signature = N'DUP_ALERT|TESTDUP'"
+            )
+            dup_rows = cur.fetchall()
+            if len(dup_rows) != 1:
+                errors.append(f"Kỳ vọng đúng 1 BugReport DUP_ALERT|TESTDUP, tìm thấy {len(dup_rows)}")
+            else:
+                if int(dup_rows[0][2]) != 2:
+                    errors.append(f"DUP_ALERT|TESTDUP kỳ vọng HitCount=2 sau lần 2, nhận được {dup_rows[0][2]}")
+                if f"| {oid3} |" in str(dup_rows[0][4] or ""):
+                    errors.append(f"ALERT thứ 3 (OutboxId={oid3}, cách 3h) bị tính nhầm vào cụm trùng")
+
+            cur.execute(
+                "SELECT Id, Signature, HitCount, Status FROM dbo.BugReport "
+                "WHERE Source = N'agent' AND Signature LIKE N'LOG_ERROR|WARNING|%Lỗi giả tự kiểm%'"
+            )
+            log_rows = cur.fetchall()
+            if len(log_rows) != 1:
+                errors.append(f"Kỳ vọng đúng 1 BugReport LOG_ERROR|..., tìm thấy {len(log_rows)}")
+            elif int(log_rows[0][2]) != 2:
+                errors.append(f"LOG_ERROR|... kỳ vọng HitCount=2 sau lần 2, nhận được {log_rows[0][2]}")
+
+            cur.execute(
+                "SELECT OutboxId, Status FROM dbo.AgentOutbox WHERE OutboxId IN (?, ?, ?) ORDER BY OutboxId ASC",
+                (oid1, oid2, oid3),
+            )
+            ob_map = {int(r[0]): str(r[1]) for r in cur.fetchall()}
+            if ob_map.get(oid1) != "NEW":
+                errors.append(f"Bản ALERT đầu (OutboxId={oid1}) phải giữ Status='NEW', thực tế '{ob_map.get(oid1)}'")
+            expected_second = "DISMISSED" if args.auto_dismiss else "NEW"
+            if ob_map.get(oid2) != expected_second:
+                errors.append(
+                    f"Bản ALERT thứ 2 (OutboxId={oid2}) kỳ vọng Status='{expected_second}', thực tế '{ob_map.get(oid2)}'"
+                )
+            if ob_map.get(oid3) != "NEW":
+                errors.append(
+                    f"Bản ALERT thứ 3 cách 3h (OutboxId={oid3}) phải giữ Status='NEW', thực tế '{ob_map.get(oid3)}'"
+                )
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        try:
+            _cleanup_db(admin_db)
+        except Exception as exc:
+            errors.append(f"Lỗi khi dọn dẹp DB MES_THU: {exc}")
+
+    if errors:
+        for err in errors:
+            print(f"[LOI] {err}")
+        return 1
+
+    print(
+        f"[OK] SelfAuditor đạt toàn bộ kiểm tra trên MES_THU "
+        f"(auto_dismiss={bool(args.auto_dismiss)}, new1={new1}, new2={new2})."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

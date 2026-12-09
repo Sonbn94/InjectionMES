@@ -249,6 +249,10 @@ namespace MesWeb
                 w["alert_resolve_alarm_min"] = SysSettings.Int("alert_resolve_alarm_min");
                 w["alert_resolve_battery_hours"] = SysSettings.Int("alert_resolve_battery_hours");
                 w["alert_resolve_stable_min"] = SysSettings.Int("alert_resolve_stable_min");
+                w["self_audit_enabled"] = SysSettings.Bool("agentSelfAuditEnabled");
+                w["self_audit_interval_min"] = SysSettings.Int("agentSelfAuditIntervalMin");
+                w["self_audit_log_repeat"] = SysSettings.Int("agentSelfAuditLogRepeat");
+                w["self_audit_auto_dismiss"] = SysSettings.Bool("agentSelfAuditAutoDismiss");
 
                 var htRaw = (SysSettings.Text("agentHandoverTimes") ?? "").Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 var htList = new List<object>();
