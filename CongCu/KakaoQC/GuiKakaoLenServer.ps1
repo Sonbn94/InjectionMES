@@ -5,8 +5,34 @@ param(
     [string]$KeyFile   = "$PSScriptRoot\khoa_tai_len.txt",
     [string]$RoomName  = "INJECTION & QC TEAM",
     [string]$OutDir    = "E:\KakaoQC\_kakao_export",
-    [string]$File      = ""
+    [string]$File      = "",
+    [int]$IdleMin      = 5,
+    [int]$RetryMin     = 10,
+    [string]$Deadline  = "10:00"
 )
+
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class IdleW32 {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct LASTINPUTINFO {
+        public uint cbSize;
+        public uint dwTime;
+    }
+    [DllImport("user32.dll")]
+    public static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+}
+"@
+
+function Get-IdleMinutes {
+    $lii = New-Object IdleW32+LASTINPUTINFO
+    $lii.cbSize = [uint32][System.Runtime.InteropServices.Marshal]::SizeOf($lii)
+    if (-not [IdleW32]::GetLastInputInfo([ref]$lii)) { return [double]$IdleMin }
+    $tick = [uint32]([Environment]::TickCount -band 0xFFFFFFFFL)
+    $diff = [uint32](([int64]$tick - [int64]$lii.dwTime) -band 0xFFFFFFFFL)
+    return ([double]$diff / 60000.0)
+}
 
 $ErrorActionPreference = "Stop"
 $logPath = Join-Path $PSScriptRoot "run.log"
@@ -28,6 +54,23 @@ function Write-Log([string]$msg) {
 # B1: Xuat file log chat hoac dung file chi dinh san
 $targetFile = ""
 if ([string]::IsNullOrWhiteSpace($File)) {
+    $deadlineDt = (Get-Date).Date
+    try { $deadlineDt = $deadlineDt.Add([TimeSpan]::Parse($Deadline)) } catch { $deadlineDt = $deadlineDt.AddHours(10) }
+    while ($true) {
+        $idle = Get-IdleMinutes
+        $idleFloor = [int][math]::Floor($idle)
+        if ($idle -ge $IdleMin) {
+            Write-Log ("May ranh {0} phut - bat dau xuat." -f $idleFloor)
+            break
+        }
+        if ((Get-Date) -ge $deadlineDt) {
+            Write-Log ("Qua han {0} - xuat du nguoi dung dang dung may." -f $Deadline)
+            break
+        }
+        Write-Log ("Nguoi dung dang dung may (ranh {0} phut) - thu lai sau {1} phut." -f $idleFloor, $RetryMin)
+        Start-Sleep -Seconds ($RetryMin * 60)
+    }
+
     $global:LASTEXITCODE = 0
     $prevEap = $ErrorActionPreference
     try {

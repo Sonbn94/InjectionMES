@@ -19,6 +19,12 @@ schtasks /Create /SC DAILY /ST 08:05 /TN "KakaoQC_GuiServer" /TR "<đường d�
 
 > Lưu ý: Tác vụ chỉ xuất được chat khi người dùng đã đăng nhập Windows, màn hình không khóa và cửa sổ phòng chat KakaoTalk đang mở (có thể thu nhỏ).
 
+### Tham số chờ máy rảnh (`GuiKakaoLenServer.ps1`)
+- `-IdleMin` (mặc định `5`): số phút người dùng không thao tác chuột/phím trước khi bắt đầu tự động xuất chat.
+- `-RetryMin` (mặc định `10`): số phút chờ giữa mỗi lần kiểm tra lại nếu người dùng đang sử dụng máy.
+- `-Deadline` (mặc định `"10:00"`): mốc giờ trong ngày; nếu tới hạn này vẫn chưa rảnh thì vẫn tiến hành xuất chat.
+- Lưu ý Task Scheduler: tác vụ chạy từ `08:05` có thể chờ tối đa tới hạn `$Deadline` mới xuất, vì vậy không đặt giới hạn thời gian chạy ("Stop the task if it runs longer than") nhỏ hơn **3 giờ**.
+
 ## 3. Gửi lại thủ công khi cần
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File "<đường dẫn>\GuiKakaoLenServer.ps1" -File "E:\KakaoQC\_kakao_export\KakaoTalk_20261209_080500_auto.txt"
