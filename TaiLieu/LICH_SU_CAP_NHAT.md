@@ -7,6 +7,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-09h_cai_dat_chu_dai – Nâng giới hạn ô chữ Cài đặt hệ thống lên 4000 ký tự
+- **Lý do:** Cài đặt hệ thống báo "Từ khóa nhận ra lý do từ ghi chú: quá dài" khi bấm Lưu (mặc định `dtOtherKeywords` ~1.100 ký tự > giới hạn 200) → không lưu được bất kỳ cài đặt nào.
+- **Sửa:** `src/MesWeb/SystemSettings.cs` dòng 57 `t.Length > 200` → `t.Length > 4000` (cột `WebSetting.Value` là nvarchar(max)).
+- **Kiểm tra:** ChuTrinh -Build MesWeb -Trang syscfg ĐẠT 0 lỗi (1 trang × 3 cỡ); POST `/api/system/settings` với giá trị text 1.399 ký tự lưu được trên 8099.
+- **ĐÃ CÀI 09/12/2026 12:30** (chỉ Web; không SQL, không Collector). Sao lưu: `C:\InjectionMES\Backup\2026-12-09h_cai_dat_chu_dai_20261209_123049`. Quay lại: khôi phục từ Backup trên hoặc `git revert` commit gói.
+
+---
 ## 2026-12-09i – MES Agent tự đóng task theo dõi khi máy chạy ổn định (không đóng gói, sửa thẳng worker)
 - **Lý do:** anh Sơn 09/12: task theo dõi trong Trợ lý AI không tự đóng. Tra DB: 10 task NEW, 0 task từng tự đóng; 4/10 không có timer FOLLOWUP_CHECK, 5/10 hết timer; task A-08 đã RESOLVED lúc 14:39 ngày 08/12 bị mở lại lúc 17:48 khi LLM upsert_task.
 - **Thay đổi:** `agent/watcher.py` thêm `_sweep_auto_resolve_tasks` (0 token, mỗi vòng quét): đóng TASK_SNAPSHOT đang mở khi máy chạy (Status=1, dữ liệu ≤ 5 phút) liên tục ≥ `task_resolve_stable_min` (mặc định 60 phút, `agent/config.py`) và task không cập nhật trong 60 phút; file `tasks/<id>.md` đổi `open` → `monitoring`, ghi nhật ký ngày. `agent/db.py`: `publish_outbox` không còn đổi RESOLVED → NEW khi cập nhật task; thêm `open_task_snapshots`, `resolve_task_snapshot_by_id`.
@@ -2848,3 +2855,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-09f_ly_do_tu_noi_tre_grafana** lúc 2026-12-09 10:05:28 – THÀNH CÔNG. Không tạo sao lưu (gói chỉ SQL).
 
 > **Đã cài gói 2026-12-09g_kakao_qc_tai_len** lúc 2026-12-09 11:28:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09g_kakao_qc_tai_len_20261209_112757`
+
+> **Đã cài gói 2026-12-09h_cai_dat_chu_dai** lúc 2026-12-09 12:30:58 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09h_cai_dat_chu_dai_20261209_123049`

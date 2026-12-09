@@ -1,20 +1,20 @@
-﻿CẬP NHẬT – 2026-12-09 11:27:57
-Gói: 2026-12-09g_kakao_qc_tai_len
+﻿CẬP NHẬT – 2026-12-09 12:30:49
+Gói: 2026-12-09h_cai_dat_chu_dai
 Lý do / nội dung:
-   Nhận log KakaoTalk nhóm QC từ laptop qua API có khóa riêng (kakaoUploadKey) vào D:\MES_KakaoQC\inbox; MES Agent tự tạo JSON/MD theo ngày sản xuất.
+   Cài đặt hệ thống báo 'Từ khóa nhận ra lý do từ ghi chú: quá dài' khi bấm Lưu (mặc định dtOtherKeywords ~1.100 ký tự > giới hạn 200) → không lưu được bất kỳ cài đặt nào; nâng giới hạn ô chữ lên 4000 (cột WebSetting.Value là nvarchar(max)).
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-09g_kakao_qc_tai_len_20261209_112757\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-09h_cai_dat_chu_dai_20261209_123049\Web
    + MesWeb.exe
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261209.log:
-     2026-12-09 11:15:23 Điều kiện đúc: tự lưu A-03 #817 CHANGE (1 thông số đổi)
-     2026-12-09 11:27:23 Điều kiện đúc: tự lưu B-10 #818 CHANGE (2 thông số đổi)
-     2026-12-09 11:27:57 === MesWeb đã dừng ===
-     2026-12-09 11:28:01 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-09 11:28:01 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-09 12:17:30 Điều kiện đúc: tự lưu B-10 #820 CHANGE (2 thông số đổi)
+     2026-12-09 12:24:32 Lý do dừng tự động: đã gán 3 sự kiện.
+     2026-12-09 12:30:49 === MesWeb đã dừng ===
+     2026-12-09 12:30:54 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-09 12:30:54 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-09g_kakao_qc_tai_len_20261209_112757\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-09h_cai_dat_chu_dai_20261209_123049\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

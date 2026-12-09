@@ -1,0 +1,1 @@
+﻿Cài đặt hệ thống báo 'Từ khóa nhận ra lý do từ ghi chú: quá dài' khi bấm Lưu (mặc định dtOtherKeywords ~1.100 ký tự > giới hạn 200) → không lưu được bất kỳ cài đặt nào; nâng giới hạn ô chữ lên 4000 (cột WebSetting.Value là nvarchar(max)).

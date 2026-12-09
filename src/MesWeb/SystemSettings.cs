@@ -54,7 +54,7 @@ namespace MesWeb
                 else if (d.Type == "bool") nv = kv.Value is bool ? kv.Value : (object)(Convert.ToString(kv.Value) == "true");
                 else if (d.Type == "text")
                 {
-                    string t = Convert.ToString(kv.Value).Trim(); if (t.Length > 200) throw new ApiException(400, d.Label + ": quá dài.");
+                    string t = Convert.ToString(kv.Value).Trim(); if (t.Length > 4000) throw new ApiException(400, d.Label + ": quá dài.");
                     nv = t == "" || t == d.DefText ? null : t;
                 }
                 else
