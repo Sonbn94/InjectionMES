@@ -1102,10 +1102,16 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
 .sysscope.s-collector { background: var(--accent-sel); color: var(--accent-ink); }
 .sysscope.s-sql { background: var(--warn-mark); color: var(--warn-ink); }
 .sysscope.s-web { background: var(--ok-bg-2); color: var(--ok-ink); }
+.sysscope.s-adv { background: var(--line-soft); color: var(--dim); }
 .syskey { font-family: Consolas, monospace; font-size: 11px; color: var(--dim); }
 .syshint { margin-top: 4px; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
 .sysctrl { flex: none; width: 280px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.sysctrl.wide { width: 360px; }
 .sysinp { display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: wrap; max-width: 100%; }
+.syssubs { display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: flex-end; max-width: 100%; }
+.syssub { display: flex; align-items: center; gap: 6px; }
+.syssubl { font-size: 12px; color: var(--dim); white-space: nowrap; }
+.syssub input[type=text] { text-align: right; }
 .syschips { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; max-width: 280px; }
 .syschip { padding: 4px 9px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink); font-size: 12px; cursor: pointer; line-height: 1.25; }
 .syschip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
@@ -1122,16 +1128,16 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
   .sysnav::-webkit-scrollbar { display: none; }
   .sysnav button { width: auto; flex: none; white-space: nowrap; padding: 7px 10px; }
   .sysitem { flex-direction: column; gap: 8px; padding: 10px 4px; }
-  .sysctrl { width: 100%; align-items: flex-start; }
-  .sysinp, .sysmeta { justify-content: flex-start; }
+  .sysctrl, .sysctrl.wide { width: 100%; align-items: flex-start; }
+  .sysinp, .syssubs, .sysmeta { justify-content: flex-start; }
   .syschips { justify-content: flex-start; max-width: 100%; }
-  .sysinp input[type=text] { text-align: left; }
+  .sysinp input[type=text], .syssub input[type=text] { text-align: left; }
 }
 @media (max-width: 760px) {
   .syslayout { display: block; }
   .sysnav { margin-bottom: 8px; }
   .sysgrp { padding: 10px; }
-  .sysinp input[type=text] { min-height: 38px; }
+  .sysinp input[type=text], .syssub input[type=text] { min-height: 38px; }
 }
 /* Tổng quan phân hệ Hệ thống + chip gợi ý (30/11/2026) */
 .syshome { padding-bottom: 16px; }

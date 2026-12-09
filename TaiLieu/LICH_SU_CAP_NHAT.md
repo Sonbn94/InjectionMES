@@ -7,6 +7,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-09c – Rút gọn trang Cài đặt hệ thống (gói 2026-12-09b_he_thong_rut_gon)
+- **Lý do:** Rút gọn trang Cài đặt hệ thống: thêm nút Nâng cao (ẩn thông số kỹ thuật, vẫn hiện khi tìm kiếm / Đã đổi), gộp 31 cặp/bộ thông số liên quan (vàng/đỏ, mục tiêu SMED, Chủ nhật, khóa đăng nhập…) vào 1 dòng; mặc định 61 dòng thay 175. Không đổi khóa / giá trị. Phân tích trước: 175 tùy chọn, chỉ 10 từng được chỉnh trên MES.
+- **Nội dung:** Web (JS/CSS/HDSD). `SYS_ADV` + `sysIsAdv` (khóa nâng cao, localStorage nhớ bật/tắt), `SYS_ROWS` (dòng gộp, link mặc định trả cả các ô, Đã đổi = OR), CSS `.syssubs/.syssub/.sysctrl.wide/.sysscope.s-adv`, HDSD thêm tip Cài đặt hệ thống.
+- **Cài:** 09/12/2026 08:22 (chỉ Web, không SQL/Collector). Backup: `C:\InjectionMES\Backup\2026-12-09b_he_thong_rut_gon_20261209_082225`.
+- **Kiểm tra:** ChuTrinh ĐẠT – KiemTra syscfg,users,audit: 3 trang × 3 cỡ – 0 lỗi; kịch bản `CongCu/MayChuThu/KichBan/HeThong_RutGon.mjs` (61 dòng mặc định, 143 khi bật Nâng cao, không cuộn ngang 1366/375).
+- **Còn tồn:** `moldNightFromHour=5` / `moldNightDeadlineHour=7` và `moldOcrTimeoutSec=5` đang lưu lạ trên MES – chờ anh Sơn quyết.
+- **Quay lại:** chép Web từ Backup vào `Web\` (dừng MesWeb trước), hoặc `git revert`.
+
+---
 ## 2026-12-09b – MES Agent tự kiểm lỗi của chính nó (bước 1) (gói 2026-12-09a_agent_tu_kiem)
 - **Lý do:** anh Sơn 09/12: Agent tự theo dõi thông báo / log của chính nó để phát hiện lỗi (như cảnh báo PARAM_DIFF lặp sáng 09/12 chỉ được phát hiện khi người nhìn thấy); về sau Claude Code tự đề xuất sửa, Quản trị đồng ý mới cài. Kế hoạch: `TaiLieu/KE_HOACH_AGENT_TU_SUA.md` (bước 1/3).
 - **Nội dung:** SQL `89_AgentTuSua.sql`: `BugReport` thêm `Source` (web|agent), `Signature`, `Evidence`, `HitCount`, `LastSeenAt`, `FixPlan`, `FixBranch`, `FixFilesHash`, `InstalledAt`, `InstalledCommit`; trạng thái mới `ChoCai`, `DongYCai`, `DaCai`, `HoanTac`; thủ tục `usp_AgentReportIssue` (chống trùng theo chữ ký trong DB, không mở lại hồ sơ bị Từ chối trong 7 ngày), GRANT `mes_agent_ro`. MesAgent `agent/self_audit.py` (mới) + `watcher.py`: mỗi 30 phút (0 token) quét 3 luật — DUP_ALERT (cảnh báo cùng máy, cùng loại, cùng nội dung cách nhau ≤ 60 phút), LOG_ERROR (cùng lỗi WARNING/ERROR lặp ≥ 5 lần/giờ, kèm traceback), STUCK_EVENT (sự kiện chờ > 30 phút) → Báo lỗi tiêu đề `[Agent] …` kèm hồ sơ. Cài đặt hệ thống nhóm Trợ lý AI: `agentSelfAuditEnabled` (bật), `agentSelfAuditIntervalMin` (30), `agentSelfAuditLogRepeat` (5), `agentSelfAuditAutoDismiss` (tắt) — đồng bộ sang config Agent. `BugReport.cs`: nhãn trạng thái mới, file duyệt `BaoLoi\DaDuyet\BL-<Id>.md` có mục "Hồ sơ của Agent". Bài thử `src/MesAgent/scripts/test_self_audit.py` (MES_THU).
@@ -2781,3 +2790,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-08k_to_theo_online** lúc 2026-12-08 22:45:08 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-08k_to_theo_online_20261208_224456`
 
 > **Đã cài gói 2026-12-09a_agent_tu_kiem** lúc 2026-12-09 07:35:41 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09a_agent_tu_kiem_20261209_073533`
+
+> **Đã cài gói 2026-12-09b_he_thong_rut_gon** lúc 2026-12-09 08:22:32 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-09b_he_thong_rut_gon_20261209_082225`

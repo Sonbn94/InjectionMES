@@ -1,0 +1,1 @@
+﻿Rút gọn trang Cài đặt hệ thống: thêm nút Nâng cao (ẩn thông số kỹ thuật, vẫn hiện khi tìm kiếm / Đã đổi), gộp 31 cặp/bộ thông số liên quan (vàng/đỏ, mục tiêu SMED, Chủ nhật, khóa đăng nhập…) vào 1 dòng; mặc định 61 dòng thay 175. Không đổi khóa / giá trị.

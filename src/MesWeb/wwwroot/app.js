@@ -9012,14 +9012,61 @@ var SYS_KEY_ALIAS = {
   agentInboxEnabled: 'agent ai trợ lý sự kiện dừng máy'
 };
 var SYS_QUICK_CHIPS = ['Agent AI', 'Token', 'Chủ nhật', 'OEE', 'OCR', 'Mất kết nối', 'PM', 'Sao lưu', 'VPN', 'Mật khẩu', 'Ổ đĩa'];
+var SYS_ADV = {
+  uploadDir: 1, uploadMaxMB: 1, uploadAllowedExt: 1,
+  runWindowMinSec: 1, runWindowNoStdSec: 1, doorNoStdSec: 1, doorLikeCount: 1, doorLikeHours: 1, maxShotJump: 1, recoverMaxShots: 1, recoverMinCycleFactor: 1, offlineOnStopSec: 1,
+  oeeIntervalMin: 1,
+  crewOnlineMinutes: 1, crewOnlineMinUsers: 1, holidayOtHourMinMin: 1, holidayWarmupHours: 1, holidayRecalcDays: 1,
+  dtInheritMaxDays: 1, dtAutoPreHolidayMin: 1, dtAutoNoShotHours: 1, dtStickyMinShots: 1,
+  agentProvider: 1, agentModelLive: 1, agentModelHandover: 1, agentModelDreaming: 1, agentPollSec: 1, agentDebounceSec: 1, agentWatcherSec: 1, agentOutboxCooldownMin: 1, agentMicroStopThreshold: 1, agentParamChurnThreshold: 1, agentParamBurstGapMin: 1, agentParamBurstThreshold: 1, agentParamRunShots15: 1, alert_alarm_stale_min: 1, alert_resolve_stop_min: 1, alert_resolve_alarm_min: 1, alert_resolve_battery_hours: 1, alert_resolve_stable_min: 1, agentDataDir: 1, agentSelfAuditIntervalMin: 1, agentSelfAuditLogRepeat: 1, agentSelfAuditAutoDismiss: 1,
+  khsxReloadMin: 1,
+  smedWindowBeforeMin: 1, smedWindowAfterMin: 1, smedStableShots: 1, smedCycleFactor: 1, smedStableHoldMin: 1, smedLateLogMin: 1, smedMaxPureStopMin: 1, smedAutoReasonMaxBackMin: 1, smedAutoReasonMaxDurMin: 1, smedBlockBackdateSupervisor: 1, smedRunningGuardSec: 1, moldChangeWarnMin: 1, moldChangeBadMin: 1, moldCounterMinCycleSec: 1, moldOcrEndpoint: 1, moldOcrTimeoutSec: 1, moldOcrMediaRes: 1, moldOcrFallbackModels: 1, moldOcrDailyLimit: 1, moldOcrReserve: 1, moldOcrRpm: 1, moldOcrPriceIn: 1, moldOcrPriceOut: 1, moldOcrDigits: 1, qrMoldSuffix: 1,
+  keepNotifyDays: 1, keepCollectorLogDays: 1, commKeepDays: 1, backupKeepBak: 1, logFileDays: 1, shotReportKeepDays: 1,
+  loginMaxFails: 1, loginWindowMin: 1, loginLockMin: 1, lanExtra: 1
+};
+function sysIsAdv(key) { return !!(SYS_ADV[key] || /^(comm|srv)[A-Z]/.test(key)); }
+var SYS_ROWS = [
+  { keys: ['oeeGoodPct', 'oeeWarnPct'], label: 'Ngưỡng màu OEE', sub: ['Xanh từ', 'Vàng từ'] },
+  { keys: ['sundayDayOff', 'sundayNightOff'], label: 'Chủ nhật mặc định không có KHSX', sub: ['Ca ngày', 'Ca qua đêm'] },
+  { keys: ['holidayOtMinMin', 'holidayOtMinShots'], label: 'Ngày nghỉ: ngưỡng tính tăng ca lẻ', sub: ['Chạy tối thiểu', 'Shot tối thiểu'] },
+  { keys: ['crewOnlineMinutes', 'crewOnlineMinUsers'], label: 'Tổ/kíp: điều kiện online', sub: ['Thao tác trong', 'Tối thiểu'] },
+  { keys: ['dtShortReason', 'dtShortMinSec'], label: 'Dừng ngắn dưới ngưỡng hỏi: tự gán mã', sub: ['Mã lý do', 'Từ'] },
+  { keys: ['agentSelfAuditIntervalMin', 'agentSelfAuditLogRepeat'], label: 'Agent tự kiểm: chu kỳ / lỗi lặp', sub: ['Chu kỳ', 'Lỗi lặp'] },
+  { keys: ['smedTier1MaxTon', 'smedTier2MaxTon'], label: 'SMED: mốc lực kẹp', sub: ['Máy nhỏ ≤', 'Máy trung ≤'] },
+  { keys: ['smedT1StopMin', 'smedT1AdjMin'], label: 'SMED Máy nhỏ: mục tiêu', sub: ['Dừng thay khuôn', 'Chỉnh máy'] },
+  { keys: ['smedT2StopMin', 'smedT2AdjMin'], label: 'SMED Máy trung: mục tiêu', sub: ['Dừng thay khuôn', 'Chỉnh máy'] },
+  { keys: ['smedT3StopMin', 'smedT3AdjMin'], label: 'SMED Máy lớn: mục tiêu', sub: ['Dừng thay khuôn', 'Chỉnh máy'] },
+  { keys: ['smedWindowBeforeMin', 'smedWindowAfterMin'], label: 'SMED: cửa sổ tìm dừng quanh lúc ghi lắp khuôn', sub: ['Trước', 'Sau'] },
+  { keys: ['smedAutoReasonMaxBackMin', 'smedAutoReasonMaxDurMin'], label: 'Thay khuôn: giới hạn tự gán lý do dừng', sub: ['Lùi tối đa', 'Dừng dài tối đa'] },
+  { keys: ['moldChangeWarnMin', 'moldChangeBadMin'], label: 'Thời gian thay khuôn (dự phòng)', sub: ['Vàng từ', 'Đỏ từ'] },
+  { keys: ['moldDevShots', 'moldDevPct'], label: 'Số đọc bộ đếm khuôn lệch shot máy', sub: ['Từ', 'Và từ'] },
+  { keys: ['moldNightFromHour', 'moldNightDeadlineHour'], label: 'Ca đêm: kiểm cập nhật shot khuôn', sub: ['Bắt đầu', 'Chốt trước'] },
+  { keys: ['moldOcrPriceIn', 'moldOcrPriceOut'], label: 'Giá token OCR (ước tính chi phí)', sub: ['Đầu vào', 'Đầu ra'] },
+  { keys: ['moldOcrDailyLimit', 'moldOcrReserve', 'moldOcrRpm'], label: 'Hạn mức OCR mỗi key × model', sub: ['Mỗi ngày', 'Chuyển khi còn', 'Mỗi phút'] },
+  { keys: ['keepShotParamsDays', 'shotParamsEvery'], label: 'Giữ đủ thông số đo từng shot', sub: ['Giữ đủ', 'Sau đó giữ 1 trong mỗi'] },
+  { keys: ['doorLikeCount', 'doorLikeHours'], label: 'Tự nhận máy mở cửa lấy hàng', sub: ['Số lần EMERGENCY', 'Trong'] },
+  { keys: ['loginMaxFails', 'loginWindowMin', 'loginLockMin'], label: 'Khoá đăng nhập khi sai mật khẩu', sub: ['Sai', 'Trong', 'Khoá'] },
+  { keys: ['commUpWarn', 'commUpBad'], label: 'Kết nối 24 giờ', sub: ['Vàng', 'Đỏ'] },
+  { keys: ['commLossWarn', 'commLossBad'], label: 'Mất gói ping', sub: ['Vàng', 'Đỏ'] },
+  { keys: ['commReadWarnMs', 'commReadBadMs'], label: 'Độ trễ đọc TB', sub: ['Vàng', 'Đỏ'] },
+  { keys: ['commFailWarnPct', 'commFailBadPct'], label: 'Lỗi đọc', sub: ['Vàng', 'Đỏ'] },
+  { keys: ['srvCpuWarn', 'srvCpuBad'], label: 'CPU', sub: ['Vàng', 'Đỏ'] },
+  { keys: ['srvRamWarn', 'srvRamBad'], label: 'RAM', sub: ['Vàng', 'Đỏ'] },
+  { keys: ['srvDiskCWarnGB', 'srvDiskCBadGB'], label: 'Ổ C còn trống', sub: ['Vàng', 'Đỏ'] },
+  { keys: ['srvDiskDataWarnGB', 'srvDiskDataBadGB'], label: 'Ổ dữ liệu còn trống', sub: ['Vàng', 'Đỏ'] },
+  { keys: ['srvSqlWarnMs', 'srvSqlBadMs'], label: 'SQL trả lời', sub: ['Vàng', 'Đỏ'] },
+  { keys: ['srvWebWarnMs', 'srvWebBadMs'], label: 'Web trả lời', sub: ['Vàng', 'Đỏ'] },
+  { keys: ['srvCollectorWarnSec', 'srvCollectorBadSec'], label: 'Collector ghi dữ liệu cách đây', sub: ['Vàng', 'Đỏ'] }
+];
 function pageSysCfg(page, params) {
   var top = h('div', { class: 'bar sysbar' }), chipsBar = h('div', { class: 'sysqchips' }), layout = h('div', { class: 'syslayout' });
   var nav = h('div', { class: 'sysnav' }), box = h('div', { class: 'bkbox syscfg' });
   var D = null, inputs = {}, items = [], dirty = false;
-  var activeGrp = (params && params.grp) || '', onlyChanged = false;
+  var activeGrp = (params && params.grp) || '', onlyChanged = false, showAdv = lsGet('mes.sysAdv') === '1';
   var q = h('input', { type: 'search', value: (params && params.q) || '', placeholder: 'Tìm mọi thông tin: tên, giải thích, giá trị, đơn vị, mã… (vd: chủ nhật, 85%)', style: 'width:340px;max-width:100%' });
   var cnt = h('span', { class: 'hint' });
   var btnChg = btn('Đã đổi', function () { onlyChanged = !onlyChanged; filter(); }, 'sysof', 'adjustments');
+  var btnAdv = btn('Nâng cao', function () { showAdv = !showAdv; lsSet('mes.sysAdv', showAdv ? '1' : '0'); filter(); }, 'sysof', 'adjustments-horizontal');
   var btnSave = btn('Lưu', save, 'primary', 'device-floppy');
   var btnReset = btn('Hủy thay đổi', function () { if (!dirty || confirmBox('Bỏ các thay đổi chưa lưu?')) load(); });
   layout.appendChild(nav); layout.appendChild(box);
@@ -9047,7 +9094,15 @@ function pageSysCfg(page, params) {
 
   function draw() {
     clear(top); clear(nav); clear(box); inputs = {}; items = [];
-    top.appendChild(q); top.appendChild(cnt); top.appendChild(btnChg); top.appendChild(btnSave); top.appendChild(btnReset);
+    top.appendChild(q); top.appendChild(cnt); top.appendChild(btnChg); top.appendChild(btnAdv); top.appendChild(btnSave); top.appendChild(btnReset);
+
+    var defMap = {}, rowByKey = {};
+    D.defs.forEach(function (d) { defMap[d.key] = d; });
+    SYS_ROWS.forEach(function (r) {
+      if (r.keys.every(function (k) { return defMap[k] && defMap[k].group === defMap[r.keys[0]].group; })) {
+        r.keys.forEach(function (k, idx) { rowByKey[k] = { spec: r, idx: idx }; });
+      }
+    });
 
     var groups = [];
     D.defs.forEach(function (d) { if (groups.indexOf(d.group) < 0) groups.push(d.group); });
@@ -9097,7 +9152,7 @@ function pageSysCfg(page, params) {
         ]);
         list.appendChild(ocrRow);
         items.push({
-          grp: g, el: ocrRow,
+          grp: g, el: ocrRow, adv: false,
           isChanged: function () { return false; },
           searchText: function () { return g + ' Khóa API OCR Gemini Claude Anthropic Ollama offline tag khuôn bộ đếm shot dpapi key nhiều api key hạn mức'; }
         });
@@ -9107,11 +9162,10 @@ function pageSysCfg(page, params) {
         }, function () { ocrBadge.textContent = 'Web'; });
       }
 
-      defs.forEach(function (d) {
+      function buildCtrl(d, inMerged) {
         var v = D.values[d.key], inp, swLab, spec = d.type === 'text' ? sysSelectSpec(d.key) : null;
-        var chg = h('span', { class: 'syschg', title: 'Đã đổi khỏi mặc định' });
-        var itemEl = h('div', { class: 'sysitem' });
-        function onValChange() { dirty = true; mark(); updateCounts(); }
+        var ctrl = { d: d, onMark: null };
+        function onValChange() { dirty = true; if (ctrl.onMark) ctrl.onMark(); updateCounts(); }
         if (d.type === 'bool') {
           inp = h('input', { type: 'checkbox', checked: !!v });
           swLab = h('label', { class: 'syssw' }, [inp, h('span', { text: v ? 'Đang bật' : 'Đang tắt' })]);
@@ -9161,56 +9215,126 @@ function pageSysCfg(page, params) {
           swLab = inp;
           inp.addEventListener('input', onValChange);
         } else {
-          inp = numInput(d.type === 'int' ? 'int' : 'num', { value: v, style: 'width:110px' });
+          inp = numInput(d.type === 'int' ? 'int' : 'num', { value: v, style: inMerged ? 'width:80px' : 'width:110px' });
           swLab = inp;
           inp.addEventListener('input', onValChange);
         }
         inputs[d.key] = inp;
 
-        function isChanged() {
+        var scopeText = SYS_APPLIES[d.applies] || d.applies || 'Web';
+        var baseTxt = [d.label, d.hint || '', g, gm.desc || '', d.key, d.unit || '', scopeText, fmtDef(d), SYS_KEY_ALIAS[d.key] || ''].join(' ');
+        ctrl.inp = inp;
+        ctrl.swLab = swLab;
+        ctrl.scopeText = scopeText;
+        ctrl.isChanged = function () {
           var cur = d.type === 'bool' ? inp.checked : inp.value.trim();
           if (spec && spec.kind === 'multi') {
             var norm = function (s) { return String(s || '').split(/[,;\s]+/).map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean).sort().join(','); };
             return norm(cur) !== norm(d.def);
           }
           return d.type === 'bool' ? cur !== !!d.def : d.type === 'text' ? (cur !== (d.def || '')) : (cur !== '' && Number(String(cur).replace(',', '.')) !== Number(d.def));
+        };
+        ctrl.syncBool = function () {
+          if (d.type === 'bool') swLab.lastChild.textContent = inp.checked ? 'Đang bật' : 'Đang tắt';
+        };
+        ctrl.resetVal = function () {
+          if (d.type === 'bool') inp.checked = !!d.def;
+          else inp.value = d.type === 'text' ? (d.def || '') : (d.type === 'int' ? String(d.def) : String(d.def).replace('.', ','));
+        };
+        ctrl.searchText = function () {
+          var curVal = d.type === 'bool' ? (inp.checked ? 'bật đang bật' : 'tắt đang tắt') : inp.value.trim();
+          return baseTxt + ' ' + curVal + (d.unit && curVal ? ' ' + curVal + d.unit : '') + (ctrl.isChanged() ? ' đã đổi' : '');
+        };
+        return ctrl;
+      }
+
+      var ctrlByKey = {};
+      defs.forEach(function (d) { ctrlByKey[d.key] = buildCtrl(d, !!rowByKey[d.key]); });
+
+      defs.forEach(function (d) {
+        var rm = rowByKey[d.key];
+        if (rm && rm.idx > 0) return;
+        var chg = h('span', { class: 'syschg', title: 'Đã đổi khỏi mặc định' });
+        var itemEl = h('div', { class: 'sysitem' });
+        var adv = sysIsAdv(d.key);
+        var c0 = ctrlByKey[d.key];
+
+        if (rm) {
+          var ctrls = rm.spec.keys.map(function (k) { return ctrlByKey[k]; });
+          var isChg = function () { return ctrls.some(function (c) { return c.isChanged(); }); };
+          var mark = function () {
+            var changed = isChg();
+            chg.textContent = changed ? '● đã đổi' : '';
+            itemEl.classList.toggle('changed', changed);
+            ctrls.forEach(function (c) { c.syncBool(); });
+          };
+          ctrls.forEach(function (c) { c.onMark = mark; });
+          mark();
+
+          var reset = h('a', { href: 'javascript:void 0', class: 'sysreset', text: 'mặc định ' + ctrls.map(function (c) { return fmtDef(c.d); }).join(' / '), title: 'Bấm để trả về mặc định', onclick: function () {
+            ctrls.forEach(function (c) { c.resetVal(); });
+            dirty = true; mark(); updateCounts();
+          } });
+
+          var infoEl = h('div', { class: 'sysinfo' }, [
+            h('div', { class: 'systitle' }, [
+              h('span', { class: 'sysname', text: rm.spec.label }),
+              h('span', { class: 'sysscope s-' + (d.applies || 'Web').toLowerCase(), text: c0.scopeText }),
+              adv ? h('span', { class: 'sysscope s-adv', text: 'Nâng cao' }) : null,
+              h('code', { class: 'syskey', text: rm.spec.keys.join(' · ') })
+            ]),
+            d.hint ? h('div', { class: 'syshint', text: d.hint }) : null
+          ]);
+          var subsEl = h('div', { class: 'syssubs' }, ctrls.map(function (c, i) {
+            return h('div', { class: 'syssub' }, [
+              h('span', { class: 'syssubl', text: rm.spec.sub[i] || '' }),
+              c.swLab,
+              c.d.unit ? h('span', { class: 'sysunit', text: c.d.unit }) : null
+            ]);
+          }));
+          var ctrlEl = h('div', { class: 'sysctrl wide' }, [subsEl, h('div', { class: 'sysmeta' }, [chg, reset])]);
+          itemEl.appendChild(infoEl); itemEl.appendChild(ctrlEl);
+          list.appendChild(itemEl);
+
+          items.push({
+            grp: g, el: itemEl, adv: adv, isChanged: isChg,
+            searchText: function () {
+              return rm.spec.label + ' ' + ctrls.map(function (c) { return c.searchText(); }).join(' ');
+            }
+          });
+          return;
         }
-        function mark() {
-          var changed = isChanged();
+
+        var markOne = function () {
+          var changed = c0.isChanged();
           chg.textContent = changed ? '● đã đổi' : '';
           itemEl.classList.toggle('changed', changed);
-          if (d.type === 'bool') swLab.lastChild.textContent = inp.checked ? 'Đang bật' : 'Đang tắt';
-        }
-        mark();
+          c0.syncBool();
+        };
+        c0.onMark = markOne;
+        markOne();
 
-        var reset = h('a', { href: 'javascript:void 0', class: 'sysreset', text: 'mặc định ' + fmtDef(d), title: 'Bấm để trả về mặc định', onclick: function () {
-          if (d.type === 'bool') inp.checked = !!d.def; else inp.value = d.type === 'text' ? (d.def || '') : (d.type === 'int' ? String(d.def) : String(d.def).replace('.', ','));
-          dirty = true; mark(); updateCounts(); } });
+        var resetOne = h('a', { href: 'javascript:void 0', class: 'sysreset', text: 'mặc định ' + fmtDef(d), title: 'Bấm để trả về mặc định', onclick: function () {
+          c0.resetVal(); dirty = true; markOne(); updateCounts();
+        } });
 
-        var scopeText = SYS_APPLIES[d.applies] || d.applies || 'Web';
         var infoEl = h('div', { class: 'sysinfo' }, [
           h('div', { class: 'systitle' }, [
             h('span', { class: 'sysname', text: d.label }),
-            h('span', { class: 'sysscope s-' + (d.applies || 'Web').toLowerCase(), text: scopeText }),
+            h('span', { class: 'sysscope s-' + (d.applies || 'Web').toLowerCase(), text: c0.scopeText }),
+            adv ? h('span', { class: 'sysscope s-adv', text: 'Nâng cao' }) : null,
             h('code', { class: 'syskey', text: d.key })
           ]),
           d.hint ? h('div', { class: 'syshint', text: d.hint }) : null
         ]);
         var ctrlEl = h('div', { class: 'sysctrl' }, [
-          h('div', { class: 'sysinp' }, [swLab, d.unit ? h('span', { class: 'sysunit', text: d.unit }) : null]),
-          h('div', { class: 'sysmeta' }, [chg, reset])
+          h('div', { class: 'sysinp' }, [c0.swLab, d.unit ? h('span', { class: 'sysunit', text: d.unit }) : null]),
+          h('div', { class: 'sysmeta' }, [chg, resetOne])
         ]);
         itemEl.appendChild(infoEl); itemEl.appendChild(ctrlEl);
         list.appendChild(itemEl);
 
-        var baseTxt = [d.label, d.hint || '', g, gm.desc || '', d.key, d.unit || '', scopeText, fmtDef(d), SYS_KEY_ALIAS[d.key] || ''].join(' ');
-        items.push({
-          grp: g, el: itemEl, isChanged: isChanged,
-          searchText: function () {
-            var curVal = d.type === 'bool' ? (inp.checked ? 'bật đang bật' : 'tắt đang tắt') : inp.value.trim();
-            return baseTxt + ' ' + curVal + (d.unit && curVal ? ' ' + curVal + d.unit : '') + (isChanged() ? ' đã đổi' : '');
-          }
-        });
+        items.push({ grp: g, el: itemEl, adv: adv, isChanged: c0.isChanged, searchText: c0.searchText });
       });
       secEls[g] = { el: sec, cntEl: secCnt };
       box.appendChild(sec);
@@ -9228,11 +9352,12 @@ function pageSysCfg(page, params) {
 
   function updateCounts() {
     var u = page._sysUpdate; if (!u) return;
-    var ws = words(q.value), chgTotal = 0, matchTotal = 0, visTotal = 0;
+    var ws = words(q.value), chgTotal = 0, matchTotal = 0, visTotal = 0, advTotal = 0;
     var byGrp = {};
     u.groups.forEach(function (g) { byGrp[g] = { total: 0, chg: 0, match: 0 }; });
     items.forEach(function (it) {
-      var st = byGrp[it.grp], ch = it.isChanged(), ok = (!ws.length || hasWords(it.searchText(), ws)) && (!onlyChanged || ch);
+      if (it.adv) advTotal++;
+      var st = byGrp[it.grp], ch = it.isChanged(), ok = (!ws.length || hasWords(it.searchText(), ws)) && (!onlyChanged || ch) && (!it.adv || showAdv || ws.length > 0 || onlyChanged);
       st.total++;
       if (ch) { st.chg++; chgTotal++; }
       if (ok) { st.match++; matchTotal++; }
@@ -9244,21 +9369,23 @@ function pageSysCfg(page, params) {
       var st = byGrp[g], sec = u.secEls[g], nb = u.navBtns[g];
       var showSec = st.match > 0 && (!activeGrp || g === activeGrp);
       sec.el.style.display = showSec ? '' : 'none';
-      sec.cntEl.textContent = (ws.length || onlyChanged) ? (st.match + ' / ' + st.total + ' mục') : (st.total + ' mục');
+      sec.cntEl.textContent = (ws.length || onlyChanged || !showAdv) ? (st.match + ' / ' + st.total + ' mục') : (st.total + ' mục');
       nb.btn.classList.toggle('on', activeGrp === g);
-      nb.btn.classList.toggle('dim', (ws.length > 0 || onlyChanged) && st.match === 0);
-      nb.nEl.textContent = (ws.length || onlyChanged) ? (st.match + '/' + st.total) : String(st.total);
+      nb.btn.classList.toggle('dim', (ws.length > 0 || onlyChanged || !showAdv) && st.match === 0);
+      nb.nEl.textContent = (ws.length || onlyChanged || !showAdv) ? (st.match + '/' + st.total) : String(st.total);
       nb.cEl.textContent = st.chg ? String(st.chg) : '';
       nb.cEl.style.display = st.chg ? '' : 'none';
     });
     var allNb = u.navBtns[''];
     allNb.btn.classList.toggle('on', activeGrp === '');
-    allNb.nEl.textContent = (ws.length || onlyChanged) ? (matchTotal + '/' + items.length) : String(items.length);
+    allNb.nEl.textContent = (ws.length || onlyChanged || !showAdv) ? (matchTotal + '/' + items.length) : String(items.length);
     allNb.cEl.textContent = chgTotal ? String(chgTotal) : '';
     allNb.cEl.style.display = chgTotal ? '' : 'none';
     [].forEach.call(chipsBar.children, function (c) { c.classList.toggle('on', fold(q.value.trim()) === fold(c.textContent)); });
     btnChg.classList.toggle('primary', onlyChanged);
     setBtn(btnChg, 'Đã đổi (' + chgTotal + ')', 'adjustments');
+    btnAdv.classList.toggle('primary', showAdv);
+    setBtn(btnAdv, 'Nâng cao (' + advTotal + ')', 'adjustments-horizontal');
     cnt.textContent = visTotal + ' / ' + items.length + ' mục' + (dirty ? ' · chưa lưu' : '');
     u.emptyEl.style.display = visTotal ? 'none' : '';
   }
