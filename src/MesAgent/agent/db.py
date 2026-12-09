@@ -606,7 +606,7 @@ class AgentDb:
                     oid = int(ex[0])
                     cur.execute(
                         "UPDATE dbo.AgentOutbox SET Severity = ?, MachineCode = ?, Title = ?, BodyMd = ?, "
-                        "Status = CASE WHEN Status = 'RESOLVED' THEN 'NEW' ELSE Status END, UpdatedAt = SYSDATETIME() "
+                        "UpdatedAt = SYSDATETIME() "
                         "WHERE OutboxId = ?",
                         (sev, machine_code, title[:160], body_md, oid),
                     )
@@ -655,6 +655,30 @@ class AgentDb:
                 (ref_task_id,),
             )
             cn.commit()
+
+    def open_task_snapshots(self) -> list[dict[str, Any]]:
+        """Lấy các TASK_SNAPSHOT đang mở (không RESOLVED/DISMISSED) có mã máy."""
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "SELECT OutboxId, RefTaskId, MachineCode, Title, CreatedAt, UpdatedAt "
+                "FROM dbo.AgentOutbox "
+                "WHERE Kind = 'TASK_SNAPSHOT' AND Status NOT IN ('RESOLVED','DISMISSED') AND MachineCode IS NOT NULL"
+            )
+            return _rows_to_dicts(cur)
+
+    def resolve_task_snapshot_by_id(self, outbox_id: int) -> int:
+        """Đóng (RESOLVED) một TASK_SNAPSHOT đang mở theo OutboxId."""
+        with self.connect() as cn:
+            cur = cn.cursor()
+            cur.execute(
+                "UPDATE dbo.AgentOutbox SET Status = 'RESOLVED', UpdatedAt = SYSDATETIME() "
+                "WHERE OutboxId = ? AND Kind = 'TASK_SNAPSHOT' AND Status NOT IN ('RESOLVED','DISMISSED')",
+                (int(outbox_id),),
+            )
+            cnt = int(cur.rowcount or 0)
+            cn.commit()
+            return cnt
 
     def open_alerts(self) -> list[dict[str, Any]]:
         """Lấy danh sách ALERT đang mở (NEW/ACK) gắn với mã máy."""

@@ -42,6 +42,7 @@ def load_config(path: str | Path) -> dict[str, Any]:
     w.setdefault("alert_resolve_alarm_min", 30)
     w.setdefault("alert_resolve_battery_hours", 48)
     w.setdefault("alert_resolve_stable_min", 60)
+    w.setdefault("task_resolve_stable_min", 60)
     w.setdefault("self_audit_enabled", True)
     w.setdefault("self_audit_interval_min", 30)
     w.setdefault("self_audit_log_repeat", 5)

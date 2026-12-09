@@ -127,6 +127,7 @@ class AgentWatcher:
             "param_churn": 0,
             "escalations": 0,
             "auto_resolved": 0,
+            "tasks_resolved": 0,
             "self_audit": 0,
         }
         now = datetime.now()
@@ -181,6 +182,10 @@ class AgentWatcher:
             stats["auto_resolved"] = self._sweep_auto_resolve(now)
         except Exception as exc:
             self.log.warning("Lỗi quét tự đóng cảnh báo: %s", exc)
+        try:
+            stats["tasks_resolved"] = self._sweep_auto_resolve_tasks(now)
+        except Exception as exc:
+            self.log.warning("Lỗi quét tự đóng task theo dõi: %s", exc)
         stats["param_churn"] = self._scan_param_churn(now)
         stats["escalations"] = self._scan_escalations(now)
         try:
@@ -417,6 +422,71 @@ class AgentWatcher:
                 if self.mem is not None:
                     self.mem.append_daily_note(f"[Auto 0-token] Tự đóng cảnh báo {oid} máy {mc} [{alert_type}]: {note}.")
                 self.log.info("Tự đóng cảnh báo %s máy %s [%s]: %s", oid, mc, alert_type, note)
+        return resolved
+
+    def _sweep_auto_resolve_tasks(self, now: datetime) -> int:
+        """Tự đóng (RESOLVED) các TASK_SNAPSHOT đang mở khi máy đã chạy ổn định qua ngưỡng."""
+        tasks = self.db.open_task_snapshots()
+        if not tasks:
+            return 0
+        machines = {
+            str(m.get("Code") or "").strip(): m
+            for m in self.db.read_query("machines_now")
+            if m.get("Code")
+        }
+        th = float(self.cfg.get("task_resolve_stable_min", 60))
+        resolved = 0
+        for t in tasks:
+            oid = int(t["OutboxId"])
+            ref = str(t.get("RefTaskId") or "").strip()
+            mc = str(t.get("MachineCode") or "").strip()
+            created_dt = _parse_ts(t.get("CreatedAt"))
+            if not mc or created_dt is None:
+                continue
+            m = machines.get(mc)
+            if m is None:
+                continue
+            updated_dt = _parse_ts(t.get("UpdatedAt"))
+            ref_dt = max(created_dt, updated_dt) if updated_dt is not None else created_dt
+            age_min = (now - ref_dt).total_seconds() / 60.0
+
+            last_upd = _parse_ts(m.get("LastUpdate"))
+            is_fresh = (last_upd is not None) and ((now - last_upd).total_seconds() <= 300.0)
+            is_running = int(m.get("Status") or 0) == 1 and is_fresh
+            status_min = 0.0
+            if is_running:
+                since_dt = _parse_ts(m.get("StatusSince"))
+                if since_dt is not None:
+                    status_min = (now - since_dt).total_seconds() / 60.0
+
+            if not (age_min >= th and is_running and status_min >= th):
+                continue
+            if self.db.resolve_task_snapshot_by_id(oid) > 0:
+                resolved += 1
+                if self.mem is not None:
+                    if ref:
+                        try:
+                            old = self.mem.read_file(f"tasks/{ref}.md")
+                            if old:
+                                md = old.replace("`open`", "`monitoring`").rstrip() + (
+                                    f"\n- Tự đóng: máy chạy ổn định {int(status_min)} phút -> chuyển `monitoring`.\n"
+                                )
+                                self.mem.upsert_task(ref, md)
+                        except Exception as exc:
+                            self.log.warning("Lỗi cập nhật file task %s: %s", ref, exc)
+                    try:
+                        self.mem.append_daily_note(
+                            f"[Auto 0-token] Tự đóng task {ref or oid} máy {mc}: máy chạy ổn định {int(status_min)} phút."
+                        )
+                    except Exception as exc:
+                        self.log.warning("Lỗi ghi daily note tự đóng task %s: %s", ref or oid, exc)
+                self.log.info(
+                    "Tự đóng task %s (outbox %s) máy %s: chạy ổn định %d phút",
+                    ref,
+                    oid,
+                    mc,
+                    int(status_min),
+                )
         return resolved
 
     def _scan_param_churn(self, now: datetime) -> int:

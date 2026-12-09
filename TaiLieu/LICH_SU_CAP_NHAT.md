@@ -7,6 +7,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 **Từ 18/11/2026 (chiều): CHẠY 1 LẦN** – chuột phải `CAP_NHAT.bat` → Run as administrator: tự kéo bản mới từ GitHub (an toàn, xem mục w) rồi cài lần lượt MỌI gói mới (mới nhất trước), gói nào lỗi thì dừng. Kết quả tổng: `KetQua\CapNhat_TatCa_ketqua.txt`. `CAP_NHAT.bat nogit` = không kéo GitHub.
 
 ---
+## 2026-12-09i – MES Agent tự đóng task theo dõi khi máy chạy ổn định (không đóng gói, sửa thẳng worker)
+- **Lý do:** anh Sơn 09/12: task theo dõi trong Trợ lý AI không tự đóng. Tra DB: 10 task NEW, 0 task từng tự đóng; 4/10 không có timer FOLLOWUP_CHECK, 5/10 hết timer; task A-08 đã RESOLVED lúc 14:39 ngày 08/12 bị mở lại lúc 17:48 khi LLM upsert_task.
+- **Thay đổi:** `agent/watcher.py` thêm `_sweep_auto_resolve_tasks` (0 token, mỗi vòng quét): đóng TASK_SNAPSHOT đang mở khi máy chạy (Status=1, dữ liệu ≤ 5 phút) liên tục ≥ `task_resolve_stable_min` (mặc định 60 phút, `agent/config.py`) và task không cập nhật trong 60 phút; file `tasks/<id>.md` đổi `open` → `monitoring`, ghi nhật ký ngày. `agent/db.py`: `publish_outbox` không còn đổi RESOLVED → NEW khi cập nhật task; thêm `open_task_snapshots`, `resolve_task_snapshot_by_id`.
+- **Kiểm tra:** chạy thử vòng quét trên DB MES chặn ghi → 4/10 task sẽ đóng (A-23, A-25, A-08, B-06); khởi động lại `InjectionMES_AgentWorker` 11:38 → log đóng đúng 4 task, không lỗi.
+- **ĐÃ CÀI 09/12 11:38** (chỉ MesAgent Python; không SQL, không Web, không Collector). Quay lại: `git revert` commit này rồi khởi động lại lịch `InjectionMES_AgentWorker`.
+
+---
+
 ## 2026-12-09h – 2026-12-09g_kakao_qc_tai_len – Laptop đẩy log KakaoTalk QC lên server, Agent tự tạo báo cáo QC theo ngày
 - **Lý do:** nhận log KakaoTalk nhóm QC từ laptop qua API có khóa riêng (`kakaoUploadKey`) vào `D:\MES_KakaoQC\inbox`; MES Agent tự tạo JSON/MD theo ngày sản xuất.
 - **Thay đổi:** (1) MesWeb: API ẩn danh `POST /api/qc-kakao/upload` bảo vệ bằng khóa `X-Upload-Key` (cài đặt "Khóa tải log KakaoTalk QC lên server", ≥ 24 ký tự, trống = tắt), chỉ nhận `KakaoTalk_*.txt` ≤ 50 MB, giới hạn 5 lần sai / 10 phút / IP (429), giữ 7 file mới nhất; thư mục `kakaoInboxDir` mặc định `D:\MES_KakaoQC\inbox`; nhật ký Cài đặt hệ thống ghi "(đã đổi)" thay cho giá trị khóa. (2) MES Agent worker: khối `qc_extract` chạy `src/MesAgent/kakao_qc_extract.py` (script của anh Sơn) khi có file mới → `D:\MES_KakaoQC\out\YYYY-MM-DD\QC_*.json/.md` + `_data\*.csv`; lần đầu `--all`, sau đó `--days max(3, số ngày từ ngày cuối)`; bỏ khung 02:00–03:30. Có hiệu lực khi worker khởi động lại. (3) `CongCu/KakaoQC`: `kakao_export.ps1` (gốc), `GuiKakaoLenServer.ps1` (gửi HTTPS, thử lại khi lỗi mạng/5xx, mã thoát 10/11/12), `ChayHangNgay.bat`, `HUONG_DAN.md` (Task Scheduler 08:05).
