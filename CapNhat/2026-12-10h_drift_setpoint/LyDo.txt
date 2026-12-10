@@ -1,0 +1,1 @@
+﻿MES Agent: cảnh báo trôi nhiệt so với setpoint FOCAS (nhiệt thực bám setpoint ±5 °C thì không báo), bỏ mẫu phút khi máy mới chạy lại < 2 giờ, kèm lịch sử đổi thông số từ lúc lên khuôn. SQL 98 cấp quyền cột ParamCurrent / ParamChange (giá trị) cho mes_agent_ro. Sửa báo nhầm A-23 ngày 10/12.

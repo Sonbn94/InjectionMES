@@ -1,23 +1,19 @@
-﻿CẬP NHẬT – 2026-12-10 16:18:26
-Gói: 2026-12-10f_tien_do_ca_po_tuan
+﻿CẬP NHẬT – 2026-12-10 21:48:22
+Gói: 2026-12-10h_drift_setpoint
 Lý do / nội dung:
-   Tổng quan: thẻ Tiến độ ca | PO tuần tính theo KH ca giống Grafana (đọc PlanNowSnap), gộp 1 thẻ chia đôi
-2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-10f_tien_do_ca_po_tuan_20261210_161826\Web
-   + MesWeb.exe
-   + wwwroot\app.css
-   + wwwroot\app.js
-   + wwwroot\huongdan.html
-   Dịch vụ MesWeb: Running
+   MES Agent: cảnh báo trôi nhiệt so với setpoint FOCAS (nhiệt thực bám setpoint ±5 °C thì không báo), bỏ mẫu phút khi máy mới chạy lại < 2 giờ, kèm lịch sử đổi thông số từ lúc lên khuôn. SQL 98 cấp quyền cột ParamCurrent / ParamChange (giá trị) cho mes_agent_ro. Sửa báo nhầm A-23 ngày 10/12.
+1. Chạy 98_AgentQuyenSetpoint.sql ...
+   Changed database context to 'MES'.
+   98: đã cấp quyền SELECT theo cột (ParamCurrent, ParamChange giá trị) cho mes_agent_ro
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261210.log:
-     2026-12-10 16:13:02 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-10 16:18:26 === MesWeb đã dừng ===
-     2026-12-10 16:18:31 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-10 16:18:31 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-12-10 16:18:35 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1091 dòng KH ca, 72 mã, ngày 26/10–01/01, PO tuần 35 mã, bỏ 100 mã không Injection
+     2026-12-10 21:37:35 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-10 21:39:35 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-10 21:44:35 Điều kiện đúc: tự lưu A-06 #895 CHANGE (10 thông số đổi)
+     2026-12-10 21:45:07 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 10/12/2026 (file năm khác?).
+     2026-12-10 21:46:35 Lý do dừng tự động: đã gán 1 sự kiện.
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-10f_tien_do_ca_po_tuan_20261210_161826\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-10h_drift_setpoint_20261210_214822\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

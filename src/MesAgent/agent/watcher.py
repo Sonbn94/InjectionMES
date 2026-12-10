@@ -106,6 +106,8 @@ def build_drift_events(
     running: set[str],
     mount_min: dict[str, float],
     cfg: dict[str, Any],
+    setpoints: dict[tuple[str, str], float] | None = None,
+    run_min: dict[str, float] | None = None,
 ) -> list[dict[str, Any]]:
     """Từ các dòng fn_AgentProcessTrend (đã lọc N) dựng sự kiện PROCESS_DRIFT: cụm (nhiều máy cùng trôi 1 thông số) và theo máy."""
     thr = float(cfg.get("drift_pct", 10))
@@ -117,6 +119,7 @@ def build_drift_events(
     cluster_min = max(2, int(cfg.get("drift_cluster_min", 3)))
     after_mount = float(cfg.get("drift_after_mount_min", 45))
     window_h = int(cfg.get("drift_window_h", 2))
+    sp_tol = float(cfg.get("drift_sp_tol", 5.0))
 
     picked: list[dict[str, Any]] = []
     for r in rows:
@@ -135,18 +138,34 @@ def build_drift_events(
         mm = mount_min.get(mc)
         if mm is not None and mm < after_mount:
             continue
-        picked.append(
-            {
-                "mc": mc,
-                "param": pname,
-                "label": str(r.get("Label") or pname),
-                "avgBase": _drift_num(r.get("AvgBase")),
-                "avgLast30m": _drift_num(r.get("AvgLast30m")),
-                "lastValue": _drift_num(r.get("LastValue")),
-                "stdev": _drift_num(r.get("StdevV")),
-                "drift": drift,
-            }
-        )
+        if run_min is not None and str(r.get("Source") or "").strip().upper() == "SAMPLE":
+            rm = run_min.get(mc)
+            if rm is not None and rm < window_h * 60:
+                continue  # máy mới chạy lại: nền còn lẫn số đo lúc máy dừng
+        set_val: float | None = None
+        dev_set: float | None = None
+        if setpoints and pname.endswith("Act") and len(pname) > 3:
+            sp = setpoints.get((mc, pname[:-3]))
+            avg30 = _drift_num(r.get("AvgLast30m"))
+            if sp is not None and avg30 is not None:
+                set_val = float(sp)
+                dev_set = avg30 - set_val
+                if abs(dev_set) <= sp_tol:
+                    continue  # đang bám setpoint, không phải trôi
+        item: dict[str, Any] = {
+            "mc": mc,
+            "param": pname,
+            "label": str(r.get("Label") or pname),
+            "avgBase": _drift_num(r.get("AvgBase")),
+            "avgLast30m": _drift_num(r.get("AvgLast30m")),
+            "lastValue": _drift_num(r.get("LastValue")),
+            "stdev": _drift_num(r.get("StdevV")),
+            "drift": drift,
+        }
+        if set_val is not None and dev_set is not None:
+            item["setValue"] = round(set_val, 1)
+            item["devFromSet"] = round(dev_set, 1)
+        picked.append(item)
 
     events: list[dict[str, Any]] = []
     by_param: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -176,6 +195,7 @@ def build_drift_events(
                             "avgLast30m": it["avgLast30m"],
                             "lastValue": it["lastValue"],
                             "driftPct": round(it["drift"], 1),
+                            **({"setValue": it["setValue"], "devFromSet": it["devFromSet"]} if "setValue" in it else {}),
                         }
                         for it in items
                     ],
@@ -209,6 +229,7 @@ def build_drift_events(
                             "lastValue": it["lastValue"],
                             "stdev": it["stdev"],
                             "driftPct": round(it["drift"], 1),
+                            **({"setValue": it["setValue"], "devFromSet": it["devFromSet"]} if "setValue" in it else {}),
                         }
                         for it in items
                     ],
@@ -232,6 +253,7 @@ class AgentWatcher:
         self._pdiff_done: set[str] = set()
         self._warned_param_view = False
         self._warned_drift = False
+        self._warned_drift_sp = False
         self._warned_cond_diff = False
         self._warned_shots_count = False
         self._warned_outbox_hw = False
@@ -661,8 +683,8 @@ class AgentWatcher:
         if not running:
             return 0
         mount_min: dict[str, float] = {}
+        latest: dict[str, datetime] = {}
         try:
-            latest: dict[str, datetime] = {}
             for r in self.db.read_query("mold_history", {"days": 1, "limit": 300}):
                 mc = str(r.get("MachineCode") or "").strip()
                 st = _parse_ts(r.get("StartTime"))
@@ -671,8 +693,59 @@ class AgentWatcher:
             mount_min = {mc: max(0.0, (now - st).total_seconds() / 60.0) for mc, st in latest.items()}
         except Exception as exc:
             self.log.warning("Không đọc được lịch sử lắp khuôn cho quét thông số trôi: %s", exc)
+        setpoints: dict[tuple[str, str], float] | None = None
+        try:
+            setpoints = {}
+            for r in self.db.read_query("setpoints_now"):
+                v = _drift_num(r.get("Value"), 3)
+                smc = str(r.get("MachineCode") or "").strip()
+                spn = str(r.get("ParamName") or "").strip()
+                if smc and spn and v is not None:
+                    setpoints[(smc, spn)] = v
+        except Exception as exc:
+            setpoints = None
+            if not self._warned_drift_sp:
+                self._warned_drift_sp = True
+                self.log.warning("Không đọc được setpoint cho quét thông số trôi (có thể chưa chạy 98_AgentQuyenSetpoint.sql): %s", exc)
+        gap_min = int(self.cfg.get("drift_run_gap_min", 15))
+        run_min: dict[str, float] = {}
+        for mc in sorted({str(r.get("MachineCode") or "").strip() for r in rows} & running):
+            try:
+                rs = self.db.read_query("run_start", {"machine_code": mc, "gap_min": gap_min})
+                row0 = rs[0] if rs else {}
+                start = _parse_ts(row0.get("RunStart"))
+                if start is None:
+                    first = _parse_ts(row0.get("FirstTs"))
+                    if first is not None and first > now - timedelta(hours=4) + timedelta(minutes=max(5, min(120, gap_min))):
+                        start = first
+                if start is not None:
+                    run_min[mc] = max(0.0, (now - start).total_seconds() / 60.0)
+            except Exception as exc:
+                self.log.debug("Không đọc được run_start máy %s: %s", mc, exc)
         added = 0
-        for ev in build_drift_events(rows, running, mount_min, self.cfg):
+        for ev in build_drift_events(rows, running, mount_min, self.cfg, setpoints, run_min):
+            if ev["payload"].get("scope") == "machine" and ev["machine_code"]:
+                try:
+                    since = latest.get(ev["machine_code"]) or (now - timedelta(hours=12))
+                    chg = self.db.read_query(
+                        "param_changes_since",
+                        {"machine_code": ev["machine_code"], "since": since.strftime("%Y-%m-%d %H:%M:%S")},
+                    )
+                    lines = []
+                    for c in chg:
+                        cts = _parse_ts(c.get("Ts"))
+                        lines.append(
+                            {
+                                "ts": cts.strftime("%d/%m %H:%M") if cts else None,
+                                "paramName": c.get("ParamName"),
+                                "oldValue": _drift_num(c.get("OldValue")),
+                                "newValue": _drift_num(c.get("NewValue")),
+                            }
+                        )
+                    if lines:
+                        ev["payload"]["paramChangesSinceMount"] = lines[:15]
+                except Exception as exc:
+                    self.log.debug("Không đọc được param_changes_since máy %s: %s", ev["machine_code"], exc)
             eid = self.db.enqueue_event(
                 source="WATCHER",
                 event_type="PROCESS_DRIFT",

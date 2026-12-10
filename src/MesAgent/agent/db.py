@@ -1659,6 +1659,39 @@ class AgentDb:
                 )
                 return _rows_to_dicts(cur)
 
+            if query_name == "setpoints_now":
+                cur.execute(
+                    "SELECT m.Code AS MachineCode, pc.ParamName, pc.Value "
+                    "FROM dbo.ParamCurrent pc JOIN dbo.Machine m ON m.MachineId = pc.MachineId "
+                    "WHERE m.Enabled = 1 AND pc.Kind = 'Setpoint' AND pc.ParamName LIKE 'Temp%' AND pc.Value IS NOT NULL"
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "run_start":
+                mc_rs = str(p.get("machine_code") or "").strip()
+                try:
+                    gap_rs = max(5, min(120, int(p.get("gap_min", 15))))
+                except (TypeError, ValueError):
+                    gap_rs = 15
+                cur.execute(
+                    "WITH s AS (SELECT Ts, LAG(Ts) OVER (ORDER BY Ts) AS PrevTs "
+                    "FROM dbo.vw_AgentRecentShots WHERE MachineCode = ? AND ISNULL(ShotDelta, 1) > 0) "
+                    "SELECT (SELECT TOP 1 Ts FROM s WHERE PrevTs IS NOT NULL AND DATEDIFF(second, PrevTs, Ts) > ? * 60 "
+                    "ORDER BY Ts DESC) AS RunStart, (SELECT MIN(Ts) FROM s) AS FirstTs",
+                    (mc_rs, gap_rs),
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "param_changes_since":
+                mc_pc = str(p.get("machine_code") or "").strip()
+                cur.execute(
+                    "SELECT TOP (15) pc.Ts, pc.ParamName, pc.OldValue, pc.NewValue FROM dbo.ParamChange pc "
+                    "JOIN dbo.Machine m ON m.MachineId = pc.MachineId "
+                    "WHERE m.Code = ? AND pc.Ts >= TRY_CAST(? AS datetime2(0)) ORDER BY pc.Ts DESC",
+                    (mc_pc, str(p.get("since") or "")),
+                )
+                return _rows_to_dicts(cur)
+
             raise ValueError(f"Truy vấn không nằm trong whitelist cho phép: {query_name}")
 
     def run_cleanup(self, keep_days: int = 90) -> None:

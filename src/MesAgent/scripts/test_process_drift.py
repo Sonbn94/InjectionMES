@@ -77,13 +77,42 @@ def t5():
     return keys == {"PDRIFT:" + m for m in MACHINES} and "TempH307" in [x["paramName"] for x in b7["payload"]["params"]]
 
 
+def sp_row(avg30, src="SAMPLE", p="TempNozzleAct", mc="A-23"):
+    r = row(mc, p, 0.0, 235.2)
+    r.update({"Source": src, "AvgLast30m": avg30, "LastValue": avg30, "DriftPct": (avg30 - 235.2) / 235.2 * 100.0})
+    return r
+
+
+def t6():
+    ev = build_drift_events([sp_row(320.0)], {"A-23"}, {}, CFG, {("A-23", "TempNozzle"): 320.0}, {"A-23": 200})
+    return not [e for e in ev if e["machine_code"] == "A-23"]
+
+
+def t7():
+    ev = build_drift_events([sp_row(290.0)], {"A-23"}, {}, CFG, {("A-23", "TempNozzle"): 320.0}, {"A-23": 200})
+    if len(ev) != 1:
+        return False
+    it = ev[0]["payload"]["params"][0]
+    return it.get("setValue") == 320.0 and it.get("devFromSet") == -30.0
+
+
+def t8():
+    rm = {"A-23": 60}
+    a = build_drift_events([sp_row(290.0, "SAMPLE", "TempH307")], {"A-23"}, {}, CFG, None, rm)
+    b = build_drift_events([sp_row(290.0, "SHOT", "TempH307")], {"A-23"}, {}, CFG, None, rm)
+    c = build_drift_events([sp_row(290.0, "SAMPLE", "TempH307")], {"A-23"}, {}, CFG, None, {})
+    return not a and len(b) == 1 and "setValue" not in b[0]["payload"]["params"][0] and len(c) == 1
+
+
 def main() -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8")
     except Exception:  # noqa: BLE001
         pass
     tests = [("cụm TempH307 5 máy", t1), ("B-07 Cushion tách riêng", t2), ("loại nhiễu CycleTime/Torque", t3),
-             ("loại máy dừng / mới lắp khuôn / drift 8%", t4), ("cluster_min=6 tách từng máy", t5)]
+             ("loại máy dừng / mới lắp khuôn / drift 8%", t4), ("cluster_min=6 tách từng máy", t5),
+             ("A-23 bám setpoint thì bỏ", t6), ("A-23 lệch setpoint có setValue/devFromSet", t7),
+             ("SAMPLE máy mới chạy bị bỏ, SHOT vẫn báo", t8)]
     ok = 0
     for name, fn in tests:
         try:

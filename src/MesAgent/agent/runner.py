@@ -989,7 +989,8 @@ class LiveAgentRunner:
                     "PROCESS_DRIFT: thông số quá trình đang trôi (DriftPct = % chênh trung bình 30 phút cuối so với khoảng trước trong cửa sổ windowH giờ). "
                     "Đánh giá nguy cơ ra hàng NG bằng machine_process_trend, machine_cond_diff (có ai chỉnh setpoint không), check sheet, QC. "
                     "scope=cluster (nhiều máy cùng trôi một thông số) thường do nguyên nhân chung như nước làm mát, nhiệt độ môi trường, lô vật liệu – nêu rõ khả năng đó và gộp thành 1 cảnh báo. "
-                    "Mặc định mức WARN; HIGH khi có dấu hiệu NG/QC lỗi đi kèm hoặc khi thông số trôi là Cushion (đệm nhỏ nhất – hệ thống tự nâng HIGH); trôi nhỏ không ảnh hưởng chất lượng thì không phát cảnh báo.\n"
+                    "Mặc định mức WARN; HIGH khi có dấu hiệu NG/QC lỗi đi kèm hoặc khi thông số trôi là Cushion (đệm nhỏ nhất – hệ thống tự nâng HIGH); trôi nhỏ không ảnh hưởng chất lượng thì không phát cảnh báo. "
+                    "Thông số nhiệt thực (…Act) có setValue/devFromSet: đánh giá theo độ lệch so với setpoint, không theo DriftPct; nếu setpoint vừa đổi (xem paramChangesSinceMount) thì nêu rõ thời điểm/giá trị đổi, không kết luận 'không ai chỉnh setpoint'.\n"
                     if ev_type == "PROCESS_DRIFT"
                     else ""
                 )

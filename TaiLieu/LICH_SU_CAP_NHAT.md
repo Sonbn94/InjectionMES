@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-10h_drift_setpoint – MES Agent: cảnh báo trôi nhiệt so với setpoint FOCAS, bỏ số đo cũ khi máy chưa chạy
+- **Lý do:** anh Sơn 10/12: cảnh báo A-23 "nhiệt xi lanh & vòi phun trôi tăng ~17–23%" không so setpoint. Tra: setpoint đổi 14:51 theo khuôn mới (vòi 235→320, N1 235→315, N2 230→310, N3 225→285); 15:27–20:21 máy chưa ra shot, MOLD24 giữ số cũ = setpoint cũ; 20:22 Act = setpoint mới (lệch ≤ 0,3 °C) → báo nhầm, AI còn ghi "không có bản ghi chỉnh setpoint".
+- **Thay đổi:** (1) `watcher.py` `build_drift_events(..., setpoints, run_min)`: thông số `…Act` có setpoint cùng tên bỏ `Act` (`ParamCurrent` Kind=Setpoint) → |TB 30 phút cuối − setpoint| ≤ `worker.drift_sp_tol` (5 °C) thì bỏ, ngược lại payload thêm `setValue`/`devFromSet`; dòng `SAMPLE` bị bỏ khi máy chạy lại (shot sau khoảng trống > `worker.drift_run_gap_min` = 15 phút) chưa đủ `drift_window_h` giờ; sự kiện theo máy thêm `paramChangesSinceMount` (≤ 15 lần đổi từ lúc lên khuôn, đọc `ParamChange`). (2) `db.py` 3 truy vấn nội bộ `setpoints_now`, `run_start`, `param_changes_since` (không mở cho LLM); lỗi DB → watcher chạy như cũ, log warning 1 lần. (3) `runner.py` gợi ý PROCESS_DRIFT: nhiệt thực đánh giá theo lệch setpoint, nêu lần đổi setpoint. (4) SQL `98_AgentQuyenSetpoint.sql`: GRANT SELECT cột `ParamCurrent (MachineId, ParamName, Kind, Value)`, `ParamChange (OldValue, NewValue)` cho `mes_agent_ro`.
+- **Kiểm tra:** test_process_drift 8/8 (venv worker, thêm 3 ca A-23), test_p2/p3/p4/dreaming không hỏng; mes-reviewer đạt; SQL 98 + 3 truy vấn chạy bằng `mes_agent_ro` trên MES_THU; phát lại dữ liệu thật A-23 21:4x: logic cũ vẫn báo TempNozzleAct +11,7 %, logic mới không báo.
+- **ĐÃ CÀI 10/12 21:48** (SQL 98 qua gói `CapNhat\2026-12-10h_drift_setpoint`; MesAgent chạy thẳng từ `src`, đã khởi động lại `InjectionMES_AgentWorker`, không có warning). Quay lại: `git revert` commit này + khởi động lại worker (quyền SQL 98 để lại vô hại).
+
+---
+
 ## 2026-12-10h_cushion_high – MES Agent: cảnh báo trôi Cushion (đệm nhỏ nhất) luôn mức HIGH → vào chuông
 - **Lý do:** anh Sơn 10/12: cảnh báo B-06 Cushion trôi +320% (19:09) không có trong chuông vì AI xếp WARN; chuông (`Notify` AGENT_ALERT) chỉ lấy `Severity = 'HIGH'`. Anh chốt: trôi Cushion / đệm min → HIGH.
 - **Thay đổi:** `config.py` thêm `worker.drift_high_params` = `Cushion*` (mẫu fnmatch, rỗng = tắt); `runner.py` sự kiện PROCESS_DRIFT có thông số khớp mẫu → `executor.force_high_reason`, gợi ý prompt nêu Cushion là HIGH; `tools.py` `publish_outbox` ALERT PROCESS_DRIFT tự nâng HIGH (ghi log "Nâng cảnh báo PROCESS_DRIFT lên HIGH"), lưu đúng mức đã nâng vào Outbox + outbox log. Gộp vào cảnh báo mở cũ cũng nâng HIGH + đặt lại NEW (sẵn có).
@@ -3021,3 +3029,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-10f_tien_do_ca_po_tuan** lúc 2026-12-10 16:18:35 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10f_tien_do_ca_po_tuan_20261210_161826`
 
 > **Đã cài gói 2026-12-10g_dreaming_p5** lúc 2026-12-10 17:23:10 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10g_dreaming_p5_20261210_172258`
+
+> **Đã cài gói 2026-12-10h_drift_setpoint** lúc 2026-12-10 21:48:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10h_drift_setpoint_20261210_214822`
