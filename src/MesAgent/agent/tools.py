@@ -273,6 +273,7 @@ class LiveToolExecutor:
         self.followup_max_per_task = followup_max_per_task
         self.log = log
         self.current_event_type = current_event_type
+        self.force_high_reason: str | None = None
         self._handover_kakao_warned = False
         self.actions_log: list[dict[str, Any]] = []
 
@@ -344,6 +345,9 @@ class LiveToolExecutor:
             mc = (args.get("machine_code") or "").strip() or None
             sev = str(args.get("severity") or "INFO").upper()
             ev_group = (self.current_event_type or "GENERAL").strip().upper()
+            if kind == "ALERT" and ev_group == "PROCESS_DRIFT" and self.force_high_reason and sev != "HIGH":
+                self.log.info("Nâng cảnh báo PROCESS_DRIFT lên HIGH vì trôi %s (LLM chọn %s).", self.force_high_reason, sev)
+                sev = "HIGH"
             stored_dedup = dedup or None
             if kind == "ALERT" and mc:
                 stored_dedup = (dedup if dedup.startswith(f"{ev_group}|") else f"{ev_group}|{dedup or mc}")[:120]
@@ -365,7 +369,7 @@ class LiveToolExecutor:
                     return {"sent": False, "merged_into": merged["outbox_id"]}
             oid = self.db.publish_outbox(
                 kind=kind,
-                severity=str(args.get("severity") or "INFO"),
+                severity=sev,
                 title=title,
                 body_md=body_md,
                 kakao_text=kakao_text,
@@ -379,7 +383,7 @@ class LiveToolExecutor:
                 {
                     "outbox_id": oid,
                     "kind": kind,
-                    "severity": str(args.get("severity") or "INFO"),
+                    "severity": sev,
                     "dedup_key": stored_dedup,
                     "machine_code": args.get("machine_code"),
                     "ref_task_id": args.get("ref_task_id"),

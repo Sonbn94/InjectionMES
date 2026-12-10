@@ -5,6 +5,7 @@ Tuân thủ phân tầng bộ nhớ của Lance Martin & vòng ngủ-thức củ
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 import logging
 import re
@@ -988,7 +989,7 @@ class LiveAgentRunner:
                     "PROCESS_DRIFT: thông số quá trình đang trôi (DriftPct = % chênh trung bình 30 phút cuối so với khoảng trước trong cửa sổ windowH giờ). "
                     "Đánh giá nguy cơ ra hàng NG bằng machine_process_trend, machine_cond_diff (có ai chỉnh setpoint không), check sheet, QC. "
                     "scope=cluster (nhiều máy cùng trôi một thông số) thường do nguyên nhân chung như nước làm mát, nhiệt độ môi trường, lô vật liệu – nêu rõ khả năng đó và gộp thành 1 cảnh báo. "
-                    "Mặc định mức WARN; chỉ HIGH khi có dấu hiệu NG/QC lỗi đi kèm; trôi nhỏ không ảnh hưởng chất lượng thì không phát cảnh báo.\n"
+                    "Mặc định mức WARN; HIGH khi có dấu hiệu NG/QC lỗi đi kèm hoặc khi thông số trôi là Cushion (đệm nhỏ nhất – hệ thống tự nâng HIGH); trôi nhỏ không ảnh hưởng chất lượng thì không phát cảnh báo.\n"
                     if ev_type == "PROCESS_DRIFT"
                     else ""
                 )
@@ -1010,6 +1011,24 @@ class LiveAgentRunner:
             current_event_type=ev_type,
         )
         executor.current_event_type = ev_type
+        pats = [x.strip().lower() for x in str(self.cfg.get("drift_high_params") or "").split(",") if x.strip()]
+        if ev_type == "PROCESS_DRIFT" and pats:
+            names: list[str] = []
+            for e in events:
+                try:
+                    pl = json.loads(e.get("PayloadJson") or "{}")
+                except Exception:
+                    continue
+                if not isinstance(pl, dict):
+                    continue
+                if pl.get("paramName"):
+                    names.append(str(pl.get("paramName")))
+                for p in pl.get("params") or []:
+                    if isinstance(p, dict) and p.get("paramName"):
+                        names.append(str(p.get("paramName")))
+            executor.force_high_reason = next(
+                (n for n in names if any(fnmatch.fnmatchcase(n.lower(), pt) for pt in pats)), None
+            )
         event_ids = [int(e["EventId"]) for e in events]
         lease_sec = int(self.cfg.get("lease_sec", 300))
 
