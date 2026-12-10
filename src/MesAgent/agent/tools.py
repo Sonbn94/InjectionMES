@@ -429,7 +429,10 @@ class ChatToolExecutor:
         try:
             a = args or {}
             if name == "sql_read_query":
-                rows = self.db.read_query(str(a["query_name"]), a.get("params") or {})
+                qname = str(a["query_name"])
+                if qname not in LIVE_SQL_QUERIES:
+                    raise ValueError(f"Truy vấn không được phép: {qname}")
+                rows = self.db.read_query(qname, a.get("params") or {})
                 res = _format_sql_rows(rows)
             elif name == "qc_history":
                 res = _query_qc_history(self.mem, a)

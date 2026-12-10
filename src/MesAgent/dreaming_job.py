@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import re
 import shutil
@@ -28,12 +29,17 @@ from agent import qc_kakao
 from agent.config import load_config, setup_logger
 from agent.db import AgentDb
 from agent.llm import LlmClient
-from agent.memory_io import MemoryStore
+from agent.memory_io import (
+    PRELOAD_MAX_INDEX_BYTES,
+    PRELOAD_MAX_MEMORY_BYTES,
+    PRELOAD_MAX_MEMORY_LINES,
+    MemoryStore,
+)
 from agent.profiles import run_profiles
 from init_memory import rebuild_index
 
-MAX_MEMORY_LINES = 150
-MAX_MEMORY_BYTES = 15 * 1024  # 15 KB
+MAX_MEMORY_LINES = PRELOAD_MAX_MEMORY_LINES
+MAX_MEMORY_BYTES = PRELOAD_MAX_MEMORY_BYTES
 
 DREAMING_TOOL_SPECS: list[dict[str, Any]] = [
     {
@@ -273,6 +279,17 @@ def validate_guardrails(mem_root: Path, staging: Path) -> list[str]:
         if len(raw) > MAX_MEMORY_BYTES:
             errors.append(f"MEMORY.md vượt trần dung lượng: {len(raw)} bytes > {MAX_MEMORY_BYTES} bytes.")
 
+    idx_file = staging / "INDEX.md"
+    if idx_file.exists():
+        try:
+            idx_size = idx_file.stat().st_size
+        except OSError:
+            idx_size = 0
+        if idx_size > PRELOAD_MAX_INDEX_BYTES:
+            logging.getLogger("dreaming").warning(
+                "INDEX.md trong staging %d byte vượt trần nạp sẵn %d byte (chỉ cảnh báo)", idx_size, PRELOAD_MAX_INDEX_BYTES
+            )
+
     old_wiki = _wiki_size_excluding_profiles(mem_root / "wiki")
     new_wiki = _wiki_size_excluding_profiles(staging / "wiki")
     max_wiki = max(int(old_wiki * 1.20), old_wiki + 8192)
@@ -359,7 +376,7 @@ def _run_mock_dreaming(staging: Path, today_iso: str, archive_min_hours: float) 
         "",
         "## 1. Cấu trúc xưởng & Lịch ca",
         "- Xưởng đúc nhựa ép phun KB Tech — 2 ca 12 giờ: Ca ngày `08:00–20:00`, Ca đêm `20:00–08:00`.",
-        "- Bản nháp bàn giao ca tự tạo lúc `07:45` và `19:45`; Dreaming chạy `02:30` sáng.",
+        "- Bản nháp bàn giao ca tự tạo trước mỗi lần giao ca (giờ theo cấu hình `handover_times`); Dreaming chạy `02:30` sáng.",
         "",
         "## 2. Sự cố nghiêm trọng đang mở",
     ]

@@ -17,7 +17,12 @@ from . import qc_kakao
 from .db import AgentDb
 from .filter import PLANNED_CODES, should_skip_llm
 from .llm import SYSTEM_CACHE_SPLIT, LlmClient
-from .memory_io import MemoryStore
+from .memory_io import (
+    PRELOAD_MAX_INDEX_BYTES,
+    PRELOAD_MAX_MEMORY_BYTES,
+    PRELOAD_MAX_POLICY_BYTES,
+    MemoryStore,
+)
 from .tools import LIVE_TOOL_SPECS, LiveToolExecutor
 from .watcher import group_param_bursts
 
@@ -125,6 +130,17 @@ def _select_handover_prod_orders(
         }
         for r in picked
     ]
+
+
+def read_preload(mem: MemoryStore, rel: str, max_bytes: int, log: logging.Logger) -> str:
+    """Đọc file tầng nạp sẵn có trần; vượt trần thì cắt và ghi cảnh báo (không cắt im lặng)."""
+    try:
+        size = mem.safe_resolve(rel).stat().st_size
+        if size > max_bytes:
+            log.warning("Tầng nạp sẵn %s vượt trần %d byte (thực tế %d), đã cắt", rel, max_bytes, size)
+    except Exception:
+        pass
+    return mem.read_file(rel, max_bytes=max_bytes)
 
 
 class LiveAgentRunner:
@@ -578,14 +594,14 @@ class LiveAgentRunner:
 
         # 3. Nạp Startup Context gọn nhẹ (chỉ những gì cần cho phiên này)
         can_alert = ev_type in ALERT_ELIGIBLE_EVENTS
-        memory_md = self.mem.read_file("MEMORY.md")
-        index_md = self.mem.read_file("INDEX.md") if can_alert else ""
-        live_policy = self.mem.read_file("instructions/live_policy.md")
+        memory_md = read_preload(self.mem, "MEMORY.md", PRELOAD_MAX_MEMORY_BYTES, self.log)
+        index_md = read_preload(self.mem, "INDEX.md", PRELOAD_MAX_INDEX_BYTES, self.log) if can_alert else ""
+        live_policy = read_preload(self.mem, "instructions/live_policy.md", PRELOAD_MAX_POLICY_BYTES, self.log)
         extra_instr = ""
         if is_handover:
-            extra_instr = self.mem.read_file("instructions/shift_handover.md")
+            extra_instr = read_preload(self.mem, "instructions/shift_handover.md", PRELOAD_MAX_POLICY_BYTES, self.log)
         elif can_alert:
-            extra_instr = self.mem.read_file("instructions/alert_policy.md")
+            extra_instr = read_preload(self.mem, "instructions/alert_policy.md", PRELOAD_MAX_POLICY_BYTES, self.log)
 
         feedback_block = ""
         if not is_handover:

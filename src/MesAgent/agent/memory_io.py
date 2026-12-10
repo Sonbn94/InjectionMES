@@ -18,6 +18,12 @@ from filelock import FileLock
 
 TASK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{2,70}$")
 
+# Trần tầng nạp sẵn (một nguồn sự thật cho runner live và guardrail Dreaming)
+PRELOAD_MAX_MEMORY_BYTES = 15 * 1024
+PRELOAD_MAX_MEMORY_LINES = 150
+PRELOAD_MAX_INDEX_BYTES = 8 * 1024
+PRELOAD_MAX_POLICY_BYTES = 8 * 1024
+
 
 class MemoryStore:
     def __init__(self, memory_dir: str | Path):
@@ -47,7 +53,7 @@ class MemoryStore:
             return ""
         data = full.read_bytes()
         if len(data) > max_bytes:
-            return data[:max_bytes].decode("utf-8", errors="ignore") + "\n...[đã cắt bớt do vượt 32KB]..."
+            return data[:max_bytes].decode("utf-8", errors="ignore") + "\n...[đã cắt bớt do vượt trần]..."
         return data.decode("utf-8-sig", errors="ignore")
 
     def list_open_tasks(self) -> list[str]:

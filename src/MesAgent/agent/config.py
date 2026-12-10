@@ -38,6 +38,7 @@ def load_config(path: str | Path) -> dict[str, Any]:
     w.setdefault("param_run_shots_15", 3)
     w.setdefault("cond_stable_shots", 20)
     w.setdefault("alert_alarm_stale_min", 120)
+    w.setdefault("alert_alarm_dedup_min", 720)
     w.setdefault("alert_resolve_stop_min", 15)
     w.setdefault("alert_resolve_alarm_min", 30)
     w.setdefault("alert_resolve_battery_hours", 48)

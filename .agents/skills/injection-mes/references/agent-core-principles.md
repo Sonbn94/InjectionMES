@@ -22,6 +22,11 @@ rút từ 2 bài Anthropic: *Building always-on agents* (William Hu, 13/11/2026)
 6. **Prompt cho AI:** nói bộ nhớ dùng để làm gì, để model tự phán đoán; tránh luật cứng và tránh lặp con số mà code đã cưỡng chế (lệch nhau → sai + tốn token).
 7. **Đo đạc:** cải tiến bộ nhớ/prompt nên so có/không (phát lại event thật) trước khi kết luận.
 
+## Ngoại lệ đã duyệt (anh Sơn 10/12/2026)
+- **Chat hỏi đáp** (`chat.py`) dùng hàng đợi DB riêng `dbo.AgentChat` thay vì `AgentEventInbox` (cần trả lời nhanh, ngân sách token riêng). Bắt buộc giữ: lease + thử lại, lỗi ghi `Status='ERROR'`, chỉ tool đọc trong `CHAT_ALLOWED_TOOLS`, truy vấn trong allowlist `LIVE_SQL_QUERIES`.
+- **PARAM_DIFF** do watcher ghi thẳng `AgentOutbox` (0-token, không cần LLM); chống trùng phải kiểm DB (`outbox_exists`), RAM chỉ làm bộ đệm.
+- Dreaming được **dọn** (xóa file > `memory_retention_days`, cắt bớt `feedback_live`) trong khóa bộ nhớ — chỉ xóa cũ, không ghi đè nội dung worker.
+
 ## C. Review từ chối nếu thay đổi
 - gọi xử lý LLM ngoài inbox; chống trùng bằng RAM/file; Dreaming ghi ngoài vùng sở hữu;
 - tăng quyền LLM (SQL tự do, ghi bảng mới, ghi MEMORY/wiki từ lượt live);

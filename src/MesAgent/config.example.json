@@ -26,7 +26,8 @@
     "param_churn_threshold_2h": 25,
     "io_offline_cluster_min": 2,
     "io_offline_single_min": 10,
-    "handover_times": ["07:45", "19:45"],
+    "handover_times": ["07:50", "19:50"],
+    "alert_alarm_dedup_min": 720,
     "daily_token_budget": 1200000
   },
   "qc_import": {

@@ -28,7 +28,7 @@ MEMORY_MD_TEMPLATE = """# MEMORY — Ngữ cảnh sống toàn xưởng (Always-
 
 ## 1. Cấu trúc xưởng & Lịch ca
 - Xưởng đúc nhựa ép phun KB Tech — 2 ca 12 giờ: Ca ngày `08:00–20:00`, Ca đêm `20:00–08:00`.
-- Bản nháp bàn giao ca tự tạo lúc `07:45` (Ca đêm → Ca ngày) và `19:45` (Ca ngày → Ca đêm).
+- Bản nháp bàn giao ca tự tạo trước mỗi lần giao ca (giờ theo cấu hình `handover_times`).
 - Ngưỡng hiển thị nhập lý do dừng trên Web MES: >= 5 phút; dừng sự cố >= 30 phút yêu cầu chi tiết cấp 2 hoặc ghi chú.
 
 ## 2. Sự cố nghiêm trọng đang mở
@@ -63,7 +63,7 @@ Bạn là Trợ lý vận hành MES chạy nền cho xưởng đúc nhựa ép p
 5. **Viết bằng tiếng Việt ngắn gọn, rõ mã máy, mã khuôn, thời gian, bằng chứng số liệu thực tế.**
 """
 
-SHIFT_HANDOVER_MD = """# Chỉ thị Xuất Biên Bản Bàn Giao Ca (07:45 & 19:45)
+SHIFT_HANDOVER_MD = """# Chỉ thị Xuất Biên Bản Bàn Giao Ca
 
 ## Mục đích
 Tạo bản nháp bàn giao ca **siêu gọn, dễ đọc trong 10 giây trên điện thoại**, có dấu tiếng Việt tự nhiên, số liệu 100% từ SQL để trưởng ca bấm **Copy 1 chạm dán sang nhóm KakaoTalk**.

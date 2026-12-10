@@ -2,7 +2,7 @@
 """
 Watcher chạy thuần SQL (0 token LLM):
 1. Bắn các One-shot Timer đã tới hạn trong dbo.AgentTimer.
-2. Kiểm tra Standing Timers (07:45 và 19:45) để chèn sự kiện SHIFT_HANDOVER (chống trùng theo ngày/giờ).
+2. Kiểm tra Standing Timers (giờ theo cấu hình `handover_times`) để chèn sự kiện SHIFT_HANDOVER (chống trùng theo ngày/giờ).
 3. Mỗi 15 phút kiểm tra cụm dừng ngắn (MICRO_STOP_CLUSTER) và rớt cụm I/O (IO_OFFLINE).
 """
 from __future__ import annotations
@@ -439,7 +439,7 @@ class AgentWatcher:
             self.log.warning("Bỏ qua quét critical_alarms (có thể chưa chạy 73_AgentMes_NangCao.sql): %s", exc)
             return 0
         stale_min = max(1, int(self.cfg.get("alert_alarm_stale_min", 120)))
-        day_bucket = now.strftime("%Y-%m-%d")
+        dedup_min = max(60, int(self.cfg.get("alert_alarm_dedup_min", 720)))
         added = 0
         for r in rows:
             mc = str(r["MachineCode"])
@@ -452,14 +452,12 @@ class AgentWatcher:
             # Với OTHER_CRITICAL chỉ báo khi đang active hoặc lặp >= 2 lần; BATTERY_LOW / POWER_PHASE / OVERTRAVEL báo ngay
             if cat == "OTHER_CRITICAL" and active == 0 and cnt < 2:
                 continue
-            ts_dt = last_dt or _parse_ts(r.get("FirstAt"))
-            ts_tag = ts_dt.strftime("%Y%m%d%H%M") if ts_dt is not None else day_bucket
             eid = self.db.enqueue_event(
                 source="WATCHER",
                 event_type="CRITICAL_ALARM",
                 machine_code=mc,
-                dedup_key=f"ALARM:{mc}:{cat}:{ts_tag}",
-                dedup_window_min=2880,
+                dedup_key=f"ALARM:{mc}:{cat}",
+                dedup_window_min=dedup_min,
                 payload={
                     "machineCode": mc,
                     "alarmCategory": cat,
