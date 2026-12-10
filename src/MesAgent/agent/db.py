@@ -1667,6 +1667,19 @@ class AgentDb:
                 )
                 return _rows_to_dicts(cur)
 
+            if query_name == "setpoint_changes_window":
+                try:
+                    hours_sc = max(1, min(6, int(p.get("hours", 2))))
+                except (TypeError, ValueError):
+                    hours_sc = 2
+                cur.execute(
+                    "SELECT m.Code AS MachineCode, pc.Ts, pc.ParamName FROM dbo.ParamChange pc "
+                    "JOIN dbo.Machine m ON m.MachineId = pc.MachineId "
+                    "WHERE m.Enabled = 1 AND pc.Ts >= DATEADD(hour, -?, SYSDATETIME())",
+                    (hours_sc,),
+                )
+                return _rows_to_dicts(cur)
+
             if query_name == "run_start":
                 mc_rs = str(p.get("machine_code") or "").strip()
                 try:

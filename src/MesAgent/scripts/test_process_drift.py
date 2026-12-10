@@ -104,6 +104,30 @@ def t8():
     return not a and len(b) == 1 and "setValue" not in b[0]["payload"]["params"][0] and len(c) == 1
 
 
+def t9():
+    rows = [row("A-22", "ChargeTime_s", 27, 10.0), row("A-22", "InjTime_s", 97, 2.0), row("A-22", "Cushion_mm", 15, 5.0)]
+    for r in rows:
+        r["Source"] = "SHOT"
+    sk: list = []
+    ev = build_drift_events(rows, {"A-22"}, {}, CFG, None, None, {"A-22": {"screwrpm1"}}, sk)
+    names = [x["paramName"] for x in ev[0]["payload"]["params"]] if ev else []
+    return len(ev) == 1 and set(names) == {"InjTime_s", "Cushion_mm"} and sk == [("A-22", "ChargeTime_s", ["screwrpm1"])]
+
+
+def t10():
+    rows = [row("A-23", "TempNozzleAct", -12, 280.0)]
+    a = build_drift_events(rows, {"A-23"}, {}, CFG, None, None, {"A-23": {"tempnozzle"}})
+    b = build_drift_events(rows, {"A-23"}, {}, CFG, None, None, {"A-23": {"cooltime"}})
+    return not a and len(b) == 1
+
+
+def t11():
+    rows = [row("A-22", "ChargeTime_s", 27, 10.0), row("A-22", "InjTime_s", 97, 2.0)]
+    a = build_drift_events(rows, {"A-22"}, {}, CFG, None, None, None)
+    b = build_drift_events(rows, {"A-22"}, {}, CFG)
+    return len(a) == 1 and len(a[0]["payload"]["params"]) == 2 and a == b
+
+
 def main() -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -112,7 +136,9 @@ def main() -> int:
     tests = [("cụm TempH307 5 máy", t1), ("B-07 Cushion tách riêng", t2), ("loại nhiễu CycleTime/Torque", t3),
              ("loại máy dừng / mới lắp khuôn / drift 8%", t4), ("cluster_min=6 tách từng máy", t5),
              ("A-23 bám setpoint thì bỏ", t6), ("A-23 lệch setpoint có setValue/devFromSet", t7),
-             ("SAMPLE máy mới chạy bị bỏ, SHOT vẫn báo", t8)]
+             ("SAMPLE máy mới chạy bị bỏ, SHOT vẫn báo", t8),
+             ("A-22 bỏ ChargeTime do đổi screwrpm1, ghi skipped", t9),
+             ("TempNozzleAct bỏ khi đổi tempnozzle", t10), ("changes=None như cũ", t11)]
     ok = 0
     for name, fn in tests:
         try:

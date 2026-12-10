@@ -101,6 +101,33 @@ def _drift_num(val: Any, nd: int = 3) -> float | None:
         return None
 
 
+_DRIFT_RELATED_DEFAULT: dict[str, list[str]] = {
+    "chargetime*": ["screwrpm*", "backpress*", "manbackpress", "recpos*", "recstroke", "recswitchpos", "recsteps", "decompress", "decompspeed", "prerec*", "tempnozzle", "tempn1", "tempn2", "tempn3"],
+    "chargeend*": ["screwrpm*", "backpress*", "manbackpress", "recpos*", "recstroke", "recswitchpos", "recsteps", "decompress", "decompspeed", "prerec*", "tempnozzle", "tempn1", "tempn2", "tempn3"],
+    "plast*": ["screwrpm*", "backpress*", "manbackpress", "recpos*", "recstroke", "recswitchpos", "recsteps", "decompress", "decompspeed", "prerec*", "tempnozzle", "tempn1", "tempn2", "tempn3"],
+    "backflow*": ["screwrpm*", "backpress*", "manbackpress", "recpos*", "recstroke", "recswitchpos", "recsteps", "decompress", "decompspeed", "prerec*", "tempnozzle", "tempn1", "tempn2", "tempn3"],
+    "injtime*": ["injspeed*", "injpos*", "injsteps", "injaccel*", "vppos", "switchmode", "recpos*", "recstroke", "tempnozzle", "tempn1", "tempn2", "tempn3"],
+    "vptime*": ["injspeed*", "injpos*", "injsteps", "injaccel*", "vppos", "switchmode", "recpos*", "recstroke", "tempnozzle", "tempn1", "tempn2", "tempn3"],
+    "injpress*": ["injspeed*", "injpos*", "injsteps", "injaccel*", "vppos", "switchmode", "recpos*", "recstroke", "tempnozzle", "tempn1", "tempn2", "tempn3", "injpressmax", "backpress*"],
+    "vppress*": ["injspeed*", "injpos*", "injsteps", "injaccel*", "vppos", "switchmode", "recpos*", "recstroke", "tempnozzle", "tempn1", "tempn2", "tempn3", "injpressmax", "backpress*"],
+    "holdpress*": ["holdpress*", "holdtime*", "holdsteps", "holdspeedmax", "vppos", "switchmode"],
+    "cushion*": ["holdpress*", "holdtime*", "holdsteps", "vppos", "switchmode", "recpos*", "recstroke", "decompress", "injpos*", "injspeed*", "backpress*"],
+    "cycletime*": ["cooltime", "holdtime*", "injdelay", "moldopen*", "moldclose*", "eject*", "screwrpm*", "recpos*", "prerec*"],
+}
+
+
+def _drift_related_hits(pname: str, changed: set[str], table: dict[str, list[str]]) -> list[str]:
+    """Tên setting (chữ thường) đã đổi trong cửa sổ mà liên quan thông số trôi pname; rỗng nếu không có."""
+    low = pname.lower()
+    pats: list[str] = []
+    if low.endswith("act") and len(low) > 3:
+        pats.append(low[:-3])
+    for key, vals in table.items():
+        if fnmatch.fnmatchcase(low, str(key).lower()):
+            pats.extend(str(v).lower() for v in vals)
+    return sorted(n for n in changed if any(fnmatch.fnmatchcase(n, pt) for pt in pats))
+
+
 def build_drift_events(
     rows: list[dict[str, Any]],
     running: set[str],
@@ -108,6 +135,8 @@ def build_drift_events(
     cfg: dict[str, Any],
     setpoints: dict[tuple[str, str], float] | None = None,
     run_min: dict[str, float] | None = None,
+    changes: dict[str, set[str]] | None = None,
+    skipped: list | None = None,
 ) -> list[dict[str, Any]]:
     """Từ các dòng fn_AgentProcessTrend (đã lọc N) dựng sự kiện PROCESS_DRIFT: cụm (nhiều máy cùng trôi 1 thông số) và theo máy."""
     thr = float(cfg.get("drift_pct", 10))
@@ -120,6 +149,8 @@ def build_drift_events(
     after_mount = float(cfg.get("drift_after_mount_min", 45))
     window_h = int(cfg.get("drift_window_h", 2))
     sp_tol = float(cfg.get("drift_sp_tol", 5.0))
+    rel_cfg = cfg.get("drift_related")
+    rel_table: dict[str, list[str]] = rel_cfg if isinstance(rel_cfg, dict) else _DRIFT_RELATED_DEFAULT
 
     picked: list[dict[str, Any]] = []
     for r in rows:
@@ -142,6 +173,12 @@ def build_drift_events(
             rm = run_min.get(mc)
             if rm is not None and rm < window_h * 60:
                 continue  # máy mới chạy lại: nền còn lẫn số đo lúc máy dừng
+        if changes and changes.get(mc):
+            hits = _drift_related_hits(pname, changes[mc], rel_table)
+            if hits:
+                if skipped is not None:
+                    skipped.append((mc, pname, hits))
+                continue  # trôi do thợ vừa chỉnh setting liên quan
         set_val: float | None = None
         dev_set: float | None = None
         if setpoints and pname.endswith("Act") and len(pname) > 3:
@@ -254,6 +291,7 @@ class AgentWatcher:
         self._warned_param_view = False
         self._warned_drift = False
         self._warned_drift_sp = False
+        self._warned_drift_chg = False
         self._warned_cond_diff = False
         self._warned_shots_count = False
         self._warned_outbox_hw = False
@@ -707,6 +745,19 @@ class AgentWatcher:
             if not self._warned_drift_sp:
                 self._warned_drift_sp = True
                 self.log.warning("Không đọc được setpoint cho quét thông số trôi (có thể chưa chạy 98_AgentQuyenSetpoint.sql): %s", exc)
+        changes: dict[str, set[str]] | None = None
+        try:
+            changes = {}
+            for r in self.db.read_query("setpoint_changes_window", {"hours": self.cfg.get("drift_window_h", 2)}):
+                cmc = str(r.get("MachineCode") or "").strip()
+                cpn = str(r.get("ParamName") or "").strip().lower()
+                if cmc and cpn:
+                    changes.setdefault(cmc, set()).add(cpn)
+        except Exception as exc:
+            changes = None
+            if not self._warned_drift_chg:
+                self._warned_drift_chg = True
+                self.log.warning("Không đọc được thay đổi setting cho quét thông số trôi: %s", exc)
         gap_min = int(self.cfg.get("drift_run_gap_min", 15))
         run_min: dict[str, float] = {}
         for mc in sorted({str(r.get("MachineCode") or "").strip() for r in rows} & running):
@@ -723,7 +774,14 @@ class AgentWatcher:
             except Exception as exc:
                 self.log.debug("Không đọc được run_start máy %s: %s", mc, exc)
         added = 0
-        for ev in build_drift_events(rows, running, mount_min, self.cfg, setpoints, run_min):
+        skipped: list = []
+        drift_events = build_drift_events(rows, running, mount_min, self.cfg, setpoints, run_min, changes, skipped)
+        by_skip: dict[str, list[str]] = {}
+        for smc, spn, shits in skipped:
+            by_skip.setdefault(smc, []).append(f"{spn} <- {','.join(shits)}")
+        for smc in sorted(by_skip):
+            self.log.info("PROCESS_DRIFT bỏ qua máy %s: thông số trôi do chỉnh setting liên quan (%s)", smc, "; ".join(by_skip[smc]))
+        for ev in drift_events:
             if ev["payload"].get("scope") == "machine" and ev["machine_code"]:
                 try:
                     since = latest.get(ev["machine_code"]) or (now - timedelta(hours=12))
