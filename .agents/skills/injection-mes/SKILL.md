@@ -31,6 +31,8 @@ mục đích, phạm vi ảnh hưởng/rủi ro của từng lựa chọn và ph
   [references/mes-domain-edge-cases.md](./references/mes-domain-edge-cases.md)
 - **Lệnh Build, Kiểm thử an toàn (`MES_THU`), Đóng gói `CapNhat\`, Xử lý báo lỗi `BaoLoi\DaDuyet` & Mẫu báo cáo 7 mục**:
   [references/build-test-release-and-bugs.md](./references/build-test-release-and-bugs.md)
+- **MES Agent (`src\MesAgent`) – nguyên tắc cốt lõi BẮT BUỘC, đọc trước mọi sửa Agent**:
+  [references/agent-core-principles.md](./references/agent-core-principles.md)
 
 ## 2. Nguyên tắc bất di bất dịch (Không được vi phạm)
 

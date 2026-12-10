@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -191,7 +192,7 @@ def build_daily_metrics(db: AgentDb, mem_root: Path | None = None, log=None) -> 
     }
 
 
-def snapshot_to_staging(mem: MemoryStore, staging: Path) -> None:
+def snapshot_to_staging(mem: MemoryStore, staging: Path) -> float:
     if staging.exists():
         shutil.rmtree(staging)
     staging.mkdir(parents=True, exist_ok=True)
@@ -204,6 +205,8 @@ def snapshot_to_staging(mem: MemoryStore, staging: Path) -> None:
                 shutil.copytree(item, dst)
             else:
                 shutil.copy2(item, dst)
+        snapshot_ts = time.time()
+    return snapshot_ts
 
 
 def validate_guardrails(mem_root: Path, staging: Path) -> list[str]:
@@ -387,60 +390,85 @@ def _run_llm_dreaming(staging: Path, cfg: dict[str, Any], log) -> list[str]:
     return archived_ids
 
 
-def atomic_swap_and_commit(mem: MemoryStore, staging: Path, today_iso: str, log) -> bool:
+def _write_atomic_from_staging(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + ".dreamtmp")
+    shutil.copy2(src, tmp)
+    os.replace(tmp, dst)
+
+
+def _merge_owned_file(src: Path, dst: Path, rel: str, snapshot_ts: float, log) -> bool:
+    if dst.exists() and dst.is_file() and dst.stat().st_mtime > snapshot_ts:
+        log.info("Giữ bản worker mới hơn: %s", rel)
+        return False
+    _write_atomic_from_staging(src, dst)
+    return True
+
+
+def atomic_swap_and_commit(
+    mem: MemoryStore,
+    staging: Path,
+    today_iso: str,
+    log,
+    snapshot_ts: float = 0.0,
+    do_git: bool = True,
+) -> tuple[bool, list[str]]:
     # Xóa tệp tạm daily_metrics.json trước khi đưa vào memory/
     dm = staging / "daily_metrics.json"
     if dm.exists():
         dm.unlink()
 
+    archived_tasks: list[str] = []
     with mem.lock(timeout=60.0):
-        # Lưu các dòng góp ý live (có thể vừa ghi trong lúc Dreaming chạy) để gộp lại sau khi đè instructions/
-        live_fb_path = mem.root / "instructions" / "feedback_live.md"
-        live_fb_lines: list[str] = []
-        if live_fb_path.exists() and live_fb_path.is_file():
-            live_fb_lines = [
-                ln.strip()
-                for ln in live_fb_path.read_text(encoding="utf-8-sig", errors="ignore").splitlines()
-                if ln.strip()
-            ]
+        # Chỉ ghép vùng Dreaming sở hữu: MEMORY.md, wiki/** (trừ wiki/profiles/**), tasks/*.md, tasks/archive/*.md
+        stg_mem = staging / "MEMORY.md"
+        if stg_mem.is_file():
+            _merge_owned_file(stg_mem, mem.root / "MEMORY.md", "MEMORY.md", snapshot_ts, log)
 
-        # Xóa file/thư mục đã bỏ trong staging (chỉ những mục không phải .git, _staging, .memory.lock)
-        keep_top = {".git", "_staging", ".memory.lock"}
-        staging_names = {p.name for p in staging.iterdir()}
-        for item in list(mem.root.iterdir()):
-            if item.name in keep_top:
-                continue
-            if item.name not in staging_names:
-                if item.is_dir():
-                    shutil.rmtree(item)
-                else:
-                    item.unlink()
-        # Đồng bộ đè từng nhánh từ staging -> memory
-        for src in staging.iterdir():
-            dst = mem.root / src.name
-            if src.is_dir():
-                if dst.exists():
-                    shutil.rmtree(dst)
-                shutil.copytree(src, dst)
-            else:
-                shutil.copy2(src, dst)
+        stg_wiki = staging / "wiki"
+        if stg_wiki.is_dir():
+            for src in stg_wiki.rglob("*"):
+                if not src.is_file():
+                    continue
+                rel = src.relative_to(staging).as_posix()
+                if rel == "wiki/profiles" or rel.startswith("wiki/profiles/"):
+                    continue
+                _merge_owned_file(src, mem.root / rel, rel, snapshot_ts, log)
 
-        if live_fb_lines:
-            stg_fb_lines: list[str] = []
-            if live_fb_path.exists() and live_fb_path.is_file():
-                stg_fb_lines = [
-                    ln.strip()
-                    for ln in live_fb_path.read_text(encoding="utf-8-sig", errors="ignore").splitlines()
-                    if ln.strip()
-                ]
-            seen = set(stg_fb_lines)
-            extra_lines = [ln for ln in live_fb_lines if ln not in seen]
-            if extra_lines:
-                live_fb_path.parent.mkdir(parents=True, exist_ok=True)
-                live_fb_path.write_text("\n".join(stg_fb_lines + extra_lines) + "\n", encoding="utf-8", newline="\n")
+        stg_tasks = staging / "tasks"
+        if stg_tasks.is_dir():
+            for src in stg_tasks.glob("*.md"):
+                if not src.is_file():
+                    continue
+                rel = f"tasks/{src.name}"
+                _merge_owned_file(src, mem.root / rel, rel, snapshot_ts, log)
+
+            stg_arch = stg_tasks / "archive"
+            if stg_arch.is_dir():
+                for src in stg_arch.glob("*.md"):
+                    if not src.is_file():
+                        continue
+                    live_task = mem.root / "tasks" / src.name
+                    stg_task = stg_tasks / src.name
+                    dst_arch = mem.root / "tasks" / "archive" / src.name
+                    if live_task.is_file() and not stg_task.exists():
+                        if live_task.stat().st_mtime > snapshot_ts:
+                            log.info("Giữ bản worker mới hơn, không archive: tasks/%s", src.name)
+                            continue
+                        if _merge_owned_file(src, dst_arch, f"tasks/archive/{src.name}", snapshot_ts, log):
+                            live_task.unlink()
+                            archived_tasks.append(src.stem)
+                    else:
+                        _merge_owned_file(src, dst_arch, f"tasks/archive/{src.name}", snapshot_ts, log)
+
         mem.prune_feedback_live(days=3, max_lines=40, max_bytes=4096, use_lock=False)
+        rebuild_index(mem.root)
+        _ensure_profiles_in_index(mem.root)
 
     shutil.rmtree(staging, ignore_errors=True)
+
+    if not do_git:
+        return False, archived_tasks
 
     # Git commit dấu vết kiểm toán
     st = subprocess.run(["git", "status", "--porcelain"], cwd=str(mem.root), check=True, capture_output=True, text=True)
@@ -453,9 +481,9 @@ def atomic_swap_and_commit(mem: MemoryStore, staging: Path, today_iso: str, log)
             capture_output=True,
         )
         log.info("Đã commit Git thành công: dreaming: %s", today_iso)
-        return True
+        return True, archived_tasks
     log.info("Không có thay đổi mới sau Dreaming (%s).", today_iso)
-    return False
+    return False, archived_tasks
 
 
 def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, inject_bloat_lines: int = 0) -> int:
@@ -477,7 +505,7 @@ def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, injec
             run_profiles(cfg, db, mem, log)
         except Exception as exc:
             log.warning("Lỗi cập nhật hồ sơ máy/khuôn trước Dreaming (bỏ qua): %s", exc)
-        snapshot_to_staging(mem, staging)
+        snapshot_ts = snapshot_to_staging(mem, staging)
         metrics = build_daily_metrics(db, mem_root=mem.root, log=log)
         (staging / "daily_metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -517,8 +545,8 @@ def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, injec
             return 3
 
         # 4. Atomic Swap + Git Commit + dọn bảng Agent > 90 ngày
-        atomic_swap_and_commit(mem, staging, today_iso, log)
-        for tid in archived_ids:
+        _, archived_done = atomic_swap_and_commit(mem, staging, today_iso, log, snapshot_ts=snapshot_ts)
+        for tid in archived_done:
             try:
                 db.resolve_task_snapshot(tid)
             except Exception:
@@ -527,7 +555,7 @@ def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, injec
             db.run_cleanup(90)
         except Exception as exc:
             log.warning("usp_AgentCleanup cảnh báo: %s", exc)
-        log.info("=== Hoàn tất Dreaming %s (đã archive %d task) ===", today_iso, len(archived_ids))
+        log.info("=== Hoàn tất Dreaming %s (đã archive %d task) ===", today_iso, len(archived_done))
         return 0
     except Exception as exc:
         log.exception("Lỗi nghiêm trọng trong Dreaming: %s", exc)

@@ -39,6 +39,46 @@ def _on_signal(signum, frame):
 
 
 _LAST_BUDGET_LOG = 0.0
+_AI_FAIL_SKIP_TYPES = frozenset({
+    "FOLLOWUP_CHECK",
+    "AGENT_FEEDBACK",
+    "ALERT_RESOLVED",
+    "TASK_CLOSE",
+    "SHIFT_NOTE",
+})
+
+
+def _publish_ai_fail(db: AgentDb, log, ev: dict, exc: Exception) -> None:
+    """Thông báo ra Outbox để người trực xử lý khi sự kiện chuyển ERROR do AI lỗi."""
+    try:
+        ev_type = str(ev.get("EventType") or "").strip()
+        if not ev_type or ev_type in _AI_FAIL_SKIP_TYPES:
+            return
+        mc = str(ev.get("MachineCode") or "").strip()
+        dedup = f"AI_FAIL|{ev_type}|{mc or '-'}"
+        if db.outbox_exists(dedup, hours=6):
+            return
+        err_short = str(exc or "").strip()[:300]
+        title = f"Trợ lý AI không xử lý được sự kiện {ev_type}" + (f" máy {mc}" if mc else "")
+        body_md = "\n".join(
+            [
+                f"- EventId: {ev.get('EventId')}",
+                f"- Loại: {ev_type}",
+                f"- Máy: {mc or '-'}",
+                f"- Lỗi: {err_short}",
+                "Sự kiện vẫn cần người kiểm tra trực tiếp trên MES.",
+            ]
+        )
+        db.publish_outbox(
+            kind="ALERT",
+            severity="WARN",
+            machine_code=mc or None,
+            title=title,
+            body_md=body_md,
+            dedup_key=dedup,
+        )
+    except Exception as pub_exc:
+        log.warning("Không gửi được cảnh báo lỗi AI cho event %s: %s", ev.get("EventId"), pub_exc)
 
 
 def run_cycle(
@@ -101,7 +141,9 @@ def run_cycle(
             if any(str(e.get("EventType") or "") in ("FOLLOWUP_CHECK", "AGENT_FEEDBACK") for e in batch):
                 db.release_without_penalty(ids, str(exc))
             else:
-                db.release_for_retry(ids, str(exc), max_retries=int(w["max_retries"]))
+                failed = db.release_for_retry(ids, str(exc), max_retries=int(w["max_retries"])) or []
+                for ev in failed:
+                    _publish_ai_fail(db, log, ev, exc)
             break
     return processed
 

@@ -299,9 +299,9 @@ class AgentDb:
             )
             cn.commit()
 
-    def release_for_retry(self, event_ids: list[int], error_text: str, max_retries: int = 3) -> None:
+    def release_for_retry(self, event_ids: list[int], error_text: str, max_retries: int = 3) -> list[dict[str, Any]]:
         if not event_ids:
-            return
+            return []
         placeholders = ",".join("?" for _ in event_ids)
         with self.connect() as cn:
             cur = cn.cursor()
@@ -309,10 +309,13 @@ class AgentDb:
                 f"UPDATE dbo.AgentEventInbox "
                 f"SET Status = CASE WHEN RetryCount + 1 >= ? THEN 'ERROR' ELSE 'PENDING' END, "
                 f"    RetryCount = RetryCount + 1, LockedBy = NULL, LockedUntil = NULL, ErrorText = ? "
+                f"OUTPUT INSERTED.EventId, INSERTED.EventType, INSERTED.MachineCode, INSERTED.Status "
                 f"WHERE EventId IN ({placeholders})",
                 [max_retries, error_text[:400], *event_ids],
             )
+            rows = _rows_to_dicts(cur)
             cn.commit()
+            return [r for r in rows if str(r.get("Status") or "").upper() == "ERROR"]
 
     def release_without_penalty(self, event_ids: list[int], note_text: str) -> None:
         """Trả sự kiện về PENDING khi chạm trần token mà không tăng RetryCount / không chuyển thành ERROR."""
@@ -681,13 +684,13 @@ class AgentDb:
             return cnt
 
     def open_alerts(self) -> list[dict[str, Any]]:
-        """Lấy danh sách ALERT đang mở (NEW/ACK) gắn với mã máy."""
+        """Lấy danh sách ALERT đang mở (NEW/ACK)."""
         with self.connect() as cn:
             cur = cn.cursor()
             cur.execute(
                 "SELECT OutboxId, MachineCode, DedupKey, Title, CreatedAt, UpdatedAt "
                 "FROM dbo.AgentOutbox "
-                "WHERE Kind = 'ALERT' AND Status IN ('NEW','ACK') AND MachineCode IS NOT NULL"
+                "WHERE Kind = 'ALERT' AND Status IN ('NEW','ACK')"
             )
             return _rows_to_dicts(cur)
 
@@ -704,24 +707,25 @@ class AgentDb:
             cn.commit()
             return cnt
 
-    def dismiss_outbox_for_feedback(self, machine_code: str | None, ref_task_id: str | None) -> int:
-        """Tự động đóng (DISMISSED) các thẻ ALERT cũ đang NEW khớp RefTaskId hoặc MachineCode khi admin gửi Sửa sai AI."""
-        if not ref_task_id and not machine_code:
+    def dismiss_outbox_for_feedback(self, outbox_id: int | None, ref_task_id: str | None) -> int:
+        """Đóng (DISMISSED) đúng thẻ ALERT khi admin gửi Sửa sai AI theo OutboxId hoặc RefTaskId."""
+        oid = int(outbox_id) if outbox_id else None
+        tid = (ref_task_id or "").strip() or None
+        if not oid and not tid:
             return 0
         with self.connect() as cn:
             cur = cn.cursor()
-            if ref_task_id:
+            if oid:
+                cur.execute(
+                    "UPDATE dbo.AgentOutbox SET Status = 'DISMISSED', UpdatedAt = SYSDATETIME() "
+                    "WHERE OutboxId = ? AND Kind = 'ALERT' AND Status IN ('NEW','ACK')",
+                    (oid,),
+                )
+            elif tid:
                 cur.execute(
                     "UPDATE dbo.AgentOutbox SET Status = 'DISMISSED', UpdatedAt = SYSDATETIME() "
                     "WHERE Kind = 'ALERT' AND Status = 'NEW' AND RefTaskId = ?",
-                    (ref_task_id,),
-                )
-            elif machine_code:
-                cur.execute(
-                    "UPDATE dbo.AgentOutbox SET Status = 'DISMISSED', UpdatedAt = SYSDATETIME() "
-                    "WHERE Kind = 'ALERT' AND Status = 'NEW' AND MachineCode = ? "
-                    "AND CreatedAt >= DATEADD(hour, -24, SYSDATETIME())",
-                    (machine_code,),
+                    (tid,),
                 )
             cnt = int(cur.rowcount or 0)
             cn.commit()
@@ -833,6 +837,19 @@ class AgentDb:
             row = cn.cursor().execute(
                 "SELECT TOP (1) 1 FROM dbo.AgentOutbox WHERE DedupKey = ? AND CreatedAt >= DATEADD(hour, -?, SYSDATETIME())",
                 (dedup_key, int(hours)),
+            ).fetchone()
+            return row is not None
+
+    def outbox_closed_recently(self, dedup_key: str, minutes: int) -> bool:
+        """Kiểm tra có AgentOutbox cùng DedupKey vừa được đóng/bỏ qua trong `minutes` phút qua."""
+        if not dedup_key or int(minutes) <= 0:
+            return False
+        with self.connect() as cn:
+            row = cn.cursor().execute(
+                "SELECT TOP (1) 1 FROM dbo.AgentOutbox "
+                "WHERE DedupKey = ? AND Status IN ('RESOLVED','DISMISSED') "
+                "AND UpdatedAt >= DATEADD(minute, -?, SYSDATETIME())",
+                (dedup_key, int(minutes)),
             ).fetchone()
             return row is not None
 
@@ -1311,10 +1328,18 @@ class AgentDb:
                 else:
                     before_val = ""
                 if before_val:
-                    cond_sql = "Status IN ('PENDING', 'PROCESSING') AND CreatedAt < TRY_CAST(? AS datetime2(0))"
+                    cond_sql = (
+                        "Status IN ('PENDING', 'PROCESSING') "
+                        "AND CreatedAt < TRY_CAST(? AS datetime2(0)) "
+                        "AND (ErrorText IS NULL OR ErrorText NOT LIKE N'%trần ngân sách token%')"
+                    )
                     cond_args: tuple[Any, ...] = (before_val, before_val)
                 else:
-                    cond_sql = "Status IN ('PENDING', 'PROCESSING') AND CreatedAt < DATEADD(minute, -?, SYSDATETIME())"
+                    cond_sql = (
+                        "Status IN ('PENDING', 'PROCESSING') "
+                        "AND CreatedAt < DATEADD(minute, -?, SYSDATETIME()) "
+                        "AND (ErrorText IS NULL OR ErrorText NOT LIKE N'%trần ngân sách token%')"
+                    )
                     cond_args = (mins, mins)
                 cur.execute(
                     f"SELECT g.EventType, g.StuckCount, g.OldestAt, g.MaxEventId, "

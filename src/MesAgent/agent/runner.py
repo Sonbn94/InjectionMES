@@ -351,8 +351,14 @@ class LiveAgentRunner:
                 self.mem.append_feedback_live(ev_mc, card_type, fb_text)
                 self.mem.append_user_feedback(actor=actor, machine_code=ev_mc, text=fb_text)
             dismissed = 0
+            oid_int: int | None = None
+            if outbox_id is not None and not isinstance(outbox_id, bool) and str(outbox_id).strip():
+                try:
+                    oid_int = int(str(outbox_id).strip())
+                except (TypeError, ValueError):
+                    oid_int = None
             try:
-                dismissed = self.db.dismiss_outbox_for_feedback(ev_mc, ev_task)
+                dismissed = self.db.dismiss_outbox_for_feedback(oid_int, ev_task)
             except Exception as exc:
                 self.log.warning("Không đóng được thẻ cảnh báo cũ sau AGENT_FEEDBACK: %s", exc)
             self.mem.append_transcript(

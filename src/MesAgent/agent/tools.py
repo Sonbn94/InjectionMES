@@ -57,6 +57,16 @@ def _clean_display_text(raw: Any) -> str:
     s = re.sub(r"\n{3,}", "\n\n", s)
     return s.strip().rstrip('",')
 
+LIVE_SQL_QUERIES: tuple[str, ...] = (
+    "machines_now", "recent_shots", "downtime_24h", "micro_stops_2h",
+    "io_status", "shift_metrics", "critical_alarms", "param_churn_2h",
+    "escalations", "shift_notes_24h",
+    "oee_daily", "reject_summary", "production_orders",
+    "plan_now", "mold_counters", "mold_on_machine",
+    "param_changes_recent", "alarm_last", "cond_diff",
+    "process_trend", "checksheet_ng", "mold_history", "item_run_history",
+)
+
 LIVE_TOOL_SPECS: list[dict[str, Any]] = [
     {
         "name": "sql_read_query",
@@ -66,15 +76,7 @@ LIVE_TOOL_SPECS: list[dict[str, Any]] = [
             "properties": {
                 "query_name": {
                     "type": "string",
-                    "enum": [
-                        "machines_now", "recent_shots", "downtime_24h", "micro_stops_2h",
-                        "io_status", "shift_metrics", "critical_alarms", "param_churn_2h",
-                        "escalations", "shift_notes_24h",
-                        "oee_daily", "reject_summary", "production_orders",
-                        "plan_now", "mold_counters", "mold_on_machine",
-                        "param_changes_recent", "alarm_last", "cond_diff",
-                        "process_trend", "checksheet_ng", "mold_history", "item_run_history",
-                    ],
+                    "enum": list(LIVE_SQL_QUERIES),
                 },
                 "params": {"type": "object", "description": "Tham số lọc tùy chọn (vd: machine_code, mold_code, item_code, days, hours, source, only_open, group_by, scope, only_due, limit, shift_date, shift_id, since, before, like, likes)"},
             },
@@ -273,7 +275,10 @@ class LiveToolExecutor:
 
     def _dispatch(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         if name == "sql_read_query":
-            rows = self.db.read_query(str(args["query_name"]), args.get("params") or {})
+            qname = str(args["query_name"])
+            if qname not in LIVE_SQL_QUERIES:
+                raise ValueError(f"Truy vấn không được phép: {qname}")
+            rows = self.db.read_query(qname, args.get("params") or {})
             return _format_sql_rows(rows)
 
         if name == "read_memory_file":
@@ -329,11 +334,18 @@ class LiveToolExecutor:
             stored_dedup = dedup or None
             if kind == "ALERT" and mc:
                 stored_dedup = (dedup if dedup.startswith(f"{ev_group}|") else f"{ev_group}|{dedup or mc}")[:120]
-            if kind == "ALERT" and dedup and (
-                (stored_dedup and self.mem.was_outbox_sent_recently(stored_dedup, self.cooldown_min))
-                or self.mem.was_outbox_sent_recently(dedup, self.cooldown_min)
-            ):
-                return {"sent": False, "suppressed": True, "reason": f"Đã gửi cùng dedup_key trong {self.cooldown_min} phút qua"}
+            if kind == "ALERT" and stored_dedup:
+                closed_recent = False
+                try:
+                    closed_recent = self.db.outbox_closed_recently(stored_dedup, self.cooldown_min)
+                except Exception as exc:
+                    self.log.warning("Lỗi kiểm tra outbox_closed_recently (%s): %s", stored_dedup, exc)
+                if closed_recent:
+                    return {
+                        "sent": False,
+                        "suppressed": True,
+                        "reason": f"Cảnh báo cùng khóa vừa được đóng/bỏ qua trong {self.cooldown_min} phút qua",
+                    }
             if kind == "ALERT" and mc:
                 merged = self.db.merge_open_alert_by_group(mc, ev_group, title, body_md, sev, hours=12)
                 if merged is not None:
