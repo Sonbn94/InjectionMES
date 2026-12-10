@@ -259,6 +259,15 @@ namespace MesWeb
                 w["drift_params"] = SysSettings.Text("agentDriftParams");
                 w["drift_cluster_min"] = SysSettings.Int("agentDriftClusterMin");
 
+                string dEff = (SysSettings.Text("agentDreamingEffort") ?? "").Trim().ToLowerInvariant();
+                if (dEff != "low" && dEff != "medium" && dEff != "high" && dEff != "xhigh") dEff = "high";
+                w["dreaming_effort"] = dEff;
+                string dP2 = (SysSettings.Text("agentDreamingPhase2") ?? "").Trim().ToLowerInvariant();
+                if (dP2 != "auto" && dP2 != "on" && dP2 != "off") dP2 = "auto";
+                w["dreaming_phase2"] = dP2;
+                w["deep_dreaming_weekday"] = SysSettings.Int("agentDeepDreamingWeekday");
+                w["summary_drift_pct"] = SysSettings.Int("agentSummaryDriftPct");
+
                 var htRaw = (SysSettings.Text("agentHandoverTimes") ?? "").Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 var htList = new List<object>();
                 foreach (var t in htRaw)

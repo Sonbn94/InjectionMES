@@ -9,7 +9,7 @@ Lớp truy cập SQL Server an toàn cho Always-on MES Agent:
 from __future__ import annotations
 
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -24,6 +24,18 @@ def _json_val(v: Any) -> Any:
     if isinstance(v, Decimal):
         return float(v)
     return v
+
+
+# Truy vấn nhiều ngày (chỉ SELECT, tham số hóa) dùng cho bản tóm tắt ngày + Dreaming sâu.
+MULTIDAY_QUERIES: tuple[str, ...] = (
+    "kpi_machine_day", "downtime_machine_day", "alarm_machine_day",
+    "reject_mold_day", "param_change_day", "mold_machine_day",
+)
+MULTIDAY_TIMEOUT_SEC = 60
+_MULTIDAY_DEFAULT_LIMIT = {
+    "kpi_machine_day": 2000, "downtime_machine_day": 3000, "alarm_machine_day": 2000,
+    "reject_mold_day": 3000, "param_change_day": 3000, "mold_machine_day": 3000,
+}
 
 
 def _rows_to_dicts(cur: pyodbc.Cursor) -> list[dict[str, Any]]:
@@ -853,8 +865,170 @@ class AgentDb:
             ).fetchone()
             return row is not None
 
+    @staticmethod
+    def _multiday_args(query_name: str, p: dict[str, Any]) -> tuple[int, str, int, int]:
+        """Chuẩn hóa tham số chung: days 1..35, machine (rỗng = mọi máy), limit, day_start_min (mặc định 480 = 08:00 đầu ca ngày).
+        days / limit / day_start_min đã ép int + kẹp khoảng nên nhúng thẳng vào câu lệnh (tránh lệch tham số giữa SELECT và GROUP BY)."""
+        try:
+            days = max(1, min(35, int(p.get("days", 7))))
+        except (TypeError, ValueError):
+            days = 7
+        mc = str(p.get("machine") or p.get("machine_code") or "").strip()
+        dflt = _MULTIDAY_DEFAULT_LIMIT.get(query_name, 2000)
+        try:
+            limit = max(1, min(10000, int(p.get("limit", dflt))))
+        except (TypeError, ValueError):
+            limit = dflt
+        try:
+            off = max(0, min(720, int(p.get("day_start_min", 480))))
+        except (TypeError, ValueError):
+            off = 480
+        return days, mc, limit, off
+
+    def _read_multiday(self, query_name: str, p: dict[str, Any]) -> list[dict[str, Any]]:
+        """6 truy vấn theo ngày x máy. "Ngày" của sự kiện = ngày ca (lùi `day_start_min` phút) để khớp ShiftDate của OEE."""
+        days, mc, limit, off = self._multiday_args(query_name, p)
+        with self.connect() as cn:
+            cn.timeout = MULTIDAY_TIMEOUT_SEC
+            cur = cn.cursor()
+            # mốc bắt đầu: day_start_min của ngày hiện tại lùi `days` ngày
+            from_sql = f"DATEADD(minute, {off}, DATEADD(day, -{days}, CAST(CAST(SYSDATETIME() AS date) AS datetime2(0))))"
+            mach_sql = " AND m.Code = ?" if mc else ""
+            mach_args: tuple[Any, ...] = (mc,) if mc else ()
+
+            if query_name == "kpi_machine_day":
+                cur.execute(
+                    f"SELECT TOP ({limit}) ShiftDate, MachineCode, MAX(Area) AS Area, "
+                    "SUM(Shots) AS Shots, SUM(TotalParts) AS TotalParts, SUM(RejectParts) AS RejectParts, "
+                    "SUM(PlannedSec) AS PlannedSec, SUM(RunSec) AS RunSec, SUM(AlarmSec) AS AlarmSec, SUM(OfflineSec) AS OfflineSec, "
+                    "CAST(CASE WHEN SUM(CASE WHEN OEE IS NOT NULL THEN PlannedSec ELSE 0 END) > 0 "
+                    "THEN SUM(CAST(OEE AS float) * PlannedSec) / SUM(CASE WHEN OEE IS NOT NULL THEN PlannedSec ELSE 0 END) "
+                    "ELSE AVG(CAST(OEE AS float)) END AS decimal(6,4)) AS OEE "
+                    "FROM dbo.vw_AgentOeeDaily "
+                    f"WHERE ShiftDate >= DATEADD(day, -{days}, CAST(SYSDATETIME() AS date))"
+                    + (" AND MachineCode = ?" if mc else "")
+                    + " GROUP BY ShiftDate, MachineCode ORDER BY ShiftDate DESC, MachineCode",
+                    mach_args,
+                )
+                return _rows_to_dicts(cur)
+
+            day_expr = f"CAST(DATEADD(minute, -{off}, %s) AS date)"
+
+            if query_name == "downtime_machine_day":
+                reason_expr = "CASE WHEN r.Name IS NOT NULL THEN r.Name WHEN x.Status = 0 THEN N'Mất kết nối' ELSE N'Chưa khai' END"
+                tally = ",".join(f"({i})" for i in range(36))
+                # Mỗi khoảng dừng được cắt theo ranh giới ngày ca (w0..w1) -> không dồn quá 1440 phút/ngày.
+                # Events = số lần bắt đầu dừng (chuyển từ chạy sang không chạy), tính ở ngày ca chứa thời điểm bắt đầu.
+                cur.execute(
+                    "WITH e AS ("
+                    " SELECT e.Id, e.MachineId, e.StartTime, e.Status, e.ReasonCode,"
+                    "  LAG(e.Status) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id) AS PrevStatus,"
+                    "  ISNULL(LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id), SYSDATETIME()) AS EndTime"
+                    " FROM dbo.StatusEvent e"
+                    f" WHERE e.StartTime >= {from_sql}"
+                    "), c AS ("
+                    " SELECT e.*, DATEADD(minute, " + str(off) + ", CAST(CAST(DATEADD(minute, -" + str(off) + ", e.StartTime) AS date) AS datetime2(3))) AS S0"
+                    " FROM e WHERE e.Status <> 1"
+                    "), w AS ("
+                    " SELECT c.MachineId, c.StartTime, c.Status, c.ReasonCode, c.PrevStatus, t.n AS K,"
+                    "  DATEADD(day, t.n, c.S0) AS W0, DATEADD(day, t.n + 1, c.S0) AS W1, c.EndTime"
+                    " FROM c CROSS APPLY (VALUES " + tally + ") AS t(n)"
+                    " WHERE DATEADD(day, t.n, c.S0) < c.EndTime"
+                    ") "
+                    f"SELECT TOP ({limit}) CAST(x.W0 AS date) AS Day, m.Code AS MachineCode, "
+                    f"{reason_expr} AS Reason, "
+                    "SUM(CASE WHEN x.K = 0 AND ISNULL(x.PrevStatus, 1) = 1 THEN 1 ELSE 0 END) AS Events, "
+                    "CAST(SUM(CASE WHEN DATEDIFF(second, CASE WHEN x.StartTime > x.W0 THEN x.StartTime ELSE x.W0 END, "
+                    "CASE WHEN x.EndTime < x.W1 THEN x.EndTime ELSE x.W1 END) > 0 THEN "
+                    "DATEDIFF(second, CASE WHEN x.StartTime > x.W0 THEN x.StartTime ELSE x.W0 END, "
+                    "CASE WHEN x.EndTime < x.W1 THEN x.EndTime ELSE x.W1 END) ELSE 0 END) / 60.0 AS decimal(12,1)) AS Minutes "
+                    "FROM w x JOIN dbo.Machine m ON m.MachineId = x.MachineId "
+                    "LEFT JOIN dbo.StopReason r ON r.Code = x.ReasonCode "
+                    f"WHERE m.Enabled = 1{mach_sql} "
+                    f"GROUP BY CAST(x.W0 AS date), m.Code, {reason_expr} "
+                    "ORDER BY Day DESC, Minutes DESC",
+                    mach_args,
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "alarm_machine_day":
+                # AlarmNo chưa được cấp quyền cột cho mes_agent_ro -> nhóm theo Message
+                cur.execute(
+                    f"SELECT TOP ({limit}) {day_expr % 'a.StartTime'} AS Day, m.Code AS MachineCode, "
+                    "a.Message, COUNT(*) AS Cnt, "
+                    "CAST(SUM(CASE WHEN a.EndTime IS NOT NULL AND a.EndTime > a.StartTime THEN DATEDIFF(second, a.StartTime, a.EndTime) END) / 60.0 AS decimal(12,1)) AS Minutes "
+                    "FROM dbo.AlarmLog a JOIN dbo.Machine m ON m.MachineId = a.MachineId "
+                    f"WHERE a.StartTime >= {from_sql} AND m.Enabled = 1{mach_sql} "
+                    f"GROUP BY {day_expr % 'a.StartTime'}, m.Code, a.Message "
+                    "ORDER BY Day DESC, Cnt DESC",
+                    mach_args,
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "reject_mold_day":
+                cur.execute(
+                    f"SELECT TOP ({limit}) ShiftDate, MachineCode, ISNULL(MoldCode, N'(không rõ)') AS MoldCode, "
+                    "ISNULL(DefectType, N'(Chưa phân loại)') AS DefectType, Kind, SUM(Qty) AS Qty "
+                    "FROM dbo.vw_AgentRejectDaily "
+                    f"WHERE ShiftDate >= DATEADD(day, -{days}, CAST(SYSDATETIME() AS date))"
+                    + (" AND MachineCode = ?" if mc else "")
+                    + " GROUP BY ShiftDate, MachineCode, ISNULL(MoldCode, N'(không rõ)'), ISNULL(DefectType, N'(Chưa phân loại)'), Kind "
+                    "ORDER BY ShiftDate DESC, Qty DESC",
+                    mach_args,
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "param_change_day":
+                cur.execute(
+                    f"SELECT TOP ({limit}) {day_expr % 'pc.Ts'} AS Day, m.Code AS MachineCode, pc.ParamName, COUNT(*) AS Cnt "
+                    "FROM dbo.ParamChange pc JOIN dbo.Machine m ON m.MachineId = pc.MachineId "
+                    f"WHERE pc.Ts >= {from_sql} AND m.Enabled = 1{mach_sql} "
+                    f"GROUP BY {day_expr % 'pc.Ts'}, m.Code, pc.ParamName "
+                    "ORDER BY Day DESC, Cnt DESC",
+                    mach_args,
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "mold_machine_day":
+                # Giờ chạy từng khuôn trên máy theo ngày ca: cắt khoảng [StartTime, EndTime) của lịch sử thay khuôn theo từng ngày.
+                cur.execute(
+                    "SELECT MachineCode, MoldCode, StartTime, ISNULL(EndTime, SYSDATETIME()) AS EndTime "
+                    "FROM dbo.vw_AgentMoldHistory "
+                    f"WHERE ISNULL(EndTime, SYSDATETIME()) >= {from_sql} AND MoldCode IS NOT NULL"
+                    + (" AND MachineCode = ?" if mc else ""),
+                    mach_args,
+                )
+                spans = cur.fetchall()
+                now = datetime.now()
+                today0 = datetime(now.year, now.month, now.day)
+                first = today0 - timedelta(days=days)
+                agg: dict[tuple[str, str, str], float] = {}
+                for r in spans:
+                    st, en = r[2], r[3]
+                    if not isinstance(st, datetime) or not isinstance(en, datetime):
+                        continue
+                    d = first
+                    while d <= today0:
+                        w0 = d + timedelta(minutes=off)
+                        w1 = w0 + timedelta(days=1)
+                        lo, hi = max(st, w0), min(en, w1)
+                        if hi > lo:
+                            key = (d.strftime("%Y-%m-%d"), str(r[0]), str(r[1]))
+                            agg[key] = agg.get(key, 0.0) + (hi - lo).total_seconds() / 3600.0
+                        d += timedelta(days=1)
+                rows = [
+                    {"Day": k[0], "MachineCode": k[1], "MoldCode": k[2], "Hours": round(v, 1)}
+                    for k, v in agg.items() if v >= 0.05
+                ]
+                rows.sort(key=lambda x: (x["Day"], x["Hours"]), reverse=True)
+                return rows[:limit]
+
+            raise ValueError(f"Truy vấn nhiều ngày không hợp lệ: {query_name}")
+
     def read_query(self, query_name: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         p = params or {}
+        if query_name in MULTIDAY_QUERIES:
+            return self._read_multiday(query_name, p)
         with self.connect() as cn:
             cur = cn.cursor()
             if query_name == "machines_now":

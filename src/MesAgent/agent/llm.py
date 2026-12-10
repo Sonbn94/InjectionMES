@@ -126,6 +126,7 @@ class LlmClient:
             zero_means_disabled=zero_means_disabled,
         )
         self._effort_disabled = False
+        self._ctx_edit_disabled = False  # Dreaming: tự tắt context editing nếu API từ chối (beta)
 
     def reload_config(self, cfg: dict[str, Any], daily_limit_override: int | None = None) -> None:
         self.cfg = cfg
@@ -273,6 +274,27 @@ class LlmClient:
         parts = [p for p in system_prompt.split(SYSTEM_CACHE_SPLIT, 1) if p.strip()]
         return [{"type": "text", "text": p, "cache_control": dict(cc)} for p in parts]
 
+    def _create_message(self, client: Any, tier: str, kw: dict[str, Any]) -> Any:
+        """Gọi Messages API. Live/handover/chat: như cũ. Dreaming: API beta với context editing (xóa kết quả tool cũ khi ngữ cảnh dài),
+        và chuyển sang stream nếu SDK từ chối kiểu không-stream vì max_tokens lớn."""
+        if tier != "dreaming":
+            return client.messages.create(**kw)
+        target = client.messages
+        call_kw = dict(kw)
+        if not self._ctx_edit_disabled:
+            target = client.beta.messages
+            call_kw["betas"] = ["context-management-2025-06-27"]
+            call_kw["context_management"] = {"edits": [{"type": "clear_tool_uses_20250919"}]}
+        try:
+            return target.create(**call_kw)
+        except Exception as exc:
+            low = str(exc).lower()
+            if self._extract_status_code(exc) is None and "streaming" in low:
+                self.log.info("SDK yêu cầu stream cho max_tokens=%s — chuyển sang stream.", call_kw.get("max_tokens"))
+                with target.stream(**call_kw) as st:
+                    return st.get_final_message()
+            raise
+
     def _run_anthropic(
         self,
         tier: str,
@@ -290,7 +312,8 @@ class LlmClient:
         api_key = get_secret_env(self.llm_cfg.get("api_key_env", "MES_AGENT_LLM_API_KEY"))
         if not api_key:
             raise RuntimeError("Thiếu biến môi trường khóa API LLM cho Anthropic.")
-        client = anthropic.Anthropic(api_key=api_key, timeout=90.0, max_retries=0)
+        # Dreaming suy nghĩ lâu + trả nhiều token -> timeout 600 s; live/handover/chat giữ 90 s.
+        client = anthropic.Anthropic(api_key=api_key, timeout=(600.0 if tier == "dreaming" else 90.0), max_retries=0)
         model = self.model_for(tier)
         messages: list[dict[str, Any]] = [{"role": "user", "content": user_prompt}]
         total_in, total_out = 0, 0
@@ -299,8 +322,13 @@ class LlmClient:
 
         prompt_cache = bool(self.llm_cfg.get("prompt_cache", True))
         if tier == "dreaming":
-            max_tok = 12288
-            effort: str | None = None
+            wcfg = self.cfg.get("worker") or {}
+            try:
+                max_tok = max(4096, int(wcfg.get("max_tokens_dreaming", 32000)))
+            except (TypeError, ValueError):
+                max_tok = 32000
+            raw_eff_d = str(wcfg.get("dreaming_effort", "high") or "").strip().lower()
+            effort: str | None = raw_eff_d if raw_eff_d in ("low", "medium", "high", "xhigh") else None
         elif tier == "handover":
             max_tok = 8192
             effort = "medium"
@@ -337,7 +365,7 @@ class LlmClient:
 
                 try:
                     resp = self._call_with_retry(
-                        lambda kw=create_kwargs: client.messages.create(**kw),
+                        lambda kw=create_kwargs: self._create_message(client, tier, kw),
                         "Anthropic",
                         on_turn=on_turn,
                         on_heartbeat=on_heartbeat,
@@ -346,6 +374,21 @@ class LlmClient:
                 except Exception as exc:
                     err_txt = str(exc).lower()
                     if (
+                        tier == "dreaming"
+                        and not self._ctx_edit_disabled
+                        and self._extract_status_code(exc) == 400
+                        and ("context_management" in err_txt or "context-management" in err_txt or "beta" in err_txt)
+                    ):
+                        self._ctx_edit_disabled = True
+                        self.log.warning("Anthropic API trả 400 do context editing (beta) — tắt trong tiến trình, gọi lại kiểu cũ (%s).", exc)
+                        resp = self._call_with_retry(
+                            lambda kw=create_kwargs: self._create_message(client, tier, kw),
+                            "Anthropic",
+                            on_turn=on_turn,
+                            on_heartbeat=on_heartbeat,
+                            is_stopping=is_stopping,
+                        )
+                    elif (
                         "output_config" in create_kwargs
                         and self._extract_status_code(exc) == 400
                         and ("effort" in err_txt or "output_config" in err_txt)
@@ -354,7 +397,7 @@ class LlmClient:
                         self.log.warning("Anthropic API trả 400 do tham số effort — bỏ output_config trong tiến trình (%s).", exc)
                         create_kwargs.pop("output_config", None)
                         resp = self._call_with_retry(
-                            lambda kw=create_kwargs: client.messages.create(**kw),
+                            lambda kw=create_kwargs: self._create_message(client, tier, kw),
                             "Anthropic",
                             on_turn=on_turn,
                             on_heartbeat=on_heartbeat,

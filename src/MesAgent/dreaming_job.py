@@ -27,6 +27,13 @@ from typing import Any
 
 from agent import qc_kakao
 from agent.config import load_config, setup_logger
+from agent.day_summary import (
+    build_day_summary,
+    phase2_active,
+    pick_summary_day,
+    render_summary_md,
+    save_day_summary,
+)
 from agent.db import AgentDb
 from agent.llm import LlmClient
 from agent.memory_io import (
@@ -36,6 +43,7 @@ from agent.memory_io import (
     MemoryStore,
 )
 from agent.profiles import run_profiles
+from agent.tools import DREAMING_SQL_QUERIES, dreaming_sql_read
 from init_memory import rebuild_index
 
 MAX_MEMORY_LINES = PRELOAD_MAX_MEMORY_LINES
@@ -73,6 +81,28 @@ DREAMING_TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "edit_staging_file",
+        "description": "Sửa 1 đoạn trong tệp _staging/ (cùng rào quyền với write_staging_file): thay old_text bằng new_text. old_text phải xuất hiện ĐÚNG 1 lần, nếu không trả lỗi kèm số lần xuất hiện. Ưu tiên dùng thay cho ghi đè cả tệp.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "relative_path": {"type": "string"},
+                "old_text": {"type": "string", "description": "Đoạn cần thay (đủ dài để duy nhất trong tệp)"},
+                "new_text": {"type": "string"},
+            },
+            "required": ["relative_path", "old_text", "new_text"],
+        },
+    },
+    {
+        "name": "append_staging_file",
+        "description": "Thêm text vào cuối tệp _staging/ (tạo tệp nếu chưa có; cùng rào quyền với write_staging_file).",
+        "input_schema": {
+            "type": "object",
+            "properties": {"relative_path": {"type": "string"}, "text": {"type": "string"}},
+            "required": ["relative_path", "text"],
+        },
+    },
+    {
         "name": "archive_staging_task",
         "description": "Chuyển 1 tệp task ở trạng thái monitoring đã ổn định >= 24h từ tasks/ sang tasks/archive/.",
         "input_schema": {
@@ -82,6 +112,24 @@ DREAMING_TOOL_SPECS: list[dict[str, Any]] = [
         },
     },
 ]
+
+# Chỉ thêm vào danh sách tool khi GĐ2 (phase2_active) — Dreaming tự điều tra bằng truy vấn định sẵn, không SQL tự do.
+DREAMING_SQL_TOOL_SPEC: dict[str, Any] = {
+    "name": "sql_read_query",
+    "description": (
+        "Đọc dữ liệu MES chỉ-đọc qua truy vấn định sẵn (tối đa 150 dòng) để kiểm chứng giả thuyết trước khi ghi [Verified]. "
+        "Truy vấn nhiều ngày: kpi_machine_day, downtime_machine_day, alarm_machine_day, reject_mold_day, param_change_day, mold_machine_day "
+        "(params: days 1-35, machine = mã máy để lọc 1 máy). Ngoài ra có các truy vấn live như oee_daily, mold_history, item_run_history, process_trend."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "query_name": {"type": "string", "enum": list(DREAMING_SQL_QUERIES)},
+            "params": {"type": "object", "description": "Tham số lọc tùy chọn (days, machine, machine_code, mold_code, ...)"},
+        },
+        "required": ["query_name"],
+    },
+}
 
 
 def _dir_size_bytes(path: Path) -> int:
@@ -389,11 +437,180 @@ def _run_mock_dreaming(staging: Path, today_iso: str, archive_min_hours: float) 
     return archived_ids
 
 
-def _run_llm_dreaming(staging: Path, cfg: dict[str, Any], log) -> list[str]:
-    archived_ids: list[str] = []
-    llm = LlmClient(cfg, log)
-    policy = (staging / "instructions" / "dreaming_policy.md").read_text(encoding="utf-8-sig", errors="ignore")
-    metrics = (staging / "daily_metrics.json").read_text(encoding="utf-8-sig", errors="ignore")
+STAGING_PROMPT_BUDGET = 60000  # tổng ký tự ghi chú/task nạp sẵn vào lượt đầu Dreaming
+STAGING_WRITE_HINT = "Dreaming chỉ được ghi MEMORY.md, wiki/* (trừ wiki/profiles/) hoặc tasks/*"
+
+
+def staging_write_check(rel_path: str) -> str | None:
+    """Rào quyền ghi chung cho write/edit/append_staging_file. Trả chuỗi lỗi hoặc None nếu được phép."""
+    rel = str(rel_path or "").replace("\\", "/").strip()
+    # chuẩn hóa: bỏ '' và '.', cấm '..', so sánh chữ thường (chặn wiki/Profiles/x.md, wiki/./profiles/x.md)
+    parts = [x for x in rel.split("/") if x not in ("", ".")]
+    if not parts:
+        return "Thiếu relative_path"
+    if ".." in parts or any(":" in x for x in parts):
+        return f"Đường dẫn staging không hợp lệ: {rel_path}"
+    low = [x.lower() for x in parts]
+    if low[0] == "wiki" and len(low) >= 2 and low[1] == "profiles":
+        return f"Không được sửa thư mục tự sinh wiki/profiles/ (từ chối: {rel})"
+    if low == ["memory.md"] or (low[0] in ("wiki", "tasks") and len(low) >= 2):
+        return None
+    return f"{STAGING_WRITE_HINT} (từ chối: {rel})"
+
+
+def staging_edit_file(staging: Path, args: dict[str, Any]) -> dict[str, Any]:
+    """edit_staging_file: thay old_text bằng new_text, old_text phải xuất hiện đúng 1 lần."""
+    rel = str(args.get("relative_path") or "").replace("\\", "/").strip().lstrip("/")
+    err = staging_write_check(rel)
+    if err:
+        return {"error": err}
+    if "old_text" not in args or "new_text" not in args or not str(args.get("old_text") or ""):
+        return {"error": "Thiếu old_text (không rỗng) hoặc new_text"}
+    try:
+        p = _safe_staging_path(staging, rel)
+    except ValueError as exc:
+        return {"error": str(exc)}
+    if not p.exists() or not p.is_file():
+        return {"error": f"Không tìm thấy {rel} (dùng write_staging_file để tạo tệp mới)"}
+    old = str(args["old_text"])
+    txt = p.read_text(encoding="utf-8-sig", errors="ignore")
+    n = txt.count(old)
+    if n != 1:
+        return {"error": f"old_text phải xuất hiện đúng 1 lần, hiện có {n} lần trong {rel}", "occurrences": n}
+    p.write_text(txt.replace(old, str(args["new_text"]), 1), encoding="utf-8", newline="\n")
+    return {"ok": True, "path": rel}
+
+
+def staging_append_file(staging: Path, args: dict[str, Any]) -> dict[str, Any]:
+    """append_staging_file: thêm vào cuối tệp (tạo nếu chưa có)."""
+    rel = str(args.get("relative_path") or "").replace("\\", "/").strip().lstrip("/")
+    err = staging_write_check(rel)
+    if err:
+        return {"error": err}
+    if "text" not in args:
+        return {"error": "Thiếu text"}
+    try:
+        p = _safe_staging_path(staging, rel)
+    except ValueError as exc:
+        return {"error": str(exc)}
+    p.parent.mkdir(parents=True, exist_ok=True)
+    cur = p.read_text(encoding="utf-8-sig", errors="ignore") if p.exists() else ""
+    if cur and not cur.endswith("\n"):
+        cur += "\n"
+    p.write_text(cur + str(args["text"]).rstrip() + "\n", encoding="utf-8", newline="\n")
+    return {"ok": True, "path": rel}
+
+
+def _task_status_line(txt: str) -> str:
+    for ln in txt.splitlines():
+        low = ln.lower()
+        if "trạng thái" in low or "status" in low or "`monitoring`" in low:
+            return ln.strip()[:140]
+    lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
+    return (lines[1] if len(lines) > 1 else (lines[0] if lines else ""))[:140]
+
+
+def build_dreaming_prompt(
+    staging: Path,
+    summary_md: str,
+    now: datetime,
+    phase2: bool = False,
+    deep: bool = False,
+    budget: int = STAGING_PROMPT_BUDGET,
+    summary_day: str = "",
+) -> str:
+    """Lượt đầu Dreaming: nạp sẵn bản tóm tắt số liệu + ghi chú hôm qua/hôm nay + task đang mở (tổng <= budget ký tự);
+    phần không nạp vừa thì chỉ nêu tên tệp để model tự read_staging_file. Transcripts chỉ liệt kê tên + số dòng."""
+    today = now.strftime("%Y-%m-%d")
+    yest = (now - timedelta(days=1)).strftime("%Y-%m-%d")
+    used = 0
+    blocks: list[str] = []
+    skipped: list[str] = []
+
+    def add_file(rel: str) -> None:
+        nonlocal used
+        p = staging / rel
+        if not p.is_file():
+            return
+        txt = p.read_text(encoding="utf-8-sig", errors="ignore").strip()
+        if not txt:
+            return
+        if used + len(txt) > budget:
+            skipped.append(rel)
+            return
+        used += len(txt)
+        blocks.append(f"### {rel}\n{txt}")
+
+    for rel in (f"notes/daily/{yest}.md", f"notes/daily/{today}.md", f"notes/users/{yest}.md", f"notes/users/{today}.md"):
+        add_file(rel)
+
+    tasks_dir = staging / "tasks"
+    task_files: list[Path] = []
+    if tasks_dir.is_dir():
+        task_files = sorted((p for p in tasks_dir.glob("*.md") if p.is_file()), key=lambda p: p.stat().st_mtime, reverse=True)
+    task_index = [f"- tasks/{tp.name}: {_task_status_line(tp.read_text(encoding='utf-8-sig', errors='ignore'))}" for tp in task_files]
+    for tp in task_files:
+        add_file(f"tasks/{tp.name}")
+
+    tr_lines = []
+    tr_dir = staging / "transcripts"
+    for d in (yest, today):
+        tp = tr_dir / f"{d}.jsonl"
+        if tp.is_file():
+            try:
+                with tp.open("rb") as fh:
+                    n = sum(1 for _ in fh)
+            except OSError:
+                n = -1
+            tr_lines.append(f"- transcripts/{tp.name}: {n} dòng")
+
+    parts = [
+        f"Hôm nay là {now.strftime('%Y-%m-%d %H:%M')}. Bạn đang chạy Dreaming: lượt biên tập bộ nhớ ngoại tuyến trên `_staging/`.",
+        "",
+        "Bộ nhớ này để lượt live (chạy cả ngày) cảnh báo đúng và ít ồn hơn; vì vậy chỉ giữ điều đã được dữ liệu kiểm chứng, và chỉ lưu điều không tra lại được từ DB (dữ liệu tra được thì ghi tên truy vấn thay vì chép số).",
+        "Việc của bạn:",
+        "1. Đối chiếu ghi chú, task với bản tóm tắt số liệu dưới đây và transcripts; sửa hoặc xóa ghi chú sai / đã cũ.",
+        "2. Rút quy luật lặp lại theo máy / khuôn vào `wiki/machines/<Code>.md`, `wiki/molds/<Code>.md` (viết tay, kèm `[Verified YYYY-MM-DD]`). Đọc `wiki/profiles/_TONG_HOP.md` và hồ sơ máy/khuôn có vấn đề để làm căn cứ; KHÔNG sửa `wiki/profiles/` (tự sinh).",
+        "3. Các dòng [Phản hồi] Bỏ qua cảnh báo trong notes/daily cho biết cảnh báo người dùng thấy không cần thiết; nếu một loại cảnh báo trên cùng máy bị bỏ qua lặp lại, ghi nhận ngắn vào wiki máy (mục Cảnh báo hay bị bỏ qua) để lượt live cân nhắc mức độ.",
+        "4. Archive các task monitoring đã ổn định >= 24 giờ.",
+        "5. Tinh gọn MEMORY.md, giữ trong giới hạn nạp sẵn (guardrail sẽ chặn nếu vượt).",
+        "Khi sửa tệp đã có, ưu tiên `edit_staging_file` / `append_staging_file`; chỉ dùng `write_staging_file` cho tệp mới.",
+    ]
+    if phase2:
+        parts.append("Bạn có thể tra `sql_read_query` (truy vấn định sẵn, chỉ đọc) để kiểm chứng giả thuyết trước khi ghi `[Verified]`.")
+    if deep:
+        parts += [
+            "",
+            "Đây là phiên Dreaming SÂU hằng tuần: dùng mục 8 của bản tóm tắt (xu hướng 4 tuần + 30 ngày theo khuôn × máy) để tìm quy luật lặp lại theo khuôn × máy "
+            "(khuôn nào trên máy nào hay phế / dừng / báo động / bị chỉnh thông số), ghi vào `wiki/molds/<Code>.md` / `wiki/machines/<Code>.md` kèm `[Verified]`, "
+            "đồng thời sửa hoặc xóa quy luật cũ không còn đúng với dữ liệu mới.",
+        ]
+    if summary_day:
+        parts += [
+            "",
+            f"Bản tóm tắt số liệu dưới đây là của ngày ca đủ gần nhất ({summary_day}; ngày ca chạy 08:00 → 08:00 hôm sau). "
+            "Sự việc mới hơn (từ sau mốc đó đến nay) xem trong notes/daily. Phút dừng trong tóm tắt tính từ StatusEvent nên có thể lệch nhẹ so với OEE.",
+        ]
+    parts += ["", "## Bản tóm tắt số liệu (do code dựng, không phải LLM)", summary_md.strip() or "(không dựng được bản tóm tắt — đọc notes/metrics nếu có" + ("; hoặc tra sql_read_query)" if phase2 else ")")]
+    if blocks:
+        parts += ["", "## Ghi chú & task nạp sẵn"] + blocks
+    if task_index:
+        parts += ["", "## Danh sách task đang mở (tên + trạng thái)"] + task_index
+    if tr_lines:
+        parts += ["", "## Transcripts 2 ngày (chỉ tên + số dòng; đọc bằng read_staging_file nếu cần)"] + tr_lines
+    if skipped:
+        parts += ["", "## Chưa nạp vì vượt trần — tự đọc bằng read_staging_file"] + [f"- {x}" for x in skipped]
+    return "\n".join(parts) + "\n"
+
+
+def make_staging_executor(
+    staging: Path,
+    archived_ids: list[str],
+    log,
+    db: Any = None,
+    phase2: bool = False,
+):
+    """Tạo hàm thực thi tool cho Dreaming (tách riêng để test không cần LLM)."""
 
     def execute_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -414,14 +631,21 @@ def _run_llm_dreaming(staging: Path, cfg: dict[str, Any], log) -> list[str]:
                 rel = str(args.get("relative_path") or "").replace("\\", "/").strip().lstrip("/")
                 if not rel or "content" not in args:
                     return {"error": "Thiếu relative_path hoặc content (nội dung có thể bị cắt ngắn — hãy viết gọn hơn và gọi lại)."}
-                if rel == "wiki/profiles" or rel.startswith("wiki/profiles/"):
-                    return {"error": f"Không được sửa thư mục tự sinh wiki/profiles/ (từ chối: {rel})"}
-                if not (rel == "MEMORY.md" or rel.startswith("wiki/") or rel.startswith("tasks/")):
-                    return {"error": f"Dreaming chỉ được ghi MEMORY.md, wiki/* hoặc tasks/* (từ chối: {rel})"}
+                err = staging_write_check(rel)
+                if err:
+                    return {"error": err}
                 p = _safe_staging_path(staging, rel)
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text(str(args["content"]).rstrip() + "\n", encoding="utf-8", newline="\n")
                 return {"ok": True, "path": rel}
+            if name == "edit_staging_file":
+                return staging_edit_file(staging, args)
+            if name == "append_staging_file":
+                return staging_append_file(staging, args)
+            if name == "sql_read_query":
+                if not phase2 or db is None:
+                    return {"error": "Tool sql_read_query chưa được bật cho Dreaming (GĐ2 đang tắt)."}
+                return dreaming_sql_read(db, args)
             if name == "archive_staging_task":
                 if not args.get("task_filename"):
                     return {"error": "Thiếu task_filename"}
@@ -439,21 +663,35 @@ def _run_llm_dreaming(staging: Path, cfg: dict[str, Any], log) -> list[str]:
             log.warning("Dreaming tool %s lỗi: %s", name, exc)
             return {"error": str(exc)}
 
-    user_prompt = (
-        f"Hôm nay là {datetime.now().strftime('%Y-%m-%d %H:%M')}. Hãy chạy chu kỳ Dreaming trên _staging/.\n"
-        "Trước tiên liệt kê và đọc notes/daily, notes/users, tasks, transcripts mới nhất và đối chiếu với daily_metrics.json dưới đây.\n"
-        "Đọc `wiki/profiles/_TONG_HOP.md` và hồ sơ máy/khuôn có vấn đề để rút quy luật đã kiểm chứng vào `wiki/machines/<Code>.md` / `wiki/molds/<Code>.md` (thủ công, `[Verified YYYY-MM-DD]`); KHÔNG sửa `wiki/profiles/` (tự sinh).\n"
-        "Các dòng [Phản hồi] Bỏ qua cảnh báo trong notes/daily cho biết cảnh báo người dùng thấy không cần thiết; nếu một loại cảnh báo trên cùng máy bị bỏ qua lặp lại, ghi nhận ngắn vào wiki máy (mục Cảnh báo hay bị bỏ qua) để lượt live cân nhắc mức độ.\n"
-        "Sau đó cập nhật wiki/ (kèm [Verified YYYY-MM-DD]), archive các task monitoring ổn định >= 24h và tinh gọn MEMORY.md (<= 150 dòng / <= 15KB).\n\n"
-        "```json\n" + metrics[:24000] + "\n```"
-    )
+    return execute_tool
+
+
+def _run_llm_dreaming(
+    staging: Path,
+    cfg: dict[str, Any],
+    log,
+    summary_md: str = "",
+    db: Any = None,
+    phase2: bool = False,
+    deep: bool = False,
+    summary_day: str = "",
+) -> list[str]:
+    archived_ids: list[str] = []
+    llm = LlmClient(cfg, log)
+    policy = (staging / "instructions" / "dreaming_policy.md").read_text(encoding="utf-8-sig", errors="ignore")
+    execute_tool = make_staging_executor(staging, archived_ids, log, db=db, phase2=phase2)
+    user_prompt = build_dreaming_prompt(staging, summary_md, datetime.now(), phase2=phase2, deep=deep, summary_day=summary_day)
+    log.info("Prompt Dreaming: %d ký tự (tóm tắt %d), phase2=%s, deep=%s", len(user_prompt), len(summary_md), phase2, deep)
+    tools = list(DREAMING_TOOL_SPECS) + ([DREAMING_SQL_TOOL_SPEC] if phase2 else [])
+    w = cfg["worker"]
+    max_turns = int(w.get("max_turns_deep_dreaming", 40)) if deep else int(w.get("max_turns_dreaming", 24))
     llm.run_tool_loop(
         tier="dreaming",
         system_prompt=policy,
         user_prompt=user_prompt,
-        tools=DREAMING_TOOL_SPECS,
+        tools=tools,
         executor=execute_tool,
-        max_turns=int(cfg["worker"].get("max_turns_dreaming", 24)),
+        max_turns=max_turns,
     )
     return archived_ids
 
@@ -482,9 +720,10 @@ def atomic_swap_and_commit(
     do_git: bool = True,
 ) -> tuple[bool, list[str]]:
     # Xóa tệp tạm daily_metrics.json trước khi đưa vào memory/
-    dm = staging / "daily_metrics.json"
-    if dm.exists():
-        dm.unlink()
+    for tmp_name in ("daily_metrics.json", "daily_summary.md"):
+        dm = staging / tmp_name
+        if dm.exists():
+            dm.unlink()
 
     archived_tasks: list[str] = []
     with mem.lock(timeout=60.0):
@@ -554,7 +793,30 @@ def atomic_swap_and_commit(
     return False, archived_tasks
 
 
-def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, inject_bloat_lines: int = 0) -> int:
+def _build_and_save_summary(db: AgentDb, mem: MemoryStore, cfg: dict[str, Any], log, deep: bool) -> tuple[dict[str, Any] | None, str, dict[str, Any] | None]:
+    """Dựng bản tóm tắt ngày (0 token) + lưu notes/metrics/<ngày>.summary.json. Lỗi -> (None, '', None) và log warning."""
+    try:
+        day = pick_summary_day(datetime.now(), int(cfg["worker"].get("shift_day_start_min", 480)))
+        legacy = build_daily_metrics(db, mem_root=mem.root, log=log)
+        summary = build_day_summary(db, mem.root, day, log, cfg=cfg, deep=deep, legacy=legacy)
+        if summary.get("complete"):
+            save_day_summary(mem, summary)
+        else:
+            log.warning("Bản tóm tắt ngày %s chưa đủ (thiếu %s) — KHÔNG lưu notes/metrics, không tính cho GĐ2.", day, summary.get("missing"))
+        md = render_summary_md(summary)
+        t = summary.get("timing") or {}
+        log.info(
+            "Tóm tắt ngày %s: %d máy, %d ký tự markdown, thiếu=%s, truy vấn=%s",
+            day, summary.get("n_machines", 0), len(md), summary.get("missing") or [],
+            {k: (v.get("rows"), v.get("ms")) for k, v in t.items()},
+        )
+        return summary, md, legacy
+    except Exception as exc:
+        log.warning("Không dựng được bản tóm tắt ngày (Dreaming vẫn chạy, không có số liệu tóm tắt): %s", exc)
+        return None, "", None
+
+
+def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, inject_bloat_lines: int = 0, deep: bool = False) -> int:
     cfg = load_config(config_path)
     log = setup_logger("dreaming", cfg["log_dir"])
     db = AgentDb(cfg["sql"])
@@ -577,15 +839,26 @@ def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, injec
             prune_old_files(mem, cfg["log_dir"], int(cfg["worker"].get("memory_retention_days", 90)), log)
         except Exception as exc:
             log.warning("Lỗi dọn dữ liệu cũ (bỏ qua): %s", exc)
+
+        # 1b. Bản tóm tắt ngày do code dựng (GĐ1) rồi mới snapshot để staging có sẵn notes/metrics/<ngày>.summary.json.
+        #     GĐ2 (sql_read_query + Dreaming sâu hằng tuần) chỉ bật khi phase2_active: có >= 7 bản tóm tắt hoặc cấu hình 'on'.
+        phase2 = phase2_active(cfg, mem.root, log)  # đếm các bản tóm tắt đủ của những đêm trước
+        weekday = int(cfg["worker"].get("deep_dreaming_weekday", 7) or 0)
+        deep_now = bool(deep) or (phase2 and weekday > 0 and datetime.now().isoweekday() == weekday)
+        if deep_now:
+            log.info("Dreaming SÂU: %s (max_turns=%s)", "tham số --deep" if deep else f"thứ {weekday} hằng tuần", cfg["worker"].get("max_turns_deep_dreaming", 40))
+        summary, summary_md, _legacy = _build_and_save_summary(db, mem, cfg, log, deep=deep_now)
+
         snapshot_ts = snapshot_to_staging(mem, staging)
-        metrics = build_daily_metrics(db, mem_root=mem.root, log=log)
-        (staging / "daily_metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
+        if summary is not None:
+            (staging / "daily_summary.md").write_text(summary_md, encoding="utf-8", newline="\n")
+            (staging / "daily_metrics.json").write_text(json.dumps(summary, ensure_ascii=False, separators=(",", ":"), default=str), encoding="utf-8")
 
         # 2. Gọi LLM Dreaming (hoặc chế độ mock khi test)
         if str(cfg["llm"].get("provider", "")).lower() == "mock":
             archived_ids = _run_mock_dreaming(staging, today_iso, archive_min_hours)
         else:
-            archived_ids = _run_llm_dreaming(staging, cfg, log)
+            archived_ids = _run_llm_dreaming(staging, cfg, log, summary_md=summary_md, db=db, phase2=phase2, deep=deep_now, summary_day=str((summary or {}).get("day") or ""))
 
         # Phục vụ test tự động Guardrails (chỉ kích hoạt khi truyền cờ --inject-bloat-lines > 0)
         if inject_bloat_lines > 0:
@@ -652,8 +925,9 @@ def main() -> int:
     ap.add_argument("--config", default=r"C:\InjectionMES\MesAgent\config.json", help="Đường dẫn config.json")
     ap.add_argument("--archive-min-hours", type=float, default=24.0, help="Số giờ monitoring ổn định trước khi archive (mặc định 24h)")
     ap.add_argument("--inject-bloat-lines", type=int, default=0, help="Chỉ dùng cho test Guardrails: bơm thêm dòng vào MEMORY.md")
+    ap.add_argument("--deep", action="store_true", help="Ép chạy Dreaming sâu (bản tóm tắt thêm mục 30 ngày khuôn x máy, max_turns_deep_dreaming)")
     args = ap.parse_args()
-    return run_dreaming(args.config, archive_min_hours=args.archive_min_hours, inject_bloat_lines=args.inject_bloat_lines)
+    return run_dreaming(args.config, archive_min_hours=args.archive_min_hours, inject_bloat_lines=args.inject_bloat_lines, deep=args.deep)
 
 
 if __name__ == "__main__":

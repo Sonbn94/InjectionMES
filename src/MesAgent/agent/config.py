@@ -25,6 +25,13 @@ def load_config(path: str | Path) -> dict[str, Any]:
     w.setdefault("max_turns_live", 8)
     w.setdefault("max_turns_handover", 10)
     w.setdefault("max_turns_dreaming", 24)
+    w.setdefault("max_turns_deep_dreaming", 40)
+    w.setdefault("max_tokens_dreaming", 32000)
+    w.setdefault("dreaming_effort", "high")       # low | medium | high | xhigh (rỗng = không gửi tham số effort)
+    w.setdefault("dreaming_phase2", "auto")       # auto = bật khi có >= 7 bản tóm tắt ngày | on | off
+    w.setdefault("deep_dreaming_weekday", 7)      # 0 = tắt, 1 = Thứ Hai ... 7 = Chủ nhật
+    w.setdefault("summary_drift_pct", 15)         # ngưỡng ▲/▼ trong bản tóm tắt ngày (Δ% so TB7 / TB30)
+    w.setdefault("shift_day_start_min", 480)      # đầu ngày ca (phút từ 00:00) để gộp sự kiện theo ngày ca
     w.setdefault("outbox_cooldown_min", 60)
     w.setdefault("micro_stop_threshold", 5)
     w.setdefault("io_offline_cluster_min", 2)

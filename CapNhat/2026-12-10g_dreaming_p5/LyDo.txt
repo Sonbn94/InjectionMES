@@ -1,0 +1,1 @@
+﻿Dreaming P5: tóm tắt số liệu ngày đủ 100% (trước chỉ ~15%) + so 7/30 ngày, nạp sẵn ghi chú/task, tool sửa đoạn, context editing + effort high; GĐ2 (tra SQL allowlist + Dreaming sâu Chủ nhật) tự bật khi đủ 7 bản tóm tắt; SQL 97 cấp quyền đọc theo cột StatusEvent/StopReason/ParamChange cho mes_agent_ro.

@@ -17,7 +17,7 @@ import re
 from typing import Any
 
 from . import qc_kakao
-from .db import AgentDb
+from .db import MULTIDAY_QUERIES, AgentDb
 from .memory_io import MemoryStore
 
 
@@ -66,6 +66,19 @@ LIVE_SQL_QUERIES: tuple[str, ...] = (
     "param_changes_recent", "alarm_last", "cond_diff",
     "process_trend", "checksheet_ng", "mold_history", "item_run_history",
 )
+
+# Dreaming (GĐ2) được tra thêm 6 truy vấn nhiều ngày; lượt live KHÔNG có các truy vấn này (không mở rộng quyền live).
+DREAMING_SQL_QUERIES: tuple[str, ...] = LIVE_SQL_QUERIES + MULTIDAY_QUERIES
+
+
+def dreaming_sql_read(db: AgentDb, args: dict[str, Any]) -> dict[str, Any]:
+    """Tool sql_read_query của Dreaming: chỉ tên trong allowlist DREAMING_SQL_QUERIES, tối đa SQL_ROW_LIMIT dòng."""
+    qname = str((args or {}).get("query_name") or "").strip()
+    if qname not in DREAMING_SQL_QUERIES:
+        return {"error": f"Truy vấn không được phép: {qname or '(trống)'}"}
+    params = (args or {}).get("params")
+    rows = db.read_query(qname, params if isinstance(params, dict) else {})
+    return _format_sql_rows(rows)
 
 LIVE_TOOL_SPECS: list[dict[str, Any]] = [
     {
