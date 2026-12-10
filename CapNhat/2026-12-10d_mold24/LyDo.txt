@@ -1,0 +1,1 @@
+﻿Thêm nguồn dữ liệu FANUC MOLD 24i (TCP 9100) cho mọi máy mẫu ROBOSHOT-S2000I: nhiệt độ thực 5 vùng (vòi phun, N1, N2, N3, họng liệu) và 10 thông số giám sát từng shot (TG chu kỳ, TG phun, TG đùn, đệm MIN, vị trí trục xoắn, áp đỉnh, vị trí V-P, áp V-P, bắt đầu đùn, dòng ngược). FOCAS vẫn đọc thông số cài đặt và đếm shot.

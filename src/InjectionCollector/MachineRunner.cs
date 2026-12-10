@@ -117,7 +117,7 @@ namespace InjectionCollector
         {
             switch ((Info.Protocol ?? "").ToLowerInvariant())
             {
-                case "focas": return new FocasDriver(Info.IpAddress, Info.ConfigJson);
+                case "focas": return new FocasDriver(Info.IpAddress, Info.ConfigJson) { Code = Info.Code };
                 case "euromap63": return new Em63Driver(Info.ConfigJson);
                 case "modbusio": return new ModbusIoDriver(Info.IpAddress, Info.ConfigJson);
                 case "sumitomoiii": return new SumitomoDriver(Info.Code, Info.IpAddress, Info.ConfigJson);   // 26/11/2026

@@ -117,6 +117,16 @@ namespace InjectionCollector.Drivers
         bool _readAlarmMsg;
         ushort _h;
 
+        // ---- FANUC MOLD 24i (10/12/2026): chỉ bổ sung giá trị cho Reading; ConfigJson không có "Mold24".Enabled=true → không dùng gì ở đây
+        readonly bool _m24Cfg;
+        readonly Dictionary<int, string> _m24TempMap, _m24Cols;
+        Mold24Server.Mold24Station _m24;                 // null = chưa đăng ký (tắt trong SysSettings / chưa Connect)
+        long _m24Returned = -1;                         // bộ đếm ĐÃ THỰC SỰ trả cho MachineRunner ở lần đọc trước (mọi nhánh; không bao giờ trả giá trị nhỏ hơn khi giữ)
+        DateTime _m24WaitSince = DateTime.MinValue;      // lúc đầu tiên thấy bộ đếm tăng mà chưa có dữ liệu Promoni
+        int _m24Missed; DateTime _m24MissLog = DateTime.MinValue;
+        /// <summary>Mã máy (để log MOLD 24i); MachineRunner gán sau khi tạo.</summary>
+        public string Code { get; set; }
+
         public bool IsConnected { get; protected set; }
         /// <summary>Số lần gọi FOCAS của lần Read() gần nhất (để theo dõi hiệu quả gộp).</summary>
         public int LastCallCount { get; private set; }
@@ -145,6 +155,13 @@ namespace InjectionCollector.Drivers
             PressRefDiameter = MiniJson.Num(cfg, "PressRefDiameter", 36);
             PressFactor = ScrewDiameter > 0 && PressRefDiameter > 0 ? Math.Pow(PressRefDiameter / ScrewDiameter, 2) : 1;
             var signal = new HashSet<string>(new[] { _shotTag, _cycleTag, _autoTag, _alarmTag }, StringComparer.OrdinalIgnoreCase);
+            var m24 = MiniJson.Obj(cfg, "Mold24");
+            _m24Cfg = m24 != null && MiniJson.Str(m24, "Enabled", "false").ToLowerInvariant() == "true";
+            if (_m24Cfg)
+            {
+                _m24TempMap = ParseIntMap(MiniJson.Obj(m24, "TempMap"));
+                _m24Cols = ParseIntMap(MiniJson.Obj(m24, "Cols"));
+            }
 
             var pmc = new List<FocasItem>();
             Action<FocasItem, string> add = (it, kind) =>
@@ -241,6 +258,7 @@ namespace InjectionCollector.Drivers
         public virtual void Connect()
         {
             Disconnect();
+            M24Register();
             short rc = Focas2.cnc_allclibhndl3(_ip, _port, _timeout, out _h);
             if (rc != Focas2.EW_OK) throw new FocasException("cnc_allclibhndl3 " + _ip, rc);
             IsConnected = true;
@@ -347,12 +365,14 @@ namespace InjectionCollector.Drivers
                 }
             }
             foreach (var kv in _slowCache) r.Values[kv.Key] = kv.Value;
+            if (_m24Cfg) M24Temps(r);
             r.SlowRefreshed = doSlow;
 
             if (_useCncStatus) ReadCncStatus(r);
 
             double x;
             if (_shotTag != "" && r.Values.TryGetValue(_shotTag, out x) && !double.IsNaN(x)) r.ShotCounter = (long)Math.Round(x);
+            if (_m24Cfg) M24Shot(r);
             if (_cycleTag != "" && r.Values.TryGetValue(_cycleTag, out x) && x > 0) r.CycleTimeSec = x;
             if (_autoTag != "" && r.Values.TryGetValue(_autoTag, out x)) r.AutoMode = x != 0;
             if (_alarmTag != "" && r.Values.TryGetValue(_alarmTag, out x) && x != 0) { r.Alarm = true; r.AlarmText = r.AlarmText ?? _alarmTag; }
@@ -435,6 +455,85 @@ namespace InjectionCollector.Drivers
             }
         }
 
-        public void Dispose() { Disconnect(); }
+        public void Dispose()
+        {
+            Disconnect();
+            if (_m24 != null) { try { Mold24Server.Unregister(_m24); } catch { } _m24 = null; }   // chỉ khi bộ đọc dừng hẳn, không phải khi mất kết nối FOCAS
+        }
+
+        // ------------------------------------------------------------------ FANUC MOLD 24i
+        static Dictionary<int, string> ParseIntMap(Dictionary<string, object> d)
+        {
+            if (d == null || d.Count == 0) return null;
+            var m = new Dictionary<int, string>();
+            foreach (var kv in d)
+            {
+                int k; string name = Convert.ToString(kv.Value, System.Globalization.CultureInfo.InvariantCulture);
+                if (int.TryParse(kv.Key.Trim(), out k) && !string.IsNullOrWhiteSpace(name)) m[k] = name.Trim();
+            }
+            return m.Count == 0 ? null : m;
+        }
+
+        void M24Register()
+        {
+            if (!_m24Cfg || _m24 != null) return;
+            try
+            {
+                if (!SysSettings.Bool("mold24Enabled")) return;
+                Mold24Server.EnsureStarted();
+                _m24 = Mold24Server.Register(_ip, Code ?? _ip, _m24TempMap, _m24Cols);
+            }
+            catch (Exception ex) { Log.Warn("MOLD 24i " + (Code ?? _ip) + ": không đăng ký được – " + ex.Message); }
+        }
+
+        /// <summary>Nhiệt độ live → Values + Monitors (chỉ ParamCurrent + Sample). MOLD 24i không Alive → không thêm gì.</summary>
+        void M24Temps(Reading r)
+        {
+            try
+            {
+                if (_m24 == null || !_m24.Alive(SysSettings.Int("mold24AliveSec"))) return;
+                foreach (var kv in _m24.GetTemps(SysSettings.Int("mold24AliveSec"))) { r.Values[kv.Key] = kv.Value; _monitors.Add(kv.Key); }
+            }
+            catch (Exception ex) { Log.Warn("MOLD 24i " + (Code ?? _ip) + ": lỗi đọc nhiệt độ – " + ex.Message); }
+        }
+
+        /// <summary>Shot mới: gắn giá trị cột Promoni cùng số shot vào Values (→ Shot.Params). Chưa có thì giữ bộ đếm cũ tối đa mold24WaitMs.</summary>
+        void M24Shot(Reading r)
+        {
+            M24ShotCore(r);
+            if (r.ShotCounter.HasValue) _m24Returned = r.ShotCounter.Value;      // ghi nhận giá trị thực trả đi (kể cả khi không giữ)
+        }
+
+        void M24ShotCore(Reading r)
+        {
+            try
+            {
+                if (_m24 == null) return;
+                if (!_m24.Alive(SysSettings.Int("mold24AliveSec"))) { _m24WaitSince = DateTime.MinValue; return; }   // không giữ bộ đếm
+                if (!r.ShotCounter.HasValue) return;
+                long c = r.ShotCounter.Value;
+                if (_m24Returned < 0 || c <= _m24Returned) { _m24WaitSince = DateTime.MinValue; return; }   // lần đọc đầu / không tăng / bộ đếm về thấp hơn
+                Dictionary<string, double> vals;
+                if (_m24.TryGetShot(c, out vals))
+                {
+                    foreach (var kv in vals) r.Values[kv.Key] = kv.Value;
+                    if (_m24WaitSince != DateTime.MinValue) r.ShotTime = _m24WaitSince;   // Promoni ghi cuối chu kỳ (~8 s sau bộ đếm): giữ giờ shot = lúc thấy bộ đếm tăng
+                    _m24WaitSince = DateTime.MinValue;
+                    return;
+                }
+                DateTime now = DateTime.Now;
+                if (_m24WaitSince == DateTime.MinValue) _m24WaitSince = now;
+                if ((now - _m24WaitSince).TotalMilliseconds < SysSettings.Int("mold24WaitMs")) { r.ShotCounter = _m24Returned; return; }   // giữ đúng giá trị đã trả trước đó
+                r.ShotTime = _m24WaitSince;
+                _m24WaitSince = DateTime.MinValue;      // quá hạn: thả bộ đếm thật, shot không có giá trị MOLD 24i
+                _m24Missed++;
+                if ((now - _m24MissLog).TotalMinutes >= 10)
+                {
+                    Log.Info("MOLD 24i " + (Code ?? _ip) + ": " + _m24Missed + " shot không có dữ liệu Promoni kịp lúc (đã ghi không kèm giá trị MOLD 24i)");
+                    _m24Missed = 0; _m24MissLog = now;
+                }
+            }
+            catch (Exception ex) { Log.Warn("MOLD 24i " + (Code ?? _ip) + ": lỗi gắn dữ liệu shot – " + ex.Message); }
+        }
     }
 }

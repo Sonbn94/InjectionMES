@@ -45,6 +45,7 @@ namespace InjectionCollector
             Log.Info("=== InjectionCollector khởi động ===");
             Log.Info("Cấu hình: " + _pwdNote);
             InjectionCollector.Drivers.SumitomoServer.ResetShutdown();
+            InjectionCollector.Drivers.Mold24Server.ResetShutdown();
             Log.Important += (level, machineId, msg) => _db.EnqueueLog(level, machineId, msg);
             _db.StartWriter();
             _stop = false;
@@ -72,6 +73,7 @@ namespace InjectionCollector
         static void SumitomoDriversStop()
         {
             try { InjectionCollector.Drivers.SumitomoServer.Stop(); } catch (Exception ex) { Log.Warn("Dừng máy chủ Sumitomo lỗi: " + ex.Message); }
+            try { InjectionCollector.Drivers.Mold24Server.Stop(); } catch (Exception ex) { Log.Warn("Dừng máy chủ MOLD 24i lỗi: " + ex.Message); }
         }
 
         void Supervise()

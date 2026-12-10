@@ -97,3 +97,4 @@
 92_LyDoDungTuNoiTre.sql     *
 93_AgentDuLieuMoRong.sql    *
 94_AgentQuyenCot.sql        *
+95_Mold24.sql             *

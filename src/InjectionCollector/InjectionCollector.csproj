@@ -56,6 +56,7 @@
     <Compile Include="Drivers\Em63Driver.cs" />
     <Compile Include="Drivers\ModbusIoDriver.cs" />
     <Compile Include="Drivers\SumitomoDriver.cs" />
+    <Compile Include="Drivers\Mold24Server.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
