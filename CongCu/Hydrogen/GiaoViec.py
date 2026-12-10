@@ -84,8 +84,9 @@ def hoi(spec_path: Path) -> int:
         return 1
     prompt = HOI_PROMPT.format(max_dong=int(spec.get("max_dong") or 25),
                                files="\n".join("- " + p for p in files) or "- (tu tim theo cau hoi)", cau_hoi=q)
-    cmd = [agy, "--model", (spec.get("model") or "gemini-4-hydrogen-high"), "--mode", "plan",   # KHÔNG thêm --disable-slash-commands: agy báo khi đó --mode plan mất tác dụng
-          
+    m = spec.get("model") or "gemini-4-hydrogen-high"
+    # 10/12/2026: model Claude/GPT trong agy bị chặn ở --mode plan (đòi quyền "command") → dùng accept-edits, prompt cấm sửa, so git status bên dưới
+    cmd = [agy, "--model", m, "--mode", "accept-edits" if m.startswith(("claude-", "gpt-")) else "plan"] + (["--disable-slash-commands"] if m.startswith(("claude-", "gpt-")) else []) + [   # Gemini: KHÔNG thêm --disable-slash-commands (agy báo --mode plan mất tác dụng); Claude/GPT: cần cờ này mới đọc file được
            "--output-format", "text", "--print-timeout", "600s", "--add-dir", str(spec_path.parent)]
     if spec.get("effort"):
         cmd += ["--effort", str(spec["effort"])]

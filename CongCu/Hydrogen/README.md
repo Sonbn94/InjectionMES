@@ -31,3 +31,11 @@ Script dùng chung lõi với MCP `hydrogen-coder` (`C:\Tools\mcp-servers\hydrog
 - `hoi.json`: `{"cau_hoi": "...", "files": [...], "model": "gemini-4-hydrogen-high", "max_dong": 15}` (hoặc `cau_hoi_file`).
 - Không dùng khóa → chạy song song với lượt `giao`. Thử 01/12: câu hỏi vị trí 3 phần (app.js + 2 file C#) đúng hết, 54 s; review DongGoi.ps1 tìm 4 lỗi thật, 58 s; được bảo "sửa luôn" vẫn KHÔNG sửa (md5 không đổi).
 - Dùng cho: khảo sát trước khi viết đặc tả, tìm vị trí sửa, review diff (lưu diff ra file trong thư mục spec – thư mục spec được `--add-dir`), chẩn đoán. Mục đích: giảm token Claude (Claude không tự đọc file lớn).
+
+## Hết hạn mức Gemini → dùng Claude/GPT trong Antigravity (10/12/2026)
+- `agy usage` xem hạn mức. Gemini và nhóm Claude/GPT có hạn mức **riêng** (tuần + 5 giờ), không trừ vào hạn mức Claude Code.
+- `agy models` liệt kê model: `claude-sonnet-5-5-low|medium|high`, `claude-opus-5-5-…`.
+- Ghi vào spec `"model": "claude-sonnet-5-5-medium"`, áp dụng cho cả `giao` lẫn `hoi`.
+  - `giao`: chạy như cũ.
+  - `hoi`: model Claude/GPT bị chặn ở `--mode plan` (đòi quyền "command"), nên GiaoViec tự chuyển sang `accept-edits` + `--disable-slash-commands`. Prompt vẫn cấm sửa, và vẫn so `git status` trước/sau. Lượt `hoi` này không dùng khóa, nên đừng chạy song song với `giao` trên cùng file.
+- Số đo 10/12: câu `hoi` nhỏ ~15 s, mỗi lượt tốn khoảng 1–2 % hạn mức 5 giờ.
