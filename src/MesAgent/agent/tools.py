@@ -154,11 +154,11 @@ LIVE_TOOL_SPECS: list[dict[str, Any]] = [
     },
     {
         "name": "schedule_followup",
-        "description": "Đặt hẹn giờ 1 lần (one-shot timer) để tự thức dậy kiểm tra lại sau N phút (vd: +10 phút đối chiếu shot sau RESOLVED).",
+        "description": "Đặt hẹn giờ 1 lần (one-shot timer) để tự thức dậy kiểm tra lại sau N phút (vd: +30 phút đối chiếu shot sau RESOLVED).",
         "input_schema": {
             "type": "object",
             "properties": {
-                "delay_min": {"type": "integer", "minimum": 1, "maximum": 240},
+                "delay_min": {"type": "integer", "minimum": 30, "maximum": 240},
                 "machine_code": {"type": "string"},
                 "ref_task_id": {"type": "string"},
                 "reason": {"type": "string"},

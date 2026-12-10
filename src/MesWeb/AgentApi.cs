@@ -662,10 +662,50 @@ namespace MesWeb
                 c.Audit("Đã xử lý cảnh báo Trợ lý AI", (machine != "" ? machine + ": " : "") + (note != "" ? (note.Length > 120 ? note.Substring(0, 120) + "…" : note) : "#" + outboxId));
                 return new Dictionary<string, object> { { "ok", true }, { "status", st } };
             }
+            DataRow dismissOld = null;
+            if (st == "DISMISSED")
+            {
+                var od = Sql.Query("SELECT Kind, Status, MachineCode, RefTaskId, Title, DedupKey FROM dbo.AgentOutbox WHERE OutboxId = @id", "@id", outboxId);
+                if (od.Rows.Count > 0) dismissOld = od.Rows[0];
+            }
             int n = Sql.Exec(
                 "UPDATE dbo.AgentOutbox SET Status = @st, AckBy = @u, AckAt = SYSDATETIME(), UpdatedAt = SYSDATETIME() WHERE OutboxId = @id",
                 "@st", st, "@u", c.Session.UserName, "@id", outboxId);
             if (n == 0) throw new ApiException(404, "Không tìm thấy bản ghi Outbox.");
+            if (dismissOld != null)
+            {
+                try
+                {
+                    string oKind = Convert.ToString(dismissOld["Kind"]).Trim();
+                    string oSt = Convert.ToString(dismissOld["Status"]).Trim();
+                    if (oKind == "ALERT" && (oSt == "NEW" || oSt == "ACK" || oSt == "COPIED"))
+                    {
+                        string dm = dismissOld["MachineCode"] is DBNull ? "" : Convert.ToString(dismissOld["MachineCode"]).Trim();
+                        string dt = dismissOld["RefTaskId"] is DBNull ? "" : Convert.ToString(dismissOld["RefTaskId"]).Trim();
+                        string dTitle = dismissOld["Title"] is DBNull ? "" : Convert.ToString(dismissOld["Title"]);
+                        if (dTitle.Length > 200) dTitle = dTitle.Substring(0, 200);
+                        string dKey = dismissOld["DedupKey"] is DBNull ? "" : Convert.ToString(dismissOld["DedupKey"]).Trim();
+                        var dpl = new Dictionary<string, object>
+                        {
+                            { "outboxId", outboxId },
+                            { "machineCode", dm == "" ? null : dm },
+                            { "refTaskId", dt == "" ? null : dt },
+                            { "title", dTitle == "" ? null : dTitle },
+                            { "dedupKey", dKey == "" ? null : dKey },
+                            { "by", c.Session.UserName }
+                        };
+                        Sql.Exec(
+                            "INSERT INTO dbo.AgentEventInbox (Source, EventType, MachineCode, RefTaskId, ActorName, ActorRole, PayloadJson) " +
+                            "VALUES ('USER_ACTION', 'ALERT_DISMISSED', @m, @t, @actor, @role, @pl)",
+                            "@m", dm == "" ? (object)DBNull.Value : dm,
+                            "@t", dt == "" ? (object)DBNull.Value : dt,
+                            "@actor", c.Session.UserName,
+                            "@role", MapRole(c.Session.Role),
+                            "@pl", Json.Write(dpl));
+                    }
+                }
+                catch { }   // không làm hỏng thao tác Bỏ qua
+            }
             return new Dictionary<string, object> { { "ok", true }, { "status", st } };
         }
 

@@ -43,6 +43,7 @@ _AI_FAIL_SKIP_TYPES = frozenset({
     "FOLLOWUP_CHECK",
     "AGENT_FEEDBACK",
     "ALERT_RESOLVED",
+    "ALERT_DISMISSED",
     "TASK_CLOSE",
     "SHIFT_NOTE",
 })

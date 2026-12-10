@@ -106,8 +106,14 @@ namespace MesWeb
                 Roles = new[] { "Supervisor", "Engineer", "Admin" }, RepeatMin = 0, RepeatMax = 0,
                 Title = "Trợ lý AI: {tieu_de}", Body = "{noi_dung}", Url = "#handover",
                 Vars = new[] { new[] { "tieu_de", "tiêu đề cảnh báo" }, new[] { "noi_dung", "chi tiết cảnh báo" }, new[] { "may", "mã máy (nếu có)" } } },
+            new Def { Code = "AGENT_DOWN", Name = "Trợ lý AI ngừng chạy", Group = "Trợ lý AI", ThrLabel = "Ngừng quá", Unit = "phút", Thr = 15, Urgent = true,
+                Roles = new[] { "Engineer", "Admin" }, RepeatMin = 360, RepeatMax = 3,
+                Title = "Trợ lý AI ngừng chạy {phut} phút", Body = "Tác vụ InjectionMES_AgentWorker không giữ khóa MesAgentWorker – kiểm tra Task Scheduler / log MesAgent.", Url = "#handover",
+                Vars = new[] { new[] { "phut", "số phút ngừng" } } },
 
         };
+        static DateTime? _agentFreeSince;
+        static readonly object _agentFreeLock = new object();
         static Def DefOf(string code) { return Defs.FirstOrDefault(d => d.Code == code); }
 
         // ================================================================== cài đặt
@@ -673,6 +679,30 @@ namespace MesWeb
                 case "COMM_SLOW": list = CommMonitorApi.DetectSlow(rule); break;
                 case "COMM_FLAP": list = CommMonitorApi.DetectFlap(rule); break;
                 case "SYS_DISK": list = CommMonitorApi.DetectDisk(rule); break;
+                case "AGENT_DOWN":
+                    {
+                        var inboxOid = Sql.Scalar("SELECT OBJECT_ID(N'dbo.AgentEventInbox')");
+                        if (inboxOid == null || inboxOid is DBNull) break;
+                        var lk = Sql.Scalar("SELECT APPLOCK_TEST('public', N'MesAgentWorker', 'Exclusive', 'Session')");
+                        bool free = lk != null && !(lk is DBNull) && Convert.ToInt32(lk) == 1;
+                        int downMin = -1;
+                        lock (_agentFreeLock)
+                        {
+                            if (!free) _agentFreeSince = null;
+                            else
+                            {
+                                if (_agentFreeSince == null) _agentFreeSince = DateTime.Now;
+                                downMin = (int)(DateTime.Now - _agentFreeSince.Value).TotalMinutes;
+                            }
+                        }
+                        if (free && downMin >= rule.Thr)
+                        {
+                            var i = new Incident { Key = "AGENT_DOWN" };
+                            i.Vars["phut"] = downMin.ToString();
+                            list.Add(i);
+                        }
+                        break;
+                    }
                 case "AGENT_HANDOVER":
                 case "AGENT_ALERT":
                     {

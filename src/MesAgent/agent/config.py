@@ -64,6 +64,7 @@ def load_config(path: str | Path) -> dict[str, Any]:
     w.setdefault("drift_cluster_min", 3)
     w.setdefault("drift_after_mount_min", 45)
     w.setdefault("drift_dedup_min", 240)
+    w.setdefault("memory_retention_days", 90)
     l = cfg.setdefault("llm", {})
     l.setdefault("prompt_cache", True)
     l.setdefault("max_tokens_live", 4096)

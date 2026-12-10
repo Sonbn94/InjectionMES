@@ -293,7 +293,18 @@ def main() -> int:
         mold_id = int(mold_row[0])
         mount_start = mold_row[1]
         now9 = datetime.now().replace(microsecond=0)
-        if mount_start is not None and 0 <= (now9 - timedelta(minutes=90) - mount_start).total_seconds() < 45 * 60:
+        with db.connect() as cn:
+            _c9 = cn.cursor()
+            _fpc = _c9.execute(
+                "SELECT MIN(Ts) FROM dbo.ParamChange WHERE MachineId = ? AND Ts >= DATEADD(hour, -6, SYSDATETIME())",
+                (a11_id,),
+            ).fetchone()[0]
+            _maxc = _c9.execute("SELECT MAX(Ts) FROM dbo.MoldCondition WHERE MachineId = ?", (a11_id,)).fetchone()[0]
+        _base = now9 - timedelta(minutes=90)
+        cond_ts = (min(_fpc, _base) if _fpc is not None else _base).replace(microsecond=0) - timedelta(minutes=1)
+        if _maxc is not None and cond_ts <= _maxc:
+            print("  [SKIP] MoldCondition thật của A-11 mới hơn mốc dữ liệu thử — bỏ qua phần tích hợp TEST 9.")
+        elif mount_start is not None and 0 <= (now9 - timedelta(minutes=90) - mount_start).total_seconds() < 45 * 60:
             print("  [SKIP] A-11 mới lắp khuôn < 45 phút trước thời điểm thử — bỏ qua phần tích hợp TEST 9.")
         else:
             cond_id: int | None = None
@@ -332,7 +343,7 @@ def main() -> int:
                         cur.execute(
                             "INSERT INTO dbo.MoldCondition (MoldId, MachineId, Ts, ValidFrom, Source, ParamCount, CreatedBy) "
                             "OUTPUT INSERTED.Id VALUES (?, ?, ?, ?, 'MANUAL', 1, N'e2e_test9')",
-                            (mold_id, a11_id, now9 - timedelta(hours=3), now9 - timedelta(hours=3)),
+                            (mold_id, a11_id, cond_ts, cond_ts),
                         ).fetchone()[0]
                     )
                     cur.execute(

@@ -192,6 +192,56 @@ def build_daily_metrics(db: AgentDb, mem_root: Path | None = None, log=None) -> 
     }
 
 
+_DATE_DASH_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[._].*)?$")
+_LOG_DATE_RE = re.compile(r"^(?:worker|dreaming|chat\w*|usage|chatusage)_(\d{8})\.(?:log|json)$")
+
+
+def _name_date(name: str, in_log_dir: bool):
+    from datetime import date
+    try:
+        if in_log_dir:
+            m = _LOG_DATE_RE.match(name)
+            return datetime.strptime(m.group(1), "%Y%m%d").date() if m else None
+        if not name.endswith((".jsonl", ".md")):
+            return None
+        m = _DATE_DASH_RE.match(name)
+        return date(int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+    except Exception:
+        return None
+
+
+def prune_old_files(mem: MemoryStore, log_dir: str | Path, days: int, log) -> int:
+    """Xóa file có ngày trong tên cũ hơn `days` ngày (transcripts, notes/daily, outbox_log, log, usage). File không rõ ngày -> giữ."""
+    if days <= 0:
+        return 0
+    cutoff = (datetime.now() - timedelta(days=days)).date()
+    removed = 0
+
+    def _sweep(folder: Path, in_log_dir: bool) -> int:
+        n = 0
+        if not folder.is_dir():
+            return 0
+        for p in folder.iterdir():
+            if not p.is_file():
+                continue
+            d = _name_date(p.name, in_log_dir)
+            if d is None or d >= cutoff:
+                continue
+            try:
+                p.unlink()
+                n += 1
+            except Exception as exc:
+                log.warning("Không xóa được %s: %s", p, exc)
+        return n
+
+    with mem.lock():
+        for rel in ("transcripts", "notes/daily", "outbox_log"):
+            removed += _sweep(mem.root / rel, False)
+    removed += _sweep(Path(log_dir), True)
+    log.info("Dọn dữ liệu cũ > %d ngày: đã xóa %d tệp.", days, removed)
+    return removed
+
+
 def snapshot_to_staging(mem: MemoryStore, staging: Path) -> float:
     if staging.exists():
         shutil.rmtree(staging)
@@ -376,6 +426,7 @@ def _run_llm_dreaming(staging: Path, cfg: dict[str, Any], log) -> list[str]:
         f"Hôm nay là {datetime.now().strftime('%Y-%m-%d %H:%M')}. Hãy chạy chu kỳ Dreaming trên _staging/.\n"
         "Trước tiên liệt kê và đọc notes/daily, notes/users, tasks, transcripts mới nhất và đối chiếu với daily_metrics.json dưới đây.\n"
         "Đọc `wiki/profiles/_TONG_HOP.md` và hồ sơ máy/khuôn có vấn đề để rút quy luật đã kiểm chứng vào `wiki/machines/<Code>.md` / `wiki/molds/<Code>.md` (thủ công, `[Verified YYYY-MM-DD]`); KHÔNG sửa `wiki/profiles/` (tự sinh).\n"
+        "Các dòng [Phản hồi] Bỏ qua cảnh báo trong notes/daily cho biết cảnh báo người dùng thấy không cần thiết; nếu một loại cảnh báo trên cùng máy bị bỏ qua lặp lại, ghi nhận ngắn vào wiki máy (mục Cảnh báo hay bị bỏ qua) để lượt live cân nhắc mức độ.\n"
         "Sau đó cập nhật wiki/ (kèm [Verified YYYY-MM-DD]), archive các task monitoring ổn định >= 24h và tinh gọn MEMORY.md (<= 150 dòng / <= 15KB).\n\n"
         "```json\n" + metrics[:24000] + "\n```"
     )
@@ -505,6 +556,10 @@ def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, injec
             run_profiles(cfg, db, mem, log)
         except Exception as exc:
             log.warning("Lỗi cập nhật hồ sơ máy/khuôn trước Dreaming (bỏ qua): %s", exc)
+        try:
+            prune_old_files(mem, cfg["log_dir"], int(cfg["worker"].get("memory_retention_days", 90)), log)
+        except Exception as exc:
+            log.warning("Lỗi dọn dữ liệu cũ (bỏ qua): %s", exc)
         snapshot_ts = snapshot_to_staging(mem, staging)
         metrics = build_daily_metrics(db, mem_root=mem.root, log=log)
         (staging / "daily_metrics.json").write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")

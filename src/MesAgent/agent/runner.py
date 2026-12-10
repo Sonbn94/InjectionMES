@@ -431,6 +431,41 @@ class LiveAgentRunner:
             self.log.info("ALERT_RESOLVED 0-token: outbox=%s máy %s by=%s.", outbox_id, mc, by)
         return "SKIPPED"
 
+    def _handle_alert_dismissed(self, events: list[dict[str, Any]]) -> str:
+        """Xử lý ALERT_DISMISSED 0-token: người dùng bấm Bỏ qua -> ghi tín hiệu học, không gọi LLM, không sửa outbox."""
+        for ev in events:
+            try:
+                pl = json.loads(ev.get("PayloadJson") or "{}")
+            except Exception:
+                pl = {}
+            outbox_id = pl.get("outboxId") or ""
+            mc = (pl.get("machineCode") or ev.get("MachineCode") or "").strip() or "-"
+            ref_task = (pl.get("refTaskId") or ev.get("RefTaskId") or "").strip() or None
+            title = str(pl.get("title") or "").strip()[:80]
+            dedup = str(pl.get("dedupKey") or "").strip()
+            kind = dedup.split("|", 1)[0].strip() or "ALERT"
+            by = str(pl.get("by") or ev.get("ActorName") or "Xuong").strip() or "Xuong"
+            try:
+                self.mem.append_daily_note(f"[Phản hồi] Bỏ qua cảnh báo #{outbox_id} {kind} máy {mc}: {title}")
+            except Exception as exc:
+                self.log.warning("Không ghi được daily note sau ALERT_DISMISSED: %s", exc)
+            try:
+                self.mem.append_transcript(
+                    {
+                        "event_id": ev["EventId"],
+                        "event_type": "ALERT_DISMISSED",
+                        "machine_code": None if mc == "-" else mc,
+                        "ref_task_id": ref_task,
+                        "outbox_id": outbox_id,
+                        "actor": by,
+                        "decision": "ALERT_DISMISSED_NO_LLM",
+                    }
+                )
+            except Exception as exc:
+                self.log.warning("Không ghi được transcript sau ALERT_DISMISSED: %s", exc)
+            self.log.info("ALERT_DISMISSED 0-token: outbox=%s máy %s by=%s.", outbox_id, mc, by)
+        return "SKIPPED"
+
     def _handle_task_close(self, events: list[dict[str, Any]]) -> str:
         """Xử lý TASK_CLOSE 0-token từ Web: chuyển task sang tasks/archive/ và đóng TASK_SNAPSHOT."""
         for ev in events:
@@ -531,6 +566,8 @@ class LiveAgentRunner:
             return self._handle_agent_feedback(events)
         if ev_type == "ALERT_RESOLVED":
             return self._handle_alert_resolved(events)
+        if ev_type == "ALERT_DISMISSED":
+            return self._handle_alert_dismissed(events)
         if ev_type == "TASK_CLOSE":
             return self._handle_task_close(events)
 

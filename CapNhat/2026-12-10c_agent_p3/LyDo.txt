@@ -1,0 +1,1 @@
+﻿MES Agent P3: bấm Bỏ qua cảnh báo Trợ lý AI ghi sự kiện ALERT_DISMISSED vào hộp sự kiện để Agent học cảnh báo nhiễu; thêm luật thông báo AGENT_DOWN (Trợ lý AI ngừng chạy > 15 phút → Push Kỹ thuật/Admin).
