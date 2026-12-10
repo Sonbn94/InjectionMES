@@ -1299,6 +1299,28 @@ function pageOverview(page, params, ctx) {
     if (tip) attrs.title = tip;
     return h('div', attrs, [h('div', { class: 't', text: title }), h('div', { class: 'v', style: 'color:' + color, text: value }), sub ? h('div', { class: 'sub', text: sub }) : null]);
   }
+  function shortQty(x) {
+    if (x >= 1000000) return num(x / 1000000, 2) + 'tr';
+    if (x >= 10000) return num(Math.round(x / 1000), 0) + 'k';
+    if (x >= 1000) return num(x / 1000, 1) + 'k';
+    return num(x, 0);
+  }
+  // Thẻ chia đôi Tiến độ ca | PO tuần – tính theo KH ca toàn xưởng, màu theo nhịp như Grafana (10/12/2026)
+  function progBox() {
+    var sm = planCache.sum || {};
+    function half(title, sl, kh, frac, minFrac) {
+      var has = kh !== null && kh !== undefined && kh > 0;
+      var s = sl || 0, col = 'var(--ink-2)';
+      if (has && frac !== null && frac !== undefined && frac >= minFrac) {
+        var g = 100 * s / (kh * Math.min(frac, 1));
+        col = g >= 90 ? 'var(--run)' : g >= 75 ? 'var(--idle)' : 'var(--alarm)';
+      }
+      return { col: col, el: h('div', { class: 'half' }, [h('div', { class: 't', text: title }), h('div', { class: 'v', style: 'color:' + col, text: has ? num(100 * s / kh, 0) + '%' : '–' }), has ? h('div', { class: 'sub', text: shortQty(s) + '/' + shortQty(kh) }) : null]) };
+    }
+    var a = half('Ca', sm.caProd, sm.caPlan, sm.caFrac, 0.02), b = half('PO tuần', sm.wkProd, sm.wkPo, sm.wkFrac, 0.005);
+    var tip = 'Tiến độ ca: ' + num(sm.caProd || 0) + ' / ' + num(sm.caPlan || 0) + ' sp (KH ca + KH tự chia từ PO, toàn xưởng) · PO tuần: ' + num(sm.wkProd || 0) + ' / ' + num(sm.wkPo || 0) + ' sp';
+    return h('div', { class: 'sbox dual', style: 'border-left-color:' + a.col, title: tip }, [a.el, b.el]);
+  }
   function drawZoneBar() {
     var zs = {}, order = [];
     rowsData.forEach(function (r) { var z = zoneOf(r); if (!zs[z]) { zs[z] = { n: 0, bad: 0 }; order.push(z); } zs[z].n++; if (r.Status === 3 || r.Status === 0) zs[z].bad++; });
@@ -1323,6 +1345,7 @@ function pageOverview(page, params, ctx) {
       (p.machines || []).forEach(function (m) { byMid[m.MachineId] = m; });
       planCache.elapsed = p.elapsed || 0;
       planCache.poWeek = p.poWeek || 0; planCache.weekProd = p.weekProd || 0;   // đã SX / PO tuần toàn xưởng (01/12/2026)
+      planCache.sum = { caProd: p.caProd, caPlan: p.caPlan, caFrac: p.caFrac, wkProd: p.wkProd, wkPo: p.wkPo, wkFrac: p.wkFrac };   // thẻ Tiến độ ca | PO tuần theo KH ca, khớp Grafana (10/12/2026)
       planCache.byMid = byMid;
       if (rowsData.length && document.body.contains(tiles)) draw(false);
     }, function () { });
@@ -1405,7 +1428,7 @@ function pageOverview(page, params, ctx) {
     var rows = rowsData.filter(function (r) { return zone === 'ALL' || zoneOf(r) === zone; });
     {
       var cnt = [0, 0, 0, 0], oeeSum = 0, oeeN = 0, hasW = false, sumPl = 0, sumRun = 0, sumStd = 0, sumRunStd = 0, sumParts = 0, sumRej = 0;
-      var sumPlanParts = 0, sumPlanCapa = 0, elap = planCache.elapsed || 0;
+      var elap = planCache.elapsed || 0;
       clear(tiles);
       rows.forEach(function (r) {
         var st = r.Status || 0, S = STATUS[st] || STATUS[0];
@@ -1422,7 +1445,6 @@ function pageOverview(page, params, ctx) {
         var mp = planCache.byMid[r.MachineId];
         var planCell;
         if (mp && mp.Capa > 0) {
-          if (mp.InPlan) { sumPlanParts += mp.Parts || 0; sumPlanCapa += mp.Capa; }   // ô tổng chỉ tính máy chạy đúng KH ca
           var pRatio = (mp.Parts || 0) / mp.Capa;
           var pCol = pRatio >= elap * 0.9 ? 'var(--run)' : 'var(--idle)';
           var pTitle = mp.ItemCode + ' · ' + num(mp.Parts || 0) + ' / ' + num(mp.Capa) + ' sp'
@@ -1471,7 +1493,7 @@ function pageOverview(page, params, ctx) {
       var oeeSub = wA !== null ? ('TG ' + num(wA * 100, 0) + '% · TN ' + num((wP || 0) * 100, 0) + '%') : '';
       var oeeTip = 'Hiệu suất tổng hợp (OEE) ca hiện tại' + (wA !== null ? ' · HS thời gian ' + num(wA * 100, 1) + '% · HS tính năng ' + num((wP || 0) * 100, 1) + '% · Chất lượng ' + num((wQ || 0) * 100, 1) + '%' : '');
       summary.appendChild(sbox('HS tổng hợp', oeeAll !== null ? num(oeeAll * 100, 1) + '%' : '–', 'var(--accent)', oeeTip, oeeSub));
-      summary.appendChild(sbox('Tiến độ ca', sumPlanCapa > 0 ? num((sumPlanParts / sumPlanCapa) * 100, 0) + '%' : '–', 'var(--ink-2)', 'Tiến độ KH ca'));
+      summary.appendChild(progBox());
       csTileFlags(tiles, fetchExtras);                              // cờ trên thẻ máy: vẽ ngay từ bộ nhớ đệm, rồi cập nhật (không nhấp nháy mỗi 10 giây)
       drawExtras();
       syncNrFlags();

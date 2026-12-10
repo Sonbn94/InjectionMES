@@ -174,6 +174,29 @@ ORDER BY ii.MachineId";
                 }
             }
             catch (Exception ex) { Program.Log("Tổng quan: lỗi tính PO tuần – " + ex.Message); }
+            // Tiến độ ca / PO tuần toàn xưởng theo KH ca – cùng công thức Grafana (10/12/2026)
+            object caProd = null, caPlan = null, caFrac = null, wkProd = null, wkPo = null, wkFrac = null;
+            try
+            {
+                DataTable sd = Sql.Query(
+                    "SELECT SUM(CAST(ShiftProduced AS float)) AS CaSl, " +
+                    "SUM(CAST(CASE WHEN ShiftPlan > 0 THEN ShiftPlan END AS float)) AS CaKh, " +
+                    "SUM(CASE WHEN PoWeek > 0 THEN CAST(CASE WHEN WeekProduced > PoWeek THEN PoWeek ELSE WeekProduced END AS float) END) AS TSl, " +
+                    "SUM(CAST(CASE WHEN PoWeek > 0 THEN PoWeek END AS float)) AS TPo, " +
+                    "MAX(ShiftFrac) AS Sf, MAX(WeekFrac) AS Wf " +
+                    "FROM dbo.PlanNowSnap WHERE UpdatedAt >= DATEADD(minute, -10, SYSDATETIME())");
+                if (sd.Rows.Count > 0)
+                {
+                    DataRow s = sd.Rows[0];
+                    caProd = s["CaSl"] is DBNull ? null : (object)Convert.ToDouble(s["CaSl"]);
+                    caPlan = s["CaKh"] is DBNull ? null : (object)Convert.ToDouble(s["CaKh"]);
+                    wkProd = s["TSl"] is DBNull ? null : (object)Convert.ToDouble(s["TSl"]);
+                    wkPo = s["TPo"] is DBNull ? null : (object)Convert.ToDouble(s["TPo"]);
+                    caFrac = s["Sf"] is DBNull ? null : (object)Convert.ToDouble(s["Sf"]);
+                    wkFrac = s["Wf"] is DBNull ? null : (object)Convert.ToDouble(s["Wf"]);
+                }
+            }
+            catch (Exception ex) { Program.Log("Tổng quan: lỗi đọc PlanNowSnap – " + ex.Message); }
             var machines = new List<Dictionary<string, object>>();
             foreach (DataRow r in dt.Rows)
             {
@@ -209,6 +232,12 @@ ORDER BY ii.MachineId";
                 "elapsed", elapsed,
                 "poWeek", poSum,
                 "weekProd", prodSum,
+                "caProd", caProd,
+                "caPlan", caPlan,
+                "caFrac", caFrac,
+                "wkProd", wkProd,
+                "wkPo", wkPo,
+                "wkFrac", wkFrac,
                 "machines", machines
             );
         }

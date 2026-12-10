@@ -1,0 +1,1 @@
+﻿Tổng quan: thẻ Tiến độ ca | PO tuần tính theo KH ca giống Grafana (đọc PlanNowSnap), gộp 1 thẻ chia đôi

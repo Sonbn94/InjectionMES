@@ -83,6 +83,10 @@ table.grid tr.click { cursor: pointer; }
 .sbox .v { font-size: 27px; font-weight: 700; line-height: 1.15; }
 .sbox .sub { font-size: 11px; color: var(--dim); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sbox.flt { cursor: pointer; } .sbox.flt.on { outline: 2px solid var(--accent); outline-offset: -1px; background: var(--accent-soft); }   /* ô tổng Tổng quan đang lọc – 10/12/2026 */
+.sbox.dual { display: flex; padding: 0; }   /* Tổng quan: Tiến độ ca | PO tuần – 10/12/2026 */
+.sbox.dual .half { flex: 1 1 0; min-width: 0; padding: 6px 8px 8px; }
+.sbox.dual .half + .half { border-left: 1px solid var(--line); }
+.sbox.dual .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 12px; }
 .tile { position: relative; background: var(--surface); border: 1px solid var(--line); cursor: pointer; border-radius: 4px; overflow: hidden; }
 .tile:hover { outline: 2px solid var(--accent); }
@@ -1225,6 +1229,7 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
   .summary .sbox .t { font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .summary .sbox .v { font-size: 18px; line-height: 1.15; }
   .summary .sbox .sub { font-size: 10px; line-height: 1.15; margin-top: 1px; }
+  .summary .sbox.dual { padding: 0; } .summary .sbox.dual .half { padding: 2px 4px 3px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .tile { min-width: 0; }
   .tile .top { padding: 3px 6px; align-items: center; }

@@ -44,6 +44,7 @@ try {
   await cdp('Page.navigate', { url: 'http://localhost:8099/' }); await sleep(2500);
   const st = await ev(`fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-MES':'1'},body:JSON.stringify({userName:${JSON.stringify(tk.UserName)},password:${JSON.stringify(tk.Password)}})}).then(r=>r.status)`);
   if (st !== 200) throw new Error('Đăng nhập tài khoản thử lỗi HTTP ' + st);
+  await ev(`localStorage.setItem('mes.pushNudgeUntil', String(Date.now() + 365 * 86400000)); 1`);   // tắt hộp 'Bật thông báo MES' để không che ảnh chụp (anh Sơn 10/12/2026)
   const mod = await import(pathToFileURL(path.resolve(scenarioPath)).href);
   await mod.default(api);
   if (errs.length) console.log('LỖI JS trong trang:', JSON.stringify(errs));

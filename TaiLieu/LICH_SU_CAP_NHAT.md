@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-10f_tien_do_ca_po_tuan – Tổng quan: thẻ Tiến độ ca | PO tuần tính theo KH ca giống Grafana
+- **Vấn đề:** ô "Tiến độ ca" trên web tính theo máy đang chạy (Σ sp / Σ công suất máy chạy đúng KH ca), còn Grafana tính theo KH ca (Σ đã SX / Σ KH ca mọi mã, kể cả KH tự chia từ PO và mã chưa có máy) → cùng ca 1 ngày 10/12 web 61% (60,6%), Grafana 40%.
+- **Sửa:** API `/api/overview/plan` (`PlanNow.cs`) đọc `dbo.PlanNowSnap` cùng công thức panel Grafana, trả caProd/caPlan/caFrac/wkProd/wkPo/wkFrac; Tổng quan thay ô cũ bằng 1 thẻ cỡ thường chia đôi "Ca | PO tuần" (% đạt + SL/KH gọn, màu theo nhịp: ≥90 xanh, ≥75 cam, còn lại đỏ; toàn xưởng, không theo khu); HDSD cập nhật; kịch bản thử `TongQuan_TienDo.mjs`; `ThuTay.mjs` tự tắt hộp nhắc "Bật thông báo MES" khi chụp ảnh thử. Máy tính/tablet đang mở Tổng quan cần tải lại trang (F5).
+- **Kiểm tra:** ChuTrinh MesWeb + overview + TongQuan_TienDo.mjs: 1 trang × 3 cỡ, 0 lỗi (MES_THU). Gói chỉ Web (không SQL, không Collector).
+- **ĐÃ CÀI 10/12/2026 16:18:35** (gói `2026-12-10f_tien_do_ca_po_tuan`, Backup `C:\InjectionMES\Backup\2026-12-10f_tien_do_ca_po_tuan_20261210_161826`). MesWeb Running, web cổng 80 trả 200.
+- **Quay lại:** dừng MesWeb, chép `Backup\...\Web` vào `Web` (hoặc `git revert` commit gói rồi cài lại).
+
 ## 2026-12-10e_mold24_ten_sumi – MOLD24 FANUC dùng tên tag Sumitomo + màn hình FANUC hiện giá trị MOLD24
 - **Lý do:** anh Sơn yêu cầu ghép tag MOLD24 FANUC với tag theo dõi Sumitomo; màn hình Giá trị hiện tại làm giống màn hình máy (ảnh 01/12 máy F766).
 - **Ghép tag:** trùng sẵn CycleTime_s, InjTime_s, Cushion_mm, PlastStartPos_mm; đổi PlastTime_s→ChargeTime_s, VPPosAct_mm→ChargeEnd_mm, PeakPress→InjPressPeak (Fill peak – anh Sơn chọn); giữ riêng PlastEndPos_mm, VPPressAct, Backflow_mm, Temp*Act (Sumi không có tag cùng nghĩa).
@@ -2996,3 +3003,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-10d_mold24** lúc 2026-12-10 15:27:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10d_mold24_20261210_152732`
 
 > **Đã cài gói 2026-12-10e_mold24_ten_sumi** lúc 2026-12-10 15:58:37 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10e_mold24_ten_sumi_20261210_155824`
+
+> **Đã cài gói 2026-12-10f_tien_do_ca_po_tuan** lúc 2026-12-10 16:18:35 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10f_tien_do_ca_po_tuan_20261210_161826`
