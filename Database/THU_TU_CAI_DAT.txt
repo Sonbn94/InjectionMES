@@ -98,3 +98,4 @@
 93_AgentDuLieuMoRong.sql    *
 94_AgentQuyenCot.sql        *
 95_Mold24.sql             *
+96_Mold24_TenSumi.sql       *

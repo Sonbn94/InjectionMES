@@ -42,7 +42,7 @@ namespace MesWeb
             w.Map("GET", "/api/oee/shift-detail", Role.Viewer, OeeShiftDetail);
             w.Map("GET", "/api/params/list", Role.Viewer, ParamList);
             w.Map("GET", "/api/shots/recent", Role.Viewer, c => Sql.Query(
-                "SELECT TOP (" + Math.Max(1, Math.Min(200, c.QInt("n") ?? 30)) + ") ShotCount, Ts, ShotDelta, CycleTimeSec FROM dbo.Shot WHERE MachineId = @m ORDER BY Ts DESC",
+                "SELECT TOP (" + Math.Max(1, Math.Min(200, c.QInt("n") ?? 30)) + ") ShotCount, Ts, ShotDelta, CycleTimeSec, Params FROM dbo.Shot WHERE MachineId = @m ORDER BY Ts DESC",
                 "@m", NeedMachine(c)));
             w.Map("GET", "/api/params/series", Role.Viewer, ParamSeries);
             w.Map("GET", "/api/params/changes", Role.Viewer, ParamChanges);

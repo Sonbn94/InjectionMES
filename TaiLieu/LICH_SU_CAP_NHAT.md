@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-10e_mold24_ten_sumi – MOLD24 FANUC dùng tên tag Sumitomo + màn hình FANUC hiện giá trị MOLD24
+- **Lý do:** anh Sơn yêu cầu ghép tag MOLD24 FANUC với tag theo dõi Sumitomo; màn hình Giá trị hiện tại làm giống màn hình máy (ảnh 01/12 máy F766).
+- **Ghép tag:** trùng sẵn CycleTime_s, InjTime_s, Cushion_mm, PlastStartPos_mm; đổi PlastTime_s→ChargeTime_s, VPPosAct_mm→ChargeEnd_mm, PeakPress→InjPressPeak (Fill peak – anh Sơn chọn); giữ riêng PlastEndPos_mm, VPPressAct, Backflow_mm, Temp*Act (Sumi không có tag cùng nghĩa).
+- **Thay đổi:** SQL 96 (mẫu ROBOSHOT-S2000I Mold24.Cols; Shot.Params + Sample.Params từ 10/12 đổi khóa, trừ máy Sumitomo; ParamCurrent đổi tên; xóa 3 nhãn cũ); 95_Mold24.sql dùng tên mới; API /api/shots/recent thêm cột Params; app.js fanucScreen: hàng H.tại nhiệt thực 5 vùng, khối 1 CHU KÌ (9 thông số), bảng shot 11 cột, giá trị null hiện "—". Không đổi schema, không đổi Collector.
+- **Kiểm tra:** MES_THU: SQL 96 chạy 2 lần (lần 1: 70 shot, 1 mẫu, 9 giá trị hiện tại, 3 nhãn; lần 2: 0), A-03 hiện đủ giá trị, 1366/375 không tràn; ChuTrinh lookup 0 lỗi; review độc lập không lỗi nghiêm trọng. Code: Sonnet (Hydrogen hết hạn mức), Claude sửa nhỏ.
+- **Hạn chế:** máy chưa gọi cổng 9100 (A-01, A-02, A-24, B-01) hiện "—"; HDSD chưa có mục màn hình FANUC.
+- **ĐÃ CÀI 10/12/2026 15:58:37** (gói `2026-12-10e_mold24_ten_sumi`, Backup `C:\InjectionMES\Backup\2026-12-10e_mold24_ten_sumi_20261210_155824`). SQL 96 trên DB MES: lần 1 (lúc cài) mẫu 1, Shot.Params 362 dòng, Sample.Params 5, ParamCurrent đổi tên 18, xóa sót 0; lần 2 (sau ~2 phút, dọn shot tên cũ do Collector chưa nạp cấu hình) Shot.Params 6 dòng, ParamCurrent xóa sót 3, ShotConKhoaCu = 0. Kiểm: ParamCurrent tên cũ = 0; 8 máy gửi InjPressPeak trong 5 phút; MesWeb + InjectionCollector Running; web cổng 80/8080 trả 200; Collector log không [ERROR] mới; ChuTrinh lookup 1 trang × 3 cỡ 0 lỗi.
+- **Quay lại:** `git revert` commit gói rồi cài lại Web (hoặc chép `Backup\...\Web` vào `Web` sau khi dừng MesWeb); dữ liệu đổi tên quay lại bằng REPLACE ngược trên Shot.Params/Sample.Params/ParamCurrent (ChargeTime_s→PlastTime_s, ChargeEnd_mm→VPPosAct_mm, InjPressPeak→PeakPress, chỉ máy FANUC, từ 10/12).
+
 ## 2026-12-10d_mold24 – Thu dữ liệu FANUC MOLD 24i: nhiệt độ thực + 10 thông số giám sát từng shot cho mọi máy FANUC
 - **Lý do:** FOCAS không có nhiệt thực / áp đỉnh / đệm (đã dò 09/12). Máy FANUC có tùy chọn MOLD 24i (máy là TCP client gọi vào máy chủ cổng 9100). Giao thức dịch ngược + đính chính theo thực tế: `TaiLieu/MOLD24_GiaoThuc.md`; công cụ thử `CongCu/Mold24/ThuMold24.cs`.
 - **Thay đổi:** (1) Collector `Drivers/Mold24Server.cs` (mới): 1 cổng TCP dùng chung, nhận máy theo IP; chỉ gửi bắt tay 0x0100 (cờ nhiệt 0 = °C), hỏi 0x0020 mỗi 1 s, ACK gói máy đẩy (kể cả xin giờ: ACK rỗng, không ghi đồng hồ máy). (2) `FocasDriver.cs`: nhiệt live vào ParamCurrent/Sample (Monitor); dòng Promoni ghép vào `Shot.Params` theo số shot (bộ đếm FOCAS D8232 = cột 10 Promoni); Promoni tới ~8,5 s sau bộ đếm → giữ bộ đếm tối đa `mold24WaitMs` (15 s), giờ shot vẫn là lúc bộ đếm tăng; không bao giờ trả bộ đếm nhỏ hơn giá trị đã trả (chống shot trùng). (3) `SysSettings`: mold24Enabled, mold24Port 9100, mold24PollMs 1000, mold24AliveSec 60, mold24WaitMs 15000. (4) SQL 95: 11 nhãn ParamLabel mới; khối `Mold24` trong mẫu ROBOSHOT-S2000I (TempMap VP/N1/N2/N3/KD, Cols 4,5,6,7,8,9,15,27,72,90 ghép với màn hình A-03); bật mold24Enabled. (5) Tường lửa: luật "MES MOLD24 9100" (192.168.10.0/24) thêm tay 10/12. Không đổi schema.
@@ -2985,3 +2994,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-10c_agent_p3** lúc 2026-12-10 08:06:18 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10c_agent_p3_20261210_080610`
 
 > **Đã cài gói 2026-12-10d_mold24** lúc 2026-12-10 15:27:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10d_mold24_20261210_152732`
+
+> **Đã cài gói 2026-12-10e_mold24_ten_sumi** lúc 2026-12-10 15:58:37 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10e_mold24_ten_sumi_20261210_155824`

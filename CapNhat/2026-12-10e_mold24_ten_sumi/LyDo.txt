@@ -1,0 +1,1 @@
+﻿Đổi 3 tag FANUC MOLD24 cho trùng tag Sumitomo (PlastTime_s→ChargeTime_s, VPPosAct_mm→ChargeEnd_mm, PeakPress→InjPressPeak) kể cả dữ liệu đã thu 10/12; màn hình FANUC Tra cứu thông số → Giá trị hiện tại: nhiệt thực H.tại, khối 1 CHU KÌ, bảng shot 11 cột MOLD24.

@@ -1610,11 +1610,11 @@ function isFanucSet(rows) { var n = {}; rows.forEach(function (r) { n[r.name] = 
 
 /**
  * d = { cur: [{name, kind, value, updatedAt}], live: dòng /api/overview, shots: [...], changes: [...], tab }
- * Ô xám "—" = giá trị máy không cung cấp qua FOCAS (cần Euromap 63 / ROBOSHOT-LINKi).
+ * Ô xám "—" = máy chưa gửi giá trị (FOCAS / MOLD 24i); nhiệt thực + khối 1 CHU KÌ + cột shot lấy từ MOLD 24i (ParamCurrent / Shot.Params).
  */
 function fanucScreen(d, onTab) {
   var V = {}, U = {}, CH = {};
-  d.cur.forEach(function (r) { V[r.name] = r.value; U[r.name] = r.updatedAt; });
+  d.cur.forEach(function (r) { if (r.value !== null) V[r.name] = r.value; U[r.name] = r.updatedAt; });   // null = máy chưa gửi → ô '—'
   (d.changes || []).forEach(function (c) { if (!CH[c.ParamName]) CH[c.ParamName] = c; });     // lần đổi gần nhất (danh sách mới → cũ)
   function f(v, dec) { return v === null || v === undefined || isNaN(v) ? '' : Number(v).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: false }); }
   function box(tag, dec, cls) {
@@ -1624,7 +1624,7 @@ function fanucScreen(d, onTab) {
       (c ? '\nĐổi lúc ' + fmtDT(c.Ts) + ': ' + f(c.OldValue, dec) + ' → ' + f(c.NewValue, dec) : '');
     return e;
   }
-  function na(t) { return h('span', { class: 'fv na', text: '—', title: (t || 'Giá trị này') + ' không đọc được qua FOCAS (cần Euromap 63 / ROBOSHOT-LINKi)' }); }
+  function na(t) { return h('span', { class: 'fv na', text: '—', title: (t || 'Giá trị này') + ' – máy chưa gửi (FOCAS / MOLD 24i)' }); }
   function raw(tag, map) { var v = V[tag]; return h('span', { class: 'fv txt', text: v === undefined ? '—' : (map && map[v] !== undefined ? map[v] : 'mã ' + v), title: tag + ' = ' + v }); }
   function lab(t, cls) { return h('span', { class: 'fl' + (cls ? ' ' + cls : ''), text: t }); }
   function unit(t) { return h('span', { class: 'fu', text: t }); }
@@ -1684,15 +1684,15 @@ function fanucScreen(d, onTab) {
 
   // ---------------- trang NHIỆT ĐỘ
   function pageTemp() {
-    var Z = [['VP', 'TempNozzle'], ['N1', 'TempN1'], ['N2', 'TempN2'], ['N3', 'TempN3'], ['KD', 'TempHopper']];
+    var Z = [['VP', 'TempNozzle', 'TempNozzleAct'], ['N1', 'TempN1', 'TempN1Act'], ['N2', 'TempN2', 'TempN2Act'], ['N3', 'TempN3', 'TempN3Act'], ['KD', 'TempHopper', 'TempHopperAct']];
     var g = h('div', { class: 'fgrid', style: 'grid-template-columns:90px repeat(5,80px) 30px' });
     g.appendChild(lab('')); Z.forEach(function (z) { g.appendChild(h('span', { class: 'fh', text: z[0] })); }); g.appendChild(lab(''));
-    g.appendChild(lab('H.tại')); Z.forEach(function (z) { g.appendChild(na('Nhiệt độ thực ' + z[0])); }); g.appendChild(unit('°C'));
+    g.appendChild(lab('H.tại')); Z.forEach(function (z) { g.appendChild(V[z[2]] === undefined ? na('Nhiệt độ thực ' + z[0]) : box(z[2], 1)); }); g.appendChild(unit('°C'));
     g.appendChild(lab('Cài đặt')); Z.forEach(function (z) { g.appendChild(box(z[1], 1)); }); g.appendChild(unit('°C'));
     g.appendChild(lab('Gi.hạn')); Z.forEach(function (z) { g.appendChild(na('Giới hạn ' + z[0])); }); g.appendChild(unit('°C'));
     var OF = { 2: 'TẮT', 3: 'BẬT' }, ON = { VP: ['HeatNozzleOn', OF], N1: ['HeatN1On', OF], N2: ['HeatN2On', OF], N3: ['HeatN3On', OF], KD: ['HeatHopperOn', OF] };
     g.appendChild(lab('Bật/tắt')); Z.forEach(function (z) { g.appendChild(raw(ON[z[0]][0], ON[z[0]][1])); }); g.appendChild(lab(''));
-    var barrel = h('div', { class: 'fbarrel' }, Z.map(function (z) { return h('div', { class: 'z' + (z[0] === 'KD' ? ' kd' : '') }, [h('b', { text: z[0] }), h('span', { text: V[z[1]] === undefined ? '—' : f(V[z[1]], 1) + '°' })]); }));
+    var barrel = h('div', { class: 'fbarrel' }, Z.map(function (z) { return h('div', { class: 'z' + (z[0] === 'KD' ? ' kd' : '') }, [h('b', { text: z[0] }), h('span', { text: (V[z[2]] !== undefined ? V[z[2]] === null : V[z[1]] === undefined) ? '—' : f(V[z[2]] !== undefined ? V[z[2]] : V[z[1]], 1) + '°' })]); }));
     return [panel([lab('NHIỆT ĐỘ – Vòi / nòng', 'fname'), lab('Nhiệt trục vít', 'gap'), raw('HeatScrewOn', { 0: 'TẮT', 1: 'BẬT' }),
       lab('Đồng bộ', 'gap'), raw('HeatSyncMode', { 0: 'TẮT', 1: 'BẬT', 11: 'Tăng điện thấp 70%', 21: 'Tăng điện thấp 50%' })], [barrel, g])];
   }
@@ -1731,20 +1731,36 @@ function fanucScreen(d, onTab) {
     h('div', { class: 'fkv' }, [lab('Bộ đếm shot'), h('b', { text: L.ShotCount === null || L.ShotCount === undefined ? '–' : String(L.ShotCount) })]),
     h('div', { class: 'fkv' }, [lab('TG chu kì'), h('b', { text: L.LastCycleSec ? f(L.LastCycleSec, 2) : '–' })]),
     h('div', { class: 'fkv' }, [lab('Chu kì chuẩn'), h('b', { text: L.StdCycleSec ? f(L.StdCycleSec, 2) : '–' })]),
+    h('div', { class: 'fst', text: '1 CHU KÌ' }),
+    h('div', { class: 'fkv', title: 'InjPressPeak' + (U['InjPressPeak'] ? ' · đọc lúc ' + fmtDT(U['InjPressPeak']) : '') }, [lab('Áp đỉnh'), h('b', { text: V['InjPressPeak'] === undefined ? '–' : f(V['InjPressPeak'], 0) })]),
+    h('div', { class: 'fkv', title: 'Cushion_mm' + (U['Cushion_mm'] ? ' · đọc lúc ' + fmtDT(U['Cushion_mm']) : '') }, [lab('Đệm MIN'), h('b', { text: V['Cushion_mm'] === undefined ? '–' : f(V['Cushion_mm'], 2) })]),
+    h('div', { class: 'fkv', title: 'ChargeEnd_mm' + (U['ChargeEnd_mm'] ? ' · đọc lúc ' + fmtDT(U['ChargeEnd_mm']) : '') }, [lab('Vị trí V-P'), h('b', { text: V['ChargeEnd_mm'] === undefined ? '–' : f(V['ChargeEnd_mm'], 2) })]),
+    h('div', { class: 'fkv', title: 'VPPressAct' + (U['VPPressAct'] ? ' · đọc lúc ' + fmtDT(U['VPPressAct']) : '') }, [lab('Áp V-P'), h('b', { text: V['VPPressAct'] === undefined ? '–' : f(V['VPPressAct'], 0) })]),
+    h('div', { class: 'fkv', title: 'PlastStartPos_mm' + (U['PlastStartPos_mm'] ? ' · đọc lúc ' + fmtDT(U['PlastStartPos_mm']) : '') }, [lab('B.đầu đùn'), h('b', { text: V['PlastStartPos_mm'] === undefined ? '–' : f(V['PlastStartPos_mm'], 2) })]),
+    h('div', { class: 'fkv', title: 'InjTime_s' + (U['InjTime_s'] ? ' · đọc lúc ' + fmtDT(U['InjTime_s']) : '') }, [lab('TG phun'), h('b', { text: V['InjTime_s'] === undefined ? '–' : f(V['InjTime_s'], 3) })]),
+    h('div', { class: 'fkv', title: 'ChargeTime_s' + (U['ChargeTime_s'] ? ' · đọc lúc ' + fmtDT(U['ChargeTime_s']) : '') }, [lab('TG đùn'), h('b', { text: V['ChargeTime_s'] === undefined ? '–' : f(V['ChargeTime_s'], 2) })]),
+    h('div', { class: 'fkv', title: 'PlastEndPos_mm' + (U['PlastEndPos_mm'] ? ' · đọc lúc ' + fmtDT(U['PlastEndPos_mm']) : '') }, [lab('Cuối đùn'), h('b', { text: V['PlastEndPos_mm'] === undefined ? '–' : f(V['PlastEndPos_mm'], 2) })]),
+    h('div', { class: 'fkv', title: 'Backflow_mm' + (U['Backflow_mm'] ? ' · đọc lúc ' + fmtDT(U['Backflow_mm']) : '') }, [lab('Dòng ngược'), h('b', { text: V['Backflow_mm'] === undefined ? '–' : f(V['Backflow_mm'], 2) })]),
     h('div', { class: 'fst', text: 'CA / ITEM' }),
     h('div', { class: 'fkv' }, [lab('Shot ca'), h('b', { text: L.ShiftShots === null || L.ShiftShots === undefined ? '–' : String(L.ShiftShots) })]),
     h('div', { class: 'fkv' }, [lab('Shot item'), h('b', { text: L.ItemShots === null || L.ItemShots === undefined ? '–' : String(L.ItemShots) })]),
-    h('div', { class: 'fkv' }, [lab('OEE'), h('b', { text: L.OEE === null || L.OEE === undefined ? '–' : f(L.OEE * 100, 0) + '%' })]),
-    h('div', { class: 'fnote', text: 'Áp đỉnh, đệm, V-P, thời gian phun/đùn từng shot: máy không cung cấp qua FOCAS.' })]);
+    h('div', { class: 'fkv' }, [lab('OEE'), h('b', { text: L.OEE === null || L.OEE === undefined ? '–' : f(L.OEE * 100, 0) + '%' })])]);
   var sh = d.shots || [];
-  var tb = h('table', { class: 'fshots' }, [h('thead', null, h('tr', null, ['Số SHOT', 'Thời điểm', 'TG chu kỳ (s)', 'Số shot ghi'].map(function (t) { return h('th', { text: t }); }))),
-    h('tbody', null, sh.length ? sh.map(function (r) { return h('tr', null, [h('td', { text: r.ShotCount === null ? '' : String(r.ShotCount) }), h('td', { text: fmtDT(r.Ts) }),
-      h('td', { text: r.CycleTimeSec ? f(r.CycleTimeSec, 2) : '–' }), h('td', { text: String(r.ShotDelta) })]); }) : [h('tr', null, h('td', { colspan: 4, text: 'Chưa có shot nào.' }))])]);
+  var SC = [['InjTime_s', 3], ['ChargeTime_s', 2], ['ChargeEnd_mm', 2], ['VPPressAct', 0], ['Cushion_mm', 2], ['PlastStartPos_mm', 2], ['InjPressPeak', 0]];
+  function shotP(r) { try { return r.Params ? JSON.parse(r.Params) || {} : {}; } catch (e) { return {}; } }
+  function pv(p, tag, dec) { var v = p[tag]; return v === null || v === undefined || isNaN(v) ? '–' : f(v, dec); }
+  var tb = h('table', { class: 'fshots' }, [h('thead', null, h('tr', null, ['Số SHOT', 'Thời điểm', 'TG phun', 'TG đùn', 'Vị trí V-P', 'Áp V-P', 'Đệm MIN', 'B.đầu đùn', 'Áp đỉnh', 'TG chu kỳ (s)', 'Số shot ghi'].map(function (t) { return h('th', { text: t }); }))),
+    h('tbody', null, sh.length ? sh.map(function (r) {
+      var p = shotP(r);
+      return h('tr', null, [h('td', { text: r.ShotCount === null ? '' : String(r.ShotCount) }), h('td', { text: fmtDT(r.Ts) })].concat(
+        SC.map(function (c) { return h('td', { text: pv(p, c[0], c[1]) }); }),
+        [h('td', { text: r.CycleTimeSec ? f(r.CycleTimeSec, 2) : '–' }), h('td', { text: String(r.ShotDelta) })]));
+    }) : [h('tr', null, h('td', { colspan: 11, text: 'Chưa có shot nào.' }))])]);
 
   var TABS = [['inject', 'PHUN\nLẤY NHỰA'], ['temp', 'NHIỆT ĐỘ'], ['mold', 'KHUÔN\nPIN ĐẨY'], ['all', 'TẤT CẢ\nTHÔNG SỐ']];
   var tabs = h('div', { class: 'ftabs' }, TABS.map(function (t) { return h('button', { class: t[0] === d.tab ? 'on' : '', text: t[1], onclick: function () { onTab(t[0]); } }); }));
   var main = h('div', { class: 'fmain' }, d.tab === 'temp' ? pageTemp() : d.tab === 'mold' ? pageMold() : pageInject());
-  var legend = h('div', { class: 'flegend' }, [h('span', { class: 'fv chg', text: '0.00' }), ' đổi trong 24 giờ qua (rê chuột xem giá trị cũ) · ', h('span', { class: 'fv na', text: '—' }), ' không đọc được qua FOCAS · rê chuột trên ô để xem tên tag']);
+  var legend = h('div', { class: 'flegend' }, [h('span', { class: 'fv chg', text: '0.00' }), ' đổi trong 24 giờ qua (rê chuột xem giá trị cũ) · ', h('span', { class: 'fv na', text: '—' }), ' máy chưa gửi giá trị (FOCAS / MOLD24) · rê chuột trên ô để xem tên tag']);
   return h('div', { class: 'fanuc' }, [head, h('div', { class: 'fbody' }, [h('div', { class: 'fleft' }, [main, tabs]), side]), legend, h('div', { class: 'fbottom' }, tb)]);
 }
 
