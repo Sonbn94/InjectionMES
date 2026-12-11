@@ -2568,7 +2568,22 @@ function sumiScreen(d, onTab) {
     h('div', null, [h('span', { class: 'slogo', text: 'SUMITOMO ' + (L.Model || 'iii') }), h('div', { class: 'smold', text: 'Khuôn: ' + (L.MoldCode ? (L.MoldModel || L.MoldItem ? (L.MoldModel || '') + ' / ' + (L.MoldItem || '') + (L.MoldNo ? ' #' + L.MoldNo : '') : L.MoldCode) : 'chưa khai báo') })]),
     h('b', { class: 'smach', text: 'Máy ' + (L.MachineCode || '') }),
     h('span', { class: 'hint', text: last ? 'cập nhật ' + fmtDT(last).slice(0, 19) : '' })]);
-  var body = h('div', { class: 'sbody' }, tab === 'temp' ? temp() : tab === 'clamp' ? clamp() : zinj());
+  //var body = h('div', { class: 'sbody' }, tab === 'temp' ? temp() : tab === 'clamp' ? clamp() : zinj());
+  // sua giao dien
+  function wrapPage(kids, active) {
+    return h('div', {
+      class: 'spage',
+      style: 'grid-area:1/1;display:flex;flex-direction:column;gap:inherit;min-width:0;' +
+        (active ? '' : 'visibility:hidden;pointer-events:none;')
+    }, kids);
+  }
+  var pages = tab === 'temp'
+    ? [wrapPage(zinj(), false), wrapPage(temp(), true)]
+    : tab === 'clamp'
+      ? [wrapPage(zinj(), false), wrapPage(clamp(), true)]
+      : [wrapPage(zinj(), true)];
+  var body = h('div', { class: 'sbody', style: 'display:grid' }, pages);
+  
   var tabs = h('div', { class: 'stabs' }, [['zinj', 'Z-INJ.'], ['temp', 'TEMP.'], ['clamp', 'CLAMP'], ['all', 'TẤT CẢ THÔNG SỐ']].map(function (t) {
     return h('button', { type: 'button', class: t[0] === tab ? 'on' : '', text: t[1], onclick: function () { onTab(t[0]); } });
   }));
