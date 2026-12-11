@@ -1,0 +1,2 @@
+﻿anh Sơn 11/12: file Excel xuất trang HS tổng hợp (OEE) phải theo mẫu 3 sheet (Tổng hợp, Chi tiết ca - máy, Danh sách dừng); bỏ cột Chất lượng ở web và Excel.
+Thay đổi: app.js viết lại oeeExportExcel, bỏ cột Chất lượng; Api.cs /api/downtime trả thêm UpdatedBy (Người nhập). Không SQL.

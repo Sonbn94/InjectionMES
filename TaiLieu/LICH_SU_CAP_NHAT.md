@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-11c_oee_excel_mau – Xuất Excel OEE theo mẫu 3 sheet; bỏ cột Chất lượng
+- **Lý do:** anh Sơn 11/12: file Excel xuất phải giống mẫu (báo cáo có tiêu đề, ô KPI, Top 10 lý do dừng, tổng hợp theo máy, chi tiết ca × máy, danh sách từng lần dừng); bỏ cột Chất lượng ở web và Excel, sau này cần thì thêm lại.
+- **Thay đổi:** pp.js: bỏ cột \"Chất lượng\" khỏi 2 bảng trang HS tổng hợp; viết lại oeeExportExcel (+ oeeBuildXlsx, xlStyleBook, xlSheet, oeeAggRows) xuất 3 sheet: **Tổng hợp** (KPI, theo ca có Tổ, Top 10 lý do dừng, theo máy kèm lý do dừng nhiều nhất), **Chi tiết ca - máy** (khuôn, Cav, KH ca, giờ, hiệu suất, phút dừng theo từng lý do), **Danh sách dừng** (từng lần dừng, nhóm lý do, có KH, người nhập, ghi chú). Dữ liệu lấy từ /api/oee, /api/oee/shift-detail, /api/downtime; lần dừng tính vào ca × máy chứa giờ bắt đầu. makeXlsx thêm tùy chọn 
+oFreeze; sheet phụ thêm reezeY, landscape. Api.cs: /api/downtime trả thêm cột UpdatedBy (Người nhập).
+- **Kiểm tra:** build MSBuild Release x86, 
+ode --check, chạy thử xuất trong Node (3 sheet, XML hợp lệ), giao diện trang OEE 3 cỡ trên MES_THU.
+- **Cài:** gói CapNhat\2026-12-11c_oee_excel_mau (Web + Js + Shell), không SQL; MesWeb khởi động lại khi cài.
+- **Quay lại:** khôi phục Web\ từ Backup\ của gói.
+
+---
 ## 2026-12-11b_oee_tong_dung_excel – HS tổng hợp: thêm Tổng dừng / Tỉ lệ dừng, xuất Excel thay CSV và In A4
 - **Lý do:** anh Sơn 11/12: trang HS tổng hợp (OEE) cần thấy ngay tổng giờ dừng và tỉ lệ dừng (= Giờ kế hoạch − Giờ chạy, gồm dừng, lỗi, mất kết nối) và xuất báo cáo ra Excel.
 - **Thay đổi (chỉ `app.js`, không SQL, không đổi `MesWeb.exe`):** `groupOeeByShift` tính `StopTotSec`/`StopPct` (cộng từ tổng giờ, không trung bình %). Bảng ca và bảng chi tiết có thêm cột \"Tổng dừng (h)\" + \"Tỉ lệ dừng\" (tô màu theo ngưỡng HS thời gian), hộp KPI \"Tỉ lệ dừng\" ở màn tổng kỳ và chi tiết ca, dòng điện thoại thêm \"· Dừng x% (yh)\". Thay nút \"Xuất CSV\" (`listPage` thêm tùy chọn `noCsv`), \"CSV ca\" và \"In A4 Phiếu ca\" bằng \"Xuất Excel\" / \"Excel ca\" (hàm mới `oeeExportExcel`, dùng `makeXlsx`); bỏ `printOeeShift`; tách `zipStoredBlob` khỏi `makeXlsx`.
@@ -3061,3 +3071,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-11a_ly_do_dung_khu_vuc** lúc 2026-12-11 12:47:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-11a_ly_do_dung_khu_vuc_20261211_124737`
 
 > **Đã cài gói 2026-12-11b_oee_tong_dung_excel** lúc 2026-12-11 14:04:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-11b_oee_tong_dung_excel_20261211_140402`
+
+> **Đã cài gói 2026-12-11c_oee_excel_mau** lúc 2026-12-11 14:15:13 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-11c_oee_excel_mau_20261211_141502`

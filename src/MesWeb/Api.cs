@@ -646,11 +646,11 @@ namespace MesWeb
                 : "";
             string crewWhere = hasCrew ? "AND (@cr IS NULL OR cw.CrewCode = @cr) " : "";
             return Sql.Query(
-                "WITH e AS (SELECT e.Id, e.MachineId, e.StartTime, e.Status, e.AlarmText, e.ReasonCode, e.Note" + detIn + ", " +
+                "WITH e AS (SELECT e.Id, e.MachineId, e.StartTime, e.Status, e.AlarmText, e.ReasonCode, e.Note, e.UpdatedBy" + detIn + ", " +
                 "  ISNULL(LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id), SYSDATETIME()) AS EndTime " +
                 "  FROM dbo.StatusEvent e WHERE e.StartTime >= @f AND (@m IS NULL OR e.MachineId = @m)) " +
                 "SELECT TOP (5000) e.Id, m.Code AS Machine, e.StartTime, e.EndTime, CAST(DATEDIFF(second, e.StartTime, e.EndTime) / 60.0 AS decimal(9,1)) AS Minutes, " +
-                "e.Status, e.AlarmText, e.ReasonCode, r.Name AS ReasonName, e.Note" + detOut + ", " + needExpr + " AS NeedDetail" + crewCols + " " +
+                "e.Status, e.AlarmText, e.ReasonCode, r.Name AS ReasonName, e.Note, e.UpdatedBy" + detOut + ", " + needExpr + " AS NeedDetail" + crewCols + " " +
                 "FROM e JOIN dbo.Machine m ON m.MachineId = e.MachineId LEFT JOIN dbo.StopReason r ON r.Code = e.ReasonCode " +
                 crewJoins +
                 "WHERE (e.Status IN (2, 3) OR (@incOff = 1 AND e.Status = 0)) AND DATEDIFF(second, e.StartTime, e.EndTime) >= @sec " +

@@ -2623,7 +2623,6 @@ function pageOee(page) {
     { key: 'StopPct', label: 'Tỉ lệ dừng', num: true, fmt: stopFmt, csv: pct },
     { key: 'Availability', label: 'HS thời gian', num: true, fmt: effFmt, csv: pct },
     { key: 'Performance', label: 'HS tính năng', num: true, fmt: effFmt, csv: pct },
-    { key: 'Quality', label: 'Chất lượng', num: true, fmt: pct },
     { key: 'OEE', label: 'HS tổng hợp', num: true, fmt: oeeColFmt, csv: function (v) { return v === null ? '' : v; } }];
   var p0 = function (v) { return v === null || v === undefined ? '–' : num(v * 100, 0); };
   var sumCols = cols.slice(0, 3).concat([{ key: 'Machines', label: 'Số máy', num: true }], cols.slice(4), [
@@ -2684,7 +2683,7 @@ function pageOee(page) {
     barTail: [oeeXlBtn = btn('Xuất Excel', function () {
       var dm = function (v) { return String(v).split('-').reverse().join('-'); }, lab = function (s, all) { return s && s.value !== '' ? s.options[s.selectedIndex].text : all; };
       oeeExportExcel({ rows: oeeRows, from: from.value, to: to.value, machineLabel: lab(machine, 'Tất cả'), crewLabel: lab(crew, 'Tất cả'), button: oeeXlBtn,
-        machine: machine.value, file: 'OEE_' + dm(from.value) + '_' + dm(to.value) + '.xlsx' });
+        machine: machine.value, crew: crew ? crew.value : '', file: 'OEE_' + dm(from.value) + '_' + dm(to.value) + '.xlsx' });
     }, '', 'file-spreadsheet'), dateChips(from, to, function () { reload(); })],
     url: function () { return '/api/oee?' + qs({ machine: machine.value, crew: crew ? crew.value : '', from: from.value + 'T00:00', to: to.value + 'T23:59:59' }); },
     render: function (rows, out) {
@@ -2729,7 +2728,6 @@ function pageOee(page) {
           { key: 'StopPct', label: 'Tỉ lệ dừng', num: true, fmt: stopFmt, csv: pct },
           { key: 'Availability', label: 'HS thời gian', num: true, fmt: effFmt, csv: pct },
           { key: 'Performance', label: 'HS tính năng', num: true, fmt: effFmt, csv: pct },
-          { key: 'Quality', label: 'Chất lượng', num: true, fmt: pct },
           { key: 'OEE', label: 'HS tổng hợp', num: true, fmt: oeeColFmt, csv: function (v) { return v === null ? '' : v; } }
         ];
         var xlBtn, detData = null, sumWrap = h('div', { class: 'oeesum' }), tblWrap = h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' });
@@ -6894,11 +6892,11 @@ function xlsxValidXml(v) {
 }
 /** Sheet phụ (sheet2…) cho makeXlsx(opts.extraSheets): { name, rows, widths, opts: { plain, validations, merges, rowHeights } } – không ảnh. */
 function xlsxExtraSheetXml(x) {
-  var o = x.opts || {}, cols = xlsxColsXml(x.widths);
+  var o = x.opts || {}, cols = xlsxColsXml(x.widths), fy = o.freezeY || 1;
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' + (cols ? '<cols>' + cols + '</cols>' : '') +
+    (o.landscape ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') + '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + fy + '" topLeftCell="A' + (fy + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' + (cols ? '<cols>' + cols + '</cols>' : '') +
     '<sheetData>' + xlsxRowsXml(x.rows, o) + '</sheetData>' + (o.merges && o.merges.length ? '<mergeCells count="' + o.merges.length + '">' + o.merges.map(function (r) { return '<mergeCell ref="' + r + '"/>'; }).join('') + '</mergeCells>' : '') +
-    xlsxValidXml(o.validations) + '</worksheet>';
+    xlsxValidXml(o.validations) + (o.landscape ? '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : '') + '</worksheet>';
 }
 function makeXlsx(sheetName, rows, widths, opts) {
   var imgs = (opts && opts.images) || [], extra = (opts && opts.extraSheets) || [];
@@ -6918,7 +6916,7 @@ function makeXlsx(sheetName, rows, widths, opts) {
     ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + xmlEsc(sheetName.slice(0, 31)) + '" sheetId="1" r:id="rId1"/>' + extra.map(function (x, i) { return '<sheet name="' + xmlEsc(x.name.slice(0, 31)) + '" sheetId="' + (i + 2) + '" r:id="rId' + (i + 3) + '"/>'; }).join('') + '</sheets></workbook>'],
     ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' + extra.map(function (x, i) { return '<Relationship Id="rId' + (i + 3) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 2) + '.xml"/>'; }).join('') + '</Relationships>'],
     ['xl/styles.xml', (opts && opts.stylesXml) || '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs></styleSheet>'],
-    ['xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="' + NS_R + '">' + (opts && opts.landscape ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') + (opts && opts.freeze ? '<sheetViews><sheetView workbookViewId="0"><pane xSplit="' + opts.freeze.x + '" ySplit="' + opts.freeze.y + '" topLeftCell="' + colName(opts.freeze.x) + (opts.freeze.y + 1) + '" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>' : '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + (((opts && opts.hdr) || 0) + 1) + '" topLeftCell="A' + (((opts && opts.hdr) || 0) + 2) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>') + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + sd + '</sheetData>' + (opts && opts.merges && opts.merges.length ? '<mergeCells count="' + opts.merges.length + '">' + opts.merges.map(function (r) { return '<mergeCell ref="' + r + '"/>'; }).join('') + '</mergeCells>' : '') + xlsxValidXml(opts && opts.validations) + (opts && opts.landscape ? '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : '') + (imgs.length ? '<drawing r:id="rId1"/>' : '') + '</worksheet>']
+    ['xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="' + NS_R + '">' + (opts && opts.landscape ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') + (opts && opts.freeze ? '<sheetViews><sheetView workbookViewId="0"><pane xSplit="' + opts.freeze.x + '" ySplit="' + opts.freeze.y + '" topLeftCell="' + colName(opts.freeze.x) + (opts.freeze.y + 1) + '" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>' : opts && opts.noFreeze ? '<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>' : '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + (((opts && opts.hdr) || 0) + 1) + '" topLeftCell="A' + (((opts && opts.hdr) || 0) + 2) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>') + (cols ? '<cols>' + cols + '</cols>' : '') + '<sheetData>' + sd + '</sheetData>' + (opts && opts.merges && opts.merges.length ? '<mergeCells count="' + opts.merges.length + '">' + opts.merges.map(function (r) { return '<mergeCell ref="' + r + '"/>'; }).join('') + '</mergeCells>' : '') + xlsxValidXml(opts && opts.validations) + (opts && opts.landscape ? '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : '') + (imgs.length ? '<drawing r:id="rId1"/>' : '') + '</worksheet>']
   ];
   extra.forEach(function (x, i) { files.push(['xl/worksheets/sheet' + (i + 2) + '.xml', xlsxExtraSheetXml(x)]); });
   if (imgs.length) {
@@ -6954,33 +6952,222 @@ function download(blob, fileName) {
   var a = h('a', { href: URL.createObjectURL(blob), download: fileName }); document.body.appendChild(a); a.click();
   setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
-/** Xuất Excel trang HS tổng hợp (OEE): o = { rows, from, to, machineLabel, crewLabel, shiftLabel?, button?, file }. Giờ làm tròn 0,01; % làm tròn 0,1. */
+/** Bộ style cho file Excel OEE: S({ f: font, fill: 1..4, b: viền, nf: 0 chung | 1 #,##0 | 2 0.00 | 3 0.0%, h: 'left|center|right', wrap }) → chỉ số xf (loại trùng); xml() sinh styles.xml. */
+function xlStyleBook() {
+  var FONTS = [['', 10, '000000'], ['b', 10, '000000'], ['b', 16, '1F3864'], ['i', 9, '6B7280'], ['b', 9, 'FFFFFF'], ['b', 14, '1F3864'], ['b', 10, '15803D'], ['b', 10, 'C2410C'], ['b', 10, 'B91C1C'],
+    ['b', 11, '1F3864'], ['', 9, '6B7280'], ['b', 14, 'B91C1C'], ['b', 14, 'C2410C'], ['b', 14, '15803D']];
+  var FILLS = ['1F3864', 'F3F4F6', 'E5E7EB', '2F5597'];               // fill 1 xanh đậm, 2 xám nhạt, 3 xám tổng, 4 xanh dải nhóm
+  var NF = [0, 3, 2, 164], xfs = [], map = {};
+  function S(o) {
+    o = o || {};
+    var f = o.f || 0, fl = o.fill || 0, b = o.b ? 1 : 0, nf = o.nf || 0, hz = o.h || 'left', wr = o.wrap ? 1 : 0, key = [f, fl, b, nf, hz, wr].join('|');
+    if (map[key] === undefined) {
+      map[key] = xfs.length;
+      xfs.push('<xf numFmtId="' + NF[nf] + '" fontId="' + f + '" fillId="' + (fl ? fl + 1 : 0) + '" borderId="' + b + '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="' + hz + '" vertical="center"' + (wr ? ' wrapText="1"' : '') + '/></xf>');
+    }
+    return map[key];
+  }
+  function xml() {
+    var bd = function (t) { return '<' + t + ' style="thin"><color rgb="FFD1D5DB"/></' + t + '>'; };
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0%"/></numFmts>' +
+      '<fonts count="' + FONTS.length + '">' + FONTS.map(function (x) { return '<font>' + (x[0] === 'b' ? '<b/>' : x[0] === 'i' ? '<i/>' : '') + '<sz val="' + x[1] + '"/><color rgb="FF' + x[2] + '"/><name val="Calibri"/></font>'; }).join('') + '</fonts>' +
+      '<fills count="' + (FILLS.length + 2) + '"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+      FILLS.map(function (c) { return '<fill><patternFill patternType="solid"><fgColor rgb="FF' + c + '"/><bgColor indexed="64"/></patternFill></fill>'; }).join('') + '</fills>' +
+      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>' + bd('left') + bd('right') + bd('top') + bd('bottom') + '<diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="' + xfs.length + '">' + xfs.join('') + '</cellXfs></styleSheet>';
+  }
+  S({});                                                              // xf 0 = mặc định
+  return { S: S, xml: xml };
+}
+/** Dựng 1 sheet: put([{ v, s, span }], chiềuCao) – span > 1 tự gộp ô; blank() thêm dòng trống. */
+function xlSheet() {
+  var rows = [], merges = [], heights = {};
+  return {
+    rows: rows, merges: merges, heights: heights,
+    put: function (cells, ht) {
+      var ri = rows.length, row = [], ci = 0;
+      cells.forEach(function (c) {
+        var span = c.span || 1;
+        row.push({ v: c.v === undefined ? null : c.v, s: c.s || 0 });
+        for (var k = 1; k < span; k++) row.push({ v: null, s: c.s || 0 });
+        if (span > 1) merges.push(colName(ci) + (ri + 1) + ':' + colName(ci + span - 1) + (ri + 1));
+        ci += span;
+      });
+      rows.push(row);
+      if (ht) heights[ri] = ht;
+    },
+    blank: function () { rows.push([]); }
+  };
+}
+/** Cộng nhóm dòng OEE (máy × ca): tổng + A / P / OEE tính từ tổng giờ, không lấy trung bình %. Chất lượng chỉ dùng nội bộ để ra OEE. */
+function oeeAggRows(list) {
+  var a = { shots: 0, parts: 0, rej: 0, planQty: 0, plSec: 0, pstop: 0, run: 0, idle: 0, alarm: 0, off: 0, pn: 0, pd: 0 };
+  list.forEach(function (r) {
+    a.shots += r.Shots || 0; a.parts += r.TotalParts || 0; a.rej += r.RejectParts || 0; a.planQty += r.PlanQty || 0;
+    a.plSec += r.PlannedSec || 0; a.pstop += r.PlannedStopSec || 0; a.run += r.RunSec || 0; a.idle += r.IdleSec || 0; a.alarm += r.AlarmSec || 0; a.off += r.OfflineSec || 0;
+    if (r.Performance !== null && r.Performance !== undefined && (r.RunSec || 0) > 0) { a.pn += r.Performance * r.RunSec; a.pd += r.RunSec; }
+  });
+  a.A = a.plSec > 0 ? Math.min(1, a.run / a.plSec) : null;
+  a.P = a.pd > 0 ? a.pn / a.pd : (a.A !== null ? 1 : null);
+  var q = a.parts > 0 ? Math.min(1, (a.parts - Math.min(a.rej, a.parts)) / a.parts) : (a.A !== null ? 1 : null);
+  a.O = a.A === null ? null : (a.run === 0 ? 0 : a.A * a.P * q);
+  a.stopSec = Math.max(0, a.plSec - a.run);
+  a.S = a.plSec > 0 ? a.stopSec / a.plSec : null;
+  a.planPct = a.planQty > 0 ? a.parts / a.planQty : null;
+  return a;
+}
+/** Xuất Excel trang HS tổng hợp (OEE) theo mẫu 3 sheet: Tổng hợp · Chi tiết ca - máy · Danh sách dừng.
+ *  o = { rows, from, to, machineLabel, crewLabel, shiftLabel?, machine?, crew?, button?, file }. Lấy thêm khuôn / KH ca từ /api/oee/shift-detail và các lần dừng từ /api/downtime. */
 function oeeExportExcel(o) {
   var rows = o.rows || [];
   if (!rows.length) { toast('Chưa có dữ liệu để xuất.', true); return; }
-  var hr = function (s) { return s === null || s === undefined ? null : Math.round(s / 36) / 100; };
-  var pc = function (v) { return v === null || v === undefined ? null : Math.round(v * 1000) / 10; };
-  var sum = function (k) { return rows.reduce(function (s, r) { return s + (r[k] || 0); }, 0); };
-  var stopOf = function (r) { return Math.max(0, (r.PlannedSec || 0) - (r.RunSec || 0)); };
-  var head = ['Ngày', 'Ca', 'Máy', 'Khuôn', 'Cavity', 'Kế hoạch (sp)', 'Shot', 'Sản phẩm', 'Lỗi', 'Chạy (h)', 'Dừng (h)', 'Lỗi máy (h)', 'Mất KN (h)',
-    'Giờ kế hoạch (h)', 'Tổng dừng (h)', 'Tỉ lệ dừng %', 'HS thời gian %', 'HS tính năng %', 'Chất lượng %', 'HS tổng hợp %'];
-  var data = rows.map(function (r) {
-    var st = stopOf(r), pl = r.PlannedSec || 0;
-    return [r.ShiftDate ? fmtD(r.ShiftDate) : '', r.ShiftName || '', r.MachineCode || '', r.MoldName || '', r.Cavity, r.PlanQty, r.Shots, r.TotalParts, r.RejectParts,
-      hr(r.RunSec), hr(r.IdleSec), hr(r.AlarmSec), hr(r.OfflineSec), hr(pl), hr(st), pl > 0 ? pc(st / pl) : null,
-      pc(r.Availability), pc(r.Performance), pc(r.Quality), pc(r.OEE)];
-  });
-  var plT = sum('PlannedSec'), stT = Math.max(0, plT - sum('RunSec'));
-  var tot = ['Tổng', '', rows.length + ' dòng', '', null, null, sum('Shots'), sum('TotalParts'), sum('RejectParts'), hr(sum('RunSec')), hr(sum('IdleSec')), hr(sum('AlarmSec')), hr(sum('OfflineSec')),
-    hr(plT), hr(stT), plT > 0 ? pc(stT / plT) : null, null, null, null, null];
-  var out = [[{ v: 'HS tổng hợp (OEE)', s: 1 }],
-    ['Từ ' + fmtD(o.from) + ' đến ' + fmtD(o.to) + ' · Máy: ' + (o.machineLabel || 'Tất cả') + ' · Tổ: ' + (o.crewLabel || 'Tất cả') + (o.shiftLabel ? ' · Ca: ' + o.shiftLabel : '')],
-    head].concat(data, [tot]);
   if (o.button) o.button.disabled = true;
-  try {
-    download(makeXlsx('HS tổng hợp', out, [12, 10, 12, 22, 8, 12, 10, 11, 8, 10, 10, 11, 11, 14, 13, 12, 13, 13, 12, 13], { hdr: 2 }), o.file || 'OEE.xlsx');
-  } catch (e) { toast('Xuất Excel lỗi: ' + (e && e.message ? e.message : e), true); }
-  finally { if (o.button) setTimeout(function () { o.button.disabled = false; }, 600); }
+  var finish = function () { if (o.button) o.button.disabled = false; };
+  toast('Đang tạo file Excel…');
+  var seen = {}, shifts = [], det = {}, evs = [];
+  rows.forEach(function (r) {
+    var d = String(r.ShiftDate).slice(0, 10), k = d + '|' + r.ShiftId;
+    if (r.ShiftId && !seen[k]) { seen[k] = 1; shifts.push({ k: k, date: d, id: r.ShiftId }); }
+  });
+  var chain = Promise.resolve();
+  for (var i = 0; i < shifts.length; i += 6) (function (batch) {
+    chain = chain.then(function () {
+      return Promise.all(batch.map(function (s) {
+        return api('GET', '/api/oee/shift-detail?' + qs({ date: s.date, shiftId: s.id })).then(function (d) { det[s.k] = d; }, function () { });
+      }));
+    });
+  })(shifts.slice(i, i + 6));
+  chain.then(function () {
+    return api('GET', '/api/downtime?' + qs({ machine: o.machine || '', crew: o.crew || '', from: o.from, to: o.to, onlyNoReason: '0', minMinutes: '1' }))
+      .then(function (d) { evs = d || []; }, function () { evs = []; toast('Không tải được danh sách dừng – phần lý do dừng sẽ để trống.', true); });
+  }).then(function () {
+    if (evs.length >= 5000) toast('Danh sách dừng quá dài (5000 dòng) – chỉ lấy các lần dừng mới nhất; nên chọn kỳ ngắn hơn.', true);
+    oeeBuildXlsx(o, rows, det, evs);
+  }).then(finish, function (e) { finish(); toast('Xuất Excel lỗi: ' + (e && e.message ? e.message : e), true); });
+}
+function oeeBuildXlsx(o, rows, det, evs) {
+  var X = xlStyleBook(), S = X.S, r6 = function (v) { return Math.round(v * 1e6) / 1e6; };
+  var hrs = function (sec) { return sec === null || sec === undefined ? null : sec / 3600; };
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; }, dt = function (s) { return s ? fmtD(String(s)) + ' ' + String(s).slice(11, 16) : ''; };
+  // 1. bổ sung khuôn / cavity / KH ca từ chi tiết từng ca
+  rows.forEach(function (r) {
+    var d = det[String(r.ShiftDate).slice(0, 10) + '|' + r.ShiftId], x = null;
+    ((d && d.machines) || []).forEach(function (m) { if (m.MachineId === r.MachineId) x = m; });
+    r.MoldName = x ? (x.MoldName || x.MoldCode || '') : (r.MoldName || '');
+    r.Cavity = x && x.Cavity ? x.Cavity : (r.Cavity || null);
+    r.PlanQty = x && x.PlanQty ? x.PlanQty : (r.PlanQty || null);
+    r._rs = {};
+  });
+  rows = rows.slice().sort(function (a, b) {
+    var sa = String(a.ShiftStart), sb = String(b.ShiftStart);
+    return sa < sb ? -1 : sa > sb ? 1 : (a.MachineCode < b.MachineCode ? -1 : a.MachineCode > b.MachineCode ? 1 : 0);
+  });
+  // 2. gán mỗi lần dừng vào ca × máy chứa thời điểm bắt đầu
+  var byM = {}, rmap = {}, rorder = [], tot = {}, mach = {}, list = [];
+  rows.forEach(function (r) { (byM[r.MachineCode] = byM[r.MachineCode] || []).push(r); });
+  (state.lookups.reasons || []).forEach(function (x) { rmap[x.id] = x; rorder.push(String(x.name).replace(/ \(có kế hoạch\)$/, '')); });
+  (evs || []).forEach(function (e) {
+    var st = String(e.StartTime).slice(0, 19), arr = byM[e.Machine] || [], row = null;
+    for (var i = 0; i < arr.length; i++) if (st >= String(arr[i].ShiftStart).slice(0, 19) && st < String(arr[i].ShiftEnd).slice(0, 19)) { row = arr[i]; break; }
+    if (!row) return;
+    var rm = e.ReasonCode ? rmap[e.ReasonCode] : null, s = Number(e.Status), mi = Number(e.Minutes) || 0;
+    var name = e.ReasonName || (s === 0 ? 'Mất kết nối' : 'Chưa có lý do'), grp = rm ? (rm.cat || '') : (s === 0 ? 'Hệ thống' : 'Khác');
+    var t = tot[name] || (tot[name] = { name: name, grp: grp, n: 0, min: 0 }); t.n += 1; t.min += mi;
+    var mm = mach[row.MachineCode] || (mach[row.MachineCode] = {}); mm[name] = (mm[name] || 0) + mi;
+    row._rs[name] = (row._rs[name] || 0) + mi;
+    list.push({ row: row, e: e, name: name, grp: grp, planned: !!(rm && rm.planned), type: s === 3 ? 'Lỗi' : s === 0 ? 'Mất KN' : 'Dừng', min: mi });
+  });
+  var rcols = [], used = {};
+  rorder.forEach(function (n) { if (tot[n] && !used[n]) { used[n] = 1; rcols.push(n); } });
+  Object.keys(tot).forEach(function (n) { if (!used[n] && n !== 'Chưa có lý do') { used[n] = 1; rcols.push(n); } });
+  if (tot['Chưa có lý do']) rcols.push('Chưa có lý do');
+  // 3. style
+  var sTitle = S({ f: 2 }), sSub = S({ f: 3 }), sSec = S({ f: 9 }), sHdr = S({ f: 4, fill: 1, b: 1, h: 'center', wrap: 1 }), sBand = S({ f: 4, fill: 4, b: 1, h: 'center' });
+  var cell = function (nf, h, tt, f) { return S({ f: f === undefined ? (tt ? 1 : 0) : f, fill: tt ? 3 : 0, b: 1, nf: nf, h: h || (nf ? 'right' : 'left') }); };
+  var lvlF = [8, 7, 6], lvlBig = [11, 12, 13];                         // 0 đỏ · 1 cam · 2 xanh (theo ngưỡng oeeLvl)
+  var pctC = function (v, inv, tt) { return v === null || v === undefined ? cell(3, 'right', tt) : cell(3, 'right', tt, lvlF[oeeLvl(r6(inv ? 1 - v : v))]); };
+  var hd = function (t, span) { return { v: t, s: sHdr, span: span }; };
+  var stat = function (a, tt) {                                        // Shot … OEE (12 cột), dùng chung cho dòng ca và dòng tổng
+    return [{ v: a.shots, s: cell(1, 'right', tt) }, { v: a.parts, s: cell(1, 'right', tt) }, { v: a.rej, s: cell(1, 'right', tt) }, { v: a.planQty || null, s: cell(1, 'right', tt) }, { v: a.planPct, s: cell(3, 'right', tt) },
+      { v: hrs(a.plSec), s: cell(2, 'right', tt) }, { v: hrs(a.run), s: cell(2, 'right', tt) }, { v: hrs(a.stopSec), s: cell(2, 'right', tt) },
+      { v: a.S, s: pctC(a.S, true, tt) }, { v: a.A, s: pctC(a.A, false, tt) }, { v: a.P, s: pctC(a.P, false, tt) }, { v: a.O, s: pctC(a.O, false, tt) }];
+  };
+  var A = oeeAggRows(rows), now = new Date();
+  // ===== Sheet 1: Tổng hợp =====
+  var d1 = xlSheet();
+  d1.put([{ v: 'BÁO CÁO HIỆU SUẤT THIẾT BỊ (OEE) – KB TECH', s: sTitle }], 26);
+  d1.put([{ v: 'Kỳ: ' + fmtD(o.from) + ' – ' + fmtD(o.to) + ' · Máy: ' + (o.machineLabel || 'Tất cả') + ' · Tổ: ' + (o.crewLabel || 'Tất cả') + (o.shiftLabel ? ' · Ca: ' + o.shiftLabel : '') +
+    ' · Xuất lúc: ' + pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()), s: sSub }]);
+  d1.blank();
+  var kl = S({ f: 10, fill: 2, b: 1, h: 'center' }), kn = S({ f: 5, b: 1, nf: 2, h: 'center' });
+  var kbig = function (v, inv) { return v === null || v === undefined ? kn : S({ f: lvlBig[oeeLvl(r6(inv ? 1 - v : v))], b: 1, nf: 3, h: 'center' }); };
+  var spans = [3, 2, 2, 2, 2, 2, 3];
+  var kpi = [['Giờ kế hoạch', hrs(A.plSec), kn], ['Giờ chạy', hrs(A.run), kn], ['Tổng dừng', hrs(A.stopSec), kn], ['Tỉ lệ dừng', A.S, kbig(A.S, true)],
+    ['HS thời gian (A)', A.A, kbig(A.A)], ['HS tính năng (P)', A.P, kbig(A.P)], ['OEE', A.O, kbig(A.O)]];
+  d1.put(kpi.map(function (k, i) { return { v: k[0], s: kl, span: spans[i] }; }), 18);
+  d1.put(kpi.map(function (k, i) { return { v: k[1], s: k[2], span: spans[i] }; }), 30);
+  d1.blank();
+  d1.put([{ v: 'TỔNG HỢP THEO CA', s: sSec }]);
+  d1.put(['Ngày', 'Ca', 'Tổ', 'Số máy', 'Shot', 'Sản phẩm', 'SP lỗi', 'KH ca (sp)', 'Đạt KH', 'Kế hoạch (h)', 'Chạy (h)', 'Tổng dừng (h)', 'Tỉ lệ dừng', 'HS thời gian', 'HS tính năng', 'OEE'].map(function (t) { return hd(t); }), 30);
+  groupOeeByShift(rows).sort(function (a, b) { return String(a.ShiftStart) < String(b.ShiftStart) ? -1 : String(a.ShiftStart) > String(b.ShiftStart) ? 1 : 0; }).forEach(function (g) {
+    d1.put([{ v: fmtD(g.ShiftDate), s: cell(0, 'center') }, { v: g.ShiftName, s: cell(0, 'center') }, { v: g.CrewName || '', s: cell(0, 'center') }, { v: g._rows.length, s: cell(1) }].concat(stat(oeeAggRows(g._rows), false)));
+  });
+  var mcodes = Object.keys(byM);
+  d1.put([{ v: 'TỔNG KỲ', s: cell(0, 'center', true), span: 3 }, { v: mcodes.length, s: cell(1, 'right', true) }].concat(stat(A, true)));
+  d1.blank();
+  d1.put([{ v: 'TOP 10 LÝ DO DỪNG (cả kỳ)', s: sSec }]);
+  d1.put([hd('STT'), hd('Lý do', 3), hd('Nhóm', 2), hd('Số lần'), hd('Phút'), hd('Giờ'), hd('% tổng dừng'), hd('Lũy kế %')], 30);
+  var topAll = Object.keys(tot).map(function (k) { return tot[k]; }).sort(function (a, b) { return b.min - a.min; });
+  var allMin = topAll.reduce(function (s, x) { return s + x.min; }, 0), cum = 0, tn = 0, tm = 0;
+  topAll.slice(0, 10).forEach(function (x, i) {
+    cum += x.min; tn += x.n; tm += x.min;
+    d1.put([{ v: i + 1, s: cell(0, 'center') }, { v: x.name, s: cell(0), span: 3 }, { v: x.grp, s: cell(0), span: 2 }, { v: x.n, s: cell(1) }, { v: Math.round(x.min), s: cell(1) },
+      { v: x.min / 60, s: cell(2) }, { v: allMin > 0 ? x.min / allMin : null, s: cell(3) }, { v: allMin > 0 ? cum / allMin : null, s: cell(3) }]);
+  });
+  if (topAll.length) d1.put([{ v: 'TỔNG', s: cell(0, 'center', true), span: 6 }, { v: tn, s: cell(1, 'right', true) }, { v: Math.round(tm), s: cell(1, 'right', true) }, { v: tm / 60, s: cell(2, 'right', true) },
+    { v: allMin > 0 ? tm / allMin : null, s: cell(3, 'right', true) }, { v: null, s: cell(3, 'right', true) }]);
+  d1.blank();
+  d1.put([{ v: 'TỔNG HỢP THEO MÁY', s: sSec }]);
+  d1.put([hd('Máy'), hd('Kế hoạch (h)'), hd('Chạy (h)'), hd('Tổng dừng (h)'), hd('Tỉ lệ dừng'), hd('HS thời gian'), hd('HS tính năng'), hd('OEE'), hd('Lý do dừng nhiều nhất', 4)], 30);
+  mcodes.map(function (c) { return { code: c, a: oeeAggRows(byM[c]) }; }).sort(function (x, y) { return y.a.stopSec - x.a.stopSec; }).forEach(function (m) {
+    var mm = mach[m.code] || {}, best = null, a = m.a;
+    Object.keys(mm).forEach(function (n) { if (best === null || mm[n] > mm[best]) best = n; });
+    d1.put([{ v: m.code, s: cell(0, 'center') }, { v: hrs(a.plSec), s: cell(2) }, { v: hrs(a.run), s: cell(2) }, { v: hrs(a.stopSec), s: cell(2) }, { v: a.S, s: pctC(a.S, true) }, { v: a.A, s: pctC(a.A) },
+      { v: a.P, s: pctC(a.P) }, { v: a.O, s: pctC(a.O) }, { v: best === null ? '' : best + ' (' + (Math.round(mm[best] / 6) / 10) + ' h)', s: cell(0), span: 4 }]);
+  });
+  // ===== Sheet 2: Chi tiết ca - máy =====
+  var d2 = xlSheet(), band = [['THÔNG TIN', 6], ['SẢN LƯỢNG', 5], ['THỜI GIAN (giờ)', 7], ['HIỆU SUẤT', 4]];
+  if (rcols.length) band.push(['DỪNG THEO LÝ DO (phút)', rcols.length]);
+  d2.put(band.map(function (g) { return { v: g[0], s: sBand, span: g[1] }; }), 20);
+  d2.put(['Ngày', 'Ca', 'Tổ', 'Máy', 'Khuôn / Sản phẩm', 'Cav', 'Shot', 'Sản phẩm', 'SP lỗi', 'KH ca (sp)', 'Đạt KH', 'Kế hoạch (h)', 'Dừng có KH (h)', 'Chạy (h)', 'Dừng (h)', 'Lỗi (h)', 'Mất KN (h)',
+    'Tổng dừng (h)', 'Tỉ lệ dừng', 'HS thời gian', 'HS tính năng', 'OEE'].concat(rcols).map(function (t) { return hd(t); }), 32);
+  rows.forEach(function (r) {
+    var a = oeeAggRows([r]);
+    d2.put([{ v: fmtD(r.ShiftDate), s: cell(0, 'center') }, { v: r.ShiftName, s: cell(0, 'center') }, { v: r.CrewName || '', s: cell(0, 'center') }, { v: r.MachineCode, s: cell(0, 'center') }, { v: r.MoldName || '', s: cell(0) },
+      { v: r.Cavity, s: cell(1, 'center') }, { v: a.shots, s: cell(1) }, { v: a.parts, s: cell(1) }, { v: a.rej, s: cell(1) }, { v: a.planQty || null, s: cell(1) }, { v: a.planPct, s: cell(3) },
+      { v: hrs(a.plSec), s: cell(2) }, { v: hrs(a.pstop), s: cell(2) }, { v: hrs(a.run), s: cell(2) }, { v: hrs(a.idle), s: cell(2) }, { v: hrs(a.alarm), s: cell(2) }, { v: hrs(a.off), s: cell(2) }, { v: hrs(a.stopSec), s: cell(2) },
+      { v: a.S, s: pctC(a.S, true) }, { v: a.A, s: pctC(a.A) }, { v: a.P, s: pctC(a.P) }, { v: a.O, s: pctC(a.O) }]
+      .concat(rcols.map(function (n) { return { v: r._rs[n] ? Math.round(r._rs[n]) : null, s: cell(1) }; })));
+  });
+  d2.put([{ v: 'TỔNG', s: cell(0, 'center', true), span: 6 }, { v: A.shots, s: cell(1, 'right', true) }, { v: A.parts, s: cell(1, 'right', true) }, { v: A.rej, s: cell(1, 'right', true) }, { v: A.planQty || null, s: cell(1, 'right', true) }, { v: A.planPct, s: cell(3, 'right', true) },
+    { v: hrs(A.plSec), s: cell(2, 'right', true) }, { v: hrs(A.pstop), s: cell(2, 'right', true) }, { v: hrs(A.run), s: cell(2, 'right', true) }, { v: hrs(A.idle), s: cell(2, 'right', true) }, { v: hrs(A.alarm), s: cell(2, 'right', true) },
+    { v: hrs(A.off), s: cell(2, 'right', true) }, { v: hrs(A.stopSec), s: cell(2, 'right', true) }, { v: A.S, s: pctC(A.S, true, true) }, { v: A.A, s: pctC(A.A, false, true) }, { v: A.P, s: pctC(A.P, false, true) }, { v: A.O, s: pctC(A.O, false, true) }]
+    .concat(rcols.map(function (n) { return { v: Math.round(tot[n].min), s: cell(1, 'right', true) }; })));
+  // ===== Sheet 3: Danh sách dừng =====
+  var d3 = xlSheet();
+  d3.put(['Ngày ca', 'Ca', 'Máy', 'Khuôn', 'Bắt đầu', 'Kết thúc', 'Thời lượng (phút)', 'Loại', 'Lý do', 'Nhóm lý do', 'Có kế hoạch', 'Người nhập', 'Ghi chú'].map(function (t) { return hd(t); }), 30);
+  list.sort(function (a, b) { var x = String(a.e.StartTime), y = String(b.e.StartTime); return x < y ? -1 : x > y ? 1 : 0; }).forEach(function (x) {
+    var e = x.e, r = x.row;
+    d3.put([{ v: fmtD(r.ShiftDate), s: cell(0, 'center') }, { v: r.ShiftName, s: cell(0, 'center') }, { v: r.MachineCode, s: cell(0, 'center') }, { v: r.MoldName || '', s: cell(0) },
+      { v: dt(e.StartTime), s: cell(0, 'center') }, { v: dt(e.EndTime), s: cell(0, 'center') }, { v: Math.round(x.min), s: cell(1) }, { v: x.type, s: cell(0, 'center') }, { v: x.name, s: cell(0) }, { v: x.grp, s: cell(0) },
+      { v: x.planned ? 'x' : '', s: cell(0, 'center') }, { v: e.UpdatedBy || '', s: cell(0) }, { v: e.Note || '', s: cell(0) }]);
+  });
+  var w2 = [12, 10, 8, 8, 22, 6, 9, 10, 8, 11, 9, 11, 11, 10, 10, 9, 10, 11, 10, 11, 11, 9].concat(rcols.map(function () { return 11; }));
+  download(makeXlsx('Tổng hợp', d1.rows, [12, 10, 9, 9, 9, 11, 9, 12, 10, 12, 11, 12, 10, 11, 11, 10],
+    { plain: true, stylesXml: X.xml(), merges: d1.merges, rowHeights: d1.heights, noFreeze: true, landscape: true,
+      extraSheets: [{ name: 'Chi tiết ca - máy', rows: d2.rows, widths: w2, opts: { plain: true, merges: d2.merges, rowHeights: d2.heights, freezeY: 2, landscape: true } },
+        { name: 'Danh sách dừng', rows: d3.rows, widths: [12, 10, 8, 22, 17, 17, 11, 8, 26, 14, 9, 16, 30], opts: { plain: true, merges: d3.merges, rowHeights: d3.heights, freezeY: 1, landscape: true } }] }),
+    o.file || 'OEE.xlsx');
 }
 
 /** Đọc sheet đầu tiên của file .xlsx → mảng mảng chuỗi/số. all = true → mọi sheet: [{ name, rows }]. */
