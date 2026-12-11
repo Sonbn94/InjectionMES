@@ -101,3 +101,4 @@
 96_Mold24_TenSumi.sql       *
 97_AgentQuyenCotDreaming.sql   *
 98_AgentQuyenSetpoint.sql   *
+100_LyDoDungKhuVuc.sql      *

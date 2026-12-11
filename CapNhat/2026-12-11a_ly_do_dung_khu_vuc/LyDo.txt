@@ -1,0 +1,1 @@
+﻿anh Sơn 11/12: muốn tự chọn lý do dừng thuộc khu vực Kỹ thuật & Khuôn hay Vận hành & Khác trên giao diện MES thay vì hardcode trong app.js.

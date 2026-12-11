@@ -1,0 +1,2 @@
+﻿anh Sơn 11/12: trang HS tổng hợp (OEE) cần thấy tổng giờ dừng và tỉ lệ dừng (= Giờ kế hoạch − Giờ chạy) và xuất báo cáo ra Excel.
+Thay đổi: app.js thêm cột/KPI Tổng dừng + Tỉ lệ dừng; nút Xuất Excel / Excel ca (oeeExportExcel) thay CSV và In A4. Không SQL, không dừng dịch vụ.

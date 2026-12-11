@@ -8,6 +8,24 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-11b_oee_tong_dung_excel – HS tổng hợp: thêm Tổng dừng / Tỉ lệ dừng, xuất Excel thay CSV và In A4
+- **Lý do:** anh Sơn 11/12: trang HS tổng hợp (OEE) cần thấy ngay tổng giờ dừng và tỉ lệ dừng (= Giờ kế hoạch − Giờ chạy, gồm dừng, lỗi, mất kết nối) và xuất báo cáo ra Excel.
+- **Thay đổi (chỉ `app.js`, không SQL, không đổi `MesWeb.exe`):** `groupOeeByShift` tính `StopTotSec`/`StopPct` (cộng từ tổng giờ, không trung bình %). Bảng ca và bảng chi tiết có thêm cột \"Tổng dừng (h)\" + \"Tỉ lệ dừng\" (tô màu theo ngưỡng HS thời gian), hộp KPI \"Tỉ lệ dừng\" ở màn tổng kỳ và chi tiết ca, dòng điện thoại thêm \"· Dừng x% (yh)\". Thay nút \"Xuất CSV\" (`listPage` thêm tùy chọn `noCsv`), \"CSV ca\" và \"In A4 Phiếu ca\" bằng \"Xuất Excel\" / \"Excel ca\" (hàm mới `oeeExportExcel`, dùng `makeXlsx`); bỏ `printOeeShift`; tách `zipStoredBlob` khỏi `makeXlsx`.
+- **Kiểm tra:** `node --check` app.js + sw.js; chạy thử `oeeExportExcel` trong Node (file .xlsx hợp lệ, đủ 20 cột + dòng tổng); giao diện trang OEE trên MES_THU ở 3 cỡ 1366×768 / 768×1024 / 375×812.
+- **Cài:** gói `CapNhat\2026-12-11b_oee_tong_dung_excel` (Js + Shell). Không dừng dịch vụ nào.
+- **Quay lại:** khôi phục `Web\wwwroot\app.js` từ `Backup\` của gói này (nút CSV / In A4 trở lại).
+
+---
+
+## 2026-12-11a_ly_do_dung_khu_vuc – Chọn khu vực cho lý do dừng ngay trên Danh mục
+- **Lý do:** anh Sơn 11/12: muốn tự chọn lý do dừng thuộc khu vực Kỹ thuật & Khuôn hay Vận hành & Khác trên giao diện MES thay vì hardcode trong app.js.
+- **Thay đổi:** SQL `100_LyDoDungKhuVuc.sql` thêm cột `dbo.StopReason.Area` (nvarchar(20) NULL; 'Kỹ thuật'/'Vận hành'; điền sẵn MAYHONG, KHUON, KHUONKH, CHATLUONG = Kỹ thuật, còn lại Vận hành). `Api.cs`: Danh mục → Lý do dừng có cột "Khu vực" (select), Lookups trả thêm `area` (có kiểm AreaInstalled nên chạy được khi chưa có cột). `app.js` `reasonPad()` xếp cụm theo area, chưa gán thì theo mã mặc định; lý do "(có kế hoạch)" luôn vào cụm Có kế hoạch.
+- **Kiểm tra:** build MesWeb, node --check, trang catalog 3 cỡ 0 lỗi, SQL 100 trên MES_THU 12 dòng điền đúng.
+- **Cài:** gói `CapNhat\2026-12-11a_ly_do_dung_khu_vuc` (Web + Js + SQL 100). Chưa cài do phiên không có quyền admin – cần anh Sơn chạy `CAP_NHAT.bat` (Run as administrator). Backup: sẽ tạo khi cài (`Backup\`).
+- **Quay lại:** cột Area vô hại, có thể bỏ nguyên; hoàn tác web bằng bản MesWeb/app.js trước trong Backup.
+
+---
+
 ## 2026-12-10i_drift_chinh_setting – MES Agent: không báo trôi khi setting LIÊN QUAN vừa đổi trong cửa sổ
 - **Lý do:** anh Sơn 10/12: A-22 báo 21:11 ChargeTime +27 %, InjTime +97 %, nhiệt vòi tụt — thực tế 20:10–21:31 thợ chỉnh liên tục (ScrewRpm 150→120, BackPress 60→35, InjSpeed1/2 125→45→95, VPPos 10→8, nhiệt hạ 280 rồi 320). Anh chốt: thông số trôi có setting liên quan đổi trong cửa sổ → bỏ thông số đó (chỉnh lúc chạy đã có PARAM_CHURN).
 - **Thay đổi:** (1) `db.py` truy vấn nội bộ `setpoint_changes_window` (ParamChange trong `drift_window_h` giờ, quyền cột từ SQL 97 – không SQL mới). (2) `watcher.py` bảng `_DRIFT_RELATED_DEFAULT` (ChargeTime/ChargeEnd/Plast*/Backflow ↔ ScrewRpm*, BackPress*, RecPos*, Decompress, nhiệt xi lanh…; InjTime/VpTime ↔ InjSpeed*, InjPos*, VPPos, RecPos*, nhiệt…; InjPress*/VPPress* thêm InjPressMax, BackPress*; HoldPress* ↔ HoldPress*/HoldTime*/VPPos; Cushion* ↔ HoldPress*, HoldTime*, VPPos, RecPos*, InjSpeed*, BackPress*…; CycleTime* ↔ CoolTime, HoldTime*, MoldOpen*/Close*, Eject*…; `…Act` ↔ setting cùng tên bỏ `Act`), ghi đè được bằng `worker.drift_related`; `build_drift_events(..., changes, skipped)` bỏ thông số khớp, log INFO "PROCESS_DRIFT bỏ qua máy X: … do chỉnh setting liên quan".
@@ -3039,3 +3057,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-10g_dreaming_p5** lúc 2026-12-10 17:23:10 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10g_dreaming_p5_20261210_172258`
 
 > **Đã cài gói 2026-12-10h_drift_setpoint** lúc 2026-12-10 21:48:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-10h_drift_setpoint_20261210_214822`
+
+> **Đã cài gói 2026-12-11a_ly_do_dung_khu_vuc** lúc 2026-12-11 12:47:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-11a_ly_do_dung_khu_vuc_20261211_124737`
+
+> **Đã cài gói 2026-12-11b_oee_tong_dung_excel** lúc 2026-12-11 14:04:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-11b_oee_tong_dung_excel_20261211_140402`

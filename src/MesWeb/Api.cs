@@ -244,7 +244,7 @@ namespace MesWeb
                     "ISNULL(N' – ' + NULLIF(ProductName, N''), N'') + N' (' + CAST(StdCycleSec AS nvarchar(20)) + N' s)' AS name FROM dbo.Mold WHERE Active = 1 ORDER BY Model, Item, MoldNo, Code"),
                 "shifts", Sql.Query("SELECT ShiftId AS id, Name AS name, CONVERT(char(5), StartTime, 108) AS s, CONVERT(char(5), EndTime, 108) AS e FROM dbo.Shift WHERE Active = 1 ORDER BY StartTime"),
                 "reasons", OptionsInstalled()
-                    ? Sql.Query("SELECT Code AS id, Name + CASE WHEN IsPlanned = 1 THEN N' (có kế hoạch)' ELSE N'' END AS name, Icon AS icon, Category AS cat, IsPlanned AS planned " +
+                    ? Sql.Query("SELECT Code AS id, Name + CASE WHEN IsPlanned = 1 THEN N' (có kế hoạch)' ELSE N'' END AS name, Icon AS icon, Category AS cat, IsPlanned AS planned" + (AreaInstalled() ? ", Area AS area" : "") + " " +
                                 "FROM dbo.StopReason WHERE Active = 1 ORDER BY SortOrder, Category, Name")
                     : Sql.Query("SELECT Code AS id, Name + CASE WHEN IsPlanned = 1 THEN N' (có kế hoạch)' ELSE N'' END AS name FROM dbo.StopReason ORDER BY Category, Name"),
                 "defects", AnalysisApi.Installed() ? Sql.Query("SELECT Code AS id, Name AS name, Category AS cat" + (OptionsInstalled() ? ", Icon AS icon" : "") +
@@ -289,6 +289,15 @@ namespace MesWeb
             try { _sysCat = Convert.ToInt32(Sql.Scalar("SELECT CASE WHEN OBJECT_ID(N'dbo.RejectKind') IS NOT NULL AND OBJECT_ID(N'dbo.ParamLabel') IS NOT NULL THEN 1 ELSE 0 END")) == 1; }
             catch { _sysCat = false; }
             return _sysCat.Value;
+        }
+
+        static bool? _areaInst;
+        /// <summary>Đã cài SQL 100 (cột StopReason.Area – khu vực Kỹ thuật / Vận hành) chưa.</summary>
+        static bool AreaInstalled()
+        {
+            if (_areaInst == true) return true;
+            _areaInst = Convert.ToInt32(Sql.Scalar("SELECT CASE WHEN COL_LENGTH(N'dbo.StopReason', N'Area') IS NOT NULL THEN 1 ELSE 0 END")) == 1;
+            return _areaInst.Value;
         }
 
         static bool? _optInst;
@@ -1513,7 +1522,7 @@ namespace MesWeb
                 C("Note", "text", "Ghi chú") } } },
             // Icon = tên icon Tabler (tabler.io/icons), chọn trong bảng icon trên web; Đang dùng bỏ tích = ẩn khỏi bảng chọn, lịch sử vẫn giữ (26/11/2026 – SQL 36)
             { "stopreason", new Table { Name = "StopReason", Title = "Lý do dừng", Key = "Code", Identity = false, OrderBy = "SortOrder, Category, Code", Unique = new[] { "Code" }, Cols = new[] {
-                C("Code", "text", "Mã", true).H("chữ / số không dấu, tối đa 10 ký tự, vd. MAYHONG"), C("Name", "text", "Tên lý do", true), C("Category", "text", "Nhóm"), C("Icon", "icon", "Icon").H("tên icon Tabler, vd. tool"),
+                C("Code", "text", "Mã", true).H("chữ / số không dấu, tối đa 10 ký tự, vd. MAYHONG"), C("Name", "text", "Tên lý do", true), C("Category", "text", "Nhóm"), C("Area", "select", "Khu vực", false, "Kỹ thuật", "Vận hành").H("khu vực hiện trên bảng chọn lý do dừng; lý do có kế hoạch luôn vào cụm Có kế hoạch"), C("Icon", "icon", "Icon").H("tên icon Tabler, vd. tool"),
                 C("IsPlanned", "bool", "Có kế hoạch").H("1 = dừng có kế hoạch, không tính vào OEE", "Có kế hoạch (không tính vào OEE)"), C("SortOrder", "int", "Thứ tự", true), C("Active", "bool", "Đang dùng") } } },
             // SQL 80 (07/12/2026): danh mục lý do dừng cấp 2 (chi tiết hiện thành chip khi chọn lý do cấp 1)
             { "stopreasonl2", new Table { Name = "StopReasonL2", Title = "Lý do dừng cấp 2", Key = "Id", Identity = true, OrderBy = "ReasonCode, SortOrder, Name", Unique = new[] { "ReasonCode", "Name" }, Cols = new[] {

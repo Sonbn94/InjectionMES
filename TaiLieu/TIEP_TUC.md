@@ -1,4 +1,4 @@
-﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 08/12/2026, đến gói 2026-12-08b)
+﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 11/12/2026, đến gói 2026-12-11b)
 
 > Quy tắc: chỉ ghi **trạng thái hiện tại, quy tắc còn hiệu lực và việc còn mở**. Chi tiết từng gói nằm ở `LICH_SU_CAP_NHAT.md` – không chép nhật ký gói vào đây. Việc xong thì xóa khỏi mục 5; quy tắc bị thay thì sửa dòng cũ, không chồng thêm.
 > Quy trình làm việc của Claude: `..\CLAUDE.md` + `.claude\skills\`. Kiến trúc / quy ước / edge-case: `.agents\skills\injection-mes\`. Tính năng: `TINH_NANG.md`. Hướng mở rộng: `KE_HOACH_MO_RONG.md`.
