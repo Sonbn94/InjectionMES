@@ -1715,8 +1715,13 @@ function fanucScreen(d, onTab) {
     var OF = { 2: 'TẮT', 3: 'BẬT' }, ON = { VP: ['HeatNozzleOn', OF], N1: ['HeatN1On', OF], N2: ['HeatN2On', OF], N3: ['HeatN3On', OF], KD: ['HeatHopperOn', OF] };
     g.appendChild(lab('Bật/tắt')); Z.forEach(function (z) { g.appendChild(raw(ON[z[0]][0], ON[z[0]][1])); }); g.appendChild(lab(''));
     var barrel = h('div', { class: 'fbarrel' }, Z.map(function (z) { return h('div', { class: 'z' + (z[0] === 'KD' ? ' kd' : '') }, [h('b', { text: z[0] }), h('span', { text: (V[z[2]] !== undefined ? V[z[2]] === null : V[z[1]] === undefined) ? '—' : f(V[z[2]] !== undefined ? V[z[2]] : V[z[1]], 1) + '°' })]); }));
-    return [panel([lab('NHIỆT ĐỘ – Vòi / nòng', 'fname'), lab('Nhiệt trục vít', 'gap'), raw('HeatScrewOn', { 0: 'TẮT', 1: 'BẬT' }),
-      lab('Đồng bộ', 'gap'), raw('HeatSyncMode', { 0: 'TẮT', 1: 'BẬT', 11: 'Tăng điện thấp 70%', 21: 'Tăng điện thấp 50%' })], [barrel, g])];
+    var p = panel([lab('NHIỆT ĐỘ – Vòi / nòng', 'fname'), lab('Nhiệt trục vít', 'gap'), raw('HeatScrewOn', { 0: 'TẮT', 1: 'BẬT' }),
+      lab('Đồng bộ', 'gap'), raw('HeatSyncMode', { 0: 'TẮT', 1: 'BẬT', 11: 'Tăng điện thấp 70%', 21: 'Tăng điện thấp 50%' })], [barrel, g]);
+    p.style.flex = '1';
+    return [p];
+	
+	//return [panel([lab('NHIỆT ĐỘ – Vòi / nòng', 'fname'), lab('Nhiệt trục vít', 'gap'), raw('HeatScrewOn', { 0: 'TẮT', 1: 'BẬT' }),
+    //lab('Đồng bộ', 'gap'), raw('HeatSyncMode', { 0: 'TẮT', 1: 'BẬT', 11: 'Tăng điện thấp 70%', 21: 'Tăng điện thấp 50%' })], [barrel, g])];
   }
 
   // ---------------- trang KHUÔN / PIN ĐẨY
@@ -1781,9 +1786,25 @@ function fanucScreen(d, onTab) {
 
   var TABS = [['inject', 'PHUN\nLẤY NHỰA'], ['temp', 'NHIỆT ĐỘ'], ['mold', 'KHUÔN\nPIN ĐẨY'], ['all', 'TẤT CẢ\nTHÔNG SỐ']];
   var tabs = h('div', { class: 'ftabs' }, TABS.map(function (t) { return h('button', { class: t[0] === d.tab ? 'on' : '', text: t[1], onclick: function () { onTab(t[0]); } }); }));
-  var main = h('div', { class: 'fmain' }, d.tab === 'temp' ? pageTemp() : d.tab === 'mold' ? pageMold() : pageInject());
+  function wrapPage(kids, active) {
+    return h('div', {
+      class: 'fpage',
+      style: 'grid-area:1/1;display:flex;flex-direction:column;gap:inherit;min-width:0;' +
+        (active ? '' : 'visibility:hidden;pointer-events:none;')
+    }, kids);
+  }
+  var pages = d.tab === 'temp'
+    ? [wrapPage(pageInject(), false), wrapPage(pageTemp(), true)]
+    : d.tab === 'mold'
+      ? [wrapPage(pageInject(), false), wrapPage(pageMold(), true)]
+      : [wrapPage(pageInject(), true)];
+  var main = h('div', { class: 'fmain', style: 'display:grid;flex:1' }, pages);
   var legend = h('div', { class: 'flegend' }, [h('span', { class: 'fv chg', text: '0.00' }), ' đổi trong 24 giờ qua (rê chuột xem giá trị cũ) · ', h('span', { class: 'fv na', text: '—' }), ' máy chưa gửi giá trị (FOCAS / MOLD24) · rê chuột trên ô để xem tên tag']);
-  return h('div', { class: 'fanuc' }, [head, h('div', { class: 'fbody' }, [h('div', { class: 'fleft' }, [main, tabs]), side]), legend, h('div', { class: 'fbottom' }, tb)]);
+  return h('div', { class: 'fanuc' }, [head, h('div', { class: 'fbody', style: 'align-items:stretch' }, [h('div', { class: 'fleft', style: 'display:flex;flex-direction:column' }, [main, tabs]), side]), legend, h('div', { class: 'fbottom' }, tb)]);
+  
+  //var main = h('div', { class: 'fmain' }, d.tab === 'temp' ? pageTemp() : d.tab === 'mold' ? pageMold() : pageInject());
+  //var legend = h('div', { class: 'flegend' }, [h('span', { class: 'fv chg', text: '0.00' }), ' đổi trong 24 giờ qua (rê chuột xem giá trị cũ) · ', h('span', { class: 'fv na', text: '—' }), ' máy chưa gửi giá trị (FOCAS / MOLD24) · rê chuột trên ô để xem tên tag']);
+  //return h('div', { class: 'fanuc' }, [head, h('div', { class: 'fbody' }, [h('div', { class: 'fleft' }, [main, tabs]), side]), legend, h('div', { class: 'fbottom' }, tb)]);
 }
 
 // ------------------------------------------------------------ Tra cứu thông số
