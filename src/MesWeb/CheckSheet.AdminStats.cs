@@ -142,8 +142,8 @@ namespace MesWeb
             catch (Exception ex) { Program.Log("Check sheet: tóm tắt quá hạn: " + ex.Message); }
             try { ng = DetectNg(new NotifyApi.Rule { Thr = 24 }).Count; } catch (Exception ex) { Program.Log("Check sheet: tóm tắt NG: " + ex.Message); }
             int actions = 0, mold = 0;
-            try { if (ActionsInstalled()) actions = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsAction WHERE Status IN ('New','Doing')")); } catch { }
-            try { foreach (var p in PendingAfterMold()) { mold++; moldList.Add(Json.Obj("templateId", p["templateId"], "template", p["template"], "machineId", p["machineId"], "machine", p["machine"], "mold", p["mold"], "since", p["since"])); } } catch { }
+            try { if (ActionsInstalled()) actions = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsAction WHERE Status IN ('New','Doing')")); } catch (Exception ex) { Program.Log("Check sheet: tóm tắt hành động NG: " + ex.Message); }
+            try { foreach (var p in PendingAfterMold()) { mold++; moldList.Add(Json.Obj("templateId", p["templateId"], "template", p["template"], "machineId", p["machineId"], "machine", p["machine"], "mold", p["mold"], "since", p["since"])); } } catch (Exception ex) { Program.Log("Check sheet: tóm tắt sau thay khuôn: " + ex.Message); }
             // lateList / moldList: chi tiết để trang Check sheet chỉ rõ mẫu / máy nào đang quá hạn (26/11/2026)
             return Json.Obj("late", late, "ng", ng, "actions", actions, "mold", mold, "lateList", lateList, "moldList", moldList);
         }

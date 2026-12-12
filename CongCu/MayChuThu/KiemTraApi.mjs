@@ -1,4 +1,4 @@
-// Kiem tra smoke API backend InjectionMES tren MAY CHU THU (MES_THU, cong 8099) - chi goi GET doc du lieu.
+// Kiem tra smoke API & bao mat backend InjectionMES tren MAY CHU THU (MES_THU, cong 8099) - chi goi GET doc du lieu.
 // Chay: node CongCu\MayChuThu\KiemTraApi.mjs [--url=http://localhost:8099]
 
 import fs from 'node:fs';
@@ -30,32 +30,108 @@ function extractCookies(res) {
 }
 
 const ENDPOINTS = [
+  // Core & Auth & System
   '/api/session',
   '/api/lookups',
   '/api/overview',
   '/api/users',
   '/api/access',
   '/api/audit',
+  '/api/menu',
+  '/api/system/ui',
+  '/api/system/settings',
+  '/api/vpn',
+  '/api/bugs',
+  '/api/upload/files',
+  // OEE, Alarms, Downtime, Shots
   '/api/oee',
   '/api/alarms',
   '/api/downtime',
   '/api/downtime/groups',
   '/api/downtime/pending',
   '/api/downtime/unassigned',
+  '/api/downtime/log',
+  // Analysis & Rejects
+  '/api/rejects',
+  '/api/analysis/defects',
+  '/api/analysis/stops',
+  '/api/analysis/molds',
+  '/api/analysis/changeovers',
+  // Mold changes, Catalog, Crew, Conditions
   '/api/moldchanges',
   '/api/moldchanges/techs',
   '/api/molds/mounted',
   '/api/catalog/Machine',
   '/api/catalog/Mold',
   '/api/crew/current',
+  '/api/cond/molds',
+  // MoldShot, OCR, MoldCounter, ShotReport
   '/api/molds/ocr-config',
   '/api/moldshot',
   '/api/moldshot/log',
   '/api/moldcounter/summary',
   '/api/moldcounter/needread',
+  '/api/moldcounter/overshot',
+  '/api/shotreport/list',
+  // CheckSheet
   '/api/checksheet/templates',
-  '/api/checksheet/summary'
+  '/api/checksheet/summary',
+  '/api/checksheet/actions',
+  '/api/checksheet/machine-flags',
+  '/api/checksheet/photos',
+  '/api/checksheet-admin/templates',
+  // Plan (KHSX)
+  '/api/plan/progress',
+  '/api/plan/import',
+  '/api/plan/changes',
+  '/api/plan/shift',
+  '/api/plan/match',
+  '/api/overview/plan',
+  '/api/oee/plan',
+  // Backup, CommMonitor, Notify
+  '/api/backup/settings',
+  '/api/backup/runs',
+  '/api/backup/files',
+  '/api/comm/overview',
+  '/api/comm/system',
+  '/api/comm/outages',
+  '/api/notify/me',
+  '/api/notify/settings',
+  '/api/notify/log',
+  '/api/notify/subs'
 ];
+
+async function kiemTraBaoMat() {
+  let secFail = 0;
+
+  // 1. Chua dang nhap goi /api/overview -> bat buoc 401
+  const r1 = await fetch(baseUrl + '/api/overview');
+  if (r1.status === 401) console.log('  [OK]  SEC: /api/overview (chua dang nhap) -> 401');
+  else { console.error('  [LOI] SEC: /api/overview (chua dang nhap) -> HTTP ' + r1.status + ' (ky vong 401)'); secFail++; }
+
+  // 2. Chua dang nhap goi /api/users -> bat buoc 401
+  const r2 = await fetch(baseUrl + '/api/users');
+  if (r2.status === 401) console.log('  [OK]  SEC: /api/users (chua dang nhap) -> 401');
+  else { console.error('  [LOI] SEC: /api/users (chua dang nhap) -> HTTP ' + r2.status + ' (ky vong 401)'); secFail++; }
+
+  // 3. POST khong co header X-MES: 1 -> bat buoc 403 (chong CSRF)
+  const r3 = await fetch(baseUrl + '/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'x', password: 'y' })
+  });
+  if (r3.status === 403) console.log('  [OK]  SEC: POST /api/login (thieu X-MES) -> 403');
+  else { console.error('  [LOI] SEC: POST /api/login (thieu X-MES) -> HTTP ' + r3.status + ' (ky vong 403)'); secFail++; }
+
+  // 4. Header bao mat co ban tren /api/session
+  const r4 = await fetch(baseUrl + '/api/session');
+  const nosniff = (r4.headers.get('x-content-type-options') || '').toLowerCase() === 'nosniff';
+  const xfo = (r4.headers.get('x-frame-options') || '').toUpperCase() === 'DENY';
+  if (nosniff && xfo) console.log('  [OK]  SEC: headers X-Content-Type-Options=nosniff, X-Frame-Options=DENY');
+  else { console.error('  [LOI] SEC: thieu security header (nosniff=' + nosniff + ', xfo=' + xfo + ')'); secFail++; }
+
+  return secFail;
+}
 
 async function main() {
   const tk = docTaiKhoanThu();
@@ -65,6 +141,8 @@ async function main() {
   }
 
   const t0 = Date.now();
+  let fail = await kiemTraBaoMat();
+
   const loginRes = await fetch(baseUrl + '/api/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-MES': '1' },
@@ -81,7 +159,6 @@ async function main() {
     process.exit(1);
   }
 
-  let fail = 0;
   let skipped = 0;
   for (const ep of ENDPOINTS) {
     const s0 = Date.now();
@@ -117,7 +194,7 @@ async function main() {
 
   const totalMs = Date.now() - t0;
   const skipNote = skipped > 0 ? ', ' + skipped + ' tinh nang dang tat' : '';
-  console.log('TONG API SMOKE: ' + ENDPOINTS.length + ' endpoint - ' + fail + ' loi' + skipNote + ' (' + totalMs + 'ms)');
+  console.log('TONG API SMOKE: ' + ENDPOINTS.length + ' endpoint + 4 bao mat - ' + fail + ' loi' + skipNote + ' (' + totalMs + 'ms)');
   process.exit(fail > 0 ? 1 : 0);
 }
 

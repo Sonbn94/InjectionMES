@@ -1,23 +1,23 @@
-﻿CẬP NHẬT – 2026-12-12 13:30:39
+﻿CẬP NHẬT – 2026-12-12 13:42:40
 Lưu ý: còn 2 gói cũ hơn chưa cài: 2026-12-12c_cap_nhat_giao_dien_tach_nho, 2026-12-12d_cap_nhat_js – chạy lại CAP_NHAT.bat sau gói này nếu cần.
-Gói: 2026-12-12p_tach_checksheet_shotreport
+Gói: 2026-12-12q_siet_log_va_test_62_api
 Lý do / nội dung:
    Ngày: 12/12/2026
-   Lý do: anh Sơn 12/12: Ưu tiên 2 (Đợt 4 - Hoàn tất): Tách 2 file C# trên 1.000 dòng cuối cùng (CheckSheet.cs và ShotReport.cs) thành partial class, đưa 100% file C# trong src/MesWeb về dưới 1.000 dòng
-   Thay đổi: Tách CheckSheet.cs (1.200 dòng) -> CheckSheet.cs (631) + CheckSheet.AdminStats.cs (586) và ShotReport.cs (1.112 dòng) -> ShotReport.cs (568) + ShotReport.Formats.cs (561); cập nhật MesWeb.csproj. Giữ nguyên 100% logic, không sửa SQL, không dừng InjectionCollector. Không SQL, không dừng InjectionCollector.
+   Lý do: anh Sơn 12/12: Ưu tiên 3 (Đợt 2): Siết log lỗi cho 6 khối catch rỗng còn lại trong Notify/ShotReport/CheckSheet và mở rộng KiemTraApi.mjs lên 62 endpoint GET + 4 kiểm thử bảo mật chủ động (401/403 CSRF/Security Headers)
+   Thay đổi: Ghi Program.Log cho 6 khối catch rỗng trọng yếu trong Notify.cs, ShotReport.cs, CheckSheet.AdminStats.cs; mở rộng CongCu/MayChuThu/KiemTraApi.mjs từ 25 lên 62 API GET phủ toàn bộ phân hệ và thêm 4 kiểm thử bảo mật (chưa đăng nhập 401, thiếu X-MES 403, header nosniff + X-Frame-Options). Không sửa SQL, không dừng InjectionCollector. Không SQL, không dừng InjectionCollector.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12p_tach_checksheet_shotreport_20261212_133039\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12q_siet_log_va_test_62_api_20261212_134240\Web
    + MesWeb.exe
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261212.log:
-     2026-12-12 13:19:08 Lý do dừng tự động: đã gán 4 sự kiện.
-     2026-12-12 13:24:08 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-12 13:30:40 === MesWeb đã dừng ===
-     2026-12-12 13:30:43 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-12 13:30:43 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-12 13:42:14 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-12 13:42:40 === MesWeb đã dừng ===
+     2026-12-12 13:42:48 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-12 13:42:48 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-12 13:42:49 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 28/10–01/01, PO tuần 37 mã, bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12p_tach_checksheet_shotreport_20261212_133039\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12q_siet_log_va_test_62_api_20261212_134240\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

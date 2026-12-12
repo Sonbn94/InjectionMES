@@ -93,7 +93,7 @@ namespace MesWeb
                     object a; if (j.TryGetValue("auto", out a) && a is bool) s.Auto = (bool)a;
                 }
             }
-            catch (Exception) { }
+            catch (Exception ex) { Program.Log("Báo cáo shot: lỗi đọc cấu hình WebSetting: " + ex.Message); }
             return s;
         }
 

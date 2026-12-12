@@ -142,7 +142,7 @@ namespace MesWeb
         {
             var c = new Cfg();
             Dictionary<string, object> j = null;
-            try { var v = Sql.Scalar("SELECT Value FROM dbo.WebSetting WHERE Name = N'Notify'") as string; if (!string.IsNullOrEmpty(v)) j = MiniJson.Parse(v) as Dictionary<string, object>; } catch { }
+            try { var v = Sql.Scalar("SELECT Value FROM dbo.WebSetting WHERE Name = N'Notify'") as string; if (!string.IsNullOrEmpty(v)) j = MiniJson.Parse(v) as Dictionary<string, object>; } catch (Exception ex) { Program.Log("Thông báo: lỗi đọc cấu hình WebSetting: " + ex.Message); }
             if (j != null) Fill(c, j);
             foreach (var d in Defs) if (!c.Rules.ContainsKey(d.Code)) c.Rules[d.Code] = DefaultRule(d);
             return c;
@@ -739,7 +739,7 @@ namespace MesWeb
                             i.Vars["noi_dung"] = "Không có dữ liệu máy mới từ " + ((DateTime)last).ToString("HH:mm dd/MM") + ". Kiểm tra dịch vụ InjectionCollector trên server.";
                             list.Add(i);
                         }
-                        try { list.AddRange(BackupApi.Detect()); } catch { }   // trang Sao lưu dữ liệu: lần sao lưu lỗi / nơi lưu ngoài quá hạn (26/11/2026)
+                        try { list.AddRange(BackupApi.Detect()); } catch (Exception ex) { Program.Log("Thông báo: lỗi kiểm tra sao lưu (BackupApi.Detect): " + ex.Message); }   // trang Sao lưu dữ liệu: lần sao lưu lỗi / nơi lưu ngoài quá hạn (26/11/2026)
                         try   // sao lưu DB (02:00 mỗi đêm): quá 26 giờ chưa có bản mới → báo (26/11/2026)
                         {
                             int nb; var bk = CommMonitorApi.LastBackup(out nb);
@@ -752,7 +752,7 @@ namespace MesWeb
                                 list.Add(i);
                             }
                         }
-                        catch { }
+                        catch (Exception ex) { Program.Log("Thông báo: lỗi kiểm tra sao lưu DB gần nhất: " + ex.Message); }
                         // ổ sắp đầy: báo qua loại "Ổ đĩa máy chủ sắp đầy" (SYS_DISK, ngưỡng GB sửa được) – bỏ báo trùng < 10 % ở đây (anh Sơn 26/11/2026)
                         break;
                     }
