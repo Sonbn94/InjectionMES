@@ -13,12 +13,14 @@ namespace MesWeb
     internal static partial class Api
     {
         static readonly DateTime Epoch = new DateTime(1970, 1, 1);
+        static readonly DateTime StartedAt = DateTime.Now;
         /// <summary>Mốc thời gian gửi cho biểu đồ: mili-giây tính từ 1970 theo GIỜ SERVER (trình duyệt hiển thị bằng hàm UTC nên luôn đúng giờ xưởng).</summary>
         static long Ms(DateTime t) { return (long)(t - Epoch).TotalMilliseconds; }
 
         public static void Register(WebServer w)
         {
             // ---- phiên đăng nhập
+            w.Map("GET", "/api/health", null, GetHealth);
             w.Map("GET", "/api/session", null, GetSession);
             w.Map("POST", "/api/setup", null, Setup);
             w.Map("POST", "/api/login", null, Login);
@@ -103,6 +105,41 @@ namespace MesWeb
         static object SessionInfo(Session s)
         {
             return Json.Obj("userName", s.UserName, "fullName", s.FullName, "role", s.Role.ToString(), "level", Sessions.LevelOf(s.Role), "mustChange", s.MustChange);
+        }
+
+        static object GetHealth(Ctx c)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            object last;
+            try
+            {
+                last = Sql.Scalar("SELECT MAX(LastUpdate) FROM dbo.MachineLive");
+            }
+            catch (Exception ex)
+            {
+                Program.Log("Health check DB lỗi: " + ex.Message);
+                throw new ApiException(503, "Mất kết nối cơ sở dữ liệu.");
+            }
+            sw.Stop();
+            long? lagSec = null;
+            string colStatus = "no_data";
+            if (last is DateTime)
+            {
+                long lag = (long)(DateTime.Now - (DateTime)last).TotalSeconds;
+                if (lag < 0) lag = 0;
+                lagSec = lag;
+                colStatus = lag <= 300 ? "ok" : "stale";
+            }
+            long upSec = Math.Max(0, (long)(DateTime.Now - StartedAt).TotalSeconds);
+            return Json.Obj(
+                "status", "ok",
+                "web", "ok",
+                "db", "ok",
+                "dbMs", sw.ElapsedMilliseconds,
+                "collector", colStatus,
+                "collectorLagSec", lagSec,
+                "uptimeSec", upSec,
+                "serverTime", DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss"));
         }
 
         static object GetSession(Ctx c)

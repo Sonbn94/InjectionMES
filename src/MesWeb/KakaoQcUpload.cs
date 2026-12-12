@@ -158,7 +158,7 @@ namespace MesWeb
                     try { old.Delete(); } catch { }
                 }
             }
-            catch { }
+            catch (Exception ex) { Program.Log("KakaoQcUpload: lỗi dọn file log cũ: " + ex.Message); }
 
             Program.Log("Đã nhận log KakaoTalk QC: " + fileName + " (" + n + " byte, IP " + c.Client + ")");
             c.Audit("Nhận log KakaoTalk QC", fileName + " (" + n + " byte)");

@@ -123,7 +123,17 @@ async function kiemTraBaoMat() {
   if (r3.status === 403) console.log('  [OK]  SEC: POST /api/login (thieu X-MES) -> 403');
   else { console.error('  [LOI] SEC: POST /api/login (thieu X-MES) -> HTTP ' + r3.status + ' (ky vong 403)'); secFail++; }
 
-  // 4. Header bao mat co ban tren /api/session
+  // 4. Health check /api/health (khong can dang nhap -> 200, web=ok, db=ok)
+  const rh = await fetch(baseUrl + '/api/health');
+  let hOk = false;
+  try {
+    const hj = await rh.json();
+    hOk = rh.status === 200 && hj && hj.status === 'ok' && hj.web === 'ok' && hj.db === 'ok';
+    if (hOk) console.log('  [OK]  SEC: /api/health -> 200 (dbMs=' + hj.dbMs + 'ms, collector=' + hj.collector + ')');
+  } catch (_) {}
+  if (!hOk) { console.error('  [LOI] SEC: /api/health -> HTTP ' + rh.status); secFail++; }
+
+  // 5. Header bao mat co ban tren /api/session
   const r4 = await fetch(baseUrl + '/api/session');
   const nosniff = (r4.headers.get('x-content-type-options') || '').toLowerCase() === 'nosniff';
   const xfo = (r4.headers.get('x-frame-options') || '').toUpperCase() === 'DENY';
@@ -194,7 +204,7 @@ async function main() {
 
   const totalMs = Date.now() - t0;
   const skipNote = skipped > 0 ? ', ' + skipped + ' tinh nang dang tat' : '';
-  console.log('TONG API SMOKE: ' + ENDPOINTS.length + ' endpoint + 4 bao mat - ' + fail + ' loi' + skipNote + ' (' + totalMs + 'ms)');
+  console.log('TONG API SMOKE: ' + ENDPOINTS.length + ' endpoint + 5 kiem thu he thong/bao mat - ' + fail + ' loi' + skipNote + ' (' + totalMs + 'ms)');
   process.exit(fail > 0 ? 1 : 0);
 }
 

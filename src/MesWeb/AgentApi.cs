@@ -317,7 +317,7 @@ namespace MesWeb
                 object o = Sql.Scalar("SELECT APPLOCK_TEST('public', N'MesAgentWorker', 'Exclusive', 'Session')");
                 if (o != null && o != DBNull.Value) return Convert.ToInt32(o) == 0;
             }
-            catch { }
+            catch (Exception ex) { Program.Log("AgentApi: lỗi kiểm tra trạng thái worker: " + ex.Message); }
             return false;
         }
 
@@ -338,7 +338,7 @@ namespace MesWeb
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { Program.Log("AgentApi: lỗi đọc file usage " + filePath + ": " + ex.Message); }
             long total = inTok + outTok;
             double pct = budget > 0 ? Math.Round(total * 100.0 / budget, 1) : 0;
             string dateIso = ymd.Length == 8 ? (ymd.Substring(0, 4) + "-" + ymd.Substring(4, 2) + "-" + ymd.Substring(6, 2)) : ymd;
