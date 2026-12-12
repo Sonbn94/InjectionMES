@@ -82,6 +82,8 @@
     <Compile Include="FileInbox.cs" />
     <Compile Include="KakaoQcUpload.cs" />
     <Compile Include="MoldTagOcr.cs" />
+    <Compile Include="MoldTagOcr.Quota.cs" />
+    <Compile Include="MoldTagOcr.Providers.cs" />
     <Compile Include="DowntimeAuto.cs" />
     <Compile Include="DowntimeLog.cs" />
     <Compile Include="Plan.cs" />

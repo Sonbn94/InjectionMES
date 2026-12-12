@@ -1,47 +1,23 @@
-﻿CẬP NHẬT – 2026-12-12 12:41:42
+﻿CẬP NHẬT – 2026-12-12 12:46:43
 Lưu ý: còn 2 gói cũ hơn chưa cài: 2026-12-12c_cap_nhat_giao_dien_tach_nho, 2026-12-12d_cap_nhat_js – chạy lại CAP_NHAT.bat sau gói này nếu cần.
-Gói: 2026-12-12l_sua_css_doikhsx_gitignore
+Gói: 2026-12-12m_tach_moldtagocr_partial
 Lý do / nội dung:
    Ngày: 12/12/2026
-   Lý do: anh Sơn 12/12: Sửa dứt điểm 2 lỗi CSS HSCROLL khuất ở trang analysis/Đổi KHSX (độ ưu tiên .anaout.anaprog) và bổ sung .gitignore chặn phình repo từ CapNhat/
-   Thay đổi: Nâng độ ưu tiên CSS .anaout.anaprog .ag-tbl > .tablewrap trong src/MesWeb/wwwroot/app.css; thêm CapNhat/, Gemini Drive Tunel/, CongCu/KakaoQC.zip vào .gitignore. Không SQL, không dừng InjectionCollector.
+   Lý do: anh Sơn 12/12: Ưu tiên 2 (Đợt 1): Tách MoldTagOcr.cs (2.019 dòng) thành 3 file partial class để dễ bảo trì
+   Thay đổi: Tách src/MesWeb/MoldTagOcr.cs thành MoldTagOcr.cs (838 dòng), MoldTagOcr.Quota.cs (550 dòng), MoldTagOcr.Providers.cs (675 dòng); đăng ký MesWeb.csproj; build và cập nhật Web/MesWeb.exe (không đổi route/SQL/logic). Không SQL, không dừng InjectionCollector.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12l_sua_css_doikhsx_gitignore_20261212_124142\Web
-   + wwwroot\app.css
-   + wwwroot\app.js
-   + wwwroot\apple-touch-icon.png
-   + wwwroot\favicon.ico
-   + wwwroot\icon-192.png
-   + wwwroot\icon-512.png
-   + wwwroot\icon-maskable-512.png
-   + wwwroot\index.html
-   + wwwroot\jsQR.js
-   + wwwroot\manifest.webmanifest
-   + wwwroot\sw.js
-   + wwwroot\tabler-icons.json
-   + wwwroot\js\ai-chat.js
-   + wwwroot\js\analysis-rejects.js
-   + wwwroot\js\catalog-qrgen.js
-   + wwwroot\js\checksheet.js
-   + wwwroot\js\downtime-handover.js
-   + wwwroot\js\fanuc-screen.js
-   + wwwroot\js\moldshot-qr.js
-   + wwwroot\js\oee-shothour.js
-   + wwwroot\js\reports-comm.js
-   + wwwroot\js\sumi-screen.js
-   + wwwroot\js\sys-config-backup.js
-   + wwwroot\js\sys-upload-users.js
-   + wwwroot\js\xlsx-io.js
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12m_tach_moldtagocr_partial_20261212_124643\Web
+   + MesWeb.exe
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261212.log:
-     2026-12-12 12:37:24 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-12 12:38:24 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-12 12:41:42 === MesWeb đã dừng ===
-     2026-12-12 12:41:45 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-12 12:41:45 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-12 12:43:45 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 12/12/2026 (file năm khác?).
+     2026-12-12 12:45:16 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-12 12:46:43 === MesWeb đã dừng ===
+     2026-12-12 12:46:55 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-12 12:46:55 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12l_sua_css_doikhsx_gitignore_20261212_124142\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12m_tach_moldtagocr_partial_20261212_124643\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
