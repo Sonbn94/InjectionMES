@@ -207,6 +207,10 @@ namespace MesWeb
             bool autoApplied = false;
             if (!unmount && SysSettings.Bool("smedAutoAssignReason"))
                 autoApplied = AutoAssignMoldChangeReason(id, machine, t, changeType, moldName, user, sm, out autoReasonMsg);
+            if (!unmount)
+            {
+                try { PlanRun.AutoSyncShiftItems(true); } catch (Exception ex) { Program.Log("Thay khuôn: tự ghép mã chạy lỗi – " + ex.Message); }
+            }
             string counts = "";
             foreach (var p in plan.Items)
                 counts += " · " + (p.Kind == "Mount" ? "đếm lắp " : "đếm tháo ") + (p.Value.HasValue ? p.Value.Value.ToString("N0", Vi) : "–") + (p.Status == "Pending" ? " (lệch " + p.Deviation + ")" : "");

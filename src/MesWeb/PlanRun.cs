@@ -12,6 +12,9 @@ namespace MesWeb
     internal static class PlanRun
     {
         const string MoldNameSql = "CASE WHEN md.Model IS NULL AND md.Item IS NULL THEN md.Code ELSE ISNULL(md.Model, N'') + N' / ' + ISNULL(md.Item, N'') + ISNULL(N' #' + md.MoldNo, N'') END";
+        static readonly object _autoSyncLk = new object();
+        static DateTime _lastAutoSync = DateTime.MinValue;
+        static string _lastAutoShiftKey = "";
 
         internal static void Register(WebServer w)
         {
@@ -307,6 +310,134 @@ namespace MesWeb
 
             c.Audit("Xóa mã đang chạy", string.Format("máy {0} – mã {1} từ {2:dd/MM HH:mm}", Str(dr, "Machine"), Str(dr, "ItemCode"), (DateTime)dr["StartTime"]));
             return Json.Obj("ok", true);
+        }
+
+        /// <summary>
+        /// Tự động gán mã hàng đang chạy (dbo.MachineItemRun) cho các máy đang lắp khuôn có duy nhất 1 mã hàng
+        /// phát sinh KHSX (PlanQty > 0) trong ca hiện tại. Tuyệt đối KHÔNG ghi đè khai báo bằng tay trong ca.
+        /// </summary>
+        internal static int AutoSyncShiftItems(bool force = false)
+        {
+            DateTime now = DateTime.Now;
+            DateTime shiftDate;
+            int shiftId;
+            DateTime shiftStart = WorkCalendar.ShiftOf(now, out shiftDate, out shiftId);
+            string shiftKey = shiftDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ":" + shiftId;
+
+            lock (_autoSyncLk)
+            {
+                if (!force && shiftKey == _lastAutoShiftKey && (now - _lastAutoSync).TotalMinutes < 5)
+                    return 0;
+                _lastAutoSync = now;
+                _lastAutoShiftKey = shiftKey;
+            }
+
+            try
+            {
+                var dt = Sql.Query(
+                    "SELECT m.MachineId, m.Code AS Machine, cur.MoldId, cur.StartTime AS MountedAt, pim.ItemCode " +
+                    "FROM dbo.Machine m " +
+                    "CROSS APPLY ( " +
+                    "    SELECT TOP 1 mc.MoldId, mc.StartTime " +
+                    "    FROM dbo.MoldChange mc " +
+                    "    WHERE mc.MachineId = m.MachineId AND mc.StartTime <= @now " +
+                    "    ORDER BY mc.StartTime DESC, mc.Id DESC " +
+                    ") cur " +
+                    "INNER JOIN dbo.PlanItemMold pim ON pim.MoldId = cur.MoldId " +
+                    "INNER JOIN dbo.PlanShift ps ON ps.ItemCode = pim.ItemCode " +
+                    "    AND ps.ShiftDate = @sd AND ps.ShiftId = @sid AND ISNULL(ps.PlanQty, 0) > 0 " +
+                    "WHERE cur.MoldId IS NOT NULL " +
+                    "GROUP BY m.MachineId, m.Code, cur.MoldId, cur.StartTime, pim.ItemCode",
+                    "@now", now, "@sd", shiftDate, "@sid", shiftId);
+
+                if (dt.Rows.Count == 0) return 0;
+
+                var byMachine = new Dictionary<int, List<DataRow>>();
+                foreach (DataRow dr in dt.Rows)
+                {
+                    int mid = Convert.ToInt32(dr["MachineId"]);
+                    List<DataRow> list;
+                    if (!byMachine.TryGetValue(mid, out list))
+                    {
+                        list = new List<DataRow>();
+                        byMachine[mid] = list;
+                    }
+                    list.Add(dr);
+                }
+
+                int assigned = 0;
+                var syncedNames = new List<string>();
+                foreach (var kv in byMachine)
+                {
+                    if (kv.Value.Count != 1) continue;   // >= 2 mã cùng có KHSX trên 1 khuôn trong ca -> để chia theo KH hoặc chọn tay
+                    DataRow dr = kv.Value[0];
+                    int machineId = kv.Key;
+                    string machineCode = Str(dr, "Machine");
+                    string itemCode = Str(dr, "ItemCode");
+                    if (itemCode == "") continue;
+
+                    DateTime mountedAt = (DateTime)dr["MountedAt"];
+                    DateTime effectiveStart = mountedAt > shiftStart ? mountedAt : shiftStart;
+                    DateTime runStart = new DateTime(effectiveStart.Year, effectiveStart.Month, effectiveStart.Day, effectiveStart.Hour, effectiveStart.Minute, effectiveStart.Second);
+                    if (runStart > now) runStart = TruncMinute(now);
+
+                    bool changed = Sql.Tx(tx =>
+                    {
+                        tx.AppLock("runitem:" + machineId, 5000, "Máy đang có thao tác khai báo mã chạy.");
+                        // Nếu người dùng đã khai báo bằng tay trong ca hiện tại (sau khi lắp khuôn) -> giữ nguyên tuyệt đối
+                        object manualCnt = tx.Scalar(
+                            "SELECT COUNT(*) FROM dbo.MachineItemRun " +
+                            "WHERE MachineId = @m AND StartTime >= @eff AND StartTime <= @now " +
+                            "  AND ISNULL(CreatedBy, N'') NOT LIKE N'Tự động%'",
+                            "@m", machineId, "@eff", effectiveStart, "@now", now);
+                        if (Convert.ToInt32(manualCnt) > 0) return false;
+
+                        var curDt = tx.Query(
+                            "SELECT TOP 1 Id, ItemCode " +
+                            "FROM dbo.MachineItemRun " +
+                            "WHERE MachineId = @m AND StartTime >= @mountedAt AND StartTime <= @now " +
+                            "ORDER BY StartTime DESC, Id DESC",
+                            "@m", machineId, "@mountedAt", mountedAt, "@now", now);
+                        if (curDt.Rows.Count > 0 && string.Equals(Str(curDt.Rows[0], "ItemCode"), itemCode, StringComparison.OrdinalIgnoreCase))
+                            return false;
+
+                        var exDt = tx.Query(
+                            "SELECT TOP 1 Id, CreatedBy FROM dbo.MachineItemRun WHERE MachineId = @m AND StartTime = @t",
+                            "@m", machineId, "@t", runStart);
+                        if (exDt.Rows.Count > 0)
+                        {
+                            string cb = Str(exDt.Rows[0], "CreatedBy");
+                            if (!cb.StartsWith("Tự động", StringComparison.OrdinalIgnoreCase))
+                                return false;
+                            tx.Exec(
+                                "UPDATE dbo.MachineItemRun SET ItemCode = @c, CreatedBy = N'Tự động: KHSX' WHERE Id = @id",
+                                "@c", itemCode, "@id", Convert.ToInt32(exDt.Rows[0]["Id"]));
+                            return true;
+                        }
+
+                        tx.Exec(
+                            "INSERT INTO dbo.MachineItemRun (MachineId, ItemCode, StartTime, CreatedBy) " +
+                            "VALUES (@m, @c, @t, N'Tự động: KHSX')",
+                            "@m", machineId, "@c", itemCode, "@t", runStart);
+                        return true;
+                    });
+
+                    if (changed)
+                    {
+                        assigned++;
+                        syncedNames.Add(machineCode + "→" + itemCode);
+                    }
+                }
+
+                if (assigned > 0)
+                    Program.Log("KHSX: tự động ghép mã chạy cho " + assigned + " máy (" + string.Join(", ", syncedNames) + ")");
+                return assigned;
+            }
+            catch (Exception ex)
+            {
+                Program.Log("KHSX: tự động ghép mã chạy theo KHSX lỗi – " + ex.Message);
+                return 0;
+            }
         }
     }
 }

@@ -1,8 +1,8 @@
 /* InjectionMES – service worker (chỉ chạy khi trang mở bằng HTTPS).
    Giao diện: lấy mới từ server trước, mất mạng thì dùng bản đã lưu. API: luôn hỏi server, không lưu. */
-var CACHE = 'mes-shell-5903f728';
-/* DongGoi.ps1 thay 5903f728 bằng mã băm app.js+app.css trong BẢN COPY vào gói; chạy trực tiếp từ nguồn thì chuỗi này vô hại. */
-var SHELL = ['/', '/index.html', '/js/ai-chat.js?v=5903f728', '/js/fanuc-screen.js?v=5903f728', '/js/sumi-screen.js?v=5903f728', '/js/xlsx-io.js?v=5903f728', '/js/checksheet.js?v=5903f728', '/js/oee-shothour.js?v=5903f728', '/js/downtime-handover.js?v=5903f728', '/js/moldshot-qr.js?v=5903f728', '/js/catalog-qrgen.js?v=5903f728', '/js/sys-upload-users.js?v=5903f728', '/js/sys-config-backup.js?v=5903f728', '/js/analysis-rejects.js?v=5903f728', '/js/reports-comm.js?v=5903f728', '/app.js?v=5903f728', '/app.css?v=5903f728', '/manifest.webmanifest', '/favicon.ico', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/tabler-icons.json', '/jsQR.js'];
+var CACHE = 'mes-shell-d914c0ef';
+/* DongGoi.ps1 thay d914c0ef bằng mã băm app.js+app.css trong BẢN COPY vào gói; chạy trực tiếp từ nguồn thì chuỗi này vô hại. */
+var SHELL = ['/', '/index.html', '/js/ai-chat.js?v=d914c0ef', '/js/fanuc-screen.js?v=d914c0ef', '/js/sumi-screen.js?v=d914c0ef', '/js/xlsx-io.js?v=d914c0ef', '/js/checksheet.js?v=d914c0ef', '/js/oee-shothour.js?v=d914c0ef', '/js/downtime-handover.js?v=d914c0ef', '/js/moldshot-qr.js?v=d914c0ef', '/js/catalog-qrgen.js?v=d914c0ef', '/js/sys-upload-users.js?v=d914c0ef', '/js/sys-config-backup.js?v=d914c0ef', '/js/analysis-rejects.js?v=d914c0ef', '/js/reports-comm.js?v=d914c0ef', '/app.js?v=d914c0ef', '/app.css?v=d914c0ef', '/manifest.webmanifest', '/favicon.ico', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/tabler-icons.json', '/jsQR.js'];
 var NET_WAIT_MS = 4000;
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

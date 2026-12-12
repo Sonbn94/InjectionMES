@@ -289,6 +289,12 @@ namespace MesWeb
             public string Code;
         }
 
+        class MountedMachineInfo
+        {
+            public string Machine;
+            public string RunItemCode;
+        }
+
         static object List(Ctx c)
         {
             string q = (c.Q("q") ?? "").Trim();
@@ -317,6 +323,57 @@ namespace MesWeb
                     Source = Str(dr, "Source"),
                     Code = Str(dr, "Code")
                 });
+            }
+
+            // Máy đang lắp từng khuôn + mã đang chạy hiện tại + KHSX ca hiện tại
+            DateTime now = DateTime.Now;
+            DateTime shiftDate;
+            int shiftId;
+            WorkCalendar.ShiftOf(now, out shiftDate, out shiftId);
+
+            var moldMachineMap = new Dictionary<int, List<MountedMachineInfo>>();
+            var mountedDt = Sql.Query(
+                "SELECT m.Code AS Machine, cur.MoldId, lr.ItemCode AS RunItemCode " +
+                "FROM dbo.Machine m " +
+                "CROSS APPLY ( " +
+                "    SELECT TOP 1 mc.MoldId, mc.StartTime " +
+                "    FROM dbo.MoldChange mc " +
+                "    WHERE mc.MachineId = m.MachineId AND mc.StartTime <= @now " +
+                "    ORDER BY mc.StartTime DESC, mc.Id DESC " +
+                ") cur " +
+                "OUTER APPLY ( " +
+                "    SELECT TOP 1 r.ItemCode " +
+                "    FROM dbo.MachineItemRun r " +
+                "    WHERE r.MachineId = m.MachineId AND r.StartTime >= cur.StartTime AND r.StartTime <= @now " +
+                "    ORDER BY r.StartTime DESC, r.Id DESC " +
+                ") lr " +
+                "WHERE cur.MoldId IS NOT NULL " +
+                "ORDER BY m.Code",
+                "@now", now);
+            foreach (DataRow dr in mountedDt.Rows)
+            {
+                int mid = Convert.ToInt32(dr["MoldId"]);
+                List<MountedMachineInfo> mlist;
+                if (!moldMachineMap.TryGetValue(mid, out mlist))
+                {
+                    mlist = new List<MountedMachineInfo>();
+                    moldMachineMap[mid] = mlist;
+                }
+                mlist.Add(new MountedMachineInfo
+                {
+                    Machine = Str(dr, "Machine"),
+                    RunItemCode = Str(dr, "RunItemCode")
+                });
+            }
+
+            var shiftPlanMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var spDt = Sql.Query(
+                "SELECT ItemCode, PlanQty FROM dbo.PlanShift WHERE ShiftDate = @sd AND ShiftId = @sid AND ISNULL(PlanQty, 0) > 0",
+                "@sd", shiftDate, "@sid", shiftId);
+            foreach (DataRow dr in spDt.Rows)
+            {
+                string ic = Str(dr, "ItemCode");
+                if (ic != "") shiftPlanMap[ic] = Convert.ToInt32(dr["PlanQty"]);
             }
 
             var result = new List<Dictionary<string, object>>(itemsDt.Rows.Count);
@@ -400,6 +457,22 @@ namespace MesWeb
                     }
                 }
 
+                int shiftPlanQty;
+                shiftPlanMap.TryGetValue(itemCode, out shiftPlanQty);
+                var mountedLabels = new List<string>();
+                var seenMachines = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (int mid in moldIds)
+                {
+                    List<MountedMachineInfo> mlist;
+                    if (!moldMachineMap.TryGetValue(mid, out mlist)) continue;
+                    foreach (var mi in mlist)
+                    {
+                        if (mi.Machine == "" || !seenMachines.Add(mi.Machine)) continue;
+                        bool runningThis = string.Equals(mi.RunItemCode, itemCode, StringComparison.OrdinalIgnoreCase);
+                        mountedLabels.Add(runningThis ? mi.Machine + " (đang chạy)" : mi.Machine);
+                    }
+                }
+
                 result.Add(new Dictionary<string, object>
                 {
                     ["ItemCode"] = itemCode,
@@ -410,6 +483,9 @@ namespace MesWeb
                     ["State"] = state,
                     ["Molds"] = string.Join(", ", moldCodes),
                     ["MoldIds"] = moldIds,
+                    ["ShiftPlanQty"] = shiftPlanQty,
+                    ["MountedMachines"] = string.Join(", ", mountedLabels),
+                    ["MountedMachineCount"] = seenMachines.Count,
                     ["Suggest"] = suggest
                 });
             }
@@ -506,6 +582,7 @@ namespace MesWeb
 
             string summary = none ? "không có khuôn" : (moldCodes.Count > 0 ? string.Join(", ", moldCodes) : "chưa ghép");
             Sql.Audit(user, c.Client, "KHSX ghép khuôn", itemCode + " → " + summary);
+            try { PlanRun.AutoSyncShiftItems(true); } catch (Exception ex) { Program.Log("KHSX: tự ghép mã chạy lỗi – " + ex.Message); }
             return Json.Obj("ok", true);
         }
 

@@ -564,6 +564,11 @@ function progressMatch(box, q0) {
     },
     { key: 'Molds', label: 'Khuôn', wrap: true },
     {
+      key: 'ShiftPlanQty', label: 'KH ca này', cls: 'num',
+      fmt: function (v) { return v > 0 ? num(v, 0) : ''; }
+    },
+    { key: 'MountedMachines', label: 'Máy đang lắp', wrap: true },
+    {
       key: 'Suggest', label: 'Gợi ý',
       fmt: function (v, r) {
         return r.Suggest && r.Suggest.length ? r.Suggest[0].Code + ' (' + Math.round(r.Suggest[0].Score * 100) + '%)' : '';
@@ -627,28 +632,40 @@ function progressMatch(box, q0) {
     function close() { ov.remove(); document.removeEventListener('keydown', onKey); }
     function onKey(e) { if (e.key === 'Escape') close(); }
     var sub = [r.Vendor, r.Model, r.Item, r.Color].filter(Boolean).join(' · ');
+    var runInfo = [
+      r.ShiftPlanQty > 0 ? ('KH ca này: ' + num(r.ShiftPlanQty, 0)) : '',
+      r.MountedMachines ? ('Máy đang lắp: ' + r.MountedMachines) : ''
+    ].filter(Boolean).join(' · ');
+    var footBtns = [btn('Hủy', close)];
+    if (r.MountedMachineCount > 0) {
+      footBtns.push(btn('Đổi mã chạy trên máy', function () {
+        close();
+        runItemDialog({ itemCode: r.ItemCode, onDone: load });
+      }));
+    }
+    footBtns.push(
+      btn('Bỏ ghép', function () {
+        api('POST', '/api/plan/match', { itemCode: r.ItemCode, moldIds: [], none: false }).then(function () {
+          close(); toast('Đã bỏ ghép khuôn.'); load();
+        }, fail);
+      }),
+      btn('Lưu', function () {
+        api('POST', '/api/plan/match', { itemCode: r.ItemCode, moldIds: sel, none: noneChk.checked }).then(function () {
+          close(); toast('Đã lưu ghép khuôn.'); load();
+        }, fail);
+      }, 'primary')
+    );
     ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) close(); } },
       h('div', { class: 'dialog ocrdlg' }, [
         h('h3', { text: 'Ghép khuôn – ' + r.ItemCode }),
         h('div', { class: 'body' }, [
-          sub ? h('div', { class: 'hint', style: 'margin-bottom:8px', text: sub }) : null,
+          sub ? h('div', { class: 'hint', style: 'margin-bottom:6px', text: sub }) : null,
+          runInfo ? h('div', { class: 'hint', style: 'margin-bottom:8px;color:var(--text)', text: runInfo }) : null,
           mq,
           listEl,
           h('label', { class: 'chk', style: 'display:flex;align-items:center;gap:6px;margin-top:8px' }, [noneChk, h('span', { text: 'Không phải hàng đúc (không có khuôn)' })])
         ]),
-        h('div', { class: 'foot' }, [
-          btn('Hủy', close),
-          btn('Bỏ ghép', function () {
-            api('POST', '/api/plan/match', { itemCode: r.ItemCode, moldIds: [], none: false }).then(function () {
-              close(); toast('Đã bỏ ghép khuôn.'); load();
-            }, fail);
-          }),
-          btn('Lưu', function () {
-            api('POST', '/api/plan/match', { itemCode: r.ItemCode, moldIds: sel, none: noneChk.checked }).then(function () {
-              close(); toast('Đã lưu ghép khuôn.'); load();
-            }, fail);
-          }, 'primary')
-        ])
+        h('div', { class: 'foot' }, footBtns)
       ]));
     document.addEventListener('keydown', onKey);
     document.body.appendChild(ov);
@@ -666,7 +683,7 @@ function progressMatch(box, q0) {
     groupOf: function (r) { return r.State; },
     text: function (r) {
       var s = ST[r.State];
-      return [r.ItemCode, r.Vendor, r.Model, r.Item, r.Color, r.Molds, s ? s[0] : ''].join(' ');
+      return [r.ItemCode, r.Vendor, r.Model, r.Item, r.Color, r.Molds, r.MountedMachines, s ? s[0] : ''].join(' ');
     },
     draw: function (rows, b) {
       b.appendChild(grid(rows, cols, {
@@ -674,7 +691,7 @@ function progressMatch(box, q0) {
         onRow: canEdit('progress') ? openDlg : null,
         mobile: function (r) {
           var s = ST[r.State];
-          return mline(r.ItemCode + ' · ' + (r.Item || ''), (r.Model || '') + ' · ' + (r.Molds || (s ? s[0] : '')), null);
+          return mline(r.ItemCode + ' · ' + (r.Item || ''), [r.Model, r.Molds || (s ? s[0] : ''), r.MountedMachines].filter(Boolean).join(' · '), null);
         }
       }));
     }

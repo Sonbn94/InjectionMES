@@ -334,6 +334,7 @@ namespace MesWeb
                         lock (_statLk) { prevMsg = _msg; _errors = shErrs; _rows = shRows; _added = 0; _updated = 0; _removed = 0; _msg = shMsg; }
                         if (shMsg != prevMsg || key != _fileKey) Program.Log("KHSX: " + fi.Name + " – " + shMsg);   // đọc lại định kỳ không đổi gì → không ghi log
                         try { PlanMatch.AutoMatch(); } catch (Exception ex) { Program.Log("KHSX: tự ghép khuôn lỗi – " + ex.Message); }
+                        try { PlanRun.AutoSyncShiftItems(true); } catch (Exception ex) { Program.Log("KHSX: tự ghép mã chạy lỗi – " + ex.Message); }
                     }
                     else ParseAndSync(tmp, sheet);
                     _fileKey = key;

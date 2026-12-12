@@ -22,6 +22,8 @@ namespace MesWeb
                 try { int minM, run; Api.DtCfg(out minM, out run); Api.DtInherit(run); }
                 catch (Exception ex) { Program.Log("Lý do dừng: timer nối lý do lỗi – " + ex.Message); }
                 Run(false);
+                try { PlanRun.AutoSyncShiftItems(false); }
+                catch (Exception ex) { Program.Log("KHSX: timer tự ghép mã chạy lỗi – " + ex.Message); }
             }
             finally { System.Threading.Interlocked.Exchange(ref _tickBusy, 0); }
         }

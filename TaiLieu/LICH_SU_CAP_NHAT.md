@@ -3113,3 +3113,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-12t_an_phan_tram_may_khong_tinh_oee** lúc 2026-12-12 14:11:47 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12t_an_phan_tram_may_khong_tinh_oee_20261212_141140`
 
 > **Đã cài gói 2026-12-12u_dung_noi_ly_do_het_ca** lúc 2026-12-12 16:08:38 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12u_dung_noi_ly_do_het_ca_20261212_160821`
+
+> **Đã cài gói 2026-12-12v_cap_nhat_mes** lúc 2026-12-12 16:39:43 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12v_cap_nhat_mes_20261212_163935`
