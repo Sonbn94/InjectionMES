@@ -1,14 +1,20 @@
-﻿CẬP NHẬT – 2026-12-12 11:20:29
+﻿CẬP NHẬT – 2026-12-12 11:43:49
 Lưu ý: còn 2 gói cũ hơn chưa cài: 2026-12-12c_cap_nhat_giao_dien_tach_nho, 2026-12-12d_cap_nhat_js – chạy lại CAP_NHAT.bat sau gói này nếu cần.
-Gói: 2026-12-12j_tach_js_dot7_analysis_rep
+Gói: 2026-12-12k_cap_nhat_icon_mesweb
 Lý do / nội dung:
    Ngày: 12/12/2026
-   Lý do: anh Sơn 12/12: Tách module Phân tích/Sản phẩm lỗi và Báo cáo shot/Truyền thông ra khỏi app.js (đợt 7) kèm bỏ khung cuộn lồng .ag-tbl trong app.css
-   Thay đổi: Tách js/analysis-rejects.js (600 dòng) và js/reports-comm.js (664 dòng); rút app.js từ 3.957 xuống 2.695 dòng (giảm 78% so với 12.077 dòng gốc); sửa .ag-tbl overflow:visible và max-height .tablewrap trong app.css. Không SQL, không dừng InjectionCollector.
+   Lý do: anh Sơn 12/12: Build và cập nhật bộ icon MesWeb từ MES-SV.png (PWA, favicon, MesWeb.exe) cùng bản build Api.cs partial
+   Thay đổi: Tạo icon-512.png, icon-192.png, icon-maskable-512.png, apple-touch-icon.png, favicon.ico và MesWeb.ico từ MES-SV.png; gắn ApplicationIcon trong MesWeb.csproj; cập nhật DongGoi.ps1 (-Shell), index.html, manifest.webmanifest, sw.js; build và cài Web/MesWeb.exe + icon mới. Không SQL, không dừng InjectionCollector.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12j_tach_js_dot7_analysis_rep_20261212_112029\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12k_cap_nhat_icon_mesweb_20261212_114349\Web
+   + MesWeb.exe
    + wwwroot\app.css
    + wwwroot\app.js
+   + wwwroot\apple-touch-icon.png
+   + wwwroot\favicon.ico
+   + wwwroot\icon-192.png
+   + wwwroot\icon-512.png
+   + wwwroot\icon-maskable-512.png
    + wwwroot\index.html
    + wwwroot\jsQR.js
    + wwwroot\manifest.webmanifest
@@ -31,12 +37,12 @@ Lý do / nội dung:
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261212.log:
-     2026-12-12 11:14:03 Lý do dừng tự động: đã gán 3 sự kiện.
-     2026-12-12 11:20:04 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-12 11:20:30 === MesWeb đã dừng ===
-     2026-12-12 11:21:07 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-12 11:21:07 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-12 11:38:38 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-12 11:42:38 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-12 11:43:49 === MesWeb đã dừng ===
+     2026-12-12 11:43:53 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-12 11:43:53 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12j_tach_js_dot7_analysis_rep_20261212_112029\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12k_cap_nhat_icon_mesweb_20261212_114349\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

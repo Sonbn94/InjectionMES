@@ -2,7 +2,7 @@
    Giao diện: lấy mới từ server trước, mất mạng thì dùng bản đã lưu. API: luôn hỏi server, không lưu. */
 var CACHE = 'mes-shell-e6d15597';
 /* DongGoi.ps1 thay e6d15597 bằng mã băm app.js+app.css trong BẢN COPY vào gói; chạy trực tiếp từ nguồn thì chuỗi này vô hại. */
-var SHELL = ['/', '/index.html', '/js/ai-chat.js?v=e6d15597', '/js/fanuc-screen.js?v=e6d15597', '/js/sumi-screen.js?v=e6d15597', '/js/xlsx-io.js?v=e6d15597', '/js/checksheet.js?v=e6d15597', '/js/oee-shothour.js?v=e6d15597', '/js/downtime-handover.js?v=e6d15597', '/js/moldshot-qr.js?v=e6d15597', '/js/catalog-qrgen.js?v=e6d15597', '/js/sys-upload-users.js?v=e6d15597', '/js/sys-config-backup.js?v=e6d15597', '/js/analysis-rejects.js?v=e6d15597', '/js/reports-comm.js?v=e6d15597', '/app.js?v=e6d15597', '/app.css?v=e6d15597', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/tabler-icons.json', '/jsQR.js'];
+var SHELL = ['/', '/index.html', '/js/ai-chat.js?v=e6d15597', '/js/fanuc-screen.js?v=e6d15597', '/js/sumi-screen.js?v=e6d15597', '/js/xlsx-io.js?v=e6d15597', '/js/checksheet.js?v=e6d15597', '/js/oee-shothour.js?v=e6d15597', '/js/downtime-handover.js?v=e6d15597', '/js/moldshot-qr.js?v=e6d15597', '/js/catalog-qrgen.js?v=e6d15597', '/js/sys-upload-users.js?v=e6d15597', '/js/sys-config-backup.js?v=e6d15597', '/js/analysis-rejects.js?v=e6d15597', '/js/reports-comm.js?v=e6d15597', '/app.js?v=e6d15597', '/app.css?v=e6d15597', '/manifest.webmanifest', '/favicon.ico', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/tabler-icons.json', '/jsQR.js'];
 var NET_WAIT_MS = 4000;
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
