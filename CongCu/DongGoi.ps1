@@ -49,7 +49,12 @@ try {
 
     "Gói: $name"
     if ($Web)       { Copy-ToPkg "$Root\bin\Release\Web\MesWeb.exe" 'Web\MesWeb.exe' }
-    if ($Js)        { Copy-ToPkg "$Root\src\MesWeb\wwwroot\app.js" 'Web\wwwroot\app.js' }
+    if ($Js) {
+        Copy-ToPkg "$Root\src\MesWeb\wwwroot\app.js" 'Web\wwwroot\app.js'
+        if (Test-Path "$Root\src\MesWeb\wwwroot\js") {
+            Get-ChildItem "$Root\src\MesWeb\wwwroot\js\*.js" | Sort-Object Name | ForEach-Object { Copy-ToPkg $_.FullName "Web\wwwroot\js\$($_.Name)" }
+        }
+    }
     if ($Css)       { Copy-ToPkg "$Root\src\MesWeb\wwwroot\app.css" 'Web\wwwroot\app.css' }
     if ($Hdsd)      { Copy-ToPkg "$Root\src\MesWeb\wwwroot\huongdan.html" 'Web\wwwroot\huongdan.html' }
     if ($Shell) {
@@ -59,6 +64,9 @@ try {
         # E1.4: mã phiên bản giao diện = SHA-256 ngắn của app.js + app.css (nguồn) → thay __VER__ trong bản copy của gói
         $sha = [Security.Cryptography.SHA256]::Create()
         $bytes = [IO.File]::ReadAllBytes("$Root\src\MesWeb\wwwroot\app.js") + [IO.File]::ReadAllBytes("$Root\src\MesWeb\wwwroot\app.css")
+        if (Test-Path "$Root\src\MesWeb\wwwroot\js") {
+            Get-ChildItem "$Root\src\MesWeb\wwwroot\js\*.js" | Sort-Object Name | ForEach-Object { $bytes += [IO.File]::ReadAllBytes($_.FullName) }
+        }
         $ver = (($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') }) -join '').Substring(0, 8)
         $nSub = 0
         foreach ($f in 'sw.js', 'index.html') {
