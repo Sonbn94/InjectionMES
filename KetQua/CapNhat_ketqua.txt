@@ -1,27 +1,26 @@
-﻿CẬP NHẬT – 2026-12-11 14:15:02
-Gói: 2026-12-11c_oee_excel_mau
+﻿CẬP NHẬT – 2026-12-12 10:02:31
+Gói: 2026-12-12b_tach_js_dot1
 Lý do / nội dung:
-   anh Sơn 11/12: file Excel xuất trang HS tổng hợp (OEE) phải theo mẫu 3 sheet (Tổng hợp, Chi tiết ca - máy, Danh sách dừng); bỏ cột Chất lượng ở web và Excel.
-   Thay đổi: app.js viết lại oeeExportExcel, bỏ cột Chất lượng; Api.cs /api/downtime trả thêm UpdatedBy (Người nhập). Không SQL.
+   Tach module ai-chat.js dot 1 va cap nhat DongGoi.ps1 ho tro wwwroot/js/*.js
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-11c_oee_excel_mau_20261211_141502\Web
-   + MesWeb.exe
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12b_tach_js_dot1_20261212_100231\Web
    + wwwroot\app.js
    + wwwroot\index.html
    + wwwroot\jsQR.js
    + wwwroot\manifest.webmanifest
    + wwwroot\sw.js
    + wwwroot\tabler-icons.json
+   + wwwroot\js\ai-chat.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
-   5 dòng cuối web_20261211.log:
-     2026-12-11 14:07:37 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-11 14:15:02 === MesWeb đã dừng ===
-     2026-12-11 14:15:08 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-11 14:15:08 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-12-11 14:15:12 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1095 dòng KH ca, 73 mã, ngày 27/10–01/01, PO tuần 36 mã, bỏ 100 mã không Injection
+   5 dòng cuối web_20261212.log:
+     2026-12-12 10:01:22 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 12/12/2026 (file năm khác?).
+     2026-12-12 10:02:31 === MesWeb đã dừng ===
+     2026-12-12 10:02:38 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-12 10:02:38 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-12 10:02:39 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 28/10–01/01, PO tuần 36 mã, bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-11c_oee_excel_mau_20261211_141502\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12b_tach_js_dot1_20261212_100231\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

@@ -3073,3 +3073,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-11b_oee_tong_dung_excel** lúc 2026-12-11 14:04:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-11b_oee_tong_dung_excel_20261211_140402`
 
 > **Đã cài gói 2026-12-11c_oee_excel_mau** lúc 2026-12-11 14:15:13 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-11c_oee_excel_mau_20261211_141502`
+
+> **Đã cài gói 2026-12-12a_tach_js_dot1** lúc 2026-12-12 09:59:26 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12a_tach_js_dot1_20261212_095915`
+
+> **Đã cài gói 2026-12-12b_tach_js_dot1** lúc 2026-12-12 10:02:42 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12b_tach_js_dot1_20261212_100231`
