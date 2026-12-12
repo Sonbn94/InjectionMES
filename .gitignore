@@ -399,3 +399,6 @@ CongCu/KakaoQC/run*.log
 CapNhat/
 Gemini Drive Tunel/
 CongCu/KakaoQC.zip
+# Ban chay va cau hinh runtime MesCollector tren server
+Collector/MesCollector.exe
+Collector/MesCollector.exe.config

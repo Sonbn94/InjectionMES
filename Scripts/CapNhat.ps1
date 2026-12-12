@@ -137,6 +137,8 @@ foreach ($x in "$Root\Web\MesWeb_new.exe", "$Root\CAP_NHAT_WEB.bat") { if (Test-
 W '3. Kiểm tra'
 try { $r = Invoke-WebRequest 'http://localhost:8080/' -UseBasicParsing -TimeoutSec 10; W "   Web http://localhost:8080 trả lời: $($r.StatusCode)" }
 catch { W "   [LỖI] Web không trả lời: $($_.Exception.Message)"; $ok = $false }
+try { $h = Invoke-RestMethod 'http://localhost:8080/api/health' -TimeoutSec 10; W "   Health: DB=$($h.db) ($($h.dbMs)ms), MesCollector=$($h.collector) (lag $($h.collectorLagSec)s)" }
+catch { W "   [CẢNH BÁO] /api/health chưa trả lời: $($_.Exception.Message)" }
 $wl = Get-ChildItem "$Root\Web\Logs" -Filter 'web_*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
 if ($wl) { W "   5 dòng cuối $($wl.Name):"; Get-Content $wl.FullName -Tail 5 -Encoding UTF8 | ForEach-Object { W "     $_" } }
 if (Test-Path "$Pkg\KiemTra.sql") {
