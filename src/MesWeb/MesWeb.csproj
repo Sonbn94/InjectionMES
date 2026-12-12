@@ -51,6 +51,9 @@
     </Compile>
     <Compile Include="WebServer.cs" />
     <Compile Include="Api.cs" />
+    <Compile Include="Api.Downtime.cs" />
+    <Compile Include="Api.MoldChange.cs" />
+    <Compile Include="Api.Catalog.cs" />
     <Compile Include="Auth.cs" />
     <Compile Include="Sql.cs" />
     <Compile Include="Json.cs" />
