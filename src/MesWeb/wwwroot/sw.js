@@ -2,7 +2,7 @@
    Giao diện: lấy mới từ server trước, mất mạng thì dùng bản đã lưu. API: luôn hỏi server, không lưu. */
 var CACHE = 'mes-shell-__VER__';
 /* DongGoi.ps1 thay __VER__ bằng mã băm app.js+app.css trong BẢN COPY vào gói; chạy trực tiếp từ nguồn thì chuỗi này vô hại. */
-var SHELL = ['/', '/index.html', '/js/ai-chat.js?v=__VER__', '/js/fanuc-screen.js?v=__VER__', '/js/sumi-screen.js?v=__VER__', '/js/xlsx-io.js?v=__VER__', '/js/checksheet.js?v=__VER__', '/js/oee-shothour.js?v=__VER__', '/js/downtime-handover.js?v=__VER__', '/js/moldshot-qr.js?v=__VER__', '/js/catalog-qrgen.js?v=__VER__', '/app.js?v=__VER__', '/app.css?v=__VER__', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/tabler-icons.json', '/jsQR.js'];
+var SHELL = ['/', '/index.html', '/js/ai-chat.js?v=__VER__', '/js/fanuc-screen.js?v=__VER__', '/js/sumi-screen.js?v=__VER__', '/js/xlsx-io.js?v=__VER__', '/js/checksheet.js?v=__VER__', '/js/oee-shothour.js?v=__VER__', '/js/downtime-handover.js?v=__VER__', '/js/moldshot-qr.js?v=__VER__', '/js/catalog-qrgen.js?v=__VER__', '/js/sys-upload-users.js?v=__VER__', '/js/sys-config-backup.js?v=__VER__', '/app.js?v=__VER__', '/app.css?v=__VER__', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/tabler-icons.json', '/jsQR.js'];
 var NET_WAIT_MS = 4000;
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
