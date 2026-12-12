@@ -102,3 +102,4 @@
 97_AgentQuyenCotDreaming.sql   *
 98_AgentQuyenSetpoint.sql   *
 100_LyDoDungKhuVuc.sql      *
+101_DungNoiLyDoHetCa.sql    *

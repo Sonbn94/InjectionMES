@@ -346,6 +346,15 @@ namespace MesWeb
         // Gán lý do cho lần dừng = gán cho mọi StatusEvent dừng trong đó (Ids) → OEE / Grafana / vw_StatusInterval giữ nguyên cách tính.
         const int DtMinDefault = 5, DtRunDefault = 120;
         internal static bool DtIncludeOffline() { return SysSettings.Bool("dtIncludeOffline"); }
+        internal static bool DtStopInheritOnShiftEnd() { return SysSettings.Bool("dtStopInheritOnShiftEnd"); }
+        static bool? _hasShiftPlanFn;
+        internal static bool HasShiftPlanFn()
+        {
+            if (_hasShiftPlanFn == true) return true;
+            try { _hasShiftPlanFn = Convert.ToInt32(Sql.Scalar("SELECT CASE WHEN OBJECT_ID(N'dbo.fn_ShiftOfTime') IS NOT NULL AND OBJECT_ID(N'dbo.fn_MachineHasShiftPlan') IS NOT NULL THEN 1 ELSE 0 END")) == 1; }
+            catch { _hasShiftPlanFn = false; }
+            return _hasShiftPlanFn == true;
+        }
         internal static void DtCfg(out int minMinutes, out int runSec)
         {
             minMinutes = DtMinDefault; runSec = DtRunDefault;
@@ -363,24 +372,47 @@ namespace MesWeb
         // @f từ lúc, @m máy (NULL = mọi máy), @run giây chạy liên tục để tách 2 lần dừng, @incOff = 1 gồm cả Mất kết nối / Tắt máy (Status = 0). Lấy thêm 12 giờ trước @f để lần dừng vắt qua mốc được gộp đủ.
         // 09/12/2026: đoạn đang mở cuối máy (IsOpen = 1) chưa có lý do không tính NoReason nếu lần dừng đã có lý do ở đoạn khác; ReasonCode lấy mã có tổng thời lượng lớn nhất trong lần dừng (thay MIN).
         // 09/12/2026 (sau): đoạn chưa có lý do nằm SAU một đoạn đã có lý do trong cùng lần dừng không tính NoReason – usp_InheritStopReason sẽ tự nối (trễ ≤ 20 giây), tránh máy hiện rồi mất khỏi danh sách cần nhập.
-        internal const string DtGroupSql =
+        const string DtGroupSqlBase =
             "WITH e AS (SELECT e.Id, e.MachineId, e.StartTime, e.Status, e.AlarmText, e.ReasonCode, e.Note, " +
             "  ISNULL(LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id), SYSDATETIME()) AS EndTime, " +
             "  CASE WHEN LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id) IS NULL THEN 1 ELSE 0 END AS IsOpen " +
             "  FROM dbo.StatusEvent e WHERE e.StartTime >= DATEADD(hour, -12, @f) AND (@m IS NULL OR e.MachineId = @m)), " +
             "s AS (SELECT *, DATEDIFF(second, StartTime, EndTime) AS Sec FROM e), " +
-            "g AS (SELECT *, SUM(CASE WHEN Status = 1 AND Sec >= @run THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS Grp FROM s), " +
-            "k0 AS (SELECT *, SUM(Sec) OVER (PARTITION BY MachineId, Grp, ReasonCode) AS RcSec, MAX(CASE WHEN ReasonCode IS NOT NULL THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId, Grp) AS GrpHasReason, MAX(CASE WHEN ReasonCode IS NOT NULL THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId, Grp ORDER BY StartTime, Id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS PrevHasReason FROM g WHERE Status IN (2, 3) OR (@incOff = 1 AND Status = 0)), " +
-            // 27/11/2026 (gói 27f): lỗi máy (dài nhất) và ghi chú (mới nhất) của lần dừng tính sẵn bằng ROW_NUMBER trong k → cột a.AlarmText, a.Note.
-            // Trước đây là 2 truy vấn con "SELECT TOP 1 ... FROM k" cho MỖI lần dừng: SQL Server tính lại cả chuỗi CTE (LEAD/SUM OVER trên StatusEvent)
-            // cho từng dòng → 1,9 s (2 ngày) tới 78 s (9 ngày). Nay 70–180 ms, kết quả y hệt.
+            "g AS (SELECT *, SUM(CASE WHEN Status = 1 AND Sec >= @run THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS Grp, " +
+            "  SUM(CASE WHEN Status = 1 THEN Sec ELSE 0 END) OVER (PARTITION BY MachineId ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS RunCum FROM s), " +
+            "k0 AS (SELECT *, SUM(Sec) OVER (PARTITION BY MachineId, Grp, ReasonCode) AS RcSec, MAX(CASE WHEN ReasonCode IS NOT NULL THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId, Grp) AS GrpHasReason, MAX(CASE WHEN ReasonCode IS NOT NULL THEN RunCum END) OVER (PARTITION BY MachineId, Grp ORDER BY StartTime, Id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS PrevReasonRunCum FROM g WHERE Status IN (2, 3) OR (@incOff = 1 AND Status = 0)), " +
             "k AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY MachineId, Grp ORDER BY CASE WHEN AlarmText IS NULL THEN 1 ELSE 0 END, Sec DESC, StartTime DESC) AS RA, " +
             "  ROW_NUMBER() OVER (PARTITION BY MachineId, Grp ORDER BY CASE WHEN Note IS NULL THEN 1 ELSE 0 END, StartTime DESC, Id DESC) AS RN, " +
             "  ROW_NUMBER() OVER (PARTITION BY MachineId, Grp ORDER BY CASE WHEN ReasonCode IS NULL THEN 1 ELSE 0 END, RcSec DESC, ReasonCode) AS RR FROM k0), " +
             "a AS (SELECT MachineId, Grp, MIN(StartTime) AS StartTime, MAX(EndTime) AS EndTime, SUM(Sec) AS StopSec, COUNT(*) AS Events, " +
-            "  SUM(CASE WHEN Status = 3 THEN Sec ELSE 0 END) AS ErrSec, SUM(CASE WHEN Status = 0 THEN Sec ELSE 0 END) AS OffSec, SUM(CASE WHEN ReasonCode IS NULL AND NOT (IsOpen = 1 AND GrpHasReason = 1) AND ISNULL(PrevHasReason, 0) = 0 THEN 1 ELSE 0 END) AS NoReason, " +
+            "  SUM(CASE WHEN Status = 3 THEN Sec ELSE 0 END) AS ErrSec, SUM(CASE WHEN Status = 0 THEN Sec ELSE 0 END) AS OffSec, SUM(CASE WHEN ReasonCode IS NULL AND NOT (IsOpen = 1 AND GrpHasReason = 1 AND (PrevReasonRunCum IS NULL OR (RunCum - PrevReasonRunCum) < @run)) AND NOT (PrevReasonRunCum IS NOT NULL AND (RunCum - PrevReasonRunCum) < @run) THEN 1 ELSE 0 END) AS NoReason, " +
             "  COUNT(DISTINCT ReasonCode) AS Reasons, MAX(CASE WHEN RR = 1 THEN ReasonCode END) AS ReasonCode, STRING_AGG(CAST(Id AS varchar(max)), ',') WITHIN GROUP (ORDER BY StartTime, Id) AS Ids, " +
             "  MAX(CASE WHEN RA = 1 THEN AlarmText END) AS AlarmText, MAX(CASE WHEN RN = 1 THEN Note END) AS Note FROM k GROUP BY MachineId, Grp) ";
+
+        // 12/12/2026: khi dtStopInheritOnShiftEnd bật và DB đã có fn_MachineHasShiftPlan (SQL 101), ngắt nhóm (Grp) khi chuyển ca mà máy vẫn có KHSX.
+        const string DtGroupSqlShift =
+            "WITH e AS (SELECT e.Id, e.MachineId, e.StartTime, e.Status, e.AlarmText, e.ReasonCode, e.Note, " +
+            "  ISNULL(LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id), SYSDATETIME()) AS EndTime, " +
+            "  CASE WHEN LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id) IS NULL THEN 1 ELSE 0 END AS IsOpen, " +
+            "  sh.ShiftDate, sh.ShiftId, ISNULL(hp.HasPlan, 0) AS HasPlan " +
+            "  FROM dbo.StatusEvent e OUTER APPLY dbo.fn_ShiftOfTime(e.StartTime) sh " +
+            "  OUTER APPLY dbo.fn_MachineHasShiftPlan(e.MachineId, sh.ShiftDate, sh.ShiftId, e.StartTime) hp " +
+            "  WHERE e.StartTime >= DATEADD(hour, -12, @f) AND (@m IS NULL OR e.MachineId = @m)), " +
+            "s AS (SELECT *, DATEDIFF(second, StartTime, EndTime) AS Sec, " +
+            "  LAG(ShiftDate) OVER (PARTITION BY MachineId ORDER BY StartTime, Id) AS PrevShiftDate, " +
+            "  LAG(ShiftId) OVER (PARTITION BY MachineId ORDER BY StartTime, Id) AS PrevShiftId FROM e), " +
+            "g AS (SELECT *, SUM(CASE WHEN (Status = 1 AND Sec >= @run) OR (PrevShiftId IS NOT NULL AND (ShiftDate <> PrevShiftDate OR ShiftId <> PrevShiftId) AND HasPlan = 1) THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS Grp, " +
+            "  SUM(CASE WHEN Status = 1 THEN Sec ELSE 0 END) OVER (PARTITION BY MachineId ORDER BY StartTime, Id ROWS UNBOUNDED PRECEDING) AS RunCum FROM s), " +
+            "k0 AS (SELECT *, SUM(Sec) OVER (PARTITION BY MachineId, Grp, ReasonCode) AS RcSec, MAX(CASE WHEN ReasonCode IS NOT NULL THEN 1 ELSE 0 END) OVER (PARTITION BY MachineId, Grp) AS GrpHasReason, MAX(CASE WHEN ReasonCode IS NOT NULL THEN RunCum END) OVER (PARTITION BY MachineId, Grp ORDER BY StartTime, Id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS PrevReasonRunCum FROM g WHERE Status IN (2, 3) OR (@incOff = 1 AND Status = 0)), " +
+            "k AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY MachineId, Grp ORDER BY CASE WHEN AlarmText IS NULL THEN 1 ELSE 0 END, Sec DESC, StartTime DESC) AS RA, " +
+            "  ROW_NUMBER() OVER (PARTITION BY MachineId, Grp ORDER BY CASE WHEN Note IS NULL THEN 1 ELSE 0 END, StartTime DESC, Id DESC) AS RN, " +
+            "  ROW_NUMBER() OVER (PARTITION BY MachineId, Grp ORDER BY CASE WHEN ReasonCode IS NULL THEN 1 ELSE 0 END, RcSec DESC, ReasonCode) AS RR FROM k0), " +
+            "a AS (SELECT MachineId, Grp, MIN(StartTime) AS StartTime, MAX(EndTime) AS EndTime, SUM(Sec) AS StopSec, COUNT(*) AS Events, " +
+            "  SUM(CASE WHEN Status = 3 THEN Sec ELSE 0 END) AS ErrSec, SUM(CASE WHEN Status = 0 THEN Sec ELSE 0 END) AS OffSec, SUM(CASE WHEN ReasonCode IS NULL AND NOT (IsOpen = 1 AND GrpHasReason = 1 AND (PrevReasonRunCum IS NULL OR (RunCum - PrevReasonRunCum) < @run)) AND NOT (PrevReasonRunCum IS NOT NULL AND (RunCum - PrevReasonRunCum) < @run) THEN 1 ELSE 0 END) AS NoReason, " +
+            "  COUNT(DISTINCT ReasonCode) AS Reasons, MAX(CASE WHEN RR = 1 THEN ReasonCode END) AS ReasonCode, STRING_AGG(CAST(Id AS varchar(max)), ',') WITHIN GROUP (ORDER BY StartTime, Id) AS Ids, " +
+            "  MAX(CASE WHEN RA = 1 THEN AlarmText END) AS AlarmText, MAX(CASE WHEN RN = 1 THEN Note END) AS Note FROM k GROUP BY MachineId, Grp) ";
+
+        internal static string DtGroupSql { get { return DtStopInheritOnShiftEnd() && HasShiftPlanFn() ? DtGroupSqlShift : DtGroupSqlBase; } }
 
         // 26/11/2026 (nâng cấp SQL 52 – 29/11/2026): tự nối lý do trong cùng lần dừng (kể cả > 36 giờ, gồm cả Status = 0 khi bật dtIncludeOffline).
         // Ưu tiên gọi dbo.usp_InheritStopReason; dự phòng chạy trực tiếp nếu DB chưa cài SQL 52. Chạy tối đa 1 lần / 20 giây từ MesWeb (Collector cũng gọi khi tính OEE).
@@ -401,8 +433,11 @@ namespace MesWeb
                 int incOff = DtIncludeOffline() ? 1 : 0;
                 if (HasInheritSp())
                 {
-                    var t = Sql.Query("EXEC dbo.usp_InheritStopReason @RunSec = @run, @IncludeOffline = @incOff, @MaxSpanDays = @maxD, @ReturnSpan = 1",
-                                      "@run", run, "@incOff", incOff, "@maxD", SysSettings.Int("dtInheritMaxDays"));
+                    var t = HasShiftPlanFn()
+                        ? Sql.Query("EXEC dbo.usp_InheritStopReason @RunSec = @run, @IncludeOffline = @incOff, @MaxSpanDays = @maxD, @ReturnSpan = 1, @StopAtShiftEnd = @stopSh",
+                                    "@run", run, "@incOff", incOff, "@maxD", SysSettings.Int("dtInheritMaxDays"), "@stopSh", DtStopInheritOnShiftEnd() ? 1 : 0)
+                        : Sql.Query("EXEC dbo.usp_InheritStopReason @RunSec = @run, @IncludeOffline = @incOff, @MaxSpanDays = @maxD, @ReturnSpan = 1",
+                                    "@run", run, "@incOff", incOff, "@maxD", SysSettings.Int("dtInheritMaxDays"));
                     if (t.Rows.Count == 1 && !(t.Rows[0]["MinStart"] is DBNull))
                     {
                         DateTime a = (DateTime)t.Rows[0]["MinStart"], b = t.Rows[0]["MaxEnd"] is DBNull ? DateTime.Now : (DateTime)t.Rows[0]["MaxEnd"];
