@@ -65,6 +65,7 @@
     <Compile Include="PhotoStamp.cs" />
     <Compile Include="PhotoStore.cs" />
     <Compile Include="CheckSheet.cs" />
+    <Compile Include="CheckSheet.AdminStats.cs" />
     <Compile Include="CommMonitor.cs" />
     <Compile Include="CrewOnline.cs" />
     <Compile Include="Qr.cs" />
@@ -73,6 +74,7 @@
     <Compile Include="Xlsx.cs" />
     <Compile Include="XlsxWriter.cs" />
     <Compile Include="ShotReport.cs" />
+    <Compile Include="ShotReport.Formats.cs" />
     <Compile Include="Analysis.cs" />
     <Compile Include="ShotHour.cs" />
     <Compile Include="Backup.cs" />
