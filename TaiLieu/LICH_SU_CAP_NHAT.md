@@ -3107,3 +3107,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-12r_doi_ten_mescollector** lúc 2026-12-12 13:50:37 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12r_doi_ten_mescollector_20261212_135025`
 
 > **Đã cài gói 2026-12-12s_health_api_va_siet_log** lúc 2026-12-12 13:54:33 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12s_health_api_va_siet_log_20261212_135421`
+
+> **Đã dọn dẹp C:\InjectionMES (bản 2)** lúc 2026-12-12 14:01:24 – THÀNH CÔNG (xóa 261.1 MB, chuyển 14 mục vào LuuTru).
+
+> **Đã cài gói 2026-12-12t_an_phan_tram_may_khong_tinh_oee** lúc 2026-12-12 14:11:47 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12t_an_phan_tram_may_khong_tinh_oee_20261212_141140`

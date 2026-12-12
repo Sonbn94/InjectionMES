@@ -8,13 +8,22 @@ function groupOeeByShift(rows) {
         PlannedSec: 0, PlannedStopSec: 0, RunSec: 0, IdleSec: 0, AlarmSec: 0, OfflineSec: 0, _pNum: 0, _pDen: 0, _rows: [] };
       map[k] = g; groups.push(g);
     }
-    r.StopTotSec = Math.max(0, (r.PlannedSec || 0) - (r.RunSec || 0));          // Tổng dừng = Kế hoạch − Chạy (gồm dừng, lỗi, mất kết nối) = (1 − HS thời gian) × Kế hoạch
-    r.StopPct = (r.PlannedSec || 0) > 0 ? r.StopTotSec / r.PlannedSec : null;
+    var pl = r.PlannedSec || 0, run = r.RunSec || 0;
+    var noOee = pl <= 0 || (run <= 0 && pl < 60);                               // máy không có KHSX / nghỉ cả ca (hoặc chỉ sót < 60s lẻ ở mép giao ca) → không tính hiệu suất
+    r._noOee = noOee;
+    r.StopTotSec = noOee ? 0 : Math.max(0, pl - run);                           // Tổng dừng = Kế hoạch − Chạy (gồm dừng, lỗi, mất kết nối) = (1 − HS thời gian) × Kế hoạch
+    r.StopPct = noOee ? null : r.StopTotSec / pl;
+    if (noOee) {
+      r.Availability = null;
+      r.Performance = null;
+      r.Quality = null;
+      r.OEE = null;
+    }
     g.Machines += 1;
     g.Shots += r.Shots || 0;
     g.TotalParts += r.TotalParts || 0;
     g.RejectParts += r.RejectParts || 0;
-    g.PlannedSec += r.PlannedSec || 0;
+    if (!noOee) g.PlannedSec += pl;
     g.PlannedStopSec += r.PlannedStopSec || 0;
     g.RunSec += r.RunSec || 0;
     g.IdleSec += r.IdleSec || 0;
@@ -85,7 +94,8 @@ function pageOee(page) {
   function calcPeriodOee(rows) {
     var pl = 0, run = 0, pNum = 0, pDen = 0, parts = 0, rej = 0;
     (rows || []).forEach(function (r) {
-      pl += r.PlannedSec || 0; run += r.RunSec || 0;
+      if (!r._noOee) pl += r.PlannedSec || 0;
+      run += r.RunSec || 0;
       parts += r.TotalParts || 0; rej += r.RejectParts || 0;
       if (r.Performance !== null && r.Performance !== undefined && (r.RunSec || 0) > 0) {
         pNum += r.Performance * r.RunSec; pDen += r.RunSec;
@@ -211,7 +221,7 @@ function pageOee(page) {
           };
           tblWrap.appendChild(grid(g._rows, detCols, { sortId: 'oee-det', foot: foot, mobile: function (r) {
             return mline(r.MachineCode + (r.MoldName ? ' · ' + r.MoldName : ''), num(r.TotalParts) + ' sp' + (r.PlanQty ? ' / KH ' + num(r.PlanQty) : '') + (r.RejectParts ? ' (' + num(r.RejectParts) + ' lỗi)' : '') + stopTxt(r) +
-              ' · TG ' + p0(r.Availability) + '% · TN ' + p0(r.Performance) + '% · CL ' + p0(r.Quality) + '%', oeeBadge(r.OEE));
+              (r._noOee ? '' : ' · TG ' + p0(r.Availability) + '% · TN ' + p0(r.Performance) + '% · CL ' + p0(r.Quality) + '%'), r._noOee ? null : oeeBadge(r.OEE));
           } }));
         }
         drawDet();

@@ -1,73 +1,291 @@
-﻿DỌN DẸP C:\InjectionMES (bản 2) – 2026-11-18 13:06:56
+﻿DỌN DẸP C:\InjectionMES (bản 2) – 2026-12-12 14:01:12
 SẼ XÓA:
-           36 KB  CapNhat\2026-11-18b_so_do_bo_khuon\Grafana
-          228 KB  CapNhat\2026-11-18e_dieu_kien_duc\Web
-          277 KB  CapNhat\2026-11-18_app_dien_thoai\Web
-           43 KB  CapNhat\2026-11-18_so_do_khuon\Grafana
-           29 KB  Backup\2026-11-18_so_do_khuon_20261118_092329
-          195 KB  Backup\2026-11-18_app_dien_thoai_20261118_082736
-          175 KB  Backup\2026-11-17d_man_hinh_fanuc_20261117_225104
-   Tổng: 1.0 MB
+        6,097 KB  CapNhat\2026-12-08a_agent_hoi_dap\Web
+        5,118 KB  CapNhat\2026-12-08b_pm_theo_bo_dem\Web
+        5,979 KB  CapNhat\2026-12-08c_canh_bao_ai_tu_dong\Web
+          979 KB  CapNhat\2026-12-08d_log_web_tu_choi_quyen\Web
+        6,113 KB  CapNhat\2026-12-08e_ly_do_khac_goi_y\Web
+        5,994 KB  CapNhat\2026-12-08f_to_kip\Web
+          860 KB  CapNhat\2026-12-08g_danh_muc_nhom\Web
+          991 KB  CapNhat\2026-12-08h_bao_mat_internet\Web
+        4,149 KB  CapNhat\2026-12-08i_agent_ho_so\Web
+          992 KB  CapNhat\2026-12-08j_dung_chep_ghi_chu\Web
+        6,016 KB  CapNhat\2026-12-08k_to_theo_online\Web
+        1,006 KB  CapNhat\2026-12-09a_agent_tu_kiem\Web
+        5,150 KB  CapNhat\2026-12-09b_he_thong_rut_gon\Web
+        6,033 KB  CapNhat\2026-12-09c_ly_do_khac_gan_dung\Web
+        1,015 KB  CapNhat\2026-12-09d_ly_do_doan_mo\Web
+        1,017 KB  CapNhat\2026-12-09e_ly_do_tu_noi_tre\Web
+        1,022 KB  CapNhat\2026-12-09g_kakao_qc_tai_len\Web
+        1,022 KB  CapNhat\2026-12-09h_cai_dat_chu_dai\Web
+        6,057 KB  CapNhat\2026-12-09i_bao_mat_dang_nhap\Web
+        1,032 KB  CapNhat\2026-12-09j_canh_bao_troi_thong_so\Web
+        1,033 KB  CapNhat\2026-12-09k_tu_kiem_doc_toan_bo_log\Web
+        1,003 KB  CapNhat\2026-12-09l_the_may_chu_ky\Web
+        2,036 KB  CapNhat\2026-12-10a_mau_may_dung_loi\Web
+        2,037 KB  CapNhat\2026-12-10b_loc_o_tong_quan\Web
+        1,035 KB  CapNhat\2026-12-10c_agent_p3\Web
+          196 KB  CapNhat\2026-12-10d_mold24\Collector
+        1,915 KB  CapNhat\2026-12-10e_mold24_ten_sumi\Web
+        6,201 KB  CapNhat\2026-12-10f_tien_do_ca_po_tuan\Web
+        1,041 KB  CapNhat\2026-12-10g_dreaming_p5\Web
+        1,921 KB  CapNhat\2026-12-11a_ly_do_dung_khu_vuc\Web
+        1,460 KB  CapNhat\2026-12-11b_oee_tong_dung_excel\Web
+        2,519 KB  CapNhat\2026-12-11c_oee_excel_mau\Web
+        1,491 KB  CapNhat\2026-12-12a_tach_js_dot1\Web
+        1,491 KB  CapNhat\2026-12-12b_tach_js_dot1\Web
+        1,492 KB  CapNhat\2026-12-12e_cap_nhat_js\Web
+        1,492 KB  CapNhat\2026-12-12f_tach_js_dot4_oee_dt\Web
+        1,493 KB  CapNhat\2026-12-12g_tach_js_dot5_moldshot_cat\Web
+        1,624 KB  CapNhat\2026-12-12h_sua_css_hscroll_doikhsx\Web
+        1,624 KB  CapNhat\2026-12-12i_tach_js_dot6_system_admin\Web
+        1,625 KB  CapNhat\2026-12-12j_tach_js_dot7_analysis_rep\Web
+        3,204 KB  CapNhat\2026-12-12k_cap_nhat_icon_mesweb\Web
+        2,084 KB  CapNhat\2026-12-12l_sua_css_doikhsx_gitignore\Web
+        1,121 KB  CapNhat\2026-12-12m_tach_moldtagocr_partial\Web
+        1,121 KB  CapNhat\2026-12-12n_tach_planshift_moldshot\Web
+        1,121 KB  CapNhat\2026-12-12o_log_catch_va_test_api\Web
+        1,121 KB  CapNhat\2026-12-12p_tach_checksheet_shotreport\Web
+        1,122 KB  CapNhat\2026-12-12q_siet_log_va_test_62_api\Web
+        1,122 KB  CapNhat\2026-12-12r_doi_ten_mescollector\Web
+        1,123 KB  CapNhat\2026-12-12s_health_api_va_siet_log\Web
+        1,121 KB  Backup\2026-12-12q_siet_log_va_test_62_api_20261212_134240
+        1,121 KB  Backup\2026-12-12p_tach_checksheet_shotreport_20261212_133039
+        1,121 KB  Backup\2026-12-12o_log_catch_va_test_api_20261212_131034
+        1,121 KB  Backup\2026-12-12n_tach_planshift_moldshot_20261212_125139
+        1,121 KB  Backup\2026-12-12m_tach_moldtagocr_partial_20261212_124643
+        2,084 KB  Backup\2026-12-12l_sua_css_doikhsx_gitignore_20261212_124142
+        2,734 KB  Backup\2026-12-12k_cap_nhat_icon_mesweb_20261212_114349
+        1,624 KB  Backup\2026-12-12j_tach_js_dot7_analysis_rep_20261212_112029
+        1,624 KB  Backup\2026-12-12i_tach_js_dot6_system_admin_20261212_105830
+        1,622 KB  Backup\2026-12-12h_sua_css_hscroll_doikhsx_20261212_105300
+        1,492 KB  Backup\2026-12-12g_tach_js_dot5_moldshot_cat_20261212_104742
+        1,492 KB  Backup\2026-12-12f_tach_js_dot4_oee_dt_20261212_103300
+        1,491 KB  Backup\2026-12-12e_cap_nhat_js_20261212_102514
+        1,491 KB  Backup\2026-12-12b_tach_js_dot1_20261212_100231
+        1,479 KB  Backup\2026-12-12a_tach_js_dot1_20261212_095915
+        2,502 KB  Backup\2026-12-11c_oee_excel_mau_20261211_141502
+        1,460 KB  Backup\2026-12-11b_oee_tong_dung_excel_20261211_140402
+        1,920 KB  Backup\2026-12-11a_ly_do_dung_khu_vuc_20261211_124737
+        1,039 KB  Backup\2026-12-10g_dreaming_p5_20261210_172258
+        6,197 KB  Backup\2026-12-10f_tien_do_ca_po_tuan_20261210_161826
+        1,910 KB  Backup\2026-12-10e_mold24_ten_sumi_20261210_155824
+          165 KB  Backup\2026-12-10d_mold24_20261210_152732
+        1,033 KB  Backup\2026-12-10c_agent_p3_20261210_080610
+        2,036 KB  Backup\2026-12-10b_loc_o_tong_quan_20261210_063346
+        2,036 KB  Backup\2026-12-10a_mau_may_dung_loi_20261210_062955
+        1,002 KB  Backup\2026-12-09l_the_may_chu_ky_20261209_225551
+        1,032 KB  Backup\2026-12-09k_tu_kiem_doc_toan_bo_log_20261209_203630
+        1,031 KB  Backup\2026-12-09j_canh_bao_troi_thong_so_20261209_152952
+        6,047 KB  Backup\2026-12-09i_bao_mat_dang_nhap_20261209_140446
+        1,022 KB  Backup\2026-12-09h_cai_dat_chu_dai_20261209_123049
+        1,017 KB  Backup\2026-12-09g_kakao_qc_tai_len_20261209_112757
+        1,015 KB  Backup\2026-12-09e_ly_do_tu_noi_tre_20261209_100149
+        1,008 KB  Backup\2026-12-09d_ly_do_doan_mo_20261209_094837
+        6,028 KB  Backup\2026-12-09c_ly_do_khac_gan_dung_20261209_085454
+        5,140 KB  Backup\2026-12-09b_he_thong_rut_gon_20261209_082225
+        1,004 KB  Backup\2026-12-09a_agent_tu_kiem_20261209_073533
+        6,000 KB  Backup\2026-12-08k_to_theo_online_20261208_224456
+          991 KB  Backup\2026-12-08j_dung_chep_ghi_chu_20261208_205636
+        4,149 KB  Backup\2026-12-08i_agent_ho_so_20261208_203303
+          986 KB  Backup\2026-12-08h_bao_mat_internet_20261208_172811
+          858 KB  Backup\2026-12-08g_danh_muc_nhom_20261208_164541
+        5,985 KB  Backup\2026-12-08f_to_kip_20261208_163046
+        6,107 KB  Backup\2026-12-08e_ly_do_khac_goi_y_20261208_154452
+          978 KB  Backup\2026-12-08d_log_web_tu_choi_quyen_20261208_124132
+        5,971 KB  Backup\2026-12-08c_canh_bao_ai_tu_dong_20261208_103553
+        5,117 KB  Backup\2026-12-08b_pm_theo_bo_dem_20261208_080525
+        6,072 KB  Backup\2026-12-08a_agent_hoi_dap_20261208_074947
+        1,804 KB  Backup\2026-12-07m_agent_thongso_checksheet_20261207_230403
+          964 KB  Backup\2026-12-07l_agent_always_on_20261207_222725
+        1,119 KB  Backup\2026-12-07k_sua_sau_review_0712_20261207_214403
+          963 KB  Backup\2026-12-07j_sua_khsx_bulk_check_20261207_203546
+        1,870 KB  Backup\2026-12-07i_smed_kiem_soat_va_quyen_nhap_20261207_144635
+        1,870 KB  Backup\2026-12-07i_smed_kiem_soat_va_quyen_nhap_20261207_144549
+          826 KB  Backup\2026-12-07h_sua_quyen_nhap_shot_pm_20261207_142616
+        2,321 KB  Backup\2026-12-07g_agent_ux_user_del_20261207_132345
+          154 KB  Backup\2026-12-07f_moxa_tag_chu_ky_20261207_130008
+          918 KB  Backup\2026-12-07f_sua_thong_bao_trung_20261207_121000
+        1,063 KB  Backup\2026-12-07e_moxa_shot_chi_auto_20261207_112217
+        1,825 KB  Backup\2026-12-07d_lich_su_khsx_oee_20261207_102435
+        1,801 KB  Backup\2026-12-07c_agent_settings_log_fix_20261207_091440
+        1,488 KB  Backup\2026-12-07b_caidat_selectbox_20261207_085043
+        2,369 KB  Backup\2026-12-07a_oee_lydodung_batmaysom_20261207_080950
+          886 KB  Backup\2026-12-06j_tu_gan_xa_nhua_truoc_nghi_20261206_221229
+          884 KB  Backup\2026-12-06i_gon_lich_su_dung_20261206_220637
+        2,243 KB  Backup\2026-12-06h_sua_xoa_lich_su_dung_20261206_214940
+        2,235 KB  Backup\2026-12-06g_ocr_claude_api_20261206_204310
+        2,235 KB  Backup\2026-12-06g_ocr_claude_api_20261206_204216
+        2,229 KB  Backup\2026-12-06f_tach_quyen_nhap_sua_xoa_20261206_195944
+        2,228 KB  Backup\2026-12-06e_vai_tro_van_phong_20261206_194622
+        2,344 KB  Backup\2026-12-06d_leo_thang_dung_lau_20261206_183022
+          867 KB  Backup\2026-12-06c_agent_alarm_param_push_20261206_172324
+        1,473 KB  Backup\2026-12-06b_gon_giao_dien_handover_20261206_152229
+        2,299 KB  Backup\2026-12-06a_always_on_mes_agent_20261206_144825
+   Tổng: 261.1 MB
 SẼ CHUYỂN:
-   Web\MesWeb.exe.config.bak_20261118_083129  →  Backup\CauHinh_Web\
-   Web\MesWeb.exe.config.bak_20261118_083514  →  Backup\CauHinh_Web\
-   Web\MesWeb.exe.config.bak_20261118_091036  →  Backup\CauHinh_Web\
-   KetQua\Cong80_ketqua.txt  →  KetQua\LuuTru\
+   Web\MesWeb.exe.config.bak_20261125_083140  →  Backup\CauHinh_Web\
+   Web\MesWeb.exe.config.bak_20261125_095117  →  Backup\CauHinh_Web\
+   Web\MesWeb.exe.config.bak_20261127_082822  →  Backup\CauHinh_Web\
+   KetQua\CaiDatMoi_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\CaiPhanConLai_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\CaiServerMoi_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\CapNhat_TatCa_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\ChuyenODCung_ketqua.txt  →  KetQua\LuuTru\
    KetQua\Grafana_ketqua.txt  →  KetQua\LuuTru\
    KetQua\Https_ketqua.txt  →  KetQua\LuuTru\
-   KetQua\KiemTraHttps_ketqua.txt  →  KetQua\LuuTru\
-   KetQua\KiemTra_MoiTruong.txt  →  KetQua\LuuTru\
-   KetQua\KiemTra_Server_DB.txt  →  KetQua\LuuTru\
-   KetQua\LamSach_ketqua.txt  →  KetQua\LuuTru\
-   KetQua\NghiVan_ketqua.txt  →  KetQua\LuuTru\
-   KetQua\Port_ketqua.txt  →  KetQua\LuuTru\
-   KetQua\QuetHeThong_ketqua.txt  →  KetQua\LuuTru\
    KetQua\SaoLuu_ketqua.txt  →  KetQua\LuuTru\
-   KetQua\SoDoXuong_ketqua.txt  →  KetQua\LuuTru\
    KetQua\SuaSQL_ketqua.txt  →  KetQua\LuuTru\
-   KetQua\ToiUu2_ketqua.txt  →  KetQua\LuuTru\
-   KetQua\QuetHeThong  →  KetQua\LuuTru\
-   Data\DanhSachKhuon_DaNap.csv  →  Data\LuuTru\
-   Data\TongHop_Khuon_DienCavityCycle.xlsx  →  Data\LuuTru\
+   KetQua\Tailscale_ketqua.txt  →  KetQua\LuuTru\
+   KetQua\XuatChuyenMay_ketqua.txt  →  KetQua\LuuTru\
 SẼ ĐỒNG BỘ bin\Release = bản đang chạy (Web: MesWeb.exe, MesWeb.exe.config, wwwroot\ ; Collector: exe, config, *.dll)
 GIỮ BACKUP:
-   Backup\2026-11-17c_thao_khuon_20261117_223201
-   Backup\2026-11-18e_dieu_kien_duc_20261118_103259
-   Backup\2026-11-18b_so_do_bo_khuon_20261118_093307
+   Backup\2026-12-12r_doi_ten_mescollector_20261212_135025
+   Backup\2026-12-12s_health_api_va_siet_log_20261212_135421
+   Backup\doi_ten_MesCollector_20261212_135005
 GIỮ NGUYÊN: MatKhau.txt, README.md, LICH_SU_CAP_NHAT.md, CAP_NHAT.bat, Web\ + Collector\ đang chạy, Database\, Scripts\, CongCu\, src\, Grafana\, Data\ (trừ 2 file trên), ToiUu2_KhoiPhuc.ps1, InjectionMES-CA.cer.
-   - đã xóa CapNhat\2026-11-18b_so_do_bo_khuon\Grafana
-   - đã xóa CapNhat\2026-11-18e_dieu_kien_duc\Web
-   - đã xóa CapNhat\2026-11-18_app_dien_thoai\Web
-   - đã xóa CapNhat\2026-11-18_so_do_khuon\Grafana
-   - đã xóa Backup\2026-11-18_so_do_khuon_20261118_092329
-   - đã xóa Backup\2026-11-18_app_dien_thoai_20261118_082736
-   - đã xóa Backup\2026-11-17d_man_hinh_fanuc_20261117_225104
-   > Web\MesWeb.exe.config.bak_20261118_083129 → Backup\CauHinh_Web\
-   > Web\MesWeb.exe.config.bak_20261118_083514 → Backup\CauHinh_Web\
-   > Web\MesWeb.exe.config.bak_20261118_091036 → Backup\CauHinh_Web\
-   > KetQua\Cong80_ketqua.txt → KetQua\LuuTru\
+   - đã xóa CapNhat\2026-12-08a_agent_hoi_dap\Web
+   - đã xóa CapNhat\2026-12-08b_pm_theo_bo_dem\Web
+   - đã xóa CapNhat\2026-12-08c_canh_bao_ai_tu_dong\Web
+   - đã xóa CapNhat\2026-12-08d_log_web_tu_choi_quyen\Web
+   - đã xóa CapNhat\2026-12-08e_ly_do_khac_goi_y\Web
+   - đã xóa CapNhat\2026-12-08f_to_kip\Web
+   - đã xóa CapNhat\2026-12-08g_danh_muc_nhom\Web
+   - đã xóa CapNhat\2026-12-08h_bao_mat_internet\Web
+   - đã xóa CapNhat\2026-12-08i_agent_ho_so\Web
+   - đã xóa CapNhat\2026-12-08j_dung_chep_ghi_chu\Web
+   - đã xóa CapNhat\2026-12-08k_to_theo_online\Web
+   - đã xóa CapNhat\2026-12-09a_agent_tu_kiem\Web
+   - đã xóa CapNhat\2026-12-09b_he_thong_rut_gon\Web
+   - đã xóa CapNhat\2026-12-09c_ly_do_khac_gan_dung\Web
+   - đã xóa CapNhat\2026-12-09d_ly_do_doan_mo\Web
+   - đã xóa CapNhat\2026-12-09e_ly_do_tu_noi_tre\Web
+   - đã xóa CapNhat\2026-12-09g_kakao_qc_tai_len\Web
+   - đã xóa CapNhat\2026-12-09h_cai_dat_chu_dai\Web
+   - đã xóa CapNhat\2026-12-09i_bao_mat_dang_nhap\Web
+   - đã xóa CapNhat\2026-12-09j_canh_bao_troi_thong_so\Web
+   - đã xóa CapNhat\2026-12-09k_tu_kiem_doc_toan_bo_log\Web
+   - đã xóa CapNhat\2026-12-09l_the_may_chu_ky\Web
+   - đã xóa CapNhat\2026-12-10a_mau_may_dung_loi\Web
+   - đã xóa CapNhat\2026-12-10b_loc_o_tong_quan\Web
+   - đã xóa CapNhat\2026-12-10c_agent_p3\Web
+   - đã xóa CapNhat\2026-12-10d_mold24\Collector
+   - đã xóa CapNhat\2026-12-10e_mold24_ten_sumi\Web
+   - đã xóa CapNhat\2026-12-10f_tien_do_ca_po_tuan\Web
+   - đã xóa CapNhat\2026-12-10g_dreaming_p5\Web
+   - đã xóa CapNhat\2026-12-11a_ly_do_dung_khu_vuc\Web
+   - đã xóa CapNhat\2026-12-11b_oee_tong_dung_excel\Web
+   - đã xóa CapNhat\2026-12-11c_oee_excel_mau\Web
+   - đã xóa CapNhat\2026-12-12a_tach_js_dot1\Web
+   - đã xóa CapNhat\2026-12-12b_tach_js_dot1\Web
+   - đã xóa CapNhat\2026-12-12e_cap_nhat_js\Web
+   - đã xóa CapNhat\2026-12-12f_tach_js_dot4_oee_dt\Web
+   - đã xóa CapNhat\2026-12-12g_tach_js_dot5_moldshot_cat\Web
+   - đã xóa CapNhat\2026-12-12h_sua_css_hscroll_doikhsx\Web
+   - đã xóa CapNhat\2026-12-12i_tach_js_dot6_system_admin\Web
+   - đã xóa CapNhat\2026-12-12j_tach_js_dot7_analysis_rep\Web
+   - đã xóa CapNhat\2026-12-12k_cap_nhat_icon_mesweb\Web
+   - đã xóa CapNhat\2026-12-12l_sua_css_doikhsx_gitignore\Web
+   - đã xóa CapNhat\2026-12-12m_tach_moldtagocr_partial\Web
+   - đã xóa CapNhat\2026-12-12n_tach_planshift_moldshot\Web
+   - đã xóa CapNhat\2026-12-12o_log_catch_va_test_api\Web
+   - đã xóa CapNhat\2026-12-12p_tach_checksheet_shotreport\Web
+   - đã xóa CapNhat\2026-12-12q_siet_log_va_test_62_api\Web
+   - đã xóa CapNhat\2026-12-12r_doi_ten_mescollector\Web
+   - đã xóa CapNhat\2026-12-12s_health_api_va_siet_log\Web
+   - đã xóa Backup\2026-12-12q_siet_log_va_test_62_api_20261212_134240
+   - đã xóa Backup\2026-12-12p_tach_checksheet_shotreport_20261212_133039
+   - đã xóa Backup\2026-12-12o_log_catch_va_test_api_20261212_131034
+   - đã xóa Backup\2026-12-12n_tach_planshift_moldshot_20261212_125139
+   - đã xóa Backup\2026-12-12m_tach_moldtagocr_partial_20261212_124643
+   - đã xóa Backup\2026-12-12l_sua_css_doikhsx_gitignore_20261212_124142
+   - đã xóa Backup\2026-12-12k_cap_nhat_icon_mesweb_20261212_114349
+   - đã xóa Backup\2026-12-12j_tach_js_dot7_analysis_rep_20261212_112029
+   - đã xóa Backup\2026-12-12i_tach_js_dot6_system_admin_20261212_105830
+   - đã xóa Backup\2026-12-12h_sua_css_hscroll_doikhsx_20261212_105300
+   - đã xóa Backup\2026-12-12g_tach_js_dot5_moldshot_cat_20261212_104742
+   - đã xóa Backup\2026-12-12f_tach_js_dot4_oee_dt_20261212_103300
+   - đã xóa Backup\2026-12-12e_cap_nhat_js_20261212_102514
+   - đã xóa Backup\2026-12-12b_tach_js_dot1_20261212_100231
+   - đã xóa Backup\2026-12-12a_tach_js_dot1_20261212_095915
+   - đã xóa Backup\2026-12-11c_oee_excel_mau_20261211_141502
+   - đã xóa Backup\2026-12-11b_oee_tong_dung_excel_20261211_140402
+   - đã xóa Backup\2026-12-11a_ly_do_dung_khu_vuc_20261211_124737
+   - đã xóa Backup\2026-12-10g_dreaming_p5_20261210_172258
+   - đã xóa Backup\2026-12-10f_tien_do_ca_po_tuan_20261210_161826
+   - đã xóa Backup\2026-12-10e_mold24_ten_sumi_20261210_155824
+   - đã xóa Backup\2026-12-10d_mold24_20261210_152732
+   - đã xóa Backup\2026-12-10c_agent_p3_20261210_080610
+   - đã xóa Backup\2026-12-10b_loc_o_tong_quan_20261210_063346
+   - đã xóa Backup\2026-12-10a_mau_may_dung_loi_20261210_062955
+   - đã xóa Backup\2026-12-09l_the_may_chu_ky_20261209_225551
+   - đã xóa Backup\2026-12-09k_tu_kiem_doc_toan_bo_log_20261209_203630
+   - đã xóa Backup\2026-12-09j_canh_bao_troi_thong_so_20261209_152952
+   - đã xóa Backup\2026-12-09i_bao_mat_dang_nhap_20261209_140446
+   - đã xóa Backup\2026-12-09h_cai_dat_chu_dai_20261209_123049
+   - đã xóa Backup\2026-12-09g_kakao_qc_tai_len_20261209_112757
+   - đã xóa Backup\2026-12-09e_ly_do_tu_noi_tre_20261209_100149
+   - đã xóa Backup\2026-12-09d_ly_do_doan_mo_20261209_094837
+   - đã xóa Backup\2026-12-09c_ly_do_khac_gan_dung_20261209_085454
+   - đã xóa Backup\2026-12-09b_he_thong_rut_gon_20261209_082225
+   - đã xóa Backup\2026-12-09a_agent_tu_kiem_20261209_073533
+   - đã xóa Backup\2026-12-08k_to_theo_online_20261208_224456
+   - đã xóa Backup\2026-12-08j_dung_chep_ghi_chu_20261208_205636
+   - đã xóa Backup\2026-12-08i_agent_ho_so_20261208_203303
+   - đã xóa Backup\2026-12-08h_bao_mat_internet_20261208_172811
+   - đã xóa Backup\2026-12-08g_danh_muc_nhom_20261208_164541
+   - đã xóa Backup\2026-12-08f_to_kip_20261208_163046
+   - đã xóa Backup\2026-12-08e_ly_do_khac_goi_y_20261208_154452
+   - đã xóa Backup\2026-12-08d_log_web_tu_choi_quyen_20261208_124132
+   - đã xóa Backup\2026-12-08c_canh_bao_ai_tu_dong_20261208_103553
+   - đã xóa Backup\2026-12-08b_pm_theo_bo_dem_20261208_080525
+   - đã xóa Backup\2026-12-08a_agent_hoi_dap_20261208_074947
+   - đã xóa Backup\2026-12-07m_agent_thongso_checksheet_20261207_230403
+   - đã xóa Backup\2026-12-07l_agent_always_on_20261207_222725
+   - đã xóa Backup\2026-12-07k_sua_sau_review_0712_20261207_214403
+   - đã xóa Backup\2026-12-07j_sua_khsx_bulk_check_20261207_203546
+   - đã xóa Backup\2026-12-07i_smed_kiem_soat_va_quyen_nhap_20261207_144635
+   - đã xóa Backup\2026-12-07i_smed_kiem_soat_va_quyen_nhap_20261207_144549
+   - đã xóa Backup\2026-12-07h_sua_quyen_nhap_shot_pm_20261207_142616
+   - đã xóa Backup\2026-12-07g_agent_ux_user_del_20261207_132345
+   - đã xóa Backup\2026-12-07f_moxa_tag_chu_ky_20261207_130008
+   - đã xóa Backup\2026-12-07f_sua_thong_bao_trung_20261207_121000
+   - đã xóa Backup\2026-12-07e_moxa_shot_chi_auto_20261207_112217
+   - đã xóa Backup\2026-12-07d_lich_su_khsx_oee_20261207_102435
+   - đã xóa Backup\2026-12-07c_agent_settings_log_fix_20261207_091440
+   - đã xóa Backup\2026-12-07b_caidat_selectbox_20261207_085043
+   - đã xóa Backup\2026-12-07a_oee_lydodung_batmaysom_20261207_080950
+   - đã xóa Backup\2026-12-06j_tu_gan_xa_nhua_truoc_nghi_20261206_221229
+   - đã xóa Backup\2026-12-06i_gon_lich_su_dung_20261206_220637
+   - đã xóa Backup\2026-12-06h_sua_xoa_lich_su_dung_20261206_214940
+   - đã xóa Backup\2026-12-06g_ocr_claude_api_20261206_204310
+   - đã xóa Backup\2026-12-06g_ocr_claude_api_20261206_204216
+   - đã xóa Backup\2026-12-06f_tach_quyen_nhap_sua_xoa_20261206_195944
+   - đã xóa Backup\2026-12-06e_vai_tro_van_phong_20261206_194622
+   - đã xóa Backup\2026-12-06d_leo_thang_dung_lau_20261206_183022
+   - đã xóa Backup\2026-12-06c_agent_alarm_param_push_20261206_172324
+   - đã xóa Backup\2026-12-06b_gon_giao_dien_handover_20261206_152229
+   - đã xóa Backup\2026-12-06a_always_on_mes_agent_20261206_144825
+   > Web\MesWeb.exe.config.bak_20261125_083140 → Backup\CauHinh_Web\
+   > Web\MesWeb.exe.config.bak_20261125_095117 → Backup\CauHinh_Web\
+   > Web\MesWeb.exe.config.bak_20261127_082822 → Backup\CauHinh_Web\
+   > KetQua\CaiDatMoi_ketqua.txt → KetQua\LuuTru\
+   > KetQua\CaiPhanConLai_ketqua.txt → KetQua\LuuTru\
+   > KetQua\CaiServerMoi_ketqua.txt → KetQua\LuuTru\
+   > KetQua\CapNhat_TatCa_ketqua.txt → KetQua\LuuTru\
+   > KetQua\ChuyenODCung_ketqua.txt → KetQua\LuuTru\
    > KetQua\Grafana_ketqua.txt → KetQua\LuuTru\
    > KetQua\Https_ketqua.txt → KetQua\LuuTru\
-   > KetQua\KiemTraHttps_ketqua.txt → KetQua\LuuTru\
-   > KetQua\KiemTra_MoiTruong.txt → KetQua\LuuTru\
-   > KetQua\KiemTra_Server_DB.txt → KetQua\LuuTru\
-   > KetQua\LamSach_ketqua.txt → KetQua\LuuTru\
-   > KetQua\NghiVan_ketqua.txt → KetQua\LuuTru\
-   > KetQua\Port_ketqua.txt → KetQua\LuuTru\
-   > KetQua\QuetHeThong_ketqua.txt → KetQua\LuuTru\
    > KetQua\SaoLuu_ketqua.txt → KetQua\LuuTru\
-   > KetQua\SoDoXuong_ketqua.txt → KetQua\LuuTru\
    > KetQua\SuaSQL_ketqua.txt → KetQua\LuuTru\
-   > KetQua\ToiUu2_ketqua.txt → KetQua\LuuTru\
-   > KetQua\QuetHeThong → KetQua\LuuTru\
-   > Data\DanhSachKhuon_DaNap.csv → Data\LuuTru\
-   > Data\TongHop_Khuon_DienCavityCycle.xlsx → Data\LuuTru\
+   > KetQua\Tailscale_ketqua.txt → KetQua\LuuTru\
+   > KetQua\XuatChuyenMay_ketqua.txt → KetQua\LuuTru\
    bin\Release đã đồng bộ với bản đang chạy.
    Dịch vụ MesWeb: Running
-   Dịch vụ InjectionCollector: Running
+   Dịch vụ MesCollector: Running
    Dịch vụ Grafana: Running
    Web :8080 trả lời 200
-   Dung lượng C:\InjectionMES: 44.9 MB → 44.0 MB
+   Dung lượng C:\InjectionMES: 836.8 MB → 575.7 MB
 
 KẾT QUẢ: THÀNH CÔNG
 Đã lưu: C:\InjectionMES\KetQua\DonDep_ketqua.txt
