@@ -1,12 +1,12 @@
-﻿CẬP NHẬT – 2026-12-12 10:33:00
+﻿CẬP NHẬT – 2026-12-12 10:47:42
 Lưu ý: còn 2 gói cũ hơn chưa cài: 2026-12-12c_cap_nhat_giao_dien_tach_nho, 2026-12-12d_cap_nhat_js – chạy lại CAP_NHAT.bat sau gói này nếu cần.
-Gói: 2026-12-12f_tach_js_dot4_oee_dt
+Gói: 2026-12-12g_tach_js_dot5_moldshot_cat
 Lý do / nội dung:
    Ngày: 12/12/2026
-   Lý do: anh Sơn 12/12: Tách module OEE, Shot theo giờ, Lý do dừng máy và Giao ca ra khỏi app.js (đợt 4)
-   Thay đổi: Tách js/oee-shothour.js (842 dòng) và js/downtime-handover.js (1.209 dòng); rút app.js từ 10.151 xuống 8.104 dòng; cập nhật index.html và sw.js. Không SQL, không dừng InjectionCollector.
+   Lý do: anh Sơn 12/12: Tách module Shot khuôn, Camera QR, OCR bộ đếm và Danh mục/QRGEN ra khỏi app.js (đợt 5)
+   Thay đổi: Tách js/moldshot-qr.js (1.171 dòng) và js/catalog-qrgen.js (712 dòng); rút app.js từ 8.104 xuống 6.223 dòng; cập nhật index.html và sw.js. Không SQL, không dừng InjectionCollector.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12f_tach_js_dot4_oee_dt_20261212_103300\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12g_tach_js_dot5_moldshot_cat_20261212_104742\Web
    + wwwroot\app.js
    + wwwroot\index.html
    + wwwroot\jsQR.js
@@ -14,9 +14,11 @@ Lý do / nội dung:
    + wwwroot\sw.js
    + wwwroot\tabler-icons.json
    + wwwroot\js\ai-chat.js
+   + wwwroot\js\catalog-qrgen.js
    + wwwroot\js\checksheet.js
    + wwwroot\js\downtime-handover.js
    + wwwroot\js\fanuc-screen.js
+   + wwwroot\js\moldshot-qr.js
    + wwwroot\js\oee-shothour.js
    + wwwroot\js\sumi-screen.js
    + wwwroot\js\xlsx-io.js
@@ -24,12 +26,12 @@ Lý do / nội dung:
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261212.log:
-     2026-12-12 10:27:48 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-12 10:30:48 Lý do dừng tự động: đã gán 3 sự kiện.
-     2026-12-12 10:33:00 === MesWeb đã dừng ===
-     2026-12-12 10:33:07 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-12 10:33:07 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-12 10:41:33 Lý do dừng tự động: đã gán 4 sự kiện.
+     2026-12-12 10:42:33 Lý do dừng tự động: đã gán 5 sự kiện.
+     2026-12-12 10:47:42 === MesWeb đã dừng ===
+     2026-12-12 10:47:45 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-12 10:47:45 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12f_tach_js_dot4_oee_dt_20261212_103300\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12g_tach_js_dot5_moldshot_cat_20261212_104742\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
