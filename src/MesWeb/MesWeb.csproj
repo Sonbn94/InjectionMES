@@ -61,6 +61,7 @@
     <Compile Include="MoldCondition.cs" />
     <Compile Include="Access.cs" />
     <Compile Include="MoldShot.cs" />
+    <Compile Include="MoldShot.Readings.cs" />
     <Compile Include="PhotoStamp.cs" />
     <Compile Include="PhotoStore.cs" />
     <Compile Include="CheckSheet.cs" />
@@ -88,6 +89,7 @@
     <Compile Include="DowntimeLog.cs" />
     <Compile Include="Plan.cs" />
     <Compile Include="PlanShift.cs" />
+    <Compile Include="PlanShift.Sync.cs" />
     <Compile Include="PlanMatch.cs" />
     <Compile Include="PlanRun.cs" />
     <Compile Include="PlanWeek.cs" />

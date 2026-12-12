@@ -3095,3 +3095,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-12l_sua_css_doikhsx_gitignore** lúc 2026-12-12 12:41:49 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12l_sua_css_doikhsx_gitignore_20261212_124142`
 
 > **Đã cài gói 2026-12-12m_tach_moldtagocr_partial** lúc 2026-12-12 12:46:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12m_tach_moldtagocr_partial_20261212_124643`
+
+> **Đã cài gói 2026-12-12n_tach_planshift_moldshot** lúc 2026-12-12 12:51:47 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12n_tach_planshift_moldshot_20261212_125139`
