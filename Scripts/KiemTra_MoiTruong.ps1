@@ -84,7 +84,7 @@ if ($sql25 -and $best) {
 }
 
 H '6. CÁC THÀNH PHẦN KHÁC'
-foreach ($n in 'InjectionCollector', 'MesWeb', 'Grafana', 'SQLBrowser') { $s = Get-Service $n -ErrorAction SilentlyContinue; W ("{0}: {1}" -f $n, $(if ($s) { "$($s.Status)/$($s.StartType)" } else { 'chưa cài' })) }
+foreach ($n in 'MesCollector', 'MesWeb', 'Grafana', 'SQLBrowser') { $s = Get-Service $n -ErrorAction SilentlyContinue; W ("{0}: {1}" -f $n, $(if ($s) { "$($s.Status)/$($s.StartType)" } else { 'chưa cài' })) }
 $mk = 'C:\InjectionMES\MatKhau.txt'; W ("MatKhau.txt: {0}" -f $(if (Test-Path $mk) { 'có' } else { 'THIẾU' }))
 W ("E:\MES_Backup: {0}" -f $(if (Test-Path 'E:\MES_Backup') { 'có' } else { 'chưa có' }))
 

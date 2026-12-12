@@ -7,7 +7,7 @@
 #   2. Database MES: đã có → nâng cấp; chưa có → KHÔI PHỤC từ file sao lưu .bak (chuyển máy) hoặc TẠO MỚI (trống, tùy chọn nạp danh sách khuôn)
 #      rồi chạy mọi script trong Database\THU_TU_CAI_DAT.txt (chạy lại không sao) + gắn lại tài khoản SQL
 #   3. SQL Server: bật đăng nhập Mixed + TCP cổng 14330 (Scripts\SuaSQL2025.ps1) – dịch vụ đăng nhập bằng tài khoản SQL
-#   4. Cài / khởi động 2 dịch vụ InjectionCollector + MesWeb (chạy thẳng từ Collector\ và Web\), mở tường lửa 80 / 8080
+#   4. Cài / khởi động 2 dịch vụ MesCollector + MesWeb (chạy thẳng từ Collector\ và Web\), mở tường lửa 80 / 8080
 #   5. HTTPS 8443 cho điện thoại (CaiHttps.ps1) · sao lưu tự động 02:00 (CaiSaoLuu.ps1) · Grafana (hỏi, cần Internet)
 #   6. Đánh dấu mọi gói CapNhat\ hiện có là đã cài (bản mới đã gồm sẵn)
 #   7. Kiểm tra: dịch vụ chạy, web trả lời, 99_SelfTest
@@ -113,8 +113,8 @@ W ''; W '3. SQL SERVER: đăng nhập Mixed + TCP 14330' Cyan
 if (Test-Path "$R\KetQua\SuaSQL_ketqua.txt") { Get-Content "$R\KetQua\SuaSQL_ketqua.txt" -Encoding UTF8 | Select-Object -Last 6 | ForEach-Object { W "   $_" } }
 
 # ------------------------------------------------------------------ 4. dịch vụ
-W ''; W '4. DỊCH VỤ InjectionCollector + MesWeb' Cyan
-$svcs = @(@{ N = 'InjectionCollector'; Exe = "$R\Collector\InjectionCollector.exe"; D = 'InjectionMES Collector'; M = 'Thu thap du lieu may duc (FOCAS / Euromap 63 / Modbus) vao SQL Server' },
+W ''; W '4. DỊCH VỤ MesCollector + MesWeb' Cyan
+$svcs = @(@{ N = 'MesCollector'; Exe = "$R\Collector\MesCollector.exe"; D = 'InjectionMES Collector'; M = 'Thu thap du lieu may duc (FOCAS / Euromap 63 / Modbus) vao SQL Server' },
           @{ N = 'MesWeb'; Exe = "$R\Web\MesWeb.exe"; D = 'InjectionMES Web'; M = 'Giao dien web InjectionMES (http://server:8080)' })
 foreach ($s in $svcs) {
   if (-not (Test-Path $s.Exe)) { W "   [LỖI] Thiếu $($s.Exe) – chép đủ thư mục / chạy Scripts\build.bat + install_service.bat." Red; $loi++; continue }
@@ -155,7 +155,7 @@ W "   Đánh dấu $n gói trong CapNhat\ là đã cài (bản cài mới đã g
 # ------------------------------------------------------------------ 7. kiểm tra
 W ''; W '7. KIỂM TRA' Cyan
 Start-Sleep 8
-foreach ($s in 'InjectionCollector', 'MesWeb') { $st = (Get-Service $s -ErrorAction SilentlyContinue).Status; W "   Dịch vụ $s : $st" $(if ($st -eq 'Running') { 'Green' } else { 'Red' }); if ($st -ne 'Running') { $loi++ } }
+foreach ($s in 'MesCollector', 'MesWeb') { $st = (Get-Service $s -ErrorAction SilentlyContinue).Status; W "   Dịch vụ $s : $st" $(if ($st -eq 'Running') { 'Green' } else { 'Red' }); if ($st -ne 'Running') { $loi++ } }
 try { $r = Invoke-WebRequest 'http://localhost:8080/' -UseBasicParsing -TimeoutSec 15; W "   Web http://localhost:8080 : $($r.StatusCode)" Green } catch { W "   [LỖI] Web không trả lời: $($_.Exception.Message) – xem $R\Web\Logs" Red; $loi++ }
 $st = & $sq @sqo -S $Srv -E -f 65001 -i "$R\Database\99_SelfTest.sql" 2>&1 | ForEach-Object { "$_" }
 $last = ($st | Where-Object { $_ -match 'ĐÚNG|SAI|LỖI' } | Select-Object -Last 1)

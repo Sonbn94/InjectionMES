@@ -1,16 +1,16 @@
 @echo off
 REM Cai dat / cap nhat 2 dich vu Windows tren SERVER. Chay bang "Run as administrator".
-REM   InjectionCollector : thu thap du lieu may duc          -> C:\InjectionMES\Collector
+REM   MesCollector       : thu thap du lieu may duc          -> C:\InjectionMES\Collector
 REM   MesWeb             : giao dien web (cong 8080)          -> C:\InjectionMES\Web
 REM File .config da co o thu muc dich duoc GIU NGUYEN. Mat khau SQL nam o MatKhau.txt, khong nam trong .config.
 set ROOT=%~dp0..
 if /i not "%~dp0"=="C:\InjectionMES\Scripts\" (echo [LOI] Thu muc chuong trinh phai la C:\InjectionMES ^(hien tai: %~dp0^). Chep lai cho dung roi chay lai. & pause & exit /b 1)
 REM Kiem tra file mat khau truoc (dich vu doc C:\InjectionMES\MatKhau.txt khi khoi dong)
 call "%~dp0_doc_matkhau.bat" || (pause & exit /b 1)
-if not exist "%ROOT%\bin\Release\Collector\InjectionCollector.exe" (echo Chua build. Chay Scripts\build.bat truoc. & pause & exit /b 1)
+if not exist "%ROOT%\bin\Release\Collector\MesCollector.exe" (echo Chua build. Chay Scripts\build.bat truoc. & pause & exit /b 1)
 if not exist "%ROOT%\bin\Release\Web\MesWeb.exe" (echo Chua build MesWeb. Chay Scripts\build.bat truoc. & pause & exit /b 1)
 
-call :install InjectionCollector "%ROOT%\bin\Release\Collector" C:\InjectionMES\Collector InjectionCollector.exe "InjectionMES Collector" "Thu thap du lieu may duc (FOCAS / Euromap 63 / Modbus) vao SQL Server MES"
+call :install MesCollector "%ROOT%\bin\Release\Collector" C:\InjectionMES\Collector MesCollector.exe "InjectionMES Collector" "Thu thap du lieu may duc (FOCAS / Euromap 63 / Modbus) vao SQL Server MES"
 call :install MesWeb "%ROOT%\bin\Release\Web" C:\InjectionMES\Web MesWeb.exe "InjectionMES Web" "Giao dien web InjectionMES (http://server:8080)"
 
 REM Mo cong 8080 cho cac may trong mang noi bo

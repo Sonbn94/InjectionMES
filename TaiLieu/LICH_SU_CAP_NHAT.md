@@ -3103,3 +3103,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-12p_tach_checksheet_shotreport** lúc 2026-12-12 13:30:47 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12p_tach_checksheet_shotreport_20261212_133039`
 
 > **Đã cài gói 2026-12-12q_siet_log_va_test_62_api** lúc 2026-12-12 13:42:52 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12q_siet_log_va_test_62_api_20261212_134240`
+
+> **Đã cài gói 2026-12-12r_doi_ten_mescollector** lúc 2026-12-12 13:50:37 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12r_doi_ten_mescollector_20261212_135025`

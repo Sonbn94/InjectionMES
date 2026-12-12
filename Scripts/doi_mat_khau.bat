@@ -10,7 +10,7 @@ echo === Dat lai mat khau tai khoan SQL ===
 if errorlevel 1 (echo [LOI] Khong doi duoc mat khau SQL. Chua chay bang Run as administrator? & pause & exit /b 1)
 
 echo === Khoi dong lai dich vu ===
-for %%s in (InjectionCollector MesWeb) do (
+for %%s in (MesCollector MesWeb) do (
   sc query %%s >nul 2>&1 && (net stop %%s >nul 2>&1 & net start %%s)
 )
 

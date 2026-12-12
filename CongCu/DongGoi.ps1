@@ -7,7 +7,7 @@
 #   -Shell : Web\wwwroot\sw.js, index.html, manifest.webmanifest, tabler-icons.json, jsQR.js (khung PWA). Khi gói có app.js/app.css/sw.js/index.html,
 #            chuỗi __VER__ trong BẢN COPY sw.js + index.html được thay bằng 8 ký tự đầu SHA-256 của app.js+app.css (file nguồn giữ nguyên __VER__).
 #            Đổi app.js/app.css thì nên đi kèm -Shell để index.html + tên cache đổi mã theo.
-#   -Collector : Collector\InjectionCollector.exe (DỪNG dịch vụ InjectionCollector khi cài → phải hỏi anh Sơn trước)
+#   -Collector : Collector\MesCollector.exe (DỪNG dịch vụ MesCollector khi cài → phải hỏi anh Sơn trước)
 #   -Sql  : tên file trong Database\ (nhiều file cách nhau dấu phẩy) → gói có SQL: phải được anh Sơn duyệt trước khi -Cai
 #   -LyDo : nội dung LyDo.txt (ghi UTF-8 có BOM)
 #   -Cai  : chạy Scripts\CapNhatTatCa.ps1 nogit (không treo ở "Press any key"), in dòng kết quả
@@ -80,7 +80,7 @@ try {
         if ($nSub) { "  mã phiên bản giao diện: $ver ($nSub file)" }
         elseif ($Js -or $Css) { "  CẢNH BÁO: gói có app.js/app.css nhưng không có -Shell → index.html/sw.js trên máy chủ giữ mã ?v cũ (vẫn chạy đúng: máy chủ no-cache, SW network-first)." }
     }
-    if ($Collector) { Copy-ToPkg "$Root\bin\Release\Collector\InjectionCollector.exe" 'Collector\InjectionCollector.exe' }
+    if ($Collector) { Copy-ToPkg "$Root\bin\Release\Collector\MesCollector.exe" 'Collector\MesCollector.exe' }
     foreach ($s in ($Sql -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
         $src = "$Root\Database\$s"
         if (-not (Test-Path $src)) { throw "Không thấy file SQL: $src" }

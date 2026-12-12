@@ -80,7 +80,7 @@ function Deploy($sub, $svc) {
     return (-not $err) -and ($st -eq 'Running')
 }
 if (-not (Deploy 'Web' 'MesWeb')) { $ok = $false }
-if (-not (Deploy 'Collector' 'InjectionCollector')) { $ok = $false }
+if (-not (Deploy 'Collector' 'MesCollector')) { $ok = $false }
 
 # ---------------------------------------------------------------- 2b. Grafana (dashboard/provisioning) – không cần dừng dịch vụ MES
 $gSrc = "$Pkg\Grafana"

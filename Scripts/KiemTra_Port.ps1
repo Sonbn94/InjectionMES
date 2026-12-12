@@ -41,7 +41,7 @@ try { $sm = Get-NetNatStaticMapping -ErrorAction Stop; if ($sm) { W '   Ánh x�
 $rt = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -ErrorAction SilentlyContinue).IPEnableRouter
 W "   Định tuyến IP (IPEnableRouter): $(if ($rt -eq 1) { 'BẬT – máy đang làm router' } else { 'tắt' })"
 T (Get-NetIPInterface -AddressFamily IPv4 | Where-Object { $_.Forwarding -eq 'Enabled' } | Select-Object InterfaceAlias, Forwarding)
-foreach ($s in 'RemoteAccess', 'SharedAccess', 'iphlpsvc', 'W3SVC', 'TermService', 'WinRM', 'FTPSVC', 'LanmanServer', 'SSDPSRV', 'upnphost', 'MSSQL$SQLEXPRESS', 'MSSQL$SQLEXPRESS01', 'SQLBrowser', 'Grafana', 'MesWeb', 'InjectionCollector') {
+foreach ($s in 'RemoteAccess', 'SharedAccess', 'iphlpsvc', 'W3SVC', 'TermService', 'WinRM', 'FTPSVC', 'LanmanServer', 'SSDPSRV', 'upnphost', 'MSSQL$SQLEXPRESS', 'MSSQL$SQLEXPRESS01', 'SQLBrowser', 'Grafana', 'MesWeb', 'MesCollector') {
     $g = Get-Service $s -ErrorAction SilentlyContinue
     if ($g) { W ("   Dịch vụ {0,-22} {1,-8} khởi động: {2}" -f $s, $g.Status, $g.StartType) } }
 

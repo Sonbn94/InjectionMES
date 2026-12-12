@@ -12,7 +12,7 @@ namespace InjectionCollector
 
         public CollectorService()
         {
-            ServiceName = "InjectionCollector";
+            ServiceName = "MesCollector";
             CanStop = true;
             CanShutdown = true;
         }
@@ -36,7 +36,7 @@ namespace InjectionCollector
     {
         /// <summary>
         /// Chạy như Windows Service (mặc định) hoặc chạy thử trong cửa sổ console:
-        ///   InjectionCollector.exe /console
+        ///   MesCollector.exe /console
         /// </summary>
         static int Main(string[] args)
         {
@@ -51,7 +51,7 @@ namespace InjectionCollector
             }
 
             Console.OutputEncoding = System.Text.Encoding.UTF8;
-            Console.Title = "InjectionCollector – chạy thử (Enter để dừng)";
+            Console.Title = "MesCollector – chạy thử (Enter để dừng)";
             CollectorHost host;
             try { host = new CollectorHost(); }
             catch (Exception ex) { Console.WriteLine(ex.Message); Console.ReadLine(); return 1; }

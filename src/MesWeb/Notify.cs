@@ -736,7 +736,7 @@ namespace MesWeb
                         {
                             var i = new Incident { Key = "COLLECTOR@" + ((DateTime)last).ToString("yyyyMMddHHmmss") };
                             i.Vars["van_de"] = "Collector ngừng ghi dữ liệu";
-                            i.Vars["noi_dung"] = "Không có dữ liệu máy mới từ " + ((DateTime)last).ToString("HH:mm dd/MM") + ". Kiểm tra dịch vụ InjectionCollector trên server.";
+                            i.Vars["noi_dung"] = "Không có dữ liệu máy mới từ " + ((DateTime)last).ToString("HH:mm dd/MM") + ". Kiểm tra dịch vụ MesCollector trên server.";
                             list.Add(i);
                         }
                         try { list.AddRange(BackupApi.Detect()); } catch (Exception ex) { Program.Log("Thông báo: lỗi kiểm tra sao lưu (BackupApi.Detect): " + ex.Message); }   // trang Sao lưu dữ liệu: lần sao lưu lỗi / nơi lưu ngoài quá hạn (26/11/2026)

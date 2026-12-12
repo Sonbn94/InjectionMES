@@ -302,10 +302,10 @@ try {
                 }
             }
             if ($Collector) {
-                $svcCol = Get-Service -Name 'InjectionCollector' -ErrorAction Stop
-                $dvLines.Add("Service InjectionCollector: $($svcCol.Status)")
+                $svcCol = Get-Service -Name 'MesCollector' -ErrorAction Stop
+                $dvLines.Add("Service MesCollector: $($svcCol.Status)")
                 if ($svcCol.Status -ne 'Running') {
-                    throw "Dịch vụ InjectionCollector không ở trạng thái Running ($($svcCol.Status))"
+                    throw "Dịch vụ MesCollector không ở trạng thái Running ($($svcCol.Status))"
                 }
             }
             $sw.Stop()

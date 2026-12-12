@@ -92,13 +92,13 @@ try {
     New-Item "$Root\bin\Release\Collector" -ItemType Directory -Force | Out-Null
     Copy-Item "$Root\Web\MesWeb.exe", "$Root\Web\MesWeb.exe.config" "$Root\bin\Release\Web\" -Force -ErrorAction Stop
     Copy-Item "$Root\Web\wwwroot\*" "$Root\bin\Release\Web\wwwroot\" -Recurse -Force -ErrorAction Stop
-    Copy-Item "$Root\Collector\InjectionCollector.exe", "$Root\Collector\InjectionCollector.exe.config" "$Root\bin\Release\Collector\" -Force -ErrorAction Stop
+    Copy-Item "$Root\Collector\MesCollector.exe", "$Root\Collector\MesCollector.exe.config" "$Root\bin\Release\Collector\" -Force -ErrorAction Stop
     Copy-Item "$Root\Collector\*.dll" "$Root\bin\Release\Collector\" -Force -ErrorAction Stop
     W '   bin\Release đã đồng bộ với bản đang chạy.'
 } catch { $ok = $false; W "   [LỖI] đồng bộ bin\Release: $($_.Exception.Message)" }
 
 # ================================================================ kiểm tra dịch vụ vẫn chạy
-foreach ($svc in 'MesWeb', 'InjectionCollector', 'Grafana') {
+foreach ($svc in 'MesWeb', 'MesCollector', 'Grafana') {
     $s = Get-Service $svc -ErrorAction SilentlyContinue
     if ($s) { W "   Dịch vụ ${svc}: $($s.Status)"; if ($s.Status -ne 'Running') { $ok = $false } }
 }

@@ -17,7 +17,7 @@ W ("Nguồn: {0}" -f ((powercfg -getactivescheme) -join ' '))
 W ("Múi giờ: {0}" -f (Get-TimeZone).Id)
 W ''
 W '==== DỊCH VỤ'
-Get-Service | Where-Object { $_.Name -match 'SQL|Grafana|InjectionCollector|MesWeb' } | Sort-Object Name | ForEach-Object { W ("{0,-28} {1,-10} {2}" -f $_.Name, $_.Status, $_.StartType) }
+Get-Service | Where-Object { $_.Name -match 'SQL|Grafana|MesCollector|InjectionCollector|MesWeb' } | Sort-Object Name | ForEach-Object { W ("{0,-28} {1,-10} {2}" -f $_.Name, $_.Status, $_.StartType) }
 W ''
 $sq = 'C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\180\Tools\Binn\SQLCMD.EXE'
 $tmp = Join-Path $env:TEMP 'kt_db.txt'

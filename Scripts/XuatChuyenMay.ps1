@@ -33,7 +33,7 @@ function Q($sql) { $o = & $sq -S '.\SQLEXPRESS01' -E -C -b -W -h -1 -f 65001 -Q 
 # ------------------------------------------------------------------ 0. chọn nơi lưu
 if (-not $Dich) { $Dich = Ask 'Thư mục lưu gói (ổ USB / ổ mạng, cần ~2 GB trống)' 'E:\MES_ChuyenMay' }
 if (-not $ChinhThuc) {
-  W 'Lần chuyển CHÍNH THỨC: dừng MesWeb + InjectionCollector trên máy này trước khi sao lưu (không mất dữ liệu sau thời điểm sao lưu).'
+  W 'Lần chuyển CHÍNH THỨC: dừng MesWeb + MesCollector trên máy này trước khi sao lưu (không mất dữ liệu sau thời điểm sao lưu).'
   W 'Lần THỬ (máy cũ vẫn chạy): chọn N.'
   $ChinhThuc = Ask 'Chuyển chính thức? Y/N' 'N'
 }
@@ -46,7 +46,7 @@ if ($free -and $free -lt 2.5GB) { W '[CHÚ Ý] Ổ đích còn dưới 2,5 GB �
 # ------------------------------------------------------------------ 1. dừng dịch vụ (chính thức)
 if ($ChinhThuc -match '^[Yy]') {
   W ''; W '1. DỪNG MES TRÊN MÁY CŨ' Cyan
-  foreach ($s in 'InjectionCollector', 'MesWeb') {
+  foreach ($s in 'MesCollector', 'MesWeb') {
     if (Get-Service $s -ErrorAction SilentlyContinue) { Stop-Service $s -Force -ErrorAction SilentlyContinue; Set-Service $s -StartupType Manual; W "   $s : $((Get-Service $s).Status), khởi động = Thủ công (chạy lại: services.msc → Start)" }
   }
 } else { W ''; W '1. Lần THỬ – máy cũ vẫn chạy bình thường.' Cyan }

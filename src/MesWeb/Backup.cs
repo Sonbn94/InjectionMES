@@ -300,7 +300,7 @@ namespace MesWeb
                 zip = Path.ChangeExtension(bak.FullName, ".7z"); if (File.Exists(zip)) File.Delete(zip);
                 var items = new List<string> { Q(bak.FullName) };
                 if (s.IncConfig)
-                    foreach (var cfg in new[] { @"Web\MesWeb.exe.config", @"Collector\InjectionCollector.exe.config" })
+                    foreach (var cfg in new[] { @"Web\MesWeb.exe.config", @"Collector\MesCollector.exe.config", @"Collector\InjectionCollector.exe.config" })
                     {
                         var f = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", cfg)); if (File.Exists(f)) items.Add(Q(f));
                     }

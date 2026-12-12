@@ -55,7 +55,7 @@ W "   Giờ máy: $(Get-Date -Format 'dd/MM/yyyy HH:mm:ss') – kiểm tra đún
 
 # ------------------------------------------------------------------ 2. chương trình
 W ''; W '2. CHƯƠNG TRÌNH → C:\InjectionMES' Cyan
-foreach ($s in 'InjectionCollector', 'MesWeb') { if (Get-Service $s -ErrorAction SilentlyContinue) { Stop-Service $s -Force -ErrorAction SilentlyContinue } }
+foreach ($s in 'MesCollector', 'MesWeb') { if (Get-Service $s -ErrorAction SilentlyContinue) { Stop-Service $s -Force -ErrorAction SilentlyContinue } }
 if ($Goi -ieq $R -or $Goi -like "$R\*") { Stop-All 'Không đặt gói bên trong C:\InjectionMES – để ở ổ USB / D:\ / E:\ rồi chạy lại.' }
 if (-not (Copy-Dir "$Goi\InjectionMES" $R)) { Stop-All 'Chép chương trình lỗi (robocopy) – xem ổ C: còn trống không.' }
 W '   Đã chép chương trình, cấu hình, MatKhau.txt.'
@@ -171,7 +171,7 @@ W '   Tác vụ cập nhật mẫu virus Defender 03:30 hằng ngày (như máy 
 # ------------------------------------------------------------------ 8. kiểm tra cuối
 W ''; W '8. KIỂM TRA CUỐI' Cyan
 Start-Sleep 5
-foreach ($s in "MSSQL`$$inst", 'InjectionCollector', 'MesWeb', 'Grafana') {
+foreach ($s in "MSSQL`$$inst", 'MesCollector', 'MesWeb', 'Grafana') {
   $sv = Get-Service $s -ErrorAction SilentlyContinue; if (-not $sv) { if ($s -ne 'Grafana') { $loi++; W "   [LỖI] Thiếu dịch vụ $s" Red }; continue }
   W "   Dịch vụ $s : $($sv.Status) ($($sv.StartType))" $(if ($sv.Status -eq 'Running') { 'Green' } else { 'Red' }); if ($sv.Status -ne 'Running') { $loi++ }
 }

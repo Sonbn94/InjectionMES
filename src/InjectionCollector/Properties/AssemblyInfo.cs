@@ -1,7 +1,7 @@
 ﻿using System.Reflection;
 using System.Runtime.InteropServices;
 
-[assembly: AssemblyTitle("InjectionCollector")]
+[assembly: AssemblyTitle("MesCollector")]
 [assembly: AssemblyDescription("Dịch vụ thu thập dữ liệu máy đúc – InjectionMES")]
 [assembly: AssemblyCompany("KB Tech")]
 [assembly: AssemblyProduct("InjectionMES")]

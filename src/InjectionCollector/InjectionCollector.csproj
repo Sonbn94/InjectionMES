@@ -7,7 +7,8 @@
     <ProjectGuid>{2B8E7C41-5D3A-4F6B-9E12-7A4C3D5E6F70}</ProjectGuid>
     <OutputType>Exe</OutputType>
     <RootNamespace>InjectionCollector</RootNamespace>
-    <AssemblyName>InjectionCollector</AssemblyName>
+    <AssemblyName>MesCollector</AssemblyName>
+    <ApplicationIcon>MesCollector.ico</ApplicationIcon>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <LangVersion>7.3</LangVersion>
     <FileAlignment>512</FileAlignment>
