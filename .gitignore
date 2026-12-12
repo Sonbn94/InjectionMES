@@ -375,6 +375,12 @@ BaoLoi/
 
 _donggoi_tmp/
 
+# File cập nhật
+CapNhat/
+
+# File công cụ
+CongCu/
+
 # Thông tin nhân sự có tên người – CHỈ lưu trên server, không đưa lên GitHub (anh Sơn chốt 02/12/2026)
 RiengTu/
 
@@ -388,3 +394,8 @@ src/MesAgent/config.json
 # KakaoTalk QC upload key & log trên laptop
 CongCu/KakaoQC/khoa_tai_len.txt
 CongCu/KakaoQC/run*.log
+
+# Gói cập nhật đóng gói trên server (lưu local, không đẩy trùng lặp vào Git làm phình repo)
+CapNhat/
+Gemini Drive Tunel/
+CongCu/KakaoQC.zip
