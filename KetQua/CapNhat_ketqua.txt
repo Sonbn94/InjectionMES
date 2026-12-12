@@ -1,23 +1,23 @@
-﻿CẬP NHẬT – 2026-12-12 12:51:39
+﻿CẬP NHẬT – 2026-12-12 13:10:34
 Lưu ý: còn 2 gói cũ hơn chưa cài: 2026-12-12c_cap_nhat_giao_dien_tach_nho, 2026-12-12d_cap_nhat_js – chạy lại CAP_NHAT.bat sau gói này nếu cần.
-Gói: 2026-12-12n_tach_planshift_moldshot
+Gói: 2026-12-12o_log_catch_va_test_api
 Lý do / nội dung:
    Ngày: 12/12/2026
-   Lý do: anh Sơn 12/12: Ưu tiên 2 (Đợt 2): Tách PlanShift.cs (1.306 dòng) và MoldShot.cs (1.254 dòng) thành các file partial class
-   Thay đổi: Tách src/MesWeb/PlanShift.cs (+ PlanShift.Sync.cs) và MoldShot.cs (+ MoldShot.Readings.cs); đăng ký MesWeb.csproj; build và cập nhật Web/MesWeb.exe (không đổi route/SQL/logic). Không SQL, không dừng InjectionCollector.
+   Lý do: anh Sơn 12/12: Ưu tiên 2 (Đợt 3) + Ưu tiên 3: Siết log lỗi cho các catch rỗng trọng yếu (Backup, CommMonitor) và bổ sung bộ test smoke 25 API trên MES_THU:8099
+   Thay đổi: Ghi log có giới hạn tần suất (LogErr) thay 4 khối catch rỗng trong Backup.cs và CommMonitor.cs; thêm CongCu/MayChuThu/KiemTraApi.mjs kiểm thử 25 endpoint API thật và tích hợp vào 00_CAP_NHAT_FULL.bat. Không SQL, không dừng InjectionCollector.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12n_tach_planshift_moldshot_20261212_125139\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12o_log_catch_va_test_api_20261212_131034\Web
    + MesWeb.exe
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261212.log:
-     2026-12-12 12:48:55 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 12/12/2026 (file năm khác?).
-     2026-12-12 12:49:25 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-12 12:51:39 === MesWeb đã dừng ===
-     2026-12-12 12:51:43 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-12 12:51:43 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-12 12:53:43 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 12/12/2026 (file năm khác?).
+     2026-12-12 13:10:13 Điều kiện đúc: tự lưu B-05 #1006 CHANGE (1 thông số đổi)
+     2026-12-12 13:10:34 === MesWeb đã dừng ===
+     2026-12-12 13:10:38 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-12 13:10:38 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12n_tach_planshift_moldshot_20261212_125139\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12o_log_catch_va_test_api_20261212_131034\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

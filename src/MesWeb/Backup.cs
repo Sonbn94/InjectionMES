@@ -146,7 +146,7 @@ namespace MesWeb
         public static void Start()
         {
             // lần chạy dở dang do dịch vụ dừng / khởi động lại (luồng sao lưu mất theo) → đánh dấu lỗi, không treo "đang chạy"
-            try { if (Installed()) Sql.Exec("UPDATE dbo.BackupRun SET EndAt = SYSDATETIME(), Error = N'Dừng giữa chừng (MesWeb khởi động lại).' WHERE EndAt IS NULL"); } catch { }
+            try { if (Installed()) Sql.Exec("UPDATE dbo.BackupRun SET EndAt = SYSDATETIME(), Error = N'Dừng giữa chừng (MesWeb khởi động lại).' WHERE EndAt IS NULL"); } catch (Exception ex) { LogErr("dọn trạng thái treo khi khởi động: " + ex.Message); }
             _timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(30));
         }
 
@@ -360,7 +360,7 @@ namespace MesWeb
         static void Clean(string dir, int keepDays)
         {
             var files = new DirectoryInfo(dir).GetFiles("MES_2*.*").Where(f => f.Extension == ".bak" || f.Extension == ".7z").OrderByDescending(f => f.LastWriteTime).ToList();
-            foreach (var f in files.Skip(3)) if (f.LastWriteTime < DateTime.Now.AddDays(-keepDays)) try { f.Delete(); } catch { }
+            foreach (var f in files.Skip(3)) if (f.LastWriteTime < DateTime.Now.AddDays(-keepDays)) try { f.Delete(); } catch (Exception ex) { LogErr("xóa bản sao lưu cũ " + f.Name + ": " + ex.Message); }
 
             int keepBak = 2;
             try { keepBak = Math.Max(1, SysSettings.Int("backupKeepBak")); } catch { keepBak = 2; }
@@ -372,7 +372,7 @@ namespace MesWeb
                     var zip = new FileInfo(Path.ChangeExtension(bak.FullName, ".7z"));
                     if (zip.Exists && zip.Length > 0 && zip.LastWriteTime >= bak.LastWriteTime) bak.Delete();
                 }
-                catch { }
+                catch (Exception ex) { LogErr("xóa file .bak đã nén " + bak.Name + ": " + ex.Message); }
             }
         }
 

@@ -3097,3 +3097,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-12m_tach_moldtagocr_partial** lúc 2026-12-12 12:46:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12m_tach_moldtagocr_partial_20261212_124643`
 
 > **Đã cài gói 2026-12-12n_tach_planshift_moldshot** lúc 2026-12-12 12:51:47 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12n_tach_planshift_moldshot_20261212_125139`
+
+> **Đã cài gói 2026-12-12o_log_catch_va_test_api** lúc 2026-12-12 13:10:42 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12o_log_catch_va_test_api_20261212_131034`

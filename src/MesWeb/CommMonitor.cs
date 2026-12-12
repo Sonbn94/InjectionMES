@@ -154,7 +154,7 @@ namespace MesWeb
                     if (!dir.Exists) continue;
                     foreach (var f in dir.GetFiles("MES_2*.bak")) { count++; if (best == null || f.LastWriteTime > best.LastWriteTime) best = f; }
                 }
-                catch { }
+                catch (Exception ex) { LogErr("Giám sát truyền thông: lỗi quét thư mục sao lưu ổ " + dr.Name + ": " + ex.Message); }
             }
             return best;
         }
