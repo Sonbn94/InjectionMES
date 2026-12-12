@@ -1,0 +1,3 @@
+﻿Ngày: 12/12/2026
+Lý do: anh Sơn 12/12: Tách module OEE, Shot theo giờ, Lý do dừng máy và Giao ca ra khỏi app.js (đợt 4)
+Thay đổi: Tách js/oee-shothour.js (842 dòng) và js/downtime-handover.js (1.209 dòng); rút app.js từ 10.151 xuống 8.104 dòng; cập nhật index.html và sw.js. Không SQL, không dừng InjectionCollector.
