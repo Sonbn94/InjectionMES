@@ -1,9 +1,12 @@
-﻿CẬP NHẬT – 2026-12-12 10:02:31
-Gói: 2026-12-12b_tach_js_dot1
+﻿CẬP NHẬT – 2026-12-12 10:25:14
+Lưu ý: còn 2 gói cũ hơn chưa cài: 2026-12-12c_cap_nhat_giao_dien_tach_nho, 2026-12-12d_cap_nhat_js – chạy lại CAP_NHAT.bat sau gói này nếu cần.
+Gói: 2026-12-12e_cap_nhat_js
 Lý do / nội dung:
-   Tach module ai-chat.js dot 1 va cap nhat DongGoi.ps1 ho tro wwwroot/js/*.js
+   Ngày: 12/12/2026
+   Lý do: anh Sơn 12/12: Cap nhat module JS giao dien MES
+   Thay đổi: Cap nhat src/MesWeb/wwwroot/app.js, js/*.js, index.html, sw.js. Không SQL, không dừng InjectionCollector.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12b_tach_js_dot1_20261212_100231\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12e_cap_nhat_js_20261212_102514\Web
    + wwwroot\app.js
    + wwwroot\index.html
    + wwwroot\jsQR.js
@@ -11,16 +14,20 @@ Lý do / nội dung:
    + wwwroot\sw.js
    + wwwroot\tabler-icons.json
    + wwwroot\js\ai-chat.js
+   + wwwroot\js\checksheet.js
+   + wwwroot\js\fanuc-screen.js
+   + wwwroot\js\sumi-screen.js
+   + wwwroot\js\xlsx-io.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    5 dòng cuối web_20261212.log:
-     2026-12-12 10:01:22 Báo cáo shot UIL: lỗi tự tạo – Sheet RUBBER,INECTION không có cột ngày 12/12/2026 (file năm khác?).
-     2026-12-12 10:02:31 === MesWeb đã dừng ===
-     2026-12-12 10:02:38 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-12 10:02:38 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
-     2026-12-12 10:02:39 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 28/10–01/01, PO tuần 36 mã, bỏ 100 mã không Injection
+     2026-12-12 10:24:04 Lý do dừng tự động: đã gán 2 sự kiện.
+     2026-12-12 10:25:14 === MesWeb đã dừng ===
+     2026-12-12 10:25:21 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-12 10:25:21 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-12 10:25:22 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1076 dòng KH ca, 72 mã, ngày 28/10–01/01, PO tuần 36 mã, bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12b_tach_js_dot1_20261212_100231\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12e_cap_nhat_js_20261212_102514\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

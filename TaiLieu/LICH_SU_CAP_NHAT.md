@@ -3077,3 +3077,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-12a_tach_js_dot1** lúc 2026-12-12 09:59:26 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12a_tach_js_dot1_20261212_095915`
 
 > **Đã cài gói 2026-12-12b_tach_js_dot1** lúc 2026-12-12 10:02:42 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12b_tach_js_dot1_20261212_100231`
+
+> **Đã cài gói 2026-12-12e_cap_nhat_js** lúc 2026-12-12 10:25:26 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12e_cap_nhat_js_20261212_102514`
