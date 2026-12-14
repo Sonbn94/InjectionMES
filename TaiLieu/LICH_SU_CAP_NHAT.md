@@ -14,7 +14,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
   - SQL `107_AgentKhsxKhuon.sql`: cập nhật `vw_AgentPlanNow`, `vw_AgentMoldOnMachine`, `vw_AgentMoldCounter` (chỉ thêm cột cuối: `Vendor`, `Model`, `Item`, `PlanSource`, `MappedMolds`, `MountedMachines`…), thêm `vw_AgentPlanShift` (KHSX chi tiết từng ca) và `vw_AgentItemMold` (quy đổi mã hàng ↔ khuôn kèm máy đang lắp); GRANT `mes_app`, `mes_agent_ro`.
   - `src\MesAgent\agent\`: `tools.py` thêm truy vấn `plan_shift`, `item_molds`; `db_queries.py` mở rộng `plan_now` (lọc `item_code`, `model`, `only_unmounted`), ngày ca mặc định theo ca 08:00→08:00, "chưa lắp" chỉ tính mã hàng đã có quy đổi khuôn; `chat.py` quy tắc 11 (đơn vị KHSX là sản phẩm EA/cái, không phải shot).
   - Không Web, không Collector.
-- **Kiểm tra:** SQL 107 chạy trên `MES_THU`; 12/12 trường hợp `read_query` đạt (kể cả tham số xấu / chuỗi chèn SQL), các view < 30 ms; `mes-reviewer` đạt (đã sửa 3 điểm nên sửa); `py_compile` đạt. **CHỜ CÀI** – phiên Claude không có quyền Administrator.
+- **Kiểm tra:** SQL 107 chạy trên `MES_THU`; 12/12 trường hợp `read_query` đạt (kể cả tham số xấu / chuỗi chèn SQL), các view < 30 ms; `mes-reviewer` đạt (đã sửa 3 điểm nên sửa); `py_compile` đạt. **ĐÃ CÀI SQL 107 14/12 16:17** (anh Sơn chạy `CAP_NHAT.bat`; Backup `C:\InjectionMES\Backup\2026-12-14p_agent_khsx_khuon_20261214_161753`); đủ 5 view trên `MES`, thử `read_query` chỉ-đọc trên `MES` 7/7 đạt (ca hiện tại 38 dòng KHSX).
 - **Cách cài:** chuột phải `CAP_NHAT.bat` → Run as administrator, rồi khởi động lại tác vụ `InjectionMES_AgentWorker` (Agent chạy thẳng từ `src`; phải cài SQL 107 TRƯỚC khi khởi động lại worker).
 - **Quay lại:** `git revert` commit này + khởi động lại worker; 5 view giữ lại vô hại (3 view cũ chỉ thêm cột).
 - **Kèm theo:** 2 gói cũ `2026-12-12c`, `2026-12-12d` đã ghi `DA_CAI.txt` "bỏ qua" (anh Sơn duyệt 14/12) để `CapNhatTatCa.ps1` không cài lại JS cũ đè bản 14/12.
@@ -3243,3 +3243,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14n_excel_oee_form_kpi** lúc 2026-12-14 13:37:35 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14n_excel_oee_form_kpi_20261214_133728`
 
 > **Đã cài gói 2026-12-14o_fanuc_x8_mocua_emg** lúc 2026-12-14 14:16:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14o_fanuc_x8_mocua_emg_20261214_141623`
+
+> **Đã cài gói 2026-12-14p_agent_khsx_khuon** lúc 2026-12-14 16:17:54 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14p_agent_khsx_khuon_20261214_161753`
