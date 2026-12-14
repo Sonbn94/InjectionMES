@@ -216,23 +216,18 @@ function pageKpiEquip(page) {
   }
 
   function openMachineProfileDialog(r) {
-    var driveSel = h('select', {}, [h('option', { value: '', text: '–' })].concat(DRIVES.map(function (x) {
-      return h('option', { value: x, text: x, selected: r.driveType === x });
-    })));
-    var yrIn = numInput('int', r.manufactureYear || '');
-    var stSel = h('select', {}, [h('option', { value: '', text: '–' })].concat(EQ_ST.map(function (x) {
-      return h('option', { value: x, text: x, selected: r.equipStatus === x });
-    })));
     dialog('Hồ sơ kỹ thuật máy ' + r.code, [
-      field('Loại truyền động', driveSel),
-      field('Năm sản xuất', yrIn),
-      field('Trạng thái thiết bị', stSel)
-    ], function () {
+      { name: 'driveType', label: 'Loại truyền động', type: 'select', value: r.driveType || '',
+        options: [{ id: '', name: '–' }].concat(DRIVES.map(function (x) { return { id: x, name: x }; })) },
+      { name: 'manufactureYear', label: 'Năm sản xuất', type: 'int', value: r.manufactureYear || '' },
+      { name: 'equipStatus', label: 'Trạng thái thiết bị', type: 'select', value: r.equipStatus || '',
+        options: [{ id: '', name: '–' }].concat(EQ_ST.map(function (x) { return { id: x, name: x }; })) }
+    ], function (v) {
       return api('POST', '/api/kpiequip/machine-profile', {
         machineId: r.machineId,
-        driveType: driveSel.value,
-        manufactureYear: Number(yrIn.value || 0),
-        equipStatus: stSel.value
+        driveType: v.driveType,
+        manufactureYear: Number(v.manufactureYear || 0),
+        equipStatus: v.equipStatus
       }).then(function () { toast('Đã lưu hồ sơ máy ' + r.code); loadMachines(); });
     });
   }
@@ -287,73 +282,68 @@ function pageKpiEquip(page) {
   }
 
   function openBdDialog(r) {
-    var mSel = sel(L.machines, r ? r.MachineId : null, false);
-    var kindSel = h('select', {}, [
-      h('option', { value: 'MAJOR', text: 'Hỏng lớn (> 1 giờ)', selected: !r || r.EventKind !== 'MINOR_REPAIR' }),
-      h('option', { value: 'MINOR_REPAIR', text: 'Sửa chữa / thay linh kiện nhỏ (≤ 1 giờ)', selected: r && r.EventKind === 'MINOR_REPAIR' })
-    ]);
-    var cgSel = h('select', {}, CAUSES.map(function (x) { return h('option', { value: x, text: x, selected: r && r.CauseGroup === x }); }));
-    var cpSel = h('select', {}, COMPS.map(function (x) { return h('option', { value: x, text: x, selected: r && r.ComponentGroup === x }); }));
-    var descIn = h('input', { type: 'text', value: (r && r.Description) || '' });
-    var partIn = h('input', { type: 'text', value: (r && r.PartName) || '' });
-    var srcSel = h('select', {}, [h('option', { value: '', text: '–' })].concat(SOURCES.map(function (x) {
-      return h('option', { value: x, text: x, selected: r && r.PartSource === x });
-    })));
-    var stIn = h('input', { type: 'datetime-local', value: r ? dtLocalVal(r.StartTime) : localInput(new Date()) });
-    var wsIn = h('input', { type: 'datetime-local', value: r ? dtLocalVal(r.WaitPartsStart) : '' });
-    var weIn = h('input', { type: 'datetime-local', value: r ? dtLocalVal(r.WaitPartsEnd) : '' });
-    var fxIn = h('input', { type: 'datetime-local', value: r ? dtLocalVal(r.FixedAt) : '' });
-    var repOv = numInput('num', r && r.RepairHoursOverride !== null && r.RepairHoursOverride !== undefined ? r.RepairHoursOverride : '');
-    var costIn = numInput('count', r ? (r.PartsCostVnd || 0) : 0);
-    var statSel = h('select', {}, STATUSES.map(function (x) { return h('option', { value: x, text: x, selected: r && r.Status === x }); }));
-    var noteIn = h('input', { type: 'text', value: (r && r.Note) || '' });
-
-    var extra = r ? [btn('Xóa phiếu', function () {
-      if (!confirm('Xóa phiếu sự cố ' + r.Code + '?')) return;
-      api('DELETE', '/api/kpiequip/breakdowns/' + r.BreakdownId).then(function () {
-        toast('Đã xóa ' + r.Code);
-        var ov = document.querySelector('.overlay'); if (ov) ov.remove();
-        loadBreakdowns();
-      }, fail);
-    }, 'danger')] : [];
-
-    dialog(r ? ('Sửa sự cố ' + r.Code) : 'Thêm sự cố hỏng hóc & linh kiện', [
-      field('Máy đúc', mSel),
-      field('Phân loại', kindSel),
-      field('Nhóm nguyên nhân', cgSel),
-      field('Cụm linh kiện (MTBR)', cpSel),
-      field('Mô tả sự cố', descIn),
-      field('Linh kiện cần thay', partIn),
-      field('Nguồn linh kiện', srcSel),
-      field('Thời điểm phát sinh', stIn),
-      field('Bắt đầu chờ linh kiện', wsIn),
-      field('Kết thúc chờ linh kiện', weIn),
-      field('Thời điểm sửa xong', fxIn),
-      field('Giờ sửa thực tế (để trống = tự tính)', repOv),
-      field('Chi phí linh kiện (VNĐ)', costIn),
-      field('Trạng thái xử lý', statSel),
-      field('Ghi chú', noteIn)
-    ], function () {
-      if (!descIn.value.trim()) { toast('Chưa nhập mô tả sự cố', true); return false; }
+    var mOpts = (L.machines || []).map(function (x) { return { id: x.id, name: x.name }; });
+    var defMid = r ? r.MachineId : (mOpts.length ? mOpts[0].id : 0);
+    var d = dialog(r ? ('Sửa sự cố ' + r.Code) : 'Thêm sự cố hỏng hóc & linh kiện', [
+      { name: 'machineId', label: 'Máy đúc', type: 'select', value: defMid, options: mOpts },
+      { name: 'eventKind', label: 'Phân loại', type: 'select', value: (r && r.EventKind === 'MINOR_REPAIR') ? 'MINOR_REPAIR' : 'MAJOR',
+        options: [{ id: 'MAJOR', name: 'Hỏng lớn (> 1 giờ)' }, { id: 'MINOR_REPAIR', name: 'Sửa chữa / thay linh kiện nhỏ (≤ 1 giờ)' }] },
+      { name: 'causeGroup', label: 'Nhóm nguyên nhân', type: 'select', value: (r && r.CauseGroup) || CAUSES[0],
+        options: CAUSES.map(function (x) { return { id: x, name: x }; }) },
+      { name: 'componentGroup', label: 'Cụm linh kiện (MTBR)', type: 'select', value: (r && r.ComponentGroup) || COMPS[0],
+        options: COMPS.map(function (x) { return { id: x, name: x }; }) },
+      { name: 'description', label: 'Mô tả sự cố', type: 'text', value: (r && r.Description) || '' },
+      { name: 'partName', label: 'Linh kiện cần thay', type: 'text', value: (r && r.PartName) || '' },
+      { name: 'partSource', label: 'Nguồn linh kiện', type: 'select', value: (r && r.PartSource) || '',
+        options: [{ id: '', name: '–' }].concat(SOURCES.map(function (x) { return { id: x, name: x }; })) },
+      { name: 'startTime', label: 'Thời điểm phát sinh', type: 'datetime-local', value: r ? dtLocalVal(r.StartTime) : localInput(new Date()) },
+      { name: 'waitPartsStart', label: 'Bắt đầu chờ linh kiện', type: 'datetime-local', value: r ? dtLocalVal(r.WaitPartsStart) : '' },
+      { name: 'waitPartsEnd', label: 'Kết thúc chờ linh kiện', type: 'datetime-local', value: r ? dtLocalVal(r.WaitPartsEnd) : '' },
+      { name: 'fixedAt', label: 'Thời điểm sửa xong', type: 'datetime-local', value: r ? dtLocalVal(r.FixedAt) : '' },
+      { name: 'repairHoursOverride', label: 'Giờ sửa thực tế (trống = tự tính)', type: 'num',
+        value: r && r.RepairHoursOverride !== null && r.RepairHoursOverride !== undefined ? r.RepairHoursOverride : '' },
+      { name: 'partsCostVnd', label: 'Chi phí linh kiện (VNĐ)', type: 'count', value: r ? (r.PartsCostVnd || 0) : 0 },
+      { name: 'status', label: 'Trạng thái xử lý', type: 'select', value: (r && r.Status) || STATUSES[0],
+        options: STATUSES.map(function (x) { return { id: x, name: x }; }) },
+      { name: 'note', label: 'Ghi chú', type: 'text', value: (r && r.Note) || '' }
+    ], function (v) {
+      if (!String(v.description || '').trim()) throw new Error('Chưa nhập mô tả sự cố.');
       return api('POST', '/api/kpiequip/breakdowns', {
         breakdownId: r ? r.BreakdownId : 0,
-        machineId: Number(mSel.value),
-        eventKind: kindSel.value,
-        causeGroup: cgSel.value,
-        componentGroup: cpSel.value,
-        description: descIn.value.trim(),
-        partName: partIn.value.trim(),
-        partSource: srcSel.value,
-        startTime: stIn.value,
-        waitPartsStart: wsIn.value,
-        waitPartsEnd: weIn.value,
-        fixedAt: fxIn.value,
-        repairHoursOverride: repOv.value === '' ? null : Number(repOv.value),
-        partsCostVnd: Number(String(costIn.value || '0').replace(/\./g, '')),
-        status: statSel.value,
-        note: noteIn.value.trim()
+        machineId: Number(v.machineId),
+        eventKind: v.eventKind,
+        causeGroup: v.causeGroup,
+        componentGroup: v.componentGroup,
+        description: String(v.description).trim(),
+        partName: String(v.partName || '').trim(),
+        partSource: v.partSource || '',
+        startTime: v.startTime,
+        waitPartsStart: v.waitPartsStart,
+        waitPartsEnd: v.waitPartsEnd,
+        fixedAt: v.fixedAt,
+        repairHoursOverride: v.repairHoursOverride === '' ? null : Number(v.repairHoursOverride),
+        partsCostVnd: Number(v.partsCostVnd || 0),
+        status: v.status,
+        note: String(v.note || '').trim()
       }).then(function () { toast('Đã lưu phiếu sự cố'); cache.sum = null; cache.mach = null; loadBreakdowns(); });
-    }, extra);
+    }, { wide: true });
+
+    if (r) {
+      var foot = document.querySelector('.overlay:last-of-type .foot');
+      if (foot) {
+        var delBtn = btn('Xóa phiếu', function () {
+          if (!confirm('Xóa phiếu sự cố ' + r.Code + '?')) return;
+          api('DELETE', '/api/kpiequip/breakdowns/' + r.BreakdownId).then(function () {
+            toast('Đã xóa ' + r.Code);
+            d.close();
+            cache.sum = null; cache.mach = null;
+            loadBreakdowns();
+          }, fail);
+        }, 'danger', 'trash');
+        delBtn.style.marginRight = 'auto';
+        foot.insertBefore(delBtn, foot.firstChild);
+      }
+    }
   }
 
   // ---- TAB 4: XU HUONG 3 NAM (12 / 24 / 36 THANG)
@@ -411,19 +401,21 @@ function pageKpiEquip(page) {
     var yr = Number((monthIn.value || curYm).slice(0, 4));
     api('GET', '/api/kpiequip/targets?year=' + yr).then(function (d) {
       var rows = d.rows || [];
-      var inputs = [];
       var flds = rows.map(function (r) {
-        var inp = numInput('num', r.TargetValue);
-        inputs.push({ code: r.KpiCode, inp: inp });
-        return field(r.KpiCode + ' · ' + r.KpiName + ' (' + r.Direction + ' ' + r.Unit + ')', inp);
+        return {
+          name: r.KpiCode,
+          label: r.KpiCode + ' · ' + r.KpiName + ' (' + r.Direction + ' ' + r.Unit + ')',
+          type: 'num',
+          value: r.TargetValue
+        };
       });
-      dialog('Mục tiêu KPI Thiết bị năm ' + yr, flds, function () {
-        var items = inputs.map(function (x) { return { code: x.code, target: Number(x.inp.value || 0) }; });
+      dialog('Mục tiêu KPI Thiết bị năm ' + yr, flds, function (v) {
+        var items = rows.map(function (r) { return { code: r.KpiCode, target: Number(v[r.KpiCode] || 0) }; });
         return api('POST', '/api/kpiequip/targets', { year: yr, items: items }).then(function () {
           toast('Đã lưu mục tiêu năm ' + yr);
           loadCurrent(true);
         });
-      });
+      }, { wide: true });
     }, fail);
   }
 
