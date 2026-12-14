@@ -28,7 +28,7 @@ namespace MesWeb
                 if (o != null && o != DBNull.Value && Convert.ToInt32(o) == 1)
                     _installed = true;
             }
-            catch { }
+            catch (Exception ex) { Program.Log("[WARN] CrewOnline: lỗi kiểm tra bảng ShiftCrewOnline – " + ex.Message); }
             return _installed;
         }
 

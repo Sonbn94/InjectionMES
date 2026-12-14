@@ -153,14 +153,15 @@ namespace InjectionCollector
             }
             catch (Exception ex) { Log.Warn(Info.Code + ": không đọc được MachineLive – " + ex.Message, Info.MachineId); }
             if (!_handedOver || _setLast.Count == 0)                                  // 03/12/2026: đã nhận _setLast từ bộ đọc cũ thì không nạp lại từ DB (có thể chưa kịp ghi)
-                try { _setLast = _db.LoadSetpoints(Info.MachineId); } catch { }
+                try { _setLast = _db.LoadSetpoints(Info.MachineId); }
+                catch (Exception ex) { Log.Warn(Info.Code + ": không nạp được thông số cài đặt – " + ex.Message, Info.MachineId); }
             if (!_handedOver) _db.EnqueueAlarmEnd(Info.MachineId, DateTime.Now, null, null);      // đóng cảnh báo còn mở từ lần chạy trước (03/12/2026: nạp lại cấu hình thì không cắt đôi cảnh báo đang mở)
             try
             {
                 var cfg = MiniJson.Parse(string.IsNullOrWhiteSpace(Info.ConfigJson) ? "{}" : Info.ConfigJson) as Dictionary<string, object>;
                 _sampleSec = (int)MiniJson.Num(cfg, "SampleIntervalSec", 60);
             }
-            catch { }
+            catch (Exception ex) { Log.Warn(Info.Code + ": lỗi đọc SampleIntervalSec từ ConfigJson – " + ex.Message, Info.MachineId); }
 
             try { _driver = CreateDriver(); }
             catch (Exception ex)
@@ -259,7 +260,8 @@ namespace InjectionCollector
             // ---- chu kỳ chuẩn của khuôn hiện tại (làm mới mỗi phút; nạp trước bộ đếm để giới hạn bù shot đúng)
             if ((now - _stdLoaded).TotalSeconds > 60)
             {
-                try { _stdCycle = _db.LoadStdCycle(Info.MachineId); } catch { }
+                try { _stdCycle = _db.LoadStdCycle(Info.MachineId); }
+                catch (Exception ex) { Log.Warn(Info.Code + ": không nạp được chu kỳ chuẩn – " + ex.Message, Info.MachineId); }
                 _stdLoaded = now;
             }
 

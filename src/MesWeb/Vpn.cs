@@ -40,7 +40,7 @@ namespace MesWeb
                 if (j == null) return s;
                 s.Type = MiniJson.Str(j, "type", "tailscale"); s.Account = MiniJson.Str(j, "account", ""); s.AuthKey = MiniJson.Str(j, "authKey", ""); s.Note = MiniJson.Str(j, "note", "");
             }
-            catch { }
+            catch (Exception ex) { Program.Log("[WARN] Vpn.Load: lỗi đọc cấu hình VPN – " + ex.Message); }
             return s;
         }
 

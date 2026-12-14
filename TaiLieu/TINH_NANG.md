@@ -1,6 +1,6 @@
 ﻿# InjectionMES – Tổng hợp tính năng
 
-Cập nhật 07/12/2026. Xưởng đúc nhựa KB Tech.
+Cập nhật 14/12/2026. Xưởng đúc nhựa KB Tech.
 - Cài máy chủ mới: [HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md).
 - Chi tiết từng lần sửa: [LICH_SU_CAP_NHAT.md](LICH_SU_CAP_NHAT.md).
 - Hướng dẫn bằng hình cho kỹ thuật viên (đăng nhập → cài app → nhập liệu hằng ngày): [HuongDan/HUONG_DAN_KY_THUAT_VIEN.html](../HuongDan/HUONG_DAN_KY_THUAT_VIEN.html).
@@ -9,7 +9,7 @@ Cập nhật 07/12/2026. Xưởng đúc nhựa KB Tech.
 
 | Thành phần | Vai trò |
 |---|---|
-| **InjectionCollector** (dịch vụ Windows) | Đọc máy đúc mỗi giây: FANUC ROBOSHOT qua FOCAS2, Euromap 63, module I/O Modbus. Phát hiện shot, trạng thái chạy / dừng / lỗi / mất kết nối, thông số cài đặt và theo dõi, cảnh báo máy. Ghi SQL Server; tính OEE theo ca mỗi 5 phút |
+| **MesCollector** *(tên cũ `InjectionCollector`, dịch vụ Windows)* | Đọc máy đúc mỗi giây: FANUC ROBOSHOT qua FOCAS2, Sumitomo iii-System, Euromap 63, module I/O Modbus. Phát hiện shot, trạng thái chạy / dừng / lỗi / mất kết nối, thông số cài đặt và theo dõi, cảnh báo máy. Ghi SQL Server; tính OEE theo ca mỗi 5 phút |
 | **SQL Server 2025 Express** – DB `MES` | Lưu danh mục, shot, thông số, trạng thái, OEE, khuôn, số đếm khuôn, người dùng, nhật ký. Sao lưu tự động 02:00 mỗi đêm (giữ 30 ngày), dữ liệu shot / trạng thái / cảnh báo / nhật ký giữ 2 năm (dọn theo lô nhỏ). Bật READ_COMMITTED_SNAPSHOT: báo cáo, Grafana không chặn ghi shot (26/11/2026) |
 | **MesWeb** (dịch vụ Windows, không cần IIS) | Web cho máy tính và điện thoại: `http://192.168.70.250:8080` (hoặc cổng 80), HTTPS `:8443` để cài app trên điện thoại |
 | **Grafana** (cổng 3000, xem không cần đăng nhập) | TV sơ đồ xưởng, dashboard Tổng quan / OEE / Chi tiết máy / **Check sheet** / **Andon TV** (24/11/2026: chữ lớn, 10 giây, kiosk); playlist tự xoay bằng `ScriptsTaoPlaylistGrafana.ps1` – xem `HUONG_DAN_TV.md` |
@@ -39,7 +39,7 @@ Cập nhật 07/12/2026. Xưởng đúc nhựa KB Tech.
 ### NHẬP LIỆU (mỗi trang có tab **✎ Nhập liệu** chỉ gồm ô cần nhập và tab **☰ Lịch sử** riêng)
 | Trang | Tính năng |
 |---|---|
-| **Lý do dừng** | **Lần dừng đã gộp** (dừng / lỗi và tắt máy / mất kết nối khi bật `dtIncludeOffline`, chạy lại dưới 2 phút không tách); chỉ lần từ **5 phút** cần lý do, dừng ngắn chỉ thống kê; **tự nối lý do** tự động cả ban đêm (qua `dbo.usp_InheritStopReason`, tối đa `dtInheritMaxDays` = 30 ngày, ngắt tự nối khi máy chạy tích lũy đủ ngưỡng); gán lý do tính lại OEE ca & Shot theo giờ ngay lập tức; máy tắt nguồn đã gán lý do có kế hoạch (`KHONGKH`…) không báo cảnh báo Mất kết nối; **gợi ý lý do** (thay khuôn, không có kế hoạch); **số đỏ** cạnh menu = lần dừng 24 giờ qua chưa có lý do; ô *Từng sự kiện* = bảng chi tiết cũ; Quản trị chỉnh ngưỡng (⚙). Chi tiết: [PHUONG_AN_LY_DO_DUNG.md](PHUONG_AN_LY_DO_DUNG.md) |
+| **Lý do dừng** | **Lần dừng đã gộp** (dừng / lỗi và tắt máy / mất kết nối khi bật `dtIncludeOffline`, chạy lại dưới 2 phút không tách); chỉ lần từ **5 phút** cần lý do, dừng ngắn chỉ thống kê; **tự nối lý do** tự động cả ban đêm (qua `dbo.usp_InheritStopReason`, tối đa `dtInheritMaxDays` = 30 ngày, tự dừng nối khi hết ca nếu ca mới có KHSX — SQL 101, ngắt tự nối khi máy chạy tích lũy đủ ngưỡng); gán lý do tính lại OEE ca & Shot theo giờ ngay lập tức; máy tắt nguồn đã gán lý do có kế hoạch (`KHONGKH`…) không báo cảnh báo Mất kết nối; **gợi ý lý do** (thay khuôn, không có kế hoạch); **số đỏ** cạnh menu = lần dừng 24 giờ qua chưa có lý do; ô *Từng sự kiện* = bảng chi tiết cũ; Quản trị chỉnh ngưỡng (⚙) |
 | **Thay khuôn** | Lắp / tháo khuôn: quét **QR máy**, rồi camera tự mở quét **QR khuôn**; chọn loại **Theo KH (`KHUONKH`) / Đột xuất (`KHUON`)** và **KTV thực hiện**. Chặn lắp một khuôn trên 2 máy; chốt chặn máy đang chạy (vừa có shot trong 120s) và bắt buộc **lý do ghi lùi** khi lùi quá ngưỡng (`smedMaxBackdateMin`). **Tự động gán lý do dừng `KHUONKH`/`KHUON`** cho đoạn dừng khớp chưa có lý do (không ghi đè lý do đã có, không nuốt dừng > 4h, tự hoàn tác nếu xóa). **Số đếm shot khuôn + ảnh bộ đếm**: bắt buộc với khuôn tháo ra, nên có với khuôn lắp vào. Web tính số dự kiến và hỏi lý do khi lệch. Giờ ghi lấy lúc bấm Ghi |
 | **Shot khuôn** | Ghi *Đọc kiểm tra* / *Bảo dưỡng* (số + ảnh + xác nhận QR; **OCR & tự cắt vùng số bộ đếm bằng API** (30/11/2026): tự đọc số đếm điền sẵn, tự cắt ảnh vùng số `_so.jpg` giữ vĩnh viễn kèm tọa độ `Geo` + nhãn chuẩn `CounterValue`, nút **Dataset OCR (CSV)** cho Quản trị xuất tập ảnh + nhãn train model offline); bảng mọi khuôn: số đọc gần nhất, ước tính hiện tại, **shot từ lần bảo dưỡng / chu kỳ** (mặc định 50 000), cảnh báo sắp đến hạn / quá hạn; trưởng ca **xác nhận số lệch**; **danh sách khuôn chờ nhập số shot** (lắp / tháo thiếu số – bấm khuôn để nhập, nhập xong tự hết chờ); lịch sử đọc, ảnh, các lần lắp |
 | **Báo cáo shot khách hàng** (21/11/2026, Tổ trưởng trở lên) | MES điền số đọc bộ đếm vào **chính file Excel của khách** (giữ bố cục, công thức, logo, ảnh): **Samkwang** – thêm sheet *SHOT MM (DD)* mỗi ngày, Shot hôm qua = Shot hiện tại cũ, ảnh cắt số bộ đếm ở cột NOTE, bảo dưỡng → Shot PM + PM Date; **Seowon** – ô *Shot ngày* của ngày trong sheet tháng (= số đọc − cộng dồn hôm trước), sang tháng tự thêm sheet; **UIL** – cột *Counter* của ngày cho dòng Location = KB. Chọn khách + ngày → *Tạo báo cáo* → *Tải về*; **tự tạo mỗi ngày** sau giờ chốt; danh sách **Lưu ý** (khuôn chưa có trong MES, số không khớp → nhập *Phần cộng trước*). Quản trị: *Nạp file khách* (file gốc), *Cài đặt* (giờ chốt, tự tạo). Khớp khuôn theo **Asset No = mã tài sản** |
@@ -57,7 +57,7 @@ Cập nhật 07/12/2026. Xưởng đúc nhựa KB Tech.
 | **Phân quyền & tính năng** | Vai trò nào được xem / sửa từng chức năng và **cấp quyền riêng theo từng tên người dùng** (`viewUsers` / `editUsers`, VD chỉ cho 1–2 kỹ thuật cụ thể sửa Danh mục); bật / tắt chức năng; ô tìm kiếm theo tên chức năng, vai trò, tên người dùng, mô tả |
 | **Nhật ký thao tác** | Ai làm gì, lúc nào, từ máy nào (tìm theo mọi thông tin) |
 | **Tải file lên server** (30/11/2026, Quản trị – Hệ thống) | Quản trị tải nhiều file từ điện thoại / máy trạm (ảnh, `.zip`, `.7z`, `.pdf`, tài liệu…) lên thư mục trên máy chủ (mặc định `D:\MES_NhanFile` / cấu hình qua `Cài đặt hệ thống`: `uploadDir`, `uploadMaxMB` 200 MB, `uploadAllowedExt`); theo dõi tiến trình `%`, chống ghi đè trùng tên, chặn file thực thi (`.exe`, `.bat`, `.ps1`…), tìm kiếm, xem trước & phóng to ảnh, tải về, xóa và ghi `AuditLog` |
-| **Thông báo** | Công tắc gửi thông báo đẩy, Liên hệ, giờ yên lặng; từng loại (máy dừng lâu, lỗi, mất kết nối, khuôn sắp / quá hạn bảo dưỡng, sự cố hệ thống): bật, ngưỡng, gửi cho vai trò / từng người, máy áp dụng, nhắc lại, mức khẩn, **mẫu tin có biến** + xem trước; tab *Nhật ký gửi*, *Thiết bị đã bật*. Chi tiết: [PHUONG_AN_THONG_BAO.md](PHUONG_AN_THONG_BAO.md) |
+| **Thông báo** | Công tắc gửi thông báo đẩy, Liên hệ, giờ yên lặng; từng loại (máy dừng lâu, lỗi, mất kết nối, khuôn sắp / quá hạn bảo dưỡng, sự cố hệ thống): bật, ngưỡng, gửi cho vai trò / từng người, máy áp dụng, nhắc lại, mức khẩn, **mẫu tin có biến** + xem trước; tab *Nhật ký gửi*, *Thiết bị đã bật* |
 
 **Chuông 🔔** (mọi trang, mọi người): thông báo 7 ngày của mình, số chưa đọc; bấm thông báo → mở đúng trang xử lý.
 
@@ -126,7 +126,7 @@ Mọi ô tìm kiếm tìm theo **toàn bộ thông tin** của mục:
 | Thay đổi cài đặt, OEE, thay khuôn, điều kiện đúc, số đếm khuôn, check sheet | DB `MES` | Lâu dài |
 | Mọi ảnh (có dấu ngày giờ từ 23/11/2026) | `D:\MES_Anh\<Mục>\yyyy\MM` – `BoDemShot`, `CheckSheet`, `XuLyBatThuong`, `LoiDuc`; mục mới chỉ cần gọi `PhotoStore.Save("TenMuc", …)` (26/11/2026) | 3 năm (ảnh cắt vùng số `_so.jpg`, không dấu, giữ mãi) |
 | Báo cáo shot khách hàng | `E:\MES_BaoCaoShot\<Khách>\yyyy-MM-dd\` (MES tạo), `…\Goc\` (file khách nạp lên) | 90 ngày (luôn giữ bản mới nhất); file nạp lên giữ mãi |
-| Sao lưu DB | `<ổ dữ liệu>\MES_Backup\MES_*.bak` (server: `D:`) – lên cloud: `PHUONG_AN_SAO_LUU_CLOUD.md` (chưa làm) | 30 ngày |
+| Sao lưu DB | `D:\MES_Backup\MES_*.bak` (và đã sao lưu cloud định kỳ; ảnh chưa cần sao lưu ngoài) | 30 ngày |
 | Dữ liệu huấn luyện đọc số | `CongCu\XUAT_DU_LIEU_OCR.bat` → `E:\MES_DuLieuOCR` | Khi cần |
 
 ## 7. Thu thập dữ liệu máy FANUC ROBOSHOT
@@ -140,5 +140,5 @@ Mọi ô tìm kiếm tìm theo **toàn bộ thông tin** của mục:
 
 ## 8. Kế hoạch / để sau
 
-- **Đọc số bộ đếm tự động (OCR)**: đang thu thập ảnh + số làm dữ liệu huấn luyện. Phương án: `PHUONG_AN_OCR_BO_DEM.md`.
-- Mở rộng máy Euromap 63 / Modbus và các việc khác: `KE_HOACH_MO_RONG.md`.
+- **Đọc số bộ đếm tự động (OCR local)**: đang thu thập ảnh + số làm dữ liệu huấn luyện (chi tiết: `KeHoach\KE_HOACH_OCR_LOCAL.md`).
+- Mở rộng máy Euromap 63 / Modbus và các việc khác: `KeHoach\KE_HOACH_MO_RONG.md`; lộ trình kỹ thuật: `LoTrinh\TIEN_DO_LO_TRINH.md`.

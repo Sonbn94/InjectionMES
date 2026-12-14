@@ -360,7 +360,7 @@ namespace MesWeb
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { Program.Log("[WARN] Auth.LoginThrottle: lỗi nạp lịch sử khóa đăng nhập – " + ex.Message); }
         }
     }
     /// <summary>Băm mật khẩu PBKDF2 (muối ngẫu nhiên 16 byte, 100.000 vòng, kết quả 32 byte) – cùng định dạng bảng AppUser.</summary>

@@ -29,7 +29,7 @@ namespace MesWeb
                 var j = string.IsNullOrEmpty(v) ? null : MiniJson.Parse(v) as Dictionary<string, object>;
                 if (j != null) return j;
             }
-            catch { }
+            catch (Exception ex) { Program.Log("[WARN] MenuLayout.Load: lỗi đọc cấu hình Menu – " + ex.Message); }
             return Json.Obj();
         }
 

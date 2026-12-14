@@ -1,4 +1,4 @@
-﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 11/12/2026, đến gói 2026-12-11c)
+﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 14/12/2026, đến gói 2026-12-12v)
 
 > Quy tắc: chỉ ghi **trạng thái hiện tại, quy tắc còn hiệu lực và việc còn mở**. Chi tiết từng gói nằm ở `LICH_SU_CAP_NHAT.md` – không chép nhật ký gói vào đây. Việc xong thì xóa khỏi mục 5; quy tắc bị thay thì sửa dòng cũ, không chồng thêm.
 > Quy trình & luật dùng chung 2 AI: `..\AGENTS.md` (`..\CLAUDE.md`, `..\GEMINI.md`) + `.claude\skills\` (Antigravity nạp qua `.agents\skills.json`, công cụ tìm hàm `CongCu\TimHam.ps1`). Kiến trúc / quy ước / edge-case: `.claude\skills\injection-mes\`. Tính năng: `TINH_NANG.md`. Hướng mở rộng: `KeHoach\KE_HOACH_MO_RONG.md`.
@@ -6,10 +6,10 @@
 ## 1. Người dùng & môi trường
 - anh Sơn (KB Tech), trả lời tiếng Việt, ngắn gọn. Thích tự commit + **tự push** lên GitHub sau mỗi lần sửa đã kiểm tra.
 - Claude chạy thẳng trên SERVER `C:\InjectionMES` (máy INJ-MES-SERVER) từ 18/11/2026; remote `https://github.com/Sonbn94/InjectionMES`, nhánh `master`, git user repo-local "InjectionMES Server".
-- MSBuild: `C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe`. sqlcmd chạy từ PowerShell: `sqlcmd -S "localhost\SQLEXPRESS01" -E -d MES` (từ Bash lỗi kết nối).
-- Dịch vụ: `InjectionCollector`, `MesWeb` (HTTP 8080, HTTPS 8443 cho camera / app), `Grafana`, `MSSQL$SQLEXPRESS01`. Tác vụ: `InjectionMES_AgentWorker`, `InjectionMES_AgentDreaming`, `InjectionMES Backup`.
-- Máy chủ thử: DB `MES_THU` + `bin\ThuWeb` cổng 8099 (`CongCu\MayChuThu\`, xem `README.md` trong đó). Khi chạy SQL thử trên MES_THU: bỏ dòng `USE MES;`.
-- Ổ đĩa (08/12): C: còn ~34 GB trống (DB MES + MES_THU ở đây), D: ~1,9 TB trống (sao lưu `D:\MES_Backup`, ảnh `D:\MES_Anh`); không còn ổ E:.
+- MSBuild: `C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe` (hoặc `Scripts\build.bat`). sqlcmd chạy từ PowerShell: `sqlcmd -S "localhost\SQLEXPRESS01" -E -d MES` (từ Bash lỗi kết nối).
+- Dịch vụ: `MesCollector` (tên cũ `InjectionCollector`), `MesWeb` (HTTP 8080, HTTPS 8443 cho camera / app, có `/api/health`), `Grafana`, `MSSQL$SQLEXPRESS01`. Tác vụ: `InjectionMES_AgentWorker`, `InjectionMES_AgentDreaming`, `InjectionMES Backup`.
+- Máy chủ thử: DB `MES_THU` (đặt tại `D:\MES_THU_Data\`) + `bin\ThuWeb` cổng 8099 (`CongCu\MayChuThu\`, xem `README.md` trong đó; 62 test API + 4 test bảo mật trong `KiemTraApi.mjs`). Khi chạy SQL thử trên MES_THU: bỏ dòng `USE MES;`.
+- Ổ đĩa (14/12): C: còn ~27,6 GB trống (DB `MES` chỉ ~1,36 GB ở đây), D: ~1,86 TB trống (sao lưu `D:\MES_Backup`, ảnh `D:\MES_Anh`, `D:\MES_THU_Data`); DB đã sao lưu cloud định kỳ (ảnh chưa cần sao lưu ngoài).
 
 ## 2. Cách cập nhật server (đã chốt)
 1. Sửa `src\…` → build nếu đổi C#.
@@ -21,10 +21,11 @@
 - Heredoc của Bash rút `\\` thành `\` → script có đường dẫn Windows viết bằng Write tool.
 - Gói tháng 11 đã gom vào `LuuTru\GoiCapNhat_2026-11\`.
 
-## 3. Trạng thái hiện tại (08/12/2026)
-- **Gói tháng 12**: 100/100 đã cài (`2026-12-01a` → `2026-12-08b`), 0 gói chờ. Nhóm chính: QR / shot / PM khuôn, KHSX, OCR bộ đếm (Gemini + Claude Vision), OEE (3 hiệu suất, lịch SX), Collector (Modbus / Sumitomo / Moxa), SMED, phân quyền Nhập / Sửa-Xóa, vai trò Văn phòng, MES Agent Always ON + hỏi đáp Trợ lý AI trên web.
-- **Database** `.\SQLEXPRESS01` / `MES` (RCSI ON): script `01_Schema.sql` → `86_PmTheoBoDem.sql` + `99_SelfTest.sql`.
+## 3. Trạng thái hiện tại (14/12/2026)
+- **Gói tháng 12**: đã cài đến gói `2026-12-12v`. Đã hoàn tất refactor tách module `app.js` (còn 222 KB + `wwwroot\js\*.js`), tách `partial class` (100% file C# < 1.000 dòng), đổi tên dịch vụ sang `MesCollector`, thêm `/api/health`, mở rộng `KiemTraApi.mjs` (62 API + 4 bảo mật), tự động ghép mã hàng KHSX vào máy đang lắp khuôn và dừng nối lý do hết ca khi có KHSX (SQL 101).
+- **Database** `.\SQLEXPRESS01` / `MES` (RCSI ON, ~1,36 GB): script `01_Schema.sql` → `101_DungNoiLyDoHetCa.sql` + `99_SelfTest.sql`.
 - **Máy ép** (37 máy `Enabled = 1`): FANUC `Focas` 22, Sumitomo `SumitomoIII` 8, Moxa `ModbusIO` mẫu `MOXA-E2210` 7 (`A-15`..`A-18`, `B-12`..`B-14`; 07/12 mới A-16/A-17 online).
+- **Lộ trình cải tiến kỹ thuật**: theo dõi tại [LoTrinh/TIEN_DO_LO_TRINH.md](LoTrinh/TIEN_DO_LO_TRINH.md).
 
 ## 4. Quy tắc & mẹo code còn hiệu lực
 - **Tùy chọn để Quản trị cài trên giao diện** (anh Sơn 26/11): thêm 1 dòng `SysSettings.Defs` (`src\InjectionCollector\Core\SysSettings.cs`, dùng chung MesWeb + Collector), đọc bằng `SysSettings.Num/Int/Bool/Text("khoá")`; trình duyệt cần `Ui = true` + `sysv('khoá')`. Danh sách (lý do, loại…) = bảng danh mục (`Tables` trong Api.cs + `TABLES` ở pageCatalog).
@@ -40,7 +41,7 @@
 - **Moxa**: so shot MES với bộ đếm máy trên A-16/A-17 (địa chỉ Modbus lấy từ manual 2012, chưa ghi nhận đối chiếu trên module thật); 5 máy còn lại chờ đấu. Relay (SetOutput) chưa gắn chức năng – anh Sơn chốt sau.
 - **OCR local bộ đếm shot**: theo `KeHoach\KE_HOACH_OCR_LOCAL.md` khi đủ ≥ 500 ảnh nhãn tin cậy (mỗi kiểu ≥ 150; 01/12 mới 93).
 - **Báo cáo shot khách hàng**: Quản trị nạp file khách gửi gần nhất cho từng khách; khuôn trong file chưa có trong MES (Samkwang 7, Seowon 28, UIL 8) cần thêm mã tài sản. Email tự động chưa làm (cần người nhận + tài khoản gửi).
-- **Bảo mật**: đổi 3 mật khẩu cũ còn trong lịch sử git (`Scripts\doi_mat_khau.bat`); sao lưu thêm 1 bản ra ngoài máy (NAS/Drive).
+- **Bảo mật**: đổi 3 mật khẩu cũ còn trong lịch sử git (`Scripts\doi_mat_khau.bat`, chờ anh Sơn chốt lịch). *(DB đã sao lưu cloud; ảnh chưa cần sao lưu ngoài).*
 - **Đồng bộ giờ máy FANUC (làm sau, anh Sơn 10/12)**: đồng hồ màn hình A-03 chậm ~4 phút. MOLD24 `-PCDATE-` (ServerVer ≥ 2.13.0.10) máy xin giờ nhưng không đổi; FOCAS `cnc_settimer` ghi được đồng hồ CNC (đọc lại khớp) nhưng giờ màn hình HMI (Windows CE, giờ trong Promoni) vẫn chưa đạt. Công cụ thử `%TEMP%\cc_mold24\gio\GioCnc.cs`; chi tiết `TaiLieu/KienTruc/MOLD24_GiaoThuc.md`.
 - **FANUC chưa rõ**: gia tốc D296 (hệ số 1 chưa so màn hình), D1155 chưa rõ nghĩa, T66 A-02…05 = 0.01 s cần so màn hình máy.
 - Hai khuôn chưa có số tài sản: F971-REAR MAIN BTM#2, EF-BX620 2ND-POGO LOWER#1.

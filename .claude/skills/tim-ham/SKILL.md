@@ -9,7 +9,7 @@ description: >-
 
 # Tìm hàm & chỉ mục mã nguồn nhanh (`CongCu\TimHam.ps1`)
 
-Skill dùng chung cho cả **Antigravity** và **Claude Code** nhằm tra đúng `File:DòngBắtĐầu-DòngKếtThúc` trước khi mở đọc code, tránh đọc nguyên file lớn (như `app.js` ~730 KB).
+Skill dùng chung cho cả **Antigravity** và **Claude Code** nhằm tra đúng `File:DòngBắtĐầu-DòngKếtThúc` trước khi mở đọc code, tránh đọc nguyên file lớn (như `app.js` ~222 KB, các module `wwwroot\js\*.js`, `src\MesAgent\agent\db.py` hay file SQL dài).
 
 ## Quy tắc sử dụng
 1. **Không đọc cả file lớn** nếu chỉ cần xem/sửa 1–2 hàm. Luôn chạy `CongCu\TimHam.ps1` trước để lấy khoảng dòng, sau đó dùng công cụ đọc file theo đúng `StartLine`–`EndLine`.
@@ -19,7 +19,10 @@ Skill dùng chung cho cả **Antigravity** và **Claude Code** nhằm tra đúng
 ## Các lệnh thường dùng
 
 ```powershell
-# 1. Tìm định nghĩa hàm / class / method / SP (ra File:Start-End)
+# 0. Tạo / cập nhật file chỉ mục hàm (lưu tại CongCu\ChiMucHam.json, tự bỏ qua các file nhạy cảm)
+powershell -NoProfile -File CongCu\TimHam.ps1 -TaoChiMuc
+
+# 1. Tìm định nghĩa hàm / class / method / SP (ra File:Start-End; tự tận dụng ChiMucHam.json và tự quét lại file vừa sửa)
 powershell -NoProfile -File CongCu\TimHam.ps1 -Tim <ten_ham>
 
 # Thu hẹp phạm vi theo ngôn ngữ: js | cs | sql | css
@@ -36,5 +39,6 @@ powershell -NoProfile -File CongCu\TimHam.ps1 -Goi PhotoStore.Save -PhamVi cs
 ```
 
 ## Lưu ý
+- File chỉ mục `CongCu\ChiMucHam.json` nằm trong `CongCu\` (đã `.gitignore`, không đẩy lên GitHub). Khi chạy `-Tim` hoặc `-MucLuc`, script tự so sánh `LastWriteTimeUtc` từng file: file chưa đổi đọc thẳng từ cache, file vừa sửa tự quét lại nên luôn đúng số dòng. Sau đợt sửa lớn có thể chạy lại `-TaoChiMuc` để làm mới cache.
 - Khi tìm trang UI trên web MES, có thể kết hợp đọc thêm `.claude/skills/sua-giao-dien/references/BAN_DO_TRANG.md` để biết ngay `#hash` → hàm render → API → quyền.
 - Với file SQL mới/đã tách trong `Database\`, dùng `-PhamVi sql` để tìm nhanh `CREATE TABLE / VIEW / PROCEDURE / FUNCTION / TRIGGER`.

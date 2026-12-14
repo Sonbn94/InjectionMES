@@ -180,7 +180,7 @@ namespace MesWeb
                         };
                     }
                 }
-                catch { }
+                catch (Exception ex) { Program.Log("[WARN] PlanWeek: lỗi đọc thống kê đổi kế hoạch – " + ex.Message); }
             }
 
             var sortedDates = new List<DateTime>(days.Keys);

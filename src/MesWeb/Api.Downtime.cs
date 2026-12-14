@@ -151,7 +151,7 @@ namespace MesWeb
                 csMiss = Convert.ToInt32(Sql.Scalar(
                     "SELECT COUNT(*) FROM dbo.vw_CsSlotFlat WHERE WorkDate = @d AND IsDone = 0", "@d", date) ?? 0);
             }
-            catch { }
+            catch (Exception ex) { Program.Log("[WARN] Api.Downtime: lỗi đếm CheckSheet – " + ex.Message); }
 
             return Json.Obj(
                 "shiftDate", date.ToString("yyyy-MM-dd"),
@@ -366,7 +366,7 @@ namespace MesWeb
                 if (d != null && d.TryGetValue("minMinutes", out x) && x != null) minMinutes = Math.Max(1, Math.Min(240, Convert.ToInt32(x)));
                 if (d != null && d.TryGetValue("runSec", out x) && x != null) runSec = Math.Max(0, Math.Min(1800, Convert.ToInt32(x)));
             }
-            catch { }
+            catch (Exception ex) { Program.Log("[WARN] Api.Downtime: lỗi đọc cấu hình Downtime – " + ex.Message); }
         }
 
         // @f từ lúc, @m máy (NULL = mọi máy), @run giây chạy liên tục để tách 2 lần dừng, @incOff = 1 gồm cả Mất kết nối / Tắt máy (Status = 0). Lấy thêm 12 giờ trước @f để lần dừng vắt qua mốc được gộp đủ.

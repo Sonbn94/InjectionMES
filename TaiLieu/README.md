@@ -4,8 +4,8 @@
 > - **Gốc `TaiLieu\`** (file lõi): [TIEP_TUC.md](TIEP_TUC.md) · [TINH_NANG.md](TINH_NANG.md) · [LICH_SU_CAP_NHAT.md](LICH_SU_CAP_NHAT.md) · [HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md)
 > - **`TaiLieu\KienTruc\`**: [LOGIC_TINH_TOAN_HIEU_SUAT_VA_CHISO.md](KienTruc/LOGIC_TINH_TOAN_HIEU_SUAT_VA_CHISO.md) · [MOLD24_GiaoThuc.md](KienTruc/MOLD24_GiaoThuc.md) · [Sumitomo_iii.md](KienTruc/Sumitomo_iii.md) · [MAY_CHU.md](KienTruc/MAY_CHU.md) · [GIOI_THIEU_TRO_LY_AI_MES.md](KienTruc/GIOI_THIEU_TRO_LY_AI_MES.md)
 > - **`TaiLieu\HuongDan\`**: [HUONG_DAN_TV.md](HuongDan/HUONG_DAN_TV.md) · [HUONG_DAN_VPN_TAILSCALE.md](HuongDan/HUONG_DAN_VPN_TAILSCALE.md)
-> - **`TaiLieu\KeHoach\`**: các file `KE_HOACH_*.md`, `LO_TRINH_*.md`, `PHUONG_AN_*.md`
-> - **`TaiLieu\RaSoat\`**: các báo cáo rà soát code / Collector / SQL (`BAO_CAO_*`, `RA_SOAT_*`)
+> - **`TaiLieu\KeHoach\`**: các kế hoạch mở (`KE_HOACH_*.md`, `LO_TRINH_NANG_CAP_AGENT_MES.md`)
+> - **`TaiLieu\LoTrinh\`**: [DANH_GIA_DU_AN_2026-12-14.md](LoTrinh/DANH_GIA_DU_AN_2026-12-14.md) · [TIEN_DO_LO_TRINH.md](LoTrinh/TIEN_DO_LO_TRINH.md) (đánh giá tổng thể & tiến độ cải tiến kỹ thuật)
 > - **Luật & Skill dùng chung cho Antigravity + Claude Code:** [`AGENTS.md`](../AGENTS.md), [`GEMINI.md`](../GEMINI.md), [`CLAUDE.md`](../CLAUDE.md), `.claude\skills\` (nạp cho Antigravity qua `.agents\skills.json`), tìm hàm nhanh `CongCu\TimHam.ps1`.
 >
 > **24/11/2026 – đổi PC server:** máy cũ chạy `CHUYEN_MAY_1_XUAT_GOI.bat` → máy mới chạy `CAI_DAT_SERVER_MOI.bat` trong gói ([HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md) mục đầu).
@@ -17,7 +17,7 @@ Hệ thống chạy trên **một server Windows** đặt tại xưởng:
 
 | Thành phần | Làm gì |
 |---|---|
-| **InjectionCollector** (Windows Service không giao diện, C# .NET Framework 4.7, x86) | Mỗi máy một luồng: đọc máy qua FOCAS2 / Euromap 63 / Modbus I/O, phát hiện shot, xác định trạng thái, ghi SQL Server; tính OEE mỗi 5 phút |
+| **MesCollector** *(tên cũ `InjectionCollector`, Windows Service không giao diện, C# .NET Framework 4.8, x86)* | Mỗi máy một luồng: đọc máy qua FOCAS2 / Sumitomo iii-System / Euromap 63 / Modbus I/O, phát hiện shot, xác định trạng thái, ghi SQL Server; tính OEE mỗi 5 phút |
 | **SQL Server 2025 Express** – database `MES` | Lưu danh mục, lịch sử shot + thông số, sự kiện trạng thái, OEE theo ca |
 | **Grafana OSS** | 3 dashboard: Tổng quan xưởng · OEE · Chi tiết máy |
 | **MesWeb** (Windows Service, tự chứa – không cần IIS, cổng 8080) | **Giao diện web**: mọi máy trong mạng chỉ cần trình duyệt (`http://192.168.70.250:8080`). Đăng nhập theo vai trò · Tổng quan xưởng · **Tra cứu thông số** (biểu đồ, bảng, thống kê, CSV) · **Lịch sử thay đổi thông số cài đặt** · Cảnh báo máy · OEE theo ca · Thay khuôn / nhập lỗi / lý do dừng · Danh mục · Người dùng · Nhật ký thao tác |

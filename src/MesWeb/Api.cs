@@ -229,7 +229,7 @@ namespace MesWeb
                         NotifyApi.Security("newip|" + s.UserName + "|" + c.Client, "Đăng nhập từ địa chỉ ngoài mới",
                             "Tài khoản " + s.UserName + " vừa đăng nhập từ " + c.Client + " (ngoài mạng công ty, lần đầu trong 90 ngày).");
                 }
-                catch { }
+                catch (Exception ex) { Program.Log("[WARN] Api.Login: lỗi gửi cảnh báo đăng nhập IP ngoài – " + ex.Message); }
             }
             Sql.Audit(s.UserName, c.Client, "Đăng nhập");
             c.SetCookies.Add(WebServer.SessionCookie(c, s.Token));

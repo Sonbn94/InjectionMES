@@ -545,7 +545,7 @@ namespace MesWeb
                 }
                 var needSet = new HashSet<int>();
                 try { foreach (var x in NeedReadItems()) needSet.Add(x.MoldId); }
-                catch { }
+                catch (Exception ex) { Program.Log("[WARN] MoldShot: lỗi tính danh sách khuôn chờ nhập shot – " + ex.Message); }
                 var entrySet = new HashSet<int>(needSet);
                 entrySet.UnionWith(missingSet);
                 var actionSet = new HashSet<int>(entrySet);
