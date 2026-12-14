@@ -18,6 +18,7 @@ import logging
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -296,9 +297,37 @@ def prune_old_files(mem: MemoryStore, log_dir: str | Path, days: int, log) -> in
     return removed
 
 
+def _rmtree_force(path: Path, ignore_errors: bool = False, retries: int = 5) -> None:
+    """Xóa thư mục trên Windows kể cả khi có ReadOnly hoặc Defender/Indexer giữ handle tạm."""
+    if not path.exists():
+        return
+
+    def _on_exc(func, p, exc):
+        if isinstance(exc, PermissionError):
+            try:
+                os.chmod(p, stat.S_IWRITE)
+                func(p)
+                return
+            except Exception:
+                if ignore_errors:
+                    return
+        if not ignore_errors:
+            raise exc
+
+    for attempt in range(retries):
+        try:
+            shutil.rmtree(path, onexc=_on_exc)
+            return
+        except (PermissionError, OSError):
+            if attempt >= retries - 1:
+                if ignore_errors:
+                    return
+                raise
+            time.sleep(0.3 * (attempt + 1))
+
+
 def snapshot_to_staging(mem: MemoryStore, staging: Path) -> float:
-    if staging.exists():
-        shutil.rmtree(staging)
+    _rmtree_force(staging)
     staging.mkdir(parents=True, exist_ok=True)
     with mem.lock():
         for item in mem.root.iterdir():
@@ -772,7 +801,7 @@ def atomic_swap_and_commit(
         rebuild_index(mem.root)
         _ensure_profiles_in_index(mem.root)
 
-    shutil.rmtree(staging, ignore_errors=True)
+    _rmtree_force(staging, ignore_errors=True)
 
     if not do_git:
         return False, archived_tasks
@@ -879,7 +908,7 @@ def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, injec
         if errs:
             msg = "Dreaming bị chặn bởi Guardrails:\n- " + "\n- ".join(errs)
             log.error(msg)
-            shutil.rmtree(staging, ignore_errors=True)
+            _rmtree_force(staging, ignore_errors=True)
             db.publish_outbox(
                 kind="ALERT",
                 severity="WARN",
@@ -904,7 +933,7 @@ def run_dreaming(config_path: str | Path, archive_min_hours: float = 24.0, injec
         return 0
     except Exception as exc:
         log.exception("Lỗi nghiêm trọng trong Dreaming: %s", exc)
-        shutil.rmtree(staging, ignore_errors=True)
+        _rmtree_force(staging, ignore_errors=True)
         try:
             db.publish_outbox(
                 kind="ALERT",
