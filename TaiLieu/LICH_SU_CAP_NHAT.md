@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-14 (d) – Phân hệ KPI Thiết bị & Độ tin cậy 3–5 năm (gói `2026-12-14d_kpi_thiet_bi_3_nam`)
+- **Lý do:** anh Sơn chốt dựng mới hoàn chỉnh phân hệ KPI Thiết bị & Độ tin cậy cho 37–40+ máy đúc, đặt ngay cạnh *OEE theo ca*, bỏ hoàn toàn phần Tự động hóa, hỗ trợ `DriveType` (*Điện hoàn toàn / Thủy lực / Hybrid*), ngưỡng hỏng lớn cố định 1h, lưu trữ snapshot 3–5 năm.
+- **Nội dung:**
+  - `Database\104_KpiThietBi3Nam.sql`: mở rộng `dbo.Machine` (`DriveType`, `ManufactureYear`, `EquipStatus`), thêm L2 `Chờ linh kiện` dưới `MAYHONG`/`MAYHONG2`, tạo `dbo.EquipKpiTarget`, `dbo.EquipBreakdownLog`, `dbo.EquipKpiMonthly` (lưu ≥ 5 năm ngoài job dọn 2 năm), `dbo.usp_SnapshotEquipKpiMonth`, `dbo.vw_EquipKpiMonthly`.
+  - `MesWeb.exe`: `KpiEquip.cs` (10 API `/api/kpiequip/*`), đăng ký trang `kpiequip` trong `Access.cs` & `Api.cs`.
+  - `Web\wwwroot\`: `js/kpi-equip.js` (4 tab: Tổng quan 17 chỉ số + Rolling 12M + MTBR theo cụm linh kiện, Chi tiết 37–40 máy, Nhật ký hỏng hóc & linh kiện, Xu hướng 3 năm 12–36 tháng + Chốt tháng + Mục tiêu KPI + Xuất Excel 5 sheet), gắn cạnh `oee` trong `app.js`, `index.html`, `sw.js` (mã `773d578e`).
+  - Không dừng `MesCollector`.
+- **Kiểm tra:** `104_KpiThietBi3Nam.sql` chạy 2 lần idempotent trên `MES_THU`; `Scripts\chay_unit_test.bat` 10/10 PASS; `node --check` 0 lỗi; `ChayKiemTra.bat --trang=kpiequip,oee,overview` 3 trang × 3 cỡ – 0 lỗi; sau cài xác minh `InMes != NULL, InMaster = NULL`, snapshot `2026-12` trên `MES` (37 máy, 3.689,9h chạy, 5 hỏng lớn, 970,9h chờ LK), `/api/health` HTTP 200 (`DB=ok 0ms`, `MesCollector=ok lag 0s`). **ĐÃ CÀI 14/12 11:38**.
+- **Quay lại:** `Backup\2026-12-14d_kpi_thiet_bi_3_nam_20261214_113756\Web`.
+
 ## 2026-12-14 (c) – Cải tiến AI Agent lọc nhiễu, mã lý do chuẩn & nút hỏi nhanh AI (gói `2026-12-14c_cai_tien_ai_va_du_lieu`)
 - **Lý do:** anh Sơn duyệt triển khai toàn bộ đề xuất trong `TaiLieu\LoTrinh\DANH_GIA_AI_AGENT_2026-12-14.md`.
 - **Nội dung:**
@@ -3143,3 +3153,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14b_mime_jpg_huongdan** lúc 2026-12-14 10:47:03 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14b_mime_jpg_huongdan_20261214_104655`
 
 > **Đã cài gói 2026-12-14c_cai_tien_ai_va_du_lieu** lúc 2026-12-14 11:08:02 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14c_cai_tien_ai_va_du_lieu_20261214_110749`
+
+> **Đã cài gói 2026-12-14d_kpi_thiet_bi_3_nam** lúc 2026-12-14 11:38:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14d_kpi_thiet_bi_3_nam_20261214_113756`
