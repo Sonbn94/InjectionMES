@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-14 (n) – Nâng cấp form Xuất Excel OEE đẹp đồng bộ như KPI (công thức động, màu nền & 2 biểu đồ) (gói `2026-12-14n_excel_oee_form_kpi`)
+- **Lý do:** anh Sơn yêu cầu kiểm tra tính năng xuất Excel mục OEE và nâng cấp form xuất ra đẹp tương đương báo cáo KPI Thiết bị.
+- **Nội dung:**
+  - `Web\wwwroot\js\xlsx-io.js`: nâng cấp `makeXlsx` hỗ trợ công thức Excel `{ f, v }`, `fullCalcOnLoad="1"` và biểu đồ Native Excel Charts (`opts.charts` → `xl/charts/chart*.xml` + `xl/drawings/drawing1.xml`); nâng cấp `xlStyleBook` & `oeeBuildXlsx` thêm banner xanh navy `#1F3864`, dòng phụ & tiêu đề 3 bảng nền xanh `#D9E1F2`, dòng xen kẽ zebra `#F8FAFC`, tô màu nền dịu theo mức Đạt (`#DCFCE7`) / Cảnh báo (`#FEF3C7`) / Chưa đạt (`#FEE2E2`), toàn bộ công thức Excel động (`=SUM`, `=IFERROR`, `=MAX`, `=MIN`) trên Sheet 1 & Sheet 2, và nhúng **2 biểu đồ Native Excel Charts** (*Top Lý do dừng máy – Giờ* & *Xu hướng OEE % theo Ca*) bên phải Bảng 2 & Bảng 3 không đè chữ (mã giao diện `16a4a536`).
+  - Không đổi C#, không đổi SQL, không dừng `MesCollector`.
+- **Kiểm tra:** `node --check` 0 lỗi; chạy thực tế trên `MES_THU` tại `#oee` bấm *Xuất Excel* sinh `OEE_07-12-2026_14-12-2026.xlsx`, kiểm tra Python `ET.fromstring` trên toàn bộ 13 file XML bên trong đạt `ALL XML VALID!` (195 công thức Sheet 1, 1.063 công thức Sheet 2, đủ `chart1.xml`/`chart2.xml`, `fullCalcOnLoad=1`); sau cài `/api/health` HTTP 200 (`DB=ok 0ms`, `MesCollector=ok lag 0s`). **ĐÃ CÀI 14/12 13:37**.
+- **Quay lại:** `Backup\2026-12-14n_excel_oee_form_kpi_20261214_133728\Web`.
+
 ## 2026-12-14 (l–m) – Xuất Excel KPI Thiết bị theo đúng file mẫu gốc (đủ công thức, màu nền & 2 biểu đồ) & xuất riêng từng tab (gói `2026-12-14l`, `2026-12-14m`)
 - **Lý do:** anh Sơn yêu cầu file Excel xuất từ Tab *Tổng quan KPI* phải giống y hệt form `KPI_Thiet_bi.xlsx` (đủ công thức, màu nền, 2 biểu đồ, không báo lỗi khôi phục khi mở Excel), còn các tab *Chi tiết Máy*, *Nhật ký Hỏng hóc & LK*, *Xu hướng 3 Năm* xuất ra đúng dữ liệu của tab đang xem.
 - **Nội dung:**
@@ -3212,3 +3220,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14l_excel_mau_cong_thuc_bieu_do** lúc 2026-12-14 13:02:24 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14l_excel_mau_cong_thuc_bieu_do_20261214_130215`
 
 > **Đã cài gói 2026-12-14m_fix_excel_calcchain_tab** lúc 2026-12-14 13:06:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14m_fix_excel_calcchain_tab_20261214_130645`
+
+> **Đã cài gói 2026-12-14n_excel_oee_form_kpi** lúc 2026-12-14 13:37:35 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14n_excel_oee_form_kpi_20261214_133728`
