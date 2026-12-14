@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-14 (t) – OEE bỏ máy không có KHSX và không chạy trong ca (gói `2026-12-14t_oee_bo_may_khong_khsx`)
+- **Nguyên nhân:** máy không có KHSX trong ca và không chạy (VD A-01) vẫn có `PlannedSec = ElapsedSec`, A = 0 → OEE `0%` bị tính vào trung bình, kéo tụt OEE chung của ca.
+- **Nội dung:** `Database\108_OeeBoMayKhongKhsx.sql` tạo lại `usp_CalcOeeShift` (từ bản 78), ca làm việc chỉ tính OEE khi `RunSec > 0` hoặc có shot hoặc có KHSX (`fn_MachineHasShiftPlan`); còn lại `PlannedSec = 0`, OEE `NULL` như ca nghỉ. Công tắc mới `oeeSkipNoPlan` (mặc định bật) trong `SysSettings.Defs` (Quản trị → Cấu hình); tắt = luật cũ.
+- **Đã kiểm (MES_THU, 07–10/12):** 55 dòng máy-ca chuyển OEE `0%` → trống; 111/111 dòng máy có chạy giữ nguyên OEE; không dòng nào khác đổi.
+- **Hoàn nguyên:** chạy lại `Database\78_BatMaySomSauDemNghi.sql` (hoặc tắt `oeeSkipNoPlan`) rồi tính lại OEE.
+- **Đã cài:** 2026-12-14 17:07 – THÀNH CÔNG (gói `2026-12-14t_oee_bo_may_khong_khsx`); SQL 108 đã chạy, MesCollector + MesWeb Running; đã chạy `usp_CalcOeeShift` 12–14/12 (A-01 các ca 12–13/12 = NULL; ca 14/12 ca 1 còn 0% do máy có KHSX).
+- **Backup:** `C:\InjectionMES\Backup\2026-12-14t_oee_bo_may_khong_khsx_20261214_170727`
+
 ## 2026-12-14 (s) – Sửa thông báo COMM_FLAP sai khi khởi động lại MesCollector (gói `2026-12-14s_comm_flap_khoidong`)
 - **Nguyên nhân:** mỗi lần khởi động lại `MesCollector`, mọi máy bị ghi StatusEvent Status=0 → `DetectFlap` coi là "máy chập chờn". Ngày 14/12 khởi động lại 3 lần sinh 34 thông báo sai (16:28–16:49).
 - **Nội dung:** `src/MesWeb/CommMonitor.cs` `DetectFlap` bỏ qua các lần mất kết nối đồng loạt (≥ 5 máy cùng Status=0 trong ±10 giây). Chỉ Web, không SQL/Collector.
@@ -3275,3 +3283,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14r_mold24_gio_nhiphan** lúc 2026-12-14 16:48:44 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14r_mold24_gio_nhiphan_20261214_164836`
 
 > **Đã cài gói 2026-12-14s_comm_flap_khoidong** lúc 2026-12-14 16:53:54 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14s_comm_flap_khoidong_20261214_165345`
+
+> **Đã cài gói 2026-12-14t_oee_bo_may_khong_khsx** lúc 2026-12-14 17:07:42 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14t_oee_bo_may_khong_khsx_20261214_170727`

@@ -1,21 +1,65 @@
-﻿CẬP NHẬT – 2026-12-14 16:53:45
-Gói: 2026-12-14s_comm_flap_khoidong
+﻿CẬP NHẬT – 2026-12-14 17:07:27
+Gói: 2026-12-14t_oee_bo_may_khong_khsx
 Lý do / nội dung:
-   Sửa thông báo COMM_FLAP ("máy chập chờn") sai khi khởi động lại MesCollector: DetectFlap (CommMonitor.cs) bỏ qua các lần mất kết nối đồng loạt (từ 5 máy cùng Status=0 trong ±10 giây = khởi động lại MesCollector / sự cố chung). Ngày 14/12 khởi động lại 3 lần đã sinh 34 thông báo sai. Thử trên DB MES: cũ 34 máy, mới 0. Chỉ Web, không SQL, không Collector.
+   Ngày 14/12/2026. Lý do: OEE bỏ máy không chạy, không shot, không KHSX trong ca (OEE = NULL thay vì 0%).
+   Thay đổi: SQL 108 tạo lại usp_CalcOeeShift; công tắc oeeSkipNoPlan (mặc định bật) trong SysSettings.cs.
+1. Chạy 108_OeeBoMayKhongKhsx.sql ...
+   Changed database context to 'MES'.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-14s_comm_flap_khoidong_20261214_165345\Web
-   + MesWeb.exe
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-14t_oee_bo_may_khong_khsx_20261214_170727\Web
+   + wwwroot\huongdan.html
+   + wwwroot\huongdan-img\02_dang_nhap_dien.jpg
+   + wwwroot\huongdan-img\04_doi_mat_khau_dien.jpg
+   + wwwroot\huongdan-img\06_tong_quan.jpg
+   + wwwroot\huongdan-img\07_menu.jpg
+   + wwwroot\huongdan-img\08_cai_app.jpg
+   + wwwroot\huongdan-img\09b_cai_app_https.jpg
+   + wwwroot\huongdan-img\09_cai_app_khoa.jpg
+   + wwwroot\huongdan-img\10_thong_bao_may.jpg
+   + wwwroot\huongdan-img\11_chuong.jpg
+   + wwwroot\huongdan-img\12_ly_do_dung.jpg
+   + wwwroot\huongdan-img\13b_ly_do_dung_the.jpg
+   + wwwroot\huongdan-img\15_thay_khuon_chon_may.jpg
+   + wwwroot\huongdan-img\17_thay_khuon_so_dem.jpg
+   + wwwroot\huongdan-img\19_shot_khuon_chon.jpg
+   + wwwroot\huongdan-img\20_shot_khuon_so_dem.jpg
+   + wwwroot\huongdan-img\21_hoat_dong_may.jpg
+   + wwwroot\huongdan-img\22_quet_qr.jpg
+   + wwwroot\huongdan-img\23_chup_bo_dem.jpg
+   + wwwroot\huongdan-img\24_bao_cao_shot_kh.jpg
+   + wwwroot\huongdan-img\24_checksheet_chon.jpg
+   + wwwroot\huongdan-img\25_checksheet_dien.jpg
+   + wwwroot\huongdan-img\26_checksheet_thang.jpg
+   + wwwroot\huongdan-img\28b_mau_xem_truoc.jpg
+   + wwwroot\huongdan-img\28_mau_soan.jpg
+   + wwwroot\huongdan-img\29_checksheet_dung_gio.jpg
+   + wwwroot\huongdan-img\30_checksheet_xu_huong.jpg
+   + wwwroot\huongdan-img\31_checksheet_viec.jpg
+   + wwwroot\huongdan-img\32_checksheet_anh.jpg
+   + wwwroot\huongdan-img\33_checksheet_sau_thay_khuon.jpg
+   + wwwroot\huongdan-img\34_truyen_thong_may.jpg
+   + wwwroot\huongdan-img\35_truyen_thong_may_chu.jpg
+   + wwwroot\huongdan-img\36_truyen_thong_mat_ket_noi.jpg
+   + wwwroot\huongdan-img\37_sp_loi_nhap.jpg
+   + wwwroot\huongdan-img\38_phan_tich_loi.jpg
+   + wwwroot\huongdan-img\39_phan_tich_dung.jpg
+   + wwwroot\huongdan-img\40_phan_tich_khuon.jpg
+   + wwwroot\huongdan-img\41_phan_tich_thay_khuon.jpg
    Dịch vụ MesWeb: Running
+2. Cập nhật Collector (dịch vụ MesCollector)
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-14t_oee_bo_may_khong_khsx_20261214_170727\Collector
+   + MesCollector.exe
+   Dịch vụ MesCollector: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
-   Health: DB=ok (0ms), MesCollector=ok (lag 0s)
+   Health: DB=ok (0ms), MesCollector=ok (lag 1s)
    5 dòng cuối web_20261214.log:
-     2026-12-14 16:51:03 Điều kiện đúc: tự lưu A-13 #1077 CHANGE (6 thông số đổi)
-     2026-12-14 16:51:09 Lý do dừng tự động: đã gán 3 sự kiện.
-     2026-12-14 16:53:45 === MesWeb đã dừng ===
-     2026-12-14 16:53:50 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-14 16:53:50 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-14 17:06:12 Đã nhận log KakaoTalk QC: KakaoTalk_20261214_170603_auto.txt (2657200 byte, IP fe80::434b:adf3:b31b:7ffc%8)
+     2026-12-14 17:06:18 Điều kiện đúc: tự lưu B-04 #1080 CHANGE (5 thông số đổi)
+     2026-12-14 17:07:27 === MesWeb đã dừng ===
+     2026-12-14 17:07:30 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-14 17:07:30 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-14s_comm_flap_khoidong_20261214_165345\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-14t_oee_bo_may_khong_khsx_20261214_170727\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

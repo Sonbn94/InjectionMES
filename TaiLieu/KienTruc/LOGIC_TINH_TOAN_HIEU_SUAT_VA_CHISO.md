@@ -47,6 +47,7 @@
 - `PlannedStopSec`: tổng giây các đoạn dừng (`Status ∈ {0, 2, 3}`) có lý do **`IsPlanned = 1`** (không trừ trùng với `BreakSec`).
 - **Thời gian có KHSX (`PlannedSec`):**
   $$\text{PlannedSec} = \max\Big(0,\; \text{ElapsedSec} - \text{BreakSec} - \text{PlannedStopSec}\Big)$$
+- **Bỏ máy không KHSX và không chạy (`IsActivePlan`, SQL 108, công tắc `oeeSkipNoPlan` mặc định bật):** ở ca làm việc, máy chỉ được tính OEE (`IsActivePlan = 1`) khi thỏa **một** trong các điều kiện: `RunSec > 0`, hoặc có shot (`Shots > 0`), hoặc có KHSX trong ca đó (`dbo.fn_MachineHasShiftPlan`: khuôn đang lắp lúc đầu ca có `PlanShift.PlanQty > 0`). Máy không thỏa (không KHSX và không chạy) → `IsActivePlan = 0`: `PlannedSec = 0`, `PlannedStopSec = ElapsedSec - BreakSec` (như ca nghỉ), **`OEE = NULL`**, không còn bị tính `0%` kéo tụt OEE chung của ca. Tắt công tắc (`oeeSkipNoPlan = false` ở Quản trị → Cấu hình) = trở lại luật cũ (mọi máy ca làm việc đều có `PlannedSec`). Ví dụ A-01: không có KHSX ca đó và dừng suốt ca → OEE trống (trước đây `0%`); nếu có KHSX mà dừng cả ca vẫn `0%`.
 
 ### 2.2. Công thức 4 chỉ số OEE (từng máy × từng ca)
 | Chỉ số | Công thức | Kẹp biên & Ngoại lệ |

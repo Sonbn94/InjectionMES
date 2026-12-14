@@ -108,3 +108,4 @@
 105_MachineManufactureDate.sql *
 106_KpiChotHetCaDem.sql        *
 107_AgentKhsxKhuon.sql         *
+108_OeeBoMayKhongKhsx.sql      *

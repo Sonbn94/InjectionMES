@@ -44,6 +44,7 @@ Dự án **InjectionMES** (`C:\InjectionMES`) là hệ thống MES theo dõi má
 - **Self-test DB** (tự `ROLLBACK`): `SQLCMD.EXE -S .\SQLEXPRESS01 -E -C -f 65001 -i C:\InjectionMES\Database\99_SelfTest.sql` → dòng cuối `=== TẤT CẢ ĐỀU ĐÚNG – dữ liệu thử đã được hủy ===`.
 - **Kiểm thử máy chủ thử (`thu-may-chu-thu`):** chạy `CongCu\ChuTrinh.ps1` hoặc `CongCu\MayChuThu\ChayKiemTra.bat --trang=<trang liên quan>` đạt `0 lỗi`.
   - **Ngoại lệ (anh Sơn chốt 09/12/2026):** chỉ sửa giao diện thuần (JS hiển thị / CSS, không đụng API / SQL / C#) → không cần chạy `MES_THU`; mẫu đã duyệt + `node --check` là đủ.
+- **Logic xử lý số liệu:** mỗi khi đổi logic tính toán (OEE, A/P/Q, KPI, ca, KHSX, dedup...) phải cập nhật `TaiLieu\KienTruc\LOGIC_TINH_TOAN_HIEU_SUAT_VA_CHISO.md` trong cùng gói (anh Sơn chốt 14/12/2026).
 - **Tự động cập nhật tài liệu `.md`:** mỗi khi thêm/sửa tính năng, UI, API, SQL hoặc cài gói `CapNhat\`, chủ động cập nhật đồng bộ `TaiLieu\LICH_SU_CAP_NHAT.md`, `TaiLieu\TIEP_TUC.md`, `TaiLieu\TINH_NANG.md` (và `HuongDan\` khi đổi quy trình thao tác).
 - **Trung thực trạng thái kiểm chứng:** bước nào chưa chạy được phải nêu rõ.
   - Việc nhỏ (giao diện, < 30 dòng, không SQL/Collector): báo cáo gọn 3 dòng (*Đã làm · Đã kiểm · Còn lại*).
