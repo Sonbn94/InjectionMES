@@ -486,41 +486,10 @@ function pageKpiEquip(page) {
     }, fail);
   }
 
-  // ---- XUAT EXCEL 5 SHEET
+  // ---- XUAT EXCEL THEO FORM MAU (CONG THUC + MAU NEN + 2 BIEU DO)
   function exportExcel5Sheets() {
     var ym = monthIn.value || curYm;
-    Promise.all([
-      api('GET', '/api/kpiequip/summary?month=' + encodeURIComponent(ym)),
-      api('GET', '/api/kpiequip/machines?month=' + encodeURIComponent(ym)),
-      api('GET', '/api/kpiequip/breakdowns?month=' + encodeURIComponent(ym)),
-      api('GET', '/api/kpiequip/trend?months=36&month=' + encodeURIComponent(ym))
-    ]).then(function (all) {
-      var sum = all[0], mach = all[1], bd = all[2], tr = all[3];
-      var s1 = [['STT', 'Nhóm KPI', 'Chỉ số KPI', 'ĐVT', 'Thực tế', 'Mục tiêu', 'Chênh lệch', 'Đánh giá']].concat(
-        (sum.kpis || []).map(function (x) { return [x.sort, x.group, x.name, x.unit, x.actual, x.target, x.diff, x.status]; })
-      );
-      var s2 = [['Mã máy', 'Dãy', 'Loại truyền động', 'Lực kẹp (Tấn)', 'Tháng/Năm SX', 'Trạng thái', 'Kết nối MES (%)']].concat(
-        (mach.rows || []).map(function (r) { return [r.code, r.area, r.driveType, r.clampTon, r.manufactureDate, r.equipStatus, r.mesOnlinePct]; })
-      );
-      var s3 = [['Máy', 'OEE (%)', 'Avail (%)', 'Perf (%)', 'Qual (%)', 'Kế hoạch (h)', 'Chạy (h)', 'Hỏng >1h', 'Lượt sửa/LK', 'Sửa (h)', 'Chờ LK (h)', 'Dừng ngắn', 'PM (h)', 'MTBF (h)', 'MTBF 12T', 'MTBR (h)', 'MTBI (h)', 'MTTR (h)', 'MWT (h)', 'Chi phí LK']].concat(
-        (mach.rows || []).map(function (r) { return [r.code, r.oee, r.avail, r.perf, r.qual, r.plannedH, r.runH, r.bdCount, r.repCount, r.repairH, r.waitH, r.microCount, r.pmH, r.mtbf, r.mtbf12M, r.mtbr, r.mtbi, r.mttr, r.mwt, r.partsCostVnd]; })
-      );
-      var s4 = [['Mã', 'Phát sinh', 'Máy', 'Loại', 'Nhóm nguyên nhân', 'Cụm LK', 'Mô tả', 'Linh kiện', 'Nguồn', 'Chi phí LK', 'Trạng thái']].concat(
-        (bd.rows || []).map(function (r) { return [r.Code, fmtDT(r.StartTime), r.MachineCode, r.EventKind, r.CauseGroup, r.ComponentGroup, r.Description, r.PartName, r.PartSource, r.PartsCostVnd, r.Status]; })
-      );
-      var s5 = [['Tháng', 'Chốt', 'OEE (%)', 'Avail (%)', 'Perf (%)', 'Qual (%)', 'Chạy (h)', 'Hỏng >1h', 'MTBF (h)', 'MTBR (h)', 'MTBI (h)', 'MTTR (h)', 'MWT (h)', 'Dừng ngắn', 'Sửa (h)', 'Chờ LK (h)', 'Chi phí LK']].concat(
-        (tr.rows || []).map(function (r) { return [r.month, r.isLocked ? 'Đã chốt' : 'Mở', r.oee, r.avail, r.perf, r.qual, r.runH, r.bdCount, r.mtbf, r.mtbr, r.mtbi, r.mttr, r.mwt, r.microCount, r.repairH, r.waitH, r.partsCostVnd]; })
-      );
-      var blob = makeXlsx('Tổng quan KPI', s1, [6, 20, 42, 10, 12, 12, 12, 14], {
-        extraSheets: [
-          { name: 'Danh sách Máy', rows: s2, widths: [10, 10, 18, 12, 14, 16, 14] },
-          { name: 'Chi tiết KPI Máy', rows: s3, widths: [10, 10, 10, 10, 10, 12, 12, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 14] },
-          { name: 'Nhật ký Hỏng hóc & LK', rows: s4, widths: [14, 18, 10, 14, 22, 18, 36, 22, 18, 14, 18] },
-          { name: 'Xu hướng 36 Tháng', rows: s5, widths: [10, 10, 10, 10, 10, 10, 12, 10, 10, 10, 10, 10, 10, 10, 10, 10, 14] }
-        ]
-      });
-      download(blob, 'KPI_ThietBi_' + ym + '.xlsx');
-    }, fail);
+    window.location.href = '/api/kpiequip/export?month=' + encodeURIComponent(ym);
   }
 
   loadSummary();

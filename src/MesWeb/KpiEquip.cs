@@ -10,7 +10,7 @@ namespace MesWeb
     /// <summary>
     /// API Quản lý KPI Thiết bị &amp; Độ tin cậy (OEE, MTBF, MTBR, MTBI, MTTR, MWT, Nhật ký hỏng hóc &amp; linh kiện, Snapshot 3-5 năm).
     /// </summary>
-    internal static class KpiEquipApi
+    internal static partial class KpiEquipApi
     {
         static readonly string[] ValidDrives = { "Điện hoàn toàn", "Thủy lực", "Hybrid" };
         static readonly string[] CauseGroups = { "Hỏng cơ khí", "Hỏng điện / PLC / Servo", "Hỏng thủy lực / Gia nhiệt", "Lỗi Robot / Ngoại vi" };
@@ -30,6 +30,7 @@ namespace MesWeb
             w.Map("POST", "/api/kpiequip/targets", Role.Admin, SaveTargets);
             w.Map("POST", "/api/kpiequip/snapshot", Role.Admin, RunSnapshot);
             w.Map("POST", "/api/kpiequip/machine-profile", Role.Engineer, SaveMachineProfile);
+            w.Map("GET", "/api/kpiequip/export", Role.Viewer, ExportExcel);
         }
 
         static bool Installed()

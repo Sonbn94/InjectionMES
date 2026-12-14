@@ -77,6 +77,7 @@
     <Compile Include="ShotReport.Formats.cs" />
     <Compile Include="Analysis.cs" />
     <Compile Include="KpiEquip.cs" />
+    <Compile Include="KpiEquip.Export.cs" />
     <Compile Include="ShotHour.cs" />
     <Compile Include="Backup.cs" />
     <Compile Include="BugReport.cs" />
@@ -150,6 +151,9 @@
     <Content Include="wwwroot\favicon.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Templates\KPI_Thiet_bi_Mau.xlsx" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
