@@ -56,7 +56,12 @@ try {
         }
     }
     if ($Css)       { Copy-ToPkg "$Root\src\MesWeb\wwwroot\app.css" 'Web\wwwroot\app.css' }
-    if ($Hdsd)      { Copy-ToPkg "$Root\src\MesWeb\wwwroot\huongdan.html" 'Web\wwwroot\huongdan.html' }
+    if ($Hdsd) {
+        Copy-ToPkg "$Root\src\MesWeb\wwwroot\huongdan.html" 'Web\wwwroot\huongdan.html'
+        if (Test-Path "$Root\src\MesWeb\wwwroot\huongdan-img") {
+            Get-ChildItem "$Root\src\MesWeb\wwwroot\huongdan-img" -File | Sort-Object Name | ForEach-Object { Copy-ToPkg $_.FullName "Web\wwwroot\huongdan-img\$($_.Name)" }
+        }
+    }
     if ($Shell) {
         foreach ($f in 'sw.js', 'index.html', 'manifest.webmanifest', 'tabler-icons.json', 'jsQR.js', 'favicon.ico', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png') { Copy-ToPkg "$Root\src\MesWeb\wwwroot\$f" "Web\wwwroot\$f" }
     }

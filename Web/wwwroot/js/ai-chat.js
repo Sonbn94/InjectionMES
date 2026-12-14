@@ -157,7 +157,24 @@ function aiChatInit(shellEl) {
     var nearBot = scrollBottom || (msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 48);
     clear(msgsEl);
     if (!S.items.length) {
-      msgsEl.appendChild(h('div', { class: 'aichat-empty', text: 'Chưa có câu hỏi trong cuộc hội thoại này.' }));
+      var quickQs = [
+        ['Top máy dừng 24h', 'Top 5 máy dừng nhiều nhất 24 giờ qua và nguyên nhân chính?'],
+        ['Khuôn trôi / quá hạn PM', 'Khuôn nào đang trôi thông số hoặc sắp quá hạn bảo dưỡng PM?'],
+        ['Bệnh lặp tuần này', 'Tóm tắt các sự cố lặp lại đáng chú ý nhất trong tuần này?'],
+        ['OEE & máy đang dừng', 'Tóm tắt OEE và các máy đang dừng hoặc báo lỗi hiện tại?']
+      ];
+      msgsEl.appendChild(h('div', { class: 'aichat-quick' }, quickQs.map(function (pair) {
+        return h('button', {
+          type: 'button',
+          class: 'aichat-qbtn',
+          text: pair[0],
+          onclick: function () {
+            if (S.sending || !S.installed || !S.enabled) return;
+            inputEl.value = pair[1];
+            sendQuestion();
+          }
+        });
+      })));
     } else {
       S.items.forEach(function (it) {
         msgsEl.appendChild(h('div', { class: 'aichat-msg user' }, [

@@ -564,7 +564,7 @@ function progressMatch(box, q0) {
     },
     { key: 'Molds', label: 'Khuôn', wrap: true },
     {
-      key: 'ShiftPlanQty', label: 'KH ca này', cls: 'num',
+      key: 'ShiftPlanQty', label: 'KH ca này', num: true,
       fmt: function (v) { return v > 0 ? num(v, 0) : ''; }
     },
     { key: 'MountedMachines', label: 'Máy đang lắp', wrap: true },

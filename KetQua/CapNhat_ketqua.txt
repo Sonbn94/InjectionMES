@@ -1,49 +1,21 @@
-﻿CẬP NHẬT – 2026-12-12 16:39:35
-Lưu ý: còn 2 gói cũ hơn chưa cài: 2026-12-12c_cap_nhat_giao_dien_tach_nho, 2026-12-12d_cap_nhat_js – chạy lại CAP_NHAT.bat sau gói này nếu cần.
-Gói: 2026-12-12v_cap_nhat_mes
+﻿CẬP NHẬT – 2026-12-14 14:16:23
+Gói: 2026-12-14o_fanuc_x8_mocua_emg
 Lý do / nội dung:
-   Ngày: 12/12/2026
-   Lý do: anh Sơn 12/12: Cập nhật MesWeb
-   Thay đổi: Cập nhật src/MesWeb và Web. Không dừng MesCollector.
-2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-12v_cap_nhat_mes_20261212_163935\Web
-   + MesWeb.exe
-   + wwwroot\app.css
-   + wwwroot\app.js
-   + wwwroot\apple-touch-icon.png
-   + wwwroot\favicon.ico
-   + wwwroot\icon-192.png
-   + wwwroot\icon-512.png
-   + wwwroot\icon-maskable-512.png
-   + wwwroot\index.html
-   + wwwroot\jsQR.js
-   + wwwroot\manifest.webmanifest
-   + wwwroot\sw.js
-   + wwwroot\tabler-icons.json
-   + wwwroot\js\ai-chat.js
-   + wwwroot\js\analysis-rejects.js
-   + wwwroot\js\catalog-qrgen.js
-   + wwwroot\js\checksheet.js
-   + wwwroot\js\downtime-handover.js
-   + wwwroot\js\fanuc-screen.js
-   + wwwroot\js\moldshot-qr.js
-   + wwwroot\js\oee-shothour.js
-   + wwwroot\js\reports-comm.js
-   + wwwroot\js\sumi-screen.js
-   + wwwroot\js\sys-config-backup.js
-   + wwwroot\js\sys-upload-users.js
-   + wwwroot\js\xlsx-io.js
-   Dịch vụ MesWeb: Running
+   Doc byte PMC X8 (Manual FANUC ROBOSHOT tr.838: X8.4=1 Emergency normal, X8.0=1 Safety gate open) khi emergency=1 khong kem alarm that, tach chinh xac 100% Mo cua (Status=2 MO CUA) va Emergency that (Status=3 EMERGENCY) cho toan bo may FANUC S2000i.
+2. Cập nhật Collector (dịch vụ MesCollector)
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-14o_fanuc_x8_mocua_emg_20261214_141623\Collector
+   + MesCollector.exe
+   Dịch vụ MesCollector: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
-   Health: DB=ok (0ms), MesCollector=ok (lag 0s)
-   5 dòng cuối web_20261212.log:
-     2026-12-12 16:16:57 Điều kiện đúc: tự lưu B-08 #1012 CHANGE (5 thông số đổi)
-     2026-12-12 16:35:04 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-12 16:39:35 === MesWeb đã dừng ===
-     2026-12-12 16:39:39 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-12 16:39:39 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+   Health: DB=ok (0ms), MesCollector=ok (lag 1s)
+   5 dòng cuối web_20261214.log:
+     2026-12-14 14:12:09 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-14 14:12:20 OCR bộ đếm: 2354 ms · gemini-3.1-flash-lite-preview · Key 1 · 830+72 tok
+     2026-12-14 14:12:20 OCR bộ đếm: khuôn #117 AI đọc 72439 – nghi sai: nhỏ hơn số đọc lần trước 74.496
+     2026-12-14 14:15:08 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-14 14:16:10 Lý do dừng tự động: đã gán 2 sự kiện.
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-12v_cap_nhat_mes_20261212_163935\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-14o_fanuc_x8_mocua_emg_20261214_141623\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
