@@ -391,12 +391,33 @@ namespace InjectionCollector.Drivers
             // B-05 (alarm = 2, cnc_alarm2 = 0, danh sách alarm trống) bị ghi Lỗi cả ca dù ra sản lượng đều → A / OEE ≈ 5 %.
             bool batteryLow = alm == 2;
             if (batteryLow) r.WarningText = "Pin thấp (BATTERY LOW) – cảnh báo, máy vẫn chạy";
-            r.Alarm = emg != 0 || (alm != 0 && !batteryLow);
-            if (r.Alarm == true) r.AlarmText = emg != 0 ? "EMERGENCY" : "ALARM";
-            if (r.Alarm == true && _readAlarmMsg) ReadAlarmMessages(r, emg != 0);
+            // 14/12/2026: FANUC ROBOSHOT (Manual tr. 838) – khi emergency=1 không kèm alarm thật, đọc 1 byte PMC X8 để phân biệt:
+            //   X8.4 (0x10) = Emergency stop circuit normal (1 = bình thường, 0 = nhấn Emergency thật)
+            //   X8.0 (0x01) = Safety gate (1 = cửa an toàn đang mở)
+            bool realEmg = emg != 0;
+            if (realEmg && (alm == 0 || batteryLow))
+            {
+                var x8Buf = new byte[9];
+                LastCallCount++;
+                short rcX8 = Focas2.pmc_rdpmcrng(_h, 3 /* X */, 0 /* byte */, 8, 8, 9, x8Buf);
+                if (rcX8 == Focas2.EW_OK)
+                {
+                    byte x8 = x8Buf[8];
+                    bool emgNormal = (x8 & 0x10) != 0;   // X8.4 = 1: mạch Emergency bình thường
+                    bool gateOpen = (x8 & 0x01) != 0;    // X8.0 = 1: cửa an toàn đang mở
+                    if (emgNormal && gateOpen)
+                    {
+                        realEmg = false;
+                        r.DoorOpen = true;
+                    }
+                }
+            }
+            r.Alarm = realEmg || (alm != 0 && !batteryLow);
+            if (r.Alarm == true) r.AlarmText = realEmg ? "EMERGENCY" : "ALARM";
+            if (r.Alarm == true && _readAlarmMsg) ReadAlarmMessages(r, realEmg);
             // 03/12/2026: EMERGENCY kèm alarm thật mà không đọc được nội dung (máy không hỗ trợ / lỗi tạm) → báo thêm mục "ALARM" để MachineRunner
             // không coi là "EMERGENCY một mình" (mở cửa) và nuốt mất alarm thật
-            if (emg != 0 && alm != 0 && !batteryLow && r.Alarms == null)
+            if (realEmg && alm != 0 && !batteryLow && r.Alarms == null)
                 r.Alarms = new List<AlarmItem> { new AlarmItem { Message = "EMERGENCY" }, new AlarmItem { Message = "ALARM" } };
         }
 

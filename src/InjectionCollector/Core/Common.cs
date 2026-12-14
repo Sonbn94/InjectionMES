@@ -37,6 +37,8 @@ namespace InjectionCollector.Core
         /// <summary>true = máy đang báo lỗi; null = không biết.</summary>
         public bool? Alarm;
         public string AlarmText;
+        /// <summary>true = PLC xác nhận cửa an toàn đang mở (không phải Emergency thật, vd. FANUC X8.4=1 &amp; X8.0=1).</summary>
+        public bool DoorOpen;
         /// <summary>Cảnh báo KHÔNG làm dừng máy (vd. FANUC BATTERY LOW – pin nhớ yếu): ghi vào Cảnh báo máy nhưng KHÔNG đổi trạng thái / OEE (27/11/2026).</summary>
         public string WarningText;
         /// <summary>true = chế độ tự động/bán tự động; false = chế độ tay; null = không biết.</summary>

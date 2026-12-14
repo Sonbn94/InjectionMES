@@ -336,12 +336,21 @@ namespace InjectionCollector
             //    Máy đó: cửa mở <= 1 chu kỳ chuẩn (60 s nếu khuôn chưa có chu kỳ chuẩn) → vẫn Chạy (lấy hàng bình thường);
             //    cửa mở lâu hơn → CẢ LẦN mở cửa tính Dừng, ghi "MỞ CỬA" (tính từ lúc mở cửa) – anh Sơn chốt 26/11/2026.
             //  - Máy chưa nhận biết: còn ra shot trong cửa sổ chạy → Chạy; hết shot mà EMERGENCY → Lỗi như cũ.
-            if (emgOnly) { _emgSinceShot = true; _emgLastAt = now; if (!_doorSince.HasValue) _doorSince = now; } else _doorSince = null;
+            if (emgOnly || r.DoorOpen) { if (emgOnly) { _emgSinceShot = true; _emgLastAt = now; } if (!_doorSince.HasValue) _doorSince = now; } else _doorSince = null;
             double doorHours = SysSettings.Num("doorLikeHours");
             while (_emgShots.Count > 0 && (now - _emgShots.Peek()).TotalHours > doorHours) _emgShots.Dequeue();
             bool doorLike = _emgShots.Count >= DoorLikeMin, producing = _lastShot.HasValue && (now - _lastShot.Value).TotalSeconds <= window;
             bool doorIdle = false, doorRun = false;
-            if (emgOnly && doorLike)
+            if (r.DoorOpen)
+            {
+                // 14/12/2026: PLC xác nhận cửa an toàn đang mở (FANUC X8.4=1 & X8.0=1) – không phải Emergency thật
+                double lim = _stdCycle.HasValue ? SysSettings.Num("doorMaxCycles") * _stdCycle.Value : DoorNoStdSec;
+                if (_statusKnown && _status == MachineStatus.Running && (now - _doorSince.Value).TotalSeconds <= lim)
+                    doorRun = true;                                                       // đang chạy mở cửa lấy hàng ≤ ngưỡng → giữ Chạy
+                else
+                    doorIdle = true;                                                      // mở lâu hoặc máy đang dừng → Dừng "MỞ CỬA"
+            }
+            else if (emgOnly && doorLike)
             {
                 r.Alarm = false; r.AlarmText = null; r.Alarms = null;                     // mở cửa – không phải lỗi, không ghi Cảnh báo máy
                 double lim = _stdCycle.HasValue ? SysSettings.Num("doorMaxCycles") * _stdCycle.Value : DoorNoStdSec;

@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-14 (o) – Tách chính xác Mở cửa và Emergency thật trên máy FANUC bằng PMC `X8` (gói `2026-12-14o_fanuc_x8_mocua_emg`)
+- **Lý do:** anh Sơn báo máy **A-11** (FANUC S2000i-300B) đang mở cửa nhưng báo lỗi `EMERGENCY`; khảo sát trực tiếp 3 trạng thái PMC trên `192.168.10.21` và đối chiếu trang 838 Manual chính hãng FANUC ROBOSHOT xác nhận `X8.4 = 1` (*Emergency stop circuit normal*) và `X8.0 = 1` (*Safety gate*).
+- **Nội dung:**
+  - `MesCollector.exe` (`Core\Common.cs`, `Drivers\FocasDriver.cs`, `MachineRunner.cs`): thêm cờ `Reading.DoorOpen`; trong `FocasDriver.ReadCncStatus`, chỉ khi `cnc_statinfo.emergency = 1` và không có alarm thật (`alm = 0` hoặc `batteryLow`), đọc thêm đúng 1 byte PMC `X8` — nếu `X8.4 == 1` và `X8.0 == 1` thì xác định là **Mở cửa an toàn** (`DoorOpen = true`, không gắn `EMERGENCY` / không ghi `AlarmLog`), còn `X8.4 == 0` giữ nguyên là **Lỗi `EMERGENCY`**; `MachineRunner` giữ **Chạy** khi máy đang sản xuất mở cửa lấy hàng ≤ ngưỡng và chuyển **Dừng – `MỞ CỬA`** (`Status = 2`) khi mở lâu hoặc máy đang dừng.
+  - Không đổi Web, không đổi SQL.
+- **Kiểm tra:** Khảo sát thực tế 3 trạng thái PMC trên `A-11` (`192.168.10.21`) + xác nhận Manual FANUC tr. 838; build MSBuild `Release|x86` 0 lỗi; `Scripts\chay_unit_test.bat` 10/10 PASS; sau cài xác minh `MesCollector` `Running`, `/api/health` HTTP 200 (`DB=ok 0ms`, `MesCollector=ok lag 1-2s`), `A-11` cập nhật live `Status = 2`. **ĐÃ CÀI 14/12 14:16**.
+- **Quay lại:** `Backup\2026-12-14o_fanuc_x8_mocua_emg_20261214_141623\Collector`.
+
 ## 2026-12-14 (n) – Nâng cấp form Xuất Excel OEE đẹp đồng bộ như KPI (công thức động, màu nền & 2 biểu đồ) (gói `2026-12-14n_excel_oee_form_kpi`)
 - **Lý do:** anh Sơn yêu cầu kiểm tra tính năng xuất Excel mục OEE và nâng cấp form xuất ra đẹp tương đương báo cáo KPI Thiết bị.
 - **Nội dung:**
@@ -3222,3 +3230,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14m_fix_excel_calcchain_tab** lúc 2026-12-14 13:06:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14m_fix_excel_calcchain_tab_20261214_130645`
 
 > **Đã cài gói 2026-12-14n_excel_oee_form_kpi** lúc 2026-12-14 13:37:35 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14n_excel_oee_form_kpi_20261214_133728`
+
+> **Đã cài gói 2026-12-14o_fanuc_x8_mocua_emg** lúc 2026-12-14 14:16:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14o_fanuc_x8_mocua_emg_20261214_141623`
