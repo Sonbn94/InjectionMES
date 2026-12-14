@@ -45,13 +45,96 @@ namespace MesWeb
             throw new ApiException(400, "Tháng không hợp lệ (định dạng YYYY-MM).");
         }
 
+        static void AutoSyncFromStatusEvents(string ym)
+        {
+            // Tu dong dong bo moi lan dung MAYHONG / MAYHONG2 > 1 gio (3600s) trong thang tu dbo.StatusEvent vao dbo.EquipBreakdownLog
+            // Ky thuat KHONG can vao trang KPI Thiet bi nhap lai; chi can gan Ly do dung nhu binh thuong.
+            DateTime mStart = DateTime.ParseExact(ym + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            DateTime mEnd = mStart.AddMonths(1);
+            DateTime clipEnd = mEnd > DateTime.Now ? DateTime.Now : mEnd;
+
+            var se = Sql.Query(
+                ";WITH SeRaw AS (" +
+                "  SELECT Id, MachineId, StartTime, LEAD(StartTime) OVER (PARTITION BY MachineId ORDER BY StartTime) AS NextTime, Status, ReasonCode, ReasonL2Json, Note, AlarmText " +
+                "  FROM dbo.StatusEvent WHERE StartTime >= DATEADD(day, -7, @ms) AND StartTime < @ce" +
+                "), SeClip AS (" +
+                "  SELECT r.*, CASE WHEN r.StartTime < @ms THEN @ms ELSE r.StartTime END AS CStart, " +
+                "         CASE WHEN ISNULL(r.NextTime, @ce) > @ce THEN @ce ELSE ISNULL(r.NextTime, @ce) END AS CEnd " +
+                "  FROM SeRaw r WHERE ISNULL(r.NextTime, @ce) > @ms AND r.StartTime < @ce AND r.Status IN (2,3) AND r.ReasonCode IN ('MAYHONG','MAYHONG2')" +
+                ") " +
+                "SELECT s.Id, s.MachineId, s.StartTime, s.NextTime, s.ReasonCode, s.ReasonL2Json, s.Note, s.AlarmText, " +
+                "       DATEDIFF(second, s.CStart, s.CEnd) AS DurSec, b.BreakdownId, b.CreatedBy " +
+                "FROM SeClip s LEFT JOIN dbo.EquipBreakdownLog b ON b.StatusEventId = s.Id " +
+                "WHERE DATEDIFF(second, s.CStart, s.CEnd) > 3600",
+                "@ms", mStart, "@ce", clipEnd);
+
+            foreach (DataRow r in se.Rows)
+            {
+                long seId = Convert.ToInt64(r["Id"]);
+                int mid = Convert.ToInt32(r["MachineId"]);
+                DateTime st = (DateTime)r["StartTime"];
+                DateTime? nx = r["NextTime"] is DBNull ? (DateTime?)null : (DateTime)r["NextTime"];
+                string rc = Convert.ToString(r["ReasonCode"]);
+                string l2 = r["ReasonL2Json"] is DBNull ? "" : Convert.ToString(r["ReasonL2Json"]);
+                string note = r["Note"] is DBNull ? "" : Convert.ToString(r["Note"]).Trim();
+                string alarm = r["AlarmText"] is DBNull ? "" : Convert.ToString(r["AlarmText"]).Trim();
+                bool isWaitLk = l2.IndexOf("Chờ linh kiện", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                // Anh xa tu dong sang 4 nhom nguyen nhan & cum linh kien
+                string cause = "Hỏng cơ khí", comp = "Cơ khí / Phụ trợ";
+                if (l2.IndexOf("Thủy lực", StringComparison.OrdinalIgnoreCase) >= 0 || l2.IndexOf("Gia nhiệt", StringComparison.OrdinalIgnoreCase) >= 0)
+                { cause = "Hỏng thủy lực / Gia nhiệt"; comp = "Thủy lực & Gia nhiệt"; }
+                else if (l2.IndexOf("Tủ điện", StringComparison.OrdinalIgnoreCase) >= 0 || l2.IndexOf("Cảm biến", StringComparison.OrdinalIgnoreCase) >= 0 || l2.IndexOf("Mất tín hiệu", StringComparison.OrdinalIgnoreCase) >= 0)
+                { cause = "Hỏng điện / PLC / Servo"; comp = "Servo & Driver"; }
+                else if (rc == "MAYHONG2" || l2.IndexOf("Robot", StringComparison.OrdinalIgnoreCase) >= 0 || l2.IndexOf("Jig", StringComparison.OrdinalIgnoreCase) >= 0 || l2.IndexOf("BODY", StringComparison.OrdinalIgnoreCase) >= 0)
+                { cause = "Lỗi Robot / Ngoại vi"; comp = "Robot"; }
+
+                string l2Clean = l2.Replace("[", "").Replace("]", "").Replace("\"", "").Trim();
+                string desc = string.Join(" · ", new[] { l2Clean, note, alarm }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                if (string.IsNullOrWhiteSpace(desc)) desc = rc == "MAYHONG2" ? "Hỏng máy tự động / Body (>1h)" : "Hỏng máy đúc / Robot (>1h)";
+                if (desc.Length > 380) desc = desc.Substring(0, 380);
+                string status = nx.HasValue ? "Đã khắc phục" : (isWaitLk ? "Đang chờ linh kiện" : "Đang xử lý");
+
+                if (r["BreakdownId"] is DBNull)
+                {
+                    string code = "AUTO-" + seId;
+                    Sql.Exec(
+                        "INSERT INTO dbo.EquipBreakdownLog (Code, MachineId, StatusEventId, EventKind, CauseGroup, ComponentGroup, Description, " +
+                        "StartTime, WaitPartsStart, WaitPartsEnd, FixedAt, PartsCostVnd, Status, CreatedBy, UpdatedBy) " +
+                        "VALUES (@cd, @m, @se, 'MAJOR', @cg, @cp, @d, @st, @ws, @we, @fx, 0, @stat, N'auto', N'auto')",
+                        "@cd", code, "@m", mid, "@se", seId, "@cg", cause, "@cp", comp, "@d", desc,
+                        "@st", st,
+                        "@ws", isWaitLk ? (object)st : DBNull.Value,
+                        "@we", (isWaitLk && nx.HasValue) ? (object)nx.Value : DBNull.Value,
+                        "@fx", nx.HasValue ? (object)nx.Value : DBNull.Value,
+                        "@stat", status);
+                }
+                else if (string.Equals(Convert.ToString(r["CreatedBy"]), "auto", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Cap nhat lai moc ket thuc / ly do neu chua bi nguoi dung sua tay
+                    Sql.Exec(
+                        "UPDATE dbo.EquipBreakdownLog SET CauseGroup=@cg, ComponentGroup=@cp, Description=@d, " +
+                        "WaitPartsStart=@ws, WaitPartsEnd=@we, FixedAt=@fx, Status=@stat, UpdatedAt=SYSDATETIME() " +
+                        "WHERE BreakdownId=@id AND UpdatedBy=N'auto'",
+                        "@id", Convert.ToInt32(r["BreakdownId"]), "@cg", cause, "@cp", comp, "@d", desc,
+                        "@ws", isWaitLk ? (object)st : DBNull.Value,
+                        "@we", (isWaitLk && nx.HasValue) ? (object)nx.Value : DBNull.Value,
+                        "@fx", nx.HasValue ? (object)nx.Value : DBNull.Value,
+                        "@stat", status);
+                }
+            }
+        }
+
         static void EnsureMonthData(string ym)
         {
-            // Neu thang chua khoa thi tu dong tinh lai snapshot moi nhat
+            // Neu thang chua khoa thi tu dong dong bo su co tu Ly do dung va tinh lai snapshot moi nhat
             object lk = Sql.Scalar("SELECT MAX(CAST(IsLocked AS int)) FROM dbo.EquipKpiMonthly WHERE YearMonth = @ym", "@ym", ym);
             bool locked = lk != null && lk != DBNull.Value && Convert.ToInt32(lk) == 1;
             if (!locked)
+            {
+                AutoSyncFromStatusEvents(ym);
                 Sql.Exec("EXEC dbo.usp_SnapshotEquipKpiMonth @YearMonth = @ym, @Lock = 0, @User = N'auto', @Force = 0", "@ym", ym);
+            }
         }
 
         static double? SafeDiv(double num, double den, int dec = 2)
@@ -396,6 +479,7 @@ namespace MesWeb
             if (!string.IsNullOrEmpty(ym))
             {
                 ym = ParseMonth(ym);
+                EnsureMonthData(ym);
                 DateTime ms = DateTime.ParseExact(ym + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
                 DateTime me = ms.AddMonths(1);
                 wh.Add("b.StartTime < @me AND ISNULL(b.FixedAt, SYSDATETIME()) > @ms");
@@ -566,6 +650,7 @@ namespace MesWeb
             else
             {
                 bool doLock = action == "lock";
+                AutoSyncFromStatusEvents(ym);
                 Sql.Exec("EXEC dbo.usp_SnapshotEquipKpiMonth @YearMonth = @ym, @Lock = @lk, @User = @u, @Force = 1",
                     "@ym", ym, "@lk", doLock ? 1 : 0, "@u", c.Session.UserName);
                 Sql.Audit(c.Session.UserName, c.Client, doLock ? "Chốt snapshot KPI tháng" : "Tính lại KPI tháng", ym);
