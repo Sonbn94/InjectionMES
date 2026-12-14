@@ -109,109 +109,119 @@ function pageKpiEquip(page) {
   }
 
   // ---- TAB 1: TONG QUAN KPI
+  function renderSummary(d) {
+    updateLockUi(d);
+    clear(body);
+    if (!d.installed) { body.appendChild(h('div', { class: 'card', text: 'Chưa cài đặt bảng KPI Thiết bị (SQL 104).' })); return; }
+    var t = d.totals || {};
+    var km = {}; (d.kpis || []).forEach(function (x) { km[x.code] = x; });
+    var oeeV = km.OEE && km.OEE.actual;
+    var avV = km.AVAIL && km.AVAIL.actual;
+    var mtbfV = km.MTBF && km.MTBF.actual;
+    var mtbrV = km.MTBR && km.MTBR.actual;
+    var mtbiV = km.MTBI && km.MTBI.actual;
+    var mttrV = km.MTTR && km.MTTR.actual;
+    var mwtV = km.MWT && km.MWT.actual;
+
+    var cards = h('div', { class: 'anakpi' }, [
+      kpiBox('OEE xưởng', fmtPct(oeeV), 'A ' + fmtPct(avV), oeeV >= 80 ? 'var(--run)' : oeeV >= 60 ? 'var(--idle)' : 'var(--alarm)'),
+      kpiBox('MTBF (Hỏng >1h)', fmtN(mtbfV, 0) + ' h', '12T: ' + fmtN(t.mtbf12M, 0) + ' h (' + (t.bd12M || 0) + ' lần)', 'var(--accent-ink)'),
+      kpiBox('MTBR (Sửa/LK)', fmtN(mtbrV, 0) + ' h', '12T: ' + fmtN(t.mtbr12M, 0) + ' h (' + (t.rep12M || 0) + ' lượt)', 'var(--accent-ink)'),
+      kpiBox('MTBI (Gián đoạn)', fmtN(mtbiV, 1) + ' h', 'Chạy ' + fmtN(t.runH, 0) + ' h', 'var(--ink)'),
+      kpiBox('MTTR / MWT', fmtN(mttrV, 1) + 'h / ' + fmtN(mwtV, 1) + 'h', 'Sửa ' + fmtN(t.repairH, 1) + 'h · Chờ LK ' + fmtN(t.waitH, 1) + 'h', 'var(--idle)'),
+      kpiBox('Chi phí LK (VNĐ)', fmtVnd(t.partsCostVnd), 'PM: ' + fmtN(t.pmH, 1) + ' h', 'var(--ink)')
+    ]);
+    body.appendChild(cards);
+
+    var kCols = [
+      { key: 'sort', label: 'STT', num: true },
+      { key: 'group', label: 'Nhóm KPI' },
+      { key: 'name', label: 'Chỉ số KPI' },
+      { key: 'unit', label: 'ĐVT' },
+      { key: 'actual', label: 'Thực tế', num: true, fmt: function (v, r) { return kpiValFmt(v, r.unit); } },
+      { key: 'target', label: 'Mục tiêu', num: true, fmt: function (v, r) { return r.direction + ' ' + kpiValFmt(v, r.unit); } },
+      { key: 'diff', label: 'Chênh lệch', num: true, fmt: function (v, r) { return v === null || v === undefined ? '–' : (v > 0 ? '+' : '') + kpiValFmt(v, r.unit); } },
+      { key: 'status', label: 'Đánh giá', fmt: stBadge }
+    ];
+    body.appendChild(h('h4', { text: 'Bảng tổng hợp 17 chỉ số KPI' }));
+    body.appendChild(grid(d.kpis || [], kCols, { noSort: true }));
+
+    var cCols = [
+      { key: 'cause', label: 'Nhóm nguyên nhân' },
+      { key: 'count', label: 'Số sự cố', num: true },
+      { key: 'repairH', label: 'Sửa chữa (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+      { key: 'waitH', label: 'Chờ LK (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+      { key: 'totalH', label: 'Tổng dừng (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+      { key: 'costVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd }
+    ];
+    var compCols = [
+      { key: 'component', label: 'Cụm linh kiện (MTBR)' },
+      { key: 'count', label: 'Số lượt', num: true },
+      { key: 'mtbrH', label: 'MTBR cụm (h)', num: true, fmt: function (v) { return fmtN(v, 0); } },
+      { key: 'repairH', label: 'Sửa (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+      { key: 'waitH', label: 'Chờ LK (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+      { key: 'costVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd }
+    ];
+    var split = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px' }, [
+      h('div', { class: 'anaout' }, [h('h4', { text: 'Phân tích theo nhóm nguyên nhân' }), grid(d.causes || [], cCols, { noSort: true })]),
+      h('div', { class: 'anaout' }, [h('h4', { text: 'MTBR theo cụm linh kiện' }), grid(d.components || [], compCols, { noSort: true })])
+    ]);
+    body.appendChild(split);
+  }
+
   function loadSummary() {
     var ym = monthIn.value || curYm;
+    if (cache.sum && cache.sum.month === ym) { renderSummary(cache.sum); return; }
     clear(body);
     body.appendChild(h('div', { class: 'hint', text: 'Đang tải…' }));
     api('GET', '/api/kpiequip/summary?month=' + encodeURIComponent(ym)).then(function (d) {
       cache.sum = d;
-      updateLockUi(d);
-      clear(body);
-      if (!d.installed) { body.appendChild(h('div', { class: 'card', text: 'Chưa cài đặt bảng KPI Thiết bị (SQL 104).' })); return; }
-      var t = d.totals || {};
-      var km = {}; (d.kpis || []).forEach(function (x) { km[x.code] = x; });
-      var oeeV = km.OEE && km.OEE.actual;
-      var avV = km.AVAIL && km.AVAIL.actual;
-      var mtbfV = km.MTBF && km.MTBF.actual;
-      var mtbrV = km.MTBR && km.MTBR.actual;
-      var mtbiV = km.MTBI && km.MTBI.actual;
-      var mttrV = km.MTTR && km.MTTR.actual;
-      var mwtV = km.MWT && km.MWT.actual;
-
-      var cards = h('div', { class: 'anakpi' }, [
-        kpiBox('OEE xưởng', fmtPct(oeeV), 'A ' + fmtPct(avV), oeeV >= 80 ? 'var(--run)' : oeeV >= 60 ? 'var(--idle)' : 'var(--alarm)'),
-        kpiBox('MTBF (Hỏng >1h)', fmtN(mtbfV, 0) + ' h', '12T: ' + fmtN(t.mtbf12M, 0) + ' h (' + (t.bd12M || 0) + ' lần)', 'var(--accent-ink)'),
-        kpiBox('MTBR (Sửa/LK)', fmtN(mtbrV, 0) + ' h', '12T: ' + fmtN(t.mtbr12M, 0) + ' h (' + (t.rep12M || 0) + ' lượt)', 'var(--accent-ink)'),
-        kpiBox('MTBI (Gián đoạn)', fmtN(mtbiV, 1) + ' h', 'Chạy ' + fmtN(t.runH, 0) + ' h', 'var(--ink)'),
-        kpiBox('MTTR / MWT', fmtN(mttrV, 1) + 'h / ' + fmtN(mwtV, 1) + 'h', 'Sửa ' + fmtN(t.repairH, 1) + 'h · Chờ LK ' + fmtN(t.waitH, 1) + 'h', 'var(--idle)'),
-        kpiBox('Chi phí LK (VNĐ)', fmtVnd(t.partsCostVnd), 'PM: ' + fmtN(t.pmH, 1) + ' h', 'var(--ink)')
-      ]);
-      body.appendChild(cards);
-
-      var kCols = [
-        { key: 'sort', label: 'STT', num: true },
-        { key: 'group', label: 'Nhóm KPI' },
-        { key: 'name', label: 'Chỉ số KPI' },
-        { key: 'unit', label: 'ĐVT' },
-        { key: 'actual', label: 'Thực tế', num: true, fmt: function (v, r) { return kpiValFmt(v, r.unit); } },
-        { key: 'target', label: 'Mục tiêu', num: true, fmt: function (v, r) { return r.direction + ' ' + kpiValFmt(v, r.unit); } },
-        { key: 'diff', label: 'Chênh lệch', num: true, fmt: function (v, r) { return v === null || v === undefined ? '–' : (v > 0 ? '+' : '') + kpiValFmt(v, r.unit); } },
-        { key: 'status', label: 'Đánh giá', fmt: stBadge }
-      ];
-      body.appendChild(h('h4', { text: 'Bảng tổng hợp 17 chỉ số KPI' }));
-      body.appendChild(grid(d.kpis || [], kCols, { noSort: true }));
-
-      var cCols = [
-        { key: 'cause', label: 'Nhóm nguyên nhân' },
-        { key: 'count', label: 'Số sự cố', num: true },
-        { key: 'repairH', label: 'Sửa chữa (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
-        { key: 'waitH', label: 'Chờ LK (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
-        { key: 'totalH', label: 'Tổng dừng (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
-        { key: 'costVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd }
-      ];
-      var compCols = [
-        { key: 'component', label: 'Cụm linh kiện (MTBR)' },
-        { key: 'count', label: 'Số lượt', num: true },
-        { key: 'mtbrH', label: 'MTBR cụm (h)', num: true, fmt: function (v) { return fmtN(v, 0); } },
-        { key: 'repairH', label: 'Sửa (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
-        { key: 'waitH', label: 'Chờ LK (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
-        { key: 'costVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd }
-      ];
-      var split = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px' }, [
-        h('div', { class: 'anaout' }, [h('h4', { text: 'Phân tích theo nhóm nguyên nhân' }), grid(d.causes || [], cCols, { noSort: true })]),
-        h('div', { class: 'anaout' }, [h('h4', { text: 'MTBR theo cụm linh kiện' }), grid(d.components || [], compCols, { noSort: true })])
-      ]);
-      body.appendChild(split);
+      renderSummary(d);
     }, fail);
   }
 
   // ---- TAB 2: CHI TIET 37-40 MAY
+  function renderMachines(d) {
+    clear(body);
+    var rows = d.rows || [];
+    var cols = [
+      { key: 'code', label: 'Máy' },
+      { key: 'area', label: 'Dãy' },
+      { key: 'driveType', label: 'Truyền động' },
+      { key: 'clampTon', label: 'Tấn', num: true },
+      { key: 'manufactureYear', label: 'Năm SX', num: true },
+      { key: 'equipStatus', label: 'Trạng thái' },
+      { key: 'oee', label: 'OEE', num: true, fmt: fmtPct },
+      { key: 'avail', label: 'Avail', num: true, fmt: fmtPct },
+      { key: 'runH', label: 'Chạy (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+      { key: 'bdCount', label: 'Hỏng >1h', num: true },
+      { key: 'mtbf', label: 'MTBF (h)', num: true, fmt: function (v) { return fmtN(v, 0); } },
+      { key: 'mtbf12M', label: 'MTBF 12T', num: true, fmt: function (v) { return fmtN(v, 0); } },
+      { key: 'mtbr', label: 'MTBR (h)', num: true, fmt: function (v) { return fmtN(v, 0); } },
+      { key: 'mtbi', label: 'MTBI (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+      { key: 'mttr', label: 'MTTR (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+      { key: 'mwt', label: 'MWT (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+      { key: 'microCount', label: 'Dừng ngắn', num: true },
+      { key: 'repairH', label: 'Sửa (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+      { key: 'waitH', label: 'Chờ LK (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+      { key: 'pmH', label: 'PM (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+      { key: 'partsCostVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd },
+      { key: 'mesOnlinePct', label: 'MES %', num: true, fmt: fmtPct }
+    ];
+    var g = grid(rows, cols, {
+      onRow: canEd ? function (r) { openMachineProfileDialog(r); } : null
+    });
+    body.appendChild(g);
+  }
+
   function loadMachines() {
     var ym = monthIn.value || curYm;
+    if (cache.mach && cache.mach.month === ym) { renderMachines(cache.mach); return; }
     clear(body);
     body.appendChild(h('div', { class: 'hint', text: 'Đang tải…' }));
     api('GET', '/api/kpiequip/machines?month=' + encodeURIComponent(ym)).then(function (d) {
       cache.mach = d;
-      clear(body);
-      var rows = d.rows || [];
-      var cols = [
-        { key: 'code', label: 'Máy' },
-        { key: 'area', label: 'Dãy' },
-        { key: 'driveType', label: 'Truyền động' },
-        { key: 'clampTon', label: 'Tấn', num: true },
-        { key: 'manufactureYear', label: 'Năm SX', num: true },
-        { key: 'equipStatus', label: 'Trạng thái' },
-        { key: 'oee', label: 'OEE', num: true, fmt: fmtPct },
-        { key: 'avail', label: 'Avail', num: true, fmt: fmtPct },
-        { key: 'runH', label: 'Chạy (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
-        { key: 'bdCount', label: 'Hỏng >1h', num: true },
-        { key: 'mtbf', label: 'MTBF (h)', num: true, fmt: function (v) { return fmtN(v, 0); } },
-        { key: 'mtbf12M', label: 'MTBF 12T', num: true, fmt: function (v) { return fmtN(v, 0); } },
-        { key: 'mtbr', label: 'MTBR (h)', num: true, fmt: function (v) { return fmtN(v, 0); } },
-        { key: 'mtbi', label: 'MTBI (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
-        { key: 'mttr', label: 'MTTR (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
-        { key: 'mwt', label: 'MWT (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
-        { key: 'microCount', label: 'Dừng ngắn', num: true },
-        { key: 'repairH', label: 'Sửa (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
-        { key: 'waitH', label: 'Chờ LK (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
-        { key: 'pmH', label: 'PM (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
-        { key: 'partsCostVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd },
-        { key: 'mesOnlinePct', label: 'MES %', num: true, fmt: fmtPct }
-      ];
-      var g = grid(rows, cols, {
-        onRow: canEd ? function (r) { openMachineProfileDialog(r); } : null
-      });
-      body.appendChild(g);
+      renderMachines(d);
     }, fail);
   }
 
@@ -228,7 +238,7 @@ function pageKpiEquip(page) {
         driveType: v.driveType,
         manufactureYear: Number(v.manufactureYear || 0),
         equipStatus: v.equipStatus
-      }).then(function () { toast('Đã lưu hồ sơ máy ' + r.code); loadMachines(); });
+      }).then(function () { toast('Đã lưu hồ sơ máy ' + r.code); cache.mach = null; loadMachines(); });
     });
   }
 

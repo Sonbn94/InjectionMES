@@ -8,14 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-12-14 (e–h) – Đồng bộ style, tự động hóa sự cố từ Lý do dừng & sửa hiển thị bảng/hộp thoại KPI Thiết bị (gói `2026-12-14e`..`h`)
-- **Lý do:** anh Sơn yêu cầu (1) đồng bộ giao diện `#kpiequip` theo đúng chuẩn các trang MES, (2) tự động hóa 100% việc tổng hợp sự cố từ trang *Lý do dừng* để kỹ thuật không phải nhập lại lần 2, (3) hiện đầy đủ nút *Chốt tháng* / *Tính lại* / *Mục tiêu* cho Quản trị, bảng dữ liệu và các hộp thoại nhập liệu.
+## 2026-12-14 (e–i) – Hoàn thiện KPI Thiết bị: đồng bộ style, tự động hóa sự cố, sửa bảng/hộp thoại & tối ưu tốc độ chuyển tab (gói `2026-12-14e`..`i`)
+- **Lý do:** anh Sơn yêu cầu (1) đồng bộ giao diện `#kpiequip` theo đúng chuẩn các trang MES, (2) tự động hóa 100% việc tổng hợp sự cố từ trang *Lý do dừng* để kỹ thuật không phải nhập lại lần 2, (3) hiện đầy đủ nút *Chốt tháng* / *Tính lại* / *Mục tiêu*, bảng dữ liệu và các hộp thoại nhập liệu, (4) loại bỏ độ trễ ~2 giây mỗi lần chuyển trang/tab.
 - **Nội dung:**
-  - `MesWeb.exe` (`KpiEquip.cs`): bổ sung `AutoSyncFromStatusEvents(ym)` tự động đồng bộ mọi sự kiện `MAYHONG`/`MAYHONG2` > 1h từ `dbo.StatusEvent` sang `dbo.EquipBreakdownLog` (`Code = 'AUTO-<Id>'`, tự ánh xạ nhóm nguyên nhân, cụm linh kiện, mô tả, giờ chờ linh kiện khi L2 có `Chờ linh kiện` và trạng thái khắc phục).
-  - `Web\wwwroot\js\kpi-equip.js`: đồng bộ toàn bộ class chuẩn `app.css` (`.tabs`, `.anakpi`, `.anabox`, `.anaout`, `.tablewrap`, icon Tabler); sửa kiểm tra quyền Quản trị `state.user.level >= 3` để hiện nút **Chốt tháng / Tính lại / Mục tiêu**; sửa thứ tự tham số `grid(rows, cols, opts)` cùng `onRow`/`noSort`; sửa cấu trúc `fields` chuẩn `{ name, label, type, value, options }` cho cả 3 hộp thoại (*Mục tiêu KPI*, *Hồ sơ kỹ thuật máy*, *Sự cố & linh kiện*) (mã giao diện `66d45b60`).
+  - `MesWeb.exe` (`KpiEquip.cs`): bổ sung `AutoSyncFromStatusEvents(ym)` tự động đồng bộ mọi sự kiện `MAYHONG`/`MAYHONG2` > 1h từ `dbo.StatusEvent` sang `dbo.EquipBreakdownLog` (`Code = 'AUTO-<Id>'`); thêm bộ nhớ đệm TTL 5 phút cho `EnsureMonthData` (vẫn tính ngay khi bấm *Tính lại* / *Chốt tháng* hoặc lưu sự cố).
+  - `Web\wwwroot\js\kpi-equip.js`: đồng bộ toàn bộ class chuẩn `app.css` (`.tabs`, `.anakpi`, `.anabox`, `.anaout`, `.tablewrap`, icon Tabler); sửa kiểm tra quyền Quản trị `state.user.level >= 3`; sửa thứ tự `grid(rows, cols, opts)` và `onRow`/`noSort`; sửa cấu trúc `fields` chuẩn cho 3 hộp thoại (*Mục tiêu*, *Hồ sơ máy*, *Sự cố & linh kiện*); dùng lại `cache` khi chuyển qua lại giữa các tab con (mã giao diện `e998d9a9`).
   - Không dừng `MesCollector`, không đổi SQL.
-- **Kiểm tra:** `node --check` 0 lỗi; `Scripts\chay_unit_test.bat` 10/10 PASS; chụp ảnh thực tế trên `MES_THU` ở PC (1366×768) và Mobile (375×812) xác nhận đủ 17 dòng KPI, 4 nhóm nguyên nhân, MTBR cụm linh kiện, 5 dòng `AUTO-*` tự đồng bộ, thanh nút `Mục tiêu / Tính lại / Chốt tháng` và hộp thoại *Mục tiêu KPI năm 2026* đủ 17 nhãn + giá trị; sau cài `/api/health` HTTP 200 (`DB=ok 0ms`, `MesCollector=ok lag 0s`). **ĐÃ CÀI 14/12 12:18**.
-- **Quay lại:** `Backup\2026-12-14h_fix_dialog_kpiequip_20261214_121752\Web`.
+- **Kiểm tra:** `node --check` 0 lỗi; `Scripts\chay_unit_test.bat` 10/10 PASS; chụp ảnh thực tế trên `MES_THU` ở PC (1366×768) và Mobile (375×812) xác nhận đủ 17 dòng KPI, 4 nhóm nguyên nhân, MTBR cụm linh kiện, 5 dòng `AUTO-*` tự đồng bộ, thanh nút `Mục tiêu / Tính lại / Chốt tháng` và hộp thoại *Mục tiêu KPI năm 2026*; sau cài `/api/health` HTTP 200 (`DB=ok 0ms`, `MesCollector=ok lag 0s`). **ĐÃ CÀI 14/12 12:36**.
+- **Quay lại:** `Backup\2026-12-14i_tocdo_kpiequip_20261214_123611\Web`.
 
 ## 2026-12-14 (d) – Phân hệ KPI Thiết bị & Độ tin cậy 3–5 năm (gói `2026-12-14d_kpi_thiet_bi_3_nam`)
 - **Lý do:** anh Sơn chốt dựng mới hoàn chỉnh phân hệ KPI Thiết bị & Độ tin cậy cho 37–40+ máy đúc, đặt ngay cạnh *OEE theo ca*, bỏ hoàn toàn phần Tự động hóa, hỗ trợ `DriveType` (*Điện hoàn toàn / Thủy lực / Hybrid*), ngưỡng hỏng lớn cố định 1h, lưu trữ snapshot 3–5 năm.
@@ -3172,3 +3172,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14g_fix_grid_kpiequip** lúc 2026-12-14 11:54:13 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14g_fix_grid_kpiequip_20261214_115405`
 
 > **Đã cài gói 2026-12-14h_fix_dialog_kpiequip** lúc 2026-12-14 12:18:00 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14h_fix_dialog_kpiequip_20261214_121752`
+
+> **Đã cài gói 2026-12-14i_tocdo_kpiequip** lúc 2026-12-14 12:36:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14i_tocdo_kpiequip_20261214_123611`

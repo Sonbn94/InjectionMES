@@ -14,6 +14,9 @@ namespace MesWeb
     {
         static readonly string[] ValidDrives = { "Điện hoàn toàn", "Thủy lực", "Hybrid" };
         static readonly string[] CauseGroups = { "Hỏng cơ khí", "Hỏng điện / PLC / Servo", "Hỏng thủy lực / Gia nhiệt", "Lỗi Robot / Ngoại vi" };
+        static readonly object SyncLock = new object();
+        static readonly Dictionary<string, DateTime> LastSyncAt = new Dictionary<string, DateTime>();
+        const int AutoSyncTtlSec = 300; // 5 phut moi tu tinh lai 1 lan; bam 'Tinh lai' hoac luu su co se tinh ngay
 
         public static void Register(WebServer w)
         {
@@ -125,9 +128,24 @@ namespace MesWeb
             }
         }
 
-        static void EnsureMonthData(string ym)
+        static void InvalidateMonthCache(string ym)
         {
-            // Neu thang chua khoa thi tu dong dong bo su co tu Ly do dung va tinh lai snapshot moi nhat
+            lock (SyncLock) LastSyncAt.Remove(ym);
+        }
+
+        static void EnsureMonthData(string ym, bool force = false)
+        {
+            // Chi tu dong tinh lai toi da 1 lan / 5 phut cho thang dang mo (tranh tre ~2s moi lan chuyen trang/tab)
+            if (!force)
+            {
+                lock (SyncLock)
+                {
+                    DateTime last;
+                    if (LastSyncAt.TryGetValue(ym, out last) && (DateTime.UtcNow - last).TotalSeconds < AutoSyncTtlSec)
+                        return;
+                }
+            }
+
             object lk = Sql.Scalar("SELECT MAX(CAST(IsLocked AS int)) FROM dbo.EquipKpiMonthly WHERE YearMonth = @ym", "@ym", ym);
             bool locked = lk != null && lk != DBNull.Value && Convert.ToInt32(lk) == 1;
             if (!locked)
@@ -135,6 +153,7 @@ namespace MesWeb
                 AutoSyncFromStatusEvents(ym);
                 Sql.Exec("EXEC dbo.usp_SnapshotEquipKpiMonth @YearMonth = @ym, @Lock = 0, @User = N'auto', @Force = 0", "@ym", ym);
             }
+            lock (SyncLock) LastSyncAt[ym] = DateTime.UtcNow;
         }
 
         static double? SafeDiv(double num, double den, int dec = 2)
@@ -579,9 +598,9 @@ namespace MesWeb
 
             // Tinh lai snapshot thang cua su co (neu chua khoa)
             string ym = start.ToString("yyyy-MM");
-            EnsureMonthData(ym);
+            EnsureMonthData(ym, true);
             string ymNow = DateTime.Today.ToString("yyyy-MM");
-            if (ymNow != ym) EnsureMonthData(ymNow);
+            if (ymNow != ym) EnsureMonthData(ymNow, true);
             return Json.Obj("ok", true, "breakdownId", id);
         }
 
@@ -593,7 +612,7 @@ namespace MesWeb
             object stO = Sql.Scalar("SELECT StartTime FROM dbo.EquipBreakdownLog WHERE BreakdownId = @id", "@id", id);
             Sql.Exec("DELETE FROM dbo.EquipBreakdownLog WHERE BreakdownId = @id", "@id", id);
             Sql.Audit(c.Session.UserName, c.Client, "Xóa sự cố thiết bị", "#" + id);
-            if (stO != null && stO != DBNull.Value) EnsureMonthData(((DateTime)stO).ToString("yyyy-MM"));
+            if (stO != null && stO != DBNull.Value) EnsureMonthData(((DateTime)stO).ToString("yyyy-MM"), true);
             return Json.Obj("ok", true);
         }
 
@@ -645,6 +664,7 @@ namespace MesWeb
             if (action == "unlock")
             {
                 Sql.Exec("UPDATE dbo.EquipKpiMonthly SET IsLocked = 0, LockedAt = NULL, LockedBy = NULL WHERE YearMonth = @ym", "@ym", ym);
+                InvalidateMonthCache(ym);
                 Sql.Audit(c.Session.UserName, c.Client, "Mở khóa KPI tháng", ym);
             }
             else
@@ -653,6 +673,7 @@ namespace MesWeb
                 AutoSyncFromStatusEvents(ym);
                 Sql.Exec("EXEC dbo.usp_SnapshotEquipKpiMonth @YearMonth = @ym, @Lock = @lk, @User = @u, @Force = 1",
                     "@ym", ym, "@lk", doLock ? 1 : 0, "@u", c.Session.UserName);
+                lock (SyncLock) LastSyncAt[ym] = DateTime.UtcNow;
                 Sql.Audit(c.Session.UserName, c.Client, doLock ? "Chốt snapshot KPI tháng" : "Tính lại KPI tháng", ym);
             }
             return Json.Obj("ok", true, "month", ym);
