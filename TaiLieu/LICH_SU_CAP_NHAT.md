@@ -8,15 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-12-14 (l) – Xuất Excel KPI Thiết bị y hệt file mẫu gốc (đủ công thức, màu nền & 2 biểu đồ) (gói `2026-12-14l_excel_mau_cong_thuc_bieu_do`)
-- **Lý do:** anh Sơn yêu cầu file Excel xuất từ trang Tổng quan KPI Thiết bị phải giống y hệt form file `KPI_Thiet_bi.xlsx` đã tải lên, bao gồm đầy đủ công thức ở các ô, màu nền, Conditional Formatting và 2 biểu đồ.
+## 2026-12-14 (l–m) – Xuất Excel KPI Thiết bị theo đúng file mẫu gốc (đủ công thức, màu nền & 2 biểu đồ) & xuất riêng từng tab (gói `2026-12-14l`, `2026-12-14m`)
+- **Lý do:** anh Sơn yêu cầu file Excel xuất từ Tab *Tổng quan KPI* phải giống y hệt form `KPI_Thiet_bi.xlsx` (đủ công thức, màu nền, 2 biểu đồ, không báo lỗi khôi phục khi mở Excel), còn các tab *Chi tiết Máy*, *Nhật ký Hỏng hóc & LK*, *Xu hướng 3 Năm* xuất ra đúng dữ liệu của tab đang xem.
 - **Nội dung:**
   - `src\MesWeb\Templates\KPI_Thiet_bi_Mau.xlsx`: nhúng trực tiếp file mẫu chuẩn làm `EmbeddedResource` trong `MesWeb.exe`.
-  - `MesWeb.exe` (`KpiEquip.Export.cs`, `KpiEquip.cs`, `MesWeb.csproj`): thêm API `GET /api/kpiequip/export?month=YYYY-MM` (0 NuGet, dùng `ZipArchive` + `XDocument`) bơm dữ liệu thật từ DB `MES` (mục tiêu năm, 37 máy, số liệu vận hành theo mốc hết ca đêm hôm qua và danh sách sự cố `AUTO-*`/`BD-*`) vào file mẫu mà vẫn giữ nguyên 100% màu nền, font, viền, 6 vùng Conditional Formatting, 753 công thức động (tự mở rộng dải `COUNTIF`/`SUMIF` theo đúng số sự cố), 2 biểu đồ gốc (`chart1.xml`/`chart2.xml`) và bật `fullCalcOnLoad="1"`.
-  - `Web\wwwroot\js\kpi-equip.js`: nút *Xuất Excel* tải trực tiếp từ `/api/kpiequip/export?month=...` (mã giao diện `65c0d949`).
+  - `MesWeb.exe` (`KpiEquip.Export.cs`, `KpiEquip.cs`, `MesWeb.csproj`): API `GET /api/kpiequip/export?month=YYYY-MM` (0 NuGet, `ZipArchive` + `XDocument`) bơm dữ liệu thật từ DB `MES` vào file mẫu, giữ nguyên 100% màu nền, font, viền, Conditional Formatting, 753 công thức động, 2 biểu đồ gốc; gỡ bỏ `xl/calcChain.xml` (+ tham chiếu trong `[Content_Types].xml` & `workbook.xml.rels`) và bật `fullCalcOnLoad="1"` để Microsoft Excel mở sạch không cảnh báo.
+  - `Web\wwwroot\js\kpi-equip.js`: nút *Xuất Excel* tự xuất theo tab đang mở (Tab 1 = file mẫu 5 sheet `/api/kpiequip/export`; Tab 2/3/4 = file `.xlsx` dữ liệu đúng của tab đang xem qua `makeXlsx` + `download`) (mã giao diện `a1bbef5d`).
   - Không đổi SQL, không dừng `MesCollector`.
-- **Kiểm tra:** Build MSBuild `Release|x86` 0 lỗi; `Scripts\chay_unit_test.bat` 10/10 PASS; `node --check` 0 lỗi; tải thử trực tiếp `KPI_Thiet_bi_2026-12.xlsx` (39 KB) từ `MES_THU` và kiểm tra XML xác nhận đủ 5 sheet, 81 công thức Sheet 1, 650 công thức Sheet 3, 14 công thức Sheet 4, đủ 2 biểu đồ, `fullCalcOnLoad=1`, 8 sự cố thực tế; sau cài `/api/health` HTTP 200 (`DB=ok 0ms`, `MesCollector=ok lag 0s`). **ĐÃ CÀI 14/12 13:02**.
-- **Quay lại:** `Backup\2026-12-14l_excel_mau_cong_thuc_bieu_do_20261214_130215\Web`.
+- **Kiểm tra:** Build MSBuild `Release|x86` 0 lỗi; `Scripts\chay_unit_test.bat` 10/10 PASS; `node --check` 0 lỗi; kiểm tra XML trên `MES_THU` xác nhận đủ 5 sheet, 753 công thức, 2 biểu đồ, `fullCalcOnLoad=1`; sau cài `/api/health` HTTP 200 (`DB=ok 0ms`, `MesCollector=ok lag 0s`). **ĐÃ CÀI 14/12 13:06**.
+- **Quay lại:** `Backup\2026-12-14m_fix_excel_calcchain_tab_20261214_130645\Web`.
 
 ## 2026-12-14 (k) – Sửa Xuất Excel 5 sheet, bỏ nút Chốt tháng & tự động chốt KPI đến hết ca đêm ngày hôm qua (gói `2026-12-14k_excel_va_chot_cadem`)
 - **Lý do:** anh Sơn yêu cầu sửa nút *Xuất Excel*, bỏ nút *Chốt tháng* thủ công vì hệ thống chốt tự động hằng ngày, và chốt dữ liệu theo ngày tính đến thời điểm **hết ca đêm ngày hôm qua (`08:00`)**.
@@ -3210,3 +3210,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14k_excel_va_chot_cadem** lúc 2026-12-14 12:55:21 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14k_excel_va_chot_cadem_20261214_125512`
 
 > **Đã cài gói 2026-12-14l_excel_mau_cong_thuc_bieu_do** lúc 2026-12-14 13:02:24 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14l_excel_mau_cong_thuc_bieu_do_20261214_130215`
+
+> **Đã cài gói 2026-12-14m_fix_excel_calcchain_tab** lúc 2026-12-14 13:06:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14m_fix_excel_calcchain_tab_20261214_130645`

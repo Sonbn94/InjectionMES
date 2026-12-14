@@ -486,10 +486,48 @@ function pageKpiEquip(page) {
     }, fail);
   }
 
-  // ---- XUAT EXCEL THEO FORM MAU (CONG THUC + MAU NEN + 2 BIEU DO)
+  // ---- XUAT EXCEL THEO TUNG TAB
   function exportExcel5Sheets() {
     var ym = monthIn.value || curYm;
-    window.location.href = '/api/kpiequip/export?month=' + encodeURIComponent(ym);
+    if (tab === 'summary') {
+      // Tab Tong quan KPI: xuat dung form file mau 5 sheet (cong thuc + mau nen + 2 bieu do)
+      window.location.href = '/api/kpiequip/export?month=' + encodeURIComponent(ym);
+      return;
+    }
+    if (tab === 'machines') {
+      var pMach = (cache.mach && cache.mach.month === ym) ? Promise.resolve(cache.mach) : api('GET', '/api/kpiequip/machines?month=' + encodeURIComponent(ym));
+      pMach.then(function (d) {
+        var rows = [['Mã máy', 'Dãy', 'Truyền động', 'Lực kẹp (T)', 'Tháng/Năm SX', 'Trạng thái', 'OEE (%)', 'Avail (%)', 'Chạy (h)', 'Hỏng >1h', 'MTBF (h)', 'MTBF 12T', 'MTBR (h)', 'MTBI (h)', 'MTTR (h)', 'MWT (h)', 'Dừng ngắn', 'Sửa (h)', 'Chờ LK (h)', 'PM (h)', 'Chi phí LK', 'MES (%)']].concat(
+          (d.rows || []).map(function (r) {
+            return [r.code, r.area, r.driveType, r.clampTon, r.manufactureDate, r.equipStatus, r.oee, r.avail, r.runH, r.bdCount, r.mtbf, r.mtbf12M, r.mtbr, r.mtbi, r.mttr, r.mwt, r.microCount, r.repairH, r.waitH, r.pmH, r.partsCostVnd, r.mesOnlinePct];
+          })
+        );
+        download(makeXlsx('Chi tiết Máy', rows, [10, 10, 16, 10, 14, 14, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 14, 10]), 'ChiTietMay_KPI_' + ym + '.xlsx');
+      }, fail);
+      return;
+    }
+    if (tab === 'breakdowns') {
+      var pBd = cache.bd ? Promise.resolve(cache.bd) : api('GET', '/api/kpiequip/breakdowns?month=' + encodeURIComponent(ym));
+      pBd.then(function (d) {
+        var rows = [['Mã', 'Phát sinh', 'Máy', 'Loại', 'Nhóm nguyên nhân', 'Cụm LK', 'Mô tả sự cố', 'Linh kiện', 'Nguồn LK', 'Chi phí LK (VNĐ)', 'Trạng thái']].concat(
+          (d.rows || []).map(function (r) {
+            return [r.Code, fmtDT(r.StartTime), r.MachineCode, r.EventKind === 'MINOR_REPAIR' ? 'Sửa/LK ≤1h' : 'Hỏng lớn >1h', r.CauseGroup, r.ComponentGroup, r.Description, r.PartName, r.PartSource, r.PartsCostVnd, r.Status];
+          })
+        );
+        download(makeXlsx('Nhật ký Sự cố & LK', rows, [14, 18, 10, 14, 22, 18, 36, 22, 18, 16, 18]), 'NhatKySuCo_' + ym + '.xlsx');
+      }, fail);
+      return;
+    }
+    // Tab Xu huong 3 Nam
+    var pTr = cache.trend ? Promise.resolve(cache.trend) : api('GET', '/api/kpiequip/trend?months=36&month=' + encodeURIComponent(ym));
+    pTr.then(function (d) {
+      var rows = [['Tháng', 'Chốt', 'OEE (%)', 'Avail (%)', 'Perf (%)', 'Qual (%)', 'Chạy (h)', 'Hỏng >1h', 'MTBF (h)', 'MTBR (h)', 'MTBI (h)', 'MTTR (h)', 'MWT (h)', 'Dừng ngắn', 'Sửa (h)', 'Chờ LK (h)', 'Chi phí LK']].concat(
+        (d.rows || []).map(function (r) {
+          return [r.month, r.isLocked ? 'Đã chốt' : 'Đang mở', r.oee, r.avail, r.perf, r.qual, r.runH, r.bdCount, r.mtbf, r.mtbr, r.mtbi, r.mttr, r.mwt, r.microCount, r.repairH, r.waitH, r.partsCostVnd];
+        })
+      );
+      download(makeXlsx('Xu hướng KPI', rows, [10, 12, 10, 10, 10, 10, 12, 10, 10, 10, 10, 10, 10, 10, 10, 10, 14]), 'XuHuongKPI_' + ym + '.xlsx');
+    }, fail);
   }
 
   loadSummary();

@@ -83,6 +83,10 @@ namespace MesWeb
                     // Sheet 1: Tong quan KPI
                     UpdateEntryXml(zip, "xl/worksheets/sheet1.xml", doc => FillSheet1Overview(doc, mStart, cutoffLabel, tMap, lastBdRow));
 
+                    // Xoa xl/calcChain.xml + tham chieu trong [Content_Types].xml va workbook.xml.rels
+                    // (tranh Excel bao "We found a problem with some content" khi Sheet 4 doi so dong cong thuc)
+                    RemoveCalcChain(zip);
+
                     // Workbook: bat fullCalcOnLoad="1" de Excel tu tinh lai toan bo cong thuc & ve lai 2 bieu do
                     UpdateEntryXml(zip, "xl/workbook.xml", doc =>
                     {
@@ -99,6 +103,28 @@ namespace MesWeb
                     Data = ms.ToArray()
                 };
             }
+        }
+
+        static void RemoveCalcChain(ZipArchive zip)
+        {
+            var cc = zip.GetEntry("xl/calcChain.xml");
+            if (cc != null) cc.Delete();
+
+            UpdateEntryXml(zip, "[Content_Types].xml", doc =>
+            {
+                var toDel = doc.Root.Elements()
+                    .Where(e => string.Equals((string)e.Attribute("PartName"), "/xl/calcChain.xml", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                foreach (var e in toDel) e.Remove();
+            });
+
+            UpdateEntryXml(zip, "xl/_rels/workbook.xml.rels", doc =>
+            {
+                var toDel = doc.Root.Elements()
+                    .Where(e => ((string)e.Attribute("Target") ?? "").IndexOf("calcChain.xml", StringComparison.OrdinalIgnoreCase) >= 0)
+                    .ToList();
+                foreach (var e in toDel) e.Remove();
+            });
         }
 
         static void UpdateEntryXml(ZipArchive zip, string entryPath, Action<XDocument> edit)
@@ -293,11 +319,12 @@ namespace MesWeb
             sd.Add(totEl);
 
             // Cap nhat conditionalFormatting & dimension
+            int cfEnd = Math.Max(13, lastBdRow);
             foreach (var cf in doc.Root.Elements(NsMain + "conditionalFormatting"))
             {
                 string sq = (string)cf.Attribute("sqref");
                 if (!string.IsNullOrEmpty(sq))
-                    cf.SetAttributeValue("sqref", Regex.Replace(sq, @":([A-Z]+)4\b", ":$1" + lastBdRow));
+                    cf.SetAttributeValue("sqref", Regex.Replace(sq, @":([A-Z]+)\d+\b", ":$1" + cfEnd));
             }
             var dim = doc.Root.Element(NsMain + "dimension");
             if (dim != null) dim.SetAttributeValue("ref", "A1:L" + totRow);
