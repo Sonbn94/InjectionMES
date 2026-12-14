@@ -2,8 +2,11 @@
 using System.Configuration;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.ServiceProcess;
 using System.Text;
+
+[assembly: InternalsVisibleTo("MesUnitTests")]
 
 namespace MesWeb
 {
