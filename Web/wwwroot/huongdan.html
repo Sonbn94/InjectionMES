@@ -311,7 +311,7 @@
     <div class="txt">
       <ol>
         <li><span class="n">1</span><b>🔔</b> chuông thông báo (số đỏ = tin chưa đọc).</li>
-        <li><span class="n">2</span><b>Tổng quan xưởng</b>: mỗi máy 1 ô – màu <b style="color:var(--green)">xanh = chạy</b>, <b style="color:var(--amber)">cam = dừng</b>, <b style="color:var(--red)">đỏ = lỗi</b>, xám = mất kết nối; shot ca, chu kỳ, OEE, khuôn đang lắp. <b>Bấm vào ô máy</b> → màn <b>Hoạt động máy</b> có sẵn nút Thay khuôn, Nhập shot khuôn, Lý do dừng cho máy đó (xem <a href="#p8">mục 8</a>).</li>
+        <li><span class="n">2</span><b>Tổng quan xưởng</b>: mỗi máy 1 ô – màu <b style="color:var(--green)">xanh = chạy</b>, <b style="color:var(--amber)">cam = dừng</b>, <b style="color:var(--red)">đỏ = lỗi</b>, xám = mất kết nối; shot ca, chu kỳ, OEE, khuôn đang lắp. <b>Bấm vào ô máy</b> → màn <b>Hoạt động máy</b> có sẵn nút Thay khuôn, Nhập shot khuôn, Lý do dừng cho máy đó (xem <a href="#p8">mục 8</a>). Máy không chạy, không có shot và không có KHSX trong ca thì OEE hiện <b>"–"</b> (trống) và <b>không tính vào OEE chung</b> của ca; máy có KHSX mà không chạy vẫn hiện 0 % vì đó là mất sản xuất thật.</li>
         <li><b>Thanh dưới</b>: <span class="n">3</span>Tổng quan · <span class="n">4</span>Lý do dừng (số đỏ = lần dừng chưa có lý do) · <span class="n">5</span><b>Quét QR</b> (nút tròn to ở giữa) · <span class="n">6</span>Shot khuôn · <span class="n">7</span><b>Menu</b>.</li>
         <li><b>Menu</b> trượt lên từ dưới, các chức năng xếp thành ô theo nhóm – bấm ô để mở. <span class="n">8</span>Nhóm <b>NHẬP LIỆU</b>: Lý do dừng, Thay khuôn, Shot khuôn (SP lỗi nếu được bật). Đóng menu: vuốt xuống hoặc bấm vào vùng tối phía trên.</li>
         <li>Dòng cuối menu là tài khoản: <span class="n">9</span>🔔 bật thông báo trên máy này · <span class="n">10</span>🔑 đổi mật khẩu · <span class="n">11</span>Đăng xuất (khi dùng chung điện thoại).</li>
@@ -341,6 +341,16 @@
       </ol>
       <div class="tip">Cột “Phút dừng” dạng <b>124,8 / 126,2</b> = 124,8 phút dừng thật trong khoảng 126,2 phút (giữa có chạy lại ngắn). “12 lần gộp” = nhiều lần dừng ngắn liền nhau gộp lại.</div>
     </div>
+  </div>
+
+  <h3>Tab “Chưa gán theo ca” (dùng khi họp ca / kỹ thuật)</h3>
+  <div class="txt">
+    <ol>
+      <li>Mở tab <b>Chưa gán theo ca</b> để xem tổng hợp <b>% chưa gán</b> của từng ca (<b style="color:var(--green)">xanh &lt; 25%</b>, <b style="color:var(--amber)">vàng ≥ 25%</b>, <b style="color:var(--red)">đỏ ≥ 50%</b>); bấm <b>Theo ca</b> hoặc <b>Theo máy</b> để đổi góc nhìn.</li>
+      <li>Các lần dừng được <b>gán muộn</b> (gán tay sau khi ca đã hết) hiện riêng màu vàng kèm lý do, người gán và giờ gán.</li>
+      <li>Bấm vào 1 ca (hoặc 1 máy) để mở danh sách, rồi bấm vào 1 lần dừng để xem <b>chi tiết họp kỹ thuật</b> (khuôn &amp; KHSX, alarm lúc dừng, 5 shot cuối so với chu kỳ chuẩn, lắp/tháo khuôn ±10 phút, ghi chú ca, nhật ký gán lý do).</li>
+      <li>Bấm <span class="btnlike">In</span> để in bảng (tối đa 40 dòng kèm chi tiết), có sẵn ô <i>Lý do sau họp</i> và chỗ ký <i>Trưởng ca / Kỹ thuật</i>.</li>
+    </ol>
   </div>
 </section>
 

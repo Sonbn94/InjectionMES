@@ -2166,7 +2166,7 @@ function listPage(page, o) {
     var my = ++seq;                                              // đổi bộ lọc nhanh: bỏ kết quả của lần tải cũ về sau (24/11/2026)
     api('GET', o.url()).then(function (r) {
       if (my !== seq) return;
-      rows = r; clear(out);
+      rows = o.pick ? o.pick(r) : r; clear(out);
       var g = o.render ? o.render(rows, out) : grid(rows, o.cols, o.gridOpts);
       if (g) out.appendChild(g);
       info.textContent = rows.length.toLocaleString('vi-VN') + ' dòng' + (g && g.note ? ' · ' + g.note : '') + (o.hint ? ' · ' + o.hint : '');

@@ -131,6 +131,19 @@ Cộng dồn **theo trọng số thời gian** (không lấy trung bình cộng 
 6. **Không có shot xung quanh (`dtAutoNoShotHours = 12 giờ`):** không có shot trong ±`12 giờ` trước & sau → tự gán `KHONGKH`.
 7. **Dừng ngắn (`dtShortReason = DUNGNGAN`):** dừng từ `1 phút` đến dưới `minMinutes` và máy đã chạy lại ≥ `runSec` → tự gán `DUNGNGAN`.
 
+### 4.4. Báo cáo chưa gán lý do theo ca (14/12/2026)
+
+*Nguồn: `src\MesWeb\Api.Downtime.cs` (`GET /api/downtime/unassigned`, `GET /api/downtime/unassigned/detail`), `src\MesWeb\wwwroot\js\downtime-handover.js`*
+
+- **Cắt tại giờ giao ca:** lần dừng vắt qua nhiều ca được cắt tại mốc giao ca; mỗi ca chỉ tính phút dừng chưa có lý do trong phạm vi ca của mình. Phần tiếp nối từ đầu ca gắn nhãn **từ ca trước**, phần kéo sang ca kế tiếp gắn nhãn **sang ca sau**. Ca/tổ được tính theo từng phần *(thay cho quy tắc cũ gán toàn bộ cho ca chứa giờ kết thúc)*.
+- **Ngưỡng theo phần:** phần sau khi cắt ngắn hơn ngưỡng hỏi lý do (mặc định **`15 phút`**) không đưa vào danh sách chưa gán.
+- **Gán muộn:** lần dừng được gán tay sau khi ca đó đã kết thúc (lấy từ `dbo.DowntimeReasonLog` với `Source = 'manual'`, `OldReason IS NULL`) hiển thị riêng màu vàng (`lý do · người gán · giờ gán`) và không có nút *Chọn lý do*.
+- **Công thức `% chưa gán` & tô màu:**
+  - `% chưa gán` mỗi ca = `phút chưa gán / tổng phút dừng của ca` (tổng phút dừng gồm `Dừng + Lỗi`, cộng thêm `Tắt máy / Mất kết nối` nếu bật `dtIncludeOffline`).
+  - Màu cố định: **Đỏ** `≥ 50%`, **Vàng** `≥ 25%`, **Xanh** `< 25%`.
+- **Chế độ xem, chi tiết & in họp:** hỗ trợ chuyển **Theo ca | Theo máy**; bấm 1 lần dừng gọi `/api/downtime/unassigned/detail` lấy thông tin họp kỹ thuật (khuôn & KHSX, alarm trong lúc dừng, 5 shot cuối so với chu kỳ chuẩn, lắp/tháo khuôn ±10 phút, ghi chú ca, nhật ký gán lý do); nút **In danh sách họp** xuất tối đa 40 dòng kèm chi tiết, ô *Lý do sau họp* và chỗ ký *Trưởng ca / Kỹ thuật*.
+- **Cache & phạm vi tác động:** `/api/downtime/unassigned` trả `{rows, shifts}`, cache **60 giây** và tự xóa khi gán lý do. **KHÔNG ảnh hưởng OEE**, không đổi SQL và không sửa Collector.
+
 ---
 
 ## 5. Hiệu suất theo khuôn & Giờ mất do chạy chậm (`Phân tích → Theo khuôn`)

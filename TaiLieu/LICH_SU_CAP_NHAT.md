@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-14 (u) – Báo cáo chưa gán lý do dừng theo ca: cắt theo ca, gán muộn, chi tiết họp (gói `2026-12-14u_chuagan_theo_ca`)
+- **Nguyên nhân:** lần dừng vắt qua ca được tính hết cho ca chứa giờ kết thúc → ca sau gánh phần ca trước bỏ trống; thiếu thông tin để họp với kỹ thuật.
+- **Nội dung:** `src/MesWeb/Api.Downtime.cs` `DowntimeUnassigned` cắt lần dừng tại giờ giao ca (mỗi phần ≥ ngưỡng hỏi lý do mới hiện; lùi tìm lần dừng dài tới `dtInheritMaxDays`), thêm dòng Gán muộn từ `DowntimeReasonLog` (gán tay sau khi hết ca), `shifts.StopMinutes` cho % chưa gán, trả `{rows, shifts}`, cache 60 s (xóa khi gán lý do); API mới `GET /api/downtime/unassigned/detail` (khuôn, KHSX, alarm, 5 shot cuối, lắp/tháo khuôn ±10 phút, ghi chú ca, nhật ký gán). `js/downtime-handover.js` `dtShiftTab`: Theo ca | Theo máy, % chưa gán (≥50% đỏ, ≥25% vàng), Gán muộn (không có nút gán), chi tiết lần dừng, nút In (danh sách họp, tối đa 40 dòng). `app.js` `listPage` thêm `o.pick`; `app.css` class `dtu-*` + in. Không SQL, không Collector, không đổi OEE.
+- **Đã kiểm:** build 0 lỗi; review 2 lớp; MES_THU: API 7 ngày 23,8 s → ~2 s (cache 38 ms), lọc 1 ngày ra đúng lần dừng kéo dài; ChayKiemTra downtime 0 lỗi 3 cỡ; ThuTay 1366/375 không tràn, không cuộn ngang. Chưa in thử ra giấy.
+- **Đã cài:** 2026-12-14 21:43 – THÀNH CÔNG (gói `2026-12-14u_chuagan_theo_ca`); MesWeb Running, HTTP 200.
+- **Backup:** `C:\InjectionMES\Backup\2026-12-14u_chuagan_theo_ca_20261214_214330`
+- **Hoàn nguyên:** chép `Backup\...\Web` về `Web` (dừng/khởi động `MesWeb`).
+
+---
+
 ## 2026-12-14 (t) – OEE bỏ máy không có KHSX và không chạy trong ca (gói `2026-12-14t_oee_bo_may_khong_khsx`)
 - **Nguyên nhân:** máy không có KHSX trong ca và không chạy (VD A-01) vẫn có `PlannedSec = ElapsedSec`, A = 0 → OEE `0%` bị tính vào trung bình, kéo tụt OEE chung của ca.
 - **Nội dung:** `Database\108_OeeBoMayKhongKhsx.sql` tạo lại `usp_CalcOeeShift` (từ bản 78), ca làm việc chỉ tính OEE khi `RunSec > 0` hoặc có shot hoặc có KHSX (`fn_MachineHasShiftPlan`); còn lại `PlannedSec = 0`, OEE `NULL` như ca nghỉ. Công tắc mới `oeeSkipNoPlan` (mặc định bật) trong `SysSettings.Defs` (Quản trị → Cấu hình); tắt = luật cũ.
@@ -3285,3 +3295,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14s_comm_flap_khoidong** lúc 2026-12-14 16:53:54 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14s_comm_flap_khoidong_20261214_165345`
 
 > **Đã cài gói 2026-12-14t_oee_bo_may_khong_khsx** lúc 2026-12-14 17:07:42 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14t_oee_bo_may_khong_khsx_20261214_170727`
+
+> **Đã cài gói 2026-12-14u_chuagan_theo_ca** lúc 2026-12-14 21:43:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14u_chuagan_theo_ca_20261214_214330`

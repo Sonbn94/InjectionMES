@@ -1,12 +1,12 @@
-﻿CẬP NHẬT – 2026-12-14 17:07:27
-Gói: 2026-12-14t_oee_bo_may_khong_khsx
+﻿CẬP NHẬT – 2026-12-14 21:43:30
+Gói: 2026-12-14u_chuagan_theo_ca
 Lý do / nội dung:
-   Ngày 14/12/2026. Lý do: OEE bỏ máy không chạy, không shot, không KHSX trong ca (OEE = NULL thay vì 0%).
-   Thay đổi: SQL 108 tạo lại usp_CalcOeeShift; công tắc oeeSkipNoPlan (mặc định bật) trong SysSettings.cs.
-1. Chạy 108_OeeBoMayKhongKhsx.sql ...
-   Changed database context to 'MES'.
+   Báo cáo Lý do dừng → Chưa gán theo ca: cắt lần dừng tại giờ giao ca (ca sau tính từ đầu ca), thêm Gán muộn, % chưa gán, xem theo máy, chi tiết lần dừng để họp kỹ thuật, nút In danh sách họp. Không SQL, không đổi OEE.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-14t_oee_bo_may_khong_khsx_20261214_170727\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-14u_chuagan_theo_ca_20261214_214330\Web
+   + MesWeb.exe
+   + wwwroot\app.css
+   + wwwroot\app.js
    + wwwroot\huongdan.html
    + wwwroot\huongdan-img\02_dang_nhap_dien.jpg
    + wwwroot\huongdan-img\04_doi_mat_khau_dien.jpg
@@ -45,21 +45,31 @@ Lý do / nội dung:
    + wwwroot\huongdan-img\39_phan_tich_dung.jpg
    + wwwroot\huongdan-img\40_phan_tich_khuon.jpg
    + wwwroot\huongdan-img\41_phan_tich_thay_khuon.jpg
+   + wwwroot\js\ai-chat.js
+   + wwwroot\js\analysis-rejects.js
+   + wwwroot\js\catalog-qrgen.js
+   + wwwroot\js\checksheet.js
+   + wwwroot\js\downtime-handover.js
+   + wwwroot\js\fanuc-screen.js
+   + wwwroot\js\kpi-equip.js
+   + wwwroot\js\moldshot-qr.js
+   + wwwroot\js\oee-shothour.js
+   + wwwroot\js\reports-comm.js
+   + wwwroot\js\sumi-screen.js
+   + wwwroot\js\sys-config-backup.js
+   + wwwroot\js\sys-upload-users.js
+   + wwwroot\js\xlsx-io.js
    Dịch vụ MesWeb: Running
-2. Cập nhật Collector (dịch vụ MesCollector)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-14t_oee_bo_may_khong_khsx_20261214_170727\Collector
-   + MesCollector.exe
-   Dịch vụ MesCollector: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
-   Health: DB=ok (0ms), MesCollector=ok (lag 1s)
+   Health: DB=ok (0ms), MesCollector=ok (lag 0s)
    5 dòng cuối web_20261214.log:
-     2026-12-14 17:06:12 Đã nhận log KakaoTalk QC: KakaoTalk_20261214_170603_auto.txt (2657200 byte, IP fe80::434b:adf3:b31b:7ffc%8)
-     2026-12-14 17:06:18 Điều kiện đúc: tự lưu B-04 #1080 CHANGE (5 thông số đổi)
-     2026-12-14 17:07:27 === MesWeb đã dừng ===
-     2026-12-14 17:07:30 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-14 17:07:30 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-14 21:40:10 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-14 21:42:16 Lý do dừng tự động: đã gán 2 sự kiện.
+     2026-12-14 21:43:31 === MesWeb đã dừng ===
+     2026-12-14 21:43:35 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-14 21:43:35 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-14t_oee_bo_may_khong_khsx_20261214_170727\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-14u_chuagan_theo_ca_20261214_214330\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

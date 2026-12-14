@@ -55,6 +55,7 @@ namespace MesWeb
             w.Map("GET", "/api/downtime/groups", Role.Viewer, DowntimeGroups);       // lần dừng đã gộp (19/11/2026, PHUONG_AN_LY_DO_DUNG.md)
             w.Map("GET", "/api/downtime/pending", Role.Viewer, DowntimePending);
             w.Map("GET", "/api/downtime/unassigned", Role.Viewer, DowntimeUnassigned);
+            w.Map("GET", "/api/downtime/unassigned/detail", Role.Viewer, DowntimeUnassignedDetail);
             w.Map("GET", "/api/downtime/log", Role.Viewer, DowntimeLog.Query);
             w.Map("POST", "/api/downtime/settings", Role.Admin, DowntimeSettingsSave);
             w.Map("GET", "/api/moldchanges", Role.Viewer, MoldChanges);

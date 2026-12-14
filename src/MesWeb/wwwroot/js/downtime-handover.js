@@ -2,101 +2,494 @@
 function dtShiftTab(box) {
   var L = state.lookups, machine = sel(L.machines, null, true), crew = crewSel(),
     from = h('input', { type: 'date', value: dateInput(hoursAgo(168)) }),
-    to = h('input', { type: 'date', value: dateInput(new Date()) });
+    to = h('input', { type: 'date', value: dateInput(new Date()) }),
+    shiftStop = [], mode = 'shift', curView = null, lastRows = [], lastOut = null, detSeq = 0, printing = false;
+  function fmtHM(s) { return s ? String(s).slice(11, 16) : ''; }
+  function fmtHMS(s) { return s ? String(s).slice(11, 19) : ''; }
+  function fmtDMHM(s) { return s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + ' ' + String(s).slice(11, 16) : ''; }
+  function localIsoSec(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+  function withSub(main, sub) { return h('span', null, [main, h('small', { class: 'dtu-sub', text: sub })]); }
+  function pcBadge(v) {
+    return v === null || v === undefined ? '–' : h('span', { class: 'dtu-pc ' + (v >= 50 ? 'hi' : v >= 25 ? 'mid' : 'lo'), text: v + '%' });
+  }
+  function lateCell(r) {
+    var sub = [r.ReasonName || r.ReasonCode || '', r.AssignedBy || '', r.AssignedAt ? fmtDMHM(r.AssignedAt) : ''].filter(Boolean).join(' · ');
+    return h('span', null, [h('span', { class: 'dtu-late', text: 'Gán muộn' }), sub ? h('span', { class: 'dtu-lated', text: sub }) : null]);
+  }
   function reasonBtn(r) {
     return canCreate('downtime')
       ? btn('Chọn lý do', function () { dtQuick([r], true, function () { reload(); refreshDtBadge(); }); }, 'rbtn need', 'hand-click')
       : null;
   }
-  var detCols = [
-    { key: 'Machine', label: 'Máy' },
-    { key: 'CrewName', label: 'Tổ', fmt: crewFmt, csv: crewFmt },
-    { key: 'StartTime', label: 'Bắt đầu', fmt: fmtDT },
-    { key: 'EndTime', label: 'Kết thúc', fmt: function (v, r) { return r.Ongoing ? 'đang dừng' : fmtDT(v); } },
-    { key: 'Minutes', label: 'Phút dừng', num: true, fmt: function (v) { return num(v, 1); } },
-    { key: 'AlarmText', label: 'Lỗi / Mất KN', wrap: true, fmt: function (v, r) {
-      var p = [];
-      if (r.ErrMinutes > 0) p.push((v || 'Lỗi') + ' · ' + num(r.ErrMinutes, 1) + ' phút');
-      if (r.OffMinutes > 0) p.push('Tắt máy / Mất KN · ' + num(r.OffMinutes, 1) + ' phút');
-      return p.join(' · ');
-    } },
-    { key: 'SuggestName', label: 'Gợi ý' },
-    { key: 'ReasonName', label: 'Lý do', fmt: function (v, r) { return reasonBtn(r) || ''; } }
-  ];
+  function errText(v, r) {
+    var p = [];
+    if (r.ErrMinutes > 0) p.push((v || 'Lỗi') + ' · ' + num(r.ErrMinutes, 1) + ' phút');
+    if (r.OffMinutes > 0) p.push('Tắt máy / Mất KN · ' + num(r.OffMinutes, 1) + ' phút');
+    return p.join(' · ');
+  }
+  function timeCell(val, orig, isEdge, edgeTxt, showDate) {
+    var m = showDate ? fmtDMHM(val) : fmtHM(val);
+    if (!isEdge || !orig) return m;
+    var o = String(orig).slice(0, 10) === String(val).slice(0, 10) ? fmtHM(orig) : fmtDMHM(orig);
+    return withSub(m, edgeTxt + ' · ' + o);
+  }
+  function detailUrl(r) {
+    var f = String(r.PartStart || r.StartTime || '').slice(0, 19);
+    var pe = String(r.PartEnd || r.EndTime || '').slice(0, 19);
+    var t = r.Ongoing ? localIsoSec(new Date()) : pe;
+    if (r.Ongoing && pe && pe > t) t = pe;
+    if (!t || t <= f) t = localIsoSec(new Date());
+    return '/api/downtime/unassigned/detail?' + qs({
+      machine: r.MachineId,
+      from: f,
+      to: t,
+      shiftDate: String(r.ShiftDate || '').slice(0, 10),
+      shiftId: r.ShiftId
+    });
+  }
+  function makeDetCols(withShift) {
+    var cols = [{ key: 'Machine', label: 'Máy' }];
+    if (withShift) {
+      cols.push({
+        key: 'ShiftName', label: 'Ca',
+        fmt: function (v, r) { return fmtD(r.ShiftDate).slice(0, 5) + ' · ' + (v || '') + (r.CurrentShift ? ' (ca hiện tại)' : ''); },
+        csv: function (v, r) { return fmtD(r.ShiftDate) + ' ' + (v || ''); }
+      });
+    }
+    return cols.concat([
+      { key: 'PartStart', label: 'Bắt đầu', fmt: function (v, r) { return timeCell(v, r.StartTime, r.FromPrev, 'từ ca trước', withShift); }, csv: fmtDT },
+      { key: 'PartEnd', label: 'Kết thúc', fmt: function (v, r) { return r.Ongoing ? 'đang dừng' : timeCell(v, r.EndTime, r.ToNext, 'sang ca sau', withShift); }, csv: function (v, r) { return r.Ongoing ? 'đang dừng' : fmtDT(v); } },
+      { key: 'Minutes', label: 'Phút (trong ca)', num: true, fmt: function (v) { return num(v, 1); } },
+      { key: 'TotalMinutes', label: 'Tổng phút', num: true, fmt: function (v) { return num(v, 1); } },
+      { key: 'AlarmText', label: 'Lỗi / Mất KN', wrap: true, fmt: errText, csv: errText },
+      {
+        key: 'Status', label: 'Trạng thái', wrap: true,
+        fmt: function (v, r) {
+          if (r.Status === 'MUON') return lateCell(r);
+          var rb = reasonBtn(r);
+          var bd = h('span', { class: 'badge', style: 'background:var(--alarm)', text: 'Chưa gán' });
+          return rb ? h('span', { class: 'dtu-nowrap' }, [bd, ' ', rb]) : bd;
+        },
+        csv: function (v, r) {
+          if (r.Status === 'MUON') return ['Gán muộn', r.ReasonName || r.ReasonCode || '', r.AssignedBy || '', r.AssignedAt ? fmtDT(r.AssignedAt) : ''].filter(Boolean).join(' · ');
+          return 'Chưa gán';
+        }
+      }
+    ]);
+  }
+  var csvCols = [
+    { key: 'ShiftDate', label: 'Ngày', fmt: fmtD },
+    { key: 'ShiftName', label: 'Ca' },
+    { key: 'CrewName', label: 'Tổ', fmt: crewFmt, csv: crewFmt }
+  ].concat(makeDetCols(false), [
+    { key: 'ReasonName', label: 'Lý do' },
+    { key: 'AssignedBy', label: 'Người gán' },
+    { key: 'AssignedAt', label: 'Lúc gán', fmt: fmtDT }
+  ]);
   var sumCols = [
     { key: 'ShiftDate', label: 'Ngày', fmt: fmtD },
     { key: 'ShiftName', label: 'Ca', fmt: function (v, r) { return (v || '') + (r.CurrentShift ? ' (ca hiện tại)' : ''); } },
     { key: 'CrewName', label: 'Tổ', fmt: crewFmt, csv: crewFmt },
     { key: 'Stops', label: 'Số lần', num: true },
-    { key: 'Minutes', label: 'Phút dừng', num: true, fmt: function (v) { return num(v, 0); } },
+    { key: 'Minutes', label: 'Phút chưa gán', num: true, fmt: function (v) { return num(v, 0); } },
+    { key: 'Pct', label: '% chưa gán', num: true, fmt: pcBadge, csv: function (v) { return v === null ? '' : v + '%'; } },
+    { key: 'Late', label: 'Gán muộn', num: true, fmt: function (v) { return v > 0 ? h('span', { class: 'dtu-late', text: String(v) }) : '0'; } },
     { key: 'Machines', label: 'Số máy', num: true },
     { key: 'MachineList', label: 'Máy', wrap: true }
   ];
+  var machCols = [
+    { key: 'Machine', label: 'Máy' },
+    { key: 'Stops', label: 'Số lần', num: true },
+    { key: 'Minutes', label: 'Phút chưa gán', num: true, fmt: function (v) { return num(v, 0); } },
+    { key: 'Late', label: 'Gán muộn', num: true, fmt: function (v) { return v > 0 ? h('span', { class: 'dtu-late', text: String(v) }) : '0'; } },
+    { key: 'Shifts', label: 'Số ca', num: true },
+    { key: 'LatestShift', label: 'Ca gần nhất', sortBy: function (v, r) { return r._latestKey || ''; } }
+  ];
+  function buildGroups(rows) {
+    var stopMap = Object.create(null);
+    (shiftStop || []).forEach(function (s) {
+      var k = (s.ShiftDate ? String(s.ShiftDate).slice(0, 10) : '') + '|' + s.ShiftId;
+      stopMap[k] = Number(s.StopMinutes) || 0;
+    });
+    var sMap = Object.create(null), sumRows = [];
+    var mMap = Object.create(null), machRows = [];
+    (rows || []).forEach(function (r) {
+      var d = r.ShiftDate ? String(r.ShiftDate).slice(0, 10) : '', sk = d + '|' + r.ShiftId, g = sMap[sk];
+      if (!g) {
+        g = {
+          _key: sk, ShiftDate: r.ShiftDate, ShiftId: r.ShiftId, ShiftName: r.ShiftName,
+          CrewCode: r.CrewCode, CrewName: r.CrewName, CurrentShift: r.CurrentShift,
+          Stops: 0, Minutes: 0, Late: 0, Pct: null, Machines: 0, MachineList: '',
+          _mach: Object.create(null), _machOrder: [], _rows: []
+        };
+        sMap[sk] = g; sumRows.push(g);
+      }
+      if (r.Status === 'MUON') g.Late += 1;
+      else { g.Stops += 1; g.Minutes += r.Minutes || 0; }
+      if (r.CurrentShift) g.CurrentShift = 1;
+      if (r.Machine && !g._mach[r.Machine]) { g._mach[r.Machine] = 1; g._machOrder.push(r.Machine); }
+      g._rows.push(r);
+
+      var mk = r.Machine || String(r.MachineId || ''), m = mMap[mk];
+      if (!m) {
+        m = {
+          Machine: r.Machine, MachineId: r.MachineId, Stops: 0, Minutes: 0, Late: 0,
+          Shifts: 0, LatestShift: '', _latestKey: '', _shifts: Object.create(null), _rows: []
+        };
+        mMap[mk] = m; machRows.push(m);
+      }
+      if (r.Status === 'MUON') m.Late += 1;
+      else { m.Stops += 1; m.Minutes += r.Minutes || 0; }
+      if (!m._shifts[sk]) { m._shifts[sk] = 1; m.Shifts += 1; }
+      var lk = d + '|' + ('0000' + (r.ShiftId || 0)).slice(-4);
+      if (lk > m._latestKey) {
+        m._latestKey = lk;
+        m.LatestShift = fmtD(r.ShiftDate).slice(0, 5) + ' · ' + (r.ShiftName || '');
+      }
+      m._rows.push(r);
+    });
+    sumRows.forEach(function (g) {
+      g.Minutes = Math.round(g.Minutes * 10) / 10;
+      var sm = stopMap[g._key] || 0;
+      g.Pct = sm > 0 ? Math.round((g.Minutes / sm) * 100) : null;
+      g.Machines = g._machOrder.length;
+      g.MachineList = g._machOrder.join(', ');
+      delete g._mach; delete g._machOrder;
+    });
+    sumRows.sort(function (a, b) {
+      var da = (a.ShiftDate || '').slice(0, 10), db = (b.ShiftDate || '').slice(0, 10);
+      if (da !== db) return db < da ? -1 : 1;
+      return (b.ShiftId || 0) - (a.ShiftId || 0);
+    });
+    machRows.forEach(function (m) {
+      m.Minutes = Math.round(m.Minutes * 10) / 10;
+      delete m._shifts;
+    });
+    machRows.sort(function (a, b) {
+      return (b.Minutes - a.Minutes) || (b.Late - a.Late) || String(a.Machine || '').localeCompare(String(b.Machine || ''), 'vi', { numeric: true });
+    });
+    return { sumRows: sumRows, sMap: sMap, machRows: machRows, mMap: mMap };
+  }
+  function activePrintScope() {
+    var gr = buildGroups(lastRows);
+    if (curView && curView.type === 'detail' && curView.row) {
+      var r = curView.row;
+      return { rows: [r], title: (r.Machine || '') + ' · ' + fmtDMHM(r.PartStart) };
+    }
+    if (curView && curView.type === 'shift' && gr.sMap[curView.key]) {
+      var g = gr.sMap[curView.key];
+      return { rows: g._rows, title: fmtD(g.ShiftDate) + ' · ' + (g.ShiftName || '') + (crewFmt(null, g) ? ' · ' + crewFmt(null, g) : '') };
+    }
+    if (curView && curView.type === 'machine' && gr.mMap[curView.machine]) {
+      var m = gr.mMap[curView.machine];
+      return { rows: m._rows, title: 'Máy ' + m.Machine + ' (' + fmtD(from.value) + ' – ' + fmtD(to.value) + ')' };
+    }
+    return { rows: lastRows || [], title: 'Tất cả ca (' + fmtD(from.value) + ' – ' + fmtD(to.value) + ')' };
+  }
+  function printMeeting(targetRows, title, triggerBtn) {
+    if (printing) return;
+    if (!targetRows || !targetRows.length) { toast('Không có dòng nào để in.', true); return; }
+    printing = true;
+    var activeBtn = triggerBtn || printBtn;
+    setBusy(activeBtn, true, 'Đang tải…');
+    var total = targetRows.length, list = targetRows.slice(0, 40), remain = total - list.length, details = [];
+    var chain = Promise.resolve();
+    list.forEach(function (r) {
+      chain = chain.then(function () {
+        return api('GET', detailUrl(r)).catch(function () { return null; }).then(function (d) { details.push(d); });
+      });
+    });
+    chain.then(function () {
+      printing = false; setBusy(activeBtn, false);
+      var old = document.getElementById('dtuprint'); if (old) old.remove();
+      var boxP = h('div', { id: 'dtuprint' });
+      boxP.appendChild(h('div', { class: 'dtup-head' }, [
+        h('b', { text: 'DANH SÁCH HỌP DỪNG MÁY CHƯA GÁN LÝ DO' }),
+        h('span', { text: title + ' · ' + total + ' lần · In lúc ' + fmtDT(localIsoSec(new Date())).slice(0, 16) })
+      ]));
+      list.forEach(function (r, idx) {
+        var d = details[idx] || {};
+        var stTxt = r.Status === 'MUON'
+          ? 'Gán muộn: ' + (r.ReasonName || r.ReasonCode || '') + (r.AssignedBy ? ' (' + r.AssignedBy + ')' : '')
+          : 'CHƯA GÁN';
+        var headTxt = (idx + 1) + '. ' + (r.Machine || '') + ' · ' + fmtD(r.ShiftDate).slice(0, 5) + ' ' + (r.ShiftName || '') +
+          ' · ' + fmtDMHM(r.PartStart) + ' → ' + (r.Ongoing ? 'đang dừng' : fmtDMHM(r.PartEnd)) +
+          ' · ' + num(r.Minutes, 1) + ' phút' + (r.TotalMinutes !== r.Minutes ? ' (tổng ' + num(r.TotalMinutes, 1) + 'p)' : '') +
+          ' · ' + stTxt;
+        var moldTxt = d.mold
+          ? (d.mold.Code || '') + (d.mold.ProductName ? ' (' + d.mold.ProductName + ')' : '') + (d.mold.StdCycleSec ? ' · chuẩn ' + num(d.mold.StdCycleSec, 1) + 's' : '')
+          : '–';
+        var planTxt = (d.plan && d.plan.length)
+          ? d.plan.map(function (p) { return (p.ItemCode || p.Item || '') + ': ' + num(p.PlanQty, 0) + ' sp'; }).join(', ')
+          : '–';
+        var alTxt = (d.alarms && d.alarms.length)
+          ? d.alarms.slice(0, 5).map(function (a) { return fmtHMS(a.StartTime) + ' ' + (a.AlarmNo || '') + ' ' + (a.Message || ''); }).join('; ') + (d.alarms.length > 5 ? ' (+' + (d.alarms.length - 5) + ')' : '')
+          : '–';
+        var shTxt = (d.shots && d.shots.length)
+          ? d.shots.map(function (s) { return fmtHMS(s.Ts) + ': ' + (s.CycleTimeSec != null ? num(s.CycleTimeSec, 1) + 's' : '–'); }).join(' | ')
+          : '–';
+        var mcTxt = (d.moldChanges && d.moldChanges.length)
+          ? d.moldChanges.map(function (mc) { return fmtHM(mc.StartTime) + ' ' + (mc.MoldCode || '') + (mc.Note ? ' (' + mc.Note + ')' : ''); }).join('; ')
+          : '–';
+        var ntTxt = (d.notes && d.notes.length)
+          ? d.notes.map(function (n) { return (n.ActorName ? n.ActorName + ': ' : '') + (n.Note || ''); }).join('; ')
+          : '–';
+        var pRow = function (lbl, val) { return h('div', { class: 'dtup-row' }, [h('b', { text: lbl + ': ' }), val]); };
+        boxP.appendChild(h('div', { class: 'dtup-item' }, [
+          h('div', { class: 'dtup-itop', text: headTxt }),
+          pRow('Khuôn / KHSX', moldTxt + ' | KHSX: ' + planTxt),
+          pRow('Alarm', alTxt),
+          pRow('5 shot cuối', shTxt),
+          pRow('Lắp/tháo khuôn', mcTxt),
+          pRow('Ghi chú ca', ntTxt),
+          h('div', { class: 'dtup-reason', text: 'Lý do sau họp: ________________________________________________________________' })
+        ]));
+      });
+      if (remain > 0) boxP.appendChild(h('div', { class: 'dtup-more', text: '… còn ' + remain + ' dòng' }));
+      boxP.appendChild(h('div', { class: 'dtup-sign' }, [h('span', { text: 'Trưởng ca / Kỹ thuật' })]));
+      document.body.appendChild(boxP);
+      document.body.classList.add('dtuprinting');
+      var done = function () { document.body.classList.remove('dtuprinting'); boxP.remove(); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done);
+      setTimeout(function () { window.print(); }, 150);
+    }, function () {
+      printing = false; setBusy(activeBtn, false);
+    });
+  }
+  function showStopDetail(r, parentView) {
+    curView = { type: 'detail', machineId: r.MachineId, partStart: r.PartStart, row: r, parent: parentView };
+    var my = ++detSeq;
+    clear(lastOut);
+    var endTxt = r.Ongoing ? 'đang dừng' : fmtDMHM(r.PartEnd);
+    var rb = r.Status !== 'MUON' ? reasonBtn(r) : null;
+    lastOut.appendChild(h('div', { class: 'bar' }, [
+      btn('Quay lại', function () {
+        if (parentView && parentView.type === 'shift') showShift(parentView.key);
+        else if (parentView && parentView.type === 'machine') showMachine(parentView.machine);
+        else showSummary();
+      }, '', 'arrow-left'),
+      h('b', { class: 'dtu-titl', text: (r.Machine || '') + ' · ' + fmtDMHM(r.PartStart) + ' – ' + endTxt }),
+      rb
+    ]));
+    var kp = function (v, l) { return h('div', { class: 'anabox' }, [h('div', { class: 'anav', text: v }), h('div', { class: 'anal', text: l })]); };
+    var alVal = h('div', { class: 'anav', text: '…' }), mcVal = h('div', { class: 'anav', text: '…' });
+    var kpi = h('div', { class: 'anakpi' }, [
+      kp(num(r.Minutes, 1), 'Phút trong ca'),
+      kp(num(r.TotalMinutes, 1), 'Tổng phút'),
+      h('div', { class: 'anabox' }, [alVal, h('div', { class: 'anal', text: 'Số alarm' })]),
+      h('div', { class: 'anabox' }, [mcVal, h('div', { class: 'anal', text: 'Lắp/tháo khuôn' })])
+    ]);
+    var dgrid = h('div', { class: 'dtu-dgrid' });
+    var wrap = h('div', { class: 'dtu-detwrap' }, [kpi, dgrid]);
+    lastOut.appendChild(wrap);
+    var box = function (t, c) { return h('div', { class: 'anabox' }, [h('h4', { text: t }), c]); };
+    var kv = function (a, b) { return h('div', { class: 'dtu-logl' }, [h('span', { text: a + ': ' }), b]); };
+    var emptyLine = function () { return h('div', { class: 'dtu-logl', text: '–' }); };
+    api('GET', detailUrl(r)).then(function (d) {
+      if (my !== detSeq) return;
+      d = d || {};
+      var alarms = d.alarms || [], shots = d.shots || [], mcs = d.moldChanges || [],
+        plan = d.plan || [], notes = d.notes || [], rlog = d.reasonLog || [];
+      alVal.textContent = String(alarms.length);
+      mcVal.textContent = mcs.length ? 'Có' : 'Không';
+
+      var moldEl;
+      if (!d.mold && !plan.length) {
+        moldEl = emptyLine();
+      } else {
+        var mkids = [];
+        if (d.mold) {
+          mkids.push(kv('Mã khuôn', (d.mold.Code || '–') + (d.mold.Cavity ? ' · ' + d.mold.Cavity + ' cav' : '') + (d.mold.StdCycleSec ? ' · chuẩn ' + num(d.mold.StdCycleSec, 1) + 's' : '')));
+          mkids.push(kv('Sản phẩm', [d.mold.ProductName, d.mold.Model, d.mold.Item].filter(Boolean).join(' · ') || '–'));
+        }
+        mkids.push(kv('KHSX ca', plan.length ? plan.map(function (p) { return [p.ItemCode, p.Model, p.Item].filter(Boolean).join(' / ') + ': ' + num(p.PlanQty, 0) + ' sp'; }).join(' · ') : '–'));
+        moldEl = h('div', null, mkids);
+      }
+
+      var alEl = alarms.length ? grid(alarms, [
+        { key: 'StartTime', label: 'Giờ', fmt: fmtHMS },
+        { key: 'AlarmNo', label: 'Mã' },
+        { key: 'Message', label: 'Nội dung', wrap: true }
+      ], {
+        noSort: true,
+        mobile: function (a) {
+          return mline((a.AlarmNo ? a.AlarmNo + ' · ' : '') + (a.Message || ''), fmtHMS(a.StartTime) + (a.EndTime ? ' → ' + fmtHMS(a.EndTime) : ''));
+        }
+      }) : emptyLine();
+
+      var std = d.stdCycleSec != null ? Number(d.stdCycleSec) : null;
+      var shEl = shots.length ? grid(shots, [
+        { key: 'Ts', label: 'Giờ', fmt: fmtHMS },
+        {
+          key: 'CycleTimeSec', label: 'Chu kỳ (s)', num: true,
+          fmt: function (v) { return v != null ? num(v, 1) : '–'; },
+          cls: function (v, sh) { var st = sh.StdCycleSec != null ? Number(sh.StdCycleSec) : std; return (st > 0 && v != null && Number(v) > st * 1.1) ? 'bad' : ''; }
+        },
+        {
+          key: 'StdCycleSec', label: 'So chuẩn', num: true,
+          fmt: function (v, sh) {
+            var st = v != null ? Number(v) : std;
+            if (!(st > 0) || sh.CycleTimeSec == null) return '–';
+            var diff = Number(sh.CycleTimeSec) - st;
+            return (diff >= 0 ? '+' : '') + num(diff, 1);
+          },
+          cls: function (v, sh) { var st = v != null ? Number(v) : std; return (st > 0 && sh.CycleTimeSec != null && Number(sh.CycleTimeSec) > st * 1.1) ? 'bad' : ''; }
+        }
+      ], {
+        noSort: true,
+        mobile: function (sh) {
+          var st = sh.StdCycleSec != null ? Number(sh.StdCycleSec) : std;
+          var cyc = sh.CycleTimeSec != null ? num(sh.CycleTimeSec, 1) + 's' : '–';
+          var diffTxt = (st > 0 && sh.CycleTimeSec != null) ? ((Number(sh.CycleTimeSec) - st >= 0 ? '+' : '') + num(Number(sh.CycleTimeSec) - st, 1) + 's (chuẩn ' + num(st, 1) + 's)') : '';
+          var isBad = st > 0 && sh.CycleTimeSec != null && Number(sh.CycleTimeSec) > st * 1.1;
+          return mline(fmtHMS(sh.Ts) + ' · ' + cyc, diffTxt, isBad ? h('span', { class: 'badge', style: 'background:var(--alarm)', text: 'Chậm' }) : null);
+        }
+      }) : emptyLine();
+
+      var mcEl = mcs.length ? grid(mcs, [
+        { key: 'StartTime', label: 'Giờ', fmt: fmtHM },
+        { key: 'ChangeType', label: 'Loại', fmt: function (v, mc) { return v === 'UNPLANNED' ? 'Đột xuất' : v === 'PLANNED' ? 'Theo KH' : (mc.Note || 'Lắp/tháo'); } },
+        { key: 'MoldCode', label: 'Mã khuôn', fmt: function (v) { return v || '–'; } }
+      ], {
+        noSort: true,
+        mobile: function (mc) {
+          return mline(fmtHM(mc.StartTime) + ' · ' + (mc.MoldCode || '–'), [mc.ChangeType === 'UNPLANNED' ? 'Đột xuất' : mc.ChangeType === 'PLANNED' ? 'Theo KH' : '', mc.Technician, mc.Note].filter(Boolean).join(' · '));
+        }
+      }) : emptyLine();
+
+      var noteEl = notes.length ? h('div', null, notes.map(function (n) {
+        return h('div', { class: 'dtu-logl' }, [h('span', { text: fmtDMHM(n.CreatedAt) + (n.ActorName ? ' · ' + n.ActorName : '') + ': ' }), n.Note || '–']);
+      })) : emptyLine();
+
+      var logEl = rlog.length ? h('div', null, rlog.map(function (lg) {
+        return h('div', { class: 'dtu-logl' }, [
+          h('span', { text: fmtDMHM(lg.Ts) + ' · ' }),
+          (lg.UserName || 'Hệ thống') + ': ' + (lg.OldReason ? lg.OldReason + ' → ' : '') + (lg.NewReason || '–') + (lg.Note ? ' (' + lg.Note + ')' : '')
+        ]);
+      })) : emptyLine();
+
+      clear(dgrid);
+      dgrid.appendChild(box('Khuôn & KHSX', moldEl));
+      dgrid.appendChild(box('Alarm trong lúc dừng', alEl));
+      dgrid.appendChild(box('5 shot cuối trước dừng', shEl));
+      dgrid.appendChild(box('Lắp/tháo khuôn ±10 phút', mcEl));
+      dgrid.appendChild(box('Ghi chú ca', noteEl));
+      dgrid.appendChild(box('Nhật ký gán lý do', logEl));
+    }, function (e) {
+      if (my !== detSeq) return;
+      alVal.textContent = '–'; mcVal.textContent = '–';
+      fail(e);
+    });
+  }
+  function showDetList(rows, title, backLabel, parentView, withShift) {
+    clear(lastOut);
+    var pBtn = btn('In', function () { printMeeting(rows, title, pBtn); }, '', 'printer');
+    lastOut.appendChild(h('div', { class: 'bar' }, [
+      btn(backLabel, showSummary, '', 'arrow-left'),
+      h('b', { text: title }),
+      pBtn
+    ]));
+    lastOut.appendChild(h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }, grid(rows, makeDetCols(withShift), {
+      sortId: withShift ? 'dtshift-machdet' : 'dtshift-det',
+      onRow: function (r) { showStopDetail(r, parentView); },
+      mobile: function (r) {
+        var bt = fmtHM(r.PartStart), kt = r.Ongoing ? 'đang dừng' : fmtHM(r.PartEnd);
+        var sub = (withShift ? fmtD(r.ShiftDate).slice(0, 5) + ' · ' + (r.ShiftName || '') + ' · ' : '') +
+          bt + (r.FromPrev ? ' (từ ca trước)' : '') + ' → ' + kt + (r.ToNext ? ' (sang ca sau)' : '') + ' · tổng ' + num(r.TotalMinutes, 1) + ' phút';
+        var rt = r.Status === 'MUON' ? h('span', { class: 'dtu-late', text: 'Gán muộn' }) : reasonBtn(r);
+        var wrap = h('div', null, [mline(r.Machine + ' · ' + num(r.Minutes, 1) + ' phút', sub, rt)]);
+        if (r.Status === 'MUON') {
+          var subL = [r.ReasonName || r.ReasonCode || '', r.AssignedBy || '', r.AssignedAt ? fmtDMHM(r.AssignedAt) : ''].filter(Boolean).join(' · ');
+          if (subL) wrap.appendChild(h('small', { class: 'dtu-lated', text: subL }));
+        }
+        return wrap;
+      }
+    })));
+  }
+  function showShift(key) {
+    var gr = buildGroups(lastRows), g = gr.sMap[key];
+    if (!g) { showSummary(); return; }
+    curView = { type: 'shift', key: key };
+    var tit = fmtD(g.ShiftDate) + ' · ' + (g.ShiftName || '') + (crewFmt(null, g) ? ' · ' + crewFmt(null, g) : '') +
+      ' · ' + g.Stops + ' chưa gán · ' + g.Late + ' gán muộn';
+    showDetList(g._rows, tit, 'Tất cả ca', curView, false);
+  }
+  function showMachine(machName) {
+    var gr = buildGroups(lastRows), m = gr.mMap[machName];
+    if (!m) { showSummary(); return; }
+    curView = { type: 'machine', machine: machName };
+    var tit = m.Machine + ' · ' + m.Stops + ' chưa gán · ' + m.Late + ' gán muộn';
+    showDetList(m._rows, tit, 'Tất cả máy', curView, true);
+  }
+  function showSummary() {
+    curView = null;
+    if (!lastOut) return;
+    clear(lastOut);
+    var gr = buildGroups(lastRows);
+    if (mode === 'machine') {
+      lastOut.appendChild(grid(gr.machRows, machCols, {
+        onRow: function (m) { showMachine(m.Machine); },
+        sortId: 'dtshift-mach',
+        empty: 'Không có lần dừng nào chưa gán lý do.',
+        mobile: function (r) {
+          return mline(r.Machine + ' · ' + num(r.Minutes, 0) + ' phút chưa gán',
+            r.Stops + ' lần · ' + r.Shifts + ' ca · gần nhất ' + r.LatestShift + (r.Late ? ' · ' + r.Late + ' gán muộn' : ''));
+        }
+      }));
+    } else {
+      lastOut.appendChild(grid(gr.sumRows, sumCols, {
+        onRow: function (g) { showShift(g._key); },
+        sortId: 'dtshift-sum',
+        empty: 'Không có lần dừng nào chưa gán lý do.',
+        mobile: function (r) {
+          return mline(
+            fmtD(r.ShiftDate).slice(0, 5) + ' · ' + (r.ShiftName || '') + (r.CurrentShift ? ' (ca hiện tại)' : '') + (crewFmt(null, r) ? ' · ' + crewFmt(null, r) : ''),
+            r.Stops + ' lần · ' + num(r.Minutes, 0) + ' phút · ' + r.Machines + ' máy' + (r.Late ? ' · ' + r.Late + ' gán muộn' : ''),
+            r.Pct === null ? null : pcBadge(r.Pct)
+          );
+        }
+      }));
+    }
+  }
+  var chipShift = h('button', { type: 'button', class: 'dchip on', text: 'Theo ca', onclick: function () { setMode('shift'); } });
+  var chipMach = h('button', { type: 'button', class: 'dchip', text: 'Theo máy', onclick: function () { setMode('machine'); } });
+  function setMode(m) {
+    mode = m;
+    chipShift.classList.toggle('on', m === 'shift');
+    chipMach.classList.toggle('on', m === 'machine');
+    showSummary();
+  }
+  var printBtn = btn('In', function () {
+    var sc = activePrintScope();
+    printMeeting(sc.rows, sc.title, printBtn);
+  }, '', 'printer');
   var reload = listPage(box, {
     csvName: 'ChuaGanLyDo',
-    cols: detCols,
+    cols: csvCols,
     barClass: 'anabar',
     filters: [h('div', { class: 'af afm' }, mfield(machine)), crew ? h('div', { class: 'af' }, field('Tổ', crew)) : null, h('div', { class: 'af' }, field('Từ ngày', from)), h('div', { class: 'af' }, field('Đến ngày', to))],
-    barTail: [dateChips(from, to, function () { reload(); })],
+    barTail: [dateChips(from, to, function () { curView = null; reload(); }), h('div', { class: 'dtu-chips' }, [chipShift, chipMach]), printBtn],
+    pick: function (r) { shiftStop = (r && r.shifts) || []; return (r && r.rows) || []; },
     url: function () { return '/api/downtime/unassigned?' + qs({ machine: machine.value, crew: crew ? crew.value : '', from: from.value, to: to.value }); },
     render: function (rows, out) {
-      var map = Object.create(null), sumRows = [];
-      (rows || []).forEach(function (r) {
-        var d = r.ShiftDate ? String(r.ShiftDate).slice(0, 10) : '', k = d + '|' + r.ShiftId, g = map[k];
-        if (!g) {
-          g = { ShiftDate: r.ShiftDate, ShiftId: r.ShiftId, ShiftName: r.ShiftName, CrewCode: r.CrewCode, CrewName: r.CrewName, CurrentShift: r.CurrentShift, Stops: 0, Minutes: 0, Machines: 0, MachineList: '', _mach: Object.create(null), _machOrder: [], _rows: [] };
-          map[k] = g; sumRows.push(g);
-        }
-        g.Stops += 1;
-        g.Minutes += r.Minutes || 0;
-        if (r.CurrentShift) g.CurrentShift = 1;
-        if (r.Machine && !g._mach[r.Machine]) { g._mach[r.Machine] = 1; g._machOrder.push(r.Machine); }
-        g._rows.push(r);
-      });
-      sumRows.forEach(function (g) {
-        g.Minutes = Math.round(g.Minutes * 10) / 10;
-        g.Machines = g._machOrder.length;
-        g.MachineList = g._machOrder.join(', ');
-        delete g._mach; delete g._machOrder;
-      });
-      sumRows.sort(function (a, b) {
-        var da = (a.ShiftDate || '').slice(0, 10), db = (b.ShiftDate || '').slice(0, 10);
-        if (da !== db) return db < da ? -1 : 1;
-        return (b.ShiftId || 0) - (a.ShiftId || 0);
-      });
-      function sumGrid() {
-        return grid(sumRows, sumCols, {
-          onRow: showDetail,
-          sortId: 'dtshift-sum',
-          empty: 'Không có lần dừng nào chưa gán lý do.',
-          mobile: function (r) {
-            return mline(fmtD(r.ShiftDate).slice(0, 5) + ' · ' + r.ShiftName + (r.CurrentShift ? ' (ca hiện tại)' : ''), r.Stops + ' lần · ' + num(r.Minutes, 0) + ' phút · ' + r.MachineList);
-          }
-        });
+      lastRows = rows || [];
+      lastOut = out;
+      if (curView && curView.type === 'detail') {
+        var hit = lastRows.filter(function (x) { return x.MachineId === curView.machineId && x.PartStart === curView.partStart; })[0];
+        if (hit) { showStopDetail(hit, curView.parent); return null; }
+        curView = curView.parent || null;
       }
-      function back() { clear(out); out.appendChild(sumGrid()); }
-      function showDetail(g) {
-        clear(out);
-        out.appendChild(h('div', { class: 'bar' }, [
-          btn('Tất cả ca', back, '', 'arrow-left'),
-          h('b', { text: fmtD(g.ShiftDate) + ' · ' + g.ShiftName + ' · ' + g.Stops + ' lần chưa gán' })
-        ]));
-        out.appendChild(h('div', { style: 'flex:1;display:flex;flex-direction:column;min-height:0' }, grid(g._rows, detCols, {
-          sortId: 'dtshift-det',
-          mobile: function (r) {
-            return mline(
-              r.Machine + ' · ' + num(r.Minutes, 1) + ' phút',
-              fmtDT(r.StartTime).slice(11, 16) + ' → ' + (r.Ongoing ? 'đang dừng' : fmtDT(r.EndTime).slice(11, 16)) + (r.AlarmText ? ' · ' + r.AlarmText : ''),
-              reasonBtn(r)
-            );
-          }
-        })));
-      }
-      return sumGrid();
+      if (curView && curView.type === 'shift') { showShift(curView.key); return null; }
+      if (curView && curView.type === 'machine') { showMachine(curView.machine); return null; }
+      showSummary();
+      return null;
     }
   });
-  machine.addEventListener('change', function () { reload(); });
-  if (crew) crew.addEventListener('change', function () { reload(); });
+  machine.addEventListener('change', function () { curView = null; reload(); });
+  if (crew) crew.addEventListener('change', function () { curView = null; reload(); });
+  return function () { detSeq++; };
 }
 
 /* Lý do dừng (19/11/2026 – PHUONG_AN_LY_DO_DUNG.md): mặc định hiện LẦN DỪNG ĐÃ GỘP (dừng/lỗi liền nhau, chạy lại ngắn không tách),
