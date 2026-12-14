@@ -62,7 +62,7 @@ LIVE_SQL_QUERIES: tuple[str, ...] = (
     "io_status", "shift_metrics", "critical_alarms", "param_churn_2h",
     "escalations", "shift_notes_24h",
     "oee_daily", "reject_summary", "production_orders",
-    "plan_now", "mold_counters", "mold_on_machine",
+    "plan_now", "plan_shift", "item_molds", "mold_counters", "mold_on_machine",
     "param_changes_recent", "alarm_last", "cond_diff",
     "process_trend", "checksheet_ng", "mold_history", "item_run_history",
 )
@@ -83,7 +83,7 @@ def dreaming_sql_read(db: AgentDb, args: dict[str, Any]) -> dict[str, Any]:
 LIVE_TOOL_SPECS: list[dict[str, Any]] = [
     {
         "name": "sql_read_query",
-        "description": "Đọc dữ liệu MES chỉ-đọc qua danh sách truy vấn định sẵn: machines_now, recent_shots, downtime_24h, micro_stops_2h, io_status, shift_metrics, critical_alarms, param_churn_2h, escalations, shift_notes_24h, oee_daily, reject_summary, production_orders, plan_now, mold_counters, mold_on_machine, param_changes_recent, alarm_last, cond_diff, process_trend, checksheet_ng, mold_history, item_run_history. oee_daily params: days (1-31), machine_code, group_by machine|day|shift (machine = xếp hạng OEE từng máy, thấp nhất trước). param_changes_recent params tùy chọn: machine_code, since (yyyy-mm-dd HH:MM:SS). alarm_last params: machine_code (tùy chọn; bỏ trống trả 50 máy mới nhất), like/likes (lọc nội dung). cond_diff params: machine_code (bắt buộc), before (yyyy-mm-dd HH:MM:SS, mặc định hiện tại). process_trend params: machine_code (bắt buộc), hours (1-24, mặc định 4), source SAMPLE|SHOT – xu hướng thông số quá trình/nhiệt độ: trung bình nền vs 30 phút cuối, DriftPct lớn = đang trôi. checksheet_ng params: machine_code, days (1-31), only_open – ô check sheet NG và việc xử lý. mold_history params: machine_code, mold_code, days (1-180) – lịch sử thay khuôn (PLANNED/UNPLANNED, quá giờ). item_run_history params: machine_code, item_code, days (1-180) – mã hàng đã chạy trên máy.",
+        "description": "Đọc dữ liệu MES chỉ-đọc qua danh sách truy vấn định sẵn: machines_now, recent_shots, downtime_24h, micro_stops_2h, io_status, shift_metrics, critical_alarms, param_churn_2h, escalations, shift_notes_24h, oee_daily, reject_summary, production_orders, plan_now, plan_shift, item_molds, mold_counters, mold_on_machine, param_changes_recent, alarm_last, cond_diff, process_trend, checksheet_ng, mold_history, item_run_history. oee_daily params: days (1-31), machine_code, group_by machine|day|shift (machine = xếp hạng OEE từng máy, thấp nhất trước). plan_now params: item_code, model, only_unmounted – tiến độ KHSX ca hiện tại & PO tuần (đơn vị ShiftPlan/ShiftProduced/PoWeek là sản phẩm EA/cái, KHÔNG phải shot; có Model, Item, PlanSource, MappedMolds, MountedMachines). plan_shift params: shift_date (YYYY-MM-DD, mặc định hôm nay), shift_id (1|2, bỏ trống = cả 2 ca), item_code, model, only_unmounted – KHSX chi tiết từng ca (PlanQty đơn vị EA/cái; có MappedMolds, MountedMachines). item_molds params: item_code, mold_code, model, only_unmounted – bảng quy đổi mã hàng <-> khuôn kèm máy đang lắp. param_changes_recent params tùy chọn: machine_code, since (yyyy-mm-dd HH:MM:SS). alarm_last params: machine_code (tùy chọn; bỏ trống trả 50 máy mới nhất), like/likes (lọc nội dung). cond_diff params: machine_code (bắt buộc), before (yyyy-mm-dd HH:MM:SS, mặc định hiện tại). process_trend params: machine_code (bắt buộc), hours (1-24, mặc định 4), source SAMPLE|SHOT – xu hướng thông số quá trình/nhiệt độ: trung bình nền vs 30 phút cuối, DriftPct lớn = đang trôi. checksheet_ng params: machine_code, days (1-31), only_open – ô check sheet NG và việc xử lý. mold_history params: machine_code, mold_code, days (1-180) – lịch sử thay khuôn (PLANNED/UNPLANNED, quá giờ). item_run_history params: machine_code, item_code, days (1-180) – mã hàng đã chạy trên máy.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -91,7 +91,7 @@ LIVE_TOOL_SPECS: list[dict[str, Any]] = [
                     "type": "string",
                     "enum": list(LIVE_SQL_QUERIES),
                 },
-                "params": {"type": "object", "description": "Tham số lọc tùy chọn (vd: machine_code, mold_code, item_code, days, hours, source, only_open, group_by, scope, only_due, limit, shift_date, shift_id, since, before, like, likes)"},
+                "params": {"type": "object", "description": "Tham số lọc tùy chọn (vd: machine_code, mold_code, item_code, model, only_unmounted, days, hours, source, only_open, group_by, scope, only_due, limit, shift_date, shift_id, since, before, like, likes)"},
             },
             "required": ["query_name"],
         },

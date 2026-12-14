@@ -595,38 +595,123 @@ class QueryDbMixin:
 
             if query_name == "plan_now":
                 ic = (p.get("item_code") or "").strip()
+                mdl = (p.get("model") or "").strip()
+                only_unmounted = bool(p.get("only_unmounted"))
+                clauses_pn: list[str] = []
+                args_pn: list[Any] = []
                 if ic:
-                    cur.execute(
-                        r"SELECT TOP (100) ItemCode, ShiftDate, ShiftId, ShiftPlan, ShiftProduced, "
-                        r"WeekStart, WeekProduced, PoWeek, ShiftFrac, WeekFrac, UpdatedAt "
-                        r"FROM dbo.vw_AgentPlanNow WHERE ItemCode LIKE ? ESCAPE '\' "
-                        r"ORDER BY ShiftPlan DESC, ItemCode",
-                        (f"%{self._escape_like_prefix(ic)}%",),
-                    )
+                    clauses_pn.append(r"ItemCode LIKE ? ESCAPE '\'")
+                    args_pn.append(f"%{self._escape_like_prefix(ic)}%")
+                if mdl:
+                    pat_m = f"%{self._escape_like_prefix(mdl)}%"
+                    clauses_pn.append(r"(Model LIKE ? ESCAPE '\' OR Item LIKE ? ESCAPE '\' OR MappedMolds LIKE ? ESCAPE '\')")
+                    args_pn.extend([pat_m, pat_m, pat_m])
+                if only_unmounted:
+                    clauses_pn.append("MappedMolds IS NOT NULL AND MountedMachines IS NULL")
+                where_pn = (" WHERE " + " AND ".join(clauses_pn)) if clauses_pn else ""
+                cur.execute(
+                    "SELECT TOP (150) ItemCode, Vendor, Model, Item, Color, Cavity, PlanSource, "
+                    "ShiftDate, ShiftId, ShiftPlan, ShiftProduced, "
+                    "WeekStart, WeekProduced, PoWeek, ShiftFrac, WeekFrac, "
+                    "MappedMolds, MountedMachines, UpdatedAt "
+                    f"FROM dbo.vw_AgentPlanNow{where_pn} "
+                    "ORDER BY ShiftPlan DESC, ItemCode",
+                    tuple(args_pn),
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "plan_shift":
+                sdate = str(p.get("shift_date") or "").strip()
+                sid = p.get("shift_id")
+                ic = (p.get("item_code") or "").strip()
+                mdl = (p.get("model") or "").strip()
+                only_unmounted = bool(p.get("only_unmounted"))
+                clauses_ps: list[str] = []
+                args_ps: list[Any] = []
+                if sdate:
+                    clauses_ps.append("ShiftDate = TRY_CAST(? AS date)")
+                    args_ps.append(sdate)
                 else:
-                    cur.execute(
-                        "SELECT TOP (100) ItemCode, ShiftDate, ShiftId, ShiftPlan, ShiftProduced, "
-                        "WeekStart, WeekProduced, PoWeek, ShiftFrac, WeekFrac, UpdatedAt "
-                        "FROM dbo.vw_AgentPlanNow ORDER BY ShiftPlan DESC, ItemCode"
-                    )
+                    clauses_ps.append("ShiftDate = CAST(DATEADD(HOUR, -8, SYSDATETIME()) AS date)")
+                if str(sid).strip() in ("1", "2"):
+                    clauses_ps.append("ShiftId = ?")
+                    args_ps.append(int(sid))
+                if ic:
+                    clauses_ps.append(r"ItemCode LIKE ? ESCAPE '\'")
+                    args_ps.append(f"%{self._escape_like_prefix(ic)}%")
+                if mdl:
+                    pat_m = f"%{self._escape_like_prefix(mdl)}%"
+                    clauses_ps.append(r"(Model LIKE ? ESCAPE '\' OR Item LIKE ? ESCAPE '\' OR MappedMolds LIKE ? ESCAPE '\')")
+                    args_ps.extend([pat_m, pat_m, pat_m])
+                if only_unmounted:
+                    clauses_ps.append("MappedMolds IS NOT NULL AND MountedMachines IS NULL")
+                where_ps = " WHERE " + " AND ".join(clauses_ps)
+                cur.execute(
+                    "SELECT TOP (150) ShiftDate, ShiftId, ItemCode, Vendor, Model, Item, Color, "
+                    "Cavity, CycleSec, Machines, PlanQty, MappedMolds, MountedMachines, UpdatedAt "
+                    f"FROM dbo.vw_AgentPlanShift{where_ps} "
+                    "ORDER BY ShiftDate DESC, ShiftId ASC, PlanQty DESC, ItemCode",
+                    tuple(args_ps),
+                )
+                return _rows_to_dicts(cur)
+
+            if query_name == "item_molds":
+                ic = (p.get("item_code") or "").strip()
+                mold_code = (p.get("mold_code") or "").strip()
+                mdl = (p.get("model") or "").strip()
+                only_unmounted = bool(p.get("only_unmounted"))
+                only_active = p.get("only_active", True)
+                clauses_im: list[str] = []
+                args_im: list[Any] = []
+                if only_active:
+                    clauses_im.append("MoldActive = 1")
+                if ic:
+                    clauses_im.append(r"ItemCode LIKE ? ESCAPE '\'")
+                    args_im.append(f"%{self._escape_like_prefix(ic)}%")
+                if mold_code:
+                    pat_mc = f"%{self._escape_like_prefix(mold_code)}%"
+                    clauses_im.append(r"(MoldCode LIKE ? ESCAPE '\' OR MoldModel LIKE ? ESCAPE '\' OR MoldItem LIKE ? ESCAPE '\')")
+                    args_im.extend([pat_mc, pat_mc, pat_mc])
+                if mdl:
+                    pat_md = f"%{self._escape_like_prefix(mdl)}%"
+                    clauses_im.append(r"(MoldModel LIKE ? ESCAPE '\' OR MoldItem LIKE ? ESCAPE '\' OR PlanModel LIKE ? ESCAPE '\' OR PlanItem LIKE ? ESCAPE '\')")
+                    args_im.extend([pat_md, pat_md, pat_md, pat_md])
+                if only_unmounted:
+                    clauses_im.append("MountedMachineCode IS NULL")
+                where_im = (" WHERE " + " AND ".join(clauses_im)) if clauses_im else ""
+                cur.execute(
+                    "SELECT TOP (150) ItemCode, MoldCode, MoldModel, MoldItem, ProductName, Cavity, "
+                    "MoldActive, MountedMachineCode, MountedSince, PlanModel, PlanItem, PlanVendor, PlanColor "
+                    f"FROM dbo.vw_AgentItemMold{where_im} "
+                    "ORDER BY ItemCode, MoldCode",
+                    tuple(args_im),
+                )
                 return _rows_to_dicts(cur)
 
             if query_name == "mold_counters":
                 mold_code = (p.get("mold_code") or "").strip()
+                ic = (p.get("item_code") or "").strip()
                 only_due = bool(p.get("only_due"))
+                try:
+                    limit_mc = max(1, min(300, int(p.get("limit", 150))))
+                except (TypeError, ValueError):
+                    limit_mc = 150
                 clauses_mc = ["Active = 1"]
                 args_mc: list[Any] = []
                 if mold_code:
                     pat = f"%{self._escape_like_prefix(mold_code)}%"
-                    clauses_mc.append(r"(Code LIKE ? ESCAPE '\' OR Model LIKE ? ESCAPE '\' OR Item LIKE ? ESCAPE '\')")
-                    args_mc.extend([pat, pat, pat])
+                    clauses_mc.append(r"(Code LIKE ? ESCAPE '\' OR Model LIKE ? ESCAPE '\' OR Item LIKE ? ESCAPE '\' OR MappedItemCodes LIKE ? ESCAPE '\')")
+                    args_mc.extend([pat, pat, pat, pat])
+                if ic:
+                    clauses_mc.append(r"MappedItemCodes LIKE ? ESCAPE '\'")
+                    args_mc.append(f"%{self._escape_like_prefix(ic)}%")
                 if only_due:
                     clauses_mc.append("MaintLevel >= 1")
                 where_mc = " AND ".join(clauses_mc)
                 cur.execute(
-                    f"SELECT TOP (100) Code, Model, Item, ProductName, Cavity, Active, NoCounter, "
+                    f"SELECT TOP ({limit_mc}) Code, Model, Item, ProductName, Cavity, Active, NoCounter, "
                     f"MaintIntervalShots, EstValue, ShotsSinceMaint, MaintPct, MaintLevel, "
-                    f"MountedMachineCode, MountedSince "
+                    f"MountedMachineCode, MountedSince, MappedItemCodes "
                     f"FROM dbo.vw_AgentMoldCounter WHERE {where_mc} "
                     f"ORDER BY MaintPct DESC, Code",
                     tuple(args_mc),
@@ -638,14 +723,14 @@ class QueryDbMixin:
                 if mc:
                     cur.execute(
                         "SELECT MachineCode, MoldCode, ProductName, MoldModel, MoldItem, MoldStart, "
-                        "ItemCode, DeclaredItemCode, ItemShots "
+                        "ItemCode, DeclaredItemCode, MappedItemCodes, ItemShots "
                         "FROM dbo.vw_AgentMoldOnMachine WHERE MachineCode = ?",
                         (mc,),
                     )
                 else:
                     cur.execute(
                         "SELECT MachineCode, MoldCode, ProductName, MoldModel, MoldItem, MoldStart, "
-                        "ItemCode, DeclaredItemCode, ItemShots "
+                        "ItemCode, DeclaredItemCode, MappedItemCodes, ItemShots "
                         "FROM dbo.vw_AgentMoldOnMachine ORDER BY MachineCode"
                     )
                 return _rows_to_dicts(cur)

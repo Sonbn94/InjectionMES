@@ -8,6 +8,17 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-14 (p) – Agent AI hiểu KHSX theo ca, model / item và khuôn tương ứng (gói `2026-12-14p_agent_khsx_khuon`)
+- **Lý do:** Agent trả lời KHSX còn nhầm đơn vị (gọi số lượng kế hoạch là "shot") và không liệt kê được model / item / khuôn tương ứng, khuôn chưa lắp.
+- **Nội dung:**
+  - SQL `107_AgentKhsxKhuon.sql`: cập nhật `vw_AgentPlanNow`, `vw_AgentMoldOnMachine`, `vw_AgentMoldCounter` (chỉ thêm cột cuối: `Vendor`, `Model`, `Item`, `PlanSource`, `MappedMolds`, `MountedMachines`…), thêm `vw_AgentPlanShift` (KHSX chi tiết từng ca) và `vw_AgentItemMold` (quy đổi mã hàng ↔ khuôn kèm máy đang lắp); GRANT `mes_app`, `mes_agent_ro`.
+  - `src\MesAgent\agent\`: `tools.py` thêm truy vấn `plan_shift`, `item_molds`; `db_queries.py` mở rộng `plan_now` (lọc `item_code`, `model`, `only_unmounted`), ngày ca mặc định theo ca 08:00→08:00, "chưa lắp" chỉ tính mã hàng đã có quy đổi khuôn; `chat.py` quy tắc 11 (đơn vị KHSX là sản phẩm EA/cái, không phải shot).
+  - Không Web, không Collector.
+- **Kiểm tra:** SQL 107 chạy trên `MES_THU`; 12/12 trường hợp `read_query` đạt (kể cả tham số xấu / chuỗi chèn SQL), các view < 30 ms; `mes-reviewer` đạt (đã sửa 3 điểm nên sửa); `py_compile` đạt. **CHỜ CÀI** – phiên Claude không có quyền Administrator.
+- **Cách cài:** chuột phải `CAP_NHAT.bat` → Run as administrator, rồi khởi động lại tác vụ `InjectionMES_AgentWorker` (Agent chạy thẳng từ `src`; phải cài SQL 107 TRƯỚC khi khởi động lại worker).
+- **Quay lại:** `git revert` commit này + khởi động lại worker; 5 view giữ lại vô hại (3 view cũ chỉ thêm cột).
+- **Kèm theo:** 2 gói cũ `2026-12-12c`, `2026-12-12d` đã ghi `DA_CAI.txt` "bỏ qua" (anh Sơn duyệt 14/12) để `CapNhatTatCa.ps1` không cài lại JS cũ đè bản 14/12.
+
 ## 2026-12-14 (o) – Tách chính xác Mở cửa và Emergency thật trên máy FANUC bằng PMC `X8` (gói `2026-12-14o_fanuc_x8_mocua_emg`)
 - **Lý do:** anh Sơn báo máy **A-11** (FANUC S2000i-300B) đang mở cửa nhưng báo lỗi `EMERGENCY`; khảo sát trực tiếp 3 trạng thái PMC trên `192.168.10.21` và đối chiếu trang 838 Manual chính hãng FANUC ROBOSHOT xác nhận `X8.4 = 1` (*Emergency stop circuit normal*) và `X8.0 = 1` (*Safety gate*).
 - **Nội dung:**
