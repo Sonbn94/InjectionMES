@@ -25,7 +25,7 @@
 - **Gói tháng 12**: đã cài đến gói `2026-12-12v`. Đã hoàn tất refactor tách module `app.js` (còn 222 KB + `wwwroot\js\*.js`), tách `partial class` (100% file C# < 1.000 dòng), đổi tên dịch vụ sang `MesCollector`, thêm `/api/health`, mở rộng `KiemTraApi.mjs` (62 API + 4 bảo mật), tự động ghép mã hàng KHSX vào máy đang lắp khuôn và dừng nối lý do hết ca khi có KHSX (SQL 101).
 - **Database** `.\SQLEXPRESS01` / `MES` (RCSI ON, ~1,36 GB): script `01_Schema.sql` → `101_DungNoiLyDoHetCa.sql` + `99_SelfTest.sql`.
 - **Máy ép** (37 máy `Enabled = 1`): FANUC `Focas` 22, Sumitomo `SumitomoIII` 8, Moxa `ModbusIO` mẫu `MOXA-E2210` 7 (`A-15`..`A-18`, `B-12`..`B-14`; 07/12 mới A-16/A-17 online).
-- **Lộ trình cải tiến kỹ thuật**: theo dõi tại [LoTrinh/TIEN_DO_LO_TRINH.md](LoTrinh/TIEN_DO_LO_TRINH.md) (đã xong LT-00, LT-01, LT-03, LT-04, LT-05, LT-06; bộ Unit Test C# chạy bằng `Scripts\chay_unit_test.bat`; còn LT-02 chờ lịch đổi mật khẩu và LT-07/LT-08).
+- **Lộ trình cải tiến kỹ thuật**: theo dõi tại [LoTrinh/TIEN_DO_LO_TRINH.md](LoTrinh/TIEN_DO_LO_TRINH.md) (đã hoàn tất **8/9 hạng mục** LT-00..LT-08; bộ Unit Test C# chạy bằng `Scripts\chay_unit_test.bat`; chỉ còn LT-02 chờ lịch đổi 3 mật khẩu cũ).
 
 ## 4. Quy tắc & mẹo code còn hiệu lực
 - **Tùy chọn để Quản trị cài trên giao diện** (anh Sơn 26/11): thêm 1 dòng `SysSettings.Defs` (`src\InjectionCollector\Core\SysSettings.cs`, dùng chung MesWeb + Collector), đọc bằng `SysSettings.Num/Int/Bool/Text("khoá")`; trình duyệt cần `Ui = true` + `sysv('khoá')`. Danh sách (lý do, loại…) = bảng danh mục (`Tables` trong Api.cs + `TABLES` ở pageCatalog).
@@ -45,7 +45,7 @@
 - **Đồng bộ giờ máy FANUC (làm sau, anh Sơn 10/12)**: đồng hồ màn hình A-03 chậm ~4 phút. MOLD24 `-PCDATE-` (ServerVer ≥ 2.13.0.10) máy xin giờ nhưng không đổi; FOCAS `cnc_settimer` ghi được đồng hồ CNC (đọc lại khớp) nhưng giờ màn hình HMI (Windows CE, giờ trong Promoni) vẫn chưa đạt. Công cụ thử `%TEMP%\cc_mold24\gio\GioCnc.cs`; chi tiết `TaiLieu/KienTruc/MOLD24_GiaoThuc.md`.
 - **FANUC chưa rõ**: gia tốc D296 (hệ số 1 chưa so màn hình), D1155 chưa rõ nghĩa, T66 A-02…05 = 0.01 s cần so màn hình máy.
 - Hai khuôn chưa có số tài sản: F971-REAR MAIN BTM#2, EF-BX620 2ND-POGO LOWER#1.
-- Báo lệch điều kiện đúc nâng cao, chuẩn hóa màu CSS (448 mã màu → biến): làm sau, ý kiến ở `KeHoach\KE_HOACH_MO_RONG.md`.
+- Báo lệch điều kiện đúc nâng cao: làm sau, ý kiến ở `KeHoach\KE_HOACH_MO_RONG.md`. *(Chuẩn hóa màu CSS đã hoàn thành ở LT-08).*
 
 ## 6. Thêm 1 tag mới
 1. Dò địa chỉ bằng FanucMatcher (`DiaChi.csv`), xác nhận kiểu/hệ số với màn hình máy.
