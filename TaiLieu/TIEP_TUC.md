@@ -1,4 +1,4 @@
-﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 14/12/2026, đến gói 2026-12-14p)
+﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 14/12/2026, đến gói 2026-12-14t)
 
 > Quy tắc: chỉ ghi **trạng thái hiện tại, quy tắc còn hiệu lực và việc còn mở**. Chi tiết từng gói nằm ở `LICH_SU_CAP_NHAT.md` – không chép nhật ký gói vào đây. Việc xong thì xóa khỏi mục 5; quy tắc bị thay thì sửa dòng cũ, không chồng thêm.
 > Quy trình & luật dùng chung 2 AI: `..\AGENTS.md` (`..\CLAUDE.md`, `..\GEMINI.md`) + `.claude\skills\` (Antigravity nạp qua `.agents\skills.json`, công cụ tìm hàm `CongCu\TimHam.ps1`). Kiến trúc / quy ước / edge-case: `.claude\skills\injection-mes\`. Tính năng: `TINH_NANG.md`. Hướng mở rộng: `KeHoach\KE_HOACH_MO_RONG.md`.
@@ -22,8 +22,8 @@
 - Gói tháng 11 đã gom vào `LuuTru\GoiCapNhat_2026-11\`.
 
 ## 3. Trạng thái hiện tại (14/12/2026)
-- **Gói tháng 12**: đã cài đến gói `2026-12-14p` (SQL 107 Agent KHSX & khuôn). Gói `2026-12-12c/d` đã đánh dấu bỏ qua. Đã hoàn tất refactor tách module `app.js` (còn 222 KB + `wwwroot\js\*.js`), tách `partial class` (100% file C# < 1.000 dòng), đổi tên dịch vụ sang `MesCollector`, thêm `/api/health`, mở rộng `KiemTraApi.mjs` (62 API + 4 bảo mật), tự động ghép mã hàng KHSX vào máy đang lắp khuôn và dừng nối lý do hết ca khi có KHSX (SQL 101).
-- **Database** `.\SQLEXPRESS01` / `MES` (RCSI ON, ~1,36 GB): script `01_Schema.sql` → `107_AgentKhsxKhuon.sql` + `99_SelfTest.sql`.
+- **Gói tháng 12**: đã cài đến gói `2026-12-14t` (14/12, commit 5729a20, SQL 108: OEE ca bỏ máy không chạy + không shot + không KHSX → `PlannedSec = 0, OEE = NULL`; công tắc `oeeSkipNoPlan` mặc định bật; đã tính lại OEE 16/11–11/12: dòng OEE = 0 giảm 143 → 76, 724 dòng NULL) sau gói `2026-12-14p` (SQL 107 Agent KHSX & khuôn). Gói `2026-12-12c/d` đã đánh dấu bỏ qua. Đã hoàn tất refactor tách module `app.js` (còn 222 KB + `wwwroot\js\*.js`), tách `partial class` (100% file C# < 1.000 dòng), đổi tên dịch vụ sang `MesCollector`, thêm `/api/health`, mở rộng `KiemTraApi.mjs` (62 API + 4 bảo mật), tự động ghép mã hàng KHSX vào máy đang lắp khuôn và dừng nối lý do hết ca khi có KHSX (SQL 101).
+- **Database** `.\SQLEXPRESS01` / `MES` (RCSI ON, ~1,36 GB): script `01_Schema.sql` → `108` (OEE bỏ máy không kế hoạch) + `99_SelfTest.sql`.
 - **Máy ép** (37 máy `Enabled = 1`): FANUC `Focas` 22, Sumitomo `SumitomoIII` 8, Moxa `ModbusIO` mẫu `MOXA-E2210` 7 (`A-15`..`A-18`, `B-12`..`B-14`; 07/12 mới A-16/A-17 online).
 - **Lộ trình cải tiến kỹ thuật**: theo dõi tại [LoTrinh/TIEN_DO_LO_TRINH.md](LoTrinh/TIEN_DO_LO_TRINH.md) (đã hoàn tất **8/9 hạng mục** LT-00..LT-08; bộ Unit Test C# chạy bằng `Scripts\chay_unit_test.bat`; chỉ còn LT-02 chờ lịch đổi 3 mật khẩu cũ).
 
@@ -43,6 +43,7 @@
 - **Báo cáo shot khách hàng**: Quản trị nạp file khách gửi gần nhất cho từng khách; khuôn trong file chưa có trong MES (Samkwang 7, Seowon 28, UIL 8) cần thêm mã tài sản. Email tự động chưa làm (cần người nhận + tài khoản gửi).
 - **Bảo mật**: đổi 3 mật khẩu cũ còn trong lịch sử git (`Scripts\doi_mat_khau.bat`, chờ anh Sơn chốt lịch). *(DB đã sao lưu cloud; ảnh chưa cần sao lưu ngoài).*
 - **Đồng bộ giờ máy FANUC (14/12/2026)**: nguyên nhân giờ màn hình không đổi = Collector trả `-PCDATE-` sai định dạng (chuỗi ASCII) — máy cần 12 byte nhị phân (6 `UInt16`) trong 2 s, khi đúng sẽ đặt cả đồng hồ màn hình CE (`SetLocalTime`) lẫn CNC; máy tự xin lại mỗi 30 phút. Đã sửa (gói 14r) và bật `mold24PcDateSync`; còn chờ xác nhận màn hình A-23 đúng giờ. Chi tiết mốc phiên bản: `TaiLieu/KienTruc/MOLD24_GiaoThuc.md` mục 4.3.
+- **OEE gói 14t**: chưa thử công tắc `oeeSkipNoPlan = false` (kiểm OEE trở lại 0 % cho máy không kế hoạch); ngày trước 16/11/2026 không còn trong `OeeShift` nên không tính lại được.
 - **FANUC chưa rõ**: gia tốc D296 (hệ số 1 chưa so màn hình), D1155 chưa rõ nghĩa, T66 A-02…05 = 0.01 s cần so màn hình máy.
 - Hai khuôn chưa có số tài sản: F971-REAR MAIN BTM#2, EF-BX620 2ND-POGO LOWER#1.
 - Báo lệch điều kiện đúc nâng cao: làm sau, ý kiến ở `KeHoach\KE_HOACH_MO_RONG.md`. *(Chuẩn hóa màu CSS đã hoàn thành ở LT-08).*
