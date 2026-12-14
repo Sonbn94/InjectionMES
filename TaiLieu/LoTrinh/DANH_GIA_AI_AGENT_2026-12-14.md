@@ -92,7 +92,7 @@
 - **Đã triển khai ngay vào `MesAgent` (đang chạy thật):**
   - Lọc cứng máy thử khuôn (`B-03`, tùy biến qua `rd_machines` / `agentRdMachines`), lọc nhiễu Moxa `DI2`, bỏ qua `PARAM_DIFF` khi chưa có bản chuẩn duyệt (`RefIsStd=0`), không leo thang lý do `NHANSU`/`THUKHUON` (`src\MesAgent\agent\watcher.py`).
   - Cập nhật `MesAgent\memory\instructions\dreaming_policy.md` để Dreaming tự kết tinh hồ sơ `wiki/molds/` cho khuôn lặp bệnh.
-- **Đã viết code, kiểm thử đạt & đóng gói sẵn `CapNhat\2026-12-14c_cai_tien_ai_va_du_lieu` (chờ anh Sơn duyệt cài gói có SQL):**
+- **Đã cài lên production (`14/12 11:08`) qua gói `CapNhat\2026-12-14c_cai_tien_ai_va_du_lieu`:**
   - `Database\103_LyDoDungChuanAI.sql`: bổ sung idempotent 2 mã lý do dừng chuẩn `NHANSU` & `THUKHUON` (đã thử 2 lần trên `MES_THU`, `99_SelfTest.sql` đạt).
   - `src\InjectionCollector\Core\SysSettings.cs`: thêm cấu hình động `agentRdMachines` (`MesUnitTests` 10/10 PASS).
   - `src\MesWeb\wwwroot\js\ai-chat.js` + `app.css`: thêm 4 nút câu hỏi gợi ý 1 chạm trên khung Hỏi đáp Trợ lý AI (`node --check` 0 lỗi).

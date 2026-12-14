@@ -8,6 +8,17 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-14 (c) – Cải tiến AI Agent lọc nhiễu, mã lý do chuẩn & nút hỏi nhanh AI (gói `2026-12-14c_cai_tien_ai_va_du_lieu`)
+- **Lý do:** anh Sơn duyệt triển khai toàn bộ đề xuất trong `TaiLieu\LoTrinh\DANH_GIA_AI_AGENT_2026-12-14.md`.
+- **Nội dung:**
+  - `Database\103_LyDoDungChuanAI.sql`: đảm bảo idempotent 2 mã lý do dừng chuẩn `NHANSU` (`IsPlanned=0`) và `THUKHUON` (`IsPlanned=1`).
+  - `MesWeb.exe`: thêm cấu hình động `agentRdMachines` (mặc định `"B-03"`) trong `SysSettings.Defs`.
+  - `Web\wwwroot\`: bổ sung **4 nút câu hỏi gợi ý 1 chạm** trên khung Hỏi đáp Trợ lý AI (`ai-chat.js`, `app.css`, mã giao diện `313a86a3`).
+  - `MesAgent` (`watcher.py`, `dreaming_policy.md`): lọc cứng máy thử khuôn R&D (`B-03`), lọc nhiễu Moxa `DI2`, bỏ qua `PARAM_DIFF` khi chưa có bản chuẩn duyệt (`RefIsStd=0`), không leo thang lý do `NHANSU`/`THUKHUON`, chủ động kết tinh `wiki/molds/` cho khuôn lặp bệnh.
+  - Không dừng `MesCollector`.
+- **Kiểm tra:** `103_LyDoDungChuanAI.sql` chạy 2 lần idempotent trên `MES_THU`; `99_SelfTest.sql` (`-I`) đạt `TẤT CẢ ĐỀU ĐÚNG`; `Scripts\chay_unit_test.bat` 10/10 PASS; `node --check` 0 lỗi; sau cài xác minh `/api/health` HTTP 200 (`DB=ok 0ms`, `MesCollector=ok lag 0s`), DB `MES` có đủ `NHANSU`/`THUKHUON`, 4 dịch vụ + `InjectionMES_AgentWorker` đang `Running`. **ĐÃ CÀI 14/12 11:08**.
+- **Quay lại:** `Backup\2026-12-14c_cai_tien_ai_va_du_lieu_20261214_110749\Web`.
+
 ## 2026-12-14 (a–b) – Triển khai đợt cải tiến lộ trình LT-04..LT-08 & vá MIME ảnh hướng dẫn (gói `2026-12-14a_lo_trinh_lt04_08`, `2026-12-14b_mime_jpg_huongdan`)
 - **Lý do:** anh Sơn duyệt triển khai toàn bộ đợt cải tiến lộ trình kỹ thuật (LT-04 siết log `catch {}` rỗng, LT-05 tách `MesAgent\agent\db.py`, LT-07 tách 37 ảnh `huongdan.html`, LT-08 chuẩn hóa 54 mã màu `app.css`) lên production.
 - **Nội dung:**
@@ -3130,3 +3141,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14a_lo_trinh_lt04_08** lúc 2026-12-14 10:46:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14a_lo_trinh_lt04_08_20261214_104555`
 
 > **Đã cài gói 2026-12-14b_mime_jpg_huongdan** lúc 2026-12-14 10:47:03 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14b_mime_jpg_huongdan_20261214_104655`
+
+> **Đã cài gói 2026-12-14c_cai_tien_ai_va_du_lieu** lúc 2026-12-14 11:08:02 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14c_cai_tien_ai_va_du_lieu_20261214_110749`
