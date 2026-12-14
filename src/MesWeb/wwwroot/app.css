@@ -1621,3 +1621,6 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
   .aichat-foot { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
   .aichat-msg { max-width: 92%; }
 }
+.aichat-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 6px; justify-content: center; }
+.aichat-qbtn { border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); border-radius: 16px; padding: 6px 11px; font-size: 12.5px; cursor: pointer; }
+.aichat-qbtn:hover { background: var(--accent-sel); }

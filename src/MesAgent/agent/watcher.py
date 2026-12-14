@@ -491,8 +491,18 @@ class AgentWatcher:
                     added += 1
         return added
 
+    def _rd_machines(self) -> set[str]:
+        raw = self.cfg.get("rd_machines", ["B-03"])
+        if isinstance(raw, str):
+            items = [x.strip().upper() for x in raw.split(",") if x.strip()]
+        elif isinstance(raw, (list, tuple, set)):
+            items = [str(x).strip().upper() for x in raw if str(x).strip()]
+        else:
+            items = ["B-03"]
+        return set(items)
+
     def _scan_critical_alarms(self, now: datetime) -> int:
-        """Lọc lỗi PLC nghiêm trọng 24h (BATTERY_LOW, POWER_PHASE, OVERTRAVEL...) bỏ nhiễu EMERGENCY."""
+        """Lọc lỗi PLC nghiêm trọng 24h (BATTERY_LOW, POWER_PHASE, OVERTRAVEL...) bỏ nhiễu EMERGENCY và DI2 Moxa."""
         try:
             rows = self.db.read_query("critical_alarms")
         except Exception as exc:
@@ -504,6 +514,10 @@ class AgentWatcher:
         for r in rows:
             mc = str(r["MachineCode"])
             cat = str(r.get("AlarmCategory") or "OTHER_CRITICAL")
+            msg_up = str(r.get("AlarmMessage") or "").upper()
+            # Góp ý 14/12: Moxa DI2 ON khi máy dừng là tín hiệu báo lỗi bình thường, không phát CRITICAL_ALARM suy diễn lỗi Moxa
+            if cat == "OTHER_CRITICAL" and ("DI2" in msg_up or "DI02" in msg_up):
+                continue
             cnt = int(r.get("OccurrenceCount") or 0)
             active = int(r.get("ActiveCount") or 0)
             last_dt = _parse_ts(r.get("LastAt"))
@@ -859,11 +873,15 @@ class AgentWatcher:
         by_machine = group_param_bursts(rows, gap_min, run_shots)
 
         cutoff_2h = now - timedelta(hours=2)
+        rd_machines = self._rd_machines()
+        require_std = bool(self.cfg.get("param_diff_require_std", True))
         added = 0
         stopped_bursts_cnt = 0
         restart_candidates: list[dict[str, Any]] = []
 
         for mc, bursts in by_machine.items():
+            if mc.upper() in rd_machines:
+                continue
             # Quy tắc 3: đang chạy (bỏ qua trong 45 phút đầu sau lắp khuôn)
             run_bursts = [b for b in bursts if b["running"] and not b["after_mount"] and b["last_at"] >= cutoff_2h]
             if len(run_bursts) >= burst_thresh:
@@ -982,9 +1000,13 @@ class AgentWatcher:
 
                 n = len(diff_rows)
                 mold_code = str(diff_rows[0].get("MoldCode") or "-")
+                ref_is_std = bool(diff_rows[0].get("RefIsStd"))
+                if require_std and not ref_is_std:
+                    self.log.info("Bỏ qua PARAM_DIFF máy %s (%d thông số): khuôn %s chưa có bản chuẩn duyệt (RefIsStd=0).", mc, n, mold_code)
+                    continue
                 ref_ts = _parse_ts(diff_rows[0].get("RefTs"))
                 ref_ts_str = ref_ts.strftime("%d/%m %H:%M") if ref_ts else str(diff_rows[0].get("RefTs") or "-")
-                ref_kind = "bản chuẩn" if bool(diff_rows[0].get("RefIsStd")) else "bản gần nhất"
+                ref_kind = "bản chuẩn" if ref_is_std else "bản gần nhất"
                 ep_range = (
                     f"{ep_first:%H:%M}–{ep_last:%H:%M}"
                     if ep_first.date() == ep_last.date()
@@ -1041,11 +1063,17 @@ class AgentWatcher:
         except Exception as exc:
             self.log.warning("Bỏ qua quét escalations (có thể chưa chạy 74_AgentMes_LeoThang.sql): %s", exc)
             return 0
+        rd_machines = self._rd_machines()
         added = 0
         for r in rows:
             mc = str(r["MachineCode"])
             kind = str(r.get("EscKind") or "DETAIL_MISSING_LONG")
             lvl = str(r.get("EscLevel") or "WARN").upper()
+            reason_up = str(r.get("ReasonCode") or "").strip().upper()
+            if kind in ("STALE_INCIDENT", "DETAIL_MISSING_LONG") and (
+                mc.upper() in rd_machines or reason_up in ("NHANSU", "THUKHUON")
+            ):
+                continue
             ev_id = r.get("EventId")
             if kind == "INTERMITTENT_STOP":
                 dk = f"ESC:INTERMITTENT_STOP:{mc}"

@@ -103,3 +103,4 @@
 98_AgentQuyenSetpoint.sql   *
 100_LyDoDungKhuVuc.sql      *
 101_DungNoiLyDoHetCa.sql    *
+103_LyDoDungChuanAI.sql     *
