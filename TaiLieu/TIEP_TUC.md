@@ -1,7 +1,7 @@
 ﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 11/12/2026, đến gói 2026-12-11c)
 
 > Quy tắc: chỉ ghi **trạng thái hiện tại, quy tắc còn hiệu lực và việc còn mở**. Chi tiết từng gói nằm ở `LICH_SU_CAP_NHAT.md` – không chép nhật ký gói vào đây. Việc xong thì xóa khỏi mục 5; quy tắc bị thay thì sửa dòng cũ, không chồng thêm.
-> Quy trình làm việc của Claude: `..\CLAUDE.md` + `.claude\skills\`. Kiến trúc / quy ước / edge-case: `.agents\skills\injection-mes\`. Tính năng: `TINH_NANG.md`. Hướng mở rộng: `KE_HOACH_MO_RONG.md`.
+> Quy trình & luật dùng chung 2 AI: `..\AGENTS.md` (`..\CLAUDE.md`, `..\GEMINI.md`) + `.claude\skills\` (Antigravity nạp qua `.agents\skills.json`, công cụ tìm hàm `CongCu\TimHam.ps1`). Kiến trúc / quy ước / edge-case: `.claude\skills\injection-mes\`. Tính năng: `TINH_NANG.md`. Hướng mở rộng: `KeHoach\KE_HOACH_MO_RONG.md`.
 
 ## 1. Người dùng & môi trường
 - anh Sơn (KB Tech), trả lời tiếng Việt, ngắn gọn. Thích tự commit + **tự push** lên GitHub sau mỗi lần sửa đã kiểm tra.
@@ -38,13 +38,13 @@
 
 ## 5. Việc còn mở
 - **Moxa**: so shot MES với bộ đếm máy trên A-16/A-17 (địa chỉ Modbus lấy từ manual 2012, chưa ghi nhận đối chiếu trên module thật); 5 máy còn lại chờ đấu. Relay (SetOutput) chưa gắn chức năng – anh Sơn chốt sau.
-- **OCR local bộ đếm shot**: theo `KE_HOACH_OCR_LOCAL.md` khi đủ ≥ 500 ảnh nhãn tin cậy (mỗi kiểu ≥ 150; 01/12 mới 93).
+- **OCR local bộ đếm shot**: theo `KeHoach\KE_HOACH_OCR_LOCAL.md` khi đủ ≥ 500 ảnh nhãn tin cậy (mỗi kiểu ≥ 150; 01/12 mới 93).
 - **Báo cáo shot khách hàng**: Quản trị nạp file khách gửi gần nhất cho từng khách; khuôn trong file chưa có trong MES (Samkwang 7, Seowon 28, UIL 8) cần thêm mã tài sản. Email tự động chưa làm (cần người nhận + tài khoản gửi).
 - **Bảo mật**: đổi 3 mật khẩu cũ còn trong lịch sử git (`Scripts\doi_mat_khau.bat`); sao lưu thêm 1 bản ra ngoài máy (NAS/Drive).
-- **Đồng bộ giờ máy FANUC (làm sau, anh Sơn 10/12)**: đồng hồ màn hình A-03 chậm ~4 phút. MOLD24 `-PCDATE-` (ServerVer ≥ 2.13.0.10) máy xin giờ nhưng không đổi; FOCAS `cnc_settimer` ghi được đồng hồ CNC (đọc lại khớp) nhưng giờ màn hình HMI (Windows CE, giờ trong Promoni) vẫn chưa đạt. Công cụ thử `%TEMP%\cc_mold24\gio\GioCnc.cs`; chi tiết `TaiLieu/MOLD24_GiaoThuc.md`.
+- **Đồng bộ giờ máy FANUC (làm sau, anh Sơn 10/12)**: đồng hồ màn hình A-03 chậm ~4 phút. MOLD24 `-PCDATE-` (ServerVer ≥ 2.13.0.10) máy xin giờ nhưng không đổi; FOCAS `cnc_settimer` ghi được đồng hồ CNC (đọc lại khớp) nhưng giờ màn hình HMI (Windows CE, giờ trong Promoni) vẫn chưa đạt. Công cụ thử `%TEMP%\cc_mold24\gio\GioCnc.cs`; chi tiết `TaiLieu/KienTruc/MOLD24_GiaoThuc.md`.
 - **FANUC chưa rõ**: gia tốc D296 (hệ số 1 chưa so màn hình), D1155 chưa rõ nghĩa, T66 A-02…05 = 0.01 s cần so màn hình máy.
 - Hai khuôn chưa có số tài sản: F971-REAR MAIN BTM#2, EF-BX620 2ND-POGO LOWER#1.
-- Báo lệch điều kiện đúc nâng cao, chuẩn hóa màu CSS (448 mã màu → biến): làm sau, ý kiến ở `KE_HOACH_MO_RONG.md`.
+- Báo lệch điều kiện đúc nâng cao, chuẩn hóa màu CSS (448 mã màu → biến): làm sau, ý kiến ở `KeHoach\KE_HOACH_MO_RONG.md`.
 
 ## 6. Thêm 1 tag mới
 1. Dò địa chỉ bằng FanucMatcher (`DiaChi.csv`), xác nhận kiểu/hệ số với màn hình máy.

@@ -6,6 +6,7 @@ description: Kiểm thử thay đổi InjectionMES trên máy chủ thử MES_TH
 # Thử trên máy chủ thử MES_THU (8099)
 
 Tất cả chạy từ `C:\InjectionMES`. KHÔNG thử ghi dữ liệu trên DB `MES` (chỉ SELECT đọc). Không in mật khẩu tài khoản thử (`bin\ThuWeb\TAI_KHOAN_THU.txt`).
+> Hướng dẫn chi tiết viết/sửa kịch bản Playwright, kiểm tra 5 cỡ màn hình và xử lý flaky test: xem `references/PLAYWRIGHT.md`.
 
 ## 1. Đồng bộ code lên máy chủ thử
 `powershell -NoProfile -File CongCu\MayChuThu\MayChuThu.ps1 DongBo` (tắt → chép exe + wwwroot → bật lại). Trạng thái: `... TrangThai`. Máy chủ thử chạy `/nojobs` → timer (đọc KHSX, tự gán lý do…) KHÔNG chạy; gọi API reload thay thế (vd `POST /api/plan/reload`).

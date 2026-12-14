@@ -5,7 +5,7 @@ description: Dùng Gemini 4 Hydrogen tối đa để tiết kiệm token Claude 
 
 # Hydrogen trước – Claude điều phối (anh Sơn 01/12/2026: hạn mức Hydrogen còn rất nhiều, token Claude phải giảm)
 
-Nguyên tắc: **việc gì Hydrogen làm được thì giao Hydrogen**. Claude KHÔNG tự đọc file lớn, KHÔNG tự viết code dài, KHÔNG tự review dòng-từng-dòng. Claude: hiểu yêu cầu anh Sơn → hỏi Hydrogen → viết đặc tả ngắn → giao → đọc báo cáo ngắn → kiểm thử → báo cáo. Chi tiết lịch sử: `.agents/skills/tech-lead-coder/SKILL.md`, `CongCu/Hydrogen/README.md`.
+Nguyên tắc: **việc gì Hydrogen làm được thì giao Hydrogen**. Claude KHÔNG tự đọc file lớn, KHÔNG tự viết code dài, KHÔNG tự review dòng-từng-dòng. Claude: hiểu yêu cầu anh Sơn → hỏi Hydrogen → viết đặc tả ngắn → giao → đọc báo cáo ngắn → kiểm thử → báo cáo. Chi tiết lịch sử: `.claude/skills/tech-lead-coder/SKILL.md`, `CongCu/Hydrogen/README.md`.
 
 ## Hai lệnh
 | Lệnh | Việc | Khóa | Kết quả |

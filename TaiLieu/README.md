@@ -1,5 +1,13 @@
 ﻿# InjectionMES – Thu thập dữ liệu & OEE cho ~30 máy đúc
 
+> **14/12/2026 – cấu trúc `TaiLieu\` & AI dùng chung:**
+> - **Gốc `TaiLieu\`** (file lõi): [TIEP_TUC.md](TIEP_TUC.md) · [TINH_NANG.md](TINH_NANG.md) · [LICH_SU_CAP_NHAT.md](LICH_SU_CAP_NHAT.md) · [HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md)
+> - **`TaiLieu\KienTruc\`**: [LOGIC_TINH_TOAN_HIEU_SUAT_VA_CHISO.md](KienTruc/LOGIC_TINH_TOAN_HIEU_SUAT_VA_CHISO.md) · [MOLD24_GiaoThuc.md](KienTruc/MOLD24_GiaoThuc.md) · [Sumitomo_iii.md](KienTruc/Sumitomo_iii.md) · [MAY_CHU.md](KienTruc/MAY_CHU.md) · [GIOI_THIEU_TRO_LY_AI_MES.md](KienTruc/GIOI_THIEU_TRO_LY_AI_MES.md)
+> - **`TaiLieu\HuongDan\`**: [HUONG_DAN_TV.md](HuongDan/HUONG_DAN_TV.md) · [HUONG_DAN_VPN_TAILSCALE.md](HuongDan/HUONG_DAN_VPN_TAILSCALE.md)
+> - **`TaiLieu\KeHoach\`**: các file `KE_HOACH_*.md`, `LO_TRINH_*.md`, `PHUONG_AN_*.md`
+> - **`TaiLieu\RaSoat\`**: các báo cáo rà soát code / Collector / SQL (`BAO_CAO_*`, `RA_SOAT_*`)
+> - **Luật & Skill dùng chung cho Antigravity + Claude Code:** [`AGENTS.md`](../AGENTS.md), [`GEMINI.md`](../GEMINI.md), [`CLAUDE.md`](../CLAUDE.md), `.claude\skills\` (nạp cho Antigravity qua `.agents\skills.json`), tìm hàm nhanh `CongCu\TimHam.ps1`.
+>
 > **24/11/2026 – đổi PC server:** máy cũ chạy `CHUYEN_MAY_1_XUAT_GOI.bat` → máy mới chạy `CAI_DAT_SERVER_MOI.bat` trong gói ([HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md) mục đầu).
 >
 > **19/11/2026 – tài liệu mới:** cài máy chủ mới / chuyển máy → [HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md) (chạy `CAI_DAT_MAY_CHU_MOI.bat`) · danh sách tính năng → [TINH_NANG.md](TINH_NANG.md) · cập nhật → `CAP_NHAT.bat`.

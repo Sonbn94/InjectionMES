@@ -12,14 +12,14 @@ description: >-
 
 Skill này giúp **Gemini 4 Hydrogen** đảm nhiệm trọn vẹn vai trò **Kỹ sư trưởng (Tech Lead & Architect)** trực tiếp trên `C:\InjectionMES`, đồng bộ với toàn bộ kho tri thức và công cụ kiểm thử/đóng gói mới nhất của dự án.
 
-> **Lưu ý:** Skill này chạy độc lập, **không gọi `claude` CLI**. Luồng phối hợp cũ với Claude vẫn được giữ nguyên trong `.agents/skills/tech-lead-coder/SKILL.md` và `.claude/`.
+> **Lưu ý:** Skill này chạy độc lập, **không gọi `claude` CLI**. Luồng phối hợp cũ với Claude vẫn được giữ nguyên trong `.claude/skills/tech-lead-coder/SKILL.md` và `.claude/`.
 
 ---
 
 ## 1. Nguyên tắc điều hành của Kỹ sư trưởng
 - **Tuân thủ tuyệt đối `GEMINI.md` và skill `injection-mes`:** an toàn production, không đọc/in/commit `MatKhau.txt`, không thử ghi lên DB `MES` thật, luôn giải thích 2–3 dòng tiếng Việt trước khi sửa file/chạy lệnh.
 - **Tận dụng kho tri thức có sẵn trước khi đụng code** (chỉ đọc phần liên quan, không đọc cả `app.js` > 700 KB):
-  - Kiến trúc & quy ước: `.agents/skills/injection-mes/references/` (`architecture-and-conventions.md`, `mes-domain-edge-cases.md`, `build-test-release-and-bugs.md`).
+  - Kiến trúc & quy ước: `.claude/skills/injection-mes/references/` (`architecture-and-conventions.md`, `mes-domain-edge-cases.md`, `build-test-release-and-bugs.md`).
   - Vận hành xưởng KB Tech: `.claude/skills/van-hanh-xuong/references/` (`TO_CHUC.md`, `XUONG.md`, `QUY_TRINH.md`, `HIEN_TRANG.md`). *(Lưu ý: không đưa thông tin nhân sự riêng tư trong `RiengTu\` vào tài liệu commit).*
   - Giao diện Web & Grafana: `.claude/skills/sua-giao-dien/references/` (`LUAT_UI.md`, `BAN_DO_TRANG.md`, `THANH_PHAN.md`, `CHUAN_THI_GIAC.md`, `GRAFANA.md`, `LOI_HAY_GAP.md`).
 - **Tối ưu cấu hình động:** mọi ngưỡng/tùy chọn mới khai báo vào `SysSettings.Defs` (`src\InjectionCollector\Core\SysSettings.cs`), không hardcode.
