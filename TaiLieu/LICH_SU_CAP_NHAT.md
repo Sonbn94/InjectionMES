@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-14 (j) – Chuyển Hồ sơ kỹ thuật máy vào Danh mục Máy (`MM/YYYY`), Chi tiết máy trong tháng & Sort bảng KPI (gói `2026-12-14j_hosomay_chitiet_sort`)
+- **Lý do:** anh Sơn yêu cầu chuyển phần nhập Hồ sơ kỹ thuật máy vào **Danh mục → Máy**, đổi định dạng năm sản xuất sang `tháng/năm` (hết lỗi hiển thị dấu chấm `2.018`), bấm vào 1 máy ở Tab *Chi tiết Máy* mở chi tiết KPI + sự cố + xu hướng của máy đó trong tháng đang xem, và bật sắp xếp khi bấm tiêu đề cột ở bảng Tổng quan KPI.
+- **Nội dung:**
+  - `Database\105_MachineManufactureDate.sql`: thêm idempotent cột `ManufactureDate nvarchar(10) NULL` vào `dbo.Machine` (tự sao chép giá trị cũ từ `ManufactureYear` cho 37 máy), cập nhật `dbo.vw_EquipKpiMonthly` và cấp `GRANT`.
+  - `MesWeb.exe`: `Api.Catalog.cs` thêm 3 cột `Truyền động` (*Điện hoàn toàn / Thủy lực / Hybrid*), `Tháng/Năm SX` (`MM/YYYY`), `Trạng thái TB` vào danh mục `machine` (hỗ trợ cả xem, sửa từng máy, sửa hàng loạt & nhập/xuất Excel); `KpiEquip.cs` trả thêm `manufactureDate`.
+  - `Web\wwwroot\js\kpi-equip.js`: bỏ `noSort: true` trên các bảng Tổng quan KPI & Xu hướng; hiển thị `Tháng/Năm SX` dạng chuỗi không có dấu chấm hàng nghìn; bấm vào 1 dòng máy ở Tab *Chi tiết Máy* mở hộp thoại **Chi tiết máy trong tháng** (6 thẻ KPI máy, danh sách sự cố `AUTO-*`/`BD-*` trong tháng, xu hướng 12 tháng gần nhất) (mã giao diện `54d5d72a`).
+  - Không dừng `MesCollector`.
+- **Kiểm tra:** `105_MachineManufactureDate.sql` chạy 2 lần idempotent trên `MES_THU`; `Scripts\chay_unit_test.bat` 10/10 PASS; `node --check` 0 lỗi; chụp ảnh thực tế trên `MES_THU` xác nhận 20 tiêu đề cột sort ở Tab 1, modal *Chi tiết máy A-08 – Tháng 2026-12* đủ 6 thẻ KPI + 2 bảng và Danh mục Máy có đủ 3 cột mới; sau cài xác minh `InMes = 20, InMaster = NULL, FilledCnt = 37`, `/api/health` HTTP 200 (`DB=ok 0ms`, `MesCollector=ok lag 0s`). **ĐÃ CÀI 14/12 12:46**.
+- **Quay lại:** `Backup\2026-12-14j_hosomay_chitiet_sort_20261214_124634\Web`.
+
 ## 2026-12-14 (e–i) – Hoàn thiện KPI Thiết bị: đồng bộ style, tự động hóa sự cố, sửa bảng/hộp thoại & tối ưu tốc độ chuyển tab (gói `2026-12-14e`..`i`)
 - **Lý do:** anh Sơn yêu cầu (1) đồng bộ giao diện `#kpiequip` theo đúng chuẩn các trang MES, (2) tự động hóa 100% việc tổng hợp sự cố từ trang *Lý do dừng* để kỹ thuật không phải nhập lại lần 2, (3) hiện đầy đủ nút *Chốt tháng* / *Tính lại* / *Mục tiêu*, bảng dữ liệu và các hộp thoại nhập liệu, (4) loại bỏ độ trễ ~2 giây mỗi lần chuyển trang/tab.
 - **Nội dung:**
@@ -3174,3 +3184,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14h_fix_dialog_kpiequip** lúc 2026-12-14 12:18:00 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14h_fix_dialog_kpiequip_20261214_121752`
 
 > **Đã cài gói 2026-12-14i_tocdo_kpiequip** lúc 2026-12-14 12:36:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14i_tocdo_kpiequip_20261214_123611`
+
+> **Đã cài gói 2026-12-14j_hosomay_chitiet_sort** lúc 2026-12-14 12:46:42 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14j_hosomay_chitiet_sort_20261214_124634`

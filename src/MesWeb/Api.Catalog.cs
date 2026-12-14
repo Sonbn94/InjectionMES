@@ -36,7 +36,10 @@ namespace MesWeb
                 // giao thức, chu kỳ đọc, tag… lấy theo mẫu; máy chỉ giữ đường kính trục vít riêng (SQL 37, gọn lại ở SQL 39 – 26/11/2026)
                 C("TemplateCode", "select", "Mẫu cấu hình").H("mã mẫu ở tab Mẫu cấu hình máy (giao thức + tag), để trống = máy không đọc dữ liệu").From(TemplateCodes),
                 C("ScrewDiameter", "num", "Đường kính trục vít").H("mm, vd. 32 – máy FANUC, để trống = theo mẫu (36)"),
-                C("ClampTon", "int", "Lực kẹp (T)").H("Tấn, vd. 100 / 180 / 250 – dùng tính định mức SMED theo cỡ máy") } } },
+                C("ClampTon", "int", "Lực kẹp (T)").H("Tấn, vd. 100 / 180 / 250 – dùng tính định mức SMED theo cỡ máy"),
+                C("DriveType", "select", "Truyền động", false, "Điện hoàn toàn", "Thủy lực", "Hybrid").H("Điện hoàn toàn / Thủy lực / Hybrid"),
+                C("ManufactureDate", "text", "Tháng/Năm SX").H("định dạng tháng/năm, vd. 05/2018"),
+                C("EquipStatus", "select", "Trạng thái TB", false, "Đang chạy", "Chờ linh kiện", "Bảo trì", "Ngừng dùng").H("trạng thái kỹ thuật thiết bị") } } },
             { "machinetemplate", new Table { Name = "MachineTemplate", Title = "Mẫu cấu hình máy", Key = "Code", Identity = false, OrderBy = "Code", Unique = new[] { "Code" }, Cols = new[] {
                 C("Code", "text", "Mã mẫu", true).H("chữ / số không dấu, vd. ROBOSHOT-S2000I"), C("Name", "text", "Tên", true), C("Protocol", "select", "Giao thức", true, "Focas", "SumitomoIII", "Euromap63", "ModbusIO"),
                 C("ConfigJson", "json", "Cấu hình", true).H("JSON: Port, PollIntervalMs (chu kỳ đọc, mặc định 1000 ms), danh sách Tags… – bấm Bảng tag để sửa dạng bảng"),

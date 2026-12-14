@@ -410,6 +410,9 @@ namespace MesWeb
                     "area", Convert.ToString(r["Area"]), "driveType", Convert.ToString(r["DriveType"]),
                     "clampTon", r["ClampTon"] is DBNull ? (int?)null : Convert.ToInt32(r["ClampTon"]),
                     "manufactureYear", r["ManufactureYear"] is DBNull ? (int?)null : Convert.ToInt32(r["ManufactureYear"]),
+                    "manufactureDate", r.Table.Columns.Contains("ManufactureDate") && !(r["ManufactureDate"] is DBNull) && !string.IsNullOrWhiteSpace(Convert.ToString(r["ManufactureDate"]))
+                        ? Convert.ToString(r["ManufactureDate"]).Trim()
+                        : (r["ManufactureYear"] is DBNull ? "" : Convert.ToString(r["ManufactureYear"])),
                     "equipStatus", Convert.ToString(r["EquipStatus"]),
                     "plannedH", Math.Round(planH, 1), "runH", Math.Round(runH, 1),
                     "oee", oee, "avail", av, "perf", pf, "qual", ql,
