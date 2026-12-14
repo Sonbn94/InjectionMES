@@ -1,0 +1,596 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+using System.Linq;
+using InjectionCollector.Core;
+
+namespace MesWeb
+{
+    /// <summary>
+    /// API Quản lý KPI Thiết bị &amp; Độ tin cậy (OEE, MTBF, MTBR, MTBI, MTTR, MWT, Nhật ký hỏng hóc &amp; linh kiện, Snapshot 3-5 năm).
+    /// </summary>
+    internal static class KpiEquipApi
+    {
+        static readonly string[] ValidDrives = { "Điện hoàn toàn", "Thủy lực", "Hybrid" };
+        static readonly string[] CauseGroups = { "Hỏng cơ khí", "Hỏng điện / PLC / Servo", "Hỏng thủy lực / Gia nhiệt", "Lỗi Robot / Ngoại vi" };
+
+        public static void Register(WebServer w)
+        {
+            w.Map("GET", "/api/kpiequip/summary", Role.Viewer, GetSummary);
+            w.Map("GET", "/api/kpiequip/machines", Role.Viewer, GetMachines);
+            w.Map("GET", "/api/kpiequip/trend", Role.Viewer, GetTrend);
+            w.Map("GET", "/api/kpiequip/breakdowns", Role.Viewer, ListBreakdowns);
+            w.Map("POST", "/api/kpiequip/breakdowns", Role.Engineer, SaveBreakdown);
+            w.Map("DELETE", "/api/kpiequip/breakdowns/{id}", Role.Engineer, DeleteBreakdown);
+            w.Map("GET", "/api/kpiequip/targets", Role.Viewer, ListTargets);
+            w.Map("POST", "/api/kpiequip/targets", Role.Admin, SaveTargets);
+            w.Map("POST", "/api/kpiequip/snapshot", Role.Admin, RunSnapshot);
+            w.Map("POST", "/api/kpiequip/machine-profile", Role.Engineer, SaveMachineProfile);
+        }
+
+        static bool Installed()
+        {
+            object o = Sql.Scalar("SELECT CASE WHEN OBJECT_ID(N'dbo.EquipKpiMonthly', N'U') IS NOT NULL THEN 1 ELSE 0 END");
+            return o != null && o != DBNull.Value && Convert.ToInt32(o) == 1;
+        }
+
+        static string ParseMonth(string ym)
+        {
+            if (string.IsNullOrWhiteSpace(ym)) return DateTime.Today.ToString("yyyy-MM");
+            ym = ym.Trim();
+            DateTime dt;
+            if (ym.Length == 7 && DateTime.TryParseExact(ym + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out dt))
+                return dt.ToString("yyyy-MM");
+            throw new ApiException(400, "Tháng không hợp lệ (định dạng YYYY-MM).");
+        }
+
+        static void EnsureMonthData(string ym)
+        {
+            // Neu thang chua khoa thi tu dong tinh lai snapshot moi nhat
+            object lk = Sql.Scalar("SELECT MAX(CAST(IsLocked AS int)) FROM dbo.EquipKpiMonthly WHERE YearMonth = @ym", "@ym", ym);
+            bool locked = lk != null && lk != DBNull.Value && Convert.ToInt32(lk) == 1;
+            if (!locked)
+                Sql.Exec("EXEC dbo.usp_SnapshotEquipKpiMonth @YearMonth = @ym, @Lock = 0, @User = N'auto', @Force = 0", "@ym", ym);
+        }
+
+        static double? SafeDiv(double num, double den, int dec = 2)
+        {
+            if (den <= 0) return null;
+            return Math.Round(num / den, dec, MidpointRounding.AwayFromZero);
+        }
+
+        static double Lng(DataRow r, string col) { return r[col] is DBNull ? 0.0 : Convert.ToDouble(r[col]); }
+        static long LngI(DataRow r, string col) { return r[col] is DBNull ? 0L : Convert.ToInt64(r[col]); }
+        static int BodyInt(Ctx c, string k, int def) { int v; return int.TryParse(c.S(k, ""), out v) ? v : def; }
+        static double? BodyDbl(Ctx c, string k) { double v; return double.TryParse(c.S(k, ""), NumberStyles.Any, CultureInfo.InvariantCulture, out v) ? v : (double?)null; }
+
+        static string EvalStatus(double? actual, double target, double warnFactor, string dir)
+        {
+            if (!actual.HasValue) return "Chưa có DL";
+            double v = actual.Value;
+            if (dir == ">=")
+                return v >= target ? "Đạt" : (v >= target * warnFactor ? "Cảnh báo" : "Chưa đạt");
+            return v <= target ? "Đạt" : (v <= target * warnFactor ? "Cảnh báo" : "Chưa đạt");
+        }
+
+        // ================================================================ 1. TONG QUAN KPI
+        static object GetSummary(Ctx c)
+        {
+            if (!Installed()) return Json.Obj("installed", false);
+            string ym = ParseMonth(c.Q("month", ""));
+            int year = int.Parse(ym.Substring(0, 4));
+            EnsureMonthData(ym);
+
+            // Chot thang hien tai
+            var dt = Sql.Query("SELECT * FROM dbo.vw_EquipKpiMonthly WHERE YearMonth = @ym", "@ym", ym);
+            // Rolling 12 thang (tinh den thang ym)
+            DateTime endDt = DateTime.ParseExact(ym + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            string ymFrom12 = endDt.AddMonths(-11).ToString("yyyy-MM");
+            var r12 = Sql.Query(
+                "SELECT SUM(RunSec) AS RunSec, SUM(BreakdownCount) AS BdCnt, SUM(RepairActionCount) AS RepCnt, " +
+                "SUM(MinorStopCount) AS MicroCnt, SUM(RepairSec) AS RepSec, SUM(WaitPartsSec) AS WaitSec " +
+                "FROM dbo.EquipKpiMonthly WHERE YearMonth >= @f AND YearMonth <= @t",
+                "@f", ymFrom12, "@t", ym);
+
+            long planS = 0, runS = 0, parts = 0, rej = 0, repS = 0, waitS = 0, microS = 0, pmS = 0, cost = 0;
+            double stdRunS = 0, onlineSum = 0;
+            int bdCnt = 0, repCnt = 0, waitCnt = 0, microCnt = 0, onlineN = 0, machCnt = dt.Rows.Count;
+            bool isLocked = false;
+            string lockedBy = null, lockedAt = null;
+
+            foreach (DataRow r in dt.Rows)
+            {
+                planS += LngI(r, "PlannedSec");
+                runS += LngI(r, "RunSec");
+                stdRunS += Lng(r, "StdRunSec");
+                parts += LngI(r, "TotalParts");
+                rej += LngI(r, "RejectParts");
+                bdCnt += (int)LngI(r, "BreakdownCount");
+                repCnt += (int)LngI(r, "RepairActionCount");
+                repS += LngI(r, "RepairSec");
+                waitS += LngI(r, "WaitPartsSec");
+                waitCnt += (int)LngI(r, "WaitPartsEventCount");
+                microCnt += (int)LngI(r, "MinorStopCount");
+                microS += LngI(r, "MinorStopSec");
+                pmS += LngI(r, "PmSec");
+                cost += LngI(r, "PartsCostVnd");
+                if (!(r["MesOnlinePct"] is DBNull)) { onlineSum += Convert.ToDouble(r["MesOnlinePct"]); onlineN++; }
+                if (!isLocked && !(r["IsLocked"] is DBNull) && Convert.ToBoolean(r["IsLocked"])) isLocked = true;
+            }
+            if (isLocked)
+            {
+                var lkInfo = Sql.Query("SELECT TOP 1 LockedBy, LockedAt FROM dbo.EquipKpiMonthly WHERE YearMonth = @ym AND IsLocked = 1", "@ym", ym);
+                if (lkInfo.Rows.Count > 0)
+                {
+                    lockedBy = Convert.ToString(lkInfo.Rows[0]["LockedBy"]);
+                    lockedAt = lkInfo.Rows[0]["LockedAt"] is DBNull ? null : ((DateTime)lkInfo.Rows[0]["LockedAt"]).ToString("yyyy-MM-dd HH:mm");
+                }
+            }
+
+            double planH = planS / 3600.0, runH = runS / 3600.0, repH = repS / 3600.0, waitH = waitS / 3600.0, microH = microS / 3600.0;
+            double? avail = planS > 0 ? Math.Round(Math.Min(100.0, runS * 100.0 / planS), 2) : (double?)null;
+            double? perf = (runS > 0 && stdRunS > 0) ? Math.Round(Math.Min(100.0, stdRunS * 100.0 / runS), 2) : (avail.HasValue ? 100.0 : (double?)null);
+            double? qual = parts > 0 ? Math.Round((parts - Math.Min(rej, parts)) * 100.0 / parts, 2) : (avail.HasValue ? 100.0 : (double?)null);
+            double? oee = (avail.HasValue && perf.HasValue && qual.HasValue) ? Math.Round(avail.Value * perf.Value * qual.Value / 10000.0, 2) : (double?)null;
+
+            double? mtbf = bdCnt > 0 ? SafeDiv(runH, bdCnt, 1) : (runH > 0 ? Math.Round(runH, 1) : (double?)null);
+            double? mtbr = repCnt > 0 ? SafeDiv(runH, repCnt, 1) : (runH > 0 ? Math.Round(runH, 1) : (double?)null);
+            double? mtbi = (bdCnt + microCnt) > 0 ? SafeDiv(runH, bdCnt + microCnt, 1) : (runH > 0 ? Math.Round(runH, 1) : (double?)null);
+            double mttr = bdCnt > 0 ? Math.Round(repH / bdCnt, 1) : 0.0;
+            double mwt = waitCnt > 0 ? Math.Round(waitH / waitCnt, 1) : 0.0;
+            double bdRate = planH > 0 ? Math.Round(repH * 100.0 / planH, 2) : 0.0;
+            double spWait = planH > 0 ? Math.Round(waitH * 100.0 / planH, 2) : 0.0;
+            double unplanDt = planH > 0 ? Math.Round((repH + waitH + microH) * 100.0 / planH, 2) : 0.0;
+            double spShare = (repH + waitH) > 0 ? Math.Round(waitH * 100.0 / (repH + waitH), 1) : 0.0;
+            double? mesConn = onlineN > 0 ? Math.Round(onlineSum / onlineN, 1) : (double?)null;
+
+            // Rolling 12M
+            double run12H = r12.Rows.Count > 0 ? Lng(r12.Rows[0], "RunSec") / 3600.0 : 0;
+            int bd12 = r12.Rows.Count > 0 ? (int)LngI(r12.Rows[0], "BdCnt") : 0;
+            int rep12 = r12.Rows.Count > 0 ? (int)LngI(r12.Rows[0], "RepCnt") : 0;
+            double? mtbf12 = bd12 > 0 ? SafeDiv(run12H, bd12, 1) : (run12H > 0 ? Math.Round(run12H, 1) : (double?)null);
+            double? mtbr12 = rep12 > 0 ? SafeDiv(run12H, rep12, 1) : (run12H > 0 ? Math.Round(run12H, 1) : (double?)null);
+
+            var actuals = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "MACH-CNT", machCnt }, { "OEE", oee }, { "AVAIL", avail }, { "PERF", perf }, { "QUAL", qual },
+                { "MTBF", mtbf }, { "MTBR", mtbr }, { "MTBI", mtbi }, { "MTTR", mttr }, { "MWT", mwt },
+                { "BD-CNT", bdCnt }, { "MICRO-CNT", microCnt }, { "BD-RATE", bdRate }, { "SP-WAIT", spWait },
+                { "UNPLAN-DT", unplanDt }, { "SP-SHARE", spShare }, { "MES-CONN", mesConn }
+            };
+
+            var tRows = Sql.Query("SELECT * FROM dbo.EquipKpiTarget WHERE YearNo = @y ORDER BY SortOrder", "@y", year);
+            if (tRows.Rows.Count == 0)
+                tRows = Sql.Query("SELECT * FROM dbo.EquipKpiTarget WHERE YearNo = (SELECT MAX(YearNo) FROM dbo.EquipKpiTarget) ORDER BY SortOrder");
+
+            var kpis = new List<object>();
+            foreach (DataRow tr in tRows.Rows)
+            {
+                string code = Convert.ToString(tr["KpiCode"]);
+                double target = Convert.ToDouble(tr["TargetValue"]);
+                double wf = Convert.ToDouble(tr["WarnFactor"]);
+                string dir = Convert.ToString(tr["Direction"]);
+                double? act = actuals.ContainsKey(code) ? actuals[code] : null;
+                kpis.Add(Json.Obj(
+                    "code", code, "sort", Convert.ToInt32(tr["SortOrder"]),
+                    "group", Convert.ToString(tr["KpiGroup"]), "name", Convert.ToString(tr["KpiName"]),
+                    "unit", Convert.ToString(tr["Unit"]), "actual", act, "target", target,
+                    "diff", act.HasValue ? Math.Round(act.Value - target, 2) : (double?)null,
+                    "direction", dir, "status", EvalStatus(act, target, wf, dir)
+                ));
+            }
+
+            // Phan tich theo 4 nhom nguyen nhan trong thang (gop EquipBreakdownLog)
+            DateTime mStart = endDt, mEnd = endDt.AddMonths(1);
+            DateTime clipEnd = mEnd > DateTime.Now ? DateTime.Now : mEnd;
+            var bdMonth = Sql.Query(
+                "SELECT CauseGroup, ComponentGroup, EventKind, StartTime, WaitPartsStart, WaitPartsEnd, FixedAt, RepairHoursOverride, WaitHoursOverride, PartsCostVnd " +
+                "FROM dbo.EquipBreakdownLog WHERE StartTime < @ce AND ISNULL(FixedAt, @ce) > @ms",
+                "@ms", mStart, "@ce", clipEnd);
+
+            var causeMap = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
+            foreach (var cg in CauseGroups) causeMap[cg] = new double[4]; // [cnt, repH, waitH, cost]
+            var compMap = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase); // [cnt, repH, waitH, cost]
+
+            foreach (DataRow br in bdMonth.Rows)
+            {
+                string cg = Convert.ToString(br["CauseGroup"]);
+                if (!causeMap.ContainsKey(cg)) causeMap[cg] = new double[4];
+                string comp = br["ComponentGroup"] is DBNull || string.IsNullOrWhiteSpace(Convert.ToString(br["ComponentGroup"])) ? "Khác" : Convert.ToString(br["ComponentGroup"]);
+                if (!compMap.ContainsKey(comp)) compMap[comp] = new double[4];
+
+                DateTime st = (DateTime)br["StartTime"];
+                bool inM = st >= mStart && st < mEnd;
+                double wH = CalcOverlapHours(br, "WaitHoursOverride", "WaitPartsStart", "WaitPartsEnd", "FixedAt", mStart, clipEnd, inM);
+                double totH = OverlapHours(st, br["FixedAt"] is DBNull ? clipEnd : (DateTime)br["FixedAt"], mStart, clipEnd);
+                double rH = !(br["RepairHoursOverride"] is DBNull)
+                    ? (inM ? Convert.ToDouble(br["RepairHoursOverride"]) : 0.0)
+                    : Math.Max(0.0, totH - wH);
+                double cVnd = inM ? Lng(br, "PartsCostVnd") : 0.0;
+
+                if (inM) { causeMap[cg][0] += 1; compMap[comp][0] += 1; }
+                causeMap[cg][1] += rH; causeMap[cg][2] += wH; causeMap[cg][3] += cVnd;
+                compMap[comp][1] += rH; compMap[comp][2] += wH; compMap[comp][3] += cVnd;
+            }
+
+            var causes = causeMap.Select(kv => Json.Obj(
+                "cause", kv.Key, "count", (int)kv.Value[0],
+                "repairH", Math.Round(kv.Value[1], 1), "waitH", Math.Round(kv.Value[2], 1),
+                "totalH", Math.Round(kv.Value[1] + kv.Value[2], 1), "costVnd", (long)kv.Value[3]
+            )).ToList();
+
+            var components = compMap.OrderByDescending(kv => kv.Value[0]).ThenByDescending(kv => kv.Value[3]).Select(kv => Json.Obj(
+                "component", kv.Key, "count", (int)kv.Value[0],
+                "mtbrH", kv.Value[0] > 0 ? SafeDiv(runH, kv.Value[0], 1) : (double?)null,
+                "repairH", Math.Round(kv.Value[1], 1), "waitH", Math.Round(kv.Value[2], 1), "costVnd", (long)kv.Value[3]
+            )).ToList();
+
+            return Json.Obj(
+                "installed", true, "month", ym, "isLocked", isLocked, "lockedBy", lockedBy, "lockedAt", lockedAt,
+                "kpis", kpis, "causes", causes, "components", components,
+                "totals", Json.Obj(
+                    "machines", machCnt, "plannedH", Math.Round(planH, 1), "runH", Math.Round(runH, 1),
+                    "repairH", Math.Round(repH, 1), "waitH", Math.Round(waitH, 1), "minorH", Math.Round(microH, 1),
+                    "pmH", Math.Round(pmS / 3600.0, 1), "partsCostVnd", cost,
+                    "mtbf12M", mtbf12, "mtbr12M", mtbr12, "bd12M", bd12, "rep12M", rep12
+                )
+            );
+        }
+
+        static double OverlapHours(DateTime a, DateTime b, DateTime s, DateTime e)
+        {
+            DateTime cs = a < s ? s : a;
+            DateTime ce = b > e ? e : b;
+            return ce > cs ? (ce - cs).TotalHours : 0.0;
+        }
+
+        static double CalcOverlapHours(DataRow br, string ovCol, string stCol, string enCol, string fallbackEnCol, DateTime mStart, DateTime clipEnd, bool inMonth)
+        {
+            if (!(br[ovCol] is DBNull)) return inMonth ? Convert.ToDouble(br[ovCol]) : 0.0;
+            if (br[stCol] is DBNull) return 0.0;
+            DateTime ws = (DateTime)br[stCol];
+            DateTime we = !(br[enCol] is DBNull) ? (DateTime)br[enCol]
+                        : (!(br[fallbackEnCol] is DBNull) ? (DateTime)br[fallbackEnCol] : clipEnd);
+            return OverlapHours(ws, we, mStart, clipEnd);
+        }
+
+        // ================================================================ 2. CHI TIET 37-40 MAY
+        static object GetMachines(Ctx c)
+        {
+            if (!Installed()) return Json.Obj("installed", false, "rows", new object[0]);
+            string ym = ParseMonth(c.Q("month", ""));
+            EnsureMonthData(ym);
+
+            DateTime endDt = DateTime.ParseExact(ym + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            string ymFrom12 = endDt.AddMonths(-11).ToString("yyyy-MM");
+
+            var dt = Sql.Query("SELECT * FROM dbo.vw_EquipKpiMonthly WHERE YearMonth = @ym ORDER BY MachineCode", "@ym", ym);
+            var r12 = Sql.Query(
+                "SELECT MachineId, SUM(RunSec) AS RunSec, SUM(BreakdownCount) AS BdCnt, SUM(RepairActionCount) AS RepCnt " +
+                "FROM dbo.EquipKpiMonthly WHERE YearMonth >= @f AND YearMonth <= @t GROUP BY MachineId",
+                "@f", ymFrom12, "@t", ym);
+            var map12 = new Dictionary<int, DataRow>();
+            foreach (DataRow rr in r12.Rows) map12[Convert.ToInt32(rr["MachineId"])] = rr;
+
+            var rows = new List<object>();
+            foreach (DataRow r in dt.Rows)
+            {
+                int mid = Convert.ToInt32(r["MachineId"]);
+                double planH = Lng(r, "PlannedSec") / 3600.0;
+                double runH = Lng(r, "RunSec") / 3600.0;
+                double repH = Lng(r, "RepairSec") / 3600.0;
+                double waitH = Lng(r, "WaitPartsSec") / 3600.0;
+                double microH = Lng(r, "MinorStopSec") / 3600.0;
+                double pmH = Lng(r, "PmSec") / 3600.0;
+                int bd = (int)LngI(r, "BreakdownCount");
+                int rep = (int)LngI(r, "RepairActionCount");
+                int micro = (int)LngI(r, "MinorStopCount");
+
+                double? av = r["AvailabilityPct"] is DBNull ? (double?)null : Convert.ToDouble(r["AvailabilityPct"]);
+                double? pf = r["PerformancePct"] is DBNull ? (av.HasValue ? 100.0 : (double?)null) : Convert.ToDouble(r["PerformancePct"]);
+                double? ql = r["QualityPct"] is DBNull ? (av.HasValue ? 100.0 : (double?)null) : Convert.ToDouble(r["QualityPct"]);
+                double? oee = (av.HasValue && pf.HasValue && ql.HasValue) ? Math.Round(av.Value * pf.Value * ql.Value / 10000.0, 2) : (double?)null;
+
+                double? mtbf12 = null, mtbr12 = null;
+                if (map12.ContainsKey(mid))
+                {
+                    var m12 = map12[mid];
+                    double rh12 = Lng(m12, "RunSec") / 3600.0;
+                    int b12 = (int)LngI(m12, "BdCnt");
+                    int rp12 = (int)LngI(m12, "RepCnt");
+                    mtbf12 = b12 > 0 ? SafeDiv(rh12, b12, 1) : (rh12 > 0 ? Math.Round(rh12, 1) : (double?)null);
+                    mtbr12 = rp12 > 0 ? SafeDiv(rh12, rp12, 1) : (rh12 > 0 ? Math.Round(rh12, 1) : (double?)null);
+                }
+
+                rows.Add(Json.Obj(
+                    "machineId", mid, "code", Convert.ToString(r["MachineCode"]),
+                    "area", Convert.ToString(r["Area"]), "driveType", Convert.ToString(r["DriveType"]),
+                    "clampTon", r["ClampTon"] is DBNull ? (int?)null : Convert.ToInt32(r["ClampTon"]),
+                    "manufactureYear", r["ManufactureYear"] is DBNull ? (int?)null : Convert.ToInt32(r["ManufactureYear"]),
+                    "equipStatus", Convert.ToString(r["EquipStatus"]),
+                    "plannedH", Math.Round(planH, 1), "runH", Math.Round(runH, 1),
+                    "oee", oee, "avail", av, "perf", pf, "qual", ql,
+                    "bdCount", bd, "repCount", rep, "microCount", micro,
+                    "repairH", Math.Round(repH, 1), "waitH", Math.Round(waitH, 1),
+                    "minorH", Math.Round(microH, 1), "pmH", Math.Round(pmH, 1),
+                    "mtbf", bd > 0 ? SafeDiv(runH, bd, 1) : (runH > 0 ? Math.Round(runH, 1) : (double?)null),
+                    "mtbf12M", mtbf12,
+                    "mtbr", rep > 0 ? SafeDiv(runH, rep, 1) : (runH > 0 ? Math.Round(runH, 1) : (double?)null),
+                    "mtbr12M", mtbr12,
+                    "mtbi", (bd + micro) > 0 ? SafeDiv(runH, bd + micro, 1) : (runH > 0 ? Math.Round(runH, 1) : (double?)null),
+                    "mttr", r["MttrHours"] is DBNull ? 0.0 : Convert.ToDouble(r["MttrHours"]),
+                    "mwt", r["MwtHours"] is DBNull ? 0.0 : Convert.ToDouble(r["MwtHours"]),
+                    "partsCostVnd", LngI(r, "PartsCostVnd"),
+                    "mesOnlinePct", r["MesOnlinePct"] is DBNull ? (double?)null : Convert.ToDouble(r["MesOnlinePct"])
+                ));
+            }
+            return Json.Obj("installed", true, "month", ym, "rows", rows);
+        }
+
+        // ================================================================ 3. XU HUONG 12-36 THANG
+        static object GetTrend(Ctx c)
+        {
+            if (!Installed()) return Json.Obj("installed", false, "rows", new object[0]);
+            int months = Math.Max(3, Math.Min(60, c.QInt("months") ?? 36));
+            int machineId = c.QInt("machineId") ?? 0;
+            string ymTo = ParseMonth(c.Q("month", ""));
+            EnsureMonthData(ymTo);
+
+            DateTime endDt = DateTime.ParseExact(ymTo + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            string ymFrom = endDt.AddMonths(-(months - 1)).ToString("yyyy-MM");
+
+            string sql =
+                "SELECT YearMonth, SUM(PlannedSec) AS PlannedSec, SUM(RunSec) AS RunSec, SUM(StdRunSec) AS StdRunSec, " +
+                "SUM(TotalParts) AS TotalParts, SUM(RejectParts) AS RejectParts, SUM(BreakdownCount) AS BdCnt, " +
+                "SUM(RepairActionCount) AS RepCnt, SUM(RepairSec) AS RepSec, SUM(WaitPartsSec) AS WaitSec, " +
+                "SUM(WaitPartsEventCount) AS WaitCnt, SUM(MinorStopCount) AS MicroCnt, SUM(MinorStopSec) AS MicroSec, " +
+                "SUM(PmSec) AS PmSec, SUM(PartsCostVnd) AS CostVnd, MAX(CAST(IsLocked AS int)) AS IsLocked " +
+                "FROM dbo.EquipKpiMonthly WHERE YearMonth >= @f AND YearMonth <= @t " +
+                (machineId > 0 ? "AND MachineId = @m " : "") +
+                "GROUP BY YearMonth ORDER BY YearMonth";
+            var dt = machineId > 0
+                ? Sql.Query(sql, "@f", ymFrom, "@t", ymTo, "@m", machineId)
+                : Sql.Query(sql, "@f", ymFrom, "@t", ymTo);
+
+            var rows = new List<object>();
+            foreach (DataRow r in dt.Rows)
+            {
+                long planS = LngI(r, "PlannedSec"), runS = LngI(r, "RunSec"), parts = LngI(r, "TotalParts"), rej = LngI(r, "RejectParts");
+                double stdS = Lng(r, "StdRunSec");
+                double runH = runS / 3600.0, repH = Lng(r, "RepSec") / 3600.0, waitH = Lng(r, "WaitSec") / 3600.0;
+                int bd = (int)LngI(r, "BdCnt"), rep = (int)LngI(r, "RepCnt"), waitC = (int)LngI(r, "WaitCnt"), micro = (int)LngI(r, "MicroCnt");
+
+                double? av = planS > 0 ? Math.Round(Math.Min(100.0, runS * 100.0 / planS), 2) : (double?)null;
+                double? pf = (runS > 0 && stdS > 0) ? Math.Round(Math.Min(100.0, stdS * 100.0 / runS), 2) : (av.HasValue ? 100.0 : (double?)null);
+                double? ql = parts > 0 ? Math.Round((parts - Math.Min(rej, parts)) * 100.0 / parts, 2) : (av.HasValue ? 100.0 : (double?)null);
+                double? oee = (av.HasValue && pf.HasValue && ql.HasValue) ? Math.Round(av.Value * pf.Value * ql.Value / 10000.0, 2) : (double?)null;
+
+                rows.Add(Json.Obj(
+                    "month", Convert.ToString(r["YearMonth"]),
+                    "isLocked", Convert.ToInt32(r["IsLocked"]) == 1,
+                    "oee", oee, "avail", av, "perf", pf, "qual", ql,
+                    "runH", Math.Round(runH, 1), "bdCount", bd, "repCount", rep, "microCount", micro,
+                    "mtbf", bd > 0 ? SafeDiv(runH, bd, 1) : (runH > 0 ? Math.Round(runH, 1) : (double?)null),
+                    "mtbr", rep > 0 ? SafeDiv(runH, rep, 1) : (runH > 0 ? Math.Round(runH, 1) : (double?)null),
+                    "mtbi", (bd + micro) > 0 ? SafeDiv(runH, bd + micro, 1) : (runH > 0 ? Math.Round(runH, 1) : (double?)null),
+                    "mttr", bd > 0 ? Math.Round(repH / bd, 1) : 0.0,
+                    "mwt", waitC > 0 ? Math.Round(waitH / waitC, 1) : 0.0,
+                    "repairH", Math.Round(repH, 1), "waitH", Math.Round(waitH, 1),
+                    "partsCostVnd", LngI(r, "CostVnd")
+                ));
+            }
+            return Json.Obj("installed", true, "from", ymFrom, "to", ymTo, "machineId", machineId, "rows", rows);
+        }
+
+        // ================================================================ 4. NHAT KY HONG HOC & LINH KIEN
+        static object ListBreakdowns(Ctx c)
+        {
+            if (!Installed()) return Json.Obj("installed", false, "rows", new object[0]);
+            string ym = c.Q("month", "").Trim();
+            int machineId = c.QInt("machineId") ?? 0;
+            string status = c.Q("status", "").Trim();
+
+            var args = new List<object>();
+            var wh = new List<string>();
+            if (!string.IsNullOrEmpty(ym))
+            {
+                ym = ParseMonth(ym);
+                DateTime ms = DateTime.ParseExact(ym + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
+                DateTime me = ms.AddMonths(1);
+                wh.Add("b.StartTime < @me AND ISNULL(b.FixedAt, SYSDATETIME()) > @ms");
+                args.Add("@ms"); args.Add(ms); args.Add("@me"); args.Add(me);
+            }
+            if (machineId > 0) { wh.Add("b.MachineId = @mid"); args.Add("@mid"); args.Add(machineId); }
+            if (!string.IsNullOrEmpty(status)) { wh.Add("b.Status = @st"); args.Add("@st"); args.Add(status); }
+
+            string sql =
+                "SELECT b.*, m.Code AS MachineCode, m.Area FROM dbo.EquipBreakdownLog b " +
+                "INNER JOIN dbo.Machine m ON m.MachineId = b.MachineId " +
+                (wh.Count > 0 ? "WHERE " + string.Join(" AND ", wh) + " " : "") +
+                "ORDER BY b.StartTime DESC, b.BreakdownId DESC";
+            return Json.Obj("installed", true, "rows", Sql.Query(sql, args.ToArray()));
+        }
+
+        static DateTime? ParseOptDt(string s)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return null;
+            DateTime d;
+            if (DateTime.TryParse(s.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out d)) return d;
+            throw new ApiException(400, "Thời gian không hợp lệ: " + s);
+        }
+
+        static object SaveBreakdown(Ctx c)
+        {
+            if (!Installed()) throw new ApiException(400, "Chưa cài đặt bảng KPI Thiết bị (SQL 104).");
+            int id = BodyInt(c, "breakdownId", 0);
+            int mid = BodyInt(c, "machineId", 0);
+            if (mid <= 0) throw new ApiException(400, "Chưa chọn máy.");
+            string kind = c.S("eventKind", "MAJOR").Trim().ToUpperInvariant();
+            if (kind != "MAJOR" && kind != "MINOR_REPAIR") kind = "MAJOR";
+            string cause = c.S("causeGroup", "Hỏng cơ khí").Trim();
+            string comp = c.S("componentGroup", "Khác").Trim();
+            string desc = c.S("description", "").Trim();
+            if (string.IsNullOrEmpty(desc)) throw new ApiException(400, "Chưa nhập mô tả sự cố.");
+            string part = c.S("partName", "").Trim();
+            string src = c.S("partSource", "").Trim();
+            DateTime start = ParseOptDt(c.S("startTime", "")) ?? DateTime.Now;
+            DateTime? waitS = ParseOptDt(c.S("waitPartsStart", ""));
+            DateTime? waitE = ParseOptDt(c.S("waitPartsEnd", ""));
+            DateTime? fixedAt = ParseOptDt(c.S("fixedAt", ""));
+            double? repOv = BodyDbl(c, "repairHoursOverride");
+            double? waitOv = BodyDbl(c, "waitHoursOverride");
+            long cost = (long)Math.Max(0, Math.Round(BodyDbl(c, "partsCostVnd") ?? 0));
+            string st = c.S("status", fixedAt.HasValue ? "Đã khắc phục" : (waitS.HasValue && !waitE.HasValue ? "Đang chờ linh kiện" : "Đang xử lý")).Trim();
+            string note = c.S("note", "").Trim();
+            string user = c.Session.UserName;
+
+            if (id <= 0)
+            {
+                string yr = start.ToString("yyyy");
+                object cntO = Sql.Scalar("SELECT COUNT(*) FROM dbo.EquipBreakdownLog WHERE Code LIKE @p", "@p", "BD-" + yr + "-%");
+                int seq = (cntO == null || cntO == DBNull.Value ? 0 : Convert.ToInt32(cntO)) + 1;
+                string code = "BD-" + yr + "-" + seq.ToString("000");
+                object newId = Sql.Scalar(
+                    "INSERT INTO dbo.EquipBreakdownLog (Code, MachineId, EventKind, CauseGroup, ComponentGroup, Description, PartName, PartSource, " +
+                    "StartTime, WaitPartsStart, WaitPartsEnd, FixedAt, RepairHoursOverride, WaitHoursOverride, PartsCostVnd, Status, Note, CreatedBy, UpdatedBy) " +
+                    "OUTPUT INSERTED.BreakdownId " +
+                    "VALUES (@cd, @m, @k, @cg, @cp, @d, @pn, @ps, @st, @ws, @we, @fx, @ro, @wo, @cost, @stat, @nt, @u, @u)",
+                    "@cd", code, "@m", mid, "@k", kind, "@cg", cause, "@cp", comp, "@d", desc,
+                    "@pn", string.IsNullOrEmpty(part) ? (object)DBNull.Value : part,
+                    "@ps", string.IsNullOrEmpty(src) ? (object)DBNull.Value : src,
+                    "@st", start,
+                    "@ws", waitS.HasValue ? (object)waitS.Value : DBNull.Value,
+                    "@we", waitE.HasValue ? (object)waitE.Value : DBNull.Value,
+                    "@fx", fixedAt.HasValue ? (object)fixedAt.Value : DBNull.Value,
+                    "@ro", repOv.HasValue ? (object)(decimal)repOv.Value : DBNull.Value,
+                    "@wo", waitOv.HasValue ? (object)(decimal)waitOv.Value : DBNull.Value,
+                    "@cost", cost, "@stat", st,
+                    "@nt", string.IsNullOrEmpty(note) ? (object)DBNull.Value : note,
+                    "@u", user);
+                id = Convert.ToInt32(newId);
+                Sql.Audit(user, c.Client, "Thêm sự cố thiết bị", code + " | " + desc);
+            }
+            else
+            {
+                Sql.Exec(
+                    "UPDATE dbo.EquipBreakdownLog SET MachineId=@m, EventKind=@k, CauseGroup=@cg, ComponentGroup=@cp, Description=@d, " +
+                    "PartName=@pn, PartSource=@ps, StartTime=@st, WaitPartsStart=@ws, WaitPartsEnd=@we, FixedAt=@fx, " +
+                    "RepairHoursOverride=@ro, WaitHoursOverride=@wo, PartsCostVnd=@cost, Status=@stat, Note=@nt, UpdatedBy=@u, UpdatedAt=SYSDATETIME() " +
+                    "WHERE BreakdownId=@id",
+                    "@id", id, "@m", mid, "@k", kind, "@cg", cause, "@cp", comp, "@d", desc,
+                    "@pn", string.IsNullOrEmpty(part) ? (object)DBNull.Value : part,
+                    "@ps", string.IsNullOrEmpty(src) ? (object)DBNull.Value : src,
+                    "@st", start,
+                    "@ws", waitS.HasValue ? (object)waitS.Value : DBNull.Value,
+                    "@we", waitE.HasValue ? (object)waitE.Value : DBNull.Value,
+                    "@fx", fixedAt.HasValue ? (object)fixedAt.Value : DBNull.Value,
+                    "@ro", repOv.HasValue ? (object)(decimal)repOv.Value : DBNull.Value,
+                    "@wo", waitOv.HasValue ? (object)(decimal)waitOv.Value : DBNull.Value,
+                    "@cost", cost, "@stat", st,
+                    "@nt", string.IsNullOrEmpty(note) ? (object)DBNull.Value : note,
+                    "@u", user);
+                Sql.Audit(user, c.Client, "Sửa sự cố thiết bị", "#" + id + " | " + desc);
+            }
+
+            // Tinh lai snapshot thang cua su co (neu chua khoa)
+            string ym = start.ToString("yyyy-MM");
+            EnsureMonthData(ym);
+            string ymNow = DateTime.Today.ToString("yyyy-MM");
+            if (ymNow != ym) EnsureMonthData(ymNow);
+            return Json.Obj("ok", true, "breakdownId", id);
+        }
+
+        static object DeleteBreakdown(Ctx c)
+        {
+            int id;
+            string rawId;
+            if (!c.Route.TryGetValue("id", out rawId) || !int.TryParse(rawId, out id) || id <= 0) throw new ApiException(400, "Mã sự cố không hợp lệ.");
+            object stO = Sql.Scalar("SELECT StartTime FROM dbo.EquipBreakdownLog WHERE BreakdownId = @id", "@id", id);
+            Sql.Exec("DELETE FROM dbo.EquipBreakdownLog WHERE BreakdownId = @id", "@id", id);
+            Sql.Audit(c.Session.UserName, c.Client, "Xóa sự cố thiết bị", "#" + id);
+            if (stO != null && stO != DBNull.Value) EnsureMonthData(((DateTime)stO).ToString("yyyy-MM"));
+            return Json.Obj("ok", true);
+        }
+
+        // ================================================================ 5. MUC TIEU KPI & CHOT THANG
+        static object ListTargets(Ctx c)
+        {
+            if (!Installed()) return Json.Obj("installed", false, "rows", new object[0]);
+            int year = c.QInt("year") ?? DateTime.Today.Year;
+            var dt = Sql.Query("SELECT * FROM dbo.EquipKpiTarget WHERE YearNo = @y ORDER BY SortOrder", "@y", year);
+            if (dt.Rows.Count == 0)
+            {
+                // Tu dong sao chep tu nam gan nhat sang nam y
+                Sql.Exec(
+                    "INSERT INTO dbo.EquipKpiTarget (YearNo, KpiCode, SortOrder, KpiGroup, KpiName, Unit, TargetValue, WarnFactor, Direction) " +
+                    "SELECT @y, KpiCode, SortOrder, KpiGroup, KpiName, Unit, TargetValue, WarnFactor, Direction " +
+                    "FROM dbo.EquipKpiTarget WHERE YearNo = (SELECT MAX(YearNo) FROM dbo.EquipKpiTarget)", "@y", year);
+                dt = Sql.Query("SELECT * FROM dbo.EquipKpiTarget WHERE YearNo = @y ORDER BY SortOrder", "@y", year);
+            }
+            return Json.Obj("installed", true, "year", year, "rows", dt);
+        }
+
+        static object SaveTargets(Ctx c)
+        {
+            int year = BodyInt(c, "year", DateTime.Today.Year);
+            object rawItems;
+            if (c.Body == null || !c.Body.TryGetValue("items", out rawItems) || !(rawItems is List<object>))
+                throw new ApiException(400, "Thiếu danh sách mục tiêu.");
+            var items = (List<object>)rawItems;
+            foreach (var it in items)
+            {
+                var d = it as Dictionary<string, object>;
+                if (d == null) continue;
+                string code = MiniJson.Str(d, "code", "").Trim();
+                if (string.IsNullOrEmpty(code)) continue;
+                double val = MiniJson.Num(d, "target", 0);
+                Sql.Exec(
+                    "UPDATE dbo.EquipKpiTarget SET TargetValue = @v, UpdatedBy = @u, UpdatedAt = SYSDATETIME() " +
+                    "WHERE YearNo = @y AND KpiCode = @c",
+                    "@v", (decimal)val, "@u", c.Session.UserName, "@y", year, "@c", code);
+            }
+            Sql.Audit(c.Session.UserName, c.Client, "Cập nhật mục tiêu KPI Thiết bị", "Năm " + year);
+            return Json.Obj("ok", true);
+        }
+
+        static object RunSnapshot(Ctx c)
+        {
+            string ym = ParseMonth(c.S("month", ""));
+            string action = c.S("action", "recalc").Trim().ToLowerInvariant();
+            if (action == "unlock")
+            {
+                Sql.Exec("UPDATE dbo.EquipKpiMonthly SET IsLocked = 0, LockedAt = NULL, LockedBy = NULL WHERE YearMonth = @ym", "@ym", ym);
+                Sql.Audit(c.Session.UserName, c.Client, "Mở khóa KPI tháng", ym);
+            }
+            else
+            {
+                bool doLock = action == "lock";
+                Sql.Exec("EXEC dbo.usp_SnapshotEquipKpiMonth @YearMonth = @ym, @Lock = @lk, @User = @u, @Force = 1",
+                    "@ym", ym, "@lk", doLock ? 1 : 0, "@u", c.Session.UserName);
+                Sql.Audit(c.Session.UserName, c.Client, doLock ? "Chốt snapshot KPI tháng" : "Tính lại KPI tháng", ym);
+            }
+            return Json.Obj("ok", true, "month", ym);
+        }
+
+        static object SaveMachineProfile(Ctx c)
+        {
+            int mid = BodyInt(c, "machineId", 0);
+            if (mid <= 0) throw new ApiException(400, "Thiếu mã máy.");
+            string drive = c.S("driveType", "").Trim();
+            if (!string.IsNullOrEmpty(drive) && !ValidDrives.Contains(drive))
+                throw new ApiException(400, "Loại truyền động chỉ nhận: Điện hoàn toàn / Thủy lực / Hybrid.");
+            int yrVal = BodyInt(c, "manufactureYear", 0);
+            int? yr = yrVal > 1980 ? (int?)yrVal : null;
+            string eqSt = c.S("equipStatus", "").Trim();
+            Sql.Exec(
+                "UPDATE dbo.Machine SET DriveType = @dt, ManufactureYear = @yr, EquipStatus = @es WHERE MachineId = @m",
+                "@dt", string.IsNullOrEmpty(drive) ? (object)DBNull.Value : drive,
+                "@yr", yr.HasValue ? (object)yr.Value : DBNull.Value,
+                "@es", string.IsNullOrEmpty(eqSt) ? (object)DBNull.Value : eqSt,
+                "@m", mid);
+            Sql.Audit(c.Session.UserName, c.Client, "Cập nhật hồ sơ kỹ thuật máy", "MachineId=" + mid + " (" + drive + ")");
+            return Json.Obj("ok", true);
+        }
+    }
+}

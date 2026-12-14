@@ -76,6 +76,7 @@
     <Compile Include="ShotReport.cs" />
     <Compile Include="ShotReport.Formats.cs" />
     <Compile Include="Analysis.cs" />
+    <Compile Include="KpiEquip.cs" />
     <Compile Include="ShotHour.cs" />
     <Compile Include="Backup.cs" />
     <Compile Include="BugReport.cs" />

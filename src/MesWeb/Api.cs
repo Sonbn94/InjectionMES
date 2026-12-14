@@ -92,6 +92,7 @@ namespace MesWeb
             CheckSheetApi.Register(w);                                     // check sheet điện tử (23/11/2026)
             QrApi.Register(w);                                             // quét QR khuôn (mã tài sản) / máy đúc (mã máy) (18/11/2026)
             AnalysisApi.Register(w);                                       // nhập lỗi đúc theo khuôn + phân tích sản xuất (24/11/2026)
+            KpiEquipApi.Register(w);                                       // KPI thiết bị & độ tin cậy 3-5 năm (14/12/2026)
             w.Map("GET", "/api/access", Role.Viewer, Access.Get);          // phân quyền + bật/tắt chức năng
             w.Map("POST", "/api/access", Role.Admin, Access.Save);
             w.Map("GET", "/api/audit", Role.Admin, c => {

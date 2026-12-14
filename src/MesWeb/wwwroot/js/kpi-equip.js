@@ -1,0 +1,468 @@
+'use strict';
+
+/** Trang KPI Thiết bị & Độ tin cậy (37–40+ máy, lưu trữ 3–5 năm) — đặt cạnh OEE theo ca. */
+function pageKpiEquip(page) {
+  var L = state.lookups;
+  var curYm = (function () { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })();
+  var monthIn = h('input', { type: 'month', value: curYm });
+  var tab = 'summary';
+  var cache = { sum: null, mach: null, bd: null, trend: null };
+  var canEd = canEdit('kpiequip');
+  var isAdm = state.user && state.user.level >= 4;
+
+  var CAUSES = ['Hỏng cơ khí', 'Hỏng điện / PLC / Servo', 'Hỏng thủy lực / Gia nhiệt', 'Lỗi Robot / Ngoại vi'];
+  var COMPS = ['Trục vít & Xilanh', 'Mũi trục vít', 'Servo & Driver', 'Thủy lực & Gia nhiệt', 'Robot', 'Khác'];
+  var SOURCES = ['Kho nội bộ', 'Đặt hàng trong nước', 'Đặt hàng nước ngoài'];
+  var STATUSES = ['Đang chẩn đoán', 'Đang chờ linh kiện', 'Đang xử lý', 'Đã khắc phục'];
+  var DRIVES = ['Điện hoàn toàn', 'Thủy lực', 'Hybrid'];
+  var EQ_ST = ['Đang chạy', 'Chờ linh kiện', 'Bảo trì', 'Ngừng dùng'];
+
+  function fmtN(v, d) { return v === null || v === undefined ? '–' : num(v, d === undefined ? 1 : d); }
+  function fmtPct(v) { return v === null || v === undefined ? '–' : num(v, 1) + '%'; }
+  function fmtVnd(v) { return !v ? '0' : num(v, 0); }
+  function stBadge(st) {
+    var bg = st === 'Đạt' ? 'var(--run)' : st === 'Cảnh báo' ? 'var(--idle)' : st === 'Chưa đạt' ? 'var(--alarm)' : 'var(--dim)';
+    return h('span', { class: 'badge', style: 'background:' + bg, text: st || '–' });
+  }
+  function kpiValFmt(v, unit) {
+    if (v === null || v === undefined) return '–';
+    if (unit === '%') return num(v, 2) + '%';
+    if (unit === 'Máy' || unit === 'Lần') return num(v, 0);
+    return num(v, 1);
+  }
+  function kpiBox(label, val, sub, color) {
+    return h('div', { class: 'anabox' }, [
+      h('div', { class: 'anal', text: label }),
+      h('div', { class: 'anav', style: 'color:' + (color || 'var(--ink)'), text: val }),
+      sub ? h('div', { style: 'font-size:11.5px;color:var(--dim);margin-top:2px', text: sub }) : null
+    ]);
+  }
+
+  var tabBar = h('div', { class: 'subtabs' });
+  var tabs = [
+    ['summary', 'Tổng quan KPI'],
+    ['machines', 'Chi tiết Máy'],
+    ['breakdowns', 'Nhật ký Hỏng hóc & LK'],
+    ['trend', 'Xu hướng 3 Năm']
+  ];
+  var tabBtns = {};
+  tabs.forEach(function (t) {
+    var b = h('button', { type: 'button', class: 'subtab' + (t[0] === tab ? ' on' : ''), text: t[1], onclick: function () { setTab(t[0]); } });
+    tabBtns[t[0]] = b;
+    tabBar.appendChild(b);
+  });
+
+  var lockInfo = h('span', { class: 'hint' });
+  var btnLock = isAdm ? btn('Chốt tháng', function () { toggleLock(); }) : null;
+  var btnRecalc = isAdm ? btn('Tính lại', function () { doSnapshot('recalc'); }) : null;
+  var btnTargets = isAdm ? btn('Mục tiêu KPI', openTargetsDialog) : null;
+  var btnExport = btn('Xuất Excel (5 sheet)', exportExcel5Sheets);
+  var bar = h('div', { class: 'bar' }, [
+    h('label', { text: 'Tháng' }), monthIn,
+    btn('Xem', function () { loadCurrent(true); }, 'primary'),
+    btnExport, btnTargets, btnRecalc, btnLock, lockInfo
+  ]);
+
+  var body = h('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:auto' });
+  page.appendChild(bar);
+  page.appendChild(tabBar);
+  page.appendChild(body);
+
+  function setTab(t) {
+    tab = t;
+    Object.keys(tabBtns).forEach(function (k) { tabBtns[k].classList.toggle('on', k === tab); });
+    loadCurrent(false);
+  }
+
+  function toggleLock() {
+    var isLk = cache.sum && cache.sum.isLocked;
+    var act = isLk ? 'unlock' : 'lock';
+    var msg = isLk ? 'Mở khóa snapshot tháng ' + monthIn.value + ' để cho phép tính lại?' : 'Chốt snapshot bất biến tháng ' + monthIn.value + ' (lưu 3–5 năm)?';
+    if (!confirm(msg)) return;
+    doSnapshot(act);
+  }
+
+  function doSnapshot(action) {
+    api('POST', '/api/kpiequip/snapshot', { month: monthIn.value, action: action }).then(function () {
+      toast(action === 'lock' ? 'Đã chốt snapshot tháng ' + monthIn.value : action === 'unlock' ? 'Đã mở khóa tháng ' + monthIn.value : 'Đã tính lại tháng ' + monthIn.value);
+      loadCurrent(true);
+    }, fail);
+  }
+
+  function updateLockUi(sum) {
+    if (!sum || !sum.installed) { lockInfo.textContent = ''; return; }
+    if (sum.isLocked) {
+      lockInfo.textContent = '🔒 Đã chốt (' + (sum.lockedBy || '') + ' ' + (sum.lockedAt || '') + ')';
+      if (btnLock) btnLock.textContent = 'Mở khóa';
+    } else {
+      lockInfo.textContent = 'Đang tính realtime';
+      if (btnLock) btnLock.textContent = 'Chốt tháng';
+    }
+  }
+
+  function loadCurrent(force) {
+    if (force) { cache.sum = null; cache.mach = null; cache.bd = null; cache.trend = null; }
+    if (tab === 'summary') loadSummary();
+    else if (tab === 'machines') loadMachines();
+    else if (tab === 'breakdowns') loadBreakdowns();
+    else loadTrend();
+  }
+
+  // ---- TAB 1: TONG QUAN KPI
+  function loadSummary() {
+    var ym = monthIn.value || curYm;
+    clear(body);
+    body.appendChild(h('div', { class: 'hint', text: 'Đang tải…' }));
+    api('GET', '/api/kpiequip/summary?month=' + encodeURIComponent(ym)).then(function (d) {
+      cache.sum = d;
+      updateLockUi(d);
+      clear(body);
+      if (!d.installed) { body.appendChild(h('div', { class: 'card', text: 'Chưa cài đặt bảng KPI Thiết bị (SQL 104).' })); return; }
+      var t = d.totals || {};
+      var km = {}; (d.kpis || []).forEach(function (x) { km[x.code] = x; });
+      var oeeV = km.OEE && km.OEE.actual;
+      var avV = km.AVAIL && km.AVAIL.actual;
+      var mtbfV = km.MTBF && km.MTBF.actual;
+      var mtbrV = km.MTBR && km.MTBR.actual;
+      var mtbiV = km.MTBI && km.MTBI.actual;
+      var mttrV = km.MTTR && km.MTTR.actual;
+      var mwtV = km.MWT && km.MWT.actual;
+
+      var cards = h('div', { class: 'anarow' }, [
+        kpiBox('OEE xưởng', fmtPct(oeeV), 'A ' + fmtPct(avV), oeeV >= 80 ? 'var(--run)' : oeeV >= 60 ? 'var(--idle)' : 'var(--alarm)'),
+        kpiBox('MTBF (Hỏng >1h)', fmtN(mtbfV, 0) + ' h', '12T: ' + fmtN(t.mtbf12M, 0) + ' h (' + (t.bd12M || 0) + ' lần)', 'var(--accent-ink)'),
+        kpiBox('MTBR (Sửa/LK)', fmtN(mtbrV, 0) + ' h', '12T: ' + fmtN(t.mtbr12M, 0) + ' h (' + (t.rep12M || 0) + ' lượt)', 'var(--accent-ink)'),
+        kpiBox('MTBI (Gián đoạn)', fmtN(mtbiV, 1) + ' h', 'Chạy ' + fmtN(t.runH, 0) + ' h', 'var(--ink)'),
+        kpiBox('MTTR / MWT', fmtN(mttrV, 1) + 'h / ' + fmtN(mwtV, 1) + 'h', 'Sửa ' + fmtN(t.repairH, 1) + 'h · Chờ LK ' + fmtN(t.waitH, 1) + 'h', 'var(--idle)'),
+        kpiBox('Chi phí LK (VNĐ)', fmtVnd(t.partsCostVnd), 'PM: ' + fmtN(t.pmH, 1) + ' h', 'var(--ink)')
+      ]);
+      body.appendChild(cards);
+
+      var kCols = [
+        { key: 'sort', label: 'STT', num: true },
+        { key: 'group', label: 'Nhóm KPI' },
+        { key: 'name', label: 'Chỉ số KPI' },
+        { key: 'unit', label: 'ĐVT' },
+        { key: 'actual', label: 'Thực tế', num: true, fmt: function (v, r) { return kpiValFmt(v, r.unit); } },
+        { key: 'target', label: 'Mục tiêu', num: true, fmt: function (v, r) { return r.direction + ' ' + kpiValFmt(v, r.unit); } },
+        { key: 'diff', label: 'Chênh lệch', num: true, fmt: function (v, r) { return v === null || v === undefined ? '–' : (v > 0 ? '+' : '') + kpiValFmt(v, r.unit); } },
+        { key: 'status', label: 'Đánh giá', fmt: stBadge }
+      ];
+      var g1 = grid(kCols, d.kpis || [], { sort: false });
+      body.appendChild(h('div', { class: 'card', style: 'padding:0;overflow:auto' }, g1.el));
+
+      var cCols = [
+        { key: 'cause', label: 'Nhóm nguyên nhân' },
+        { key: 'count', label: 'Số sự cố', num: true },
+        { key: 'repairH', label: 'Sửa chữa (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+        { key: 'waitH', label: 'Chờ LK (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+        { key: 'totalH', label: 'Tổng dừng (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+        { key: 'costVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd }
+      ];
+      var compCols = [
+        { key: 'component', label: 'Cụm linh kiện (MTBR)' },
+        { key: 'count', label: 'Số lượt', num: true },
+        { key: 'mtbrH', label: 'MTBR cụm (h)', num: true, fmt: function (v) { return fmtN(v, 0); } },
+        { key: 'repairH', label: 'Sửa (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+        { key: 'waitH', label: 'Chờ LK (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+        { key: 'costVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd }
+      ];
+      var split = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px' }, [
+        h('div', { class: 'card', style: 'padding:0;overflow:auto' }, grid(cCols, d.causes || [], { sort: false }).el),
+        h('div', { class: 'card', style: 'padding:0;overflow:auto' }, grid(compCols, d.components || [], { sort: false }).el)
+      ]);
+      body.appendChild(split);
+    }, fail);
+  }
+
+  // ---- TAB 2: CHI TIET 37-40 MAY
+  function loadMachines() {
+    var ym = monthIn.value || curYm;
+    clear(body);
+    body.appendChild(h('div', { class: 'hint', text: 'Đang tải…' }));
+    api('GET', '/api/kpiequip/machines?month=' + encodeURIComponent(ym)).then(function (d) {
+      cache.mach = d;
+      clear(body);
+      var rows = d.rows || [];
+      var cols = [
+        { key: 'code', label: 'Máy' },
+        { key: 'area', label: 'Dãy' },
+        { key: 'driveType', label: 'Truyền động' },
+        { key: 'clampTon', label: 'Tấn', num: true },
+        { key: 'manufactureYear', label: 'Năm SX', num: true },
+        { key: 'equipStatus', label: 'Trạng thái' },
+        { key: 'oee', label: 'OEE', num: true, fmt: fmtPct },
+        { key: 'avail', label: 'Avail', num: true, fmt: fmtPct },
+        { key: 'runH', label: 'Chạy (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+        { key: 'bdCount', label: 'Hỏng >1h', num: true },
+        { key: 'mtbf', label: 'MTBF (h)', num: true, fmt: function (v) { return fmtN(v, 0); } },
+        { key: 'mtbf12M', label: 'MTBF 12T', num: true, fmt: function (v) { return fmtN(v, 0); } },
+        { key: 'mtbr', label: 'MTBR (h)', num: true, fmt: function (v) { return fmtN(v, 0); } },
+        { key: 'mtbi', label: 'MTBI (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+        { key: 'mttr', label: 'MTTR (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+        { key: 'mwt', label: 'MWT (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+        { key: 'microCount', label: 'Dừng ngắn', num: true },
+        { key: 'repairH', label: 'Sửa (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+        { key: 'waitH', label: 'Chờ LK (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+        { key: 'pmH', label: 'PM (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+        { key: 'partsCostVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd },
+        { key: 'mesOnlinePct', label: 'MES %', num: true, fmt: fmtPct }
+      ];
+      var g = grid(cols, rows, {
+        onClick: canEd ? function (r) { openMachineProfileDialog(r); } : null
+      });
+      body.appendChild(h('div', { class: 'card', style: 'padding:0;flex:1;min-height:0;overflow:auto' }, g.el));
+    }, fail);
+  }
+
+  function openMachineProfileDialog(r) {
+    var driveSel = h('select', {}, [h('option', { value: '', text: '–' })].concat(DRIVES.map(function (x) {
+      return h('option', { value: x, text: x, selected: r.driveType === x });
+    })));
+    var yrIn = numInput('int', r.manufactureYear || '');
+    var stSel = h('select', {}, [h('option', { value: '', text: '–' })].concat(EQ_ST.map(function (x) {
+      return h('option', { value: x, text: x, selected: r.equipStatus === x });
+    })));
+    dialog('Hồ sơ kỹ thuật máy ' + r.code, [
+      field('Loại truyền động', driveSel),
+      field('Năm sản xuất', yrIn),
+      field('Trạng thái thiết bị', stSel)
+    ], function () {
+      return api('POST', '/api/kpiequip/machine-profile', {
+        machineId: r.machineId,
+        driveType: driveSel.value,
+        manufactureYear: Number(yrIn.value || 0),
+        equipStatus: stSel.value
+      }).then(function () { toast('Đã lưu hồ sơ máy ' + r.code); loadMachines(); });
+    });
+  }
+
+  // ---- TAB 3: NHAT KY HONG HOC & LINH KIEN
+  function loadBreakdowns() {
+    var ym = monthIn.value || curYm;
+    clear(body);
+    var mSel = sel(L.machines, null, true);
+    var allChk = h('input', { type: 'checkbox' });
+    var subBar = h('div', { class: 'bar' }, [
+      h('label', { text: 'Máy' }), mSel,
+      h('label', { style: 'display:inline-flex;align-items:center;gap:4px' }, [allChk, h('span', { text: 'Tất cả thời gian' })]),
+      btn('Lọc', fetchBd),
+      canEd ? btn('+ Thêm sự cố / LK', function () { openBdDialog(null); }, 'primary') : null
+    ]);
+    var listWrap = h('div', { class: 'card', style: 'padding:0;flex:1;min-height:0;overflow:auto' });
+    body.appendChild(subBar);
+    body.appendChild(listWrap);
+
+    function fetchBd() {
+      clear(listWrap);
+      listWrap.appendChild(h('div', { class: 'hint', style: 'padding:10px', text: 'Đang tải…' }));
+      var q = '?machineId=' + encodeURIComponent(mSel.value || 0) + (allChk.checked ? '' : '&month=' + encodeURIComponent(ym));
+      api('GET', '/api/kpiequip/breakdowns' + q).then(function (d) {
+        cache.bd = d;
+        clear(listWrap);
+        var cols = [
+          { key: 'Code', label: 'Mã' },
+          { key: 'StartTime', label: 'Phát sinh', fmt: fmtDT },
+          { key: 'MachineCode', label: 'Máy' },
+          { key: 'EventKind', label: 'Loại', fmt: function (v) { return v === 'MINOR_REPAIR' ? 'Sửa/LK ≤1h' : 'Hỏng lớn >1h'; } },
+          { key: 'CauseGroup', label: 'Nhóm nguyên nhân' },
+          { key: 'ComponentGroup', label: 'Cụm LK' },
+          { key: 'Description', label: 'Mô tả sự cố' },
+          { key: 'PartName', label: 'Linh kiện' },
+          { key: 'PartSource', label: 'Nguồn LK' },
+          { key: 'PartsCostVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd },
+          { key: 'Status', label: 'Trạng thái' }
+        ];
+        listWrap.appendChild(grid(cols, d.rows || [], {
+          onClick: canEd ? function (r) { openBdDialog(r); } : null
+        }).el);
+      }, fail);
+    }
+    fetchBd();
+  }
+
+  function dtLocalVal(v) {
+    if (!v) return '';
+    return String(v).replace(' ', 'T').slice(0, 16);
+  }
+
+  function openBdDialog(r) {
+    var mSel = sel(L.machines, r ? r.MachineId : null, false);
+    var kindSel = h('select', {}, [
+      h('option', { value: 'MAJOR', text: 'Hỏng lớn (> 1 giờ)', selected: !r || r.EventKind !== 'MINOR_REPAIR' }),
+      h('option', { value: 'MINOR_REPAIR', text: 'Sửa chữa / thay linh kiện nhỏ (≤ 1 giờ)', selected: r && r.EventKind === 'MINOR_REPAIR' })
+    ]);
+    var cgSel = h('select', {}, CAUSES.map(function (x) { return h('option', { value: x, text: x, selected: r && r.CauseGroup === x }); }));
+    var cpSel = h('select', {}, COMPS.map(function (x) { return h('option', { value: x, text: x, selected: r && r.ComponentGroup === x }); }));
+    var descIn = h('input', { type: 'text', value: (r && r.Description) || '' });
+    var partIn = h('input', { type: 'text', value: (r && r.PartName) || '' });
+    var srcSel = h('select', {}, [h('option', { value: '', text: '–' })].concat(SOURCES.map(function (x) {
+      return h('option', { value: x, text: x, selected: r && r.PartSource === x });
+    })));
+    var stIn = h('input', { type: 'datetime-local', value: r ? dtLocalVal(r.StartTime) : localInput(new Date()) });
+    var wsIn = h('input', { type: 'datetime-local', value: r ? dtLocalVal(r.WaitPartsStart) : '' });
+    var weIn = h('input', { type: 'datetime-local', value: r ? dtLocalVal(r.WaitPartsEnd) : '' });
+    var fxIn = h('input', { type: 'datetime-local', value: r ? dtLocalVal(r.FixedAt) : '' });
+    var repOv = numInput('num', r && r.RepairHoursOverride !== null && r.RepairHoursOverride !== undefined ? r.RepairHoursOverride : '');
+    var costIn = numInput('count', r ? (r.PartsCostVnd || 0) : 0);
+    var statSel = h('select', {}, STATUSES.map(function (x) { return h('option', { value: x, text: x, selected: r && r.Status === x }); }));
+    var noteIn = h('input', { type: 'text', value: (r && r.Note) || '' });
+
+    var extra = r ? [btn('Xóa phiếu', function () {
+      if (!confirm('Xóa phiếu sự cố ' + r.Code + '?')) return;
+      api('DELETE', '/api/kpiequip/breakdowns/' + r.BreakdownId).then(function () {
+        toast('Đã xóa ' + r.Code);
+        var ov = document.querySelector('.overlay'); if (ov) ov.remove();
+        loadBreakdowns();
+      }, fail);
+    }, 'danger')] : [];
+
+    dialog(r ? ('Sửa sự cố ' + r.Code) : 'Thêm sự cố hỏng hóc & linh kiện', [
+      field('Máy đúc', mSel),
+      field('Phân loại', kindSel),
+      field('Nhóm nguyên nhân', cgSel),
+      field('Cụm linh kiện (MTBR)', cpSel),
+      field('Mô tả sự cố', descIn),
+      field('Linh kiện cần thay', partIn),
+      field('Nguồn linh kiện', srcSel),
+      field('Thời điểm phát sinh', stIn),
+      field('Bắt đầu chờ linh kiện', wsIn),
+      field('Kết thúc chờ linh kiện', weIn),
+      field('Thời điểm sửa xong', fxIn),
+      field('Giờ sửa thực tế (để trống = tự tính)', repOv),
+      field('Chi phí linh kiện (VNĐ)', costIn),
+      field('Trạng thái xử lý', statSel),
+      field('Ghi chú', noteIn)
+    ], function () {
+      if (!descIn.value.trim()) { toast('Chưa nhập mô tả sự cố', true); return false; }
+      return api('POST', '/api/kpiequip/breakdowns', {
+        breakdownId: r ? r.BreakdownId : 0,
+        machineId: Number(mSel.value),
+        eventKind: kindSel.value,
+        causeGroup: cgSel.value,
+        componentGroup: cpSel.value,
+        description: descIn.value.trim(),
+        partName: partIn.value.trim(),
+        partSource: srcSel.value,
+        startTime: stIn.value,
+        waitPartsStart: wsIn.value,
+        waitPartsEnd: weIn.value,
+        fixedAt: fxIn.value,
+        repairHoursOverride: repOv.value === '' ? null : Number(repOv.value),
+        partsCostVnd: Number(String(costIn.value || '0').replace(/\./g, '')),
+        status: statSel.value,
+        note: noteIn.value.trim()
+      }).then(function () { toast('Đã lưu phiếu sự cố'); cache.sum = null; cache.mach = null; loadBreakdowns(); });
+    }, extra);
+  }
+
+  // ---- TAB 4: XU HUONG 3 NAM (12 / 24 / 36 THANG)
+  function loadTrend() {
+    clear(body);
+    var mSel = sel(L.machines, null, true);
+    var rangeSel = h('select', {}, [
+      h('option', { value: '12', text: '12 tháng' }),
+      h('option', { value: '24', text: '24 tháng' }),
+      h('option', { value: '36', text: '36 tháng (3 năm)', selected: true })
+    ]);
+    var subBar = h('div', { class: 'bar' }, [
+      h('label', { text: 'Phạm vi' }), mSel,
+      h('label', { text: 'Kỳ' }), rangeSel,
+      btn('Xem xu hướng', fetchTrend, 'primary')
+    ]);
+    var wrap = h('div', { class: 'card', style: 'padding:0;flex:1;min-height:0;overflow:auto' });
+    body.appendChild(subBar);
+    body.appendChild(wrap);
+
+    function fetchTrend() {
+      clear(wrap);
+      wrap.appendChild(h('div', { class: 'hint', style: 'padding:10px', text: 'Đang tải…' }));
+      var q = '?months=' + encodeURIComponent(rangeSel.value) + '&machineId=' + encodeURIComponent(mSel.value || 0) + '&month=' + encodeURIComponent(monthIn.value || curYm);
+      api('GET', '/api/kpiequip/trend' + q).then(function (d) {
+        cache.trend = d;
+        clear(wrap);
+        var cols = [
+          { key: 'month', label: 'Tháng' },
+          { key: 'isLocked', label: 'Chốt', fmt: function (v) { return v ? '🔒' : 'Mở'; } },
+          { key: 'oee', label: 'OEE', num: true, fmt: fmtPct },
+          { key: 'avail', label: 'Avail', num: true, fmt: fmtPct },
+          { key: 'perf', label: 'Perf', num: true, fmt: fmtPct },
+          { key: 'qual', label: 'Qual', num: true, fmt: fmtPct },
+          { key: 'runH', label: 'Chạy (h)', num: true, fmt: function (v) { return fmtN(v, 0); } },
+          { key: 'bdCount', label: 'Hỏng >1h', num: true },
+          { key: 'mtbf', label: 'MTBF (h)', num: true, fmt: function (v) { return fmtN(v, 0); } },
+          { key: 'mtbr', label: 'MTBR (h)', num: true, fmt: function (v) { return fmtN(v, 0); } },
+          { key: 'mtbi', label: 'MTBI (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+          { key: 'mttr', label: 'MTTR (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+          { key: 'mwt', label: 'MWT (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+          { key: 'microCount', label: 'Dừng ngắn', num: true },
+          { key: 'repairH', label: 'Sửa (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+          { key: 'waitH', label: 'Chờ LK (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
+          { key: 'partsCostVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd }
+        ];
+        wrap.appendChild(grid(cols, d.rows || [], { sort: false }).el);
+      }, fail);
+    }
+    fetchTrend();
+  }
+
+  // ---- MUC TIEU KPI THEO NAM
+  function openTargetsDialog() {
+    var yr = Number((monthIn.value || curYm).slice(0, 4));
+    api('GET', '/api/kpiequip/targets?year=' + yr).then(function (d) {
+      var rows = d.rows || [];
+      var inputs = [];
+      var flds = rows.map(function (r) {
+        var inp = numInput('num', r.TargetValue);
+        inputs.push({ code: r.KpiCode, inp: inp });
+        return field(r.KpiCode + ' · ' + r.KpiName + ' (' + r.Direction + ' ' + r.Unit + ')', inp);
+      });
+      dialog('Mục tiêu KPI Thiết bị năm ' + yr, flds, function () {
+        var items = inputs.map(function (x) { return { code: x.code, target: Number(x.inp.value || 0) }; });
+        return api('POST', '/api/kpiequip/targets', { year: yr, items: items }).then(function () {
+          toast('Đã lưu mục tiêu năm ' + yr);
+          loadCurrent(true);
+        });
+      });
+    }, fail);
+  }
+
+  // ---- XUAT EXCEL 5 SHEET
+  function exportExcel5Sheets() {
+    var ym = monthIn.value || curYm;
+    Promise.all([
+      api('GET', '/api/kpiequip/summary?month=' + encodeURIComponent(ym)),
+      api('GET', '/api/kpiequip/machines?month=' + encodeURIComponent(ym)),
+      api('GET', '/api/kpiequip/breakdowns?month=' + encodeURIComponent(ym)),
+      api('GET', '/api/kpiequip/trend?months=36&month=' + encodeURIComponent(ym))
+    ]).then(function (all) {
+      var sum = all[0], mach = all[1], bd = all[2], tr = all[3];
+      var s1 = [['STT', 'Nhóm KPI', 'Chỉ số KPI', 'ĐVT', 'Thực tế', 'Mục tiêu', 'Chênh lệch', 'Đánh giá']].concat(
+        (sum.kpis || []).map(function (x) { return [x.sort, x.group, x.name, x.unit, x.actual, x.target, x.diff, x.status]; })
+      );
+      var s2 = [['Mã máy', 'Dãy', 'Loại truyền động', 'Lực kẹp (Tấn)', 'Năm SX', 'Trạng thái', 'Kết nối MES (%)']].concat(
+        (mach.rows || []).map(function (r) { return [r.code, r.area, r.driveType, r.clampTon, r.manufactureYear, r.equipStatus, r.mesOnlinePct]; })
+      );
+      var s3 = [['Máy', 'OEE (%)', 'Avail (%)', 'Perf (%)', 'Qual (%)', 'Kế hoạch (h)', 'Chạy (h)', 'Hỏng >1h', 'Lượt sửa/LK', 'Sửa (h)', 'Chờ LK (h)', 'Dừng ngắn', 'PM (h)', 'MTBF (h)', 'MTBF 12T', 'MTBR (h)', 'MTBI (h)', 'MTTR (h)', 'MWT (h)', 'Chi phí LK']].concat(
+        (mach.rows || []).map(function (r) { return [r.code, r.oee, r.avail, r.perf, r.qual, r.plannedH, r.runH, r.bdCount, r.repCount, r.repairH, r.waitH, r.microCount, r.pmH, r.mtbf, r.mtbf12M, r.mtbr, r.mtbi, r.mttr, r.mwt, r.partsCostVnd]; })
+      );
+      var s4 = [['Mã', 'Phát sinh', 'Máy', 'Loại', 'Nhóm nguyên nhân', 'Cụm LK', 'Mô tả', 'Linh kiện', 'Nguồn', 'Chi phí LK', 'Trạng thái']].concat(
+        (bd.rows || []).map(function (r) { return [r.Code, fmtDT(r.StartTime), r.MachineCode, r.EventKind, r.CauseGroup, r.ComponentGroup, r.Description, r.PartName, r.PartSource, r.PartsCostVnd, r.Status]; })
+      );
+      var s5 = [['Tháng', 'Chốt', 'OEE (%)', 'Avail (%)', 'Perf (%)', 'Qual (%)', 'Chạy (h)', 'Hỏng >1h', 'MTBF (h)', 'MTBR (h)', 'MTBI (h)', 'MTTR (h)', 'MWT (h)', 'Dừng ngắn', 'Sửa (h)', 'Chờ LK (h)', 'Chi phí LK']].concat(
+        (tr.rows || []).map(function (r) { return [r.month, r.isLocked ? 'Đã chốt' : 'Mở', r.oee, r.avail, r.perf, r.qual, r.runH, r.bdCount, r.mtbf, r.mtbr, r.mtbi, r.mttr, r.mwt, r.microCount, r.repairH, r.waitH, r.partsCostVnd]; })
+      );
+      var buf = makeXlsx('Tổng quan KPI', s1, {
+        extraSheets: [
+          { name: 'Danh sách Máy', rows: s2 },
+          { name: 'Chi tiết KPI Máy', rows: s3 },
+          { name: 'Nhật ký Hỏng hóc & LK', rows: s4 },
+          { name: 'Xu hướng 36 Tháng', rows: s5 }
+        ]
+      });
+      dlBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'KPI_ThietBi_' + ym + '.xlsx');
+    }, fail);
+  }
+
+  loadSummary();
+}

@@ -104,3 +104,4 @@
 100_LyDoDungKhuVuc.sql      *
 101_DungNoiLyDoHetCa.sql    *
 103_LyDoDungChuanAI.sql     *
+104_KpiThietBi3Nam.sql      *
