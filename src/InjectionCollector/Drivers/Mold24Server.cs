@@ -41,8 +41,8 @@ namespace InjectionCollector.Drivers
         static TcpListener _listener;
         static bool _started;
         static volatile bool _shutdown;      // đặt trong Stop(): không mở lại cổng cho tới khi dịch vụ khởi động lại (ResetShutdown)
-        static volatile bool _warnedPcDate;
-        static DateTime _openFailAt = DateTime.MinValue;   // lần mở cổng lỗi gần nhất: không thử lại / log quá 1 lần mỗi 10 phút
+        static volatile bool _warnedPcDate;
+        static DateTime _openFailAt = DateTime.MinValue;   // lần mở cổng lỗi gần nhất: không thử lại / log quá 1 lần mỗi 10 phút
         static int _gen;                     // thế hệ lắng nghe: vòng Accept / phiên cũ tự thoát sau Stop()
 
         // ------------------------------------------------------------------ trạng thái 1 máy
@@ -317,11 +317,12 @@ namespace InjectionCollector.Drivers
             return buf;
         }
 
-        /// <summary>Bắt tay: Major 2, Minor 12, 0, 0, Enable 1, 8 byte cấu hình toàn 0 (TempUnit 0 = °C×10). Tổng 72 byte.</summary>
+        /// <summary>Bắt tay: Major 2, Minor 12 (hoặc 2.13.0.10 khi bật mold24PcDateSync), Enable 1, 8 byte cấu hình toàn 0 (TempUnit 0 = °C×10). Tổng 72 byte.</summary>
         static byte[] BuildHandshake()
         {
+            bool pcDate = SysSettings.Bool("mold24PcDateSync");
             var payload = new byte[28];
-            W32(payload, 0, 2); W32(payload, 4, 12); W32(payload, 8, 0); W32(payload, 12, 0); W32(payload, 16, 1);
+            W32(payload, 0, 2); W32(payload, 4, pcDate ? 13u : 12u); W32(payload, 8, 0); W32(payload, 12, pcDate ? 10u : 0u); W32(payload, 16, 1);
             return BuildFrame(1, 0x0100, 0, new Block { Cmd = 0x0100, SubCmd = 0, Status = 0, Data = payload });
         }
 
@@ -420,9 +421,21 @@ namespace InjectionCollector.Drivers
                         if (f.Cmd == 0x0400)
                         {
                             uint sub = f.Blocks.Count > 0 ? f.Blocks[0].SubCmd : 0u;
-                            // KHÔNG trả giờ PC cho SubCmd 71 (-PCDATE-): máy sẽ ghi đè đồng hồ CNC. Luôn ACK 1 block rỗng giữ SubCmd.
-                            if (sub == 71 && !_warnedPcDate) { _warnedPcDate = true; Log.Info(tag + ": máy xin giờ PC (0x0400 sub 71) – chỉ ACK rỗng, không đồng bộ giờ"); }
-                            Send(s, sendLock, BuildFrame(2, 0x0400, 0, new Block { Cmd = 0x0400, SubCmd = sub, Status = 0, Data = new byte[0] }));
+                            byte[] ackData = new byte[0];
+                            if (sub == 71 && SysSettings.Bool("mold24PcDateSync"))
+                            {
+                                // CE-MOLD24 (0x18c7c → 0x1dd38): chép 12 byte = 6 UInt16 LE năm,tháng,ngày,giờ,phút,giây → SetLocalTime + cnc_settimer; phải trả trong 2 s
+                                DateTime n = DateTime.Now; ackData = new byte[12];
+                                int[] v = { n.Year, n.Month, n.Day, n.Hour, n.Minute, n.Second };
+                                for (int i = 0; i < 6; i++) { ackData[2 * i] = (byte)v[i]; ackData[2 * i + 1] = (byte)(v[i] >> 8); }
+                                Log.Info(tag + ": máy xin giờ PC (sub 71) – trả " + n.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+                            }
+                            else if (sub == 71 && !_warnedPcDate)
+                            {
+                                _warnedPcDate = true;
+                                Log.Info(tag + ": máy xin giờ PC (0x0400 sub 71) – chỉ ACK rỗng, không đồng bộ giờ");
+                            }
+                            Send(s, sendLock, BuildFrame(2, 0x0400, 0, new Block { Cmd = 0x0400, SubCmd = sub, Status = 0, Data = ackData }));
                         }
                         else Send(s, sendLock, BuildFrame(2, f.Cmd, 0, null));
                     }

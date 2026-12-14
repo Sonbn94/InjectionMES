@@ -289,7 +289,9 @@ namespace MesWeb
         internal static List<NotifyApi.Incident> DetectFlap(NotifyApi.Rule rule)
         {
             var list = new List<NotifyApi.Incident>(); if (!Installed()) return list;
-            foreach (DataRow r in Sql.Query("SELECT e.MachineId, m.Code, COUNT(*) AS N FROM dbo.StatusEvent e JOIN dbo.Machine m ON m.MachineId = e.MachineId WHERE e.Status = 0 AND e.StartTime >= DATEADD(minute, -60, SYSDATETIME()) GROUP BY e.MachineId, m.Code").Rows)
+            // 14/12/2026: bỏ lần mất kết nối "đồng loạt" (≥ 5 máy cùng mất trong ±10 s = khởi động lại MesCollector / sự cố chung), không phải máy chập chờn
+            foreach (DataRow r in Sql.Query("SELECT e.MachineId, m.Code, COUNT(*) AS N FROM dbo.StatusEvent e JOIN dbo.Machine m ON m.MachineId = e.MachineId WHERE e.Status = 0 AND e.StartTime >= DATEADD(minute, -60, SYSDATETIME()) " +
+                "AND (SELECT COUNT(DISTINCT x.MachineId) FROM dbo.StatusEvent x WHERE x.Status = 0 AND x.StartTime >= DATEADD(second, -10, e.StartTime) AND x.StartTime <= DATEADD(second, 10, e.StartTime)) < 5 GROUP BY e.MachineId, m.Code").Rows)
             {
                 int n = Convert.ToInt32(r["N"]); if (n < rule.Thr) continue; int id = Convert.ToInt32(r["MachineId"]);
                 var i = new NotifyApi.Incident { Id = id, MachineId = id, Key = "FLAP:" + id };

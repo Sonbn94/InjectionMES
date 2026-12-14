@@ -1,23 +1,21 @@
-﻿CẬP NHẬT – 2026-12-14 16:17:53
-Gói: 2026-12-14p_agent_khsx_khuon
+﻿CẬP NHẬT – 2026-12-14 16:53:45
+Gói: 2026-12-14s_comm_flap_khoidong
 Lý do / nội dung:
-   Ngày: 14/12/2026
-   Lý do: Agent AI trả lời đúng KHSX theo ca, model, item, khuôn tương ứng và khuôn chưa lắp (đơn vị KHSX là sản phẩm EA, không phải shot).
-   Thay đổi: SQL 107_AgentKhsxKhuon.sql – cập nhật 3 view vw_AgentPlanNow / vw_AgentMoldOnMachine / vw_AgentMoldCounter (chỉ thêm cột cuối), thêm 2 view vw_AgentPlanShift, vw_AgentItemMold + GRANT mes_app, mes_agent_ro. Không Web, không Collector, không dừng dịch vụ.
-   Sau khi cài: khởi động lại tác vụ InjectionMES_AgentWorker (Agent chạy thẳng từ src\MesAgent, code Python đã sẵn).
-1. Chạy 107_AgentKhsxKhuon.sql ...
-   Changed database context to 'MES'.
-   107_AgentKhsxKhuon: xong
+   Sửa thông báo COMM_FLAP ("máy chập chờn") sai khi khởi động lại MesCollector: DetectFlap (CommMonitor.cs) bỏ qua các lần mất kết nối đồng loạt (từ 5 máy cùng Status=0 trong ±10 giây = khởi động lại MesCollector / sự cố chung). Ngày 14/12 khởi động lại 3 lần đã sinh 34 thông báo sai. Thử trên DB MES: cũ 34 máy, mới 0. Chỉ Web, không SQL, không Collector.
+2. Cập nhật Web (dịch vụ MesWeb)
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-14s_comm_flap_khoidong_20261214_165345\Web
+   + MesWeb.exe
+   Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    Health: DB=ok (0ms), MesCollector=ok (lag 0s)
    5 dòng cuối web_20261214.log:
-     2026-12-14 16:05:13 Đã nhận log KakaoTalk QC: KakaoTalk_20261214_160504_auto.txt (2655932 byte, IP fe80::434b:adf3:b31b:7ffc%8)
-     2026-12-14 16:06:08 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-14 16:07:02 Điều kiện đúc: tự lưu B-04 #1076 MOUNT
-     2026-12-14 16:13:11 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-14 16:15:09 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-14 16:51:03 Điều kiện đúc: tự lưu A-13 #1077 CHANGE (6 thông số đổi)
+     2026-12-14 16:51:09 Lý do dừng tự động: đã gán 3 sự kiện.
+     2026-12-14 16:53:45 === MesWeb đã dừng ===
+     2026-12-14 16:53:50 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-14 16:53:50 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-14p_agent_khsx_khuon_20261214_161753\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-14s_comm_flap_khoidong_20261214_165345\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

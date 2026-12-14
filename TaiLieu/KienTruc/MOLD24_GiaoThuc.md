@@ -101,7 +101,7 @@
 | `0x8000` (`32768`) | `0` | Truyền từng gói (chunk) file khuôn tải xuống | Hàm `0x19d78`. Trả ACK `MsgType=2, Cmd=0x8000`. |
 | `0x0400` (`1024`) | `1, 2, 3` | Trạng thái / danh sách truyền file khuôn | Trả ACK `MsgType=2, Cmd=0x0400, SubCmd=<giữ nguyên>`. |
 | `0x0400` (`1024`) | `11, 12, 21, 81` | Dữ liệu báo cáo (`\M24McRep.Dat`), AirShot, trạng thái | Trả ACK `MsgType=2, Cmd=0x0400, SubCmd=<giữ nguyên>`. |
-| **`0x0400`** (`1024`) | **`71`** | **`-PCDATE-`** (8 byte): Xin đồng bộ đồng hồ CNC | Kích hoạt khi `ServerVer >= 2.13.0.10`. Server trả `MsgType=2, Cmd=0x0400, SubCmd=71` kèm chuỗi ASCII 15 byte `"YYYYMMDDHHMMSS "` (`%04d%02d%02d%02d%02d%02d `) để máy gọi `cnc_settimer`. |
+| **`0x0400`** (`1024`) | **`71`** | **`-PCDATE-`** (8 byte): Xin đồng bộ đồng hồ CNC | Kích hoạt khi `ServerVer >= 2.13.0.10`. Server trả `MsgType=2, Cmd=0x0400, SubCmd=71`, `Status=0`, Data **12 byte nhị phân = 6 `UInt16` LE: năm, tháng, ngày, giờ, phút, giây**, trong vòng **2 s** sau khi máy hỏi (đính chính 14/12/2026 theo `CE-MOLD24_MIPS.exe` `0x18c7c` → `0x1dd38`: `memcpy` 12 byte → `SetLocalTime` (đồng hồ màn hình CE) + `cnc_settimer` ngày/giờ). Chuỗi ASCII 15 byte bị máy bỏ qua. |
 | **`0x0400`** (`1024`) | **`91`** | **Dữ liệu thường trực (`NormalData.mmf`)** | Hàm `0x1cf30`: đọc kích thước động `size` tại offset `+4` của `NormalData.mmf` rồi gửi nguyên khối `size` byte. Server trả ACK `MsgType=2, Cmd=0x0400, SubCmd=91`. |
 | **`0x10000`** (`65536`) | `0` | **Keep-Alive Heartbeat** (`"-DUMMY1-"`, 8 byte) | Trả ACK 24 byte (`MsgType=2, Cmd=0x10000, Status=0, BlockCount=0`). |
 
@@ -118,7 +118,7 @@
 | Offset | Kích thước | Kiểu | Ý nghĩa & Giá trị khuyên dùng |
 | :--- | :--- | :--- | :--- |
 | `0..3` | 4 byte | `UInt32` | `ServerVerMajor` (ví dụ `2`). |
-| `4..7` | 4 byte | `UInt32` | `ServerVerMinor` (ví dụ `12` để giữ nguyên độ phân giải không chia 10 làm tròn ở `0x0020`; hoặc `>= 15` nếu muốn mở thêm tính năng `-PCDATE-` & `NormalData.mmf`). |
+| `4..7` | 4 byte | `UInt32` | `ServerVerMinor` (ví dụ `12` để giữ nguyên độ phân giải không chia 10 làm tròn ở `0x0020`; Collector dùng `13` + Rev `10` = **2.13.0.10** khi bật `mold24PcDateSync` để mở `-PCDATE-`; vẫn dưới mốc 2.15 nên không đổi cách làm tròn — xem bảng mốc phiên bản ở mục 4.3). |
 | `8..11` | 4 byte | `UInt32` | `ServerVerBuild` (ví dụ `0`). |
 | `12..15` | 4 byte | `UInt32` | `ServerVerRev` (ví dụ `0`). Máy ghép `ServerVer = (v0<<24)\|(v1<<16)\|(v2<<8)\|v3`. |
 | **`16..19`** | 4 byte | `Int32` | **`EnableFlag` — BẮT BUỘC KHÁC `0` (gửi `1`)**. Nếu gửi `0`, máy bật cờ khóa `this+17580 = 1` và từ chối gửi toàn bộ dữ liệu. |
@@ -144,6 +144,19 @@
 | `48..51` | 4 byte | `UInt32` | Hằng số `480` (`0x01E0`). |
 
 ---
+
+
+### 4.3. Mốc phiên bản `ServerVer` máy kiểm (dịch ngược `CE-MOLD24_MIPS.exe` v14.0.0.0, 14/12/2026)
+
+Máy lưu `ServerVer` ở `this+17740` (`0x454c`) và so sánh `sltu` với các hằng sau. Không có mốc nào dưới 2.13.0.0, nên 2.12.0.0 và 2.13.0.x chỉ khác ở 2 dòng đầu.
+
+| Mốc | Địa chỉ so sánh | Tác dụng đã xác minh |
+| :--- | :--- | :--- |
+| `2.13.0.0` (`0x020D0000`) | `0x222b8`, `0x1e790` | Máy tự đẩy gói `0x0040` (trạng thái hiện thời) mỗi **8 s** (bộ đếm × chu kỳ ≥ 8000 ms). Collector chỉ ACK. |
+| `2.13.0.10` (`0x020D000A`) | `0x17ca4` (lúc bắt tay), `0x22374` | Bật cờ `this+17672` → xin giờ `-PCDATE-` ngay sau bắt tay và **lặp lại mỗi 30 phút** (`0x1B7740` = 1.800.000 ms). |
+| `2.15.0.0`, `2.17.0.3`, `2.18.0.0`, `2.20.0.0` | `0x16a0c`, `0x1c670`, `0x1c898`, `0x167c0`, `0x1d5d0`, `0x144b8`… | Chưa phân tích; Collector không vượt các mốc này. |
+
+**Xử lý trả lời `-PCDATE-` (`0x18c7c`):** bỏ qua nếu block `Status ≠ 0`, nếu trả lời tới sau **2000 ms** kể từ lúc máy hỏi (`GetTickCount`), hoặc Data < 12 byte. Sau đó `memcpy` 12 byte (6 `UInt16` LE: năm, tháng, ngày, giờ, phút, giây) → hàm `0x1dd38`: nếu khác giờ hiện tại thì gọi `SetLocalTime` (COREDLL #24 — **đồng hồ màn hình HMI Windows CE**), thành công mới gọi `cnc_settimer` cho ngày rồi giờ (đồng hồ CNC). Hai đồng hồ này độc lập: ghi CNC qua FOCAS **không** đổi giờ màn hình, kể cả sau khi tắt/bật máy (đo A-03, A-23 ngày 14/12).
 
 ## 5. Đặc tả chi tiết gói Dữ liệu Thời gian thực (`CommandId = 0x0020`)
 
@@ -278,5 +291,5 @@
 
 1. **Khởi tạo:** Mở TCP Listener trên cổng **`9100`**, chấp nhận nhiều máy đúc đồng thời (mỗi máy 1 luồng/Task độc lập).
 2. **Handshake (bắt buộc):** Ngay khi `Accept` kết nối TCP từ máy đúc, Server **chủ động gửi trước** gói `0x0100` (`72` byte, `EnableFlag = 1`, `TempUnit = 0` — đính chính #1). Chờ nhận gói phản hồi `MsgType = 2, CommandId = 0x0100` (`96` byte) để đọc `MachineID` và đánh dấu phiên sẵn sàng.
-3. **Vòng lặp nhận & ACK:** Luôn chạy vòng lặp đọc theo khung `TotalPacketLength` (`4` byte đầu) → đọc nốt `TotalPacketLength - 4` byte. Mọi gói có `MsgType = 1` do máy đẩy lên (`0x0002`, `0x0004`, `0x0040`, `0x0400`, `0x10000`) đều phải trả ACK `MsgType = 2` ngay lập tức (riêng `0x0400 / SubCmd = 71` trả kèm chuỗi giờ hiện tại 15 byte `"YYYYMMDDHHMMSS "`).
+3. **Vòng lặp nhận & ACK:** Luôn chạy vòng lặp đọc theo khung `TotalPacketLength` (`4` byte đầu) → đọc nốt `TotalPacketLength - 4` byte. Mọi gói có `MsgType = 1` do máy đẩy lên (`0x0002`, `0x0004`, `0x0040`, `0x0400`, `0x10000`) đều phải trả ACK `MsgType = 2` ngay lập tức (riêng `0x0400 / SubCmd = 71` trả kèm giờ hiện tại 12 byte nhị phân = 6 `UInt16` năm/tháng/ngày/giờ/phút/giây, trong 2 s).
 4. **Thu thập chu kỳ (Polling):** Khi đã Handshake xong, định kỳ mỗi **`500–1000 ms`** gửi gói `0x0020` (`24` byte) để nhận trọn `10.000` byte gồm trạng thái máy, bộ đếm shot, nhiệt độ thực tế các vùng nòng nhựa, nhiệt độ thiết bị phụ trợ, bản nhị phân `\actual.dat` và khối `Promoni.mmf` `4.012` byte. Đồng thời giữ chu kỳ gửi `< 5` phút để không bao giờ chạm Watchdog `300.000 ms` của máy đúc.

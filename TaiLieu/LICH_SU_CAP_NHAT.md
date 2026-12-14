@@ -8,6 +8,30 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-14 (s) – Sửa thông báo COMM_FLAP sai khi khởi động lại MesCollector (gói `2026-12-14s_comm_flap_khoidong`)
+- **Nguyên nhân:** mỗi lần khởi động lại `MesCollector`, mọi máy bị ghi StatusEvent Status=0 → `DetectFlap` coi là "máy chập chờn". Ngày 14/12 khởi động lại 3 lần sinh 34 thông báo sai (16:28–16:49).
+- **Nội dung:** `src/MesWeb/CommMonitor.cs` `DetectFlap` bỏ qua các lần mất kết nối đồng loạt (≥ 5 máy cùng Status=0 trong ±10 giây). Chỉ Web, không SQL/Collector.
+- **Đã kiểm:** truy vấn DB MES: cũ 34 máy, mới 0; build 0 lỗi; thử `#comm`, `#notify` trên MES_THU 0 lỗi.
+- **Hoàn nguyên:** chép `Backup\...\Web` về `Web` (dừng/khởi động `MesWeb`).
+- **Đã cài:** 2026-12-14 16:53 – THÀNH CÔNG; MesWeb Running, http://localhost:8080 trả 200.
+- **Backup:** `C:\InjectionMES\Backup\2026-12-14s_comm_flap_khoidong_20261214_165345`
+
+## 2026-12-14 (r) – Sửa định dạng trả giờ cho MOLD 24i: 12 byte nhị phân (gói `2026-12-14r_mold24_gio_nhiphan`)
+- **Nguyên nhân:** gói `-PCDATE-` (0x0400 sub 71) trước đây trả chuỗi ASCII 15 byte nên máy bỏ qua, giờ không đổi (dịch ngược CE-MOLD24_MIPS.exe 0x18c7c→0x1dd38).
+- **Định dạng đúng:** 12 byte nhị phân = 6 UInt16 little-endian năm/tháng/ngày/giờ/phút/giây; máy memcpy 12 byte → SetLocalTime (đồng hồ màn hình CE) + cnc_settimer.
+- **Nội dung:** sửa `src/InjectionCollector/Drivers/Mold24Server.cs`; đính chính `TaiLieu/KienTruc/MOLD24_GiaoThuc.md`. Chỉ Collector, không SQL/Web.
+- **Hoàn nguyên:** tắt `mold24PcDateSync` (Quản trị → Cài đặt) + khởi động lại `MesCollector`, hoặc khôi phục Collector từ Backup.
+- **Đã cài:** 2026-12-14 16:48 – THÀNH CÔNG; MesCollector Running, log không ERROR; 5 máy (A-22, A-11, B-05, B-02, A-03) đã nhận giờ sau cài.
+- **Backup:** `C:\InjectionMES\Backup\2026-12-14r_mold24_gio_nhiphan_20261214_164836`
+
+## 2026-12-14 (q) – Cài đặt đồng bộ giờ máy MOLD 24i (FANUC A-03) theo máy chủ (gói `2026-12-14q_mold24_dongbo_gio`)
+- **Lý do:** thử đồng bộ giờ máy FANUC A-03 (giờ HMI chậm ~4 phút).
+- **Nội dung:** thêm cài đặt `mold24PcDateSync` (nhóm Collector, **mặc định TẮT**) trong `SysSettings.cs` + `Drivers/Mold24Server.cs`. Khi bật: bắt tay MOLD 24i báo ServerVer 2.13.0.10 và trả giờ máy chủ cho gói xin giờ `-PCDATE-` (0x0400 sub 71). Tắt = hành vi cũ nguyên vẹn, nên cài gói không đổi gì.
+- **Bật / hoàn nguyên:** Quản trị → Cài đặt → bật/tắt `mold24PcDateSync` rồi khởi động lại Collector (`MesCollector`). Hoàn nguyên: tắt cờ + khởi động lại Collector, hoặc khôi phục bản Collector từ Backup bên dưới.
+- **Rủi ro:** bật có thể làm đổi thang nhiệt độ ở lệnh 0x0020 → sau khi bật PHẢI kiểm nhiệt độ A-03 trên MES; lệch thì tắt cờ ngay.
+- **Đã kiểm:** build Collector 0 lỗi, `node --check` đạt, dịch vụ chạy sau cài. **Chưa thử trên máy thật** (cờ chưa bật).
+- **Backup:** `C:\InjectionMES\Backup\2026-12-14q_mold24_dongbo_gio_20261214_162504`
+
 ## 2026-12-14 (p) – Agent AI hiểu KHSX theo ca, model / item và khuôn tương ứng (gói `2026-12-14p_agent_khsx_khuon`)
 - **Lý do:** Agent trả lời KHSX còn nhầm đơn vị (gọi số lượng kế hoạch là "shot") và không liệt kê được model / item / khuôn tương ứng, khuôn chưa lắp.
 - **Nội dung:**
@@ -3245,3 +3269,9 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14o_fanuc_x8_mocua_emg** lúc 2026-12-14 14:16:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14o_fanuc_x8_mocua_emg_20261214_141623`
 
 > **Đã cài gói 2026-12-14p_agent_khsx_khuon** lúc 2026-12-14 16:17:54 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14p_agent_khsx_khuon_20261214_161753`
+
+> **Đã cài gói 2026-12-14q_mold24_dongbo_gio** lúc 2026-12-14 16:25:14 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14q_mold24_dongbo_gio_20261214_162504`
+
+> **Đã cài gói 2026-12-14r_mold24_gio_nhiphan** lúc 2026-12-14 16:48:44 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14r_mold24_gio_nhiphan_20261214_164836`
+
+> **Đã cài gói 2026-12-14s_comm_flap_khoidong** lúc 2026-12-14 16:53:54 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14s_comm_flap_khoidong_20261214_165345`
