@@ -149,7 +149,7 @@ function pageKpiEquip(page) {
         { key: 'status', label: 'Đánh giá', fmt: stBadge }
       ];
       body.appendChild(h('h4', { text: 'Bảng tổng hợp 17 chỉ số KPI' }));
-      body.appendChild(grid(kCols, d.kpis || [], { sort: false }));
+      body.appendChild(grid(d.kpis || [], kCols, { noSort: true }));
 
       var cCols = [
         { key: 'cause', label: 'Nhóm nguyên nhân' },
@@ -168,8 +168,8 @@ function pageKpiEquip(page) {
         { key: 'costVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd }
       ];
       var split = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px' }, [
-        h('div', { class: 'anaout' }, [h('h4', { text: 'Phân tích theo nhóm nguyên nhân' }), grid(cCols, d.causes || [], { sort: false })]),
-        h('div', { class: 'anaout' }, [h('h4', { text: 'MTBR theo cụm linh kiện' }), grid(compCols, d.components || [], { sort: false })])
+        h('div', { class: 'anaout' }, [h('h4', { text: 'Phân tích theo nhóm nguyên nhân' }), grid(d.causes || [], cCols, { noSort: true })]),
+        h('div', { class: 'anaout' }, [h('h4', { text: 'MTBR theo cụm linh kiện' }), grid(d.components || [], compCols, { noSort: true })])
       ]);
       body.appendChild(split);
     }, fail);
@@ -208,8 +208,8 @@ function pageKpiEquip(page) {
         { key: 'partsCostVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd },
         { key: 'mesOnlinePct', label: 'MES %', num: true, fmt: fmtPct }
       ];
-      var g = grid(cols, rows, {
-        onClick: canEd ? function (r) { openMachineProfileDialog(r); } : null
+      var g = grid(rows, cols, {
+        onRow: canEd ? function (r) { openMachineProfileDialog(r); } : null
       });
       body.appendChild(g);
     }, fail);
@@ -273,8 +273,8 @@ function pageKpiEquip(page) {
           { key: 'PartsCostVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd },
           { key: 'Status', label: 'Trạng thái' }
         ];
-        listWrap.appendChild(grid(cols, d.rows || [], {
-          onClick: canEd ? function (r) { openBdDialog(r); } : null
+        listWrap.appendChild(grid(d.rows || [], cols, {
+          onRow: canEd ? function (r) { openBdDialog(r); } : null
         }));
       }, fail);
     }
@@ -400,7 +400,7 @@ function pageKpiEquip(page) {
           { key: 'waitH', label: 'Chờ LK (h)', num: true, fmt: function (v) { return fmtN(v, 1); } },
           { key: 'partsCostVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd }
         ];
-        wrap.appendChild(grid(cols, d.rows || [], { sort: false }));
+        wrap.appendChild(grid(d.rows || [], cols, { noSort: true }));
       }, fail);
     }
     fetchTrend();
