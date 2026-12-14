@@ -130,6 +130,7 @@ namespace MesWeb
         {
             { ".html", "text/html; charset=utf-8" }, { ".js", "application/javascript; charset=utf-8" },
             { ".css", "text/css; charset=utf-8" }, { ".svg", "image/svg+xml" }, { ".png", "image/png" },
+            { ".jpg", "image/jpeg" }, { ".jpeg", "image/jpeg" }, { ".webp", "image/webp" },
             { ".ico", "image/x-icon" }, { ".json", "application/json; charset=utf-8" },
             { ".webmanifest", "application/manifest+json; charset=utf-8" },   // cài web-app lên điện thoại
             { ".cer", "application/x-x509-ca-cert" },                        // chứng chỉ gốc HTTPS để điện thoại tin cậy
@@ -500,11 +501,18 @@ namespace MesWeb
             var res = http.Response;
             if (http.Request.HttpMethod != "GET" && http.Request.HttpMethod != "HEAD") { res.StatusCode = 405; return; }
             if (path == "/" || path == "") path = "/index.html";
-            string rel;
-            try { rel = Uri.UnescapeDataString(path).TrimStart('/').Replace('/', Path.DirectorySeparatorChar); }
-            catch (UriFormatException) { res.StatusCode = 400; return; }
-            string full = Path.GetFullPath(Path.Combine(_root, rel));
-            string ext = Path.GetExtension(full);
+            string rel, full, ext;
+            try
+            {
+                rel = Uri.UnescapeDataString(path).TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
+                full = Path.GetFullPath(Path.Combine(_root, rel));
+                ext = Path.GetExtension(full);
+            }
+            catch (Exception ex) when (ex is UriFormatException || ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
+            {
+                res.StatusCode = 400;
+                return;
+            }
             // chỉ phục vụ file nằm TRONG wwwroot và có đuôi cho phép
             if (!full.StartsWith(_root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !Mime.ContainsKey(ext) || !File.Exists(full))
             {

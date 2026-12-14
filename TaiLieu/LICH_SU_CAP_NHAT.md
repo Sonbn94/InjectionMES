@@ -8,6 +8,17 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-14 (a–b) – Triển khai đợt cải tiến lộ trình LT-04..LT-08 & vá MIME ảnh hướng dẫn (gói `2026-12-14a_lo_trinh_lt04_08`, `2026-12-14b_mime_jpg_huongdan`)
+- **Lý do:** anh Sơn duyệt triển khai toàn bộ đợt cải tiến lộ trình kỹ thuật (LT-04 siết log `catch {}` rỗng, LT-05 tách `MesAgent\agent\db.py`, LT-07 tách 37 ảnh `huongdan.html`, LT-08 chuẩn hóa 54 mã màu `app.css`) lên production.
+- **Nội dung:**
+  - `MesWeb.exe`: siết log 9 vị trí `catch {}` nghiệp vụ (`Api`, `Api.Downtime`, `PlanWeek`, `Auth`, `MoldShot.Readings`, `Vpn`, `MenuLayout`, `CrewOnline`); `WebServer.cs` bổ sung MIME `.jpg`/`.jpeg`/`.webp` phục vụ `/huongdan-img/*` và bắt lỗi URL sai định dạng (HTTP 400); thêm `InternalsVisibleTo("MesUnitTests")`.
+  - `Web\wwwroot\`: tối ưu `huongdan.html` (**4.141 KB → 69 KB**) + 37 ảnh tĩnh lazy-load `huongdan-img\*`; chuẩn hóa 54 mã màu cứng `app.css` sang biến `:root`; cập nhật mã giao diện `26be1850` trong `index.html`/`sw.js`.
+  - `MesCollector.exe`: siết log 3 vị trí `catch {}` trong `MachineRunner.cs`.
+  - `src\MesAgent\agent\`: tách `db.py` (1.792 dòng) thành 4 module Mixin dưới 900 dòng (`db.py`, `db_outbox.py`, `db_queries.py`, `db_chat.py`).
+  - Không thay đổi SQL.
+- **Kiểm tra:** `Scripts\chay_unit_test.bat` 10/10 PASS; `MES_THU` `KiemTraApi.mjs` 61 API + 5 bảo mật 0 lỗi; `ChayKiemTra.bat --trang=overview,guide,downtime,oee` 4 trang × 3 cỡ – 0 lỗi; sau cài xác minh trực tiếp production `http://localhost:8080/api/health` (`DB=ok 0ms`, `MesCollector=ok lag 0s`), `/huongdan.html` HTTP 200 (69 KB), `/huongdan-img/06_tong_quan.jpg` HTTP 200 (88,2 KB, `image/jpeg`). **ĐÃ CÀI 14/12 10:47**.
+- **Quay lại:** `Backup\2026-12-14a_lo_trinh_lt04_08_20261214_104555\` (`Web` & `Collector`) và `Backup\2026-12-14b_mime_jpg_huongdan_20261214_104655\Web`.
+
 ## 2026-12-11c_oee_excel_mau – Xuất Excel OEE theo mẫu 3 sheet; bỏ cột Chất lượng
 - **Lý do:** anh Sơn 11/12: file Excel xuất phải giống mẫu (báo cáo có tiêu đề, ô KPI, Top 10 lý do dừng, tổng hợp theo máy, chi tiết ca × máy, danh sách từng lần dừng); bỏ cột Chất lượng ở web và Excel, sau này cần thì thêm lại.
 - **Thay đổi:** pp.js: bỏ cột \"Chất lượng\" khỏi 2 bảng trang HS tổng hợp; viết lại oeeExportExcel (+ oeeBuildXlsx, xlStyleBook, xlSheet, oeeAggRows) xuất 3 sheet: **Tổng hợp** (KPI, theo ca có Tổ, Top 10 lý do dừng, theo máy kèm lý do dừng nhiều nhất), **Chi tiết ca - máy** (khuôn, Cav, KH ca, giờ, hiệu suất, phút dừng theo từng lý do), **Danh sách dừng** (từng lần dừng, nhóm lý do, có KH, người nhập, ghi chú). Dữ liệu lấy từ /api/oee, /api/oee/shift-detail, /api/downtime; lần dừng tính vào ca × máy chứa giờ bắt đầu. makeXlsx thêm tùy chọn 
@@ -3115,3 +3126,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-12u_dung_noi_ly_do_het_ca** lúc 2026-12-12 16:08:38 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12u_dung_noi_ly_do_het_ca_20261212_160821`
 
 > **Đã cài gói 2026-12-12v_cap_nhat_mes** lúc 2026-12-12 16:39:43 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-12v_cap_nhat_mes_20261212_163935`
+
+> **Đã cài gói 2026-12-14a_lo_trinh_lt04_08** lúc 2026-12-14 10:46:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14a_lo_trinh_lt04_08_20261214_104555`
+
+> **Đã cài gói 2026-12-14b_mime_jpg_huongdan** lúc 2026-12-14 10:47:03 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14b_mime_jpg_huongdan_20261214_104655`
