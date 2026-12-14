@@ -38,7 +38,7 @@ function pageKpiEquip(page) {
     ]);
   }
 
-  var tabBar = h('div', { class: 'subtabs' });
+  var tabBar = h('div', { class: 'tabs' });
   var tabs = [
     ['summary', 'Tổng quan KPI'],
     ['machines', 'Chi tiết Máy'],
@@ -47,25 +47,25 @@ function pageKpiEquip(page) {
   ];
   var tabBtns = {};
   tabs.forEach(function (t) {
-    var b = h('button', { type: 'button', class: 'subtab' + (t[0] === tab ? ' on' : ''), text: t[1], onclick: function () { setTab(t[0]); } });
+    var b = h('button', { type: 'button', class: t[0] === tab ? 'on' : '', text: t[1], onclick: function () { setTab(t[0]); } });
     tabBtns[t[0]] = b;
     tabBar.appendChild(b);
   });
 
   var lockInfo = h('span', { class: 'hint' });
-  var btnLock = isAdm ? btn('Chốt tháng', function () { toggleLock(); }) : null;
-  var btnRecalc = isAdm ? btn('Tính lại', function () { doSnapshot('recalc'); }) : null;
-  var btnTargets = isAdm ? btn('Mục tiêu KPI', openTargetsDialog) : null;
-  var btnExport = btn('Xuất Excel (5 sheet)', exportExcel5Sheets);
+  var btnLock = isAdm ? btn('Chốt tháng', function () { toggleLock(); }, '', 'lock') : null;
+  var btnRecalc = isAdm ? btn('Tính lại', function () { doSnapshot('recalc'); }, '', 'refresh') : null;
+  var btnTargets = isAdm ? btn('Mục tiêu', openTargetsDialog, '', 'target') : null;
+  var btnExport = btn('Xuất Excel', exportExcel5Sheets, '', 'file-spreadsheet');
   var bar = h('div', { class: 'bar' }, [
     h('label', { text: 'Tháng' }), monthIn,
-    btn('Xem', function () { loadCurrent(true); }, 'primary'),
+    btn('Xem', function () { loadCurrent(true); }, 'primary', 'refresh'),
     btnExport, btnTargets, btnRecalc, btnLock, lockInfo
   ]);
 
-  var body = h('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:auto' });
-  page.appendChild(bar);
+  var body = h('div', { class: 'anaout anaprog', style: 'gap:10px;overflow:auto' });
   page.appendChild(tabBar);
+  page.appendChild(bar);
   page.appendChild(body);
 
   function setTab(t) {
@@ -128,7 +128,7 @@ function pageKpiEquip(page) {
       var mttrV = km.MTTR && km.MTTR.actual;
       var mwtV = km.MWT && km.MWT.actual;
 
-      var cards = h('div', { class: 'anarow' }, [
+      var cards = h('div', { class: 'anakpi' }, [
         kpiBox('OEE xưởng', fmtPct(oeeV), 'A ' + fmtPct(avV), oeeV >= 80 ? 'var(--run)' : oeeV >= 60 ? 'var(--idle)' : 'var(--alarm)'),
         kpiBox('MTBF (Hỏng >1h)', fmtN(mtbfV, 0) + ' h', '12T: ' + fmtN(t.mtbf12M, 0) + ' h (' + (t.bd12M || 0) + ' lần)', 'var(--accent-ink)'),
         kpiBox('MTBR (Sửa/LK)', fmtN(mtbrV, 0) + ' h', '12T: ' + fmtN(t.mtbr12M, 0) + ' h (' + (t.rep12M || 0) + ' lượt)', 'var(--accent-ink)'),
@@ -148,8 +148,8 @@ function pageKpiEquip(page) {
         { key: 'diff', label: 'Chênh lệch', num: true, fmt: function (v, r) { return v === null || v === undefined ? '–' : (v > 0 ? '+' : '') + kpiValFmt(v, r.unit); } },
         { key: 'status', label: 'Đánh giá', fmt: stBadge }
       ];
-      var g1 = grid(kCols, d.kpis || [], { sort: false });
-      body.appendChild(h('div', { class: 'card', style: 'padding:0;overflow:auto' }, g1.el));
+      body.appendChild(h('h4', { text: 'Bảng tổng hợp 17 chỉ số KPI' }));
+      body.appendChild(grid(kCols, d.kpis || [], { sort: false }).el);
 
       var cCols = [
         { key: 'cause', label: 'Nhóm nguyên nhân' },
@@ -168,8 +168,8 @@ function pageKpiEquip(page) {
         { key: 'costVnd', label: 'Chi phí LK', num: true, fmt: fmtVnd }
       ];
       var split = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px' }, [
-        h('div', { class: 'card', style: 'padding:0;overflow:auto' }, grid(cCols, d.causes || [], { sort: false }).el),
-        h('div', { class: 'card', style: 'padding:0;overflow:auto' }, grid(compCols, d.components || [], { sort: false }).el)
+        h('div', { class: 'anaout' }, [h('h4', { text: 'Phân tích theo nhóm nguyên nhân' }), grid(cCols, d.causes || [], { sort: false }).el]),
+        h('div', { class: 'anaout' }, [h('h4', { text: 'MTBR theo cụm linh kiện' }), grid(compCols, d.components || [], { sort: false }).el])
       ]);
       body.appendChild(split);
     }, fail);
@@ -211,7 +211,7 @@ function pageKpiEquip(page) {
       var g = grid(cols, rows, {
         onClick: canEd ? function (r) { openMachineProfileDialog(r); } : null
       });
-      body.appendChild(h('div', { class: 'card', style: 'padding:0;flex:1;min-height:0;overflow:auto' }, g.el));
+      body.appendChild(g.el);
     }, fail);
   }
 
@@ -247,9 +247,9 @@ function pageKpiEquip(page) {
       h('label', { text: 'Máy' }), mSel,
       h('label', { style: 'display:inline-flex;align-items:center;gap:4px' }, [allChk, h('span', { text: 'Tất cả thời gian' })]),
       btn('Lọc', fetchBd),
-      canEd ? btn('+ Thêm sự cố / LK', function () { openBdDialog(null); }, 'primary') : null
+      canEd ? btn('Thêm sự cố / LK', function () { openBdDialog(null); }, 'primary', 'plus') : null
     ]);
-    var listWrap = h('div', { class: 'card', style: 'padding:0;flex:1;min-height:0;overflow:auto' });
+    var listWrap = h('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column' });
     body.appendChild(subBar);
     body.appendChild(listWrap);
 
@@ -370,7 +370,7 @@ function pageKpiEquip(page) {
       h('label', { text: 'Kỳ' }), rangeSel,
       btn('Xem xu hướng', fetchTrend, 'primary')
     ]);
-    var wrap = h('div', { class: 'card', style: 'padding:0;flex:1;min-height:0;overflow:auto' });
+    var wrap = h('div', { style: 'flex:1;min-height:0;display:flex;flex-direction:column' });
     body.appendChild(subBar);
     body.appendChild(wrap);
 
