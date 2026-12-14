@@ -298,8 +298,19 @@ class OutboxDbMixin:
             if k == "SHIFT_HANDOVER":
                 cur.execute(
                     "UPDATE dbo.AgentOutbox SET Status = 'DISMISSED', UpdatedAt = SYSDATETIME() "
-                    "WHERE Kind = 'SHIFT_HANDOVER' AND Status = 'NEW' AND CreatedAt >= DATEADD(hour, -18, SYSDATETIME())"
+                    "WHERE Kind = 'SHIFT_HANDOVER' AND Status = 'NEW'"
                 )
+            elif k == "ALERT" and machine_code and dedup_key and "|" in dedup_key:
+                ev_prefix = dedup_key.split("|", 1)[0].strip().upper()
+                if ev_prefix in ("PARAM_DIFF", "MICRO_STOP_CLUSTER", "PARAM_CHURN"):
+                    cur.execute(
+                        "UPDATE dbo.AgentOutbox "
+                        "SET Status = 'RESOLVED', UpdatedAt = SYSDATETIME(), "
+                        "    BodyMd = BodyMd + CHAR(10) + CHAR(10) + N'*(Đã tự đóng khi có cảnh báo mới cùng loại)*' "
+                        "WHERE Kind = 'ALERT' AND Status IN ('NEW', 'ACK') "
+                        "AND MachineCode = ? AND DedupKey LIKE ? ESCAPE '\\'",
+                        (machine_code, f"{self._escape_like_prefix(ev_prefix + '|')}%"),
+                    )
             cur.execute(
                 "INSERT INTO dbo.AgentOutbox "
                 "(Kind, Severity, MachineCode, RefTaskId, DedupKey, ShiftDate, ShiftId, Title, BodyMd, KakaoText) "

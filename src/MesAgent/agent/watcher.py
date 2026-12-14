@@ -552,6 +552,8 @@ class AgentWatcher:
         drift_th = float(self.cfg.get("alert_resolve_drift_min", 270))
         nomc_hours = float(self.cfg.get("alert_resolve_nomc_hours", 12))
         nomc_min_th = nomc_hours * 60.0
+        stale_hours = float(self.cfg.get("alert_resolve_stale_hours", 36))
+        stale_min_th = stale_hours * 60.0
 
         bat_hints = ("battery", "pin thấp", "pin thap", "pin plc", "pin yếu", "pin yeu")
         resolved = 0
@@ -583,9 +585,11 @@ class AgentWatcher:
                     if since_dt is not None:
                         status_min = (now - since_dt).total_seconds() / 60.0
 
-                if alert_type == "STOP_ESCALATION":
+                if alert_type in ("STOP_ESCALATION", "DOWNTIME_SUBMIT"):
                     if age_min >= stop_th and is_running and status_min >= stop_th:
                         note = f"máy đã chạy lại {int(status_min)} phút"
+                    elif age_min >= stale_min_th:
+                        note = f"hết hạn sau {int(stale_hours)} giờ không cập nhật"
                 elif alert_type == "CRITICAL_ALARM":
                     haystack = f"{dk}\n{title}".lower()
                     if any(k in haystack for k in bat_hints):
@@ -620,6 +624,8 @@ class AgentWatcher:
                 elif alert_type in ("MICRO_STOP_CLUSTER", "PARAM_CHURN", "PARAM_DIFF"):
                     if age_min >= stable_th and is_running and status_min >= stable_th:
                         note = f"máy đã chạy ổn định {int(status_min)} phút"
+                    elif age_min >= stale_min_th:
+                        note = f"hết hạn sau {int(stale_hours)} giờ không cập nhật"
 
             if not note:
                 continue
