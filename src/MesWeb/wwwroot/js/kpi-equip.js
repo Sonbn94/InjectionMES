@@ -53,14 +53,13 @@ function pageKpiEquip(page) {
   });
 
   var lockInfo = h('span', { class: 'hint' });
-  var btnLock = isAdm ? btn('Chốt tháng', function () { toggleLock(); }, '', 'lock') : null;
   var btnRecalc = isAdm ? btn('Tính lại', function () { doSnapshot('recalc'); }, '', 'refresh') : null;
   var btnTargets = isAdm ? btn('Mục tiêu', openTargetsDialog, '', 'target') : null;
   var btnExport = btn('Xuất Excel', exportExcel5Sheets, '', 'file-spreadsheet');
   var bar = h('div', { class: 'bar' }, [
     h('label', { text: 'Tháng' }), monthIn,
     btn('Xem', function () { loadCurrent(true); }, 'primary', 'refresh'),
-    btnExport, btnTargets, btnRecalc, btnLock, lockInfo
+    btnExport, btnTargets, btnRecalc, lockInfo
   ]);
 
   var body = h('div', { class: 'anaout anaprog', style: 'gap:10px;overflow:auto' });
@@ -74,30 +73,16 @@ function pageKpiEquip(page) {
     loadCurrent(false);
   }
 
-  function toggleLock() {
-    var isLk = cache.sum && cache.sum.isLocked;
-    var act = isLk ? 'unlock' : 'lock';
-    var msg = isLk ? 'Mở khóa snapshot tháng ' + monthIn.value + ' để cho phép tính lại?' : 'Chốt snapshot bất biến tháng ' + monthIn.value + ' (lưu 3–5 năm)?';
-    if (!confirm(msg)) return;
-    doSnapshot(act);
-  }
-
   function doSnapshot(action) {
     api('POST', '/api/kpiequip/snapshot', { month: monthIn.value, action: action }).then(function () {
-      toast(action === 'lock' ? 'Đã chốt snapshot tháng ' + monthIn.value : action === 'unlock' ? 'Đã mở khóa tháng ' + monthIn.value : 'Đã tính lại tháng ' + monthIn.value);
+      toast('Đã tính lại số liệu tháng ' + monthIn.value);
       loadCurrent(true);
     }, fail);
   }
 
   function updateLockUi(sum) {
     if (!sum || !sum.installed) { lockInfo.textContent = ''; return; }
-    if (sum.isLocked) {
-      lockInfo.textContent = '🔒 Đã chốt (' + (sum.lockedBy || '') + ' ' + (sum.lockedAt || '') + ')';
-      if (btnLock) btnLock.textContent = 'Mở khóa';
-    } else {
-      lockInfo.textContent = 'Đang tính realtime';
-      if (btnLock) btnLock.textContent = 'Chốt tháng';
-    }
+    lockInfo.textContent = sum.cutoffLabel || (sum.isLocked ? 'Đã chốt tròn tháng' : '');
   }
 
   function loadCurrent(force) {
@@ -526,15 +511,15 @@ function pageKpiEquip(page) {
       var s5 = [['Tháng', 'Chốt', 'OEE (%)', 'Avail (%)', 'Perf (%)', 'Qual (%)', 'Chạy (h)', 'Hỏng >1h', 'MTBF (h)', 'MTBR (h)', 'MTBI (h)', 'MTTR (h)', 'MWT (h)', 'Dừng ngắn', 'Sửa (h)', 'Chờ LK (h)', 'Chi phí LK']].concat(
         (tr.rows || []).map(function (r) { return [r.month, r.isLocked ? 'Đã chốt' : 'Mở', r.oee, r.avail, r.perf, r.qual, r.runH, r.bdCount, r.mtbf, r.mtbr, r.mtbi, r.mttr, r.mwt, r.microCount, r.repairH, r.waitH, r.partsCostVnd]; })
       );
-      var buf = makeXlsx('Tổng quan KPI', s1, {
+      var blob = makeXlsx('Tổng quan KPI', s1, [6, 20, 42, 10, 12, 12, 12, 14], {
         extraSheets: [
-          { name: 'Danh sách Máy', rows: s2 },
-          { name: 'Chi tiết KPI Máy', rows: s3 },
-          { name: 'Nhật ký Hỏng hóc & LK', rows: s4 },
-          { name: 'Xu hướng 36 Tháng', rows: s5 }
+          { name: 'Danh sách Máy', rows: s2, widths: [10, 10, 18, 12, 14, 16, 14] },
+          { name: 'Chi tiết KPI Máy', rows: s3, widths: [10, 10, 10, 10, 10, 12, 12, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 14] },
+          { name: 'Nhật ký Hỏng hóc & LK', rows: s4, widths: [14, 18, 10, 14, 22, 18, 36, 22, 18, 14, 18] },
+          { name: 'Xu hướng 36 Tháng', rows: s5, widths: [10, 10, 10, 10, 10, 10, 12, 10, 10, 10, 10, 10, 10, 10, 10, 10, 14] }
         ]
       });
-      dlBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'KPI_ThietBi_' + ym + '.xlsx');
+      download(blob, 'KPI_ThietBi_' + ym + '.xlsx');
     }, fail);
   }
 

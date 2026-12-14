@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-14 (k) – Sửa Xuất Excel 5 sheet, bỏ nút Chốt tháng & tự động chốt KPI đến hết ca đêm ngày hôm qua (gói `2026-12-14k_excel_va_chot_cadem`)
+- **Lý do:** anh Sơn yêu cầu sửa nút *Xuất Excel*, bỏ nút *Chốt tháng* thủ công vì hệ thống chốt tự động hằng ngày, và chốt dữ liệu theo ngày tính đến thời điểm **hết ca đêm ngày hôm qua (`08:00`)**.
+- **Nội dung:**
+  - `Database\106_KpiChotHetCaDem.sql`: cập nhật idempotent `dbo.usp_SnapshotEquipKpiMonth` tính 1 tháng sản xuất từ `08:00` mùng 1 đến `08:00` mùng 1 tháng sau, cắt tự động đến mốc `08:00` hết ca đêm ngày hôm qua (không trộn ca ngày đang chạy dở), tự động khóa (`IsLocked = 1`) khi tháng cũ đã trọn vẹn qua hết ca đêm ngày cuối tháng.
+  - `MesWeb.exe` (`KpiEquip.cs`): bổ sung `MonthWindow()` đồng bộ mốc `08:00` cho `AutoSyncFromStatusEvents` và `GetSummary`, trả nhãn mốc chốt `cutoffLabel` (*Chốt đến hết ca đêm dd/MM/yyyy* hoặc *Đã chốt tròn tháng MM/yyyy*).
+  - `Web\wwwroot\js\kpi-equip.js`: bỏ nút *Chốt tháng*, hiển thị `cutoffLabel` trên thanh công cụ; sửa `exportExcel5Sheets` gọi đúng `makeXlsx(name, rows, widths, { extraSheets })` và `download(blob, fileName)` (mã giao diện `001c9ee4`).
+  - Không dừng `MesCollector`.
+- **Kiểm tra:** `106_KpiChotHetCaDem.sql` chạy 2 lần idempotent trên `MES_THU`; `Scripts\chay_unit_test.bat` 10/10 PASS; `node --check` 0 lỗi; trên `MES_THU` xác nhận thanh công cụ còn 4 nút (`Xem`, `Xuất Excel`, `Mục tiêu`, `Tính lại`), hiện `Chốt đến hết ca đêm 13/12/2026`, bấm *Xuất Excel* sinh `KPI_ThietBi_2026-12.xlsx` **65,1 KB** (5 sheet); sau cài xác minh snapshot `2026-12` trên `MES` (37 máy, 3.641,5h chạy, 5 hỏng lớn), `/api/health` HTTP 200 (`DB=ok 0ms`, `MesCollector=ok lag 0s`). **ĐÃ CÀI 14/12 12:55**.
+- **Quay lại:** `Backup\2026-12-14k_excel_va_chot_cadem_20261214_125512\Web`.
+
 ## 2026-12-14 (j) – Chuyển Hồ sơ kỹ thuật máy vào Danh mục Máy (`MM/YYYY`), Chi tiết máy trong tháng & Sort bảng KPI (gói `2026-12-14j_hosomay_chitiet_sort`)
 - **Lý do:** anh Sơn yêu cầu chuyển phần nhập Hồ sơ kỹ thuật máy vào **Danh mục → Máy**, đổi định dạng năm sản xuất sang `tháng/năm` (hết lỗi hiển thị dấu chấm `2.018`), bấm vào 1 máy ở Tab *Chi tiết Máy* mở chi tiết KPI + sự cố + xu hướng của máy đó trong tháng đang xem, và bật sắp xếp khi bấm tiêu đề cột ở bảng Tổng quan KPI.
 - **Nội dung:**
@@ -3186,3 +3196,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14i_tocdo_kpiequip** lúc 2026-12-14 12:36:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14i_tocdo_kpiequip_20261214_123611`
 
 > **Đã cài gói 2026-12-14j_hosomay_chitiet_sort** lúc 2026-12-14 12:46:42 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14j_hosomay_chitiet_sort_20261214_124634`
+
+> **Đã cài gói 2026-12-14k_excel_va_chot_cadem** lúc 2026-12-14 12:55:21 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14k_excel_va_chot_cadem_20261214_125512`

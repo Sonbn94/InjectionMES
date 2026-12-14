@@ -48,13 +48,28 @@ namespace MesWeb
             throw new ApiException(400, "Tháng không hợp lệ (định dạng YYYY-MM).");
         }
 
+        static void MonthWindow(string ym, out DateTime mStart, out DateTime mEnd, out DateTime clipEnd, out bool isClosed, out string cutoffLabel)
+        {
+            DateTime now = DateTime.Now;
+            DateTime cutoff = now.Hour >= 8 ? now.Date.AddHours(8) : now.Date.AddDays(-1).AddHours(8);
+            mStart = DateTime.ParseExact(ym + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture).AddHours(8);
+            mEnd = mStart.AddMonths(1);
+            clipEnd = mEnd <= cutoff ? mEnd : (cutoff <= mStart ? mStart : cutoff);
+            isClosed = mEnd <= cutoff;
+            if (isClosed) cutoffLabel = "Đã chốt tròn tháng " + mStart.ToString("MM/yyyy");
+            else if (clipEnd <= mStart) cutoffLabel = "Chưa có ca chốt tháng " + mStart.ToString("MM/yyyy");
+            else cutoffLabel = "Chốt đến hết ca đêm " + clipEnd.AddDays(-1).ToString("dd/MM/yyyy");
+        }
+
         static void AutoSyncFromStatusEvents(string ym)
         {
-            // Tu dong dong bo moi lan dung MAYHONG / MAYHONG2 > 1 gio (3600s) trong thang tu dbo.StatusEvent vao dbo.EquipBreakdownLog
+            // Tu dong dong bo moi lan dung MAYHONG / MAYHONG2 > 1 gio (3600s) trong thang (tinh den het ca dem hom qua 08:00)
             // Ky thuat KHONG can vao trang KPI Thiet bi nhap lai; chi can gan Ly do dung nhu binh thuong.
-            DateTime mStart = DateTime.ParseExact(ym + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
-            DateTime mEnd = mStart.AddMonths(1);
-            DateTime clipEnd = mEnd > DateTime.Now ? DateTime.Now : mEnd;
+            DateTime mStart, mEnd, clipEnd;
+            bool isClosed;
+            string cutoffLabel;
+            MonthWindow(ym, out mStart, out mEnd, out clipEnd, out isClosed, out cutoffLabel);
+            if (clipEnd <= mStart) return;
 
             var se = Sql.Query(
                 ";WITH SeRaw AS (" +
@@ -283,13 +298,17 @@ namespace MesWeb
                 ));
             }
 
-            // Phan tich theo 4 nhom nguyen nhan trong thang (gop EquipBreakdownLog)
-            DateTime mStart = endDt, mEnd = endDt.AddMonths(1);
-            DateTime clipEnd = mEnd > DateTime.Now ? DateTime.Now : mEnd;
-            var bdMonth = Sql.Query(
-                "SELECT CauseGroup, ComponentGroup, EventKind, StartTime, WaitPartsStart, WaitPartsEnd, FixedAt, RepairHoursOverride, WaitHoursOverride, PartsCostVnd " +
-                "FROM dbo.EquipBreakdownLog WHERE StartTime < @ce AND ISNULL(FixedAt, @ce) > @ms",
-                "@ms", mStart, "@ce", clipEnd);
+            // Phan tich theo 4 nhom nguyen nhan trong thang (gop EquipBreakdownLog, cat dung moc het ca dem 08:00)
+            DateTime mStart, mEnd, clipEnd;
+            bool isClosed;
+            string cutoffLabel;
+            MonthWindow(ym, out mStart, out mEnd, out clipEnd, out isClosed, out cutoffLabel);
+            var bdMonth = clipEnd > mStart
+                ? Sql.Query(
+                    "SELECT CauseGroup, ComponentGroup, EventKind, StartTime, WaitPartsStart, WaitPartsEnd, FixedAt, RepairHoursOverride, WaitHoursOverride, PartsCostVnd " +
+                    "FROM dbo.EquipBreakdownLog WHERE StartTime < @ce AND ISNULL(FixedAt, @ce) > @ms",
+                    "@ms", mStart, "@ce", clipEnd)
+                : new DataTable();
 
             var causeMap = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
             foreach (var cg in CauseGroups) causeMap[cg] = new double[4]; // [cnt, repH, waitH, cost]
@@ -303,7 +322,7 @@ namespace MesWeb
                 if (!compMap.ContainsKey(comp)) compMap[comp] = new double[4];
 
                 DateTime st = (DateTime)br["StartTime"];
-                bool inM = st >= mStart && st < mEnd;
+                bool inM = st >= mStart && st < clipEnd;
                 double wH = CalcOverlapHours(br, "WaitHoursOverride", "WaitPartsStart", "WaitPartsEnd", "FixedAt", mStart, clipEnd, inM);
                 double totH = OverlapHours(st, br["FixedAt"] is DBNull ? clipEnd : (DateTime)br["FixedAt"], mStart, clipEnd);
                 double rH = !(br["RepairHoursOverride"] is DBNull)
@@ -329,7 +348,8 @@ namespace MesWeb
             )).ToList();
 
             return Json.Obj(
-                "installed", true, "month", ym, "isLocked", isLocked, "lockedBy", lockedBy, "lockedAt", lockedAt,
+                "installed", true, "month", ym, "isLocked", isLocked || isClosed, "lockedBy", lockedBy, "lockedAt", lockedAt,
+                "cutoffLabel", cutoffLabel, "isMonthClosed", isClosed,
                 "kpis", kpis, "causes", causes, "components", components,
                 "totals", Json.Obj(
                     "machines", machCnt, "plannedH", Math.Round(planH, 1), "runH", Math.Round(runH, 1),

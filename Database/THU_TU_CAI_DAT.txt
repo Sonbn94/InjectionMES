@@ -106,3 +106,4 @@
 103_LyDoDungChuanAI.sql     *
 104_KpiThietBi3Nam.sql      *
 105_MachineManufactureDate.sql *
+106_KpiChotHetCaDem.sql        *
