@@ -7,7 +7,6 @@ Dự án **InjectionMES** (`C:\InjectionMES`) là hệ thống MES theo dõi má
 > - `TaiLieu/LoTrinh/TIEN_DO_LO_TRINH.md` (lộ trình cải tiến & tiến độ thực hiện)
 > - `TaiLieu/LICH_SU_CAP_NHAT.md` (lịch sử các gói cập nhật)
 > - `TaiLieu/TINH_NANG.md` (danh sách tính năng) & `TaiLieu/README.md` (mục lục toàn bộ `TaiLieu/`)
-> - `.specify/memory/constitution.md` (nguyên tắc nền)
 > - Kho skill dùng chung tại `.claude/skills/` (Antigravity tự nạp qua `.agents/skills.json`).
 
 ---
