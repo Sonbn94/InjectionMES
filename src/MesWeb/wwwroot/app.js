@@ -1484,13 +1484,12 @@ function pageOverview(page, params, ctx) {
           h('div', { class: 'line dim', style: st === 3 || st === 0 ? 'color:' + S.color : poTxt && noteText === poTxt && poShort <= 0 ? 'color:var(--run)' : '', title: poTitle,   /* đủ PO tuần → chữ xanh (15/12/2026) */ text: noteText || ' ' })]));
       });
       clear(summary);
-      [['Đang chạy', 1, 'var(--run)'], ['Dừng', 2, 'var(--warn)']].forEach(function (x) {
-        var b = sbox(x[0], cnt[x[1]], x[2], x[0] + ' · Bấm để chỉ hiện các máy này, bấm lại để hiện tất cả');
-        b.className += ' flt' + (stFilter === x[1] ? ' on' : ''); b.onclick = function () { stFilter = stFilter === x[1] ? null : x[1]; draw(false); }; summary.appendChild(b);
+      [[cnt[1] > 0 ? 'var(--run)' : 'var(--warn)', ['Chạy', 1, 'var(--run)'], ['Dừng', 2, 'var(--warn)']],
+       [cnt[3] > 0 ? 'var(--alarm)' : 'var(--off)', ['Lỗi', 3, 'var(--alarm)'], ['Mất kết nối', 0, 'var(--off)']]].forEach(function (d) {   // thẻ đôi Chạy | Dừng và Lỗi | Mất kết nối, bấm từng nửa để lọc (15/12/2026)
+        summary.appendChild(h('div', { class: 'sbox dual', style: 'border-left-color:' + d[0] }, d.slice(1).map(function (x) {
+          return h('div', { class: 'half' + (stFilter === x[1] ? ' on' : ''), style: 'cursor:pointer', title: x[0] + ' · Bấm để chỉ hiện các máy này, bấm lại để hiện tất cả', onclick: function () { stFilter = stFilter === x[1] ? null : x[1]; draw(false); } }, [h('div', { class: 't', style: 'white-space:normal', text: x[0] }), h('div', { class: 'v', style: 'color:' + x[2], text: cnt[x[1]] })]);
+        })));
       });
-      summary.appendChild(h('div', { class: 'sbox dual', style: 'border-left-color:' + (cnt[3] > 0 ? 'var(--alarm)' : 'var(--off)') }, [['Lỗi', 3, 'var(--alarm)'], ['Mất kết nối', 0, 'var(--off)']].map(function (x) {   // thẻ đôi Lỗi | Mất kết nối, bấm từng nửa để lọc (15/12/2026)
-        return h('div', { class: 'half' + (stFilter === x[1] ? ' on' : ''), style: 'cursor:pointer', title: x[0] + ' · Bấm để chỉ hiện các máy này, bấm lại để hiện tất cả', onclick: function () { stFilter = stFilter === x[1] ? null : x[1]; draw(false); } }, [h('div', { class: 't', style: 'white-space:normal', text: x[0] }), h('div', { class: 'v', style: 'color:' + x[2], text: cnt[x[1]] })]);
-      })));
       var oeeAll = null, wA = null, wP = null, wQ = null;
       if (hasW) {
         if (sumPl > 0) {

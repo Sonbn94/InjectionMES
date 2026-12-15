@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (r) – Tổng quan: gộp ô Đang chạy + Dừng thành thẻ đôi Chạy | Dừng (gói `2026-12-15r_tong_quan_gop_chay_dung`)
+**Lý do**: anh Sơn yêu cầu gộp thẻ máy chạy và dừng thành 1 khung, cùng kiểu thẻ Lỗi | Mất kết nối.
+**Nội dung**: `app.js` (`draw` – ô tổng Tổng quan) → thẻ `.sbox.dual` Chạy | Dừng, bấm từng nửa lọc máy như cũ (`stFilter`), viền trái xanh khi có máy chạy, vàng khi không; vẽ chung một đoạn với thẻ Lỗi | Mất kết nối.
+**Kiểm tra**: mẫu máy tính + 375 anh Sơn duyệt; `node --check app.js` OK; chỉ giao diện → không chạy MES_THU (ngoại lệ 09/12). **ĐÃ CÀI 15/12 23:13**. Quay lại: `Backup\2026-12-15r_tong_quan_gop_chay_dung_20261215_231347\Web`.
+
 ## 2026-12-15 (q) – Hoạt động máy: nút Đổi mã hàng + icon các nút thẻ máy (gói `2026-12-15q_nut_doi_ma_hang`)
 **Lý do**: anh Sơn cần đổi mã hàng của khuôn đang lắp (đổi màu, khuôn giữ nguyên) ngay trên thẻ máy; các nút cần icon đẹp, đúng nghĩa.
 **Nội dung**: `app.js` thẻ máy (trang Hoạt động máy) thêm nút **Đổi mã hàng** (icon `tags`, cần quyền tạo Thay khuôn + máy đang lắp khuôn) mở hộp thoại Mã đang chạy có sẵn `runItemDialog` (`/api/runitem`, bảng `MachineItemRun`; chỉ chọn mã đã gắn khuôn qua KHSX); icon Tabler: Thay khuôn `replace`, Nhập shot khuôn `numbers`, Lịch sử nhập shot `file-digit`, Lý do dừng `player-pause`, Lịch sử thay khuôn `history`, Tra cứu thông số `adjustments-horizontal`. `huongdan.html` mục nút nhanh thêm Đổi mã hàng. Không ghi MoldChange (tránh sai SMED / shot khuôn).
@@ -3473,3 +3478,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15p_tongquan_the_doi_loi_mkn** lúc 2026-12-15 22:22:25 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15p_tongquan_the_doi_loi_mkn_20261215_222213`
 
 > **Đã cài gói 2026-12-15q_nut_doi_ma_hang** lúc 2026-12-15 22:41:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15q_nut_doi_ma_hang_20261215_224110`
+
+> **Đã cài gói 2026-12-15r_tong_quan_gop_chay_dung** lúc 2026-12-15 23:13:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15r_tong_quan_gop_chay_dung_20261215_231347`
