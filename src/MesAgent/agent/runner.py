@@ -24,6 +24,7 @@ from .memory_io import (
     PRELOAD_MAX_POLICY_BYTES,
     MemoryStore,
 )
+from .thuat_ngu import hang_may, khoi_van_phong
 from .tools import LIVE_TOOL_SPECS, LiveToolExecutor
 from .watcher import group_param_bursts
 
@@ -245,7 +246,9 @@ class LiveAgentRunner:
         except Exception:
             pass
         if not reason_txt:
-            reason_txt = str(m0.get("AlarmText") or m0.get("LastError") or "").strip()
+            reason_txt = str(m0.get("ReasonName") or m0.get("AlarmText") or m0.get("LastError") or "").strip()
+        elif reason_txt.isascii() and reason_txt.replace("_", "").isupper() and m0.get("ReasonName"):
+            reason_txt = str(m0.get("ReasonName") or "").strip() or reason_txt
 
         if stop_min <= 0 or is_planned:
             fu_cnt = self.db.count_recent_followups(mc, ref_task)
@@ -282,9 +285,9 @@ class LiveAgentRunner:
         else:
             sev = "HIGH" if stop_min > 120 else "WARN"
             title = f"{mc} vẫn dừng {stop_min} phút – {reason_txt}" if reason_txt else f"{mc} vẫn dừng {stop_min} phút"
-            body_lines = [f"Máy {mc} vẫn đang dừng ({stop_min} phút)."]
+            body_lines = [f"Máy {mc} vẫn đang dừng {stop_min} phút."]
             if reason_txt:
-                body_lines.append(f"Lý do hiện tại: {reason_txt}")
+                body_lines.append(f"Lý do: {reason_txt}")
             body_lines.append(stamp_line)
             body_md = "\n".join(body_lines)
             dedup_k = f"STOP_ESCALATION|FOLLOWUP:{mc}"
@@ -598,6 +601,7 @@ class LiveAgentRunner:
         memory_md = read_preload(self.mem, "MEMORY.md", PRELOAD_MAX_MEMORY_BYTES, self.log)
         index_md = read_preload(self.mem, "INDEX.md", PRELOAD_MAX_INDEX_BYTES, self.log) if can_alert else ""
         live_policy = read_preload(self.mem, "instructions/live_policy.md", PRELOAD_MAX_POLICY_BYTES, self.log)
+        live_policy = (live_policy.rstrip() + "\n\n" + khoi_van_phong()).strip()
         extra_instr = ""
         if is_handover:
             extra_instr = read_preload(self.mem, "instructions/shift_handover.md", PRELOAD_MAX_POLICY_BYTES, self.log)
@@ -937,6 +941,7 @@ class LiveAgentRunner:
         dynamic_prompt = "\n\n---\n\n".join(p for p in dynamic_parts if p.strip())
         system_prompt = live_policy + (SYSTEM_CACHE_SPLIT + dynamic_prompt if dynamic_prompt else "")
         wiki_limit = 1800 if is_handover else 1200
+        snap0 = machine_snap[0] if isinstance(machine_snap, list) and machine_snap else (machine_snap if isinstance(machine_snap, dict) else {})
         user_payload = {
             "now": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "batch_count": len(events),
@@ -955,6 +960,7 @@ class LiveAgentRunner:
                 for e in events
             ],
             "machine_snapshot": machine_snap,
+            "hang_may": hang_may(snap0.get("TemplateCode")),
             "handover_sql_bundle": handover_bundle,
             "open_tasks": open_tasks,
             "machine_wiki": machine_wiki[:wiki_limit] if machine_wiki else None,
@@ -966,35 +972,38 @@ class LiveAgentRunner:
             "ref_task_content": task_md[:wiki_limit] if task_md else None,
         }
         extra_hint = (
-            "Số liệu SQL ca hiện tại đã được nạp sẵn đầy đủ trong `handover_sql_bundle`; "
-            "KHÔNG cần gọi lại `sql_read_query` trừ khi thật sự cần tra thêm 1 máy cụ thể. "
-            "Nếu `shift_notes` có chỉ thị ưu tiên (`priority='HIGH'`), phải đặt chỉ thị ưu tiên đứng đầu phần `Việc ca sau`. "
-            "Dùng các mục mới trong `handover_sql_bundle` (`reject_summary`, `production_orders`, `mold_due_pm`, `qc_recent_12h`, `worst_machines_profiles`) để nêu ngắn phế phẩm cao, lệnh trễ và khuôn sắp đến hạn PM (>= 90%). "
-            "Hãy gọi ngay `publish_outbox(kind='SHIFT_HANDOVER', ...)` với đủ `title`, `body_md` và `kakao_text` gọn dễ đọc (KakaoText <= 750 ký tự).\n"
-            if is_handover
-            else (
-                "Trả lời cực gọn, tối đa 2-3 lượt tool. KHÔNG gọi lại `sql_read_query` cho thông tin đã có sẵn trong `machine_snapshot`. KHÔNG đặt `schedule_followup` nếu máy đã có trạng thái WAITING_REPAIR / WAITING_PARTS.\n"
-                + (
-                    "Dữ liệu máy của sự kiện (xu hướng thông số 4h, lệch setpoint chuẩn, check sheet NG 3 ngày, lịch sử khuôn 30 ngày) "
-                    "đã nạp sẵn trong machine_*; chỉ gọi sql_read_query khi cần thêm.\n"
-                    if mc
-                    else ""
-                )
-                + (
-                    "Lưu ý PARAM_CHURN: chỉ phát sinh khi máy đang chạy; payload `burstCount2h` = số đợt chỉnh thông số.\n"
-                    if ev_type == "PARAM_CHURN"
-                    else ""
-                )
-                + (
-                    "PROCESS_DRIFT: thông số quá trình đang trôi (DriftPct = % chênh trung bình 30 phút cuối so với khoảng trước trong cửa sổ windowH giờ). "
-                    "Đánh giá nguy cơ ra hàng NG bằng machine_process_trend, machine_cond_diff (có ai chỉnh setpoint không), check sheet, QC. "
-                    "scope=cluster (nhiều máy cùng trôi một thông số) thường do nguyên nhân chung như nước làm mát, nhiệt độ môi trường, lô vật liệu – nêu rõ khả năng đó và gộp thành 1 cảnh báo. "
-                    "Mặc định mức WARN; HIGH khi có dấu hiệu NG/QC lỗi đi kèm hoặc khi thông số trôi là Cushion (đệm nhỏ nhất – hệ thống tự nâng HIGH); trôi nhỏ không ảnh hưởng chất lượng thì không phát cảnh báo. "
-                    "Thông số nhiệt thực (…Act) có setValue/devFromSet: đánh giá theo độ lệch so với setpoint, không theo DriftPct; nếu setpoint vừa đổi (xem paramChangesSinceMount) thì nêu rõ thời điểm/giá trị đổi, không kết luận 'không ai chỉnh setpoint'.\n"
-                    if ev_type == "PROCESS_DRIFT"
-                    else ""
+            (
+                "Số liệu SQL ca hiện tại đã được nạp sẵn đầy đủ trong `handover_sql_bundle`; "
+                "KHÔNG cần gọi lại `sql_read_query` trừ khi thật sự cần tra thêm 1 máy cụ thể. "
+                "Nếu `shift_notes` có chỉ thị ưu tiên (`priority='HIGH'`), phải đặt chỉ thị ưu tiên đứng đầu phần `Việc ca sau`. "
+                "Dùng các mục mới trong `handover_sql_bundle` (`reject_summary`, `production_orders`, `mold_due_pm`, `qc_recent_12h`, `worst_machines_profiles`) để nêu ngắn phế phẩm cao, lệnh trễ và khuôn sắp đến hạn PM (>= 90%). "
+                "Hãy gọi ngay `publish_outbox(kind='SHIFT_HANDOVER', ...)` với đủ `title`, `body_md` và `kakao_text` gọn dễ đọc (KakaoText <= 750 ký tự).\n"
+                if is_handover
+                else (
+                    "Trả lời cực gọn, tối đa 2-3 lượt tool. KHÔNG gọi lại `sql_read_query` cho thông tin đã có sẵn trong `machine_snapshot`. KHÔNG đặt `schedule_followup` nếu máy đã có trạng thái WAITING_REPAIR / WAITING_PARTS.\n"
+                    + (
+                        "Dữ liệu máy của sự kiện (xu hướng thông số 4h, lệch setpoint chuẩn, check sheet NG 3 ngày, lịch sử khuôn 30 ngày) "
+                        "đã nạp sẵn trong machine_*; chỉ gọi sql_read_query khi cần thêm.\n"
+                        if mc
+                        else ""
+                    )
+                    + (
+                        "Lưu ý PARAM_CHURN: chỉ phát sinh khi máy đang chạy; payload `burstCount2h` = số đợt chỉnh thông số.\n"
+                        if ev_type == "PARAM_CHURN"
+                        else ""
+                    )
+                    + (
+                        "PROCESS_DRIFT: thông số quá trình đang trôi (DriftPct = % chênh trung bình 30 phút cuối so với khoảng trước trong cửa sổ windowH giờ). "
+                        "Đánh giá nguy cơ ra hàng NG bằng machine_process_trend, machine_cond_diff (có ai chỉnh setpoint không), check sheet, QC. "
+                        "scope=cluster (nhiều máy cùng trôi một thông số) thường do nguyên nhân chung như nước làm mát, nhiệt độ môi trường, lô vật liệu – nêu rõ khả năng đó và gộp thành 1 cảnh báo. "
+                        "Mặc định mức WARN; HIGH khi có dấu hiệu NG/QC lỗi đi kèm hoặc khi thông số trôi là Cushion (đệm nhỏ nhất – hệ thống tự nâng HIGH); trôi nhỏ không ảnh hưởng chất lượng thì không phát cảnh báo. "
+                        "Thông số nhiệt thực (…Act) có setValue/devFromSet: đánh giá theo độ lệch so với setpoint, không theo DriftPct; nếu setpoint vừa đổi (xem paramChangesSinceMount) thì nêu rõ thời điểm/giá trị đổi, không kết luận 'không ai chỉnh setpoint'.\n"
+                        if ev_type == "PROCESS_DRIFT"
+                        else ""
+                    )
                 )
             )
+            + "Viết theo luật văn phong; tên thông số dùng tên tiếng Việt.\n"
         )
         user_prompt = (
             "Hãy xử lý gói sự kiện MES sau theo đúng chỉ thị và gọi các tool cần thiết.\n"

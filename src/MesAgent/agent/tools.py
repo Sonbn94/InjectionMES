@@ -316,10 +316,16 @@ class LiveToolExecutor:
         if name == "upsert_task":
             tid = str(args["task_id"]).strip()
             rel = self.mem.upsert_task(tid, str(args["markdown_content"]))
+            raw_status = str(args.get("status") or "open").strip()
+            status_label = {
+                "open": "Đang mở",
+                "monitoring": "Đang theo dõi",
+                "archived": "Đã đóng",
+            }.get(raw_status.lower(), raw_status)
             oid = self.db.publish_outbox(
                 kind="TASK_SNAPSHOT",
                 severity=str(args.get("severity") or "INFO"),
-                title=f"[{args.get('status', 'open')}] {_clean_display_text(args['title'])}",
+                title=f"[{status_label}] {_clean_display_text(args['title'])}",
                 body_md=_clean_display_text(args["summary"]),
                 machine_code=args.get("machine_code"),
                 ref_task_id=tid,

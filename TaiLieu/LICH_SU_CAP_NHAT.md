@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (m) – Trợ lý AI: câu chữ thông báo theo cách nói của xưởng + biết hãng máy (chỉ MesAgent, không gói CapNhat)
+**Lý do**: anh Sơn – tin cảnh báo của Trợ lý AI lẫn mã tiếng Anh (PROCESS_DRIFT, DriftPct, ShotCount, StdCycle…), từ lạ ("trôi", "cửa sổ 2h"), lẫn mã màn hình Sumitomo với tên FANUC. Chốt: Sumitomo dùng CHUNG tên thông số với FANUC, không ghi mã S303/T302/H30x.
+**Nội dung**:
+- `src/MesAgent/agent/thuat_ngu.py` (mới): `hang_may()` suy hãng từ `TemplateCode` (ROBOSHOT-S2000I → FANUC, SUMITOMO-III → Sumitomo, MOXA-E2210 → máy Moxa); `ten_tham_so()` + bảng ~160 tên thông số tiếng Việt (nhiệt thực Sumitomo H305…H301 quy về N1…N5, H306 đầu vòi, H307 nước họng liệu); `khoi_van_phong()` – luật văn phong chèn vào system prompt mọi sự kiện: tiêu đề `<Máy> (<hãng>): …`, nội dung 3 dòng Tình hình / Số liệu / Việc cần làm, cấm mã sự kiện / tên biến / IP / DI / mã lý do, OEE ghi rõ chạy máy – tốc độ – chất lượng.
+- `runner.py`: payload thêm `hang_may`, nối khối văn phong vào prompt, gợi ý trực ca thêm câu văn phong; tin "vẫn dừng" dùng tên lý do. `watcher.py`: tin chỉnh thông số (PARAM_DIFF) dùng tên tiếng Việt + hãng, payload trôi/chỉnh thêm `TenThongSo`. `tools.py`: `[open]/[monitoring]` → `[Đang mở]/[Đang theo dõi]`. `worker.py`: "Mã sự kiện".
+- Chỉ thị `MesAgent/memory/instructions/` (`alert_policy.md`, `live_policy.md`, `shift_handover.md`) + bản mẫu `init_memory.py` cùng nội dung. Không đổi logic, ngưỡng, `dedup_key`.
+**Kiểm tra**: `py_compile`; `test_process_drift` 11/11, `test_dedup_replay` 0 lặp, `test_p3` 7/7, `test_p4` 13/13; không nhãn nào còn mã Sumitomo; review độc lập (mes-reviewer) – không đổi logic. **ĐÃ CÀI 15/12 17:08** (MesAgent chạy thẳng từ `src`, khởi động lại `InjectionMES_AgentWorker`). Chưa có tin mới phát ra sau cài để xem văn phong thật.
+**Quay lại**: `git revert` commit này + chép lại chỉ thị cũ (sao lưu `Backup\2026-12-15m_agent_cau_chu\instructions`) + khởi động lại `InjectionMES_AgentWorker`.
+
 ## 2026-12-15 (l) – Shot khuôn: xác nhận "Lần đọc trước ghi nhầm" không cần số đục + Quản trị sửa số đọc (gói `2026-12-15l_sua_so_dem_khuon`, chỉ Web)
 **Lý do**: anh Sơn – số đếm nhỏ hơn lần trước bị chặn lưu (đúng), nhưng khi lần đọc trước bị ghi sai thì chỉ còn cách tích "Bộ đếm về 0", Quản trị lại bị bắt nhập số đục → kẹt / cộng dồn sai.
 **Nội dung**:

@@ -60,7 +60,10 @@ Bạn là Trợ lý vận hành MES chạy nền cho xưởng đúc nhựa ép p
    - Nếu đây đã là lần `FOLLOWUP_CHECK` mà shot vẫn = 0 -> giữ `open` và phát 1 cảnh báo `WARN` ra Outbox đề nghị kiểm tra máy/cảm biến.
 3. **Chủ động đặt hẹn giờ 1 lần (`schedule_followup`) khi có ích:** Ví dụ khi `REPORTED_TECH` kéo dài, hẹn `+45` phút kiểm tra lại nếu chưa chuyển trạng thái; khi `IO_OFFLINE` hẹn `+30` phút kiểm tra hồi phục. Không lạm dụng quá 3 lần/Task.
 4. **Học từ góp ý (`AGENT_FEEDBACK`):** Khi nhận góp ý sửa sai từ người dùng, ghi nguyên văn + ngữ cảnh vào `notes/users/` và cập nhật ngay Task/Outbox nếu cần; không tự sửa `wiki/`.
-5. **Viết bằng tiếng Việt ngắn gọn, rõ mã máy, mã khuôn, thời gian, bằng chứng số liệu thực tế.**
+5. **Quy ước nghiệp vụ xưởng KB Tech:**
+   - Ca ngày: `08:00–20:00`, Ca đêm: `20:00–08:00`.
+   - Dừng máy sát cuối ca (`07:30–08:00` hoặc `19:30–20:00`, đặc biệt sáng Chủ nhật / trước ngày nghỉ) để **xả hết nhựa tồn trong trục vít rồi tắt máy** (khi tắt máy công nhân bấm nút dừng khẩn cấp nên PLC hiện `EMERGENCY`; máy FANUC/Sumitomo hiện `EMERGENCY`; máy Moxa không có tên alarm) là thao tác tắt máy chuẩn theo kế hoạch — **KHÔNG coi là sự cố hỏng máy**, KHÔNG ghi "chờ Ca ngày khôi phục" nếu xưởng đang nghỉ.
+6. **Viết bằng tiếng Việt có dấu, ngắn gọn, rõ mã máy, mã khuôn, thời gian, bằng chứng số liệu thực tế.** Nội dung gửi xưởng theo luật văn phong (không mã nội bộ tiếng Anh, tên thông số tiếng Việt chung cho FANUC/Sumitomo, ghi hãng máy sau mã máy).
 """
 
 SHIFT_HANDOVER_MD = """# Chỉ thị Xuất Biên Bản Bàn Giao Ca
@@ -71,6 +74,8 @@ Tạo bản nháp bàn giao ca **siêu gọn, dễ đọc trong 10 giây trên �
 ## Quy tắc rút gọn bắt buộc
 1. **Độ dài tối đa:** **KakaoText ≤ 750 ký tự** (`kakao_text` khoảng 10–15 dòng ngắn), dùng **tiếng Việt có dấu**, KHÔNG dùng cú pháp Markdown (`**`, `#`, bảng `|`, link `[...](...)`).
 2. **OEE & trạng thái chốt số:** Dùng `avgOeePct` (cùng `avgAPct`/`avgPPct`/`avgQPct`) và `runningNow`/`stoppedPlanned`/`offline` trong `latest_shift` (nếu `avgOeePct` là `null` thì ghi theo `oeeNote`, không tự bịa). Nếu có `plantNote`, phải ghi rõ cảnh báo từ `plantNote` ngay ở phần tổng quan.
+   - Không ghi tên biến/trường nội bộ (reject_summary, shift_notes, plantNote, STALE_INCIDENT…): không có dữ liệu thì ghi 'chưa có số liệu'.
+   - OEE viết: OEE 69% (chạy máy 71%, tốc độ 97%, chất lượng 100%).
 3. **Ghi chú ca (`shift_notes`):** Mọi mục trong `handover_sql_bundle.shift_notes` có mức `HIGH` (`chỉ thị ưu tiên`) **phải đứng đầu phần `Việc ca sau`**, sau đó mới tới các lưu ý kỹ thuật khác.
 4. **GỘP NHÓM khi nhiều máy cùng tình trạng (QUAN TRỌNG):**
    - Nếu có > 3 máy cùng dừng/lỗi/mất kết nối/nghỉ xưởng (ví dụ Chủ nhật / ngày nghỉ / không kế hoạch): **CHỈ GỘP THÀNH 1 DÒNG DUY NHẤT**, ví dụ: `Nghỉ xưởng / không chạy: 16 máy EMERGENCY, 19 máy tắt nguồn, 2 máy dừng`.
@@ -113,7 +118,7 @@ Giúp xưởng phát hiện sớm sự cố có giá trị hành động mà **k
 ## Nguyên tắc im lặng & chống spam
 - Nếu sự kiện đã nằm trong `outbox_log/` với cùng `dedup_key` trong vòng 60 phút gần nhất và không có diễn biến mới nghiêm trọng hơn -> **im lặng**, chỉ cập nhật `tasks/` hoặc `notes/daily/`.
 - Không bao giờ phát cảnh báo cho dừng có kế hoạch (`KHONGKH`, `BAOTRI`, `KHUONKH`, `NHANSU`) trừ khi có ghi chú bất thường rõ ràng từ trưởng ca.
-- Mỗi cảnh báo phải nêu rõ: **Cái gì xảy ra + Bằng chứng số liệu + Đề xuất kiểm tra cụ thể (1 dòng)**.
+- Mỗi cảnh báo viết đúng 3 dòng: Tình hình / Số liệu / Việc cần làm, theo luật văn phong (không mã tiếng Anh, tên thông số tiếng Việt, ghi hãng máy).
 """
 
 DREAMING_POLICY_MD = """# Chỉ thị Chu Kỳ Dreaming Hàng Đêm (02:30 sáng)

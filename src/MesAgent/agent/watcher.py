@@ -17,6 +17,7 @@ from typing import Any
 from .db import AgentDb
 from .memory_io import MemoryStore
 from .self_audit import SelfAuditor
+from .thuat_ngu import hang_may, ten_tham_so
 
 
 def _parse_ts(val: Any) -> datetime | None:
@@ -222,6 +223,7 @@ def build_drift_events(
                 "payload": {
                     "scope": "cluster",
                     "paramName": pname,
+                    "TenThongSo": ten_tham_so(pname),
                     "label": items[0]["label"],
                     "windowH": window_h,
                     "thresholdPct": thr,
@@ -260,6 +262,7 @@ def build_drift_events(
                     "params": [
                         {
                             "paramName": it["param"],
+                            "TenThongSo": ten_tham_so(it["param"]),
                             "label": it["label"],
                             "avgBase": it["avgBase"],
                             "avgLast30m": it["avgLast30m"],
@@ -816,6 +819,7 @@ class AgentWatcher:
                             {
                                 "ts": cts.strftime("%d/%m %H:%M") if cts else None,
                                 "paramName": c.get("ParamName"),
+                                "TenThongSo": ten_tham_so(c.get("ParamName")),
                                 "oldValue": _drift_num(c.get("OldValue")),
                                 "newValue": _drift_num(c.get("NewValue")),
                             }
@@ -916,6 +920,11 @@ class AgentWatcher:
                         "changeCount2h": change_cnt,
                         "distinctParams": len(combined),
                         "topParams": top_params,
+                        "TenThongSo": ", ".join(f"{ten_tham_so(p)}({c})" for p, c in combined.most_common()[:10]),
+                        "topParamDetails": [
+                            {"paramName": p, "TenThongSo": ten_tham_so(p), "count": c}
+                            for p, c in combined.most_common()[:10]
+                        ],
                         "firstAt": first_at.strftime("%Y-%m-%d %H:%M:%S"),
                         "lastAt": last_at.strftime("%Y-%m-%d %H:%M:%S"),
                         "mode": "RUNNING",
@@ -966,6 +975,14 @@ class AgentWatcher:
             self.log.info("Ghi nhận %d đợt chỉnh thông số lúc máy đang dừng (không phát cảnh báo).", stopped_bursts_cnt)
 
         if restart_candidates:
+            hang_by_mc: dict[str, str] = {}
+            try:
+                for mr in self.db.read_query("machines_now"):
+                    m_code = str(mr.get("Code") or "").strip()
+                    if m_code:
+                        hang_by_mc[m_code] = hang_may(mr.get("TemplateCode"))
+            except Exception:
+                pass
             for cand in restart_candidates:
                 mc = cand["mc"]
                 ep_first = cand["ep_first"]
@@ -1014,23 +1031,25 @@ class AgentWatcher:
                 )
                 header = [
                     f"Khuôn: {mold_code} | Chỉnh lúc máy dừng: {ep_range}",
-                    f"So với {ref_kind} ({ref_ts_str}) — khác {n} thông số (đã chạy lại {shot_cnt} shot):",
+                    f"So với {ref_kind} ({ref_ts_str}): khác {n} thông số, đã chạy {shot_cnt} shot.",
                 ]
                 if cand.get("truncated_head"):
-                    header.append(f"(Đợt có thể bắt đầu trước {ep_first:%H:%M} — ngoài cửa sổ dữ liệu 6 giờ)")
+                    header.append(f"(Có thể đã chỉnh từ trước {ep_first:%H:%M}.)")
                 diff_lines = [
-                    f"- {r.get('ParamName')}: {_fmt_num(r.get('RefValue'))} → {_fmt_num(r.get('CurValue'))}"
+                    f"- {ten_tham_so(r.get('ParamName'))}: {_fmt_num(r.get('RefValue'))} → {_fmt_num(r.get('CurValue'))}"
                     for r in diff_rows[:15]
                 ]
                 if n > 15:
                     diff_lines.append(f"... và {n - 15} thông số khác.")
-                footer = "Đề xuất: QC kiểm sản phẩm đầu; nếu bộ mới là đúng thì đặt làm bản chuẩn ở trang Điều kiện đúc."
+                footer = "Việc cần làm: QC kiểm sản phẩm đầu; nếu thông số mới là đúng thì đặt làm bản chuẩn ở trang Điều kiện đúc."
                 body_md = "\n".join(header + diff_lines + [footer])
                 while len(body_md) > 1500 and len(diff_lines) > 1:
                     diff_lines.pop()
                     body_md = "\n".join(header + diff_lines + [footer])
                 body_md = body_md[:1500]
-                title = f"{mc}: chạy lại với thông số khác bản trước sự cố ({n} thông số)"
+                hang = hang_by_mc.get(mc, "")
+                mc_title = f"{mc} ({hang})" if hang else mc
+                title = f"{mc_title}: chạy lại sau khi chỉnh {n} thông số"
                 oid = self.db.publish_outbox(
                     kind="ALERT",
                     severity="WARN",

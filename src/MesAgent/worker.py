@@ -63,7 +63,7 @@ def _publish_ai_fail(db: AgentDb, log, ev: dict, exc: Exception) -> None:
         title = f"Trợ lý AI không xử lý được sự kiện {ev_type}" + (f" máy {mc}" if mc else "")
         body_md = "\n".join(
             [
-                f"- EventId: {ev.get('EventId')}",
+                f"- Mã sự kiện: {ev.get('EventId')}",
                 f"- Loại: {ev_type}",
                 f"- Máy: {mc or '-'}",
                 f"- Lỗi: {err_short}",
