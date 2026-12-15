@@ -8,6 +8,20 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (b) – Số đục khuôn: quản lý lịch sử đục, OCR đề xuất, báo cáo khách cảnh báo (gói `2026-12-15b_SoDucKhuon`)
+- **Lý do & nguyên tắc (anh Sơn chốt 15/12/2026):** bộ đếm shot khuôn hỏng → thay bộ đếm mới, số cuối bộ đếm cũ đục lên khuôn cạnh bộ đếm; một khuôn có thể có 3–5 dòng đục; **shot cộng dồn khuôn = TỔNG số đục + số bộ đếm hiện tại**; số đục bất biến, chỉ thêm khi có số đục mới; shot máy đếm chỉ để tham khảo / cảnh báo lệch.
+- **Nội dung:**
+  - SQL `Database\109_SoDucKhuon.sql`: tạo bảng `dbo.MoldStamp` (ràng buộc unique `MoldId` + `StampValue`), nạp dữ liệu từ `Mold.ShotOffset` cũ, cấp `GRANT`.
+  - API: `/api/moldstamp` (`GET`/`POST`/`DELETE`) và `/api/moldstamp/ocr` (AI đọc số đục từ ảnh bộ đếm, chỉ đề xuất, nhận `counterId`, trả `fresh` / `known` / `matchTotal`).
+  - Giao diện: nút "Số đục" trong hộp Shot khuôn; xác nhận bộ đếm về 0 (Quản trị) **bắt buộc** có số đục (OCR điền sẵn, người dùng xem lại ảnh).
+  - Báo cáo shot khách hàng: thêm cảnh báo *"bộ đếm về 0 chưa có số đục"* và *"số đọc lệch shot máy, chờ xác nhận"* (không đổi giá trị).
+  - Tài liệu: cập nhật `TaiLieu\KienTruc\LOGIC_TINH_TOAN_HIEU_SUAT_VA_CHISO.md` mục 7.1.
+- **Đã kiểm (`MES_THU`):** API thêm / trùng `409` / xác nhận thiếu số `400` / OCR `#8 = 286916`, `#2 = 49880 + 148970` (khớp tổng `198850`) – đạt; giao diện `1366` đạt; `375`: hộp Shot khuôn + hộp Số đục đạt, hộp xác nhận reset chưa bấm thử được ở `375`.
+- **Trạng thái cài đặt:** **ĐÃ CÀI 15/12/2026 09:18** (anh Sơn duyệt; SQL 109 chạy trên `MES`, MesWeb chạy lại). Đã nạp số đục #8 = 286.916 (gắn dòng bộ đếm về 0 Id 622, **chờ Quản trị bấm Xác nhận**) và #3 = 383.150 (khớp file khách 383.185). Còn chờ: S-PEN#13 (226.101) và S-PEN#4 (cần xác nhận lại 3 số). Quay lại: `Backup\2026-12-15b_SoDucKhuon_20261215_091834\Web`.
+- **Việc sau khi cài:** nạp số đục cho 6 khuôn có đục (`#8 J18486 = 286916`, `#2 J18480 = 49880+148970`, `#3 J18481 = 383150`, `SM-F956U CTC#2 = 27564+62710`, `S-PEN#13 SM-S938U = 226101`, `SM-S908U S-PEN#4 = 40458+293299+67100` cần xác nhận lại), rồi tạo lại file khách các ngày 05–14/12 của `#8` nếu anh muốn.
+
+---
+
 ## 2026-12-15 (a) – Hoạt động máy: QR + máy + giờ 1 hàng, Lịch sử thay khuôn, icon QR trong hướng dẫn (gói `2026-12-15a_HoatDongMay_QR1Hang`)
 - **Lý do:** Hoạt động máy: QR + chọn máy + chọn giờ cùng 1 hàng trên điện thoại; bỏ nút SP lỗi, thêm Lịch sử thay khuôn (mở tab lịch sử lọc sẵn máy); Hướng dẫn: icon QR mới thay ký tự cũ.
 - **Hoạt động máy (`#machine`):** điện thoại – nút QR đứng trước ô chọn máy, `[QR][Máy][Trong]` cùng 1 hàng, ẩn nhãn (class `.bar.machbar`, `app.css` cuối file); máy tính giữ thanh ngang, QR trước ô máy.
@@ -3311,3 +3325,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14u_chuagan_theo_ca** lúc 2026-12-14 21:43:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14u_chuagan_theo_ca_20261214_214330`
 
 > **Đã cài gói 2026-12-15a_HoatDongMay_QR1Hang** lúc 2026-12-15 08:40:03 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15a_HoatDongMay_QR1Hang_20261215_083950`
+
+> **Đã cài gói 2026-12-15b_SoDucKhuon** lúc 2026-12-15 09:18:48 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15b_SoDucKhuon_20261215_091834`

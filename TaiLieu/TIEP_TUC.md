@@ -1,4 +1,4 @@
-﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 14/12/2026, đến gói 2026-12-14t)
+﻿# TIẾP TỤC – bàn giao để làm tiếp từ bất kỳ lúc nào (cập nhật 15/12/2026, đến gói 2026-12-15b đã cài)
 
 > Quy tắc: chỉ ghi **trạng thái hiện tại, quy tắc còn hiệu lực và việc còn mở**. Chi tiết từng gói nằm ở `LICH_SU_CAP_NHAT.md` – không chép nhật ký gói vào đây. Việc xong thì xóa khỏi mục 5; quy tắc bị thay thì sửa dòng cũ, không chồng thêm.
 > Quy trình & luật dùng chung 2 AI: `..\AGENTS.md` (`..\CLAUDE.md`, `..\GEMINI.md`) + `.claude\skills\` (Antigravity nạp qua `.agents\skills.json`, công cụ tìm hàm `CongCu\TimHam.ps1`). Kiến trúc / quy ước / edge-case: `.claude\skills\injection-mes\`. Tính năng: `TINH_NANG.md`. Hướng mở rộng: `KeHoach\KE_HOACH_MO_RONG.md`.
@@ -21,10 +21,11 @@
 - Heredoc của Bash rút `\\` thành `\` → script có đường dẫn Windows viết bằng Write tool.
 - Gói tháng 11 đã gom vào `LuuTru\GoiCapNhat_2026-11\`.
 
-## 3. Trạng thái hiện tại (14/12/2026)
-- **Gói 2026-12-15a** (15/12, chỉ Web): Hoạt động máy – QR + máy + giờ 1 hàng trên điện thoại, bỏ nút SP lỗi, thêm Lịch sử thay khuôn (`#molds?machine=<id>&hist=1`), icon QR mới trong hướng dẫn.
+## 3. Trạng thái hiện tại (15/12/2026)
+- **Gói 2026-12-15b** (15/12, SQL 109 + Web, **đã cài 15/12 09:18**; nạp số đục #8 và #3, Quản trị còn phải bấm Xác nhận dòng bộ đếm về 0 của #8): Số đục khuôn (`dbo.MoldStamp`, API `/api/moldstamp` & `/api/moldstamp/ocr`, bắt buộc số đục khi Quản trị xác nhận bộ đếm về 0, nút "Số đục" trong hộp Shot khuôn, cảnh báo báo cáo shot khách hàng, `LOGIC_TINH_TOAN…` mục 7.1). Đã kiểm `MES_THU` đạt API + giao diện `1366` (trừ hộp xác nhận reset chưa bấm thử ở `375`).
+- **Gói 2026-12-15a** (15/12, chỉ Web, đã cài): Hoạt động máy – QR + máy + giờ 1 hàng trên điện thoại, bỏ nút SP lỗi, thêm Lịch sử thay khuôn (`#molds?machine=<id>&hist=1`), icon QR mới trong hướng dẫn.
 - **Gói tháng 12**: đã cài đến gói `2026-12-14t` (14/12, commit 5729a20, SQL 108: OEE ca bỏ máy không chạy + không shot + không KHSX → `PlannedSec = 0, OEE = NULL`; công tắc `oeeSkipNoPlan` mặc định bật; đã tính lại OEE 16/11–11/12: dòng OEE = 0 giảm 143 → 76, 724 dòng NULL) sau gói `2026-12-14p` (SQL 107 Agent KHSX & khuôn). Gói `2026-12-12c/d` đã đánh dấu bỏ qua. Đã hoàn tất refactor tách module `app.js` (còn 222 KB + `wwwroot\js\*.js`), tách `partial class` (100% file C# < 1.000 dòng), đổi tên dịch vụ sang `MesCollector`, thêm `/api/health`, mở rộng `KiemTraApi.mjs` (62 API + 4 bảo mật), tự động ghép mã hàng KHSX vào máy đang lắp khuôn và dừng nối lý do hết ca khi có KHSX (SQL 101).
-- **Database** `.\SQLEXPRESS01` / `MES` (RCSI ON, ~1,36 GB): script `01_Schema.sql` → `108` (OEE bỏ máy không kế hoạch) + `99_SelfTest.sql`.
+- **Database** `.\SQLEXPRESS01` / `MES` (RCSI ON, ~1,36 GB): script `01_Schema.sql` → `108` đang chạy thật (`109_SoDucKhuon.sql` đã cài 15/12) + `99_SelfTest.sql`.
 - **Máy ép** (37 máy `Enabled = 1`): FANUC `Focas` 22, Sumitomo `SumitomoIII` 8, Moxa `ModbusIO` mẫu `MOXA-E2210` 7 (`A-15`..`A-18`, `B-12`..`B-14`; 07/12 mới A-16/A-17 online).
 - **Lộ trình cải tiến kỹ thuật**: theo dõi tại [LoTrinh/TIEN_DO_LO_TRINH.md](LoTrinh/TIEN_DO_LO_TRINH.md) (đã hoàn tất **8/9 hạng mục** LT-00..LT-08; bộ Unit Test C# chạy bằng `Scripts\chay_unit_test.bat`; chỉ còn LT-02 chờ lịch đổi 3 mật khẩu cũ).
 
@@ -39,6 +40,7 @@
 - Code tham khảo: `ShotReport.cs` (báo cáo shot 3 khách Samkwang / Seowon / UIL), `Xlsx.cs` (sửa .xlsx có sẵn), `CommMonitor.cs` (giám sát truyền thông), `src\FanucMatcher` (dò địa chỉ FOCAS, `DiaChi.csv`), `CongCu\XUAT_DU_LIEU_OCR.bat` (xuất ảnh bộ đếm → `<ổ lưu trữ>:\MES_DuLieuOCR`).
 
 ## 5. Việc còn mở
+- **Số đục khuôn (gói 2026-12-15b)**: chờ anh Sơn duyệt cài gói có SQL `109_SoDucKhuon.sql` lên bản thật; hộp xác nhận reset chưa bấm thử được ở màn `375`. Sau khi cài: nạp số đục cho 6 khuôn (`#8 J18486 = 286916`, `#2 J18480 = 49880+148970`, `#3 J18481 = 383150`, `SM-F956U CTC#2 = 27564+62710`, `S-PEN#13 SM-S938U = 226101`, `SM-S908U S-PEN#4 = 40458+293299+67100` cần xác nhận lại), rồi tạo lại file khách các ngày 05–14/12 của `#8` nếu anh Sơn muốn.
 - **Moxa**: so shot MES với bộ đếm máy trên A-16/A-17 (địa chỉ Modbus lấy từ manual 2012, chưa ghi nhận đối chiếu trên module thật); 5 máy còn lại chờ đấu. Relay (SetOutput) chưa gắn chức năng – anh Sơn chốt sau.
 - **OCR local bộ đếm shot**: theo `KeHoach\KE_HOACH_OCR_LOCAL.md` khi đủ ≥ 500 ảnh nhãn tin cậy (mỗi kiểu ≥ 150; 01/12 mới 93).
 - **Báo cáo shot khách hàng**: Quản trị nạp file khách gửi gần nhất cho từng khách; khuôn trong file chưa có trong MES (Samkwang 7, Seowon 28, UIL 8) cần thêm mã tài sản. Email tự động chưa làm (cần người nhận + tài khoản gửi).

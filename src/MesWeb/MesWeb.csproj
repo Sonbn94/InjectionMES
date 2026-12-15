@@ -62,6 +62,7 @@
     <Compile Include="Access.cs" />
     <Compile Include="MoldShot.cs" />
     <Compile Include="MoldShot.Readings.cs" />
+    <Compile Include="MoldStamp.cs" />
     <Compile Include="PhotoStamp.cs" />
     <Compile Include="PhotoStore.cs" />
     <Compile Include="CheckSheet.cs" />
@@ -89,6 +90,7 @@
     <Compile Include="MoldTagOcr.cs" />
     <Compile Include="MoldTagOcr.Quota.cs" />
     <Compile Include="MoldTagOcr.Providers.cs" />
+    <Compile Include="MoldTagOcr.Stamp.cs" />
     <Compile Include="DowntimeAuto.cs" />
     <Compile Include="DowntimeLog.cs" />
     <Compile Include="Plan.cs" />

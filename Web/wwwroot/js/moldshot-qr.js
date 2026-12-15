@@ -831,14 +831,28 @@ function pageMoldShot(page, params) {
 
   function history(m) {
     var body = h('div', { class: 'body' }), sub = h('div', { class: 'note' }), ov;   // sub: thông tin khuôn đứng yên dưới tiêu đề, chỉ phần bảng cuộn (19/11)
+    var subBase = h('span'), subStamp = h('span'), lastReadings = [], reloadSeq = 0;
+    sub.appendChild(subBase); sub.appendChild(subStamp);
     function close() { ov.remove(); }
+    function loadStampSummary(mySeq) {
+      api('GET', '/api/moldstamp/' + m.MoldId).then(function (d) {
+        if (mySeq !== reloadSeq || !d || !d.stamps) return;
+        if (!d.stamps.length) { subStamp.textContent = ''; return; }
+        var parts = d.stamps.map(function (s) { return num(s.value); });
+        subStamp.textContent = ' · Số đục: ' + (parts.length > 1 ? parts.join(' + ') + ' = ' + num(d.total) : num(d.total));
+      }, function () { });
+    }
     function reload() {
+      var mySeq = ++reloadSeq;
+      loadStampSummary(mySeq);
       api('GET', '/api/moldshot/' + m.MoldId + '/history').then(function (d) {
+        if (mySeq !== reloadSeq) return;
+        lastReadings = d.readings || [];
         clear(body);
-        sub.textContent = (m.ProductName || '') + ' · số đọc gần nhất ' + (m.LastValue === null ? '–' : num(m.LastValue)) +
+        subBase.textContent = (m.ProductName || '') + ' · số đọc gần nhất ' + (m.LastValue === null ? '–' : num(m.LastValue)) +
           ' · ước tính ' + (m.EstValue === null ? '–' : num(m.EstValue)) + ' · shot từ lần PM ' + num(m.ShotsSinceMaint) + ' / ' + num(m.MaintIntervalShots);
         body.appendChild(h('h4', { text: 'Các lần đọc bộ đếm' }));
-        body.appendChild(grid(d.readings, [
+        body.appendChild(grid(lastReadings, [
           { key: 'ReadAt', label: 'Lúc', fmt: fmtDT }, { key: 'Kind', label: 'Loại', fmt: function (v) { return MS_KIND[v] || v; } }, { key: 'Machine', label: 'Máy' },
           { key: 'CounterValue', label: 'Số đếm', num: true, fmt: function (v, r) { return (v === null ? '–' : num(v)) + (r.IsReset ? ' (đã reset)' : ''); } },
           { key: 'ExpectedValue', label: 'Dự kiến', num: true }, { key: 'Deviation', label: 'Lệch', num: true, cls: function (v, r) { return r.Status === 'Pending' ? 'warn' : ''; } },
@@ -910,13 +924,201 @@ function pageMoldShot(page, params) {
     function titleText() { return 'Shot khuôn – ' + moldLabel(m) + (m.AssetCode ? ' · QR ' + m.AssetCode : ' · chưa có mã QR'); }
     var title = h('h3', { text: titleText() });
     function confirmReading(r) {
-      dialog(r.IsReset ? 'Quản trị xác nhận bộ đếm về 0' : 'Trưởng ca xác nhận số đếm', [{ name: 'reason', label: 'Lý do', type: 'select', options: shotReasons().map(function (s) { return { id: s, name: s }; }), value: r.Reason && shotReasons().indexOf(r.Reason.split(':')[0]) >= 0 ? r.Reason.split(':')[0] : shotReasons()[0] },
-        { name: 'note', label: 'Ghi chú xác nhận', value: '' }],
-        function (v) { return api('POST', '/api/moldshot/confirm/' + r.Id, { reason: r.Reason ? null : v.reason, note: v.note }).then(function () { toast('Đã xác nhận.'); reload(); load(); refreshMsBadge(); }); },
+      var aiStamp = null;
+      var fields = [{ name: 'reason', label: 'Lý do', type: 'select', options: shotReasons().map(function (s) { return { id: s, name: s }; }), value: r.Reason && shotReasons().indexOf(r.Reason.split(':')[0]) >= 0 ? r.Reason.split(':')[0] : shotReasons()[0] }];
+      if (r.IsReset) fields.push({ name: 'stamp', label: 'Số đục (bộ đếm cũ)', type: 'count', value: '' });
+      fields.push({ name: 'note', label: 'Ghi chú xác nhận', value: '' });
+      var d = dialog(r.IsReset ? 'Quản trị xác nhận bộ đếm về 0' : 'Trưởng ca xác nhận số đếm', fields,
+        function (v) {
+          var body = { reason: r.Reason ? null : v.reason, note: v.note };
+          if (r.IsReset) {
+            var stVal = Number(v.stamp);
+            if (!v.stamp || !(stVal > 0)) throw new Error('Nhập số đục của bộ đếm cũ');
+            body.stamp = stVal;
+            body.stampSrc = (aiStamp !== null && stVal === aiStamp) ? 'OCR' : 'Manual';
+          }
+          return api('POST', '/api/moldshot/confirm/' + r.Id, body).then(function () { toast('Đã xác nhận.'); reload(); load(); refreshMsBadge(); });
+        },
         { note: (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + ': số đọc ' + (r.CounterValue === null ? '–' : num(r.CounterValue)) + (r.ExpectedValue !== null ? ', dự kiến ' + num(r.ExpectedValue) : '') + (r.Reason ? ' · lý do: ' + r.Reason : ''), okText: 'Xác nhận' });
+      if (r.IsReset && r.HasPhoto) {
+        var foot = d.inputs.note.closest('.dialog').querySelector('.foot');
+        if (foot) foot.insertBefore(btn('Xem ảnh', function () { viewPhoto(r); }), foot.firstChild);
+        var stRow = d.inputs.stamp.closest('.row'), aiNote = h('div', { class: 'note', text: 'Đang đọc số đục…' });
+        stRow.parentNode.insertBefore(aiNote, stRow.nextSibling);
+        api('POST', '/api/moldstamp/ocr', { moldId: m.MoldId, counterId: r.Id }).then(function (res) {
+          if (!d.inputs.stamp.isConnected) return;
+          if (res && res.matchTotal) {
+            var stTxt = (res.stamps || []).map(function (x) { return num(x); });
+            var sumTxt = stTxt.length > 1 ? stTxt.join(' + ') + ' = ' + num(res.total) : num(res.total);
+            aiNote.textContent = 'AI đọc: ' + sumTxt + ' – khớp số đã lưu';
+            if (!d.inputs.stamp.value && res.stamps && res.stamps.length) {   // số đục đã lưu: điền số mới nhất để gắn với dòng reset này
+              aiStamp = Number(res.stamps[res.stamps.length - 1]);
+              d.inputs.stamp.value = String(aiStamp);
+              d.inputs.stamp.dispatchEvent(new Event('input'));
+            }
+          } else if (res && res.fresh && res.fresh.length) {
+            if (!d.inputs.stamp.value) {
+              aiStamp = Number(res.fresh[0]);
+              d.inputs.stamp.value = String(aiStamp);
+              d.inputs.stamp.dispatchEvent(new Event('input'));
+            }
+            aiNote.textContent = 'AI đọc: ' + res.fresh.map(function (x) { return num(x); }).join(', ') + (res.warn ? ' · ' + res.warn : '');
+          } else if (res && res.warn) {
+            aiNote.textContent = res.warn;
+          } else {
+            aiNote.remove();
+          }
+        }, function () {
+          if (aiNote.isConnected) aiNote.remove();
+        });
+      }
+    }
+    function openStamps() {
+      var SRC_LBL = { OCR: 'OCR', Manual: 'Nhập tay', Legacy: 'Nạp cũ', ocr: 'OCR', manual: 'Nhập tay', legacy: 'Nạp cũ' };
+      var isAdmin = state.user && state.user.level >= 3;
+      var sBody = h('div', { class: 'body' }), ocrBox = h('div'), listBox = h('div'), sOv = null, sSeq = 0;
+      var ocrBtn = create ? btn('Đọc từ ảnh', readFromPhoto) : null;
+      sBody.appendChild(ocrBox); sBody.appendChild(listBox);
+      function closeStamps() { sOv.remove(); document.removeEventListener('keydown', onEscStamps); }
+      function onEscStamps(e) {
+        if (e.key === 'Escape') {
+          var allOv = document.querySelectorAll('.overlay');
+          if (!allOv.length || allOv[allOv.length - 1] === sOv) { e.preventDefault(); closeStamps(); }
+        }
+      }
+      function refreshAfter() { loadStamps(); reload(); load(); }
+      function loadStamps() {
+        var mySeq = ++sSeq;
+        api('GET', '/api/moldstamp/' + m.MoldId).then(function (d) {
+          if (mySeq !== sSeq) return;
+          var rows = (d && d.stamps ? d.stamps : []).slice().sort(function (a, b) {
+            return String(a.stampedAt || '').localeCompare(String(b.stampedAt || '')) || (a.id - b.id);
+          });
+          clear(listBox);
+          var stampCols = [
+            { key: 'value', label: 'Số đục', num: true, fmt: function (v) { return num(v); } },
+            { key: 'stampedAt', label: 'Thời điểm lắp bộ đếm mới', fmt: function (v) { return v ? fmtDT(v) : '–'; } },
+            { key: 'source', label: 'Nguồn', wrap: true, fmt: function (v, r) {
+              var s = SRC_LBL[v] || v || '–';
+              return r.note ? h('div', null, [h('div', { text: s }), h('div', { style: 'color:var(--dim);font-size:12px', text: r.note })]) : s;
+            } },
+            { key: 'createdBy', label: 'Người nhập', fmt: function (v) { return v || '–'; } }
+          ];
+          if (isAdmin) {
+            stampCols.push({ key: 'id', label: '', sort: false, fmt: function (v, r) {
+              return btn('Xóa', function () {
+                confirmDlg('Xóa số đục ' + num(r.value) + (r.stampedAt ? ' lúc ' + fmtDT(r.stampedAt) : '') + '?').then(function (ok) {
+                  if (ok) api('DELETE', '/api/moldstamp/' + v).then(function () { toast('Đã xóa số đục.'); refreshAfter(); }, fail);
+                });
+              }, 'danger');
+            } });
+          }
+          listBox.appendChild(grid(rows, stampCols, {
+            noSort: true,
+            empty: 'Chưa có số đục nào.',
+            mobile: function (r) {
+              var main = num(r.value) + (r.stampedAt ? ' · ' + fmtDT(r.stampedAt) : '');
+              var sub = [SRC_LBL[r.source] || r.source || '', r.createdBy || '', r.note || ''].filter(Boolean).join(' · ');
+              var del = isAdmin ? btn('Xóa', function () {
+                confirmDlg('Xóa số đục ' + num(r.value) + (r.stampedAt ? ' lúc ' + fmtDT(r.stampedAt) : '') + '?').then(function (ok) {
+                  if (ok) api('DELETE', '/api/moldstamp/' + r.id).then(function () { toast('Đã xóa số đục.'); refreshAfter(); }, fail);
+                });
+              }, 'danger') : null;
+              return mline(main, sub, del);
+            }
+          }));
+          listBox.appendChild(h('div', { style: 'margin-top:8px;font-weight:700', text: 'Tổng số đục: ' + num(d ? d.total : 0) }));
+        }, fail);
+      }
+      function openAddStamp() {
+        dialog('Thêm số đục – ' + moldLabel(m), [
+          { name: 'value', label: 'Số đục', type: 'count', value: '' },
+          { name: 'stampedAt', label: 'Thời điểm lắp bộ đếm mới', type: 'datetime-local', value: '' },
+          { name: 'note', label: 'Ghi chú', value: '' }
+        ], function (v) {
+          var val = Number(v.value);
+          if (!v.value || !(val > 0)) throw new Error('Nhập số đục lớn hơn 0.');
+          var payload = { moldId: m.MoldId, value: val, source: 'Manual' };
+          if (v.stampedAt) payload.stampedAt = v.stampedAt;
+          if (v.note) payload.note = v.note;
+          return api('POST', '/api/moldstamp', payload).then(function () { toast('Đã thêm số đục.'); refreshAfter(); });
+        }, { okText: 'Thêm' });
+      }
+      function readFromPhoto() {
+        var withPhoto = lastReadings.filter(function (x) { return x.HasPhoto; }).sort(function (a, b) {
+          return String(b.ReadAt || '').localeCompare(String(a.ReadAt || '')) || (b.Id - a.Id);
+        });
+        var latest = withPhoto[0];
+        if (!latest) { toast('Chưa có ảnh bộ đếm', true); return; }
+        clear(ocrBox);
+        ocrBox.appendChild(h('div', { class: 'note', text: 'Đang đọc số đục từ ảnh…' }));
+        if (ocrBtn) setBusy(ocrBtn, true, 'Đang đọc…');
+        api('POST', '/api/moldstamp/ocr', { moldId: m.MoldId, counterId: latest.Id }).then(function (res) {
+          clear(ocrBox);
+          var box = h('div', { class: 'cbox', style: 'margin-bottom:10px' });
+          box.appendChild(h('div', { class: 'crow' }, [
+            h('b', { text: 'Kết quả đọc ảnh' }),
+            btn('Xem ảnh', function () { viewPhoto(latest); })
+          ]));
+          if (res && res.known && res.known.length) {
+            box.appendChild(h('div', { class: 'note', text: 'Đã lưu: ' + res.known.map(function (x) { return num(x); }).join(', ') }));
+          }
+          if (res && res.warn) {
+            box.appendChild(h('div', { class: 'cnote warn', text: res.warn }));
+          }
+          if (res && res.matchTotal) {
+            var stTxt = (res.stamps || []).map(function (x) { return num(x); });
+            var sumTxt = stTxt.length > 1 ? stTxt.join(' + ') + ' = ' + num(res.total) : num(res.total);
+            box.appendChild(h('div', { class: 'note', text: 'AI đọc: ' + sumTxt + ' – khớp số đã lưu' }));
+          } else if (res && res.fresh && res.fresh.length) {
+            res.fresh.forEach(function (n) {
+              var inp = numInput('count', { value: String(n), style: 'width:140px' });
+              var addB = btn('Thêm ' + num(n), function () {
+                var val = Number(numVal(inp.value, 'count'));
+                if (!(val > 0)) { toast('Nhập số đục lớn hơn 0.', true); inp.focus(); return; }
+                setBusy(addB, true, 'Đang lưu…');
+                api('POST', '/api/moldstamp', { moldId: m.MoldId, value: val, counterId: latest.Id, source: 'OCR' }).then(function () {
+                  toast('Đã thêm số đục ' + num(val) + '.');
+                  row.remove();
+                  refreshAfter();
+                }, function (e) { setBusy(addB, false); fail(e); });
+              }, 'primary');
+              inp.addEventListener('input', function () {
+                var cur = numVal(inp.value, 'count');
+                addB.textContent = 'Thêm ' + (cur ? num(Number(cur)) : '0');
+              });
+              var row = h('div', { class: 'crow', style: 'margin-top:6px' }, [inp, addB]);
+              box.appendChild(row);
+            });
+          } else if (!res || !res.warn) {
+            box.appendChild(h('div', { class: 'note', text: 'Không có số đục mới' }));
+          }
+          ocrBox.appendChild(box);
+        }, function (e) {
+          clear(ocrBox);
+          fail(e);
+        }).then(function () { if (ocrBtn) setBusy(ocrBtn, false); });
+      }
+      var sDlg = h('div', { class: 'dialog wide', role: 'dialog', 'aria-modal': 'true' }, [
+        h('div', { class: 'dlghead' }, [
+          h('h3', { text: 'Số đục – ' + moldLabel(m) }),
+          h('button', { type: 'button', class: 'dlgx', 'aria-label': 'Đóng', title: 'Đóng (Esc)', onclick: closeStamps }, '✕')
+        ]),
+        sBody,
+        h('div', { class: 'foot' }, [
+          create ? btn('Thêm số đục', openAddStamp) : null,
+          ocrBtn,
+          btn('Đóng', closeStamps, 'primary')
+        ])
+      ]);
+      sOv = h('div', { class: 'overlay' }, sDlg);
+      document.addEventListener('keydown', onEscStamps);
+      document.body.appendChild(sOv);
+      loadStamps();
     }
     var dlg = h('div', { class: 'dialog wide xwide' }, [title, sub, body,
       h('div', { class: 'foot' }, [canEdit('catalog') ? qrIcon(m.AssetCode ? 'Đổi mã QR' : 'Gán mã QR', setQr) : null,
+        btn('Số đục', openStamps),
         create && !m.NoCounter ? btn('Đọc kiểm tra', function () { addReading('Check'); }) : null, create ? btn('Ghi PM', function () { addReading('Maint'); }) : null, btn('Đóng', close, 'primary')])]);
     ov = h('div', { class: 'overlay' }, dlg);
     document.body.appendChild(ov);

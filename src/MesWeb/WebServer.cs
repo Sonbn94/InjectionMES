@@ -226,7 +226,7 @@ namespace MesWeb
         static SemaphoreSlim HeavySem(string path)
         {
             string p = path.ToLowerInvariant();
-            if (p == "/api/moldcounter/ocr" || p == "/api/molds/tag-scan") return SemOcr;
+            if (p == "/api/moldcounter/ocr" || p == "/api/moldstamp/ocr" || p == "/api/molds/tag-scan") return SemOcr;
             if (p == "/api/moldshot/logxlsx" || p == "/api/moldshot/pmlogxlsx" || p == "/api/shotreport/make" ||
                 (p.StartsWith("/api/catalog/") && p.EndsWith("/import"))) return SemExcel;
             if (p == "/api/backup/run" || p == "/api/backup/test" || p == "/api/backup/restoretest" || p == "/api/plan/reload") return SemHeavy;

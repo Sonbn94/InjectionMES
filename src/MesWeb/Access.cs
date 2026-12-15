@@ -83,6 +83,7 @@ namespace MesWeb
             new[] { "W", "/api/moldchanges", "molds" },
             new[] { "E", "/api/moldshot/confirm/", "moldshot" },
             new[] { "*", "/api/moldshot", "moldshot" },
+            new[] { "*", "/api/moldstamp", "moldshot" },
             new[] { "E", "/api/checksheet/slot/na", "checksheet" },
             new[] { "E", "/api/checksheet/slot/confirm", "checksheet" },
             new[] { "E", "/api/checksheet/actions/", "checksheet" },

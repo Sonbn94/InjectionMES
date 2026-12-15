@@ -106,7 +106,9 @@ namespace MesWeb
             w.Map("POST", "/api/molds/tag-save", Role.Engineer, TagSave);
             w.Map("GET", "/api/molds/tag-photo/{id}", Role.Viewer, TagPhoto);
             w.Map("POST", "/api/moldcounter/ocr", Role.Supervisor, CounterOcr);
+            w.Map("POST", "/api/moldstamp/ocr", Role.Supervisor, StampOcr);
             w.Map("GET", "/api/moldcounter/dataset", Role.Admin, ExportCounterDataset);
+            MoldStampApi.Register(w);
         }
 
         // ================================================================== DPAPI cho API Key

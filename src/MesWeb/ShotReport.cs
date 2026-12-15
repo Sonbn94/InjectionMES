@@ -276,12 +276,13 @@ namespace MesWeb
         }
 
         // ================================================================== dữ liệu MES
-        internal class Rd { public int Id; public DateTime At; public long V; public bool Reset; public string Kind, Crop; }
+        internal class Rd { public int Id; public DateTime At; public long V; public bool Reset; public string Kind, Crop, Status; }
 
         internal class Track
         {
             public int MoldId; public string Code; public long? Off; public DateTime? OffAt; public bool Dirty;
             public DateTime? PendingResetAt; public bool PendingResetWarned;
+            public HashSet<int> StampCounterIds = new HashSet<int>(); public int StampCount;
             public readonly List<Rd> R = new List<Rd>();
 
             public List<Rd> Window(DateTime a, DateTime b) { return R.Where(x => x.At > a && x.At <= b).ToList(); }
@@ -328,7 +329,18 @@ namespace MesWeb
                 // 03/12/2026: bộ đếm về 0 chưa được Quản trị xác nhận -> giữ số trước khi reset
                 if (reset && st != "Confirmed") { k.PendingResetAt = (DateTime)r["ReadAt"]; continue; }
                 k.R.Add(new Rd { Id = (int)r["Id"], At = (DateTime)r["ReadAt"], V = Convert.ToInt64(r["CounterValue"]), Reset = reset,
-                                 Kind = (string)r["Kind"], Crop = r["CropFile"] as string });
+                                 Kind = (string)r["Kind"], Crop = r["CropFile"] as string, Status = st });
+            }
+            var stampTbl = Sql.Scalar("SELECT OBJECT_ID(N'dbo.MoldStamp')");
+            if (stampTbl != null && !(stampTbl is DBNull))
+            {
+                foreach (DataRow r in Sql.Query("SELECT MoldId, CounterId FROM dbo.MoldStamp").Rows)
+                {
+                    Track k;
+                    if (!byId.TryGetValue((int)r["MoldId"], out k)) continue;
+                    k.StampCount++;
+                    if (!(r["CounterId"] is DBNull)) k.StampCounterIds.Add(Convert.ToInt32(r["CounterId"]));
+                }
             }
             return t;
         }
@@ -393,6 +405,10 @@ namespace MesWeb
             u.Expr = Expr(prevFormula, u.Cum, last.V);
             if (prevVal.HasValue && u.Cum < prevVal.Value - 0.5) u.Warn = "Shot hiện tại " + u.Cum.ToString("N0", Vi) + " nhỏ hơn hôm trước " + ((long)prevVal.Value).ToString("N0", Vi);
             if (nw.Any(x => x.Reset)) u.Warn = (u.Warn == null ? "" : u.Warn + "; ") + "Bộ đếm đã thay / về 0 trong ngày";
+            if (nw.Any(x => x.Reset && !t.StampCounterIds.Contains(x.Id)))
+                u.Warn = (u.Warn == null ? "" : u.Warn + "; ") + "Bộ đếm về 0 chưa có số đục – số cộng dồn có thể thiếu";
+            if (nw.Any(x => x.Status == "Pending" && !x.Reset))
+                u.Warn = (u.Warn == null ? "" : u.Warn + "; ") + "Số đọc bộ đếm lệch shot máy đếm, chờ xác nhận (trang Shot khuôn)";
             return u;
         }
         static readonly CultureInfo Vi = new CultureInfo("vi-VN");

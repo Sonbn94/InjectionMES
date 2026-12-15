@@ -109,3 +109,4 @@
 106_KpiChotHetCaDem.sql        *
 107_AgentKhsxKhuon.sql         *
 108_OeeBoMayKhongKhsx.sql      *
+109_SoDucKhuon.sql             *

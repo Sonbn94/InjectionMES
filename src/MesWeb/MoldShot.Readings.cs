@@ -728,16 +728,62 @@ namespace MesWeb
         {
             int id = c.RInt("id");
             // 03/12/2026: dòng bộ đếm về 0 chỉ Quản trị mới được xác nhận
-            var dt = Sql.Query("SELECT IsReset, Status FROM dbo.MoldCounter WHERE Id = @id", "@id", id);
+            var dt = Sql.Query("SELECT MoldId, ReadAt, IsReset, Status FROM dbo.MoldCounter WHERE Id = @id", "@id", id);
             if (dt.Rows.Count == 0) throw new ApiException(404, "Không có dòng chờ xác nhận này.");
             string st = dt.Rows[0]["Status"] as string;
             if (st != "Pending" && st != "Missing") throw new ApiException(404, "Không có dòng chờ xác nhận này.");
-            if ((bool)dt.Rows[0]["IsReset"] && c.Session.Role < Role.Admin)
+            bool isReset = (bool)dt.Rows[0]["IsReset"];
+            if (isReset && c.Session.Role < Role.Admin)
                 throw new ApiException(403, "Bộ đếm về 0 chỉ Quản trị xác nhận.");
+
+            int moldId = Convert.ToInt32(dt.Rows[0]["MoldId"]);
+            long? newStamp = null;
+            string stampSrc = "Manual";
+            bool checkStamp = isReset && MoldStampApi.Installed();
+            if (checkStamp)
+            {
+                string stampRaw = c.S("stamp");
+                if (!string.IsNullOrWhiteSpace(stampRaw))
+                {
+                    string clean = stampRaw.Replace(".", "").Replace(",", "").Replace(" ", "").Trim();
+                    long sv;
+                    if (!long.TryParse(clean, NumberStyles.None, CultureInfo.InvariantCulture, out sv) || sv < 1 || sv > 99999999L)
+                        throw new ApiException(400, "Số đục phải là số nguyên từ 1 đến 99.999.999.");
+                    newStamp = sv;
+                    string srcRaw = (c.S("stampSrc") ?? "").Trim();
+                    stampSrc = string.Equals(srcRaw, "OCR", StringComparison.OrdinalIgnoreCase) ? "OCR" : "Manual";
+                }
+                else
+                {
+                    var hasStamp = Sql.Scalar("SELECT TOP (1) Id FROM dbo.MoldStamp WHERE CounterId = @id", "@id", id);
+                    if (hasStamp == null || hasStamp is DBNull)
+                        throw new ApiException(400, "Nhập số đục của bộ đếm cũ trước khi xác nhận bộ đếm về 0.");
+                }
+            }
+
             int n = Sql.Exec("UPDATE dbo.MoldCounter SET Status = 'Confirmed', ConfirmedBy = @u, ConfirmedAt = SYSDATETIME(), ConfirmNote = @n, " +
                              "Reason = ISNULL(@r, Reason) WHERE Id = @id AND Status IN ('Pending', 'Missing')",
                              "@u", c.Session.UserName, "@n", (object)Trim(c.S("note"), 300), "@r", (object)Trim(c.S("reason"), 100), "@id", id);
             if (n == 0) throw new ApiException(404, "Không có dòng chờ xác nhận này.");
+
+            if (newStamp.HasValue)
+            {
+                try
+                {
+                    Sql.Exec(
+                        "IF NOT EXISTS (SELECT 1 FROM dbo.MoldStamp WHERE MoldId = @k AND StampValue = @v) " +
+                        "INSERT dbo.MoldStamp (MoldId, StampValue, StampedAt, CounterId, Source, CreatedBy) " +
+                        "VALUES (@k, @v, @at, @cid, @src, @u)",
+                        "@k", moldId, "@v", newStamp.Value, "@at", (DateTime)dt.Rows[0]["ReadAt"],
+                        "@cid", id, "@src", stampSrc, "@u", c.Session.UserName);
+                }
+                catch (Exception ex)
+                {
+                    MoldStampApi.Recalc(moldId);
+                    throw new ApiException(500, "Đã xác nhận bộ đếm nhưng lưu số đục lỗi: " + ex.Message);
+                }
+                MoldStampApi.Recalc(moldId);
+            }
             c.Audit("Xác nhận số đếm khuôn", "#" + id + " " + c.S("note", ""));
             return null;
         }

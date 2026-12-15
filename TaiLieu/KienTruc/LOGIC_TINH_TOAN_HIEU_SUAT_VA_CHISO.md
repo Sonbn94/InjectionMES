@@ -223,7 +223,7 @@ Mỗi lần ghi **Lắp khuôn** (`dbo.MoldChange`, `MoldId IS NOT NULL`) đư�
 
 ## 7. Bộ đếm shot khuôn, Lệch bộ đếm & Bảo dưỡng PM (`Shot khuôn`)
 
-*Nguồn: `src\MesWeb\MoldShot.cs`, `SysSettings.cs`, `dbo.vw_MoldShotStatus`*
+*Nguồn: `src\MesWeb\MoldShot.cs`, `src\MesWeb\MoldStamp.cs`, `src\MesWeb\MoldTagOcr.Stamp.cs`, `src\MesWeb\ShotReport.cs`, `SysSettings.cs`, `dbo.vw_MoldShotStatus`, `Database\109_SoDucKhuon.sql`*
 
 - **Số shot ước tính hiện tại (`EstValue`):**
   $$\text{EstValue} = \text{LastValue (lần chụp gần nhất)} + \sum \text{ShotDelta của máy kể từ lần chụp đó}$$
@@ -235,6 +235,18 @@ Mỗi lần ghi **Lắp khuôn** (`dbo.MoldChange`, `MoldId IS NOT NULL`) đư�
   - Cảnh báo **Sắp đến hạn / Quá hạn PM** theo % trong *Hệ thống → Thông báo*.
 - **Giới hạn shot giữa 2 lần chụp bộ đếm:** `moldReadLimitShots = 4.000 shot` (cảnh báo khi đạt % ngưỡng, mặc định 90% = 3.600 shot).
 - **Chốt chụp bộ đếm ca đêm:** ca đêm từ `moldNightFromHour = 20h`, hạn chốt `moldNightDeadlineHour = 5h` sáng hôm sau; chỉ bắt chụp lại nếu máy đã chạy ≥ `moldNightMinShots = 100 shot` kể từ lần chụp gần nhất (tự bỏ qua ở ca đêm ngày nghỉ).
+
+### 7.1. Shot cộng dồn khuôn – số đục
+- **Công thức shot cộng dồn khuôn:**
+  $$\text{Shot cộng dồn} = \sum \text{Số đục} + \text{Số trên bộ đếm hiện tại}$$
+- **Tính bất biến của số đục:** mỗi số đục trên thân khuôn là lịch sử cố định (bất biến), chỉ thêm số mới khi bộ đếm hỏng/thay mới và được đục thêm số lên thân khuôn (chỉ Quản trị được xóa để sửa nhập nhầm).
+- **Lưu trữ & đồng bộ (`dbo.MoldStamp` → `dbo.Mold`):** bảng `dbo.MoldStamp` lưu từng số đục (`StampValue`, `StampedAt`, `CounterId`, `Source`). Khi thêm/xóa số đục, hệ thống tự tính lại và đồng bộ `Mold.ShotOffset = SUM(StampValue)` và `Mold.ShotOffsetAt = MAX(StampedAt)` (thời điểm lắp bộ đếm mới).
+- **Xác nhận bộ đếm về 0:** khi xác nhận lần đọc có `IsReset = 1` (`POST /api/moldshot/confirm/{id}`), bắt buộc khuôn phải có số đục (đã có trong `dbo.MoldStamp` hoặc nhập kèm `stampValue` mới).
+- **AI OCR số đục (`POST /api/moldstamp/ocr`):** nhận ảnh trực tiếp (`photo`) hoặc `counterId` (đọc `PhotoFile` từ `dbo.MoldCounter` qua `PhotoStore`). AI OCR chỉ **đề xuất** số đục mới (`fresh`) và số bộ đếm, bắt buộc người dùng kiểm tra và xác nhận trước khi lưu.
+- **Vai trò shot máy đếm:** shot từ máy đếm (`MachineShots` / `EstValue`) chỉ dùng để đối chiếu phát hiện lệch và cảnh báo, **không** dùng để ghi đè hay thay đổi giá trị shot cộng dồn trong file báo cáo khách hàng.
+- **Cảnh báo mới trong báo cáo shot khách hàng (`ShotReport.cs`):**
+  - `"Bộ đếm về 0 chưa có số đục – số cộng dồn có thể thiếu"`: khi trong ngày có dòng đọc `IsReset = 1` nhưng `CounterId` đó chưa có số đục tương ứng trong `dbo.MoldStamp`.
+  - `"Số đọc bộ đếm lệch shot máy đếm, chờ xác nhận (trang Shot khuôn)"`: khi trong ngày có dòng đọc thường (`!IsReset`) ở trạng thái `Pending` (giá trị `Cum` không đổi).
 
 ---
 
