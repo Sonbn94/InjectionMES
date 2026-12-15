@@ -1476,7 +1476,7 @@ function pageOverview(page, params, ctx) {
             h('div', { class: 'ccy', title: 'Chu kỳ thực / chuẩn (giây)' }, [h('small', { text: 'Chu kỳ' }), h('b', null, [h('span', { style: r.LastCycleSec && r.StdCycleSec ? 'color:' + (cySlow ? 'var(--idle)' : 'var(--run)') : '', text: r.LastCycleSec ? num(r.LastCycleSec, 1) : '–' }), r.StdCycleSec ? h('span', { class: 'cstd', text: '/' + num(r.StdCycleSec) }) : ''])]),   // thực màu xanh/cam theo cycleSlowPct (09/12/2026)
             h('div', { class: 'coee' }, [h('small', { text: 'OEE' }), h('b', { text: r.OEE === null || r.OEE === undefined ? '–' : num(r.OEE * 100, 0) + '%' })])]),
           h('div', { class: 'line', title: moldLine + (r.ItemStart ? ' · chạy item từ ' + fmtDT(r.ItemStart) : ''), text: moldLine }),
-          h('div', { class: 'line dim', style: st === 3 || st === 0 ? 'color:' + S.color : '', title: poTitle, text: noteText || ' ' })]));
+          h('div', { class: 'line dim', style: st === 3 || st === 0 ? 'color:' + S.color : poTxt && noteText === poTxt && poShort <= 0 ? 'color:var(--run)' : '', title: poTitle,   /* đủ PO tuần → chữ xanh (15/12/2026) */ text: noteText || ' ' })]));
       });
       clear(summary);
       [['Đang chạy', 1, 'var(--run)'], ['Dừng', 2, 'var(--warn)'], ['Lỗi', 3, 'var(--alarm)'], ['Mất kết nối', 0, 'var(--off)']].forEach(function (x) {

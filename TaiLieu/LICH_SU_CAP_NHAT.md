@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (f) – Tổng quan: đủ PO tuần → dòng "PO tuần" màu xanh (gói `2026-12-15f_tongquan_po_xanh`)
+**Lý do**: anh Sơn yêu cầu – máy đã chạy đủ PO tuần của mã đang lắp thì dòng PO tuần không còn xám.
+**Nội dung**: `app.js` (thẻ máy Tổng quan, dòng `line dim`) → tô `var(--run)` khi đã SX ≥ PO tuần (`poShort = 0`); Lỗi / Mất kết nối giữ màu trạng thái.
+**Kiểm tra**: chỉ giao diện – mẫu trước/sau anh duyệt + `node --check` OK. **ĐÃ CÀI 15/12 12:33**. Quay lại: `Backup\2026-12-15f_tongquan_po_xanh_20261215_123308\Web`.
+
 ## 2026-12-15 (e) – Báo lỗi: Đề xuất sửa của Claude + Agent tự sửa lỗi code (gói `2026-12-15e_bao_loi_de_xuat_sua`)
 - **Lý do:** anh Sơn 15/12/2026 – làm bước 2 và 3 của `KeHoach\KE_HOACH_AGENT_TU_SUA.md` (bước 1 tự kiểm đã có; hồ sơ duyệt rồi không ai xử lý). Chốt: chỉ xử lý hồ sơ agent đã **Duyệt**; phạm vi sửa `src/MesAgent` + `src/MesWeb`.
 - **Web (gói):** `BugReport.cs` – danh sách trả thêm `FixPlan`, `FixBranch`, `InstalledAt`, `InstalledCommit`; review thêm `approve_fix` → `DongYCai`, `reject_fix` → `TuChoi` (chỉ khi `ChoCai`, sai trạng thái 409, từ chối bắt buộc ghi chú). `app.js` (`pageBugs`) – 4 trạng thái mới, khối "Đề xuất sửa của Claude" + nút Đồng ý cài / Từ chối đề xuất (Admin); `app.css` `.dialog .fixplan`.
@@ -3349,3 +3354,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15d_UilChiKhuonKB** lúc 2026-12-15 09:43:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15d_UilChiKhuonKB_20261215_094331`
 
 > **Đã cài gói 2026-12-15e_bao_loi_de_xuat_sua** lúc 2026-12-15 11:15:48 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15e_bao_loi_de_xuat_sua_20261215_111539`
+
+> **Đã cài gói 2026-12-15f_tongquan_po_xanh** lúc 2026-12-15 12:33:20 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15f_tongquan_po_xanh_20261215_123308`
