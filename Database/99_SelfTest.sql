@@ -121,6 +121,9 @@ INSERT dbo.StatusEvent (MachineId, StartTime, Status, ReasonCode, UpdatedBy) VAL
 
 IF OBJECT_ID(N'dbo.usp_InheritStopReason', N'P') IS NOT NULL
     EXEC dbo.usp_InheritStopReason @RunSec = 120, @IncludeOffline = 1, @MaxSpanDays = 30;
+/* SQL 114: máy thử không KHSX, ít shot -> tạm tắt ngưỡng "chạy thử" (oeeNoPlanMinShots/Min = 0) để kiểm luật giờ nghỉ như cũ; transaction tự hủy */
+IF OBJECT_ID(N'dbo.WebSetting', N'U') IS NOT NULL
+    UPDATE dbo.WebSetting SET Value = JSON_MODIFY(JSON_MODIFY(Value, '$.oeeNoPlanMinShots', 0), '$.oeeNoPlanMinMin', 0) WHERE Name = N'System' AND ISJSON(Value) = 1;
 EXEC dbo.usp_CalcOee @FromDate = @d, @ToDate = @d;
 
 DECLARE @p2 int, @ps2 int, @a2 decimal(6,4), @p3 int, @ps3 int, @a3 decimal(6,4), @o3 decimal(6,4);

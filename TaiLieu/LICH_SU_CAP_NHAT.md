@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (k) – OEE: máy không KHSX chạy ít = chạy thử, không tính OEE (gói `2026-12-15k_oee_may_khong_kh_chay_thu`, SQL 114)
+**Lý do**: anh Sơn – B-03 lắp khuôn F981 (không có KHSX) thử khuôn 44 shot / 13 phút vẫn bị tính OEE 6,1% (luật 108 chỉ bỏ máy không KHSX khi hoàn toàn không chạy).
+**Nội dung**: `114_OeeMayKhongKhChayThu.sql` – `usp_CalcOeeShift` (chép 113): máy không KHSX trong ca chỉ `IsActivePlan = 1` khi `Shots >= oeeNoPlanMinShots` (mặc định 100) VÀ `RunSec >= oeeNoPlanMinMin` phút (mặc định 30); thiếu 1 trong 2 → OEE trống (shot / sản lượng vẫn ghi); 0 = bỏ qua ngưỡng. `SysSettings.cs`: 2 cài đặt mới nhóm Lịch / OEE. `99_SelfTest.sql`: phần giờ nghỉ KHONGKH tạm đặt 2 ngưỡng = 0 (máy thử ít shot).
+**Kiểm tra**: MES_THU tính lại 14–15/12 so trước/sau: chỉ đổi B-03 ca ngày 15/12 (44 shot, 6,1% → trống), A-07 ca ngày 15/12 (2 shot), A-15 ca ngày 14/12 (98 shot / 43 phút – chu kỳ dài, chú ý ngưỡng shot); SQL 114 chạy 2 lần, SelfTest TẤT CẢ ĐỀU ĐÚNG. Lưu ý: B-03 ca đêm 14/12 (363 shot / 2,4 giờ khuôn F981) vượt ngưỡng nên vẫn tính OEE. **ĐÃ CÀI 15/12 15:39**. Quay lại: `Backup\2026-12-15k_oee_may_khong_kh_chay_thu_20261215_153920\Web` (SQL: chạy lại 113_OeeTheoPoSx.sql).
+
 ## 2026-12-15 (j) – PO Sản xuất thay PO tuần ở tiến độ + luật OEE; PO SX < 50% ca thì không chạy mã (gói `2026-12-15j_po_san_xuat`, SQL 112, 113)
 **Lý do**: anh Sơn yêu cầu – file KHSX sheet "Lệnh SX" có cột "Sản xuất" (= kế hoạch sản xuất tuần); "PO WEEK SHORT" chỉ là kế hoạch giao hàng. Dùng PO SX thay PO tuần ở mọi chỗ, nhãn "PO SX"; tổng PO SX cả tuần < 50% sản lượng 1 ca thì tuần đó coi như không chạy mã.
 **Nội dung**:
@@ -3397,3 +3402,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15i_oee_bo_may_xong_po** lúc 2026-12-15 13:03:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15i_oee_bo_may_xong_po_20261215_130326`
 
 > **Đã cài gói 2026-12-15j_po_san_xuat** lúc 2026-12-15 14:51:33 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15j_po_san_xuat_20261215_145120`
+
+> **Đã cài gói 2026-12-15k_oee_may_khong_kh_chay_thu** lúc 2026-12-15 15:39:32 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15k_oee_may_khong_kh_chay_thu_20261215_153920`
