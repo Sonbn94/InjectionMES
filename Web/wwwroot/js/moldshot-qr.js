@@ -349,10 +349,10 @@ function lcdQuality(c) {
   return { glare: n ? hot / n : 0, sharp: m ? s2 / m - (s / m) * (s / m) : 0 };
 }
 /** Phân tích ảnh bộ đếm vừa chụp. asset = mã tài sản khuôn đang chọn (để nhận tem khuôn). → Promise<kết quả | null> (không bao giờ reject). */
-function analyzeCounter(dataUrl, asset) {
+function analyzeCounter(dataUrl, asset, moldId) {
   return dataToCanvas(dataUrl).then(function (cv) {
     return findQRs(cv).then(function (qrs) {
-      var r ={ serial: null, crop: null, glare: null, sharp: null, geo: null, plate: null, msg: '', level: 'ok' };
+      var r ={ serial: null, serialQr: false, crop: null, glare: null, sharp: null, geo: null, plate: null, msg: '', level: 'ok' };
       qrs.forEach(function (q) { if (isPlateQr(q.text, asset)) r.plate = q.text; });
       var s = pickSensorQr(qrs, asset);
       var geo = { v: 1, w: cv.width, h: cv.height, qrs: qrs.map(function (q) { return { t: q.text.slice(0, 60), p: q.pts.map(function (p) { return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]; }) }; }) };
@@ -361,12 +361,23 @@ function analyzeCounter(dataUrl, asset) {
         r.geo = JSON.stringify(geo).slice(0, 600); return r;
       }
       var k = cropLcd(cv, s), qa = lcdQuality(k.canvas);
-      r.serial = s.text.slice(0, 60); r.crop = k.canvas.toDataURL('image/jpeg', 0.92);
+      r.serial = s.text.slice(0, 60); r.serialQr = true; r.crop = k.canvas.toDataURL('image/jpeg', 0.92);
       r.glare = Math.round(qa.glare * 10000) / 10000; r.sharp = Math.round(qa.sharp * 10) / 10;
       geo.lcd = k.lcd.map(function (p) { return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]; }); geo.sensor = r.serial;
       var txt = JSON.stringify(geo); if (txt.length > 600) { delete geo.qrs; txt = JSON.stringify(geo); } r.geo = txt;
+      var molds = (state.lookups && state.lookups.molds) || [];
+      var serUp = String(r.serial || '').trim().toUpperCase();
+      var curMold = moldId ? molds.filter(function (x) { return String(x.id) === String(moldId); })[0] : null;
+      var bound = curMold && curMold.CounterSerial ? String(curMold.CounterSerial).trim().toUpperCase() : '';
+      var otherMold = !bound && serUp ? molds.filter(function (x) { return String(x.id) !== String(moldId || '') && x.CounterSerial && String(x.CounterSerial).trim().toUpperCase() === serUp; })[0] : null;
       var other = qrs.filter(function (q) { return q !== s && /^[A-Z]\d{4,}/i.test(q.text) && asset && !isPlateQr(q.text, asset); })[0];
-      if (r.glare > GLARE_WARN) { r.level = 'warn'; r.msg = 'Màn số bị LÓA – nên chụp lại, nghiêng máy một chút cho hết vệt sáng (vẫn ghi được).'; }
+      if (bound && serUp && serUp !== bound) {
+        r.serialWarn = true; r.level = 'warn';
+        r.msg = 'Bộ đếm trong ảnh (' + r.serial + ') KHÁC bộ đếm đã gắn với khuôn này (' + bound + ') – kiểm tra lại khuôn / bộ đếm. Vẫn ghi được, số đọc sẽ bị đánh dấu lệch bộ đếm.';
+      } else if (otherMold) {
+        r.serialWarn = true; r.level = 'warn';
+        r.msg = 'Bộ đếm ' + r.serial + ' đang gắn với khuôn ' + moldLabel(otherMold) + ' – kiểm tra lại khuôn / bộ đếm. Vẫn ghi được, số đọc sẽ bị đánh dấu lệch bộ đếm.';
+      } else if (r.glare > GLARE_WARN) { r.level = 'warn'; r.msg = 'Màn số bị LÓA – nên chụp lại, nghiêng máy một chút cho hết vệt sáng (vẫn ghi được).'; }
       else if (other) { r.level = 'warn'; r.msg = 'Ảnh có tem khuôn ' + other.text + ' – khác mã khuôn đang chọn (' + asset + '). Kiểm tra lại khuôn.'; }
       else r.msg = 'Đã cắt vùng số (bộ đếm ' + r.serial + '). Nhìn ảnh cắt để nhập đúng số – ảnh + số này dùng để dạy máy đọc số.';
       return r;
@@ -404,10 +415,11 @@ function manualCrop(dataUrl, prev) {
         var g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, x0, y0, w, hh, 0, 0, out.width, out.height);
         var qa = lcdQuality(out), geo = prev && prev.geo ? JSON.parse(prev.geo) : { v: 1, w: cv.width, h: cv.height };
         geo.manual = [x0, y0, x0 + w, y0 + hh].map(function (v) { return Math.round(v * 10) / 10; }); delete geo.lcd;
-        var res = { serial: prev ? prev.serial : null, plate: prev ? prev.plate : null, crop: out.toDataURL('image/jpeg', 0.92),
+        var res = { serial: prev ? prev.serial : null, serialQr: !!(prev && prev.serialQr), serialWarn: !!(prev && prev.serialWarn), serialMsg: prev ? prev.serialMsg : '', plate: prev ? prev.plate : null, crop: out.toDataURL('image/jpeg', 0.92),
                     glare: Math.round(qa.glare * 10000) / 10000, sharp: Math.round(qa.sharp * 10) / 10, geo: JSON.stringify(geo).slice(0, 600), level: 'ok',
                     msg: 'Đã khoanh vùng số bằng tay. Nhìn ảnh cắt để nhập đúng số – ảnh + số này dùng để dạy máy đọc số.' };
-        if (res.glare > GLARE_WARN) { res.level = 'warn'; res.msg = 'Vùng số bị LÓA – nên chụp lại, nghiêng máy một chút cho hết vệt sáng (vẫn ghi được).'; }
+        if (res.serialWarn && res.serialMsg) { res.level = 'warn'; res.msg = res.serialMsg; }
+        else if (res.glare > GLARE_WARN) { res.level = 'warn'; res.msg = 'Vùng số bị LÓA – nên chụp lại, nghiêng máy một chút cho hết vệt sáng (vẫn ghi được).'; }
         setTimeout(function () { ov.remove(); ok(res); }, 250);
       });
     });
@@ -417,7 +429,7 @@ function manualCrop(dataUrl, prev) {
 function ocrBody(o, r, pre) {
   if (!r) return o;
   function k(n) { return pre ? pre + n : n.charAt(0).toLowerCase() + n.slice(1); }
-  o[k('Crop')] = r.crop; o[k('Serial')] = r.serial; o[k('Geo')] = r.geo;
+  o[k('Crop')] = r.crop; o[k('Serial')] = r.serial; o[k('SerialQr')] = r.serialQr ? '1' : null; o[k('Geo')] = r.geo;
   o[k('Glare')] = r.glare === null ? null : String(r.glare); o[k('Sharp')] = r.sharp === null ? null : String(r.sharp);
   return o;
 }
@@ -449,7 +461,7 @@ function photoPicker(onChange, assetFn, onValue, moldFn) {
     api('POST', '/api/moldcounter/ocr', { photo: d, moldId: moldFn ? moldFn() : null }).then(function (res) {
       rbtn.disabled = false;
       if (my !== seq) return;
-      var prev = ana || { serial: null, crop: null, glare: null, sharp: null, geo: null, level: 'ok', msg: '' };
+      var prev = ana || { serial: null, serialQr: false, crop: null, glare: null, sharp: null, geo: null, level: 'ok', msg: '' };
       if (res.crop) prev.crop = res.crop;
       if (res.geo) prev.geo = res.geo;
       if (res.serial && !prev.serial) prev.serial = res.serial;
@@ -465,6 +477,7 @@ function photoPicker(onChange, assetFn, onValue, moldFn) {
         prev.level = 'warn';
         prev.msg = (res.crop ? 'Đã cắt vùng số nhưng chưa đọc rõ số' : 'Chưa đọc được số bộ đếm') + ' – hãy nhập tay hoặc bấm "Khoanh vùng số".';
       }
+      if (prev.serialWarn && prev.serialMsg) { prev.level = 'warn'; prev.msg = prev.serialMsg; }
       ana = prev;
       show(ana);
     }, function (e) {
@@ -481,15 +494,16 @@ function photoPicker(onChange, assetFn, onValue, moldFn) {
       data = d; ana = null; img.src = d; img.style.display = ''; setBtn(b, 'Chụp lại', 'camera');
       box.style.display = ''; crop.style.display = 'none'; note.className = 'cnote'; note.textContent = 'Đang phân tích & đọc số bộ đếm…';
       var my = ++seq;
-      analyzeCounter(d, assetFn ? assetFn() : null).then(function (r) {
+      analyzeCounter(d, assetFn ? assetFn() : null, moldFn ? moldFn() : null).then(function (r) {
         if (my !== seq) return;
         if (r) {
           if (!ana) { ana = r; show(r); }
           else {
-            if (!ana.serial && r.serial) ana.serial = r.serial;
+            if ((!ana.serial && r.serial) || r.serialQr) { ana.serial = r.serial; ana.serialQr = !!r.serialQr; }
             if (!ana.crop && r.crop) { ana.crop = r.crop; show(ana); }
             if (ana.glare === null && r.glare !== null) ana.glare = r.glare;
             if (ana.sharp === null && r.sharp !== null) ana.sharp = r.sharp;
+            if (r.serialWarn) { ana.serialWarn = true; ana.serialMsg = r.msg; ana.level = 'warn'; ana.msg = r.msg; show(ana); }
           }
         }
       });
@@ -657,6 +671,10 @@ function pageMoldShot(page, params) {
     return api('GET', '/api/moldshot').then(function (r) {
       if (my !== seq) return;
       all = r;
+      if (state.lookups && state.lookups.molds) {
+        var byId = {}; r.forEach(function (x) { byId[x.MoldId] = x.MoldCounterSerial || null; });
+        state.lookups.molds.forEach(function (lm) { if (lm.id in byId) lm.CounterSerial = byId[lm.id]; });
+      }
       if (F) F.setRows(all);
       fillE();
       fillWait();
@@ -857,8 +875,12 @@ function pageMoldShot(page, params) {
           { key: 'CounterValue', label: 'Số đếm', num: true, fmt: function (v, r) { return (v === null ? '–' : num(v)) + (r.IsReset ? ' (đã reset)' : ''); } },
           { key: 'ExpectedValue', label: 'Dự kiến', num: true }, { key: 'Deviation', label: 'Lệch', num: true, cls: function (v, r) { return r.Status === 'Pending' ? 'warn' : ''; } },
           { key: 'MachineShots', label: 'Shot máy', num: true },
-          { key: 'Status', label: 'Trạng thái', fmt: function (v) { return MS_STATUS[v] || v; }, cls: function (v) { return v === 'Pending' || v === 'Missing' ? 'warn' : ''; } },
-          { key: 'Reason', label: 'Lý do / ghi chú', wrap: true, fmt: function (v, r) { return [v, r.Note, r.ConfirmedBy ? 'XN: ' + r.ConfirmedBy + (r.ConfirmNote ? ' – ' + r.ConfirmNote : '') : ''].filter(Boolean).join(' · '); } },
+          { key: 'Status', label: 'Trạng thái', fmt: function (v) { return MS_STATUS[v] || v; }, cls: function (v, r) { return v === 'Pending' || v === 'Missing' || r.SerialMismatch ? 'warn' : ''; } },
+          { key: 'Reason', label: 'Lý do / ghi chú', wrap: true, fmt: function (v, r) {
+            var txt = [v, r.Note, r.ConfirmedBy ? 'XN: ' + r.ConfirmedBy + (r.ConfirmNote ? ' – ' + r.ConfirmNote : '') : ''].filter(Boolean).join(' · ');
+            if (!r.SerialMismatch) return txt;
+            return h('div', null, [h('div', { class: 'warn', text: '⚠ lệch bộ đếm' }), txt ? h('div', { text: txt }) : null]);
+          } },
           { key: 'CreatedBy', label: 'Người ghi' },
           { key: 'QrVerified', label: 'QR', fmt: function (v) { return v ? '✓' : ''; }, cls: function (v) { return v ? 'good' : ''; } },
           { key: 'HasPhoto', label: 'Ảnh', sort: false, fmt: function (v, r) { return v ? h('img', { class: 'cthumb', src: '/api/moldcounter/photo/' + r.Id, alt: 'ảnh', loading: 'lazy',
@@ -871,6 +893,7 @@ function pageMoldShot(page, params) {
               if (!r.IsReset || (state.user && state.user.level >= 3)) x.appendChild(btn('Xác nhận', function () { confirmReading(r); }, 'primary'));
               else x.appendChild(h('span', { class: 'hint', style: 'margin-right:6px', text: 'chờ Quản trị' }));
             }
+            if (state.user && state.user.level >= 3 && r.CounterValue !== null) x.appendChild(btn('Sửa số', function () { editValue(r); }));
             x.appendChild(btn('Xóa', function () { confirmDlg('Xóa lần đọc ' + (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + '?').then(function (ok) { if (ok) api('DELETE', '/api/moldshot/reading/' + v).then(function () { reload(); load(); refreshMsBadge(); }, fail); }); }, 'danger'));
             return x; } }], { sortId: 'moldshot-hist', empty: 'Chưa có lần đọc nào.' }));
         body.appendChild(h('h4', { text: 'Các lần lắp khuôn' }));
@@ -921,21 +944,76 @@ function pageMoldShot(page, params) {
         return assignQr(r, m.MoldId, moldLabel(m), m.AssetCode).then(function (okd) { if (okd) { m.AssetCode = r.code; title.textContent = titleText(); load(); } });
       }).catch(function (e) { if (e) fail(e); });
     }
-    function titleText() { return 'Shot khuôn – ' + moldLabel(m) + (m.AssetCode ? ' · QR ' + m.AssetCode : ' · chưa có mã QR'); }
+    function setSerial() {
+      var d = dialog('Serial bộ đếm – ' + moldLabel(m), [
+        { name: 'serial', label: 'Serial bộ đếm (trống = gỡ)', value: m.MoldCounterSerial || '' }
+      ], function (v) {
+        return api('POST', '/api/moldshot/' + m.MoldId + '/counterserial', { serial: v.serial }).then(function (res) {
+          var ns = res && res.serial ? res.serial : null;
+          m.MoldCounterSerial = ns;
+          if (state.lookups && state.lookups.molds) {
+            state.lookups.molds.forEach(function (lm) { if (String(lm.id) === String(m.MoldId)) lm.CounterSerial = ns; });
+          }
+          title.textContent = titleText();
+          toast(ns ? 'Đã gắn bộ đếm ' + ns + '.' : 'Đã gỡ serial bộ đếm.');
+          load();
+        });
+      });
+      if (d && d.inputs && d.inputs.serial) {
+        var scanB = qrIcon('Quét QR', function () {
+          camera({ mode: 'qr', title: 'Quét tem QR trên bộ đếm shot (CSC…)' }).then(function (t) {
+            var s = String(t || '').trim().toUpperCase();
+            if (!/^CSC[A-Z0-9\-]{1,57}$/.test(s)) { toast('QR "' + s + '" không phải serial bộ đếm (bắt đầu CSC…).', true); return; }
+            d.inputs.serial.value = s;
+            d.inputs.serial.dispatchEvent(new Event('input', { bubbles: true }));
+          }).catch(function (e) { if (e) fail(e); });
+        });
+        d.inputs.serial.parentNode.appendChild(scanB);
+      }
+    }
+    function titleText() { return 'Shot khuôn – ' + moldLabel(m) + (m.AssetCode ? ' · QR ' + m.AssetCode : ' · chưa có mã QR') + (m.MoldCounterSerial ? ' · Bộ đếm ' + m.MoldCounterSerial : ''); }
     var title = h('h3', { text: titleText() });
+    function editValue(r) {
+      var d = dialog('Quản trị sửa số đếm', [
+        { name: 'value', label: 'Số đếm đúng', type: 'count', value: String(r.CounterValue) },
+        { name: 'reason', label: 'Lý do sửa', value: '' }],
+        function (v) {
+          if (!v.value) throw new Error('Nhập số đếm đúng.');
+          if (!String(v.reason || '').trim()) throw new Error('Nhập lý do sửa số.');
+          return api('POST', '/api/moldshot/reading/' + r.Id + '/value', { value: v.value, reason: v.reason })
+            .then(function () { toast('Đã sửa số đếm.'); reload(); load(); refreshMsBadge(); });
+        },
+        { note: (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + ': số đang lưu ' + num(r.CounterValue), okText: 'Lưu' });
+      if (r.HasPhoto) {
+        var foot = d.inputs.value.closest('.dialog').querySelector('.foot');
+        if (foot) foot.insertBefore(btn('Xem ảnh', function () { viewPhoto(r); }), foot.firstChild);
+      }
+    }
     function confirmReading(r) {
-      var aiStamp = null;
-      var fields = [{ name: 'reason', label: 'Lý do', type: 'select', options: shotReasons().map(function (s) { return { id: s, name: s }; }), value: r.Reason && shotReasons().indexOf(r.Reason.split(':')[0]) >= 0 ? r.Reason.split(':')[0] : shotReasons()[0] }];
-      if (r.IsReset) fields.push({ name: 'stamp', label: 'Số đục (bộ đếm cũ)', type: 'count', value: '' });
+      var aiStamp = null, aiNote = null;
+      var resetReasons = ['Bộ đếm về 0', 'Lần đọc trước ghi nhầm'];
+      var fields = [{ name: 'reason', label: 'Lý do', type: 'select',
+        options: (r.IsReset ? resetReasons : shotReasons()).map(function (s) { return { id: s, name: s }; }),
+        value: r.IsReset ? 'Bộ đếm về 0' : (r.Reason && shotReasons().indexOf(r.Reason.split(':')[0]) >= 0 ? r.Reason.split(':')[0] : shotReasons()[0]) }];
+      if (r.IsReset) {
+        fields.push({ name: 'stamp', label: 'Số đục (bộ đếm cũ)', type: 'count', value: '' });
+      }
       fields.push({ name: 'note', label: 'Ghi chú xác nhận', value: '' });
       var d = dialog(r.IsReset ? 'Quản trị xác nhận bộ đếm về 0' : 'Trưởng ca xác nhận số đếm', fields,
         function (v) {
-          var body = { reason: r.Reason ? null : v.reason, note: v.note };
+          var body;
           if (r.IsReset) {
-            var stVal = Number(v.stamp);
-            if (!v.stamp || !(stVal > 0)) throw new Error('Nhập số đục của bộ đếm cũ');
-            body.stamp = stVal;
-            body.stampSrc = (aiStamp !== null && stVal === aiStamp) ? 'OCR' : 'Manual';
+            if (v.reason === 'Lần đọc trước ghi nhầm') {
+              body = { reason: 'Lần đọc trước ghi nhầm', note: v.note };
+            } else {
+              body = { reason: v.reason, note: v.note };
+              var stVal = Number(v.stamp);
+              if (!v.stamp || !(stVal > 0)) throw new Error('Nhập số đục của bộ đếm cũ');
+              body.stamp = stVal;
+              body.stampSrc = (aiStamp !== null && stVal === aiStamp) ? 'OCR' : 'Manual';
+            }
+          } else {
+            body = { reason: r.Reason ? null : v.reason, note: v.note };
           }
           return api('POST', '/api/moldshot/confirm/' + r.Id, body).then(function () { toast('Đã xác nhận.'); reload(); load(); refreshMsBadge(); });
         },
@@ -943,7 +1021,8 @@ function pageMoldShot(page, params) {
       if (r.IsReset && r.HasPhoto) {
         var foot = d.inputs.note.closest('.dialog').querySelector('.foot');
         if (foot) foot.insertBefore(btn('Xem ảnh', function () { viewPhoto(r); }), foot.firstChild);
-        var stRow = d.inputs.stamp.closest('.row'), aiNote = h('div', { class: 'note', text: 'Đang đọc số đục…' });
+        var stRow = d.inputs.stamp.closest('.row');
+        aiNote = h('div', { class: 'note', text: 'Đang đọc số đục…' });
         stRow.parentNode.insertBefore(aiNote, stRow.nextSibling);
         api('POST', '/api/moldstamp/ocr', { moldId: m.MoldId, counterId: r.Id }).then(function (res) {
           if (!d.inputs.stamp.isConnected) return;
@@ -971,6 +1050,16 @@ function pageMoldShot(page, params) {
         }, function () {
           if (aiNote.isConnected) aiNote.remove();
         });
+      }
+      if (r.IsReset) {
+        var stampRow = d.inputs.stamp.closest('.row');
+        function syncResetFields() {
+          var isWrong = d.inputs.reason.value === 'Lần đọc trước ghi nhầm';
+          stampRow.style.display = isWrong ? 'none' : '';
+          if (aiNote && aiNote.isConnected) aiNote.style.display = isWrong ? 'none' : '';
+        }
+        d.inputs.reason.addEventListener('change', syncResetFields);
+        syncResetFields();
       }
     }
     function openStamps() {
@@ -1118,6 +1207,7 @@ function pageMoldShot(page, params) {
     }
     var dlg = h('div', { class: 'dialog wide xwide' }, [title, sub, body,
       h('div', { class: 'foot' }, [canEdit('catalog') ? qrIcon(m.AssetCode ? 'Đổi mã QR' : 'Gán mã QR', setQr) : null,
+        state.user && state.user.level >= 3 ? qrIcon(m.MoldCounterSerial ? 'Đổi bộ đếm' : 'Gắn bộ đếm', setSerial) : null,
         btn('Số đục', openStamps),
         create && !m.NoCounter ? btn('Đọc kiểm tra', function () { addReading('Check'); }) : null, create ? btn('Ghi PM', function () { addReading('Maint'); }) : null, btn('Đóng', close, 'primary')])]);
     ov = h('div', { class: 'overlay' }, dlg);
@@ -1129,7 +1219,7 @@ function pageMoldShot(page, params) {
       r.HasCrop ? h('img', { class: 'pvcrop', src: '/api/moldcounter/photo/' + r.Id + '?crop=1', alt: 'Vùng số' }) : null,
       h('img', { src: '/api/moldcounter/photo/' + r.Id, alt: 'Ảnh bộ đếm' }),
       h('div', { class: 'hint', text: (MS_KIND[r.Kind] || r.Kind) + ' · ' + fmtDT(r.ReadAt) + ' · số ghi ' + (r.CounterValue === null ? '–' : num(r.CounterValue)) +
-        (r.CounterSerial ? ' · bộ đếm ' + r.CounterSerial : '') + (r.Glare > GLARE_WARN ? ' · vùng số bị lóa' : '') + ' · bấm để đóng' })]));
+        (r.CounterSerial ? ' · bộ đếm ' + r.CounterSerial : '') + (r.SerialMismatch ? ' · ⚠ lệch bộ đếm' : '') + (r.Glare > GLARE_WARN ? ' · vùng số bị lóa' : '') + ' · bấm để đóng' })]));
     document.body.appendChild(ov);
   }
   function logTab() {
@@ -1152,7 +1242,7 @@ function pageMoldShot(page, params) {
       return s;
     }
     function statusNote(r) {
-      return [r.Reason, r.Note, r.ConfirmedBy ? 'XN: ' + r.ConfirmedBy : ''].filter(Boolean).join(' · ');
+      return [r.SerialMismatch ? '⚠ lệch bộ đếm' : '', r.Reason, r.Note, r.ConfirmedBy ? 'XN: ' + r.ConfirmedBy : ''].filter(Boolean).join(' · ');
     }
     var cols = [
       { key: 'HasPhoto', label: 'Ảnh', sort: false, fmt: function (v, r) { return thumb(r); }, csv: function (v) { return v ? 'có' : ''; } },
@@ -1175,7 +1265,7 @@ function pageMoldShot(page, params) {
         },
         csv: function (v, r) { return ((v === null ? '–' : num(v)) + (r.IsReset ? ' (reset)' : '')) + ' · ' + srcText(r); } },
       { key: 'Status', label: 'Trạng thái', wrap: true,
-        cls: function (v) { return v === 'Pending' || v === 'Missing' ? 'warn' : ''; },
+        cls: function (v, r) { return v === 'Pending' || v === 'Missing' || r.SerialMismatch ? 'warn' : ''; },
         fmt: function (v, r) {
           var main = MS_STATUS[v] || v || '', sub = statusNote(r);
           return h('div', null, [h('div', { text: main }), sub ? h('div', { style: 'color:var(--dim);font-size:12px', text: sub }) : null]);

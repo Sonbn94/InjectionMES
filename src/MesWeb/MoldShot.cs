@@ -34,6 +34,7 @@ namespace MesWeb
             w.Map("GET", "/api/moldshot/pmlogxlsx", Role.Viewer, PmLogXlsx);
             w.Map("POST", "/api/moldshot/reading", Role.Supervisor, AddReading);
             w.Map("POST", "/api/moldshot/reading/{id}/value", Role.Admin, EditReadingValue);
+            w.Map("POST", "/api/moldshot/{mold}/counterserial", Role.Admin, SetCounterSerial);
             w.Map("POST", "/api/moldshot/confirm/{id}", Role.Supervisor, Confirm);
             w.Map("DELETE", "/api/moldshot/reading/{id}", Role.Supervisor, DeleteReading);
             // dùng chung với trang Thay khuôn / Tổng quan (không gắn chức năng)
@@ -62,7 +63,8 @@ namespace MesWeb
                 "SELECT s.MoldId, s.Code, s.Model, s.Item, s.MoldNo, s.ProductName, s.Cavity, s.Active, s.NoCounter, s.MaintIntervalShots, " +
                 "s.LastValue, s.LastReadAt, s.LastKind, s.EstValue, s.MaintAt, s.MaintValue, s.BaseAt, s.NoMaintBase, s.ShotsSinceMaint, s.MaintPct, s.MaintLevel, " +
                 "s.PendingCount, s.MissingCount, s.MountedMachineId, m.Code AS Machine, s.MountedSince, " +
-                (QrApi.Installed() ? "(SELECT md.AssetCode FROM dbo.Mold md WHERE md.MoldId = s.MoldId)" : "CAST(NULL AS nvarchar(30))") + " AS AssetCode " +
+                (QrApi.Installed() ? "(SELECT md.AssetCode FROM dbo.Mold md WHERE md.MoldId = s.MoldId)" : "CAST(NULL AS nvarchar(30))") + " AS AssetCode, " +
+                (HasSerialColumns() ? "(SELECT md.CounterSerial FROM dbo.Mold md WHERE md.MoldId = s.MoldId)" : "CAST(NULL AS varchar(60))") + " AS MoldCounterSerial " +
                 "FROM dbo.vw_MoldShotStatus s LEFT JOIN dbo.Machine m ON m.MachineId = s.MountedMachineId " +
                 "WHERE s.Active = 1 OR s.LastReadAt IS NOT NULL OR s.MountedMachineId IS NOT NULL " +
                 "ORDER BY s.MaintLevel DESC, s.MaintPct DESC, s.Model, s.Item, s.MoldNo"));
@@ -74,7 +76,7 @@ namespace MesWeb
             return Safe(() => Json.Obj(
                 "readings", Sql.Query(
                     "SELECT r.Id, r.Kind, r.ReadAt, r.CounterValue, r.IsReset, r.MachineShots, r.ExpectedValue, r.Deviation, r.Status, r.Reason, " +
-                    "CASE WHEN r.PhotoFile IS NULL THEN 0 ELSE 1 END AS HasPhoto, " + (HasOcrColumns() ? "CASE WHEN r.CropFile IS NULL THEN 0 ELSE 1 END AS HasCrop, r.CounterSerial, r.Glare, " : "0 AS HasCrop, ") + (QrApi.HasVerifyColumn() ? "r.QrVerified" : "CAST(NULL AS bit) AS QrVerified") + ", r.Note, r.CreatedBy, r.CreatedAt, r.ConfirmedBy, r.ConfirmedAt, r.ConfirmNote, " +
+                    "CASE WHEN r.PhotoFile IS NULL THEN 0 ELSE 1 END AS HasPhoto, " + (HasOcrColumns() ? "CASE WHEN r.CropFile IS NULL THEN 0 ELSE 1 END AS HasCrop, r.CounterSerial, r.Glare, " : "0 AS HasCrop, ") + (HasSerialColumns() ? "r.SerialMismatch, " : "CAST(NULL AS bit) AS SerialMismatch, ") + (QrApi.HasVerifyColumn() ? "r.QrVerified" : "CAST(NULL AS bit) AS QrVerified") + ", r.Note, r.CreatedBy, r.CreatedAt, r.ConfirmedBy, r.ConfirmedAt, r.ConfirmNote, " +
                     "m.Code AS Machine FROM dbo.MoldCounter r LEFT JOIN dbo.Machine m ON m.MachineId = r.MachineId " +
                     "WHERE r.MoldId = @k ORDER BY r.ReadAt DESC, r.Id DESC", "@k", mold),
                 "intervals", Sql.Query(
@@ -112,6 +114,7 @@ namespace MesWeb
                       "CASE WHEN r.CounterValue IS NULL THEN 'none' WHEN o.V IS NULL THEN 'manual' WHEN o.V = r.CounterValue THEN 'ai' ELSE 'ai_edit' END AS Source, "
                     : "0 AS HasCrop, CAST(NULL AS varchar(60)) AS CounterSerial, CAST(NULL AS decimal(6,4)) AS Glare, CAST(NULL AS bigint) AS OcrValue, " +
                       "CASE WHEN r.CounterValue IS NULL THEN 'none' ELSE 'manual' END AS Source, ") +
+                (HasSerialColumns() ? "r.SerialMismatch" : "CAST(NULL AS bit) AS SerialMismatch") + ", " +
                 (QrApi.HasVerifyColumn() ? "r.QrVerified" : "CAST(NULL AS bit) AS QrVerified") + ", " +
                 "m.Code AS Machine" +
                 (string.IsNullOrEmpty(extraCols) ? "" : ", " + extraCols) + " " +
@@ -464,6 +467,35 @@ namespace MesWeb
                 case "Missing": return "Thiếu số";
                 default: return s;
             }
+        }
+
+        /// <summary>POST /api/moldshot/{mold}/counterserial { serial } – Quản trị gắn / đổi / gỡ serial bộ đếm cho khuôn.</summary>
+        static object SetCounterSerial(Ctx c)
+        {
+            if (!HasSerialColumns()) throw new ApiException(400, "Chưa cài 115_SerialBoDemKhuon.sql");
+            int mold = c.RInt("mold");
+            var k = MoldInfo(mold);
+            string serial = (c.S("serial") ?? "").Trim().ToUpperInvariant();
+            if (serial == "")
+            {
+                Sql.Exec("UPDATE dbo.Mold SET CounterSerial = NULL, CounterSerialBy = @u, CounterSerialAt = SYSDATETIME() WHERE MoldId = @k",
+                    "@u", c.Session.UserName, "@k", mold);
+                c.Audit("Gỡ serial bộ đếm khuôn", k.Name);
+                return Json.Obj("ok", true, "serial", null);
+            }
+            if (!System.Text.RegularExpressions.Regex.IsMatch(serial, @"^[A-Z0-9\-]{4,60}$"))
+                throw new ApiException(400, "Serial bộ đếm không hợp lệ (4–60 ký tự: chữ, số, dấu -).");
+            var used = Sql.Query("SELECT TOP (1) " + Api.MoldNameSqlPublic + " AS Name FROM dbo.Mold md WHERE md.CounterSerial = @s AND md.MoldId <> @k",
+                "@s", serial, "@k", mold);
+            if (used.Rows.Count > 0)
+                throw new ApiException(409, "Bộ đếm " + serial + " đang gắn khuôn " + Convert.ToString(used.Rows[0]["Name"]) + " – gỡ ở khuôn đó trước.");
+            int upd = Sql.Exec("UPDATE dbo.Mold SET CounterSerial = @s, CounterSerialBy = @u, CounterSerialAt = SYSDATETIME() WHERE MoldId = @k " +
+                "AND NOT EXISTS (SELECT 1 FROM dbo.Mold x WITH (UPDLOCK, HOLDLOCK) WHERE x.CounterSerial = @s AND x.MoldId <> @k)",
+                "@s", serial, "@u", c.Session.UserName, "@k", mold);
+            if (upd == 0)
+                throw new ApiException(409, "Bộ đếm " + serial + " đang gắn khuôn khác – gỡ ở khuôn đó trước.");
+            c.Audit("Gắn serial bộ đếm khuôn", k.Name + ": " + serial);
+            return Json.Obj("ok", true, "serial", serial);
         }
 
         static object Photo(Ctx c)

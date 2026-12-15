@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (n) – Shot khuôn: gắn cố định serial QR bộ đếm với khuôn, cảnh báo khi lệch (gói `2026-12-15n_serial_bo_dem_khuon`, Web + SQL 115)
+**Lý do**: anh Sơn chốt 15/12/2026 – gắn cố định serial QR bộ đếm shot (tem `CSC…`) cho từng khuôn (1 serial chỉ 1 khuôn) để phát hiện chụp nhầm khuôn / đổi bộ đếm; chỉ Quản trị mới được đổi hoặc gỡ.
+**Nội dung**:
+- `Database/115_SerialBoDemKhuon.sql` (`THU_TU_CAI_DAT.txt`): thêm `dbo.Mold.CounterSerial / CounterSerialBy / CounterSerialAt` (1 serial – 1 khuôn kiểm ở MesWeb, không dùng filtered index vì sqlcmd bộ cài không có `-I`), cột `dbo.MoldCounter.SerialMismatch` (không cần GRANT mới).
+- `MoldShot.Readings.cs`: thêm `HasSerialColumns()`, `Pending.SerialQr`; lần chụp đầu có tem QR bộ đếm đọc bằng jsQR (`SerialQr = 1`, `^CSC[A-Z0-9]{4,}$` – không lấy serial AI đoán) tự gắn cho khuôn nếu chưa có và serial chưa thuộc khuôn khác; nếu lệch với khuôn hoặc đang thuộc khuôn khác vẫn ghi bình thường và đánh dấu `SerialMismatch = 1`.
+- `MoldShot.cs`: route `POST /api/moldshot/{mold}/counterserial` (Role.Admin) để gắn/đổi/gỡ (`serial` rỗng = gỡ, kiểm tra trùng 409, định dạng 400); `/api/moldshot` trả thêm `MoldCounterSerial`; `/api/moldshot/{mold}/history` và `/api/moldshot/log` trả thêm `SerialMismatch`. `Api.cs`: lookup `molds` trả thêm `CounterSerial`.
+- `js/moldshot-qr.js`: `analyzeCounter` đọc `CounterSerial` từ `state.lookups.molds`, ưu tiên cảnh báo lệch serial/thuộc khuôn khác hơn cảnh báo lóa; `photoPicker` gửi `SerialQr = 1` chỉ từ jsQR; hộp lịch sử khuôn hiện serial ở tiêu đề, nút **Gắn/Đổi bộ đếm** (Quản trị), dấu `⚠ lệch bộ đếm` ở dòng đọc & tab lịch sử nhập. Cập nhật `huongdan.html`, `TINH_NANG.md`.
+**Kiểm tra**: build MSBuild + `node --check` đạt; SQL 115 chạy thử `MES_THU` 2 lần đạt; ChuTrinh trang `moldshot` 3 cỡ – 0 lỗi; cài 15/12/2026 21:58, MesWeb chạy lại, web 8080 trả 200, Health DB/Collector ok. Chưa nạp serial ngược từ dữ liệu cũ (nhiễu) – serial tự gắn dần khi chụp.
+**Quay lại**: `Backup\2026-12-15n_serial_bo_dem_khuon_20261215_215800\Web`; SQL chỉ thêm cột/index mới, không ảnh hưởng dữ liệu cũ.
+
 ## 2026-12-15 (m-2) – Trợ lý AI: nhiệt Sumitomo so nhiệt cài đặt, tách thẻ alarm nghiêm trọng theo loại, tin kỹ thuật chỉ cho Quản trị (gói `2026-12-15m_tin_ky_thuat_quan_tri`, Web + MesAgent)
 **Lý do**: anh Sơn – 3 lỗi tìm thấy khi rà câu chữ: (1) nhiệt thực Sumitomo (TempH30x) không được so với nhiệt cài đặt khi xét trôi; (2) thẻ alarm A-24 lẫn 2 alarm (APC 13:32 và POWER_PHASE 16:39) – Kakao vẫn giữ tin cũ; (3) tin kỹ thuật (CODE_FIX, DREAM_ERR, AI_FAIL) hiện chung với tin xưởng.
 **Nội dung**:
@@ -3435,3 +3445,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15l_sua_so_dem_khuon** lúc 2026-12-15 16:51:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15l_sua_so_dem_khuon_20261215_165147`
 
 > **Đã cài gói 2026-12-15m_tin_ky_thuat_quan_tri** lúc 2026-12-15 17:18:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15m_tin_ky_thuat_quan_tri_20261215_171832`
+
+> **Đã cài gói 2026-12-15n_serial_bo_dem_khuon** lúc 2026-12-15 21:58:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15n_serial_bo_dem_khuon_20261215_215800`

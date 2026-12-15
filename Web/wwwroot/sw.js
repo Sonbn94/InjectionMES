@@ -1,8 +1,8 @@
 /* InjectionMES – service worker (chỉ chạy khi trang mở bằng HTTPS).
    Giao diện: lấy mới từ server trước, mất mạng thì dùng bản đã lưu. API: luôn hỏi server, không lưu. */
-var CACHE = 'mes-shell-16a4a536';
-/* DongGoi.ps1 thay 16a4a536 bằng mã băm app.js+app.css trong BẢN COPY vào gói; chạy trực tiếp từ nguồn thì chuỗi này vô hại. */
-var SHELL = ['/', '/index.html', '/js/ai-chat.js?v=16a4a536', '/js/fanuc-screen.js?v=16a4a536', '/js/sumi-screen.js?v=16a4a536', '/js/xlsx-io.js?v=16a4a536', '/js/checksheet.js?v=16a4a536', '/js/oee-shothour.js?v=16a4a536', '/js/kpi-equip.js?v=16a4a536', '/js/downtime-handover.js?v=16a4a536', '/js/moldshot-qr.js?v=16a4a536', '/js/catalog-qrgen.js?v=16a4a536', '/js/sys-upload-users.js?v=16a4a536', '/js/sys-config-backup.js?v=16a4a536', '/js/analysis-rejects.js?v=16a4a536', '/js/reports-comm.js?v=16a4a536', '/app.js?v=16a4a536', '/app.css?v=16a4a536', '/manifest.webmanifest', '/favicon.ico', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/tabler-icons.json', '/jsQR.js'];
+var CACHE = 'mes-shell-94fc27ea';
+/* DongGoi.ps1 thay 94fc27ea bằng mã băm app.js+app.css trong BẢN COPY vào gói; chạy trực tiếp từ nguồn thì chuỗi này vô hại. */
+var SHELL = ['/', '/index.html', '/js/ai-chat.js?v=94fc27ea', '/js/fanuc-screen.js?v=94fc27ea', '/js/sumi-screen.js?v=94fc27ea', '/js/xlsx-io.js?v=94fc27ea', '/js/checksheet.js?v=94fc27ea', '/js/oee-shothour.js?v=94fc27ea', '/js/kpi-equip.js?v=94fc27ea', '/js/downtime-handover.js?v=94fc27ea', '/js/moldshot-qr.js?v=94fc27ea', '/js/catalog-qrgen.js?v=94fc27ea', '/js/sys-upload-users.js?v=94fc27ea', '/js/sys-config-backup.js?v=94fc27ea', '/js/analysis-rejects.js?v=94fc27ea', '/js/reports-comm.js?v=94fc27ea', '/app.js?v=94fc27ea', '/app.css?v=94fc27ea', '/manifest.webmanifest', '/favicon.ico', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/tabler-icons.json', '/jsQR.js'];
 var NET_WAIT_MS = 4000;
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

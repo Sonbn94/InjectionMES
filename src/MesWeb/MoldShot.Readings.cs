@@ -26,6 +26,7 @@ namespace MesWeb
             public bool Reset; public string Status = "OK", Reason, Photo, Note;
             public bool? QrOk;                                   // đã quét QR trên khuôn và đúng khuôn (21_MaTaiSan.sql)
             public string Serial, Crop, Geo; public decimal? Glare, Sharp;   // dữ liệu huấn luyện OCR (23_DuLieuOcr.sql)
+            public bool SerialQr;
             public long? Deviation { get { return Value.HasValue && Expected.HasValue ? Value - Expected : null; } }
         }
 
@@ -238,6 +239,42 @@ namespace MesWeb
             if ((p.Serial != null || p.Crop != null || p.Geo != null || p.Glare != null) && HasOcrColumns() && newId != null && !(newId is DBNull))
                 tx.Exec("UPDATE dbo.MoldCounter SET CounterSerial = @se, CropFile = @cf, Glare = @g, Sharp = @sh, Geo = @geo WHERE Id = @id",
                          "@se", (object)p.Serial, "@cf", (object)p.Crop, "@g", (object)p.Glare, "@sh", (object)p.Sharp, "@geo", (object)p.Geo, "@id", newId);
+            if (HasSerialColumns() && p.SerialQr && !string.IsNullOrWhiteSpace(p.Serial) && newId != null && !(newId is DBNull))
+            {
+                try
+                {
+                    string ser = p.Serial.Trim().ToUpperInvariant();
+                    if (System.Text.RegularExpressions.Regex.IsMatch(ser, @"^CSC[A-Z0-9]{4,}$"))
+                    {
+                        object curObj = tx.Scalar("SELECT CounterSerial FROM dbo.Mold WHERE MoldId = @k", "@k", p.MoldId);
+                        string cur = curObj == null || curObj is DBNull ? null : Convert.ToString(curObj).Trim().ToUpperInvariant();
+                        if (string.IsNullOrEmpty(cur))
+                        {
+                            object other = tx.Scalar("SELECT TOP (1) MoldId FROM dbo.Mold WHERE CounterSerial = @s AND MoldId <> @k", "@s", ser, "@k", p.MoldId);
+                            if (other == null || other is DBNull)
+                            {
+                                int upd = tx.Exec("UPDATE dbo.Mold SET CounterSerial = @s, CounterSerialBy = @u, CounterSerialAt = SYSDATETIME() WHERE MoldId = @k AND CounterSerial IS NULL " +
+                                    "AND NOT EXISTS (SELECT 1 FROM dbo.Mold x WITH (UPDLOCK, HOLDLOCK) WHERE x.CounterSerial = @s AND x.MoldId <> @k)",
+                                    "@s", ser, "@u", user, "@k", p.MoldId);
+                                if (upd == 0)
+                                {
+                                    object cur2 = tx.Scalar("SELECT CounterSerial FROM dbo.Mold WHERE MoldId = @k", "@k", p.MoldId);
+                                    string s2 = cur2 == null || cur2 is DBNull ? "" : Convert.ToString(cur2).Trim().ToUpperInvariant();
+                                    if (s2 != ser)   // khuôn khác vừa giữ serial này, hoặc khuôn này vừa được gắn serial khác
+                                        tx.Exec("UPDATE dbo.MoldCounter SET SerialMismatch = 1 WHERE Id = @id", "@id", newId);
+                                }
+                            }
+                            else
+                                tx.Exec("UPDATE dbo.MoldCounter SET SerialMismatch = 1 WHERE Id = @id", "@id", newId);
+                        }
+                        else if (cur != ser)
+                        {
+                            tx.Exec("UPDATE dbo.MoldCounter SET SerialMismatch = 1 WHERE Id = @id", "@id", newId);
+                        }
+                    }
+                }
+                catch (Exception ex) { Program.Log("Shot khuôn: lỗi xử lý serial bộ đếm: " + ex.Message); }
+            }
         }
 
         static bool? _ocrCols;
@@ -250,6 +287,16 @@ namespace MesWeb
             return _ocrCols.Value;
         }
 
+        static bool? _serialCols;
+        /// <summary>Đã cài 115_SerialBoDemKhuon.sql (cột Mold.CounterSerial, MoldCounter.SerialMismatch).</summary>
+        internal static bool HasSerialColumns()
+        {
+            if (_serialCols == true) return true;
+            try { _serialCols = Sql.Scalar("SELECT COL_LENGTH(N'dbo.MoldCounter', N'SerialMismatch')") is short; }
+            catch { _serialCols = false; }
+            return _serialCols.Value;
+        }
+
         /// <summary>
         /// Dữ liệu huấn luyện OCR gửi kèm ảnh (web tự tìm tem QR bộ đếm, cắt vùng màn số): {pre}Crop (JPEG data URL vùng số),
         /// {pre}Serial, {pre}Glare, {pre}Sharp, {pre}Geo (JSON tọa độ). Thiếu / sai thì bỏ qua – không bao giờ chặn việc ghi số.
@@ -259,6 +306,7 @@ namespace MesWeb
         {
             Func<string, string> key = n => pre == "" ? n.ToLowerInvariant() : pre + n;
             p.Serial = Trim(c.S(key("Serial")), 60);
+            p.SerialQr = c.S(key("SerialQr")) == "1";
             string geo = Trim(c.S(key("Geo")), 600);
             p.Geo = geo != null && geo.StartsWith("{") && geo.EndsWith("}") ? geo : null;
             decimal d;
