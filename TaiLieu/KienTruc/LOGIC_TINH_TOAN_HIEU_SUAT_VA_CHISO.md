@@ -247,6 +247,10 @@ Mỗi lần ghi **Lắp khuôn** (`dbo.MoldChange`, `MoldId IS NOT NULL`) đư�
 - **Cảnh báo mới trong báo cáo shot khách hàng (`ShotReport.cs`):**
   - `"Bộ đếm về 0 chưa có số đục – số cộng dồn có thể thiếu"`: khi trong ngày có dòng đọc `IsReset = 1` nhưng `CounterId` đó chưa có số đục tương ứng trong `dbo.MoldStamp`.
   - `"Số đọc bộ đếm lệch shot máy đếm, chờ xác nhận (trang Shot khuôn)"`: khi trong ngày có dòng đọc thường (`!IsReset`) ở trạng thái `Pending` (giá trị `Cum` không đổi).
+- **Nghỉ chủ nhật trong báo cáo shot khách hàng (`SkipSunday = true`):**
+  - Khi bật, Chủ nhật nghỉ nên không tạo báo cáo / sheet ngày Chủ nhật (cả tự động lẫn tạo tay).
+  - Báo cáo ngày Thứ 2 lấy các số đọc trong khoảng từ giờ chốt Thứ 7 đến giờ chốt Thứ 2 (gộp cả số đọc sáng Chủ nhật); có thể tắt/bật ở mục **Cài đặt** (Quản trị).
+- **UIL (`ShotReport.Formats.cs` – `UilKeepKb`, 15/12/2026):** file xuất chỉ giữ các dòng `Location = KB` trên sheet chính (và các dòng khớp `Asset` của KB trên `Theo dõi PM`, `Sheet2`), các khuôn khác bị xóa hẳn và đánh lại số dòng / công thức / vùng lọc liên quan.
 
 ---
 

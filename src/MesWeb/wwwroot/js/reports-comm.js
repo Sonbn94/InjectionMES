@@ -71,8 +71,9 @@ function pageShotReport(page) {
   function settings() {
     dialog('Cài đặt báo cáo shot khách hàng', [
       { name: 'cutoff', label: 'Giờ chốt số mỗi ngày', type: 'time', value: S.cutoff },
-      { name: 'auto', label: 'Tự tạo file mỗi ngày sau giờ chốt', type: 'bool', check: true, value: S.auto }], function (v) {
-      return api('POST', '/api/shotreport-admin/settings', { cutoff: v.cutoff, auto: v.auto }).then(function (r) { S = r; toast('Đã lưu cài đặt.'); drawFiles(); });
+      { name: 'auto', label: 'Tự tạo file mỗi ngày sau giờ chốt', type: 'bool', check: true, value: S.auto },
+      { name: 'skipSunday', label: 'Nghỉ chủ nhật (số sáng CN tính vào thứ 2)', type: 'bool', check: true, value: S.skipSunday !== false }], function (v) {
+      return api('POST', '/api/shotreport-admin/settings', { cutoff: v.cutoff, auto: v.auto, skipSunday: v.skipSunday }).then(function (r) { S = r; toast('Đã lưu cài đặt.'); drawFiles(); });
     });
   }
   cust.addEventListener('change', function () { drawResult(last && last.cust === cust.value ? last : null); drawFiles(); });

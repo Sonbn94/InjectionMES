@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (d) – Báo cáo shot UIL: file xuất chỉ giữ khuôn KB (gói `2026-12-15d_UilChiKhuonKB`)
+- **Lý do:** anh Sơn 15/12/2026 – đã nạp file gốc UIL mới (`2026-12-14__Deflashing_Shot_Total.xlsx`, ~2 253 khuôn mọi nhà cung cấp); file gửi khách chỉ để lại các khuôn KB đang có, các khuôn khác bỏ đi.
+- **Nội dung:** `ShotReport.Formats.cs` – `UilKeepKb` / `UilFilterSheet`: sheet `RUBBER,INECTION` giữ dòng tiêu đề + dòng Location = KB, XÓA hẳn dòng khác và đánh lại số dòng; sheet `Theo dõi PM`, `Sheet2` giữ dòng có Asset của KB; đổi công thức dùng chung thành công thức thường, đổi số dòng trong công thức, cập nhật dimension / autoFilter / sortState / FilterDatabase / định dạng có điều kiện / kiểm tra dữ liệu / mergeCell, bỏ `calcChain.xml`. Chạy lại nhiều lần không đổi. `LOGIC_TINH_TOAN…` cập nhật.
+- **Kiểm tra:** MES_THU với file gốc thật: còn 14 dòng KB (bỏ 2 239 dòng), XML hợp lệ, Excel mở không báo sửa chữa, công thức tính lại 0 lỗi; tạo lại lần 2 giữ nguyên; `mes-reviewer` – đã sửa 5 điểm phòng ngừa. Gói chỉ Web. **ĐÃ CÀI 15/12/2026 09:43**. Quay lại: `Backup\2026-12-15d_UilChiKhuonKB_20261215_094331\Web`.
+
+## 2026-12-15 (c) – Báo cáo shot khách hàng: nghỉ chủ nhật (gói `2026-12-15c_ShotKhNghiChuNhat`)
+- **Lý do:** anh Sơn 15/12/2026 – xưởng nghỉ chủ nhật: không tạo báo cáo / sheet ngày chủ nhật, số đọc sáng chủ nhật dồn sang báo cáo gửi khách sáng thứ 2.
+- **Nội dung:** `ShotReport.cs` – cài đặt `skipSunday` (mặc định bật, lưu trong WebSetting `ShotReport`); `Generate` từ chối ngày chủ nhật, báo cáo thứ 2 lấy số đọc từ giờ chốt thứ 7 đến giờ chốt thứ 2; tự tạo hằng ngày bỏ qua chủ nhật. `reports-comm.js` – ô "Nghỉ chủ nhật" trong Cài đặt (Quản trị). Cập nhật `LOGIC_TINH_TOAN…`, `huongdan.html`.
+- **Kiểm tra:** MSBuild 0 lỗi, `node --check` đạt; MES_THU `#shotreport` 3 cỡ 0 lỗi; API tạo Samkwang thứ 7 12/12 đạt, chủ nhật 13/12 bị từ chối (400), thứ 2 14/12 đạt. Gói chỉ Web (không SQL / Collector). **ĐÃ CÀI 15/12/2026 09:29**. Quay lại: `Backup\2026-12-15c_ShotKhNghiChuNhat_20261215_092917\Web`.
+
 ## 2026-12-15 (b) – Số đục khuôn: quản lý lịch sử đục, OCR đề xuất, báo cáo khách cảnh báo (gói `2026-12-15b_SoDucKhuon`)
 - **Lý do & nguyên tắc (anh Sơn chốt 15/12/2026):** bộ đếm shot khuôn hỏng → thay bộ đếm mới, số cuối bộ đếm cũ đục lên khuôn cạnh bộ đếm; một khuôn có thể có 3–5 dòng đục; **shot cộng dồn khuôn = TỔNG số đục + số bộ đếm hiện tại**; số đục bất biến, chỉ thêm khi có số đục mới; shot máy đếm chỉ để tham khảo / cảnh báo lệch.
 - **Nội dung:**
@@ -3327,3 +3337,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15a_HoatDongMay_QR1Hang** lúc 2026-12-15 08:40:03 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15a_HoatDongMay_QR1Hang_20261215_083950`
 
 > **Đã cài gói 2026-12-15b_SoDucKhuon** lúc 2026-12-15 09:18:48 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15b_SoDucKhuon_20261215_091834`
+
+> **Đã cài gói 2026-12-15c_ShotKhNghiChuNhat** lúc 2026-12-15 09:29:26 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15c_ShotKhNghiChuNhat_20261215_092917`
+
+> **Đã cài gói 2026-12-15d_UilChiKhuonKB** lúc 2026-12-15 09:43:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15d_UilChiKhuonKB_20261215_094331`

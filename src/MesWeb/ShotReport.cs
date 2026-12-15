@@ -77,7 +77,7 @@ namespace MesWeb
         }
 
         // ================================================================== cài đặt
-        internal class Settings { public TimeSpan Cutoff = new TimeSpan(8, 0, 0); public bool Auto = true; }
+        internal class Settings { public TimeSpan Cutoff = new TimeSpan(8, 0, 0); public bool Auto = true; public bool SkipSunday = true; }
 
         static Settings LoadSettings()
         {
@@ -91,6 +91,7 @@ namespace MesWeb
                     TimeSpan t;
                     if (TimeSpan.TryParse(InjectionCollector.Core.MiniJson.Str(j, "cutoff", "08:00"), Inv, out t) && t >= TimeSpan.Zero && t < TimeSpan.FromDays(1)) s.Cutoff = t;
                     object a; if (j.TryGetValue("auto", out a) && a is bool) s.Auto = (bool)a;
+                    object ss; if (j.TryGetValue("skipSunday", out ss) && ss is bool) s.SkipSunday = (bool)ss;
                 }
             }
             catch (Exception ex) { Program.Log("Báo cáo shot: lỗi đọc cấu hình WebSetting: " + ex.Message); }
@@ -102,7 +103,8 @@ namespace MesWeb
             TimeSpan t;
             if (!TimeSpan.TryParse(c.Need("cutoff"), Inv, out t) || t < TimeSpan.Zero || t >= TimeSpan.FromDays(1)) throw new ApiException(400, "Giờ chốt không hợp lệ (HH:mm).");
             bool auto = c.S("auto") == "true";
-            string json = Json.Write(Json.Obj("cutoff", t.ToString(@"hh\:mm"), "auto", auto));
+            bool skipSunday = c.S("skipSunday") == "true";
+            string json = Json.Write(Json.Obj("cutoff", t.ToString(@"hh\:mm"), "auto", auto, "skipSunday", skipSunday));
             Sql.Exec("UPDATE dbo.WebSetting SET Value = @v, UpdatedAt = SYSDATETIME(), UpdatedBy = @u WHERE Name = N'ShotReport'; " +
                      "IF @@ROWCOUNT = 0 INSERT dbo.WebSetting (Name, Value, UpdatedAt, UpdatedBy) VALUES (N'ShotReport', @v, SYSDATETIME(), @u);",
                      "@v", json, "@u", c.Session.UserName);
@@ -182,7 +184,7 @@ namespace MesWeb
                                                    "size", new FileInfo(f.Path).Length, "at", f.Mtime)).ToList();
                 custs.Add(Json.Obj("id", k.Id, "name", k.Name, "kind", k.Kind, "files", files));
             }
-            return Json.Obj("custs", custs, "cutoff", s.Cutoff.ToString(@"hh\:mm"), "auto", s.Auto, "dir", Root);
+            return Json.Obj("custs", custs, "cutoff", s.Cutoff.ToString(@"hh\:mm"), "auto", s.Auto, "skipSunday", s.SkipSunday, "dir", Root);
         }
 
         static object FileGet(Ctx c)
@@ -466,7 +468,9 @@ namespace MesWeb
                 var bf = BaseFor(k, d);
                 if (bf == null) throw new ApiException(400, "Chưa có file " + k.Name + " có ngày ≤ " + d.ToString("dd/MM/yyyy") + " – Quản trị nạp file khách gửi gần nhất trước.");
                 var s = LoadSettings();
-                DateTime cut = d + s.Cutoff, prevCut = cut.AddDays(-1);
+                if (s.SkipSunday && d.DayOfWeek == DayOfWeek.Sunday)
+                    throw new ApiException(400, "Chủ nhật nghỉ – không tạo báo cáo; số đọc sáng chủ nhật được tính vào báo cáo thứ 2.");
+                DateTime cut = d + s.Cutoff, prevCut = cut.AddDays(s.SkipSunday && d.DayOfWeek == DayOfWeek.Monday ? -2 : -1);
                 var tracks = LoadTracks(cut);
                 var p = XlsxPkg.Load(bf.Path);
                 var res = new Result();
@@ -536,7 +540,7 @@ namespace MesWeb
             {
                 var s = LoadSettings();
                 DateTime today = DateTime.Today, cut = today + s.Cutoff;
-                if (s.Auto && DateTime.Now >= cut + TimeSpan.FromMinutes(5))
+                if (s.Auto && !(s.SkipSunday && today.DayOfWeek == DayOfWeek.Sunday) && DateTime.Now >= cut + TimeSpan.FromMinutes(5))
                     foreach (var k in Custs)
                     {
                         // file đã có: chỉ bỏ qua khi tạo SAU giờ chốt (tạo tay trước giờ chốt thì thiếu số đọc cuối – tạo lại 1 lần)
