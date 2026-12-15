@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (g) – Agent tự sửa BL-11: đếm CheckSheet trong báo cáo ca (gói `2026-12-15g_agent_fix_bl11`)
+**Lý do**: Agent tự sửa – Quản trị đồng ý cài. Log Web lặp `[WARN] Api.Downtime: lỗi đếm CheckSheet – Invalid column name 'Result'` khi mở báo cáo chưa gán lý do theo ca.
+**Nội dung**: `src/MesWeb/Api.Downtime.cs:150,152` – đếm NG theo `vw_CsResultFlat.Status = 'NG'`; đếm thiếu theo `vw_CsSlotFlat.FilledAt IS NULL AND NotApplicable = 0` và đã quá `DueAt + GraceMin` (bỏ cột `Result` / `IsDone` không tồn tại). Nhánh `agent-fix/BL-11`.
+**Kiểm tra**: MSBuild đạt, `node --check` đạt; MES_THU `#downtime` 3 cỡ 0 lỗi. Gói chỉ Web. **ĐÃ CÀI 15/12 12:48**. Quay lại: `Backup\2026-12-15g_agent_fix_bl11_20261215_124849\Web` (`CongCu\QuayLaiGoi.ps1 -Goi 2026-12-15g_agent_fix_bl11`).
+
 ## 2026-12-15 (f) – Tổng quan: đủ PO tuần → dòng "PO tuần" màu xanh (gói `2026-12-15f_tongquan_po_xanh`)
 **Lý do**: anh Sơn yêu cầu – máy đã chạy đủ PO tuần của mã đang lắp thì dòng PO tuần không còn xám.
 **Nội dung**: `app.js` (thẻ máy Tổng quan, dòng `line dim`) → tô `var(--run)` khi đã SX ≥ PO tuần (`poShort = 0`); Lỗi / Mất kết nối giữ màu trạng thái.
@@ -3356,3 +3361,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15e_bao_loi_de_xuat_sua** lúc 2026-12-15 11:15:48 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15e_bao_loi_de_xuat_sua_20261215_111539`
 
 > **Đã cài gói 2026-12-15f_tongquan_po_xanh** lúc 2026-12-15 12:33:20 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15f_tongquan_po_xanh_20261215_123308`
+
+> **Đã cài gói 2026-12-15g_agent_fix_bl11** lúc 2026-12-15 12:48:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15g_agent_fix_bl11_20261215_124849`
