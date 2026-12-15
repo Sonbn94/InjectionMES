@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (l) – Shot khuôn: xác nhận "Lần đọc trước ghi nhầm" không cần số đục + Quản trị sửa số đọc (gói `2026-12-15l_sua_so_dem_khuon`, chỉ Web)
+**Lý do**: anh Sơn – số đếm nhỏ hơn lần trước bị chặn lưu (đúng), nhưng khi lần đọc trước bị ghi sai thì chỉ còn cách tích "Bộ đếm về 0", Quản trị lại bị bắt nhập số đục → kẹt / cộng dồn sai.
+**Nội dung**:
+- `MoldShot.Readings.cs` `Confirm`: dòng về 0 có thêm lý do **"Lần đọc trước ghi nhầm"** – không cần số đục; dòng chuyển `IsReset = 0`; nếu số lần này < lần đọc trước thì lần đọc trước bị loại khỏi tính shot (`CounterValue = NULL`, `Deviation = NULL`, số cũ ghi vào `Note` + AuditLog, ảnh giữ nguyên) – trong 1 transaction. Lý do "Bộ đếm về 0" giữ nguyên luồng bắt số đục.
+- API mới `POST /api/moldshot/reading/{id}/value` (Quản trị): sửa số một lần đọc, kiểm biên lần trước / lần sau, bắt lý do, ghi `Note` + AuditLog. Ghi chú dòng đọc > 300 ký tự giữ phần mới nhất.
+- `js/moldshot-qr.js`: hộp xác nhận dòng về 0 chọn lý do (chọn ghi nhầm thì ẩn số đục); nút **Sửa số** (Quản trị) trong lịch sử khuôn.
+- `huongdan.html`, `TaiLieu/KienTruc/LOGIC_TINH_TOAN_HIEU_SUAT_VA_CHISO.md` (mục Xác nhận bộ đếm về 0); kịch bản thử `CongCu/MayChuThu/KichBan/sua_so_dem_khuon.mjs`.
+**Kiểm tra**: build MesWeb, `node --check`; MES_THU: kịch bản sửa số (trùng / thiếu lý do → 400, sửa → 200, trả lại → 200) + xác nhận ghi nhầm (200, dòng mới IsReset = 0 Confirmed, lần trước `CounterValue = NULL` có ghi chú "Số sai") ĐẠT, dọn dữ liệu thử; KiemTra moldshot 3 cỡ 0 lỗi; ChuTrinh -Cai ĐẠT, dịch vụ chạy.
+**Quay lại**: `Backup\2026-12-15l_sua_so_dem_khuon_20261215_165147\Web` (bản Web trước gói); không có SQL.
+
 ## 2026-12-15 (k) – OEE: máy không KHSX chạy ít = chạy thử, không tính OEE (gói `2026-12-15k_oee_may_khong_kh_chay_thu`, SQL 114)
 **Lý do**: anh Sơn – B-03 lắp khuôn F981 (không có KHSX) thử khuôn 44 shot / 13 phút vẫn bị tính OEE 6,1% (luật 108 chỉ bỏ máy không KHSX khi hoàn toàn không chạy).
 **Nội dung**: `114_OeeMayKhongKhChayThu.sql` – `usp_CalcOeeShift` (chép 113): máy không KHSX trong ca chỉ `IsActivePlan = 1` khi `Shots >= oeeNoPlanMinShots` (mặc định 100) VÀ `RunSec >= oeeNoPlanMinMin` phút (mặc định 30); thiếu 1 trong 2 → OEE trống (shot / sản lượng vẫn ghi); 0 = bỏ qua ngưỡng. `SysSettings.cs`: 2 cài đặt mới nhóm Lịch / OEE. `99_SelfTest.sql`: phần giờ nghỉ KHONGKH tạm đặt 2 ngưỡng = 0 (máy thử ít shot).
@@ -3404,3 +3414,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15j_po_san_xuat** lúc 2026-12-15 14:51:33 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15j_po_san_xuat_20261215_145120`
 
 > **Đã cài gói 2026-12-15k_oee_may_khong_kh_chay_thu** lúc 2026-12-15 15:39:32 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15k_oee_may_khong_kh_chay_thu_20261215_153920`
+
+> **Đã cài gói 2026-12-15l_sua_so_dem_khuon** lúc 2026-12-15 16:51:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15l_sua_so_dem_khuon_20261215_165147`

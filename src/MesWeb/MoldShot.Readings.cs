@@ -728,7 +728,7 @@ namespace MesWeb
         {
             int id = c.RInt("id");
             // 03/12/2026: dòng bộ đếm về 0 chỉ Quản trị mới được xác nhận
-            var dt = Sql.Query("SELECT MoldId, ReadAt, IsReset, Status FROM dbo.MoldCounter WHERE Id = @id", "@id", id);
+            var dt = Sql.Query("SELECT MoldId, ReadAt, IsReset, Status, CounterValue FROM dbo.MoldCounter WHERE Id = @id", "@id", id);
             if (dt.Rows.Count == 0) throw new ApiException(404, "Không có dòng chờ xác nhận này.");
             string st = dt.Rows[0]["Status"] as string;
             if (st != "Pending" && st != "Missing") throw new ApiException(404, "Không có dòng chờ xác nhận này.");
@@ -737,6 +737,52 @@ namespace MesWeb
                 throw new ApiException(403, "Bộ đếm về 0 chỉ Quản trị xác nhận.");
 
             int moldId = Convert.ToInt32(dt.Rows[0]["MoldId"]);
+            DateTime readAt = (DateTime)dt.Rows[0]["ReadAt"];
+            long? curVal = dt.Rows[0]["CounterValue"] is DBNull ? (long?)null : Convert.ToInt64(dt.Rows[0]["CounterValue"]);
+            string reason = Trim(c.S("reason"), 100);
+            const string WrongPrev = "Lần đọc trước ghi nhầm";
+            bool wrongPrev = isReset && string.Equals(reason, WrongPrev);
+            if (wrongPrev)
+            {
+                string prevAudit = null;
+                Sql.Tx(tx =>
+                {
+                    if (curVal.HasValue)
+                    {
+                        var prev = tx.Query(
+                            "SELECT TOP (1) Id, CounterValue FROM dbo.MoldCounter " +
+                            "WHERE MoldId = @k AND CounterValue IS NOT NULL AND Id <> @id " +
+                            "AND (ReadAt < @t OR (ReadAt = @t AND Id < @id)) ORDER BY ReadAt DESC, Id DESC",
+                            "@k", moldId, "@id", id, "@t", readAt);
+                        if (prev.Rows.Count > 0)
+                        {
+                            int prevId = Convert.ToInt32(prev.Rows[0]["Id"]);
+                            long prevVal = Convert.ToInt64(prev.Rows[0]["CounterValue"]);
+                            if (curVal.Value < prevVal)
+                            {
+                                int nPrev = tx.Exec(
+                                    "UPDATE dbo.MoldCounter SET CounterValue = NULL, Deviation = NULL, " +
+                                    "Note = RIGHT(ISNULL(Note + N' · ', N'') + @n, 300) WHERE Id = @p AND CounterValue = @old",
+                                    "@n", "Số sai " + prevVal.ToString("N0", Vi) + " – bỏ khỏi tính shot (xác nhận #" + id + ", " + c.Session.UserName + ")",
+                                    "@p", prevId, "@old", prevVal);
+                                if (nPrev == 0) throw new ApiException(409, "Dòng đã bị thay đổi, tải lại rồi thử lại.");
+                                prevAudit = "bỏ số sai #" + prevId + " = " + prevVal;
+                            }
+                        }
+                    }
+                    int nWrong = tx.Exec(
+                        "UPDATE dbo.MoldCounter SET Status = 'Confirmed', IsReset = 0, Reason = @r, " +
+                        "ConfirmedBy = @u, ConfirmedAt = SYSDATETIME(), ConfirmNote = @n " +
+                        "WHERE Id = @id AND Status IN ('Pending', 'Missing')",
+                        "@r", WrongPrev, "@u", c.Session.UserName, "@n", (object)Trim(c.S("note"), 300), "@id", id);
+                    if (nWrong == 0) throw new ApiException(404, "Không có dòng chờ xác nhận này.");
+                });
+                c.Audit("Xác nhận số đếm khuôn", "#" + id + " lần đọc trước ghi nhầm" +
+                    (prevAudit != null ? " (" + prevAudit + ")" : "") +
+                    (string.IsNullOrWhiteSpace(c.S("note")) ? "" : " " + c.S("note")));
+                return null;
+            }
+
             long? newStamp = null;
             string stampSrc = "Manual";
             bool checkStamp = isReset && MoldStampApi.Installed();
@@ -763,7 +809,7 @@ namespace MesWeb
 
             int n = Sql.Exec("UPDATE dbo.MoldCounter SET Status = 'Confirmed', ConfirmedBy = @u, ConfirmedAt = SYSDATETIME(), ConfirmNote = @n, " +
                              "Reason = ISNULL(@r, Reason) WHERE Id = @id AND Status IN ('Pending', 'Missing')",
-                             "@u", c.Session.UserName, "@n", (object)Trim(c.S("note"), 300), "@r", (object)Trim(c.S("reason"), 100), "@id", id);
+                             "@u", c.Session.UserName, "@n", (object)Trim(c.S("note"), 300), "@r", (object)reason, "@id", id);
             if (n == 0) throw new ApiException(404, "Không có dòng chờ xác nhận này.");
 
             if (newStamp.HasValue)
@@ -774,7 +820,7 @@ namespace MesWeb
                         "IF NOT EXISTS (SELECT 1 FROM dbo.MoldStamp WHERE MoldId = @k AND StampValue = @v) " +
                         "INSERT dbo.MoldStamp (MoldId, StampValue, StampedAt, CounterId, Source, CreatedBy) " +
                         "VALUES (@k, @v, @at, @cid, @src, @u)",
-                        "@k", moldId, "@v", newStamp.Value, "@at", (DateTime)dt.Rows[0]["ReadAt"],
+                        "@k", moldId, "@v", newStamp.Value, "@at", readAt,
                         "@cid", id, "@src", stampSrc, "@u", c.Session.UserName);
                 }
                 catch (Exception ex)
@@ -800,6 +846,88 @@ namespace MesWeb
             Sql.Exec("DELETE dbo.MoldCounter WHERE Id = @id", "@id", id);
             c.Audit("Xóa số đếm khuôn", "#" + id + " " + kind + " khuôn " + r.Rows[0][1] + " = " + r.Rows[0][2]);
             return null;
+        }
+
+        /// <summary>Quản trị sửa số đếm bộ đếm khuôn bị ghi sai (giữ nguyên Status/IsReset, kiểm tra biên trước/sau).</summary>
+        static object EditReadingValue(Ctx c)
+        {
+            int id = c.RInt("id");
+            long? v = ParseCount(c.S("value"), "mới");
+            if (!v.HasValue) throw new ApiException(400, "Nhập số đếm đúng.");
+
+            string reason = Trim(c.S("reason"), 200);
+            if (string.IsNullOrEmpty(reason)) throw new ApiException(400, "Nhập lý do sửa số.");
+
+            string audit = ApplyValueEdit(id, v.Value, reason, c.Session.UserName, null);
+            c.Audit("Sửa số đếm khuôn", audit);
+            return null;
+        }
+
+        static string ApplyValueEdit(int id, long v, string reason, string user, long? upperBound)
+        {
+            return ApplyValueEdit(SqlTx.None, id, v, reason, user, upperBound);
+        }
+
+        static string ApplyValueEdit(SqlTx tx, int id, long v, string reason, string user, long? upperBound)
+        {
+            var dt = tx.Query("SELECT MoldId, Kind, ReadAt, CounterValue, IsReset, ExpectedValue FROM dbo.MoldCounter WHERE Id = @id", "@id", id);
+            if (dt.Rows.Count == 0) throw new ApiException(404, "Không tìm thấy.");
+
+            var row = dt.Rows[0];
+            if (row["CounterValue"] is DBNull) throw new ApiException(400, "Dòng này không có số đếm để sửa.");
+            long old = Convert.ToInt64(row["CounterValue"]);
+            if (v == old) throw new ApiException(400, "Số mới trùng số cũ.");
+
+            int moldId = Convert.ToInt32(row["MoldId"]);
+            string kind = Convert.ToString(row["Kind"]);
+            DateTime readAt = (DateTime)row["ReadAt"];
+            bool isReset = (bool)row["IsReset"];
+
+            if (!isReset)
+            {
+                var prev = tx.Query(
+                    "SELECT TOP (1) CounterValue, ReadAt FROM dbo.MoldCounter " +
+                    "WHERE MoldId = @k AND CounterValue IS NOT NULL AND Id <> @id " +
+                    "AND (ReadAt < @t OR (ReadAt = @t AND Id < @id)) ORDER BY ReadAt DESC, Id DESC",
+                    "@k", moldId, "@id", id, "@t", readAt);
+                if (prev.Rows.Count > 0)
+                {
+                    long pv = Convert.ToInt64(prev.Rows[0][0]);
+                    if (v < pv)
+                        throw new ApiException(400, "Số mới (" + v.ToString("N0", Vi) + ") nhỏ hơn lần đọc trước (" + pv.ToString("N0", Vi) + " lúc " + Dt(prev.Rows[0][1]) + ").");
+                }
+            }
+
+            if (upperBound.HasValue)
+            {
+                if (v > upperBound.Value)
+                    throw new ApiException(400, "Số mới (" + v.ToString("N0", Vi) + ") lớn hơn giới hạn (" + upperBound.Value.ToString("N0", Vi) + ").");
+            }
+            else
+            {
+                var next = tx.Query(
+                    "SELECT TOP (1) CounterValue, ReadAt, IsReset FROM dbo.MoldCounter " +
+                    "WHERE MoldId = @k AND CounterValue IS NOT NULL AND Id <> @id " +
+                    "AND (ReadAt > @t OR (ReadAt = @t AND Id > @id)) ORDER BY ReadAt ASC, Id ASC",
+                    "@k", moldId, "@id", id, "@t", readAt);
+                if (next.Rows.Count > 0 && !(bool)next.Rows[0][2])
+                {
+                    long nv = Convert.ToInt64(next.Rows[0][0]);
+                    if (v > nv)
+                        throw new ApiException(400, "Số mới (" + v.ToString("N0", Vi) + ") lớn hơn lần đọc sau (" + nv.ToString("N0", Vi) + " lúc " + Dt(next.Rows[0][1]) + ").");
+                }
+            }
+
+            string note = "Sửa số " + old.ToString("N0", Vi) + " → " + v.ToString("N0", Vi) + " (" + user + "): " + reason;
+            int n = tx.Exec(
+                "UPDATE dbo.MoldCounter SET CounterValue = @v, " +
+                "Deviation = CASE WHEN ExpectedValue IS NULL THEN Deviation ELSE @v - ExpectedValue END, " +
+                "Note = RIGHT(ISNULL(Note + N' · ', N'') + @n, 300) " +
+                "WHERE Id = @id AND CounterValue = @old",
+                "@v", v, "@n", note, "@id", id, "@old", old);
+            if (n == 0) throw new ApiException(409, "Dòng đã bị thay đổi, tải lại rồi thử lại.");
+
+            return "#" + id + " " + kind + " khuôn " + moldId + ": " + old + " → " + v + " – " + reason;
         }
     }
 }

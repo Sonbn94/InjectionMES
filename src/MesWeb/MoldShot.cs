@@ -33,6 +33,7 @@ namespace MesWeb
             w.Map("GET", "/api/moldshot/pmlog", Role.Viewer, PmLog);
             w.Map("GET", "/api/moldshot/pmlogxlsx", Role.Viewer, PmLogXlsx);
             w.Map("POST", "/api/moldshot/reading", Role.Supervisor, AddReading);
+            w.Map("POST", "/api/moldshot/reading/{id}/value", Role.Admin, EditReadingValue);
             w.Map("POST", "/api/moldshot/confirm/{id}", Role.Supervisor, Confirm);
             w.Map("DELETE", "/api/moldshot/reading/{id}", Role.Supervisor, DeleteReading);
             // dùng chung với trang Thay khuôn / Tổng quan (không gắn chức năng)
