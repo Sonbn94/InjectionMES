@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (h) – Shot khuôn: PM chỉ tính theo bộ đếm có ảnh (gói `2026-12-15h_pm_chi_bo_dem`, SQL 111)
+**Lý do**: PM khuôn chỉ tính theo bộ đếm khuôn có ảnh xác nhận, không dùng shot máy (khuôn SM-F971U REAR MAIN BTM #8 báo quá hạn PM sai do đoạn shot máy 4 khai báo sai khuôn 17/11–28/11).
+- Sửa view `dbo.vw_MoldShotStatus` (`Database/111_PmChiBoDem.sql`): shot PM chỉ tính theo chuỗi số đọc bộ đếm có ảnh (OK/Confirmed); mốc = lần PM gần nhất hoặc lần đọc có ảnh đầu tiên; đoạn số đọc lỗi tính 0 (đếm `PmBadSegments`); bỏ shot máy (`PmMachineShots` = 0), bỏ ước tính sau lần đọc cuối.
+- Khuôn chưa có phiếu PM lấy mốc là lần đọc có ảnh đầu tiên; % PM chỉ tăng khi nhập số đọc mới.
+- Kết quả: F971U REAR MAIN BTM #8 135% → 67%, X526B BRACKET FRONT #8 86% → 21%; self-test (f) cập nhật số kỳ vọng.
+- Cài 15/12/2026 12:57 (chỉ SQL, không đổi C#/JS). Backup: `C:\InjectionMES\Backup\2026-12-15h_pm_chi_bo_dem_20261215_125707`.
+
 ## 2026-12-15 (g) – Agent tự sửa BL-11: đếm CheckSheet trong báo cáo ca (gói `2026-12-15g_agent_fix_bl11`)
 **Lý do**: Agent tự sửa – Quản trị đồng ý cài. Log Web lặp `[WARN] Api.Downtime: lỗi đếm CheckSheet – Invalid column name 'Result'` khi mở báo cáo chưa gán lý do theo ca.
 **Nội dung**: `src/MesWeb/Api.Downtime.cs:150,152` – đếm NG theo `vw_CsResultFlat.Status = 'NG'`; đếm thiếu theo `vw_CsSlotFlat.FilledAt IS NULL AND NotApplicable = 0` và đã quá `DueAt + GraceMin` (bỏ cột `Result` / `IsDone` không tồn tại). Nhánh `agent-fix/BL-11`.
@@ -3363,3 +3370,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15f_tongquan_po_xanh** lúc 2026-12-15 12:33:20 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15f_tongquan_po_xanh_20261215_123308`
 
 > **Đã cài gói 2026-12-15g_agent_fix_bl11** lúc 2026-12-15 12:48:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15g_agent_fix_bl11_20261215_124849`
+
+> **Đã cài gói 2026-12-15h_pm_chi_bo_dem** lúc 2026-12-15 12:57:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15h_pm_chi_bo_dem_20261215_125707`

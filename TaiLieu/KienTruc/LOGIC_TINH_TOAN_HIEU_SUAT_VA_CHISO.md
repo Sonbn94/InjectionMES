@@ -223,15 +223,17 @@ Mỗi lần ghi **Lắp khuôn** (`dbo.MoldChange`, `MoldId IS NOT NULL`) đư�
 
 ## 7. Bộ đếm shot khuôn, Lệch bộ đếm & Bảo dưỡng PM (`Shot khuôn`)
 
-*Nguồn: `src\MesWeb\MoldShot.cs`, `src\MesWeb\MoldStamp.cs`, `src\MesWeb\MoldTagOcr.Stamp.cs`, `src\MesWeb\ShotReport.cs`, `SysSettings.cs`, `dbo.vw_MoldShotStatus`, `Database\109_SoDucKhuon.sql`*
+*Nguồn: `src\MesWeb\MoldShot.cs`, `src\MesWeb\MoldStamp.cs`, `src\MesWeb\MoldTagOcr.Stamp.cs`, `src\MesWeb\ShotReport.cs`, `SysSettings.cs`, `dbo.vw_MoldShotStatus`, `Database\109_SoDucKhuon.sql`, `Database\111_PmChiBoDem.sql`*
 
 - **Số shot ước tính hiện tại (`EstValue`):**
   $$\text{EstValue} = \text{LastValue (lần chụp gần nhất)} + \sum \text{ShotDelta của máy kể từ lần chụp đó}$$
 - **Phát hiện lệch bộ đếm (`Chờ xác nhận`):** khi số đọc mới lệch so với `EstValue` vượt **CẢ 2 ngưỡng**:
   - `|Đọc mới − EstValue| > moldDevShots` (mặc định **`50 shot`**), **VÀ**
   - `|Đọc mới − EstValue| > moldDevPct% × (EstValue − LastValue)` (mặc định **`2%`**).
-- **Chu kỳ bảo dưỡng PM khuôn:**
+- **Chu kỳ bảo dưỡng PM khuôn (`dbo.vw_MoldShotStatus` – SQL 111, 15/12/2026):**
   - Dùng `Mold.MaintIntervalShots`; nếu khuôn chưa khai báo thì dùng mặc định `moldDefaultMaint = 50.000 shot`.
+  - **Shot PM (`ShotsSinceMaint = PmCounterShots`)** **chỉ tính theo chuỗi lần đọc bộ đếm khuôn hợp lệ** (`CounterValue IS NOT NULL`, `Status IN ('OK', 'Confirmed')`, có ảnh `PhotoFile <> ''`) có `ReadAt >= BaseAt` (`BaseAt = ISNULL(MaintAt, FirstAt)`). Không dùng shot máy (`PmMachineShots = 0`) và không cộng phần ước tính sau lần đọc cuối (`% PM` chỉ tăng khi có lần đọc mới).
+  - Cộng tổng các đoạn $R_{i-1} \to R_i$ ($i \ge 2$): `IsReset = 1` lấy `CounterValue`, tăng lấy hiệu; đoạn lỗi (`IsBad = 1`: hiệu âm khi `IsReset = 0`, hoặc tăng/reset vượt `DATEDIFF(s) / moldCounterMinCycleSec`) tính `0` và đếm vào `PmBadSegments`. Khi có `0` hoặc `1` lần đọc hợp lệ → `0`.
   - Cảnh báo **Sắp đến hạn / Quá hạn PM** theo % trong *Hệ thống → Thông báo*.
 - **Giới hạn shot giữa 2 lần chụp bộ đếm:** `moldReadLimitShots = 4.000 shot` (cảnh báo khi đạt % ngưỡng, mặc định 90% = 3.600 shot).
 - **Chốt chụp bộ đếm ca đêm:** ca đêm từ `moldNightFromHour = 20h`, hạn chốt `moldNightDeadlineHour = 5h` sáng hôm sau; chỉ bắt chụp lại nếu máy đã chạy ≥ `moldNightMinShots = 100 shot` kể từ lần chụp gần nhất (tự bỏ qua ở ca đêm ngày nghỉ).
