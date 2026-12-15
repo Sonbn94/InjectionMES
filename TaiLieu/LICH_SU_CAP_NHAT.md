@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (p) – Tổng quan: gộp ô Lỗi | Mất kết nối thành thẻ đôi (gói `2026-12-15p_tongquan_the_doi_loi_mkn`)
+**Lý do**: anh Sơn yêu cầu gộp 2 ô tổng Lỗi và Mất kết nối thành một thẻ đôi cho gọn hàng ô tổng.
+**Nội dung**: `app.js` (`draw` – ô tổng Tổng quan) → thẻ `.sbox.dual` 2 nửa Lỗi | Mất kết nối, bấm từng nửa lọc máy như cũ (`stFilter`), nhãn cho xuống dòng (không cắt chữ trên điện thoại), viền trái đỏ khi có máy lỗi, xám khi không; `app.css` → `.sbox.dual .half.on` (nửa đang lọc nền xanh).
+**Kiểm tra**: mẫu 1366 + 375 anh Sơn duyệt (chọn cho xuống dòng); `node --check app.js` OK; chỉ giao diện → không chạy MES_THU (ngoại lệ 09/12). **ĐÃ CÀI 15/12 22:22**. Quay lại: `Backup\2026-12-15p_tongquan_the_doi_loi_mkn_20261215_222213\Web`.
+
 ## 2026-12-15 (o) – Shot khuôn: nhập số khi xác nhận dòng chưa có số + thẻ chia đôi Thiếu shot | Chờ duyệt (gói `2026-12-15o_shot_khong_so`, chỉ Web)
 **Lý do**: anh Sơn chốt 15/12/2026 – có 6 dòng `MoldCounter` có ảnh bộ đếm nhưng `CounterValue` NULL (vd Id 668: lắp khuôn, có ảnh, tích về 0, không số → Quản trị xác nhận "Lần đọc trước ghi nhầm" mà không có ô nhập số); lắp khuôn vẫn cho để trống số nhưng cần tách rõ thẻ "Chưa chụp shot" và "Chờ xác nhận" trên Tổng quan.
 **Nội dung**:
@@ -3459,3 +3464,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15n_serial_bo_dem_khuon** lúc 2026-12-15 21:58:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15n_serial_bo_dem_khuon_20261215_215800`
 
 > **Đã cài gói 2026-12-15o_shot_khong_so** lúc 2026-12-15 22:14:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15o_shot_khong_so_20261215_221407`
+
+> **Đã cài gói 2026-12-15p_tongquan_the_doi_loi_mkn** lúc 2026-12-15 22:22:25 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15p_tongquan_the_doi_loi_mkn_20261215_222213`
