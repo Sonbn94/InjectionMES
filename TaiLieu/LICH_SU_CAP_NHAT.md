@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (e) – Báo lỗi: Đề xuất sửa của Claude + Agent tự sửa lỗi code (gói `2026-12-15e_bao_loi_de_xuat_sua`)
+- **Lý do:** anh Sơn 15/12/2026 – làm bước 2 và 3 của `KeHoach\KE_HOACH_AGENT_TU_SUA.md` (bước 1 tự kiểm đã có; hồ sơ duyệt rồi không ai xử lý). Chốt: chỉ xử lý hồ sơ agent đã **Duyệt**; phạm vi sửa `src/MesAgent` + `src/MesWeb`.
+- **Web (gói):** `BugReport.cs` – danh sách trả thêm `FixPlan`, `FixBranch`, `InstalledAt`, `InstalledCommit`; review thêm `approve_fix` → `DongYCai`, `reject_fix` → `TuChoi` (chỉ khi `ChoCai`, sai trạng thái 409, từ chối bắt buộc ghi chú). `app.js` (`pageBugs`) – 4 trạng thái mới, khối "Đề xuất sửa của Claude" + nút Đồng ý cài / Từ chối đề xuất (Admin); `app.css` `.dialog .fixplan`.
+- **Công cụ (không cài):** skill `.claude/skills/agent-tu-sua/` (tác vụ định kỳ 30 phút trong app Claude: theo dõi sau cài → cài hồ sơ đã đồng ý → sửa 1 hồ sơ đã duyệt trong worktree `agent-fix/BL-<Id>`); `CongCu\QuayLaiGoi.ps1` (trả Web về `Backup\<gói>_*`); `MayChuThu.ps1` lấy bản build của worktree; kịch bản `KichBan\BaoLoi_DeXuatSua.mjs`.
+- **Kiểm tra:** MSBuild 0 lỗi, `node --check` đạt; MES_THU `#bugs` 3 cỡ 0 lỗi; API 5 trường hợp (đồng ý, từ chối, sai trạng thái 409, thiếu lý do 400, bấm lặp 409) đạt; hộp đề xuất 1366/375 không tràn; `QuayLaiGoi.ps1 -ThuKhongChep` đạt. Chưa chạy thật trọn vòng cài → hoàn tác trên bản thật. Gói chỉ Web. **ĐÃ CÀI 15/12/2026 11:15**. Quay lại: `Backup\2026-12-15e_bao_loi_de_xuat_sua_20261215_111539\Web`.
+
 ## 2026-12-15 (d) – Báo cáo shot UIL: file xuất chỉ giữ khuôn KB (gói `2026-12-15d_UilChiKhuonKB`)
 - **Lý do:** anh Sơn 15/12/2026 – đã nạp file gốc UIL mới (`2026-12-14__Deflashing_Shot_Total.xlsx`, ~2 253 khuôn mọi nhà cung cấp); file gửi khách chỉ để lại các khuôn KB đang có, các khuôn khác bỏ đi.
 - **Nội dung:** `ShotReport.Formats.cs` – `UilKeepKb` / `UilFilterSheet`: sheet `RUBBER,INECTION` giữ dòng tiêu đề + dòng Location = KB, XÓA hẳn dòng khác và đánh lại số dòng; sheet `Theo dõi PM`, `Sheet2` giữ dòng có Asset của KB; đổi công thức dùng chung thành công thức thường, đổi số dòng trong công thức, cập nhật dimension / autoFilter / sortState / FilterDatabase / định dạng có điều kiện / kiểm tra dữ liệu / mergeCell, bỏ `calcChain.xml`. Chạy lại nhiều lần không đổi. `LOGIC_TINH_TOAN…` cập nhật.
@@ -3341,3 +3347,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15c_ShotKhNghiChuNhat** lúc 2026-12-15 09:29:26 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15c_ShotKhNghiChuNhat_20261215_092917`
 
 > **Đã cài gói 2026-12-15d_UilChiKhuonKB** lúc 2026-12-15 09:43:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15d_UilChiKhuonKB_20261215_094331`
+
+> **Đã cài gói 2026-12-15e_bao_loi_de_xuat_sua** lúc 2026-12-15 11:15:48 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15e_bao_loi_de_xuat_sua_20261215_111539`

@@ -4,6 +4,12 @@ Anh Sơn duyệt 09/12/2026. Phạm vi giai đoạn 1: **chỉ sửa code MesAge
 
 Nguồn gốc: lỗi cảnh báo PARAM_DIFF lặp 08–09/12 (commit 67d3e04) — lỗi chỉ được phát hiện khi anh Sơn nhìn thấy trên điện thoại. Mục tiêu: Agent tự phát hiện loại lỗi này, Claude Code sửa với đủ ngữ cảnh dự án, người chỉ cần bấm Đồng ý.
 
+> **Quyết định 15/12/2026 (anh Sơn, khi làm bước 2–3 — thay các mục bên dưới nếu khác):**
+> - Cổng: tác vụ CHỈ xử lý hồ sơ agent Quản trị đã **Duyệt** (`DaDuyet`); không thêm công tắc `agentSelfFixEnabled`.
+> - Phạm vi sửa: `src/MesAgent/**` + `src/MesWeb/**` (JS/C#); cấm SQL, Collector, cấu hình, bí mật — ngoài phạm vi chỉ ghi chẩn đoán.
+> - Thẻ đề xuất nằm trong hộp xem Báo lỗi (trang `#bugs`), không làm thẻ riêng ở Trợ lý AI; thông báo qua `AgentOutbox` Kind `ALERT` Severity `INFO/WARN` (không thêm Kind `CODE_FIX`).
+> - Đã làm: gói Web `2026-12-15e_bao_loi_de_xuat_sua`, skill `.claude/skills/agent-tu-sua/`, `CongCu\QuayLaiGoi.ps1` (hoàn tác Web theo `Backup\`), `MayChuThu.ps1` thử được bản build trong worktree, tác vụ định kỳ 30 phút trong app.
+
 ## Luồng
 1. **Agent tự kiểm** (watcher, định kỳ, 0 token) → phát hiện vấn đề.
 2. **Agent ghi hồ sơ lỗi** vào `dbo.BugReport` (nguồn `agent`) + file `BaoLoi\Agent\BL-<Id>.md` — KHÔNG cần duyệt để chẩn đoán (công tắc bật/tắt).

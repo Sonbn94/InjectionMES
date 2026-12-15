@@ -159,6 +159,7 @@ table.access tr.off td { opacity: .5; }
 .overlay .dialog > .body { flex: 0 1 auto; min-height: 0; overflow: auto; }
 .dialog > .note { margin: 0; padding: 2px 18px 6px; }
 .overlay .dialog > .foot { border-top: 1px solid var(--line); }
+.dialog .fixplan { white-space: pre-wrap; word-break: break-word; max-height: 40vh; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 12.5px; margin: 4px 0; }
 .loginwrap { height: 100%; display: flex; align-items: center; justify-content: center; }
 .loginwrap .dialog { box-shadow: 0 4px 24px rgba(0,0,0,.12); border: 1px solid var(--line); }
 .loginwrap h3 { color: var(--accent); font-size: 26px; }

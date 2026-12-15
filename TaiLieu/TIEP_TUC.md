@@ -40,6 +40,7 @@
 - Code tham khảo: `ShotReport.cs` (báo cáo shot 3 khách Samkwang / Seowon / UIL), `Xlsx.cs` (sửa .xlsx có sẵn), `CommMonitor.cs` (giám sát truyền thông), `src\FanucMatcher` (dò địa chỉ FOCAS, `DiaChi.csv`), `CongCu\XUAT_DU_LIEU_OCR.bat` (xuất ảnh bộ đếm → `<ổ lưu trữ>:\MES_DuLieuOCR`).
 
 ## 5. Việc còn mở
+- **Agent tự sửa lỗi code (gói 2026-12-15e + skill `agent-tu-sua`, 15/12)**: Web đã cài; tác vụ định kỳ 30 phút "Agent tự sửa" trong app Claude — anh Sơn tự đặt chế độ quyền cho tác vụ; chỉ chạy khi app mở. Chưa chạy thật trọn vòng cài → hoàn tác trên bản thật (chờ hồ sơ agent đầu tiên được Duyệt; BL-7, BL-9, BL-11 đang chờ duyệt). Thẻ thông báo dùng `AgentOutbox` Kind `ALERT` (không thêm Kind `CODE_FIX`).
 - **Số đục khuôn (gói 2026-12-15b)**: chờ anh Sơn duyệt cài gói có SQL `109_SoDucKhuon.sql` lên bản thật; hộp xác nhận reset chưa bấm thử được ở màn `375`. Sau khi cài: nạp số đục cho 6 khuôn (`#8 J18486 = 286916`, `#2 J18480 = 49880+148970`, `#3 J18481 = 383150`, `SM-F956U CTC#2 = 27564+62710`, `S-PEN#13 SM-S938U = 226101`, `SM-S908U S-PEN#4 = 40458+293299+67100` cần xác nhận lại), rồi tạo lại file khách các ngày 05–14/12 của `#8` nếu anh Sơn muốn.
 - **Moxa**: so shot MES với bộ đếm máy trên A-16/A-17 (địa chỉ Modbus lấy từ manual 2012, chưa ghi nhận đối chiếu trên module thật); 5 máy còn lại chờ đấu. Relay (SetOutput) chưa gắn chức năng – anh Sơn chốt sau.
 - **OCR local bộ đếm shot**: theo `KeHoach\KE_HOACH_OCR_LOCAL.md` khi đủ ≥ 500 ảnh nhãn tin cậy (mỗi kiểu ≥ 150; 01/12 mới 93).

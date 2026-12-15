@@ -23,6 +23,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $Goc = 'C:\InjectionMES'
+$Nguon = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)   # mã nguồn + bản build: thư mục repo chứa script (worktree agent-fix/* thử được bản của nó, 15/12/2026)
 $Thu = "$Goc\bin\ThuWeb"
 $ThuData = "$Goc\bin\ThuData"
 $Port = 8099
@@ -193,10 +194,10 @@ function Sync-WebThu {
         }
     }
 
-    $relExe = "$Goc\bin\Release\Web\MesWeb.exe"
+    $relExe = "$Nguon\bin\Release\Web\MesWeb.exe"
     $prodExe = "$Goc\Web\MesWeb.exe"
     $hasRel = Test-Path $relExe
-    $hasProd = Test-Path $prodExe
+    $hasProd = (Test-Path $prodExe) -and ($Nguon -eq $Goc)   # worktree: chỉ dùng bản build của worktree
 
     if ($hasRel -and $hasProd) {
         $relInfo = Get-Item $relExe
@@ -216,7 +217,7 @@ function Sync-WebThu {
 
     # E5.6 (03/12/2026): cảnh báo nếu mã nguồn MesWeb (.cs) mới hơn exe được chọn → quên build, máy chủ thử sẽ chạy bản cũ
     $srcExeTime = (Get-Item $srcExe).LastWriteTime
-    $csMoi = @(Get-ChildItem "$Goc\src\MesWeb" -Filter *.cs -Recurse -File -ErrorAction SilentlyContinue |
+    $csMoi = @(Get-ChildItem "$Nguon\src\MesWeb" -Filter *.cs -Recurse -File -ErrorAction SilentlyContinue |
         Where-Object { $_.FullName -notmatch '\\(obj|bin)\\' -and $_.LastWriteTime -gt $srcExeTime })
     if ($csMoi.Count -gt 0) {
         Write-Host "CẢNH BÁO: có $($csMoi.Count) file src\MesWeb\*.cs mới hơn $srcExe (ví dụ $($csMoi[0].Name)) – chưa build MSBuild nên máy chủ thử sẽ chạy MesWeb.exe CŨ. Build trước (ChuTrinh.ps1 -Build MesWeb)." -ForegroundColor Yellow
@@ -234,7 +235,7 @@ function Sync-WebThu {
     if (Test-Path $dstWww) {
         Remove-Item -Path $dstWww -Recurse -Force
     }
-    Copy-Item -Path "$Goc\src\MesWeb\wwwroot" -Destination $dstWww -Recurse -Force
+    Copy-Item -Path "$Nguon\src\MesWeb\wwwroot" -Destination $dstWww -Recurse -Force
 
     $cfgSrc = "$Goc\Web\MesWeb.exe.config"
     if (-not (Test-Path $cfgSrc)) {

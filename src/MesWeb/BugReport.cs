@@ -53,7 +53,7 @@ namespace MesWeb
             string st = c.Q("status");
             return Safe<object>(() => Sql.Query(
                 "SELECT Id, CreatedAt, CreatedBy, FullName, Kind, Title, Detail, PageId, Device, CASE WHEN PhotoFile IS NULL THEN 0 ELSE 1 END AS HasPhoto, " +
-                "Status, AdminNote, ReviewedBy, ReviewedAt, DoneAt, DoneNote, Source FROM dbo.BugReport " +
+                "Status, AdminNote, ReviewedBy, ReviewedAt, DoneAt, DoneNote, Source, FixPlan, FixBranch, InstalledAt, InstalledCommit FROM dbo.BugReport " +
                 "WHERE (@all = 1 OR CreatedBy = @u) AND (@st IS NULL OR Status = @st) ORDER BY CreatedAt DESC, Id DESC",
                 "@all", IsAdmin(c) ? 1 : 0, "@u", c.Session.UserName, "@st", (object)st ?? DBNull.Value));
         }
@@ -110,7 +110,7 @@ namespace MesWeb
             });
         }
 
-        /// <summary>action: approve | reject | done | reopen (về chờ Quản trị).</summary>
+        /// <summary>action: approve | reject | done | reopen (về chờ Quản trị) | approve_fix | reject_fix.</summary>
         static object Review(Ctx c)
         {
             // Phân quyền theo trang (Access) ghi đè quyền của Map → kiểm tra Quản trị ngay tại đây: chỉ Quản trị được duyệt / từ chối / đóng.
@@ -121,6 +121,7 @@ namespace MesWeb
             {
                 var t = Sql.Query("SELECT Status FROM dbo.BugReport WHERE Id = @i", "@i", id);
                 if (t.Rows.Count == 0) throw new ApiException(404, "Không có báo lỗi này.");
+                string cur = Convert.ToString(t.Rows[0][0]);
                 string to;
                 switch (act)
                 {
@@ -128,18 +129,24 @@ namespace MesWeb
                     case "reject": to = "TuChoi"; break;
                     case "done": to = "DaSua"; break;
                     case "reopen": to = "Moi"; break;
+                    case "approve_fix":
+                        if (cur != "ChoCai") throw new ApiException(409, "Chỉ đồng ý cài khi đề xuất đang chờ đồng ý cài.");
+                        to = "DongYCai"; break;
+                    case "reject_fix":
+                        if (cur != "ChoCai") throw new ApiException(409, "Chỉ từ chối đề xuất khi đang chờ đồng ý cài.");
+                        to = "TuChoi"; break;
                     default: throw new ApiException(400, "Thao tác không hợp lệ.");
                 }
-                if (act == "reject" && note == "") throw new ApiException(400, "Từ chối: nhập lý do vào ô ghi chú.");
+                if ((act == "reject" || act == "reject_fix") && note == "") throw new ApiException(400, "Từ chối: nhập lý do vào ô ghi chú.");
                 Sql.Exec("UPDATE dbo.BugReport SET Status = @s, AdminNote = CASE WHEN @a = 1 THEN NULLIF(@n, N'') ELSE AdminNote END, " +
-                         "ReviewedBy = CASE WHEN @s IN (N'DaDuyet', N'TuChoi') THEN @u ELSE ReviewedBy END, ReviewedAt = CASE WHEN @s IN (N'DaDuyet', N'TuChoi') THEN SYSDATETIME() ELSE ReviewedAt END, " +
+                         "ReviewedBy = CASE WHEN @s IN (N'DaDuyet', N'TuChoi', N'DongYCai') THEN @u ELSE ReviewedBy END, ReviewedAt = CASE WHEN @s IN (N'DaDuyet', N'TuChoi', N'DongYCai') THEN SYSDATETIME() ELSE ReviewedAt END, " +
                          "DoneAt = CASE WHEN @s = N'DaSua' THEN SYSDATETIME() WHEN @s = N'Moi' THEN NULL ELSE DoneAt END, " +
                          "DoneNote = CASE WHEN @s = N'DaSua' THEN NULLIF(@n, N'') ELSE DoneNote END WHERE Id = @i",
                          "@s", to, "@a", act == "done" ? 0 : 1, "@n", note, "@u", c.Session.UserName, "@i", id);
                 string exportFile = null;
                 if (to == "DaDuyet") exportFile = Export(id);
                 else if (to == "DaSua") MoveToDone(id);
-                else RemoveExport(id);
+                else if (to != "DongYCai") RemoveExport(id);
                 c.Audit("Báo lỗi " + StatusNames[to], "BL-" + id + (note != "" ? ": " + note : ""));
                 return Json.Obj("ok", true, "status", to, "export", exportFile);
             });

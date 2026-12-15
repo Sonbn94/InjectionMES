@@ -1519,7 +1519,7 @@ function pageOverview(page, params, ctx) {
 /* Mọi người dùng gửi báo lỗi (giao diện, logic, dữ liệu…) kèm ảnh chụp màn hình; Quản trị xác nhận (Duyệt / Từ chối) rồi mới đưa cho Claude sửa:
    Duyệt → máy chủ xuất file BaoLoi\DaDuyet\BL-<Id>.md (+ ảnh) → Claude Code đọc (skill xu-ly-bao-loi). Bảng dbo.BugReport (SQL 49). */
 var BUG_KIND = [{ id: 'ui', name: 'Giao diện (hiển thị, bố cục, nút…)' }, { id: 'logic', name: 'Logic / tính toán sai' }, { id: 'data', name: 'Dữ liệu sai / thiếu' }, { id: 'other', name: 'Khác / góp ý' }];
-var BUG_ST = { Moi: ['Chờ Quản trị', 'var(--idle)'], DaDuyet: ['Đã duyệt – chờ Claude sửa', 'var(--accent)'], DangSua: ['Đang sửa', 'var(--accent)'], DaSua: ['Đã sửa', 'var(--run)'], TuChoi: ['Từ chối', 'var(--alarm)'] };
+var BUG_ST = { Moi: ['Chờ Quản trị', 'var(--idle)'], DaDuyet: ['Đã duyệt – chờ Claude sửa', 'var(--accent)'], DangSua: ['Đang sửa', 'var(--accent)'], DaSua: ['Đã sửa', 'var(--run)'], TuChoi: ['Từ chối', 'var(--alarm)'], ChoCai: ['Chờ đồng ý cài', 'var(--warn)'], DongYCai: ['Đã đồng ý – chờ cài', 'var(--accent)'], DaCai: ['Đã cài', 'var(--run)'], HoanTac: ['Đã hoàn tác', 'var(--alarm)'] };
 var _lastPage = '';                                                 // trang người dùng đứng trước khi mở Báo lỗi → điền sẵn "Trang gặp lỗi"
 window.addEventListener('hashchange', function (e) {
   var id = String(e.oldURL || '').split('#')[1] || ''; id = id.split('?')[0];
@@ -1591,6 +1591,7 @@ function pageBugs(page) {
     if (admin) {
       if (r.Status === 'Moi') { foot.push(btn('Duyệt', function () { act('approve'); }, 'primary')); foot.push(btn('Từ chối', function () { act('reject', 'Đã từ chối BL-' + r.Id + '.'); }, 'danger')); }
       if (r.Status === 'DaDuyet' || r.Status === 'DangSua') foot.push(btn('Đã sửa xong', function () { act('done', 'Đã đánh dấu BL-' + r.Id + ' sửa xong.'); }, 'primary'));
+      if (r.Status === 'ChoCai') { foot.push(btn('Đồng ý cài', function () { act('approve_fix', 'Đã đồng ý cài BL-' + r.Id + ' – Claude sẽ cài ở lần chạy kế.'); }, 'primary')); foot.push(btn('Từ chối đề xuất', function () { act('reject_fix', 'Đã từ chối đề xuất BL-' + r.Id + '.'); }, 'danger')); }
       if (r.Status !== 'Moi') foot.push(btn('Mở lại (chờ duyệt)', function () { act('reopen', 'Đã mở lại BL-' + r.Id + '.'); }));
     }
     if (admin || (r.Status === 'Moi' && r.CreatedBy === state.user.userName)) foot.push(btn('Xóa', function () {
@@ -1606,6 +1607,9 @@ function pageBugs(page) {
         r.Device ? h('div', { class: 'hint', style: 'margin-top:6px', text: r.Device }) : null,
         r.AdminNote ? h('div', { class: 'hint', text: 'Quản trị (' + (r.ReviewedBy || '') + '): ' + r.AdminNote }) : null,
         r.DoneNote ? h('div', { class: 'hint', text: 'Cách đã sửa: ' + r.DoneNote }) : null,
+        r.FixPlan ? h('div', { style: 'font-weight:700;margin-top:8px', text: 'Đề xuất sửa của Claude' + (r.FixBranch ? ' (' + r.FixBranch + ')' : '') }) : null,
+        r.FixPlan ? h('pre', { class: 'fixplan', text: r.FixPlan }) : null,
+        r.InstalledAt ? h('div', { class: 'hint', text: 'Đã cài ' + fmtDT(r.InstalledAt) + (r.InstalledCommit ? ' · commit ' + String(r.InstalledCommit).slice(0, 7) : '') }) : null,
         admin ? h('div', { style: 'margin-top:8px' }, note) : null]),
       h('div', { class: 'foot' }, foot)]));
     document.body.appendChild(ov);
@@ -1620,7 +1624,7 @@ function pageBugs(page) {
     { key: 'Status', label: 'Trạng thái', fmt: function (v) { var s = BUG_ST[v] || [v, 'var(--off)']; return h('span', { class: 'badge', style: 'background:' + s[1], text: s[0] }); }, csv: function (v) { return (BUG_ST[v] || [v])[0]; } },
     { key: 'AdminNote', label: 'Ghi chú Quản trị', wrap: true },
     { key: 'HasPhoto', label: 'Ảnh', sort: false, fmt: function (v, r) { return v ? btn('Xem', function (e) { e.stopPropagation(); viewPhoto(r.Id); }) : ''; }, csv: function (v) { return v ? 'có' : ''; } },
-    { key: 'Id', label: '', fmt: function (v, r) { return btn(admin ? 'Xử lý' : 'Chi tiết', function () { review(r); }, admin && r.Status === 'Moi' ? 'primary' : ''); }, csv: function () { return ''; } }];
+    { key: 'Id', label: '', fmt: function (v, r) { return btn(admin ? 'Xử lý' : 'Chi tiết', function () { review(r); }, admin && (r.Status === 'Moi' || r.Status === 'ChoCai') ? 'primary' : ''); }, csv: function () { return ''; } }];
   var reload = listPage(et.hist, { lazy: true, csvName: 'BaoLoi', cols: cols, filters: [].concat(field('Trạng thái', stSel)),
     url: function () { return '/api/bugs?' + qs({ status: stSel.value }); } });
   stSel.addEventListener('change', function () { reload(); });
