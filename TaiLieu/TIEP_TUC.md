@@ -47,6 +47,7 @@
 - **Báo cáo shot khách hàng**: Quản trị nạp file khách gửi gần nhất cho từng khách; khuôn trong file chưa có trong MES (Samkwang 7, Seowon 28, UIL 8) cần thêm mã tài sản. Email tự động chưa làm (cần người nhận + tài khoản gửi).
 - **Bảo mật**: đổi 3 mật khẩu cũ còn trong lịch sử git (`Scripts\doi_mat_khau.bat`, chờ anh Sơn chốt lịch). *(DB đã sao lưu cloud; ảnh chưa cần sao lưu ngoài).*
 - **Đồng bộ giờ máy FANUC (14/12/2026)**: nguyên nhân giờ màn hình không đổi = Collector trả `-PCDATE-` sai định dạng (chuỗi ASCII) — máy cần 12 byte nhị phân (6 `UInt16`) trong 2 s, khi đúng sẽ đặt cả đồng hồ màn hình CE (`SetLocalTime`) lẫn CNC; máy tự xin lại mỗi 30 phút. Đã sửa (gói 14r) và bật `mold24PcDateSync`; còn chờ xác nhận màn hình A-23 đúng giờ. Chi tiết mốc phiên bản: `TaiLieu/KienTruc/MOLD24_GiaoThuc.md` mục 4.3.
+- **OEE gói 15i (SQL 110)**: từ 15/12 `usp_CalcOee` gọi `usp_CalcOeeShift` (trước đó luật SQL 78/108 bị Collector ghi đè bằng luật cũ); thêm luật bỏ thời gian đứng sau khi xong PO tuần (`oeeSkipPoDone`). Đã tính lại 12–15/12. Chưa tính lại trước 12/12 (cần anh Sơn quyết, VD `EXEC dbo.usp_CalcOee '2026-11-16','2026-12-11'`).
 - **OEE gói 14t**: chưa thử công tắc `oeeSkipNoPlan = false` (kiểm OEE trở lại 0 % cho máy không kế hoạch); ngày trước 16/11/2026 không còn trong `OeeShift` nên không tính lại được.
 - **FANUC chưa rõ**: gia tốc D296 (hệ số 1 chưa so màn hình), D1155 chưa rõ nghĩa, T66 A-02…05 = 0.01 s cần so màn hình máy.
 - Hai khuôn chưa có số tài sản: F971-REAR MAIN BTM#2, EF-BX620 2ND-POGO LOWER#1.

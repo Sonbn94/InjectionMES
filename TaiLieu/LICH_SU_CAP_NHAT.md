@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (i) – OEE bỏ thời gian máy đứng sau khi xong PO tuần + nối lại usp_CalcOee (gói `2026-12-15i_oee_bo_may_xong_po`, SQL 110)
+- **Nguyên nhân:** máy đã đủ PO tuần mà đứng chờ vẫn bị tính `PlannedSec`, OEE 0% (VD máy 16 khuôn 218 đứng 3 ca). Đồng thời phát hiện Collector/Web gọi `dbo.usp_CalcOee` (bản 70), còn gói 78 và 108 sửa `dbo.usp_CalcOeeShift` mà không ai gọi → luật bật máy sớm (78) và bỏ máy không KHSX (108) chỉ có hiệu lực ở các lần tính lại tay, Collector 5 phút/lần ghi đè bằng luật cũ.
+- **Nội dung:** `Database\110_OeeBoMayXongPo.sql`: `usp_CalcOee` thành lớp gọi `usp_CalcOeeShift` (bổ sung `keepEventDays`, bỏ ca chưa bắt đầu, 1 applock). Luật mới: mục tiêu tuần = `PlanWeekPo.PoQty` (không có PO → tổng KHSX tuần), sản lượng chia theo mã như `fn_PlanShiftProgress`, khuôn xong PO khi TẤT CẢ mã đủ; thời gian đứng sau lúc xong (trừ giờ nghỉ, chưa có lý do kế hoạch) → dừng kế hoạch; xong trước đầu ca và không chạy → OEE trống. Công tắc `oeeSkipPoDone` (mặc định bật, nhóm Lịch). `99_SelfTest.sql` kịch bản 7 tắt `oeeSkipNoPlan` để vẫn kiểm riêng lịch làm việc.
+- **Đã kiểm (MES_THU, 12–15/12):** máy 16 3 ca 0% → trống; máy 15, 25 ca 1 15/12 0% → trống; máy 25 ca 2 14/12 54% → 88%, máy 15 42% → 89%; máy chạy bình thường không đổi; tắt công tắc = luật 108. OEE TB xưởng ca 1 14/12 43% → 63%. Thời gian 2 ngày ~12 s, 30 ngày ~24 s. Review mes-reviewer đạt. Self-test MES: TẤT CẢ ĐỀU ĐÚNG.
+- **Còn biên:** khuôn đầu ca đã xong PO, giữa ca đổi khuôn chưa xong mà máy đứng cả ca → OEE trống thay vì 0% (hiếm).
+- **Hoàn nguyên:** tắt `oeeSkipPoDone`; hoặc chạy lại `Database\70_ApplockOeeVaTuNoi.sql` (trả `usp_CalcOee` cũ) rồi tính lại OEE.
+- **Đã cài:** 2026-12-15 13:03 – THÀNH CÔNG; SQL 110 đã chạy, MesCollector + MesWeb Running; đã chạy `usp_CalcOee` 12–15/12 (10 s), kết quả khớp MES_THU.
+- **Backup:** `C:\InjectionMES\Backup\2026-12-15i_oee_bo_may_xong_po_20261215_130326`
+
 ## 2026-12-15 (h) – Shot khuôn: PM chỉ tính theo bộ đếm có ảnh (gói `2026-12-15h_pm_chi_bo_dem`, SQL 111)
 **Lý do**: PM khuôn chỉ tính theo bộ đếm khuôn có ảnh xác nhận, không dùng shot máy (khuôn SM-F971U REAR MAIN BTM #8 báo quá hạn PM sai do đoạn shot máy 4 khai báo sai khuôn 17/11–28/11).
 - Sửa view `dbo.vw_MoldShotStatus` (`Database/111_PmChiBoDem.sql`): shot PM chỉ tính theo chuỗi số đọc bộ đếm có ảnh (OK/Confirmed); mốc = lần PM gần nhất hoặc lần đọc có ảnh đầu tiên; đoạn số đọc lỗi tính 0 (đếm `PmBadSegments`); bỏ shot máy (`PmMachineShots` = 0), bỏ ước tính sau lần đọc cuối.
@@ -3372,3 +3381,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15g_agent_fix_bl11** lúc 2026-12-15 12:48:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15g_agent_fix_bl11_20261215_124849`
 
 > **Đã cài gói 2026-12-15h_pm_chi_bo_dem** lúc 2026-12-15 12:57:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15h_pm_chi_bo_dem_20261215_125707`
+
+> **Đã cài gói 2026-12-15i_oee_bo_may_xong_po** lúc 2026-12-15 13:03:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15i_oee_bo_may_xong_po_20261215_130326`
