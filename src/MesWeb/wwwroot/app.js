@@ -2279,12 +2279,13 @@ function pageMachine(page, params) {
         m.AlarmText ? h('div', { class: 'warn', text: 'Lỗi: ' + m.AlarmText }) : null,
         // 21/11/2026: mọi thao tác cho máy này ngay tại đây (mở từ Tổng quan hoặc Quét QR máy) – trang đích chọn sẵn máy / khuôn đang lắp
         h('div', { class: 'mbtns' }, [
-          canGo('molds') && canCreate('molds') ? btn('⇄ Thay khuôn', go('#molds?machine=' + m.MachineId), 'primary') : null,
-          canGo('moldshot') && m.MoldCode ? btn('▤ Nhập shot khuôn', go('#moldshot?machine=' + m.MachineId + '&_=' + Date.now()), canCreate('moldshot') ? 'primary' : '') : null,
-          canGo('moldshot') && canCreate('moldshot') && m.MoldCode ? btn('Lịch sử nhập shot', go('#moldshot?machine=' + m.MachineId + '&hist=1&_=' + Date.now())) : null,
-          canGo('downtime') ? btn('⏸ Lý do dừng', go('#downtime?machine=' + m.MachineId), canCreate('downtime') ? 'primary' : '') : null,
-          canGo('molds') ? btn('Lịch sử thay khuôn', go('#molds?machine=' + m.MachineId + '&hist=1&_=' + Date.now())) : null,
-          btn('Tra cứu thông số', go('#lookup?machine=' + m.MachineId))])]));
+          canGo('molds') && canCreate('molds') ? btn('Thay khuôn', go('#molds?machine=' + m.MachineId), 'primary', 'replace') : null,
+          canGo('molds') && canCreate('molds') && m.MoldCode ? btn('Đổi mã hàng', function () { runItemDialog({ machineId: m.MachineId }); }, 'primary', 'tags') : null,
+          canGo('moldshot') && m.MoldCode ? btn('Nhập shot khuôn', go('#moldshot?machine=' + m.MachineId + '&_=' + Date.now()), canCreate('moldshot') ? 'primary' : '', 'numbers') : null,
+          canGo('moldshot') && canCreate('moldshot') && m.MoldCode ? btn('Lịch sử nhập shot', go('#moldshot?machine=' + m.MachineId + '&hist=1&_=' + Date.now()), '', 'file-digit') : null,
+          canGo('downtime') ? btn('Lý do dừng', go('#downtime?machine=' + m.MachineId), canCreate('downtime') ? 'primary' : '', 'player-pause') : null,
+          canGo('molds') ? btn('Lịch sử thay khuôn', go('#molds?machine=' + m.MachineId + '&hist=1&_=' + Date.now()), '', 'history') : null,
+          btn('Tra cứu thông số', go('#lookup?machine=' + m.MachineId), '', 'adjustments-horizontal')])]));
     }
     // --- dải trạng thái theo thời gian
     var tl = h('div', { class: 'tl' }), stops = [];

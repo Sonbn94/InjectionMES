@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (q) – Hoạt động máy: nút Đổi mã hàng + icon các nút thẻ máy (gói `2026-12-15q_nut_doi_ma_hang`)
+**Lý do**: anh Sơn cần đổi mã hàng của khuôn đang lắp (đổi màu, khuôn giữ nguyên) ngay trên thẻ máy; các nút cần icon đẹp, đúng nghĩa.
+**Nội dung**: `app.js` thẻ máy (trang Hoạt động máy) thêm nút **Đổi mã hàng** (icon `tags`, cần quyền tạo Thay khuôn + máy đang lắp khuôn) mở hộp thoại Mã đang chạy có sẵn `runItemDialog` (`/api/runitem`, bảng `MachineItemRun`; chỉ chọn mã đã gắn khuôn qua KHSX); icon Tabler: Thay khuôn `replace`, Nhập shot khuôn `numbers`, Lịch sử nhập shot `file-digit`, Lý do dừng `player-pause`, Lịch sử thay khuôn `history`, Tra cứu thông số `adjustments-horizontal`. `huongdan.html` mục nút nhanh thêm Đổi mã hàng. Không ghi MoldChange (tránh sai SMED / shot khuôn).
+**Kiểm tra**: mẫu ảnh anh Sơn duyệt; `node --check` đạt; chỉ giao diện nên không chạy MES_THU (ngoại lệ 09/12). **ĐÃ CÀI 15/12 22:41**. Quay lại: `Backup\2026-12-15q_nut_doi_ma_hang_20261215_224110\Web`.
+
 ## 2026-12-15 (p) – Tổng quan: gộp ô Lỗi | Mất kết nối thành thẻ đôi (gói `2026-12-15p_tongquan_the_doi_loi_mkn`)
 **Lý do**: anh Sơn yêu cầu gộp 2 ô tổng Lỗi và Mất kết nối thành một thẻ đôi cho gọn hàng ô tổng.
 **Nội dung**: `app.js` (`draw` – ô tổng Tổng quan) → thẻ `.sbox.dual` 2 nửa Lỗi | Mất kết nối, bấm từng nửa lọc máy như cũ (`stFilter`), nhãn cho xuống dòng (không cắt chữ trên điện thoại), viền trái đỏ khi có máy lỗi, xám khi không; `app.css` → `.sbox.dual .half.on` (nửa đang lọc nền xanh).
@@ -3466,3 +3471,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15o_shot_khong_so** lúc 2026-12-15 22:14:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15o_shot_khong_so_20261215_221407`
 
 > **Đã cài gói 2026-12-15p_tongquan_the_doi_loi_mkn** lúc 2026-12-15 22:22:25 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15p_tongquan_the_doi_loi_mkn_20261215_222213`
+
+> **Đã cài gói 2026-12-15q_nut_doi_ma_hang** lúc 2026-12-15 22:41:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15q_nut_doi_ma_hang_20261215_224110`
