@@ -132,7 +132,7 @@ TEN_THAM_SO: dict[str, str] = {
     "ChargeTime_s": "Thời gian định lượng (s)",
     "VpTime_s": "Thời gian tới chuyển V-P (s)",
     "T307_s": "Thời gian trục vít dịch chuyển khi giữ áp (s)",
-    "Cushion_mm": "Đệm nhỏ nhất (mm)",
+    "Cushion_mm": "Đệm min (mm)",
     "CushionEnd_mm": "Đệm cuối giữ áp (mm)",
     "ChargeEnd_mm": "Vị trí chuyển V-P thực tế (mm)",
     "S301_mm": "Vị trí bắt đầu phun (mm)",
