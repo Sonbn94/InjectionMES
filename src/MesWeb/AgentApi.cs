@@ -14,6 +14,21 @@ namespace MesWeb
     /// Mọi thao tác đọc/ghi chỉ chạm 3 bảng riêng của Agent; hoàn toàn tách biệt với vòng đời sản xuất.</summary>
     internal static class AgentApi
     {
+        internal const string TechOutboxCond = "(ISNULL(DedupKey, '') LIKE 'CODE[_]FIX%' OR ISNULL(DedupKey, '') LIKE 'DREAM[_]ERR%' OR ISNULL(DedupKey, '') LIKE 'DREAM[_]FAIL%' OR ISNULL(DedupKey, '') LIKE 'AI[_]FAIL%')";
+
+        static bool IsAdmin(Ctx c)
+        {
+            return c.Session != null && c.Session.Role >= Role.Admin;
+        }
+
+        static void RequireAdminIfTechOutbox(Ctx c, long outboxId)
+        {
+            if (IsAdmin(c)) return;
+            object hit = Sql.Scalar("SELECT 1 FROM dbo.AgentOutbox WHERE OutboxId = @id AND " + TechOutboxCond, "@id", outboxId);
+            if (hit != null && hit != DBNull.Value)
+                throw new ApiException(403, "Chỉ Quản trị xử lý tin kỹ thuật của Trợ lý AI.");
+        }
+
         static bool? _hasInbox;
         static bool? _hasDetailCols;
         static bool? _hasChat;
@@ -529,9 +544,10 @@ namespace MesWeb
         {
             if (!HasInbox())
                 return new Dictionary<string, object> { { "installed", false }, { "count", 0 }, { "handovers", 0 }, { "alerts", 0 } };
+            string filter = IsAdmin(c) ? "" : "AND NOT " + TechOutboxCond + " ";
             var dt = Sql.Query(
                 "SELECT Kind, COUNT(*) AS Cnt FROM dbo.AgentOutbox " +
-                "WHERE Status = 'NEW' AND CreatedAt >= DATEADD(hour, -24, SYSDATETIME()) GROUP BY Kind");
+                "WHERE Status = 'NEW' AND CreatedAt >= DATEADD(hour, -24, SYSDATETIME()) " + filter + "GROUP BY Kind");
             int ho = 0, al = 0;
             foreach (DataRow r in dt.Rows)
             {
@@ -560,9 +576,11 @@ namespace MesWeb
             var handovers = Sql.Query(
                 "SELECT TOP (14) OutboxId, Severity, ShiftDate, ShiftId, Title, BodyMd, KakaoText, Status, CreatedAt, UpdatedAt, AckBy, AckAt " +
                 "FROM dbo.AgentOutbox WHERE Kind = 'SHIFT_HANDOVER' ORDER BY CreatedAt DESC, OutboxId DESC");
+            string alertFilter = IsAdmin(c) ? "" : "AND NOT " + TechOutboxCond + " ";
             var alerts = Sql.Query(
                 "SELECT TOP (40) OutboxId, Severity, MachineCode, RefTaskId, Title, BodyMd, KakaoText, Status, CreatedAt, AckBy, AckAt " +
                 "FROM dbo.AgentOutbox WHERE Kind = 'ALERT' AND Status IN ('NEW','ACK') AND CreatedAt >= DATEADD(day, -7, SYSDATETIME()) " +
+                alertFilter +
                 "ORDER BY CASE Status WHEN 'NEW' THEN 0 ELSE 1 END, CASE Severity WHEN 'HIGH' THEN 0 WHEN 'WARN' THEN 1 ELSE 2 END, CreatedAt DESC");
             var tasks = Sql.Query(
                 "SELECT TOP (40) OutboxId, Severity, MachineCode, RefTaskId, Title, BodyMd, Status, CreatedAt, UpdatedAt " +
@@ -638,6 +656,7 @@ namespace MesWeb
             string st = c.Need("status").Trim().ToUpperInvariant();
             if (st != "ACK" && st != "COPIED" && st != "DISMISSED" && st != "RESOLVED")
                 throw new ApiException(400, "Trạng thái cập nhật không hợp lệ.");
+            RequireAdminIfTechOutbox(c, outboxId);
             if (st == "RESOLVED")
             {
                 string note = (c.S("note", "") ?? "").Trim();
@@ -767,6 +786,7 @@ namespace MesWeb
             if (text.Length < 3 || text.Length > 1000) throw new ApiException(400, "Nội dung góp ý từ 3 đến 1.000 ký tự.");
             long tmpId;
             long? outboxId = long.TryParse(c.S("outboxId", ""), out tmpId) && tmpId > 0 ? tmpId : (long?)null;
+            if (outboxId.HasValue) RequireAdminIfTechOutbox(c, outboxId.Value);
             string machine = (c.S("machineCode", "") ?? "").Trim();
             string taskId = (c.S("refTaskId", "") ?? "").Trim();
 

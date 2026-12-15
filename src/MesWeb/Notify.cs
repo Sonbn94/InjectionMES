@@ -713,7 +713,7 @@ namespace MesWeb
                             ? "SELECT TOP 3 OutboxId, MachineCode, Title, ISNULL(KakaoText, BodyMd) AS Txt FROM dbo.AgentOutbox " +
                               "WHERE Kind = 'SHIFT_HANDOVER' AND Status = 'NEW' AND CreatedAt >= DATEADD(hour, -@h, SYSDATETIME()) ORDER BY OutboxId DESC"
                             : "SELECT TOP 10 OutboxId, MachineCode, Title, BodyMd AS Txt FROM dbo.AgentOutbox " +
-                              "WHERE Kind = 'ALERT' AND Severity = 'HIGH' AND Status = 'NEW' AND CreatedAt >= DATEADD(hour, -@h, SYSDATETIME()) ORDER BY OutboxId DESC";
+                              "WHERE Kind = 'ALERT' AND Severity = 'HIGH' AND Status = 'NEW' AND CreatedAt >= DATEADD(hour, -@h, SYSDATETIME()) AND NOT " + AgentApi.TechOutboxCond + " ORDER BY OutboxId DESC";
                         var t = Sql.Query(q, "@h", hrs);
                         foreach (DataRow r in t.Rows)
                         {

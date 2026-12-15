@@ -102,18 +102,50 @@ def _drift_num(val: Any, nd: int = 3) -> float | None:
         return None
 
 
+_SUMI_TEMP_SETPOINT: dict[str, str] = {
+    "TempH305": "TempN1",
+    "TempH304": "TempN2",
+    "TempH303": "TempN3",
+    "TempH302": "TempN4",
+    "TempH301": "TempN5",
+    "TempH306": "TempNozzle",
+    "TempH307": "TempHopper",
+    "TempMold1": "TempMoldSet1",
+    "TempMold2": "TempMoldSet2",
+}
+_SUMI_TEMP_SETPOINT_LOWER: dict[str, str] = {k.lower(): v for k, v in _SUMI_TEMP_SETPOINT.items()}
+
+
+def _drift_setpoint_name(pname: str) -> str | None:
+    sp = _SUMI_TEMP_SETPOINT_LOWER.get(pname.lower())
+    if sp:
+        return sp
+    if pname.lower().endswith("act") and len(pname) > 3:
+        return pname[:-3]
+    return None
+
+
 _DRIFT_RELATED_DEFAULT: dict[str, list[str]] = {
-    "chargetime*": ["screwrpm*", "backpress*", "manbackpress", "recpos*", "recstroke", "recswitchpos", "recsteps", "decompress", "decompspeed", "prerec*", "tempnozzle", "tempn1", "tempn2", "tempn3"],
-    "chargeend*": ["screwrpm*", "backpress*", "manbackpress", "recpos*", "recstroke", "recswitchpos", "recsteps", "decompress", "decompspeed", "prerec*", "tempnozzle", "tempn1", "tempn2", "tempn3"],
-    "plast*": ["screwrpm*", "backpress*", "manbackpress", "recpos*", "recstroke", "recswitchpos", "recsteps", "decompress", "decompspeed", "prerec*", "tempnozzle", "tempn1", "tempn2", "tempn3"],
-    "backflow*": ["screwrpm*", "backpress*", "manbackpress", "recpos*", "recstroke", "recswitchpos", "recsteps", "decompress", "decompspeed", "prerec*", "tempnozzle", "tempn1", "tempn2", "tempn3"],
-    "injtime*": ["injspeed*", "injpos*", "injsteps", "injaccel*", "vppos", "switchmode", "recpos*", "recstroke", "tempnozzle", "tempn1", "tempn2", "tempn3"],
-    "vptime*": ["injspeed*", "injpos*", "injsteps", "injaccel*", "vppos", "switchmode", "recpos*", "recstroke", "tempnozzle", "tempn1", "tempn2", "tempn3"],
-    "injpress*": ["injspeed*", "injpos*", "injsteps", "injaccel*", "vppos", "switchmode", "recpos*", "recstroke", "tempnozzle", "tempn1", "tempn2", "tempn3", "injpressmax", "backpress*"],
-    "vppress*": ["injspeed*", "injpos*", "injsteps", "injaccel*", "vppos", "switchmode", "recpos*", "recstroke", "tempnozzle", "tempn1", "tempn2", "tempn3", "injpressmax", "backpress*"],
+    "chargetime*": ["screwrpm*", "backpress*", "manbackpress", "recpos*", "recstroke", "recswitchpos", "recsteps", "decompress", "decompspeed", "prerec*", "tempnozzle", "tempn1", "tempn2", "tempn3", "tempn4", "tempn5"],
+    "chargeend*": ["screwrpm*", "backpress*", "manbackpress", "recpos*", "recstroke", "recswitchpos", "recsteps", "decompress", "decompspeed", "prerec*", "tempnozzle", "tempn1", "tempn2", "tempn3", "tempn4", "tempn5"],
+    "plast*": ["screwrpm*", "backpress*", "manbackpress", "recpos*", "recstroke", "recswitchpos", "recsteps", "decompress", "decompspeed", "prerec*", "tempnozzle", "tempn1", "tempn2", "tempn3", "tempn4", "tempn5"],
+    "backflow*": ["screwrpm*", "backpress*", "manbackpress", "recpos*", "recstroke", "recswitchpos", "recsteps", "decompress", "decompspeed", "prerec*", "tempnozzle", "tempn1", "tempn2", "tempn3", "tempn4", "tempn5"],
+    "injtime*": ["injspeed*", "injpos*", "injsteps", "injaccel*", "vppos", "switchmode", "recpos*", "recstroke", "tempnozzle", "tempn1", "tempn2", "tempn3", "tempn4", "tempn5"],
+    "vptime*": ["injspeed*", "injpos*", "injsteps", "injaccel*", "vppos", "switchmode", "recpos*", "recstroke", "tempnozzle", "tempn1", "tempn2", "tempn3", "tempn4", "tempn5"],
+    "injpress*": ["injspeed*", "injpos*", "injsteps", "injaccel*", "vppos", "switchmode", "recpos*", "recstroke", "tempnozzle", "tempn1", "tempn2", "tempn3", "tempn4", "tempn5", "injpressmax", "backpress*"],
+    "vppress*": ["injspeed*", "injpos*", "injsteps", "injaccel*", "vppos", "switchmode", "recpos*", "recstroke", "tempnozzle", "tempn1", "tempn2", "tempn3", "tempn4", "tempn5", "injpressmax", "backpress*"],
     "holdpress*": ["holdpress*", "holdtime*", "holdsteps", "holdspeedmax", "vppos", "switchmode"],
     "cushion*": ["holdpress*", "holdtime*", "holdsteps", "vppos", "switchmode", "recpos*", "recstroke", "decompress", "injpos*", "injspeed*", "backpress*"],
     "cycletime*": ["cooltime", "holdtime*", "injdelay", "moldopen*", "moldclose*", "eject*", "screwrpm*", "recpos*", "prerec*"],
+    "temph301": ["tempn5"],
+    "temph302": ["tempn4"],
+    "temph303": ["tempn3"],
+    "temph304": ["tempn2"],
+    "temph305": ["tempn1"],
+    "temph306": ["tempnozzle"],
+    "temph307": ["temphopper"],
+    "tempmold1": ["tempmoldset1"],
+    "tempmold2": ["tempmoldset2"],
 }
 
 
@@ -121,8 +153,9 @@ def _drift_related_hits(pname: str, changed: set[str], table: dict[str, list[str
     """Tên setting (chữ thường) đã đổi trong cửa sổ mà liên quan thông số trôi pname; rỗng nếu không có."""
     low = pname.lower()
     pats: list[str] = []
-    if low.endswith("act") and len(low) > 3:
-        pats.append(low[:-3])
+    sp = _drift_setpoint_name(low)
+    if sp:
+        pats.append(sp.lower())
     for key, vals in table.items():
         if fnmatch.fnmatchcase(low, str(key).lower()):
             pats.extend(str(v).lower() for v in vals)
@@ -182,10 +215,11 @@ def build_drift_events(
                 continue  # trôi do thợ vừa chỉnh setting liên quan
         set_val: float | None = None
         dev_set: float | None = None
-        if setpoints and pname.endswith("Act") and len(pname) > 3:
-            sp = setpoints.get((mc, pname[:-3]))
+        sp_name = _drift_setpoint_name(pname)
+        if setpoints and sp_name:
+            sp = setpoints.get((mc, sp_name))
             avg30 = _drift_num(r.get("AvgLast30m"))
-            if sp is not None and avg30 is not None:
+            if sp is not None and sp > 0 and avg30 is not None:
                 set_val = float(sp)
                 dev_set = avg30 - set_val
                 if abs(dev_set) <= sp_tol:

@@ -8,7 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
-## 2026-12-15 (m) – Trợ lý AI: câu chữ thông báo theo cách nói của xưởng + biết hãng máy (chỉ MesAgent, không gói CapNhat)
+## 2026-12-15 (m-2) – Trợ lý AI: nhiệt Sumitomo so nhiệt cài đặt, tách thẻ alarm nghiêm trọng theo loại, tin kỹ thuật chỉ cho Quản trị (gói `2026-12-15m_tin_ky_thuat_quan_tri`, Web + MesAgent)
+**Lý do**: anh Sơn – 3 lỗi tìm thấy khi rà câu chữ: (1) nhiệt thực Sumitomo (TempH30x) không được so với nhiệt cài đặt khi xét trôi; (2) thẻ alarm A-24 lẫn 2 alarm (APC 13:32 và POWER_PHASE 16:39) – Kakao vẫn giữ tin cũ; (3) tin kỹ thuật (CODE_FIX, DREAM_ERR, AI_FAIL) hiện chung với tin xưởng.
+**Nội dung**:
+- `watcher.py`: `_SUMI_TEMP_SETPOINT` (H305→N1, H304→N2, H303→N3, H302→N4, H301→N5, H306→Nozzle, H307→Hopper, TempMold1/2→TempMoldSet1/2) + `_drift_setpoint_name()` dùng chung cho so cài đặt và lọc "trôi do chỉnh setting"; bỏ so khi cài đặt ≤ 0 (vùng tắt Sumitomo gửi -0,01/0); `_DRIFT_RELATED_DEFAULT` thêm tempn4, tempn5. `test_process_drift.py` thêm 3 ca Sumitomo.
+- Alarm nghiêm trọng: `runner.py` lấy loại alarm của lượt (nhiều loại khác nhau → không ép); `tools.py` ép khóa `CRITICAL_ALARM|<máy>|<loại>`; `db_outbox.merge_open_alert_by_group` gộp theo khóa chính xác (tham số `dedup_exact`) và cập nhật luôn `KakaoText` (giá trị mới hoặc NULL).
+- `AgentApi.cs`: hằng `TechOutboxCond` (`ISNULL(DedupKey,'') LIKE CODE_FIX% / DREAM_ERR% / DREAM_FAIL% / AI_FAIL%`); `Badge`, `Dashboard` ẩn tin kỹ thuật với người dưới Quản trị; `OutboxAck`, `Feedback` chặn 403. `Notify.cs`: rule `AGENT_ALERT` bỏ tin kỹ thuật (không chuông / Push cho trưởng ca, kỹ thuật).
+**Kiểm tra**: `py_compile`; `test_process_drift` 14/14, `test_dedup_replay` 0 lặp, `test_p3` 7/7, `test_p4` 13/13; review mes-reviewer (Python) – đã sửa góp ý lượt gom nhiều loại alarm; MSBuild 0 lỗi; dữ liệu thật 14 ngày: lọc ẩn đúng 5 tin kỹ thuật, giữ 210 cảnh báo + 21 giao ca + 29 việc (DedupKey NULL không bị loại); MES_THU: Quản trị thấy tin kỹ thuật thử, Trưởng ca không thấy (huy hiệu 11 → 10), đã trả tài khoản thử về Admin + xóa tin thử; KiemTra handover 3 cỡ 0 lỗi. Chưa thử trực tiếp lệnh chặn 403 (gọi sai đường dẫn API thử). **ĐÃ CÀI 15/12 17:18** (ChuTrinh -Cai + khởi động lại `InjectionMES_AgentWorker`). Lưu ý: thẻ alarm cũ đang mở theo khóa cũ có thể sinh thêm 1 thẻ mới một lần.
+**Quay lại**: `Backup\2026-12-15m_tin_ky_thuat_quan_tri_*\Web` + `git revert` commit này + khởi động lại `InjectionMES_AgentWorker`.
+## 2026-12-15 (m-1) – Trợ lý AI: câu chữ thông báo theo cách nói của xưởng + biết hãng máy (chỉ MesAgent, không gói CapNhat)
 **Lý do**: anh Sơn – tin cảnh báo của Trợ lý AI lẫn mã tiếng Anh (PROCESS_DRIFT, DriftPct, ShotCount, StdCycle…), từ lạ ("trôi", "cửa sổ 2h"), lẫn mã màn hình Sumitomo với tên FANUC. Chốt: Sumitomo dùng CHUNG tên thông số với FANUC, không ghi mã S303/T302/H30x.
 **Nội dung**:
 - `src/MesAgent/agent/thuat_ngu.py` (mới): `hang_may()` suy hãng từ `TemplateCode` (ROBOSHOT-S2000I → FANUC, SUMITOMO-III → Sumitomo, MOXA-E2210 → máy Moxa); `ten_tham_so()` + bảng ~160 tên thông số tiếng Việt (nhiệt thực Sumitomo H305…H301 quy về N1…N5, H306 đầu vòi, H307 nước họng liệu); `khoi_van_phong()` – luật văn phong chèn vào system prompt mọi sự kiện: tiêu đề `<Máy> (<hãng>): …`, nội dung 3 dòng Tình hình / Số liệu / Việc cần làm, cấm mã sự kiện / tên biến / IP / DI / mã lý do, OEE ghi rõ chạy máy – tốc độ – chất lượng.
@@ -3425,3 +3433,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15k_oee_may_khong_kh_chay_thu** lúc 2026-12-15 15:39:32 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15k_oee_may_khong_kh_chay_thu_20261215_153920`
 
 > **Đã cài gói 2026-12-15l_sua_so_dem_khuon** lúc 2026-12-15 16:51:56 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15l_sua_so_dem_khuon_20261215_165147`
+
+> **Đã cài gói 2026-12-15m_tin_ky_thuat_quan_tri** lúc 2026-12-15 17:18:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15m_tin_ky_thuat_quan_tri_20261215_171832`

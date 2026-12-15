@@ -273,6 +273,7 @@ class LiveToolExecutor:
         self.followup_max_per_task = followup_max_per_task
         self.log = log
         self.current_event_type = current_event_type
+        self.current_alarm_category = ""
         self.force_high_reason: str | None = None
         self._handover_kakao_warned = False
         self.actions_log: list[dict[str, Any]] = []
@@ -355,8 +356,12 @@ class LiveToolExecutor:
                 self.log.info("Nâng cảnh báo PROCESS_DRIFT lên HIGH vì trôi %s (LLM chọn %s).", self.force_high_reason, sev)
                 sev = "HIGH"
             stored_dedup = dedup or None
+            alarm_cat = (self.current_alarm_category or "").strip().upper()
             if kind == "ALERT" and mc:
-                stored_dedup = (dedup if dedup.startswith(f"{ev_group}|") else f"{ev_group}|{dedup or mc}")[:120]
+                if ev_group == "CRITICAL_ALARM" and alarm_cat:
+                    stored_dedup = f"CRITICAL_ALARM|{mc}|{alarm_cat}"[:120]
+                else:
+                    stored_dedup = (dedup if dedup.startswith(f"{ev_group}|") else f"{ev_group}|{dedup or mc}")[:120]
             if kind == "ALERT" and stored_dedup:
                 closed_recent = False
                 try:
@@ -370,7 +375,16 @@ class LiveToolExecutor:
                         "reason": f"Cảnh báo cùng khóa vừa được đóng/bỏ qua trong {self.cooldown_min} phút qua",
                     }
             if kind == "ALERT" and mc:
-                merged = self.db.merge_open_alert_by_group(mc, ev_group, title, body_md, sev, hours=12)
+                merged = self.db.merge_open_alert_by_group(
+                    mc,
+                    ev_group,
+                    title,
+                    body_md,
+                    sev,
+                    hours=12,
+                    kakao_text=kakao_text,
+                    dedup_exact=stored_dedup if (ev_group == "CRITICAL_ALARM" and alarm_cat) else None,
+                )
                 if merged is not None:
                     return {"sent": False, "merged_into": merged["outbox_id"]}
             oid = self.db.publish_outbox(

@@ -128,6 +128,34 @@ def t11():
     return len(a) == 1 and len(a[0]["payload"]["params"]) == 2 and a == b
 
 
+def t12():
+    # TempH302 bám TempN4 (lệch <= 5) -> bỏ; TempH301 lệch TempN5 > 5 -> giữ kèm setValue/devFromSet
+    rows = [sp_row(210.0, "SHOT", "TempH302", "B-01"), sp_row(210.0, "SHOT", "TempH301", "B-01")]
+    sps = {("B-01", "TempN4"): 212.0, ("B-01", "TempN5"): 225.0}
+    ev = build_drift_events(rows, {"B-01"}, {}, CFG, sps, {"B-01": 200})
+    if len(ev) != 1 or len(ev[0]["payload"]["params"]) != 1:
+        return False
+    it = ev[0]["payload"]["params"][0]
+    return it["paramName"] == "TempH301" and it.get("setValue") == 225.0 and it.get("devFromSet") == -15.0
+
+
+def t13():
+    # Vùng tắt Sumitomo (-0.01 / 0) không gắn setValue, xét theo DriftPct như cũ
+    ev = build_drift_events([sp_row(290.0, "SHOT", "TempH306", "B-01")], {"B-01"}, {}, CFG, {("B-01", "TempNozzle"): -0.01}, {"B-01": 200})
+    if len(ev) != 1:
+        return False
+    it = ev[0]["payload"]["params"][0]
+    return it["paramName"] == "TempH306" and "setValue" not in it and "devFromSet" not in it
+
+
+def t14():
+    # TempH302 bỏ khi đổi tempn4 (kể cả khi drift_related rỗng); ChargeTime_s bỏ khi đổi tempn5
+    a = build_drift_events([row("B-01", "TempH302", 15, 200.0)], {"B-01"}, {}, dict(CFG, drift_related={}), None, None, {"B-01": {"tempn4"}})
+    b = build_drift_events([row("B-01", "ChargeTime_s", 20, 10.0)], {"B-01"}, {}, CFG, None, None, {"B-01": {"tempn5"}})
+    c = build_drift_events([row("B-01", "TempH302", 15, 200.0)], {"B-01"}, {}, CFG, None, None, {"B-01": {"tempn5"}})
+    return not a and not b and len(c) == 1
+
+
 def main() -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -138,7 +166,10 @@ def main() -> int:
              ("A-23 bám setpoint thì bỏ", t6), ("A-23 lệch setpoint có setValue/devFromSet", t7),
              ("SAMPLE máy mới chạy bị bỏ, SHOT vẫn báo", t8),
              ("A-22 bỏ ChargeTime do đổi screwrpm1, ghi skipped", t9),
-             ("TempNozzleAct bỏ khi đổi tempnozzle", t10), ("changes=None như cũ", t11)]
+             ("TempNozzleAct bỏ khi đổi tempnozzle", t10), ("changes=None như cũ", t11),
+             ("Sumitomo TempH302/TempH301 so TempN4/TempN5", t12),
+             ("Sumitomo TempNozzle=-0.01 bỏ qua so setpoint", t13),
+             ("Sumitomo TempH302/ChargeTime bỏ khi đổi tempn4/tempn5", t14)]
     ok = 0
     for name, fn in tests:
         try:

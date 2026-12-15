@@ -1021,6 +1021,18 @@ class LiveAgentRunner:
             current_event_type=ev_type,
         )
         executor.current_event_type = ev_type
+        alarm_cat = ""
+        if ev_type == "CRITICAL_ALARM" and events:
+            cats: set[str] = set()
+            for ev in events:
+                try:
+                    pl = json.loads(ev.get("PayloadJson") or "{}")
+                except Exception:
+                    pl = {}
+                cats.add(str(pl.get("alarmCategory") or "").strip().upper() if isinstance(pl, dict) else "")
+            # Lượt gom nhiều loại alarm khác nhau -> không ép khóa theo loại (tránh gộp nhầm)
+            alarm_cat = next(iter(cats)) if len(cats) == 1 else ""
+        executor.current_alarm_category = alarm_cat
         pats = [x.strip().lower() for x in str(self.cfg.get("drift_high_params") or "").split(",") if x.strip()]
         if ev_type == "PROCESS_DRIFT" and pats:
             names: list[str] = []

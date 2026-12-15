@@ -110,13 +110,16 @@ class OutboxDbMixin:
         body_md: str,
         severity: str,
         hours: int = 12,
+        kakao_text: str | None = None,
+        dedup_exact: str | None = None,
     ) -> dict[str, Any] | None:
-        """Tìm ALERT mở (NEW/ACK trong 12h) cùng máy và cùng nhóm <EVTYPE>|...; nếu có thì gộp và cập nhật."""
+        """Tìm ALERT mở (NEW/ACK trong 12h) cùng máy theo DedupKey chính xác hoặc nhóm <EVTYPE>|...; nếu có thì gộp và cập nhật."""
         if not machine_code or not ev_group:
             return None
         sev_rank = {"INFO": 0, "WARN": 1, "HIGH": 2}
         new_sev = severity.upper() if severity.upper() in sev_rank else "INFO"
-        like_pat = self._escape_like_prefix(f"{ev_group}|") + "%"
+        dedup_cond = "DedupKey = ?" if dedup_exact else r"DedupKey LIKE ? ESCAPE '\'"
+        dedup_param = dedup_exact if dedup_exact else self._escape_like_prefix(f"{ev_group}|") + "%"
         with self.connect() as cn:
             cur = cn.cursor()
             cur.execute(
@@ -124,9 +127,9 @@ class OutboxDbMixin:
                 r"FROM dbo.AgentOutbox "
                 r"WHERE Kind = 'ALERT' AND Status IN ('NEW','ACK') AND MachineCode = ? "
                 r"AND CreatedAt >= DATEADD(hour, -?, SYSDATETIME()) "
-                r"AND DedupKey LIKE ? ESCAPE '\' "
+                f"AND {dedup_cond} "
                 r"ORDER BY OutboxId DESC",
-                (machine_code, max(1, int(hours)), like_pat),
+                (machine_code, max(1, int(hours)), dedup_param),
             )
             row = cur.fetchone()
             if not row:
@@ -139,9 +142,9 @@ class OutboxDbMixin:
             new_status = "NEW" if escalated_to_high else old_status
             cur.execute(
                 "UPDATE dbo.AgentOutbox "
-                "SET Title = ?, BodyMd = ?, Severity = ?, Status = ?, UpdatedAt = SYSDATETIME() "
+                "SET Title = ?, BodyMd = ?, KakaoText = ?, Severity = ?, Status = ?, UpdatedAt = SYSDATETIME() "
                 "WHERE OutboxId = ?",
-                (title[:160], body_md, merged_sev, new_status, oid),
+                (title[:160], body_md, kakao_text, merged_sev, new_status, oid),
             )
             cn.commit()
             return {
