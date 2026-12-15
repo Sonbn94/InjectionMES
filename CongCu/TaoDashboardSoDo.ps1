@@ -251,7 +251,7 @@ FROM a
   $sql = $sql -replace "`r`n", "`n"
   $boxes = @(
     @{ prefix = 'ca'; label = 'Tiến độ ca'; left = 0;    right = 50.5 },
-    @{ prefix = 't';  label = 'PO tuần';    left = 50.5; right = 0    }
+    @{ prefix = 't';  label = 'PO SX';      left = 50.5; right = 0    }
   )
   $els = New-Object System.Collections.Generic.List[object]
   foreach ($b in $boxes) {

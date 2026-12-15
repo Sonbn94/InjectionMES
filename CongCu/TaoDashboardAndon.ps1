@@ -121,7 +121,7 @@ SELECT CASE WHEN ISNULL(CaKh, 0) <= 0 THEN N'—' ELSE CAST(CAST(ROUND(100.0 * I
 FROM a
 "@
   $sql = $sql -replace "`r`n", "`n"
-  $boxes = @(@{ prefix = 'ca'; label = 'TIẾN ĐỘ CA'; left = 0; right = 50.5 }, @{ prefix = 't'; label = 'PO TUẦN'; left = 50.5; right = 0 })
+  $boxes = @(@{ prefix = 'ca'; label = 'TIẾN ĐỘ CA'; left = 0; right = 50.5 }, @{ prefix = 't'; label = 'PO SX'; left = 50.5; right = 0 })
   $els = New-Object System.Collections.Generic.List[object]
   foreach ($b in $boxes) {
     $pr = $b.prefix
@@ -181,7 +181,7 @@ SELECT c.ItemCode AS [Mã hàng], ISNULL(mi.Model, N'—') AS [Model], ISNULL(mi
                  + CASE WHEN c.gc IS NULL THEN N'' WHEN c.gc >= 90 THEN NCHAR(8203) WHEN c.gc >= 75 THEN NCHAR(8204) ELSE NCHAR(8205) END
        END AS [% ca],
        CASE WHEN ISNULL(c.PoWeek, 0) <= 0 THEN N'—'
-            ELSE FORMAT(ISNULL(c.WeekProduced, 0), '#,0', 'vi-VN') + N' / ' + FORMAT(c.PoWeek, '#,0', 'vi-VN') END AS [Tuần SL / PO],
+            ELSE FORMAT(ISNULL(c.WeekProduced, 0), '#,0', 'vi-VN') + N' / ' + FORMAT(c.PoWeek, '#,0', 'vi-VN') END AS [Tuần SL / PO SX],
        CASE WHEN ISNULL(c.PoWeek, 0) <= 0 THEN N'—'
             ELSE CAST(CAST(ROUND(100.0 * ISNULL(c.WeekProduced, 0) / c.PoWeek, 0) AS int) AS nvarchar(10)) + N'%'
                  + CASE WHEN c.gt IS NULL THEN N'' WHEN c.gt >= 90 THEN NCHAR(8203) WHEN c.gt >= 75 THEN NCHAR(8204) ELSE NCHAR(8205) END
@@ -221,7 +221,7 @@ $tienDo = Table 'TIẾN ĐỘ THEO MÃ HÀNG' 0 10 17 17 $sqlTienDo @(
   @{ matcher = @{ id = 'byName'; options = 'Model' }; properties = @(@{ id = 'custom.width'; value = 130 }) },
   @{ matcher = @{ id = 'byName'; options = 'Ca SL / KH' }; properties = @(@{ id = 'custom.align'; value = 'center' }) },
   @{ matcher = @{ id = 'byName'; options = '% ca' }; properties = $pctProps },
-  @{ matcher = @{ id = 'byName'; options = 'Tuần SL / PO' }; properties = @(@{ id = 'custom.align'; value = 'center' }) },
+  @{ matcher = @{ id = 'byName'; options = 'Tuần SL / PO SX' }; properties = @(@{ id = 'custom.align'; value = 'center' }) },
   @{ matcher = @{ id = 'byName'; options = '% tuần' }; properties = $pctProps })
 $tienDo.options.cellHeight = 'md'
 $mayChuY = Table 'MÁY CẦN CHÚ Ý' 17 10 7 17 "SELECT TOP 11 MachineCode AS [Máy], CASE Status WHEN 2 THEN N'Dừng' WHEN 3 THEN N'Lỗi' ELSE N'Mất kết nối' END AS [Trạng thái], CASE WHEN StatusMinutes IS NULL THEN N'—' WHEN CAST(StatusMinutes AS int) < 60 THEN CAST(CAST(StatusMinutes AS int) AS nvarchar(10)) + N'''' WHEN CAST(StatusMinutes AS int) >= 1440 THEN CAST(CAST(StatusMinutes AS int) / 1440 AS nvarchar(10)) + N' ngày' ELSE CAST(CAST(StatusMinutes AS int) / 60 AS nvarchar(10)) + N'h' + RIGHT(N'0' + CAST(CAST(StatusMinutes AS int) % 60 AS nvarchar(2)), 2) END AS [Bao lâu] FROM dbo.vw_MachineOverview WHERE Status <> 1 ORDER BY Status DESC, StatusMinutes DESC" $colorByText

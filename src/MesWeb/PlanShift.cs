@@ -101,6 +101,7 @@ namespace MesWeb
             public int? Cavity;
             public int DayCapacity;
             public int PoQty;
+            public int PoProdQty;
         }
 
         /// <summary>Trả false nếu workbook KHÔNG có sheet dạng Lệnh SX (để Plan.cs đọc theo kiểu cũ); true = đã xử lý (kể cả có lỗi dòng).</summary>
@@ -130,7 +131,7 @@ namespace MesWeb
 
                 int rowH = 0, rowS = 0;
                 int colVendor = 0, colStage = 0, colModel = 0, colItem = 0, colColor = 0;
-                int colCode = 0, colCavity = 0, colCycle = 0, colDayCap = 0, colPo = 0;
+                int colCode = 0, colCavity = 0, colCycle = 0, colDayCap = 0, colPo = 0, colPoProd = 0;
                 var shiftCols = new List<ShiftCol>();
                 var neededCols = new HashSet<int>();
                 DateTime minDate = DateTime.MaxValue, maxDate = DateTime.MinValue;
@@ -171,7 +172,7 @@ namespace MesWeb
                                         headerRows, errs, out msg,
                                         out rowH, out rowS,
                                         out colVendor, out colStage, out colModel, out colItem, out colColor,
-                                        out colCode, out colCavity, out colCycle, out colDayCap, out colPo,
+                                        out colCode, out colCavity, out colCycle, out colDayCap, out colPo, out colPoProd,
                                         shiftCols, neededCols, out minDate, out maxDate,
                                         planDict, planList, poDict, skippedStage))
                                     {
@@ -290,7 +291,7 @@ namespace MesWeb
                                     ProcessDataRow(
                                         curRow, curDict,
                                         colVendor, colStage, colModel, colItem, colColor,
-                                        colCode, colCavity, colCycle, colDayCap, colPo,
+                                        colCode, colCavity, colCycle, colDayCap, colPo, colPoProd,
                                         shiftCols, planDict, planList, poDict, skippedStage, errs);
                                 }
                             }
@@ -307,7 +308,7 @@ namespace MesWeb
                         headerRows, errs, out msg,
                         out rowH, out rowS,
                         out colVendor, out colStage, out colModel, out colItem, out colColor,
-                        out colCode, out colCavity, out colCycle, out colDayCap, out colPo,
+                        out colCode, out colCavity, out colCycle, out colDayCap, out colPo, out colPoProd,
                         shiftCols, neededCols, out minDate, out maxDate,
                         planDict, planList, poDict, skippedStage))
                     {
@@ -315,16 +316,32 @@ namespace MesWeb
                     }
                 }
 
+                int poSxSmall = 0;
+                double minPct = SysSettings.Num("poSxMinShiftPct");
+                if (colPoProd > 0 && minPct > 0)
+                    foreach (PoRow pr in poDict.Values)
+                        if (pr.PoProdQty > 0 && pr.DayCapacity > 0 && pr.PoProdQty < minPct / 100.0 * pr.DayCapacity / 2.0)
+                        { pr.PoProdQty = 0; poSxSmall++; }
+
                 DataTable dt = BuildPlanTable(planList, sourceName);
-                SyncToDatabase(dt, minDate, maxDate, poDict.Values, colPo > 0, sourceName);
+                SyncToDatabase(dt, minDate, maxDate, poDict.Values, colPo > 0, colPoProd > 0, sourceName);
 
                 var distinctCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (PlanRow pr in planList)
                     distinctCodes.Add(pr.ItemCode);
 
+                int poCnt = 0, poProdCnt = 0;
+                foreach (PoRow pr in poDict.Values)
+                {
+                    if (pr.PoQty > 0) poCnt++;
+                    if (pr.PoProdQty > 0) poProdCnt++;
+                }
+
                 rows = dt.Rows.Count;
                 msg = "Lệnh SX: " + rows + " dòng KH ca, " + distinctCodes.Count + " mã, ngày " + minDate.ToString("dd/MM") + "–" + maxDate.ToString("dd/MM")
-                    + (colPo > 0 ? ", PO tuần " + poDict.Count + " mã" : "")
+                    + (colPo > 0 ? ", PO tuần " + poCnt + " mã" : "")
+                    + (colPoProd > 0 ? ", PO SX " + poProdCnt + " mã" : "")
+                    + (poSxSmall > 0 ? " (bỏ " + poSxSmall + " mã PO SX < " + minPct + "% ca)" : "")
                     + (skippedStage.Count > 0 ? ", bỏ " + skippedStage.Count + " mã không Injection" : "");
                 return true;
             }
@@ -346,6 +363,7 @@ namespace MesWeb
             out int colCycle,
             out int colDayCap,
             out int colPo,
+            out int colPoProd,
             List<ShiftCol> shiftCols,
             HashSet<int> neededCols,
             out DateTime minDate,
@@ -368,6 +386,7 @@ namespace MesWeb
             colCycle = 0;
             colDayCap = 0;
             colPo = 0;
+            colPoProd = 0;
             minDate = DateTime.MaxValue;
             maxDate = DateTime.MinValue;
 
@@ -414,6 +433,7 @@ namespace MesWeb
                 else if (f == "cycletime" && colCycle == 0) colCycle = c;
                 else if (f == "1dayworking" && colDayCap == 0) colDayCap = c;
                 else if (f == "poweekshort" && colPo == 0) colPo = c;
+                else if (f == "sanxuat" && colPoProd == 0) colPoProd = c;
             }
 
             if (colCode == 0 || colDayCap == 0)
@@ -485,6 +505,11 @@ namespace MesWeb
                     colPo = c;
                     continue;
                 }
+                if (label == "sanxuat" && colPoProd == 0)
+                {
+                    colPoProd = c;
+                    continue;
+                }
                 if (label != "ngay" && label != "dem") continue;
 
                 double? oa = Num(rowAboveH, c);
@@ -519,6 +544,7 @@ namespace MesWeb
             if (colCavity > 0) neededCols.Add(colCavity);
             if (colCycle > 0) neededCols.Add(colCycle);
             if (colPo > 0) neededCols.Add(colPo);
+            if (colPoProd > 0) neededCols.Add(colPoProd);
             foreach (ShiftCol sc in shiftCols)
                 neededCols.Add(sc.Col);
 
@@ -534,7 +560,7 @@ namespace MesWeb
                 ProcessDataRow(
                     r, headerRows[r],
                     colVendor, colStage, colModel, colItem, colColor,
-                    colCode, colCavity, colCycle, colDayCap, colPo,
+                    colCode, colCavity, colCycle, colDayCap, colPo, colPoProd,
                     shiftCols, planDict, planList, poDict, skippedStage, errs);
             }
             headerRows.Clear();
@@ -554,6 +580,7 @@ namespace MesWeb
             int colCycle,
             int colDayCap,
             int colPo,
+            int colPoProd,
             List<ShiftCol> shiftCols,
             Dictionary<PlanKey, PlanRow> planDict,
             List<PlanRow> planList,
@@ -585,31 +612,42 @@ namespace MesWeb
             double? cavNum = Num(row, colCavity);
             int? cavity = cavNum.HasValue ? (int?)(int)Math.Round(cavNum.Value) : null;
 
+            int poQty = 0, poProdQty = 0;
             if (colPo > 0)
             {
                 double? po = Num(row, colPo);
                 if (po.HasValue && po.Value > 0 && po.Value < 100000000)
+                    poQty = (int)Math.Round(po.Value);
+            }
+            if (colPoProd > 0)
+            {
+                double? poProd = Num(row, colPoProd);
+                if (poProd.HasValue && poProd.Value > 0 && poProd.Value < 100000000)
+                    poProdQty = (int)Math.Round(poProd.Value, MidpointRounding.AwayFromZero);
+            }
+            if (poQty > 0 || poProdQty > 0)
+            {
+                PoRow existingPo;
+                if (poDict.TryGetValue(code, out existingPo))
                 {
-                    int qty = (int)Math.Round(po.Value);
-                    PoRow existingPo;
-                    if (poDict.TryGetValue(code, out existingPo))
+                    if (poQty > existingPo.PoQty) existingPo.PoQty = poQty;
+                    if (poProdQty > existingPo.PoProdQty) existingPo.PoProdQty = poProdQty;
+                    if (existingPo.DayCapacity <= 0 && dayCap > 0) existingPo.DayCapacity = dayCap;
+                }
+                else
+                {
+                    poDict[code] = new PoRow
                     {
-                        if (qty > existingPo.PoQty) existingPo.PoQty = qty;
-                    }
-                    else
-                    {
-                        poDict[code] = new PoRow
-                        {
-                            ItemCode = code,
-                            Vendor = vendor,
-                            Model = model,
-                            Item = item,
-                            Color = color,
-                            Cavity = cavity,
-                            DayCapacity = dayCap,
-                            PoQty = qty
-                        };
-                    }
+                        ItemCode = code,
+                        Vendor = vendor,
+                        Model = model,
+                        Item = item,
+                        Color = color,
+                        Cavity = cavity,
+                        DayCapacity = dayCap,
+                        PoQty = poQty,
+                        PoProdQty = poProdQty
+                    };
                 }
             }
 
@@ -711,6 +749,7 @@ namespace MesWeb
             dt.Columns.Add("WeekStart", typeof(DateTime));
             dt.Columns.Add("ItemCode", typeof(string));
             dt.Columns.Add("PoQty", typeof(int));
+            dt.Columns.Add("PoProdQty", typeof(int));
             dt.Columns.Add("Vendor", typeof(string));
             dt.Columns.Add("Model", typeof(string));
             dt.Columns.Add("Item", typeof(string));
@@ -726,6 +765,7 @@ namespace MesWeb
                     weekStart,
                     pr.ItemCode,
                     pr.PoQty,
+                    pr.PoProdQty,
                     pr.Vendor,
                     pr.Model,
                     pr.Item,

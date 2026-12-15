@@ -531,6 +531,8 @@ BEGIN
     INSERT dbo.PlanShift (ShiftDate, ShiftId, ItemCode, DayCapacity, Machines, PlanQty) VALUES
         (@s4e, @s4d, N'__ITA__', 0, 1, 300), (@s4e, @s4d, N'__ITB__', 0, 1, 100), (@s4oth, @s4d, N'__ITD__', 0, 1, 500);
     INSERT dbo.PlanWeekPo (WeekStart, ItemCode, PoQty) VALUES (@s4ws, N'__ITC__', 5000), (@s4ws, N'__ITD__', 800);
+    IF COL_LENGTH(N'dbo.PlanWeekPo', N'PoProdQty') IS NOT NULL   -- 15/12/2026 (SQL 112): PoOnly / PoWeek theo PO SX; PO tuần đặt khác để chứng minh không còn dùng
+        EXEC sp_executesql N'UPDATE dbo.PlanWeekPo SET PoProdQty = PoQty, PoQty = PoQty / 2 WHERE WeekStart = @w AND ItemCode IN (N''__ITC__'', N''__ITD__'')', N'@w date', @s4ws;
     INSERT dbo.MoldChange (MachineId, MoldId, StartTime) VALUES (@s4mE, @s4moldS, DATEADD(hour, 7, @s4e0));
     INSERT dbo.Shot (MachineId, Ts, ShotCount, ShotDelta, CycleTimeSec) VALUES
         (@s4mE, DATEADD(hour, 9, @s4e0), 100, 100, 20), (@s4mE, DATEADD(hour, 14, @s4e0), 200, 100, 20);    -- 200 shot x 2 cavity = 400 sp
@@ -696,6 +698,23 @@ BEGIN
     IF @miss94 <> 0
     BEGIN SET @fail += 1; PRINT N'>>> SAI: mes_agent_ro thiếu quyền SELECT cột BugReport/AlarmLog/Machine (chạy 94_AgentQuyenCot.sql)'; END
 END
+
+/* ---- (l) PO Sản xuất (SQL 112/113): cột PlanWeekPo.PoProdQty; fn_PlanShiftProgress.PoWeek = PO SX ---- */
+IF COL_LENGTH(N'dbo.PlanWeekPo', N'PoProdQty') IS NULL
+BEGIN
+    SET @fail += 1;
+    PRINT N'>>> SAI: thiếu cột PlanWeekPo.PoProdQty (chạy 112_PoSanXuat.sql)';
+END
+ELSE IF EXISTS (
+    SELECT 1 FROM dbo.fn_PlanShiftProgress(CAST(SYSDATETIME() AS date)) f
+    JOIN dbo.PlanWeekPo w ON w.WeekStart = f.WeekStart AND w.ItemCode = f.ItemCode
+    WHERE ISNULL(f.PoWeek, 0) <> w.PoProdQty)
+BEGIN
+    SET @fail += 1;
+    PRINT N'>>> SAI: fn_PlanShiftProgress.PoWeek chưa lấy theo PO Sản xuất (chạy 112_PoSanXuat.sql)';
+END
+ELSE
+    PRINT N'PO Sản xuất (SQL 112): đủ cột PoProdQty, PoWeek = PO SX';
 
 ROLLBACK TRANSACTION;
 PRINT N'';

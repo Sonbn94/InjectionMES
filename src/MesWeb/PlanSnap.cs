@@ -122,7 +122,7 @@ namespace MesWeb
                 }
 
                 DataTable poDt = Sql.Query(
-                    "SELECT ItemCode, PoQty FROM dbo.PlanWeekPo WHERE WeekStart = @ws AND PoQty > 0",
+                    "SELECT ItemCode, PoProdQty AS PoQty FROM dbo.PlanWeekPo WHERE WeekStart = @ws AND PoProdQty > 0",   // 15/12/2026: PO = PO Sản xuất (cột "Sản xuất" KHSX)
                     "@ws", weekStart.Date);
                 foreach (DataRow pr in poDt.Rows)
                 {

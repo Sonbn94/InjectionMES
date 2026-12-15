@@ -166,7 +166,7 @@ ORDER BY ii.MachineId";
             try
             {
                 PlanWeek.Days(shiftDate, shiftDate, cum);
-                foreach (DataRow pr in Sql.Query("SELECT ItemCode, PoQty FROM dbo.PlanWeekPo WHERE WeekStart = @w AND PoQty > 0", "@w", weekStart.Date).Rows)
+                foreach (DataRow pr in Sql.Query("SELECT ItemCode, PoProdQty AS PoQty FROM dbo.PlanWeekPo WHERE WeekStart = @w AND PoProdQty > 0",   /* 15/12/2026: PO = PO Sản xuất */ "@w", weekStart.Date).Rows)
                 {
                     string k = Convert.ToString(pr["ItemCode"]); long q = Convert.ToInt64(pr["PoQty"]), cv;
                     cum.TryGetValue(k, out cv);

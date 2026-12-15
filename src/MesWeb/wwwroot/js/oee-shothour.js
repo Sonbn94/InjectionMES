@@ -302,7 +302,7 @@ function progressDay(box, go) {
           var khTxt = (sc.poOnly ? '≈ ' : '') + num(sc.plan);
           var tips = [];
           if (sc.est) tips.push('TT: chia ước tính theo KH (chưa khai báo mã đang chạy)');
-          if (sc.poOnly) tips.push('KH: tự chia từ PO tuần (chưa xếp máy)');
+          if (sc.poOnly) tips.push('KH: tự chia từ PO SX (chưa xếp máy)');
           else if (sc.machines) tips.push(sc.machines + ' máy');
           return h('span', { class: 'pgday-sh', title: tips.join(' · ') || null, text: ttTxt + ' / ' + khTxt });
         },
@@ -338,7 +338,7 @@ function progressDay(box, go) {
         csv: function (v, r) { return r.Prod + ' / ' + r.Plan + ' (' + (Math.round(v * 1000) / 10) + '%)'; }
       },
       {
-        key: 'PoShort', label: 'PO tuần', num: true,
+        key: 'PoShort', label: 'PO SX', num: true,
         fmt: function (v, r) {
           if (r.PoWeek === null || r.PoWeek === undefined) return '–';
           var wp = r.WeekProd === null || r.WeekProd === undefined ? 0 : r.WeekProd;

@@ -112,3 +112,5 @@
 109_SoDucKhuon.sql             *
 110_OeeBoMayXongPo.sql         *
 111_PmChiBoDem.sql             *
+112_PoSanXuat.sql              *
+113_OeeTheoPoSx.sql            *

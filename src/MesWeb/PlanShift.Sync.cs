@@ -25,7 +25,7 @@ namespace MesWeb
             public long? ProducedAtChange;
         }
 
-        static void SyncToDatabase(DataTable dt, DateTime minDate, DateTime maxDate, IEnumerable<PoRow> poRows, bool hasPoCol, string sourceName)
+        static void SyncToDatabase(DataTable dt, DateTime minDate, DateTime maxDate, IEnumerable<PoRow> poRows, bool hasPoCol, bool hasPoProdCol, string sourceName)
         {
             DateTime now = DateTime.Now;
             DateTime today = DateTime.Today;
@@ -200,13 +200,18 @@ namespace MesWeb
                     }
 
                     // 4. Dong bo PO tuan + ghi diff PO_CHANGE neu thay doi
-                    if (hasPoCol)
+                    if (hasPoCol)   // thieu cot PO WEEK SHORT -> khong dung PO (tranh xoa PO cu + PO_CHANGE gia)
                     {
-                        bool hasPoTable;
-                        using (var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'dbo.PlanWeekPo', N'U') IS NOT NULL THEN 1 ELSE 0 END", conn, tx))
+                        bool hasPoTable, hasPoProdColDb;
+                        using (var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'dbo.PlanWeekPo', N'U') IS NOT NULL THEN 1 ELSE 0 END, CASE WHEN COL_LENGTH(N'dbo.PlanWeekPo', N'PoProdQty') IS NOT NULL THEN 1 ELSE 0 END", conn, tx))
                         {
                             cmd.CommandTimeout = 60;
-                            hasPoTable = Convert.ToInt32(cmd.ExecuteScalar()) == 1;
+                            using (var rd = cmd.ExecuteReader())
+                            {
+                                rd.Read();
+                                hasPoTable = rd.GetInt32(0) == 1;
+                                hasPoProdColDb = rd.GetInt32(1) == 1;
+                            }
                         }
                         if (hasPoTable)
                         {
@@ -241,6 +246,8 @@ namespace MesWeb
                                 cmd.ExecuteNonQuery();
                             }
                             DataTable poDt = BuildPoTable(poRows, ws, sourceName);
+                            if (!hasPoProdColDb && poDt.Columns.Contains("PoProdQty"))
+                                poDt.Columns.Remove("PoProdQty");
                             if (poDt.Rows.Count > 0)
                             {
                                 using (var bulk = new SqlBulkCopy(conn, SqlBulkCopyOptions.Default, tx))

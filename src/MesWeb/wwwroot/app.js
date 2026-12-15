@@ -1318,8 +1318,8 @@ function pageOverview(page, params, ctx) {
       }
       return { col: col, el: h('div', { class: 'half' }, [h('div', { class: 't', text: title }), h('div', { class: 'v', style: 'color:' + col, text: has ? num(100 * s / kh, 0) + '%' : '–' }), has ? h('div', { class: 'sub', text: shortQty(s) + '/' + shortQty(kh) }) : null]) };
     }
-    var a = half('Ca', sm.caProd, sm.caPlan, sm.caFrac, 0.02), b = half('PO tuần', sm.wkProd, sm.wkPo, sm.wkFrac, 0.005);
-    var tip = 'Tiến độ ca: ' + num(sm.caProd || 0) + ' / ' + num(sm.caPlan || 0) + ' sp (KH ca + KH tự chia từ PO, toàn xưởng) · PO tuần: ' + num(sm.wkProd || 0) + ' / ' + num(sm.wkPo || 0) + ' sp';
+    var a = half('Ca', sm.caProd, sm.caPlan, sm.caFrac, 0.02), b = half('PO SX', sm.wkProd, sm.wkPo, sm.wkFrac, 0.005);
+    var tip = 'Tiến độ ca: ' + num(sm.caProd || 0) + ' / ' + num(sm.caPlan || 0) + ' sp (KH ca + KH tự chia từ PO, toàn xưởng) · PO SX: ' + num(sm.wkProd || 0) + ' / ' + num(sm.wkPo || 0) + ' sp';
     return h('div', { class: 'sbox dual', style: 'border-left-color:' + a.col, title: tip }, [a.el, b.el]);
   }
   function drawZoneBar() {
@@ -1457,8 +1457,8 @@ function pageOverview(page, params, ctx) {
         }
         var noteText = st === 3 ? r.AlarmText : st === 0 ? r.LastError : r.ProductName;
         var poShort = mp && mp.PoWeek ? Math.max(0, mp.PoWeek - (mp.WeekProd || 0)) : 0;
-        var poTxt = mp && mp.PoWeek ? 'PO tuần ' + num(mp.WeekProd || 0) + '/' + num(mp.PoWeek) + (!mp.InPlan && poShort > 0 ? ' · thiếu ' + num(poShort) : '') : '';   // ngoài KH ca mà PO còn thiếu → vẫn cần SX (01/12/2026)
-        var poTitle = poTxt ? mp.ItemCode + ' · đã SX / PO tuần của mã (mọi máy, từ Thứ 7): ' + num(mp.WeekProd || 0) + ' / ' + num(mp.PoWeek) + ' sp' + (noteText ? ' · ' + noteText : '') : '';
+        var poTxt = mp && mp.PoWeek ? 'PO SX ' + num(mp.WeekProd || 0) + '/' + num(mp.PoWeek) + (!mp.InPlan && poShort > 0 ? ' · thiếu ' + num(poShort) : '') : '';   // ngoài KH ca mà PO còn thiếu → vẫn cần SX (01/12/2026)
+        var poTitle = poTxt ? mp.ItemCode + ' · đã SX / PO SX của mã (mọi máy, từ Thứ 7): ' + num(mp.WeekProd || 0) + ' / ' + num(mp.PoWeek) + ' sp' + (noteText ? ' · ' + noteText : '') : '';
         if (poTxt && st !== 3 && st !== 0) noteText = poTxt;
         var noMoldRun = st === 1 && !r.MoldCode;   // máy chạy mà chưa khai báo khuôn → màu riêng (01/12/2026)
         var moldLine = !r.MoldCode ? 'Chưa khai báo khuôn'

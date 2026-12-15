@@ -1,4 +1,4 @@
-// Kịch bản thử ThuTay.mjs: thẻ chia đôi "Tiến độ ca | PO tuần" trên Tổng quan (10/12/2026).
+// Kịch bản thử ThuTay.mjs: thẻ chia đôi "Tiến độ ca | PO SX" trên Tổng quan (10/12/2026).
 // Chạy: node CongCu/MayChuThu/ThuTay.mjs CongCu/MayChuThu/KichBan/TongQuan_TienDo.mjs
 export default async function ({ go, ev, shot, size, log, DO_TRAN }) {
   for (const [w, h, mob] of [[1366, 768, false], [375, 812, true]]) {
@@ -18,7 +18,7 @@ export default async function ({ go, ev, shot, size, log, DO_TRAN }) {
       var de = document.documentElement;
       return {
         dual: d.length, halves: halves.length, t: t, v: v,
-        okNhan: t[0] === 'Ca' && t[1] === 'PO tuần',
+        okNhan: t[0] === 'Ca' && t[1] === 'PO SX',
         okV: v.length === 2 && v[0] !== '' && v[1] !== '',
         cuonNgang: de.scrollWidth > de.clientWidth + 1,
         rongThe: db ? Math.round(db.width) : null, rongSummary: sb ? Math.round(sb.width) : null,

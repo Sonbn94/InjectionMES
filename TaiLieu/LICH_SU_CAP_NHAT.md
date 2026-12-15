@@ -8,6 +8,18 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (j) – PO Sản xuất thay PO tuần ở tiến độ + luật OEE; PO SX < 50% ca thì không chạy mã (gói `2026-12-15j_po_san_xuat`, SQL 112, 113)
+**Lý do**: anh Sơn yêu cầu – file KHSX sheet "Lệnh SX" có cột "Sản xuất" (= kế hoạch sản xuất tuần); "PO WEEK SHORT" chỉ là kế hoạch giao hàng. Dùng PO SX thay PO tuần ở mọi chỗ, nhãn "PO SX"; tổng PO SX cả tuần < 50% sản lượng 1 ca thì tuần đó coi như không chạy mã.
+**Nội dung**:
+- `112_PoSanXuat.sql`: thêm `dbo.PlanWeekPo.PoProdQty`; `fn_PlanShiftProgress` trả `PoWeek = NULLIF(PoProdQty,0)` và tạo dòng PoOnly (tự chia KH) theo PO SX.
+- `113_OeeTheoPoSx.sql`: `usp_CalcOeeShift` chép 110, mục tiêu "xong PO" (`#wk_target`, `oeeSkipPoDone`) theo PO SX.
+- `PlanShift.cs` / `PlanShift.Sync.cs`: dò cột theo tiêu đề "Sản xuất", làm tròn AwayFromZero, trùng mã lấy max; luật ngưỡng `poSxMinShiftPct` (cài đặt mới, mặc định 50%, 0 = tắt) đặt PoProdQty = 0 khi < % × (1 day working ÷ 2); thông báo nhập "PO SX n mã (bỏ m mã PO SX < x% ca)". PO tuần (`PoQty`) vẫn lưu, lịch sử PO_CHANGE vẫn theo PO tuần.
+- `PlanSnap.cs`, `PlanNow.cs`: PO lấy `PoProdQty` (giữ tên trường `PoWeek`/`wkPo`/`poWeek`).
+- `app.js`, `js/oee-shothour.js`, `SysSettings.cs` (`oeeSkipPoDone`): nhãn "PO SX".
+- Grafana `05-andon-tv.json` (script `TaoDashboardAndon.ps1`) + `00-so-do-xuong.json` (sửa tay nhãn – script `TaoDashboardSoDo.ps1` đang lệch panel 17 PIC so với JSON, KHÔNG chạy lại script khi chưa đồng bộ).
+- Cấu hình bản thật: `khsxFile` đổi từ thư mục `D:\MES_KHSX` sang đúng file `D:\MES_KHSX\Kế hoạch 2026 V1.xlsx` (thư mục có BOM.xlsx / Tồn kho.xlsx mới hơn → MES đọc nhầm, không nhập kế hoạch từ chiều 14/12). Đổi tên file KHSX thì phải sửa cài đặt này.
+**Kiểm tra**: MES_THU: SQL 112/113 chạy 2 lần, SelfTest TẤT CẢ ĐỀU ĐÚNG (PoWeek = PO SX), nhập bản sao KHSX thật: PO SX khớp ô GR (19.562,26→19.562), 1 mã dưới ngưỡng bị loại, snapshot / fn / API lệch 0; `usp_CalcOeeShift` chạy được; ChayKiemTra overview, analysis 2 trang × 3 cỡ 0 lỗi; kịch bản `TongQuan_TienDo.mjs` 1366 + 375 đạt. Review độc lập 2 vòng. Bản thật: 15:02 nhập KHSX "PO tuần 42 mã, PO SX 38 mã (bỏ 1 mã PO SX < 50% ca)", PlanNowSnap 38 mã, ảnh Andon TV đã gửi. **ĐÃ CÀI 15/12 14:51**. Quay lại: `Backup\2026-12-15j_po_san_xuat_20261215_145120\Web` (SQL: chạy lại 60_PoTuan.sql + 110_OeeBoMayXongPo.sql).
+
 ## 2026-12-15 (i) – OEE bỏ thời gian máy đứng sau khi xong PO tuần + nối lại usp_CalcOee (gói `2026-12-15i_oee_bo_may_xong_po`, SQL 110)
 - **Nguyên nhân:** máy đã đủ PO tuần mà đứng chờ vẫn bị tính `PlannedSec`, OEE 0% (VD máy 16 khuôn 218 đứng 3 ca). Đồng thời phát hiện Collector/Web gọi `dbo.usp_CalcOee` (bản 70), còn gói 78 và 108 sửa `dbo.usp_CalcOeeShift` mà không ai gọi → luật bật máy sớm (78) và bỏ máy không KHSX (108) chỉ có hiệu lực ở các lần tính lại tay, Collector 5 phút/lần ghi đè bằng luật cũ.
 - **Nội dung:** `Database\110_OeeBoMayXongPo.sql`: `usp_CalcOee` thành lớp gọi `usp_CalcOeeShift` (bổ sung `keepEventDays`, bỏ ca chưa bắt đầu, 1 applock). Luật mới: mục tiêu tuần = `PlanWeekPo.PoQty` (không có PO → tổng KHSX tuần), sản lượng chia theo mã như `fn_PlanShiftProgress`, khuôn xong PO khi TẤT CẢ mã đủ; thời gian đứng sau lúc xong (trừ giờ nghỉ, chưa có lý do kế hoạch) → dừng kế hoạch; xong trước đầu ca và không chạy → OEE trống. Công tắc `oeeSkipPoDone` (mặc định bật, nhóm Lịch). `99_SelfTest.sql` kịch bản 7 tắt `oeeSkipNoPlan` để vẫn kiểm riêng lịch làm việc.
@@ -3383,3 +3395,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15h_pm_chi_bo_dem** lúc 2026-12-15 12:57:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15h_pm_chi_bo_dem_20261215_125707`
 
 > **Đã cài gói 2026-12-15i_oee_bo_may_xong_po** lúc 2026-12-15 13:03:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15i_oee_bo_may_xong_po_20261215_130326`
+
+> **Đã cài gói 2026-12-15j_po_san_xuat** lúc 2026-12-15 14:51:33 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15j_po_san_xuat_20261215_145120`

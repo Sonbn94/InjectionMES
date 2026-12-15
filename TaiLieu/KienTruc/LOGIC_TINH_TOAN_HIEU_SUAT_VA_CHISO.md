@@ -77,10 +77,19 @@ Cộng dồn **theo trọng số thời gian** (không lấy trung bình cộng 
     2. **Ca ngày kế tiếp:** cộng thêm `Shots` & `TotalParts` của khung bật sớm; **OEE (`A`, `P`, `OEE`) chỉ tính trong đúng khung ca ngày `08:00–20:00`** (bỏ qua phần thời gian chạy sớm trước `08:00`).
 
 ### 2.5. Ngưỡng tô màu OEE
-- **Xanh (Đạt):** `≥ oeeGoodPct` (mặc định **`85%`**)
-- **Vàng (Cảnh báo):** từ `oeeWarnPct` (mặc định **`60%`**) đến dưới `85%`
-- **Đỏ (Kém):** `< 60%`
+- **Ngưỡng tô màu OEE:**
+  - **Xanh (Đạt):** `≥ oeeGoodPct` (mặc định **`85%`**)
+  - **Vàng (Cảnh báo):** từ `oeeWarnPct` (mặc định **`60%`**) đến dưới `85%`
+  - **Đỏ (Kém):** `< 60%`
 - **Chu kỳ tự tính lại OEE:** Collector chạy `usp_CalcOeeShift` cho hôm nay & hôm qua mỗi `oeeIntervalMin = 5 phút`; Web tính lại tức thì mỗi khi gán/sửa/xóa lý do dừng, nhập lỗi đúc hoặc đổi lịch sản xuất.
+
+### 2.6. PO tuần & PO Sản xuất (15/12/2026)
+- **Nguồn dữ liệu:** đọc từ sheet `"Lệnh SX"` trong file KHSX theo tiêu đề cột (không cố định chữ cột): `"PO WEEK SHORT"` → **PO tuần (`PoQty`, kế hoạch giao hàng)**; `"Sản xuất"` → **PO Sản xuất (`PoProdQty`, kế hoạch sản xuất)**. Anh Sơn chốt 15/12/2026: **PO SX thay PO tuần ở mọi chỗ tính và hiển thị tiến độ** (nhãn "PO SX"); `PoQty` chỉ còn được nhập, lưu (ẩn) và dùng cho lịch sử `PO_CHANGE`. File không có cột `"Sản xuất"` thì `PoProdQty = 0`.
+- **Nơi đổi nguồn (giữ tên trường cũ):** `fn_PlanShiftProgress` (SQL 112) trả `PoWeek = NULLIF(PoProdQty, 0)` và tạo dòng PoOnly (C# tự chia KH ca) theo `PoProdQty > 0`; `PlanSnap` (`PlanNowSnap.PoWeek` → Grafana Andon / Sơ đồ, MES Agent) và `PlanNow` (`poWeek`, `wkPo` trên Tổng quan) đọc `PoProdQty`. Mã chỉ có PO tuần mà không có PO SX và không có KH ca thì không còn hiện ở tiến độ tuần.
+- **Làm tròn & trùng mã:** `PoProdQty` làm tròn `Math.Round(v, MidpointRounding.AwayFromZero)` (âm hoặc không phải số → `0`). Khi 1 mã lặp nhiều dòng, lấy `max` từng trường riêng (`PoQty`, `PoProdQty`). Mã chỉ có `PoProdQty > 0` (`PoQty = 0`) vẫn được lưu vào `dbo.PlanWeekPo` và giữ dòng hiển thị tiến độ tuần.
+- **PO SX quá nhỏ → tuần này không chạy mã (15/12/2026):** lúc nhập KHSX, mã có tổng `PoProdQty` cả tuần `< poSxMinShiftPct`% × sản lượng 1 ca (`DayCapacity` "1 day working" ÷ 2) thì đặt `PoProdQty = 0` (không tự chia KH, không vào tiến độ / Andon / mục tiêu luật OEE) cho tới lần nhập KHSX mới. Mặc định 50%, 0 = tắt; `DayCapacity` không rõ thì không áp. `PoQty` không đổi. Thông báo nhập ghi "bỏ N mã PO SX < x% ca".
+- **Tỷ lệ hoàn thành & lịch sử:** `% PO SX` = SL đã SX tuần / PO SX (đối chiếu tỷ lệ thời gian tuần `WeekFrac`, cùng công thức % tuần trước đây). Không ghi lịch sử `PO_CHANGE` cho `PoProdQty`.
+- **Luật OEE bỏ máy sau khi xong PO (`113_OeeTheoPoSx.sql` thay khối `#wk_target` của 110, `oeeSkipPoDone`):** mục tiêu tuần của mã = **PO SX (`PoProdQty`)**; mã không có PO SX thì so với tổng KHSX tuần. Áp dụng cho các lần tính OEE từ khi cài (Collector tính lại hôm nay & hôm qua).
 
 ---
 
