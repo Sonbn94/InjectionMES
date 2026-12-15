@@ -13,7 +13,8 @@ param(
     [string]$Ten = '',            # có -> đóng gói bằng CongCu/DongGoi.ps1
     [string]$LyDoFile = '',
     [switch]$Web, [switch]$Js, [switch]$Css, [switch]$Hdsd, [switch]$Collector, [string]$Sql = '',
-    [switch]$Cai
+    [switch]$Cai,
+    [switch]$DaThuSql             # Claude chính đã chạy SQL + 99_SelfTest đạt trên MES_THU -> bỏ bước 2b
 )
 
 $ErrorActionPreference = 'Stop'
@@ -123,7 +124,8 @@ try {
     }
 
     # 2b. Gói có -Sql: chạy 99_SelfTest.sql trên MES_THU (ChaySqlThu.ps1 khóa cứng DB MES_THU, script tự ROLLBACK)
-    if (-not [string]::IsNullOrWhiteSpace($Sql)) {
+    if ($DaThuSql -and -not [string]::IsNullOrWhiteSpace($Sql)) { Write-Host '[BỎ QUA] SelfTest MES_THU (-DaThuSql: đã thử đạt trước)' }
+    elseif (-not [string]::IsNullOrWhiteSpace($Sql)) {
         $buocSo++
         $logFile = Join-Path $logDir ('{0:D2}_selftest.log' -f $buocSo)
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
