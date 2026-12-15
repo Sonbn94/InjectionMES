@@ -893,7 +893,7 @@ function pageMoldShot(page, params) {
               if (!r.IsReset || (state.user && state.user.level >= 3)) x.appendChild(btn('Xác nhận', function () { confirmReading(r); }, 'primary'));
               else x.appendChild(h('span', { class: 'hint', style: 'margin-right:6px', text: 'chờ Quản trị' }));
             }
-            if (state.user && state.user.level >= 3 && r.CounterValue !== null) x.appendChild(btn('Sửa số', function () { editValue(r); }));
+            if (state.user && state.user.level >= 3 && r.Reason !== 'Khuôn tháo shot' && r.Reason !== 'Shot hỏng') x.appendChild(btn(r.CounterValue === null ? 'Nhập số' : 'Sửa số', function () { editValue(r); }));
             x.appendChild(btn('Xóa', function () { confirmDlg('Xóa lần đọc ' + (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + '?').then(function (ok) { if (ok) api('DELETE', '/api/moldshot/reading/' + v).then(function () { reload(); load(); refreshMsBadge(); }, fail); }); }, 'danger'));
             return x; } }], { sortId: 'moldshot-hist', empty: 'Chưa có lần đọc nào.' }));
         body.appendChild(h('h4', { text: 'Các lần lắp khuôn' }));
@@ -974,16 +974,17 @@ function pageMoldShot(page, params) {
     function titleText() { return 'Shot khuôn – ' + moldLabel(m) + (m.AssetCode ? ' · QR ' + m.AssetCode : ' · chưa có mã QR') + (m.MoldCounterSerial ? ' · Bộ đếm ' + m.MoldCounterSerial : ''); }
     var title = h('h3', { text: titleText() });
     function editValue(r) {
-      var d = dialog('Quản trị sửa số đếm', [
-        { name: 'value', label: 'Số đếm đúng', type: 'count', value: String(r.CounterValue) },
+      var isNull = r.CounterValue === null;
+      var d = dialog(isNull ? 'Quản trị nhập số đếm' : 'Quản trị sửa số đếm', [
+        { name: 'value', label: 'Số đếm đúng', type: 'count', value: isNull ? '' : String(r.CounterValue) },
         { name: 'reason', label: 'Lý do sửa', value: '' }],
         function (v) {
           if (!v.value) throw new Error('Nhập số đếm đúng.');
           if (!String(v.reason || '').trim()) throw new Error('Nhập lý do sửa số.');
           return api('POST', '/api/moldshot/reading/' + r.Id + '/value', { value: v.value, reason: v.reason })
-            .then(function () { toast('Đã sửa số đếm.'); reload(); load(); refreshMsBadge(); });
+            .then(function () { toast(isNull ? 'Đã nhập số đếm.' : 'Đã sửa số đếm.'); reload(); load(); refreshMsBadge(); });
         },
-        { note: (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + ': số đang lưu ' + num(r.CounterValue), okText: 'Lưu' });
+        { note: (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + (isNull ? ': chưa có số' : ': số đang lưu ' + num(r.CounterValue)), okText: 'Lưu' });
       if (r.HasPhoto) {
         var foot = d.inputs.value.closest('.dialog').querySelector('.foot');
         if (foot) foot.insertBefore(btn('Xem ảnh', function () { viewPhoto(r); }), foot.firstChild);
@@ -995,6 +996,9 @@ function pageMoldShot(page, params) {
       var fields = [{ name: 'reason', label: 'Lý do', type: 'select',
         options: (r.IsReset ? resetReasons : shotReasons()).map(function (s) { return { id: s, name: s }; }),
         value: r.IsReset ? 'Bộ đếm về 0' : (r.Reason && shotReasons().indexOf(r.Reason.split(':')[0]) >= 0 ? r.Reason.split(':')[0] : shotReasons()[0]) }];
+      if (r.CounterValue === null) {
+        fields.unshift({ name: 'value', label: 'Số đếm shot', type: 'count', value: '' });
+      }
       if (r.IsReset) {
         fields.push({ name: 'stamp', label: 'Số đục (bộ đếm cũ)', type: 'count', value: '' });
       }
@@ -1002,6 +1006,8 @@ function pageMoldShot(page, params) {
       var d = dialog(r.IsReset ? 'Quản trị xác nhận bộ đếm về 0' : 'Trưởng ca xác nhận số đếm', fields,
         function (v) {
           var body;
+          var valClean = r.CounterValue === null ? String(v.value || '').replace(/[^\d]/g, '') : '';
+          if (r.CounterValue === null && r.IsReset && !valClean) throw new Error('Nhập số đếm shot');
           if (r.IsReset) {
             if (v.reason === 'Lần đọc trước ghi nhầm') {
               body = { reason: 'Lần đọc trước ghi nhầm', note: v.note };
@@ -1015,12 +1021,15 @@ function pageMoldShot(page, params) {
           } else {
             body = { reason: r.Reason ? null : v.reason, note: v.note };
           }
+          if (valClean) body.value = Number(valClean);
           return api('POST', '/api/moldshot/confirm/' + r.Id, body).then(function () { toast('Đã xác nhận.'); reload(); load(); refreshMsBadge(); });
         },
         { note: (MS_KIND[r.Kind] || r.Kind) + ' lúc ' + fmtDT(r.ReadAt) + ': số đọc ' + (r.CounterValue === null ? '–' : num(r.CounterValue)) + (r.ExpectedValue !== null ? ', dự kiến ' + num(r.ExpectedValue) : '') + (r.Reason ? ' · lý do: ' + r.Reason : ''), okText: 'Xác nhận' });
-      if (r.IsReset && r.HasPhoto) {
+      if (r.HasPhoto) {
         var foot = d.inputs.note.closest('.dialog').querySelector('.foot');
         if (foot) foot.insertBefore(btn('Xem ảnh', function () { viewPhoto(r); }), foot.firstChild);
+      }
+      if (r.IsReset && r.HasPhoto) {
         var stRow = d.inputs.stamp.closest('.row');
         aiNote = h('div', { class: 'note', text: 'Đang đọc số đục…' });
         stRow.parentNode.insertBefore(aiNote, stRow.nextSibling);

@@ -1392,17 +1392,24 @@ function pageOverview(page, params, ctx) {
     function add(b) { b.classList.add('xbox'); b.style.cursor = 'pointer'; summary.appendChild(b); }
     var c2 = xc.cs, s = xc.ms, nr = xc.nr;
     var nrN = s && s.EntryMolds != null ? s.EntryMolds : (nr ? nr.length : 0);
-    if (nrN > 0) {
-      var b0 = sbox('Chưa chụp shot', nrN, 'var(--alarm)');
+    var pendM = s ? ((s.PendingMolds != null ? s.PendingMolds : s.Pending) || 0) : 0;
+    if (nrN > 0 || pendM > 0) {
       var tips = (nr || []).map(nrLabel);
       if (s && s.Missing > 0) tips.unshift(s.Missing + ' khuôn có dòng Thiếu số');
-      b0.title = tips.join('\n');
-      b0.onclick = function () {
-        if (nr && nr.length === 1 && nrN <= 1) location.hash = '#moldshot?mold=' + nr[0].moldId;
-        else if (s && s.Missing > 0) location.hash = '#moldshot?only=miss&_=' + Date.now();
-        else location.hash = '#moldshot';
-      };
-      add(b0);
+      var h1 = h('div', {
+        class: 'half', style: 'cursor:pointer', title: tips.length ? tips.join('\n') : null,
+        onclick: function (e) {
+          e.stopPropagation();
+          if (nr && nr.length === 1 && nrN <= 1) location.hash = '#moldshot?mold=' + nr[0].moldId;
+          else if (s && s.Missing > 0) location.hash = '#moldshot?only=miss&_=' + Date.now();
+          else location.hash = '#moldshot';
+        }
+      }, [h('div', { class: 't', style: 'white-space:normal', text: 'Thiếu shot' }), h('div', { class: 'v', style: 'color:' + (nrN > 0 ? 'var(--alarm)' : 'var(--ink-2)'), text: nrN })]);
+      var h2 = h('div', {
+        class: 'half', style: 'cursor:pointer', title: 'Khuôn có số đếm chờ xác nhận · Bấm để xem danh sách khuôn',
+        onclick: function (e) { e.stopPropagation(); location.hash = '#moldshot?only=pend&_=' + Date.now(); }
+      }, [h('div', { class: 't', style: 'white-space:normal', text: 'Chờ duyệt' }), h('div', { class: 'v', style: 'color:' + (pendM > 0 ? 'var(--idle)' : 'var(--ink-2)'), text: pendM })]);
+      add(h('div', { class: 'sbox dual', style: 'border-left-color:' + (nrN > 0 ? 'var(--alarm)' : 'var(--idle)') }, [h1, h2]));
     }
     var os = xc.os;
     if (os && os.length > 0) {
@@ -1417,10 +1424,8 @@ function pageOverview(page, params, ctx) {
     }
     if (c2) { var k = (c2.actions || 0) + (c2.late || 0) + (c2.mold || 0); if (k > 0) { var b = sbox('Việc check sheet', k, 'var(--alarm)'); b.title = 'Check sheet cần xử lý: ' + (c2.actions || 0) + ' việc mở, ' + (c2.late || 0) + ' mẫu quá hạn, ' + (c2.mold || 0) + ' máy chưa kiểm sau thay khuôn'; b.onclick = function () { location.hash = '#checksheet?tab=act'; }; add(b); } }
     if (s) {
-      // 21/11/2026: bấm → mở Shot khuôn lọc sẵn đúng các khuôn đó; 02/12/2026: Shot chờ duyệt đếm theo khuôn
-      var pendM = s.PendingMolds != null ? s.PendingMolds : s.Pending;
-      [['Quá hạn PM', s.Overdue, 'var(--alarm)', 'warn', 'Khuôn quá hạn PM'], ['Sắp đến hạn PM', s.Due, 'var(--idle)', 'warn', 'Khuôn sắp đến hạn PM'],
-        ['Shot chờ duyệt', pendM, 'var(--idle)', 'pend', 'Khuôn có số đếm chờ xác nhận']]
+      // 21/11/2026: bấm → mở Shot khuôn lọc sẵn đúng các khuôn đó
+      [['Quá hạn PM', s.Overdue, 'var(--alarm)', 'warn', 'Khuôn quá hạn PM'], ['Sắp đến hạn PM', s.Due, 'var(--idle)', 'warn', 'Khuôn sắp đến hạn PM']]
         .forEach(function (x) { if (x[1] > 0) { var b = sbox(x[0], x[1], x[2]); b.title = x[4] + ' · Bấm để xem danh sách khuôn'; b.onclick = function () { location.hash = '#moldshot?only=' + x[3] + '&_=' + Date.now(); }; add(b); } });
     }
   }

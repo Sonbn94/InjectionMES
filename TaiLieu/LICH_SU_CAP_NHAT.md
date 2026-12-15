@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (o) – Shot khuôn: nhập số khi xác nhận dòng chưa có số + thẻ chia đôi Thiếu shot | Chờ duyệt (gói `2026-12-15o_shot_khong_so`, chỉ Web)
+**Lý do**: anh Sơn chốt 15/12/2026 – có 6 dòng `MoldCounter` có ảnh bộ đếm nhưng `CounterValue` NULL (vd Id 668: lắp khuôn, có ảnh, tích về 0, không số → Quản trị xác nhận "Lần đọc trước ghi nhầm" mà không có ô nhập số); lắp khuôn vẫn cho để trống số nhưng cần tách rõ thẻ "Chưa chụp shot" và "Chờ xác nhận" trên Tổng quan.
+**Nội dung**:
+- `MoldShot.Readings.cs`: `ApplyValueEdit` cho phép nhập bổ sung dòng `CounterValue` NULL; `Confirm` nhận thêm `value` (bắt buộc khi dòng `IsReset` chưa có số), gọi `ApplyValueEdit` trước khi xác nhận để logic "Lần đọc trước ghi nhầm" chạy đúng (lắp khuôn vẫn cho để trống số).
+- `app.js` (`drawExtras`): gộp 2 thẻ `Thiếu shot` và `Shot chờ duyệt` ở Tổng quan thành 1 thẻ chia đôi `Thiếu shot` | `Chờ duyệt` (mỗi nửa bấm điều hướng riêng) để tránh nhầm thiếu shot với chờ xác nhận.
+- `js/moldshot-qr.js`: `confirmReading` thêm ô `Số đếm shot` khi `CounterValue` NULL và luôn hiện nút **Xem ảnh** khi có ảnh; bảng lịch sử khuôn hiện nút **Nhập số** (Quản trị) cho dòng chưa có số (trừ `Khuôn tháo shot` / `Shot hỏng`), `editValue` hỗ trợ tiêu đề/ghi chú khi chưa có số.
+- `huongdan.html`: cập nhật hướng dẫn nhập số cho dòng chưa có số và thẻ chia đôi ở Tổng quan.
+**Kiểm tra**: build MesWeb + `node --check` đạt; ChuTrinh `overview,moldshot` 3 cỡ – 0 lỗi (MES_THU); cài 15/12/2026 22:14, MesWeb chạy lại, dịch vụ ổn.
+**Quay lại**: `Backup\2026-12-15o_shot_khong_so_20261215_221407\Web`; không có SQL.
+
 ## 2026-12-15 (n) – Shot khuôn: gắn cố định serial QR bộ đếm với khuôn, cảnh báo khi lệch (gói `2026-12-15n_serial_bo_dem_khuon`, Web + SQL 115)
 **Lý do**: anh Sơn chốt 15/12/2026 – gắn cố định serial QR bộ đếm shot (tem `CSC…`) cho từng khuôn (1 serial chỉ 1 khuôn) để phát hiện chụp nhầm khuôn / đổi bộ đếm; chỉ Quản trị mới được đổi hoặc gỡ.
 **Nội dung**:
@@ -3447,3 +3457,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15m_tin_ky_thuat_quan_tri** lúc 2026-12-15 17:18:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15m_tin_ky_thuat_quan_tri_20261215_171832`
 
 > **Đã cài gói 2026-12-15n_serial_bo_dem_khuon** lúc 2026-12-15 21:58:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15n_serial_bo_dem_khuon_20261215_215800`
+
+> **Đã cài gói 2026-12-15o_shot_khong_so** lúc 2026-12-15 22:14:16 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15o_shot_khong_so_20261215_221407`

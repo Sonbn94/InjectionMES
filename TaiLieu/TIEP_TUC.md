@@ -22,6 +22,7 @@
 - Gói tháng 11 đã gom vào `LuuTru\GoiCapNhat_2026-11\`.
 
 ## 3. Trạng thái hiện tại (15/12/2026)
+- **Gói 2026-12-15o** (15/12, chỉ Web, đã cài 22:14): Shot khuôn nhập số khi xác nhận dòng chưa có số. Còn 6 dòng cũ trên MES có ảnh mà chưa có số (MoldCounter Id 455, 547, 549, 555, 603, 668) – Quản trị dùng nút "Nhập số" trong lịch sử khuôn để bổ sung.
 - **Gói 2026-12-15n** (15/12, SQL 115 + Web, **đã cài 21:58**): Shot khuôn – gắn cố định serial QR bộ đếm (`CSC…`) với khuôn (`Mold.CounterSerial`, `MoldCounter.SerialMismatch`), tự gắn ở lần chụp đầu có tem QR, lệch thì cảnh báo vẫn ghi; chỉ Quản trị Gắn/Đổi/Gỡ (`POST /api/moldshot/{mold}/counterserial`). Chưa nạp serial ngược từ dữ liệu cũ (nhiễu) – sẽ tự gắn dần khi chụp.
 - **Gói 2026-12-15l** (15/12, chỉ Web, đã cài): Shot khuôn – xác nhận dòng về 0 với lý do *Lần đọc trước ghi nhầm* không cần số đục (lần đọc sai trước đó → `CounterValue = NULL`, giữ số cũ trong ghi chú); Quản trị *Sửa số* lần đọc (`POST /api/moldshot/reading/{id}/value`).
 - **Gói 2026-12-15b** (15/12, SQL 109 + Web, **đã cài 15/12 09:18**; nạp số đục #8 và #3, Quản trị còn phải bấm Xác nhận dòng bộ đếm về 0 của #8): Số đục khuôn (`dbo.MoldStamp`, API `/api/moldstamp` & `/api/moldstamp/ocr`, bắt buộc số đục khi Quản trị xác nhận bộ đếm về 0, nút "Số đục" trong hộp Shot khuôn, cảnh báo báo cáo shot khách hàng, `LOGIC_TINH_TOAN…` mục 7.1). Đã kiểm `MES_THU` đạt API + giao diện `1366` (trừ hộp xác nhận reset chưa bấm thử ở `375`).

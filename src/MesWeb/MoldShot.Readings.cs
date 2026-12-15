@@ -787,6 +787,9 @@ namespace MesWeb
             int moldId = Convert.ToInt32(dt.Rows[0]["MoldId"]);
             DateTime readAt = (DateTime)dt.Rows[0]["ReadAt"];
             long? curVal = dt.Rows[0]["CounterValue"] is DBNull ? (long?)null : Convert.ToInt64(dt.Rows[0]["CounterValue"]);
+            long? newVal = ParseCount(c.S("value"), "");
+            if (!curVal.HasValue && isReset && !newVal.HasValue)
+                throw new ApiException(400, "Nhập số đếm shot (dòng bộ đếm về 0 chưa có số).");
             string reason = Trim(c.S("reason"), 100);
             const string WrongPrev = "Lần đọc trước ghi nhầm";
             bool wrongPrev = isReset && string.Equals(reason, WrongPrev);
@@ -795,6 +798,11 @@ namespace MesWeb
                 string prevAudit = null;
                 Sql.Tx(tx =>
                 {
+                    if (!curVal.HasValue && newVal.HasValue)
+                    {
+                        ApplyValueEdit(tx, id, newVal.Value, "nhập khi xác nhận", c.Session.UserName, null);
+                        curVal = newVal;
+                    }
                     if (curVal.HasValue)
                     {
                         var prev = tx.Query(
@@ -853,6 +861,12 @@ namespace MesWeb
                     if (hasStamp == null || hasStamp is DBNull)
                         throw new ApiException(400, "Nhập số đục của bộ đếm cũ trước khi xác nhận bộ đếm về 0.");
                 }
+            }
+
+            if (!curVal.HasValue && newVal.HasValue)
+            {
+                ApplyValueEdit(id, newVal.Value, "nhập khi xác nhận", c.Session.UserName, null);
+                curVal = newVal;
             }
 
             int n = Sql.Exec("UPDATE dbo.MoldCounter SET Status = 'Confirmed', ConfirmedBy = @u, ConfirmedAt = SYSDATETIME(), ConfirmNote = @n, " +
@@ -922,9 +936,8 @@ namespace MesWeb
             if (dt.Rows.Count == 0) throw new ApiException(404, "Không tìm thấy.");
 
             var row = dt.Rows[0];
-            if (row["CounterValue"] is DBNull) throw new ApiException(400, "Dòng này không có số đếm để sửa.");
-            long old = Convert.ToInt64(row["CounterValue"]);
-            if (v == old) throw new ApiException(400, "Số mới trùng số cũ.");
+            long? old = row["CounterValue"] is DBNull ? (long?)null : Convert.ToInt64(row["CounterValue"]);
+            if (old.HasValue && v == old.Value) throw new ApiException(400, "Số mới trùng số cũ.");
 
             int moldId = Convert.ToInt32(row["MoldId"]);
             string kind = Convert.ToString(row["Kind"]);
@@ -966,16 +979,19 @@ namespace MesWeb
                 }
             }
 
-            string note = "Sửa số " + old.ToString("N0", Vi) + " → " + v.ToString("N0", Vi) + " (" + user + "): " + reason;
-            int n = tx.Exec(
-                "UPDATE dbo.MoldCounter SET CounterValue = @v, " +
+            string note = old.HasValue
+                ? "Sửa số " + old.Value.ToString("N0", Vi) + " → " + v.ToString("N0", Vi) + " (" + user + "): " + reason
+                : "Nhập số " + v.ToString("N0", Vi) + " (" + user + "): " + reason;
+            string updateSql = "UPDATE dbo.MoldCounter SET CounterValue = @v, " +
                 "Deviation = CASE WHEN ExpectedValue IS NULL THEN Deviation ELSE @v - ExpectedValue END, " +
                 "Note = RIGHT(ISNULL(Note + N' · ', N'') + @n, 300) " +
-                "WHERE Id = @id AND CounterValue = @old",
-                "@v", v, "@n", note, "@id", id, "@old", old);
+                "WHERE Id = @id AND " + (old.HasValue ? "CounterValue = @old" : "CounterValue IS NULL");
+            int n = old.HasValue
+                ? tx.Exec(updateSql, "@v", v, "@n", note, "@id", id, "@old", old.Value)
+                : tx.Exec(updateSql, "@v", v, "@n", note, "@id", id);
             if (n == 0) throw new ApiException(409, "Dòng đã bị thay đổi, tải lại rồi thử lại.");
 
-            return "#" + id + " " + kind + " khuôn " + moldId + ": " + old + " → " + v + " – " + reason;
+            return "#" + id + " " + kind + " khuôn " + moldId + ": " + (old.HasValue ? old.Value.ToString(CultureInfo.InvariantCulture) : "–") + " → " + v + " – " + reason;
         }
     }
 }
