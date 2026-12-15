@@ -147,9 +147,9 @@ namespace MesWeb
             try
             {
                 csNg = Convert.ToInt32(Sql.Scalar(
-                    "SELECT COUNT(*) FROM dbo.vw_CsResultFlat WHERE WorkDate = @d AND Result = 'NG'", "@d", date) ?? 0);
+                    "SELECT COUNT(*) FROM dbo.vw_CsResultFlat WHERE WorkDate = @d AND Status = 'NG'", "@d", date) ?? 0);
                 csMiss = Convert.ToInt32(Sql.Scalar(
-                    "SELECT COUNT(*) FROM dbo.vw_CsSlotFlat WHERE WorkDate = @d AND IsDone = 0", "@d", date) ?? 0);
+                    "SELECT COUNT(*) FROM dbo.vw_CsSlotFlat WHERE WorkDate = @d AND FilledAt IS NULL AND NotApplicable = 0 AND DATEADD(minute, ISNULL(GraceMin, 0), DueAt) < SYSDATETIME()", "@d", date) ?? 0);
             }
             catch (Exception ex) { Program.Log("[WARN] Api.Downtime: lỗi đếm CheckSheet – " + ex.Message); }
 
