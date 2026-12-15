@@ -2234,7 +2234,8 @@ function pageMachine(page, params) {
     hrs = sel([{ id: '8', name: '8 giờ' }, { id: '24', name: '24 giờ' }, { id: '72', name: '3 ngày' }, { id: '168', name: '7 ngày' }], params.hours || '24');
   var out = h('div', { style: 'flex:1;overflow:auto;min-height:0' });
   var backBtn = btn('Quay lại', function () { if (history.length > 1) history.back(); else location.hash = '#overview'; }, '', 'arrow-left');
-  page.appendChild(h('div', { class: 'bar' }, [backBtn].concat(mfield(machine), field('Trong', hrs))));
+  var mf = mfield(machine);
+  page.appendChild(h('div', { class: 'bar machbar' }, [backBtn, mf[2], mf[0], mf[1]].concat(field('Trong', hrs))));
   page.appendChild(out);
   machine.addEventListener('change', load); hrs.addEventListener('change', load);
   function go(hash) { return function () { location.hash = hash; }; }
@@ -2270,9 +2271,8 @@ function pageMachine(page, params) {
           canGo('moldshot') && m.MoldCode ? btn('▤ Nhập shot khuôn', go('#moldshot?machine=' + m.MachineId + '&_=' + Date.now()), canCreate('moldshot') ? 'primary' : '') : null,
           canGo('moldshot') && canCreate('moldshot') && m.MoldCode ? btn('Lịch sử nhập shot', go('#moldshot?machine=' + m.MachineId + '&hist=1&_=' + Date.now())) : null,
           canGo('downtime') ? btn('⏸ Lý do dừng', go('#downtime?machine=' + m.MachineId), canCreate('downtime') ? 'primary' : '') : null,
-          canGo('rejects') && canCreate('rejects') ? btn('✕ SP lỗi', go('#rejects?machine=' + m.MachineId)) : null,
-          btn('Tra cứu thông số', go('#lookup?machine=' + m.MachineId)),
-          canGo('molds') && !canCreate('molds') ? btn('Lịch sử thay khuôn', go('#molds?machine=' + m.MachineId)) : null])]));
+          canGo('molds') ? btn('Lịch sử thay khuôn', go('#molds?machine=' + m.MachineId + '&hist=1&_=' + Date.now())) : null,
+          btn('Tra cứu thông số', go('#lookup?machine=' + m.MachineId))])]));
     }
     // --- dải trạng thái theo thời gian
     var tl = h('div', { class: 'tl' }), stops = [];
@@ -2633,9 +2633,12 @@ function pageMolds(page, params) {
     { key: 'Id', label: '', fmt: function (v, r) { return delMoldBtn(r); }, csv: function () { return ''; } }
   ];
   if (!canEdit('molds')) cols = cols.filter(function (c) { return c.key !== 'Id'; });
+  var histMachine = '';
+  if (params && params.hist && params.machine) (L.machines || []).forEach(function (x) { if (String(x.id) === String(params.machine)) histMachine = x.name; });
   var F = navSearchPage(et.hist, {
     noSearch: true,
     q0: '',
+    grp0: histMachine,
     unit: 'lần',
     tools: [days, btn('Tải lại', load), btn('Xuất CSV', function () { exportCsv('LichSuThayKhuon', F.box.querySelector('table.grid') ? shown : [], cols); })],
     chips: ['Lắp khuôn', 'Tháo khuôn', 'Đang lắp'],
@@ -2673,6 +2676,7 @@ function pageMolds(page, params) {
   }
   days.addEventListener('change', load);
   et.onHist(load);
+  if (params && params.hist) et.show('hist');
   refresh();
   return function () { seq++; };
 }

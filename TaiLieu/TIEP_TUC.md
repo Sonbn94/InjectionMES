@@ -22,6 +22,7 @@
 - Gói tháng 11 đã gom vào `LuuTru\GoiCapNhat_2026-11\`.
 
 ## 3. Trạng thái hiện tại (14/12/2026)
+- **Gói 2026-12-15a** (15/12, chỉ Web): Hoạt động máy – QR + máy + giờ 1 hàng trên điện thoại, bỏ nút SP lỗi, thêm Lịch sử thay khuôn (`#molds?machine=<id>&hist=1`), icon QR mới trong hướng dẫn.
 - **Gói tháng 12**: đã cài đến gói `2026-12-14t` (14/12, commit 5729a20, SQL 108: OEE ca bỏ máy không chạy + không shot + không KHSX → `PlannedSec = 0, OEE = NULL`; công tắc `oeeSkipNoPlan` mặc định bật; đã tính lại OEE 16/11–11/12: dòng OEE = 0 giảm 143 → 76, 724 dòng NULL) sau gói `2026-12-14p` (SQL 107 Agent KHSX & khuôn). Gói `2026-12-12c/d` đã đánh dấu bỏ qua. Đã hoàn tất refactor tách module `app.js` (còn 222 KB + `wwwroot\js\*.js`), tách `partial class` (100% file C# < 1.000 dòng), đổi tên dịch vụ sang `MesCollector`, thêm `/api/health`, mở rộng `KiemTraApi.mjs` (62 API + 4 bảo mật), tự động ghép mã hàng KHSX vào máy đang lắp khuôn và dừng nối lý do hết ca khi có KHSX (SQL 101).
 - **Database** `.\SQLEXPRESS01` / `MES` (RCSI ON, ~1,36 GB): script `01_Schema.sql` → `108` (OEE bỏ máy không kế hoạch) + `99_SelfTest.sql`.
 - **Máy ép** (37 máy `Enabled = 1`): FANUC `Focas` 22, Sumitomo `SumitomoIII` 8, Moxa `ModbusIO` mẫu `MOXA-E2210` 7 (`A-15`..`A-18`, `B-12`..`B-14`; 07/12 mới A-16/A-17 online).

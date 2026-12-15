@@ -1666,3 +1666,11 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
   #dtuprint .dtup-sign { display: flex; justify-content: flex-end; margin-top: 18px; font-size: 11px; }
   #dtuprint .dtup-sign span { border-top: 0.5px solid #000; padding: 3px 28px; }
 }
+
+/* 15/12/2026: Hoạt động máy – điện thoại: [QR][Máy][Trong] cùng 1 hàng, ẩn nhãn */
+@media (max-width: 760px) {
+  .bar.machbar { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+  .bar.machbar > .btn:first-child { grid-column: 1 / -1; }
+  .bar.machbar > label { display: none; }
+  .bar.machbar > select { width: auto !important; min-width: 0; }
+}

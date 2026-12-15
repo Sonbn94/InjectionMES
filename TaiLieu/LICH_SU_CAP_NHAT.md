@@ -8,6 +8,18 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-15 (a) – Hoạt động máy: QR + máy + giờ 1 hàng, Lịch sử thay khuôn, icon QR trong hướng dẫn (gói `2026-12-15a_HoatDongMay_QR1Hang`)
+- **Lý do:** Hoạt động máy: QR + chọn máy + chọn giờ cùng 1 hàng trên điện thoại; bỏ nút SP lỗi, thêm Lịch sử thay khuôn (mở tab lịch sử lọc sẵn máy); Hướng dẫn: icon QR mới thay ký tự cũ.
+- **Hoạt động máy (`#machine`):** điện thoại – nút QR đứng trước ô chọn máy, `[QR][Máy][Trong]` cùng 1 hàng, ẩn nhãn (class `.bar.machbar`, `app.css` cuối file); máy tính giữ thanh ngang, QR trước ô máy.
+- **Nút:** bỏ nút "✕ SP lỗi"; nút "Lịch sử thay khuôn" hiện cho mọi người xem được trang Thay khuôn → `#molds?machine=<id>&hist=1`: mở thẳng tab Lịch sử thay khuôn, chọn sẵn nhóm máy (`navSearchPage` thêm tùy chọn `grp0`, mặc định giữ hành vi cũ).
+- **`huongdan.html`:** 8 chỗ ký tự ▦/▣ → icon Tabler qrcode (class `.qri`, CSS mask); cập nhật danh sách nút nhanh Hoạt động máy, bỏ nhắc nút SP lỗi.
+- **Đã kiểm:** `node --check` đạt; thử 8099 máy A-03 ở 375×812 và 1366×768 – không cuộn ngang, DO_TRAN 0, 0 lỗi JS (chỉ giao diện – theo ngoại lệ 09/12 không chạy ChayKiemTra).
+- **Đã cài:** 2026-12-15 08:40 – THÀNH CÔNG (gói `2026-12-15a_HoatDongMay_QR1Hang`, Web: JS + CSS + HDSD); MesWeb Running, HTTP 200.
+- **Backup:** `C:\InjectionMES\Backup\2026-12-15a_HoatDongMay_QR1Hang_20261215_083950`
+- **Hoàn nguyên:** chép `Backup\...\Web` về `Web` (dừng/khởi động `MesWeb`).
+
+---
+
 ## 2026-12-14 (u) – Báo cáo chưa gán lý do dừng theo ca: cắt theo ca, gán muộn, chi tiết họp (gói `2026-12-14u_chuagan_theo_ca`)
 - **Nguyên nhân:** lần dừng vắt qua ca được tính hết cho ca chứa giờ kết thúc → ca sau gánh phần ca trước bỏ trống; thiếu thông tin để họp với kỹ thuật.
 - **Nội dung:** `src/MesWeb/Api.Downtime.cs` `DowntimeUnassigned` cắt lần dừng tại giờ giao ca (mỗi phần ≥ ngưỡng hỏi lý do mới hiện; lùi tìm lần dừng dài tới `dtInheritMaxDays`), thêm dòng Gán muộn từ `DowntimeReasonLog` (gán tay sau khi hết ca), `shifts.StopMinutes` cho % chưa gán, trả `{rows, shifts}`, cache 60 s (xóa khi gán lý do); API mới `GET /api/downtime/unassigned/detail` (khuôn, KHSX, alarm, 5 shot cuối, lắp/tháo khuôn ±10 phút, ghi chú ca, nhật ký gán). `js/downtime-handover.js` `dtShiftTab`: Theo ca | Theo máy, % chưa gán (≥50% đỏ, ≥25% vàng), Gán muộn (không có nút gán), chi tiết lần dừng, nút In (danh sách họp, tối đa 40 dòng). `app.js` `listPage` thêm `o.pick`; `app.css` class `dtu-*` + in. Không SQL, không Collector, không đổi OEE.
@@ -3297,3 +3309,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-14t_oee_bo_may_khong_khsx** lúc 2026-12-14 17:07:42 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14t_oee_bo_may_khong_khsx_20261214_170727`
 
 > **Đã cài gói 2026-12-14u_chuagan_theo_ca** lúc 2026-12-14 21:43:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-14u_chuagan_theo_ca_20261214_214330`
+
+> **Đã cài gói 2026-12-15a_HoatDongMay_QR1Hang** lúc 2026-12-15 08:40:03 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15a_HoatDongMay_QR1Hang_20261215_083950`

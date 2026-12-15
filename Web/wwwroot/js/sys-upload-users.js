@@ -853,7 +853,7 @@ function pageUpload(page) {
 // ------------------------------------------------------------ Người dùng, Nhật ký
 /** Khung trang kiểu Cài đặt hệ thống (30/11/2026): tìm kiếm + chip nhanh + cột mục trái có số đếm + khung phải. */
 function navSearchPage(page, o) {
-  var rows = [], grps = [], activeGrp = '', navBtns = {};
+  var rows = [], grps = [], activeGrp = o.grp0 || '', navBtns = {};
   var q = h('input', { type: 'search', value: o.q0 || '', placeholder: o.placeholder || '', style: 'width:300px;max-width:100%' });
   if (o.noSearch) q.style.display = 'none';
   var afterQ = (o.afterQ || []).filter(Boolean);

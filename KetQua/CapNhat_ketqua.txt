@@ -1,10 +1,9 @@
-﻿CẬP NHẬT – 2026-12-14 21:43:30
-Gói: 2026-12-14u_chuagan_theo_ca
+﻿CẬP NHẬT – 2026-12-15 08:39:50
+Gói: 2026-12-15a_HoatDongMay_QR1Hang
 Lý do / nội dung:
-   Báo cáo Lý do dừng → Chưa gán theo ca: cắt lần dừng tại giờ giao ca (ca sau tính từ đầu ca), thêm Gán muộn, % chưa gán, xem theo máy, chi tiết lần dừng để họp kỹ thuật, nút In danh sách họp. Không SQL, không đổi OEE.
+   Hoạt động máy: QR + chọn máy + chọn giờ cùng 1 hàng trên điện thoại; bỏ nút SP lỗi, thêm Lịch sử thay khuôn (mở tab lịch sử lọc sẵn máy); Hướng dẫn: icon QR mới thay ký tự cũ
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-14u_chuagan_theo_ca_20261214_214330\Web
-   + MesWeb.exe
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-15a_HoatDongMay_QR1Hang_20261215_083950\Web
    + wwwroot\app.css
    + wwwroot\app.js
    + wwwroot\huongdan.html
@@ -63,13 +62,13 @@ Lý do / nội dung:
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    Health: DB=ok (0ms), MesCollector=ok (lag 0s)
-   5 dòng cuối web_20261214.log:
-     2026-12-14 21:40:10 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-14 21:42:16 Lý do dừng tự động: đã gán 2 sự kiện.
-     2026-12-14 21:43:31 === MesWeb đã dừng ===
-     2026-12-14 21:43:35 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-14 21:43:35 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+   5 dòng cuối web_20261215.log:
+     2026-12-15 08:34:19 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-15 08:39:20 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-15 08:39:50 === MesWeb đã dừng ===
+     2026-12-15 08:39:58 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-15 08:39:58 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-14u_chuagan_theo_ca_20261214_214330\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-15a_HoatDongMay_QR1Hang_20261215_083950\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

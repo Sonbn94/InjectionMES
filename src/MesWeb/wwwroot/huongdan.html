@@ -40,6 +40,7 @@
   code, .addr { background:#eef2ff; color:#1e3a8a; padding:1px 6px; border-radius:5px; font-family:Consolas, monospace; font-size:15px; white-space:nowrap; }
   .btnlike { display:inline-block; background:var(--blue); color:#fff; border-radius:6px; padding:0 8px; font-size:14px; white-space:nowrap; }
   .btnlike.w { background:#fff; color:var(--ink); border:1px solid #d1d5db; }
+  .qri { display:inline-block; width:1em; height:1em; vertical-align:-0.15em; background:currentColor; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M7 17l0 .01'/%3E%3Cpath d='M14 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M7 7l0 .01'/%3E%3Cpath d='M4 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M17 7l0 .01'/%3E%3Cpath d='M14 14l3 0'/%3E%3Cpath d='M20 14l0 .01'/%3E%3Cpath d='M14 14l0 3'/%3E%3Cpath d='M14 20l3 0'/%3E%3Cpath d='M17 17l3 0'/%3E%3Cpath d='M20 17l0 3'/%3E%3C/svg%3E") center / contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M7 17l0 .01'/%3E%3Cpath d='M14 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M7 7l0 .01'/%3E%3Cpath d='M4 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z'/%3E%3Cpath d='M17 7l0 .01'/%3E%3Cpath d='M14 14l3 0'/%3E%3Cpath d='M20 14l0 .01'/%3E%3Cpath d='M14 14l0 3'/%3E%3Cpath d='M14 20l3 0'/%3E%3Cpath d='M17 17l3 0'/%3E%3Cpath d='M20 17l0 3'/%3E%3C/svg%3E") center / contain no-repeat; }
   table.t { width:100%; border-collapse:collapse; margin:8px 0 14px; font-size:15px; }
   table.t th, table.t td { border:1px solid var(--line); padding:7px 9px; text-align:left; vertical-align:top; }
   table.t th { background:#f9fafb; }
@@ -332,7 +333,7 @@
       <span class="pin" style="left:20%;top:39.2%">4</span><span class="pin" style="left:92%;top:10.6%">5</span><span class="pin" style="left:92%;top:16.4%">6</span><span class="pin" style="left:5%;top:22.8%">7</span></figure>
     <div class="txt">
       <ol>
-        <li><span class="n">1</span>Chọn <b>Máy</b> (hoặc để “Tất cả”), hoặc <span class="n">2</span>bấm <span class="btnlike w">▦ QR máy</span> rồi quét tem trên máy đúc – tự tải danh sách.</li>
+        <li><span class="n">1</span>Chọn <b>Máy</b> (hoặc để “Tất cả”), hoặc <span class="n">2</span>bấm <span class="btnlike w"><i class="qri"></i> QR máy</span> rồi quét tem trên máy đúc – tự tải danh sách.</li>
         <li><span class="n">3</span>Đổi “Từ ngày” nếu cần rồi bấm <span class="btnlike">Tải</span>. Mặc định chỉ hiện lần <b>chưa có lý do</b>.</li>
         <li><span class="n">4</span>Kéo xuống, <b>tích ô vuông</b> ở các lần dừng cùng nguyên nhân (có thể tích nhiều lần).</li>
         <li><span class="n">5</span>Chọn <b>Lý do</b>. Có dòng <b>Gợi ý</b> (VD “Không có kế hoạch sản xuất”, “Thay khuôn”) thì web tự điền sẵn – kiểm tra lại cho đúng.</li>
@@ -365,9 +366,9 @@
       <span class="pin" style="left:49%;top:57%">6</span><span class="pin" style="left:89%;top:57%">7</span><span class="pin" style="left:46%;top:88.6%">8</span><span class="pin" style="left:5%;top:34.4%">9</span></figure>
     <div class="txt">
       <ol>
-        <li><span class="n">1</span>Bấm <span class="btnlike w">▦ QR máy</span>, quét tem QR trên máy đúc → máy được chọn, <b>camera tự mở tiếp để quét tem QR khuôn</b>.</li>
+        <li><span class="n">1</span>Bấm <span class="btnlike w"><i class="qri"></i> QR máy</span>, quét tem QR trên máy đúc → máy được chọn, <b>camera tự mở tiếp để quét tem QR khuôn</b>.</li>
         <li><span class="n">2</span><b>Thao tác</b>: <i>Lắp khuôn (thay khuôn)</i> – hoặc <i>Tháo khuôn (không lắp khuôn mới)</i>.</li>
-        <li><span class="n">3</span>Quét tem <span class="btnlike w">▦ QR khuôn</span>. <span class="n">4</span>Không có tem / tem hỏng: gõ vài chữ vào ô <b>Khuôn</b> (model, item, số #, mã tài sản – không cần dấu) rồi chọn trong danh sách.</li>
+        <li><span class="n">3</span>Quét tem <span class="btnlike w"><i class="qri"></i> QR khuôn</span>. <span class="n">4</span>Không có tem / tem hỏng: gõ vài chữ vào ô <b>Khuôn</b> (model, item, số #, mã tài sản – không cần dấu) rồi chọn trong danh sách.</li>
         <li><span class="n">5</span>Dòng chữ nhỏ cho biết máy <b>đang lắp</b> khuôn nào – kiểm tra đúng máy.</li>
         <li><span class="n">6</span>Ô <b>Khuôn tháo ra</b>: gõ số đếm trên bộ đếm khuôn. <span class="n">7</span>Bấm <span class="btnlike w">📷 Chụp bộ đếm</span> (xem ảnh dưới). Làm tương tự ở ô <b>Khuôn lắp vào</b>.</li>
         <li><span class="n">8</span>Bộ đếm vừa thay mới / về 0: tích <b>“Bộ đếm đã thay / về 0”</b>.</li>
@@ -405,11 +406,11 @@
       <span class="pin" style="left:4%;top:64.9%">6</span><span class="pin" style="left:90%;top:64.9%">7</span><span class="pin" style="left:44%;top:73.1%">8</span><span class="pin" style="left:5%;top:86.7%">9</span></figure>
     <div class="txt">
       <ol>
-        <li><span class="n">1</span>Gõ tìm khuôn, hoặc <span class="n">2</span>bấm <span class="btnlike w">▦ QR khuôn</span> và quét tem trên khuôn. <span class="n">3</span>Kiểm tra khuôn được chọn trong danh sách.</li>
+        <li><span class="n">1</span>Gõ tìm khuôn, hoặc <span class="n">2</span>bấm <span class="btnlike w"><i class="qri"></i> QR khuôn</span> và quét tem trên khuôn. <span class="n">3</span>Kiểm tra khuôn được chọn trong danh sách.</li>
         <li><span class="n">4</span><b>Loại</b>: <i>Đọc kiểm tra bộ đếm</i> – hoặc <i>Ghi bảo dưỡng</i> (shot tính bảo dưỡng bắt đầu lại từ 0).</li>
         <li><span class="n">5</span>Dòng thông tin: khách hàng, máy đang lắp, số đọc gần nhất, ước tính (= lần đọc trước + shot máy đếm từ đó), <b>shot từ lần bảo dưỡng / chu kỳ</b>. Nút <b>☰ Lịch sử khuôn này</b> xem các lần đọc, ảnh, lắp / tháo.</li>
         <li><span class="n">6</span>Gõ số đếm · <span class="n">7</span><span class="btnlike w">📷 Chụp bộ đếm</span> (bắt buộc số + ảnh).</li>
-        <li><span class="n">8</span><span class="btnlike w">▦ Quét QR khuôn</span> trong khung để xác nhận đúng khuôn đang chụp (khuyến khích).</li>
+        <li><span class="n">8</span><span class="btnlike w"><i class="qri"></i> Quét QR khuôn</span> trong khung để xác nhận đúng khuôn đang chụp (khuyến khích).</li>
         <li><span class="n">9</span>Bấm <span class="btnlike">Ghi</span>. Số lệch nhiều so với dự kiến → báo “chờ trưởng ca xác nhận”.</li>
       </ol>
       <div class="tip"><b>Khuôn chờ nhập số shot</b> (lắp / tháo mà chưa nhập số đếm): tab Nhập liệu có dải vàng liệt kê các khuôn này – bấm tên khuôn để chọn và nhập luôn; ở Tổng quan bấm ô <b>“Khuôn chờ nhập số shot”</b> cũng ra đúng danh sách. Nhập số xong khuôn tự ra khỏi danh sách.<br>
@@ -421,7 +422,7 @@
 <!-- ============================================================ 8 -->
 <section class="part" id="p8">
   <h2><span class="no">8</span> Quét QR nhanh &amp; Hoạt động máy</h2>
-  <p class="lead">Nút tròn <b>▣ Quét QR</b> giữa thanh dưới: quét bất kỳ tem nào, app tự mở đúng màn hình. Ở <b>Tổng quan</b>, bấm vào ô máy cũng mở <b>Hoạt động máy</b> như quét tem máy.</p>
+  <p class="lead">Nút tròn <b><i class="qri"></i> Quét QR</b> giữa thanh dưới: quét bất kỳ tem nào, app tự mở đúng màn hình. Ở <b>Tổng quan</b>, bấm vào ô máy cũng mở <b>Hoạt động máy</b> như quét tem máy.</p>
   <div class="step two">
     <figure class="shot"><img src="/huongdan-img/22_quet_qr.jpg" loading="lazy" decoding="async" alt="Camera quét QR">
       <span class="pin" style="left:50%;top:40%">1</span><span class="pin" style="left:8%;top:96%">2</span></figure>
@@ -434,7 +435,7 @@
         <li><b>Tem trên máy đúc</b> (hoặc bấm ô máy ở Tổng quan) → mở <b>Hoạt động máy</b>:
           <ul>
             <li><span class="n">3</span>Trạng thái hiện tại, khuôn đang lắp, shot ca, chu kỳ so với chuẩn, OEE.</li>
-            <li><span class="n">4</span>Nút nhanh: <b>Thay khuôn</b>, <b>Nhập shot khuôn</b> (chọn sẵn khuôn đang lắp), <b>Lý do dừng</b>, <b>Tra cứu thông số</b> – máy đã được chọn sẵn, không cần vào menu.</li>
+            <li><span class="n">4</span>Nút nhanh: <b>Thay khuôn</b>, <b>Nhập shot khuôn</b> (chọn sẵn khuôn đang lắp), <b>Lý do dừng</b>, <b>Lịch sử thay khuôn</b>, <b>Tra cứu thông số</b> – máy đã được chọn sẵn, không cần vào menu.</li>
             <li><span class="n">5</span>Dải màu chạy / dừng / lỗi theo thời gian (8 giờ – 7 ngày), các lần dừng, cảnh báo máy.</li>
           </ul></li>
       </ol>
@@ -508,7 +509,7 @@
     <figure class="shot"><img src="/huongdan-img/24_checksheet_chon.jpg" loading="lazy" decoding="async" alt="Chọn mẫu, máy và cột"></figure>
     <div class="txt">
       <ol>
-        <li>Menu → <b>Check sheet</b>. Chọn <b>loại check sheet</b>, chọn <b>máy</b> (hoặc bấm <span class="btnlike">▦ QR máy</span> quét tem trên máy; loại gắn khuôn / line thì chọn khuôn / line), chọn ngày (mặc định là ngày làm việc hiện tại).</li>
+        <li>Menu → <b>Check sheet</b>. Chọn <b>loại check sheet</b>, chọn <b>máy</b> (hoặc bấm <span class="btnlike"><i class="qri"></i> QR máy</span> quét tem trên máy; loại gắn khuôn / line thì chọn khuôn / line), chọn ngày (mặc định là ngày làm việc hiện tại).</li>
         <li>Hàng nút phía dưới là các <b>cột</b> (ngày / ca / khung giờ): <b>viền xanh</b> đang đến giờ điền · <b>cam !</b> quá giờ · <b>đỏ</b> quá hạn bù · <b>✓</b> đã điền · <b>bù</b> điền trễ · <b>✔</b> đã xác nhận · <b>–</b> không áp dụng · xám: chưa đến giờ. Ca đêm sau nửa đêm vẫn tính vào ngày hôm trước.</li>
         <li>Mỗi hạng mục chọn kết quả: nút <b>O / Δ / X / I</b> (hoặc OK / NG theo mẫu), hoặc nhập <b>số đo</b> – nhập ngoài tiêu chuẩn thì hiện <b>NG</b> đỏ.</li>
       </ol>
@@ -664,8 +665,8 @@
     <figure class="shot"><img src="/huongdan-img/37_sp_loi_nhap.jpg" loading="lazy" decoding="async" alt="Nhập sản phẩm lỗi"></figure>
     <div class="txt">
       <ol>
-        <li>Menu → <b>Sản phẩm lỗi</b> (hoặc nút <span class="btnlike">✕ SP lỗi</span> ở Hoạt động máy). Ngày và ca tự chọn theo giờ hiện tại.</li>
-        <li>Chọn <b>Máy</b> (hoặc <span class="btnlike">▦ QR máy</span>): ô <b>Khuôn</b> tự điền khuôn đang lắp; đổi nếu lỗi thuộc khuôn khác.</li>
+        <li>Menu → <b>Sản phẩm lỗi</b>. Ngày và ca tự chọn theo giờ hiện tại.</li>
+        <li>Chọn <b>Máy</b> (hoặc <span class="btnlike"><i class="qri"></i> QR máy</span>): ô <b>Khuôn</b> tự điền khuôn đang lắp; đổi nếu lỗi thuộc khuôn khác.</li>
         <li>Chọn kiểu: <b>Lỗi sản phẩm</b> hoặc <b>Phế khởi động / chỉnh máy</b> (sản phẩm bỏ đi lúc mới chạy máy, sau thay khuôn).</li>
         <li>Bấm vào <b>tên lỗi</b> để cộng 1, <span class="btnlike">+10</span> / <span class="btnlike">−1</span>, hoặc gõ số vào ô. Ô có số chuyển viền đỏ. Nhập được nhiều loại lỗi một lần.</li>
         <li>Có thể ghi chú và chụp <span class="btnlike">📷 Ảnh lỗi</span> (ảnh có dấu ngày giờ, tên người, máy, khuôn) → <span class="btnlike">Lưu … sản phẩm</span>.</li>
