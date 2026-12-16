@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-16 (d2) – Shot theo giờ: thêm cột Asset No ở bảng Chi tiết từng giờ (đi cùng gói `2026-12-16d_checksheet_thiet_bi`, chỉ Web)
+**Lý do**: anh Sơn yêu cầu, đã duyệt mẫu 16/12/2026.
+**Nội dung**: `ShotHour.cs` (`GET /api/shothour`) trả thêm `AssetNo` = `Mold.AssetCode`; `oee-shothour.js` (`pageShotHour`) thêm cột Asset No sau cột Khuôn, CSV có thêm cột. Không SQL, không Collector.
+**Kiểm tra**: hai dòng sửa nằm trong thư mục mã lúc phiên khác build gói 16d nên **ĐÃ CÀI 16/12 10:49** theo gói đó, thử SAU khi cài: MES_THU `ShotGio_AssetNo.mjs` 1366 / 1280 / 375 + trang `shothour` × 3 cỡ 0 lỗi. Bảng ở 1366 cuộn ngang trong khung (trước đó cũng đã cuộn).
+
 ## 2026-12-16 (d) – Check sheet thiết bị hằng ngày cho nhóm Thiết bị (gói `2026-12-16d_checksheet_thiet_bi`, Web + SQL 117)
 **Lý do**: anh Sơn đưa đặc tả SPEC-MES-CS-001, duyệt mẫu + hạng mục 16/12/2026 (1 người / ca, đủ 37 máy + 2 khu vực, áp khí 6–8, áp nước 4–7 kg/cm²).
 **Nội dung**:

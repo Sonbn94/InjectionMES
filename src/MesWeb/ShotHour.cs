@@ -43,7 +43,7 @@ namespace MesWeb
             var rows = Sql.Query(
                 "SELECT h.MachineId, h.MachineCode, h.HourStart, h.ElapsedSec, h.PlannedSec, h.RunSec, h.IdleSec, h.AlarmSec, h.OfflineSec, h.BreakSec, h.PlannedStopSec, " +
                 "h.Shots, h.Parts, h.AvgCycleSec, h.StdCycleSec, h.Availability, h.Performance, " +
-                "CASE WHEN md.Model IS NULL AND md.Item IS NULL THEN md.Code ELSE ISNULL(md.Model, N'') + N' / ' + ISNULL(md.Item, N'') + ISNULL(N' #' + md.MoldNo, N'') END AS Mold, md.ProductName AS Customer " +
+                "CASE WHEN md.Model IS NULL AND md.Item IS NULL THEN md.Code ELSE ISNULL(md.Model, N'') + N' / ' + ISNULL(md.Item, N'') + ISNULL(N' #' + md.MoldNo, N'') END AS Mold, md.AssetCode AS AssetNo, md.ProductName AS Customer " +
                 "FROM dbo.vw_ShotHour h JOIN dbo.Machine m ON m.MachineId = h.MachineId LEFT JOIN dbo.Mold md ON md.MoldId = h.MoldId " +
                 "WHERE h.HourStart >= @f AND h.HourStart < @t AND (@m IS NULL OR h.MachineId = @m) " +
                 "ORDER BY m.SortOrder, m.Code, h.HourStart",

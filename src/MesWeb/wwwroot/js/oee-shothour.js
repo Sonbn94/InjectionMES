@@ -736,7 +736,7 @@ function pageShotHour(page, params, ctx) {
     return curSh ? last.rows.filter(function (r) { return hourInShift(r.HourStart.slice(11, 13)); }) : last.rows;
   }
   var cols = [{ key: 'HourStart', label: 'Giờ', fmt: function (v, r) { return r && r._foot ? (curSh ? 'Tổng ca' : 'Tổng ngày') : v.slice(11, 13) + ':00 ' + v.slice(8, 10) + '/' + v.slice(5, 7); } },
-    { key: 'MachineCode', label: 'Máy' }, { key: 'Mold', label: 'Khuôn' }, { key: 'Customer', label: 'Khách hàng' },
+    { key: 'MachineCode', label: 'Máy' }, { key: 'Mold', label: 'Khuôn' }, { key: 'AssetNo', label: 'Asset No' }, { key: 'Customer', label: 'Khách hàng' },
     { key: 'Shots', label: 'Shot', num: true }, { key: 'Parts', label: 'Sản phẩm', num: true },
     { key: 'AvgCycleSec', label: 'Chu kỳ TB (giây)', num: true, fmt: function (v) { return v === null ? '' : num(v, 1); } },
     { key: 'StdCycleSec', label: 'Chu kỳ chuẩn (giây)', num: true },
