@@ -118,3 +118,4 @@
 115_SerialBoDemKhuon.sql       *
 116_AgentXuHuongKhiCoShot.sql  *
 117_CheckSheetThietBi.sql      *
+118_CheckSheetXoaPhieu.sql     *

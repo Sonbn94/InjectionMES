@@ -287,7 +287,7 @@ namespace MesWeb
                 if (!isEqRow) throw new ApiException(400, "Chỉ việc check sheet thiết bị mới cần duyệt.");
                 if (c.Session.Role != Role.Admin && !IsDeptTb(c)) throw new ApiException(403, "Chỉ Quản trị hoặc bộ phận Thiết bị (TB) mới được duyệt.");
                 if (st != "Review") throw new ApiException(409, "Việc không ở trạng thái Chờ duyệt.");
-                if (string.Equals(a["DoneBy"] as string, me, StringComparison.OrdinalIgnoreCase))
+                if (c.Session.Role != Role.Admin && string.Equals(a["DoneBy"] as string, me, StringComparison.OrdinalIgnoreCase))
                     throw new ApiException(403, "Không thể tự duyệt việc do chính mình xử lý.");
                 int n = Sql.Exec("UPDATE dbo.CsAction SET Status = 'Done', ClosedBy = @u, ClosedAt = SYSDATETIME() WHERE Id = @i AND Status = 'Review'", "@u", me, "@i", id);
                 if (n == 0) throw new ApiException(409, "Việc đã được duyệt hoặc đổi trạng thái.");
@@ -298,7 +298,7 @@ namespace MesWeb
                 if (!isEqRow) throw new ApiException(400, "Chỉ việc check sheet thiết bị mới có thao tác trả lại.");
                 if (c.Session.Role != Role.Admin && !IsDeptTb(c)) throw new ApiException(403, "Chỉ Quản trị hoặc bộ phận Thiết bị (TB) mới được trả lại.");
                 if (st != "Review") throw new ApiException(409, "Việc không ở trạng thái Chờ duyệt.");
-                if (string.Equals(a["DoneBy"] as string, me, StringComparison.OrdinalIgnoreCase))
+                if (c.Session.Role != Role.Admin && string.Equals(a["DoneBy"] as string, me, StringComparison.OrdinalIgnoreCase))
                     throw new ApiException(403, "Không thể tự trả lại việc do chính mình xử lý.");
                 string note = c.S("note", "").Trim(); if (note.Length < 3) throw new ApiException(400, "Ghi lý do trả lại (ít nhất 3 ký tự).");
                 if (note.Length > 500) note = note.Substring(0, 500);

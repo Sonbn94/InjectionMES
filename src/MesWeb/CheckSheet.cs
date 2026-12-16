@@ -284,6 +284,8 @@ namespace MesWeb
             w.Map("POST", "/api/checksheet-admin/templates/{id}/active", Role.Admin, AdminActive);
             w.Map("DELETE", "/api/checksheet-admin/templates/{id}", Role.Admin, AdminDelete);
             w.Map("POST", "/api/checksheet-admin/slot/unlock", Role.Admin, SlotUnlock);
+            w.Map("GET", "/api/checksheet-admin/slot/delete-info", Role.Admin, SlotDeleteInfo);
+            w.Map("POST", "/api/checksheet-admin/slot/delete", Role.Admin, SlotDelete);
             w.Map("GET", "/api/checksheet/equip", Role.Viewer, EquipDashboard);
             w.Map("POST", "/api/checksheet/equip/complete", Role.Supervisor, EquipComplete);
             w.Map("POST", "/api/checksheet/equip/action/{id}", Role.Supervisor, EquipAction);
@@ -737,6 +739,100 @@ namespace MesWeb
             if (n == 0) throw new ApiException(400, "Cột này chưa được xác nhận.");
             Sql.Exec("INSERT dbo.CsHistory (ByUser, Action, SheetId, SlotKey, Reason) VALUES (@u, 'Unlock', @s, @k, @r)", "@u", c.Session.UserName, "@s", shId, "@k", slotKey, "@r", reason);
             c.Audit("Check sheet mở khóa", "phiếu " + shId + " cột " + slotKey + ": " + reason);
+            return Json.Obj("ok", true);
+        }
+
+        static object SlotDeleteInfo(Ctx c)
+        {
+            NeedInstalled();
+            int shId = c.QInt("sheetId") ?? 0; string slotKey = c.Q("slot") ?? "";
+            if (shId <= 0 || string.IsNullOrEmpty(slotKey) || Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsSlot WHERE SheetId = @s AND SlotKey = @k", "@s", shId, "@k", slotKey)) == 0)
+                throw new ApiException(404, "Cột này chưa có dữ liệu.");
+            int results = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsResult WHERE SheetId = @s AND SlotKey = @k", "@s", shId, "@k", slotKey));
+            int actions = 0, actPhotos = 0;
+            if (ActionsInstalled())
+            {
+                actions = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsAction WHERE SheetId = @s AND SlotKey = @k", "@s", shId, "@k", slotKey));
+                actPhotos = Convert.ToInt32(Sql.Scalar(
+                    "SELECT COUNT(*) FROM dbo.CsPhoto WHERE SheetId = @s AND SlotKey = 'ACT' AND ItemKey IN (SELECT 'A' + CAST(Id AS varchar(20)) FROM dbo.CsAction WHERE SheetId = @s AND SlotKey = @k)",
+                    "@s", shId, "@k", slotKey));
+            }
+            int photos = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsPhoto WHERE SheetId = @s AND SlotKey = @k", "@s", shId, "@k", slotKey)) + actPhotos;
+            return Json.Obj("results", results, "actions", actions, "photos", photos);
+        }
+
+        static object SlotDelete(Ctx c)
+        {
+            NeedInstalled();
+            int shId = c.NeedInt("sheetId"); string slotKey = c.Need("slot");
+            string reason = (c.S("reason", "") ?? "").Trim();
+            if (reason.Length < 3) throw new ApiException(400, "Ghi lý do xóa (ít nhất 3 ký tự).");
+            if (reason.Length > 200) reason = reason.Substring(0, 200);
+
+            bool actInst = ActionsInstalled(), eqInst = EquipInstalled();
+            var files = new List<string>();
+            string tplName = "", targetLabel = ""; DateTime workDate = DateTime.MinValue;
+
+            Sql.Tx(tx =>
+            {
+                var dt = tx.Query(
+                    "SELECT s.TemplateId, s.TargetLabel, s.WorkDate, t.Name AS TplName" + (eqInst ? ", t.GroupCode" : "") + " " +
+                    "FROM dbo.CsSheet s JOIN dbo.CsSlot k ON k.SheetId = s.Id JOIN dbo.CsTemplate t ON t.Id = s.TemplateId " +
+                    "WHERE s.Id = @s AND k.SlotKey = @k",
+                    "@s", shId, "@k", slotKey);
+                if (dt.Rows.Count == 0) throw new ApiException(404, "Cột này chưa có dữ liệu.");
+                var row = dt.Rows[0];
+                tplName = Convert.ToString(row["TplName"]);
+                targetLabel = Convert.ToString(row["TargetLabel"]);
+                workDate = ((DateTime)row["WorkDate"]).Date;
+                string groupCode = eqInst ? (row["GroupCode"] as string) : null;
+
+                var phSql = actInst
+                    ? "SELECT Id, FileName FROM dbo.CsPhoto WHERE SheetId = @s AND (SlotKey = @k OR (SlotKey = 'ACT' AND ItemKey IN (SELECT 'A' + CAST(Id AS varchar(20)) FROM dbo.CsAction WHERE SheetId = @s AND SlotKey = @k)))"
+                    : "SELECT Id, FileName FROM dbo.CsPhoto WHERE SheetId = @s AND SlotKey = @k";
+                var phDt = tx.Query(phSql, "@s", shId, "@k", slotKey);
+                var delPhotoIds = new List<int>();
+                foreach (DataRow pr in phDt.Rows)
+                {
+                    delPhotoIds.Add(Convert.ToInt32(pr["Id"]));
+                    string fn = pr["FileName"] as string;
+                    if (!string.IsNullOrEmpty(fn)) files.Add(fn);
+                }
+                if (delPhotoIds.Count > 0)
+                    tx.Exec("DELETE dbo.CsPhoto WHERE Id IN (" + string.Join(",", delPhotoIds) + ")");
+
+                int actCount = actInst ? tx.Exec("DELETE dbo.CsAction WHERE SheetId = @s AND SlotKey = @k", "@s", shId, "@k", slotKey) : 0;
+                int resCount = tx.Exec("DELETE dbo.CsResult WHERE SheetId = @s AND SlotKey = @k", "@s", shId, "@k", slotKey);
+                int slotDel = tx.Exec("DELETE dbo.CsSlot WHERE SheetId = @s AND SlotKey = @k", "@s", shId, "@k", slotKey);
+                if (slotDel == 0) throw new ApiException(404, "Cột này chưa có dữ liệu.");
+
+                bool hasMoreSlots = Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM dbo.CsSlot WHERE SheetId = @s", "@s", shId)) > 0;
+                bool hasMoreActions = actInst && Convert.ToInt32(tx.Scalar("SELECT COUNT(*) FROM dbo.CsAction WHERE SheetId = @s", "@s", shId)) > 0;
+                if (!hasMoreSlots && !hasMoreActions)
+                {
+                    foreach (DataRow rr in tx.Query("SELECT FileName FROM dbo.CsPhoto WHERE SheetId = @s", "@s", shId).Rows)
+                    {
+                        string fn = rr["FileName"] as string;
+                        if (!string.IsNullOrEmpty(fn)) files.Add(fn);
+                    }
+                    tx.Exec("DELETE dbo.CsSheet WHERE Id = @s", "@s", shId);
+                }
+
+                if (eqInst && string.Equals(groupCode, "EQUIP", StringComparison.OrdinalIgnoreCase))
+                    tx.Exec("DELETE dbo.CsShiftRun WHERE GroupCode = 'EQUIP' AND WorkDate = @d AND SlotKey = @k", "@d", workDate, "@k", slotKey);
+
+                string oldVal = tplName + " / " + targetLabel + " / " + workDate.ToString("yyyy-MM-dd") + " / " + resCount + " kết quả, " + actCount + " việc, " + phDt.Rows.Count + " ảnh";
+                if (oldVal.Length > 300) oldVal = oldVal.Substring(0, 300);
+                tx.Exec("INSERT dbo.CsHistory (ByUser, Action, SheetId, SlotKey, OldValue, Reason) VALUES (@u, 'Delete', @s, @k, @ov, @r)",
+                        "@u", c.Session.UserName, "@s", shId, "@k", slotKey, "@ov", oldVal, "@r", reason);
+            });
+
+            foreach (var f in files.Distinct())
+            {
+                try { PhotoStore.Delete(f); }
+                catch (Exception ex) { Program.Log("Check sheet xóa ảnh " + f + ": " + ex.Message); }
+            }
+            c.Audit("Check sheet xóa phiếu", tplName + " / " + targetLabel + " / " + workDate.ToString("yyyy-MM-dd") + " / " + slotKey + ": " + reason);
             return Json.Obj("ok", true);
         }
 

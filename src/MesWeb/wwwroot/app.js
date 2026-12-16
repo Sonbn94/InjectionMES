@@ -619,7 +619,7 @@ function dialog(title, fields, onOk, opts) {
       if (!all.length || all[all.length - 1] === ov) { e.preventDefault(); cancel(); }
     }
   }
-  var ok = btn(opts.okText || 'Lưu', submit, 'primary');
+  var ok = btn(opts.okText || 'Lưu', submit, opts.okCls || 'primary', opts.okIcon);
   function submit() {
     if (ok.disabled) return;                                   // Enter khi đang gửi: không gửi lần 2 (24/11/2026)
     var v = {};

@@ -327,6 +327,22 @@ page.appendChild(tabs); page.appendChild(qbar); page.appendChild(todo); page.app
     if (locked) status.appendChild(h('span', { class: 'good', text: 'Xác nhận: ' + sl.confirmedBy + ' ' + fmtDT(sl.confirmedAt) }));
     if (na) status.appendChild(h('span', { class: 'warn', text: 'Không áp dụng: ' + (sl.naReason || '') + ' (' + (sl.filledBy || '') + ')' }));
     if (!sl && !d.def.trigger && !S.fromEquip) status.appendChild(h('span', { class: info.state === 'late' || info.state === 'closed' ? 'bad' : '', text: (future ? 'Mở từ ' : 'Hạn ') + fmtDT(future ? info.openFrom : info.due).slice(0, 16) }));
+    var slotLbl = ((d.def.slots.filter(function (x) { return x.key === key; })[0] || {}).label || key);
+    if (sl && d.sheet.id && state.user && state.user.role === 'Admin') status.appendChild(btn('Xóa phiếu', function () {
+      api('GET', '/api/checksheet-admin/slot/delete-info?sheetId=' + encodeURIComponent(d.sheet.id) + '&slot=' + encodeURIComponent(key)).then(function (inf) {
+        dialog('Xóa phiếu ' + d.sheet.targetLabel + ' – ' + slotLbl + ' ' + fmtD(d.sheet.workDate || S.date).slice(0, 5),
+          [{ name: 'reason', label: 'Lý do xóa *' }],
+          function (v) {
+            return api('POST', '/api/checksheet-admin/slot/delete', { sheetId: d.sheet.id, slot: key, reason: v.reason }).then(function () {
+              draftClear();
+              toast('Đã xóa phiếu.');
+              if (typeof refreshCsBadge === 'function') refreshCsBadge();
+              refresh();
+            });
+          },
+          { note: 'Kèm theo: ' + (inf.results || 0) + ' kết quả · ' + (inf.actions || 0) + ' việc xử lý · ' + (inf.photos || 0) + ' ảnh', okText: 'Xóa phiếu', okCls: 'danger', okIcon: 'trash', busyText: 'Đang xóa…' });
+      }, fail);
+    }, 'danger csdel', 'trash'));
     if (status.childNodes.length) body.appendChild(status);
     // tiến độ (26/11/2026): đã điền x/y mục bắt buộc + nút tới mục còn thiếu
     var progBar = h('div', { class: 'csprog' }), progFill = h('i'), progTxt = h('span');

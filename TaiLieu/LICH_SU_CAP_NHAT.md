@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-16 (f) – Check sheet: Quản trị tự duyệt được, thêm nút Xóa phiếu (gói `2026-12-16f_checksheet_xoa_phieu`, Web + SQL 118)
+**Lý do**: anh Sơn yêu cầu Quản trị có toàn quyền; trước đó Quản trị bị chặn tự duyệt việc mình xử lý và web chưa có chức năng xóa phiếu. Đã duyệt mẫu và cho phép chạy SQL 16/12/2026.
+**Nội dung**:
+- `CheckSheet.AdminStats.cs` (`ActionUpdate`), `CheckSheet.Equip.cs`: Quản trị tự duyệt đóng / trả lại / nhận bàn giao máy mẫu do chính mình làm; người khác vẫn bị chặn.
+- `CheckSheet.cs`: `GET /api/checksheet-admin/slot/delete-info`, `POST /api/checksheet-admin/slot/delete` (chỉ Quản trị, lý do ≥ 3 ký tự). Xóa hẳn kết quả, việc xử lý, ảnh của một ca; ca khác giữ nguyên; mẫu nhóm EQUIP thì bỏ luôn dấu Hoàn tất của ca đó. Lưu vết ở `CsHistory` (Action `Delete`) và nhật ký thao tác.
+- `js/checksheet.js` (`drawFill`): nút Xóa phiếu ở dòng "Điền: …"; `app.js` (`dialog`): tùy chọn `okCls`, `okIcon`; `app.css`: `.csdel`; `huongdan.html`.
+- `Database/118_CheckSheetXoaPhieu.sql`: `GRANT DELETE` trên `CsShiftRun` cho `mes_app`.
+**Kiểm tra**: MES_THU `CheckSheet_XoaPhieu.mjs` + `CheckSheet_Tab.mjs` 0 lỗi; xóa ca ngày chỉ bỏ dấu Hoàn tất ca ngày; 31 trang × 3 cỡ 0 lỗi. **ĐÃ CÀI 16/12 12:30**. Chưa bấm thử nút trên bản thật. Quay lại: `Backup\2026-12-16f_checksheet_xoa_phieu_20261216_122954\Web`.
+
 ## 2026-12-16 (e) – Check sheet: hàng tab cố định trên cùng, Check sheet là mục riêng trên menu (gói `2026-12-16e_checksheet_tab_co_dinh`, chỉ Web)
 **Lý do**: anh Sơn báo tab "Việc cần xử lý" đẩy hàng tab xuống dưới, và yêu cầu Check sheet là mục riêng trên menu; đã duyệt mẫu 16/12/2026.
 **Nội dung**:
@@ -3534,3 +3543,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-16d_checksheet_thiet_bi** lúc 2026-12-16 10:49:08 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16d_checksheet_thiet_bi_20261216_104854`
 
 > **Đã cài gói 2026-12-16e_checksheet_tab_co_dinh** lúc 2026-12-16 11:36:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16e_checksheet_tab_co_dinh_20261216_113615`
+
+> **Đã cài gói 2026-12-16f_checksheet_xoa_phieu** lúc 2026-12-16 12:30:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16f_checksheet_xoa_phieu_20261216_122954`

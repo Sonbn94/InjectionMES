@@ -519,7 +519,8 @@ table.grid tr.flash td { animation: rowflash 2.4s ease-out; }
 .cschip.done, .cschip.bu { background: var(--ok-bg); border-color: var(--run); }
 .cschip.conf { background: var(--ok-bg-2); border-color: var(--ok-ink); }
 .cschip.na { background: var(--bg); color: var(--dim); }
-.csstat { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; }
+.csstat { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; align-items: center; }
+.csstat .csdel { margin-left: auto; min-height: 36px; }
 .csform { display: flex; flex-direction: column; gap: 6px; }
 .csgroup { font-weight: 700; margin-top: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .csitem { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }

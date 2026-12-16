@@ -80,7 +80,7 @@ namespace MesWeb
                 string st = Convert.ToString(r["Status"]);
                 string doneBy = r["DoneBy"] as string;
                 bool isOpen = st == "New" || st == "Doing" || st == "Review";
-                r["canApprove"] = eqInst && IsEquipRow(r) && st == "Review" && canAppRole && !string.Equals(doneBy, me, StringComparison.OrdinalIgnoreCase);
+                r["canApprove"] = eqInst && IsEquipRow(r) && st == "Review" && canAppRole && (c.Session.Role == Role.Admin || !string.Equals(doneBy, me, StringComparison.OrdinalIgnoreCase));
                 r["overdue"] = isOpen && !(r["DueAt"] is DBNull) && Convert.ToDateTime(r["DueAt"]) < now;
             }
         }
@@ -257,7 +257,7 @@ namespace MesWeb
                 "FROM dbo.EquipHandover h JOIN dbo.Machine m ON m.MachineId = h.MachineId WHERE h.Status = 'Pending' ORDER BY h.CreatedAt DESC");
             handovers.Columns.Add("canConfirm", typeof(bool));
             foreach (DataRow hr in handovers.Rows)
-                hr["canConfirm"] = c.Session.Role >= Role.Engineer && !string.Equals(hr["CreatedBy"] as string, c.Session.UserName, StringComparison.OrdinalIgnoreCase);
+                hr["canConfirm"] = c.Session.Role >= Role.Engineer && (c.Session.Role == Role.Admin || !string.Equals(hr["CreatedBy"] as string, c.Session.UserName, StringComparison.OrdinalIgnoreCase));
 
             bool isAdmin = c.Session.Role == Role.Admin;
             bool canFill = isAdmin || (IsDeptTb(c) && c.Session.Role >= Role.Supervisor);
@@ -451,7 +451,7 @@ namespace MesWeb
             if (op == "accept")
             {
                 if (c.Session.Role < Role.Engineer) throw new ApiException(403, "Chỉ Kỹ thuật trở lên được xác nhận nhận máy mẫu.");
-                if (string.Equals(createdBy, c.Session.UserName, StringComparison.OrdinalIgnoreCase))
+                if (c.Session.Role != Role.Admin && string.Equals(createdBy, c.Session.UserName, StringComparison.OrdinalIgnoreCase))
                     throw new ApiException(403, "Người tạo bàn giao không tự xác nhận nhận máy mẫu.");
                 if (st != "Pending") throw new ApiException(409, "Phiếu bàn giao không ở trạng thái chờ xác nhận.");
                 Sql.Tx(tx =>
