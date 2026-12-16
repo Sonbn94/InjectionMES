@@ -6,6 +6,9 @@ Thuật ngữ xưởng ép nhựa KB Tech và luật văn phong hiển thị cho
 """
 from __future__ import annotations
 
+import re
+import unicodedata
+
 HANG_THEO_MAU: dict[str, str] = {
     "ROBOSHOT-S2000I": "FANUC",
     "SUMITOMO-III": "Sumitomo",
@@ -90,7 +93,7 @@ TEN_THAM_SO: dict[str, str] = {
     "ManRecPos": "Vị trí lấy nhựa (tay)",
     "ManBackPress": "Áp lưng (tay)",
     "ManScrewRpm": "Tốc độ quay (tay) (rpm)",
-    "CoolTime": "Thời gian làm nguội",
+    "CoolTime": "Thời gian làm mát",
     "TempNozzle": "Nhiệt độ vòi phun",
     "TempN1": "Nhiệt độ xi lanh N1",
     "TempN2": "Nhiệt độ xi lanh N2",
@@ -195,6 +198,79 @@ def ten_tham_so(name: str | None) -> str:
     return TEN_THAM_SO.get(key, key)
 
 
+_THONG_SO_TAY: frozenset[str] = frozenset({"manrecpos", "manbackpress", "manscrewrpm"})
+
+
+def la_thong_so_tay(name: str | None) -> bool:
+    """Trả về True nếu là thông số chạy tay (chỉ có tác dụng khi máy chạy manual)."""
+    if not name:
+        return False
+    return str(name).strip().lower() in _THONG_SO_TAY
+
+
+_BI_DANH_THONG_SO: tuple[str, ...] = (
+    "Đệm nhỏ nhất",
+    "Đệm",
+    "Thời gian làm mát",
+    "Áp chuyển V-P",
+    "Áp V-P",
+    "Vị trí chuyển V-P",
+    "Vị trí trước định lượng",
+    "Thời gian định lượng",
+    "Thời gian phun",
+    "Thời gian đùn",
+    "Áp phun",
+    "Áp giữ",
+    "Áp lưng",
+    "Tốc độ quay",
+    "Tốc độ phun",
+    "Nhiệt khuôn",
+    "Chu kỳ",
+)
+
+
+def _tao_regex_thong_so() -> re.Pattern[str]:
+    names: set[str] = set(_BI_DANH_THONG_SO)
+    for v in TEN_THAM_SO.values():
+        cleaned = re.sub(r"\s*\([^)]*\)$", "", v).strip()
+        if cleaned:
+            names.add(cleaned)
+    filtered = sorted(
+        (unicodedata.normalize("NFC", n) for n in names if len(n) >= 3 and n.lower() != "backflow"),
+        key=len,
+        reverse=True,
+    )
+    parts: list[str] = []
+    for n in filtered:
+        esc = re.escape(n)
+        nl = n.lower()
+        if nl == "đệm":
+            parts.append(rf"(?<!nhựa )(?<!\w){esc}(?!\w)")
+        elif nl == "chu kỳ":
+            parts.append(rf"(?<!\w){esc}(?!\s+chuẩn(?!\w))(?!\w)")
+        else:
+            parts.append(rf"(?<!\w){esc}(?!\w)")
+    return re.compile("|".join(parts), re.IGNORECASE)
+
+
+_RE_THONG_SO = _tao_regex_thong_so()
+_RE_LAM_NGUOI = re.compile(r"(?<!\w)thời gian làm nguội(?!\w)", re.IGNORECASE)
+_RE_GO_BOLD = re.compile(r"\*\*([^*]+)\*\*")
+
+
+def boi_dam_thong_so(text: str) -> str:
+    """Chuẩn hóa 'thời gian làm nguội' -> 'thời gian làm mát' và bọc **...** quanh tên thông số."""
+    if not text:
+        return ""
+    s = unicodedata.normalize("NFC", text)
+    s = _RE_GO_BOLD.sub(r"\1", s)
+    s = _RE_LAM_NGUOI.sub(
+        lambda m: "Thời gian làm mát" if m.group(0)[0].isupper() else "thời gian làm mát",
+        s,
+    )
+    return _RE_THONG_SO.sub(lambda m: f"**{m.group(0)}**", s)
+
+
 _THONG_SO_HAY_GAP: tuple[str, ...] = (
     "Cushion_mm",
     "CushionEnd_mm",
@@ -253,6 +329,8 @@ def khoi_van_phong() -> str:
         "- OEE viết `OEE 69% (chạy máy 71%, tốc độ 97%, chất lượng 100%)`, không dùng A/P/Q. Số thập phân dùng dấu phẩy (1 chữ số); giờ dạng `HH:MM`.",
         "- Alarm máy: giữ nguyên tên alarm gốc trong ngoặc kép + giải thích tiếng Việt ngắn (vd \"OVERTRAVEL\" = trục chạy quá hành trình); giờ lấy đúng từ dữ liệu alarm, không tự suy.",
         "- Theo hãng: FANUC và Sumitomo dùng chung tên thông số, nêu hãng trong ngoặc sau mã máy; máy Moxa chỉ nói chu kỳ/shot/chạy-dừng, không nêu thông số ép.",
+        "- Tên thông số viết đúng nguyên văn theo bảng dưới (không dùng `label` / tên cũ trong wiki, không thêm tên tiếng Anh trong ngoặc); hệ thống tự bôi đậm.",
+        "- Thông số chạy tay (áp lưng tay, vị trí lấy nhựa tay, tốc độ quay tay) chỉ có tác dụng khi máy chạy manual: KHÔNG nêu trong báo cáo, không coi là nguyên nhân.",
         "### Bảng tên thông số thường gặp",
     ]
     for k in _THONG_SO_HAY_GAP:

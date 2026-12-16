@@ -686,6 +686,20 @@ BEGIN
     BEGIN SET @fail += 1; PRINT N'>>> SAI: fn_AgentProcessTrend trả dữ liệu với máy không tồn tại'; END
 END
 
+/* SQL 116: fn_AgentProcessTrendRun tồn tại & chạy với máy không tồn tại trả 0 dòng */
+IF OBJECT_ID(N'dbo.fn_AgentProcessTrendRun', N'TF') IS NULL
+BEGIN
+    SET @fail += 1;
+    PRINT N'>>> SAI: thiếu hàm dbo.fn_AgentProcessTrendRun (SQL 116)';
+END
+ELSE
+BEGIN
+    DECLARE @cnt116 int = (SELECT COUNT(*) FROM (SELECT TOP (1) * FROM dbo.fn_AgentProcessTrendRun(N'__KHONG_CO__', 4, 5, 5)) t);
+    PRINT N'Agent xu hướng khi có shot (SQL 116): fn_AgentProcessTrendRun trả ' + CAST(@cnt116 AS varchar(10)) + N' dòng (đúng 0)';
+    IF @cnt116 <> 0
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: fn_AgentProcessTrendRun trả dữ liệu với máy không tồn tại'; END
+END
+
 /* SQL 94: quyền SELECT theo cột cho mes_agent_ro (BugReport / AlarmLog / Machine) */
 IF DATABASE_PRINCIPAL_ID(N'mes_agent_ro') IS NOT NULL
 BEGIN

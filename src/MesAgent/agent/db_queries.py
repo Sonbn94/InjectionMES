@@ -9,6 +9,19 @@ from typing import Any
 
 import pyodbc
 
+from .thuat_ngu import TEN_THAM_SO, ten_tham_so
+
+_KHONG_THONG_SO_TAY = "ParamName NOT IN ('ManRecPos','ManBackPress','ManScrewRpm')"
+
+
+def _chuan_hoa_label(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    for r in rows:
+        pn = r.get("ParamName")
+        key = str(pn).strip() if pn is not None else ""
+        if key in TEN_THAM_SO:
+            r["Label"] = ten_tham_so(key)
+    return rows
+
 
 def _json_val(v: Any) -> Any:
     if isinstance(v, (datetime, date)):
@@ -157,7 +170,7 @@ class QueryDbMixin:
                 cur.execute(
                     f"SELECT TOP ({limit}) {day_expr % 'pc.Ts'} AS Day, m.Code AS MachineCode, pc.ParamName, COUNT(*) AS Cnt "
                     "FROM dbo.ParamChange pc JOIN dbo.Machine m ON m.MachineId = pc.MachineId "
-                    f"WHERE pc.Ts >= {from_sql} AND m.Enabled = 1{mach_sql} "
+                    f"WHERE pc.Ts >= {from_sql} AND m.Enabled = 1 AND pc.{_KHONG_THONG_SO_TAY}{mach_sql} "
                     f"GROUP BY {day_expr % 'pc.Ts'}, m.Code, pc.ParamName "
                     "ORDER BY Day DESC, Cnt DESC",
                     mach_args,
@@ -411,7 +424,7 @@ class QueryDbMixin:
             if query_name == "param_changes_recent":
                 mc = (p.get("machine_code") or "").strip()
                 since = p.get("since")
-                clauses_pc: list[str] = []
+                clauses_pc: list[str] = [_KHONG_THONG_SO_TAY]
                 args_pc: list[Any] = []
                 if mc:
                     clauses_pc.append("MachineCode = ?")
@@ -456,7 +469,7 @@ class QueryDbMixin:
                 else:
                     before_val = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 cur.execute(
-                    "SELECT * FROM dbo.fn_AgentCondDiff(?, TRY_CAST(? AS datetime2(0)))",
+                    f"SELECT * FROM dbo.fn_AgentCondDiff(?, TRY_CAST(? AS datetime2(0))) WHERE {_KHONG_THONG_SO_TAY}",
                     (mc, before_val),
                 )
                 return _rows_to_dicts(cur)
@@ -806,17 +819,25 @@ class QueryDbMixin:
                     limit = max(1, min(200, int(p.get("limit", 60))))
                 except (TypeError, ValueError):
                     limit = 60
-                args_pt: list[Any] = [mc, hours]
+                try:
+                    gap_min = max(2, min(60, int(p.get("gap_min", 5))))
+                except (TypeError, ValueError):
+                    gap_min = 5
+                try:
+                    skip_shots = max(0, min(50, int(p.get("skip_shots", 5))))
+                except (TypeError, ValueError):
+                    skip_shots = 5
+                args_pt: list[Any] = [mc, hours, gap_min, skip_shots]
                 where_pt = ""
                 if src in ("SAMPLE", "SHOT"):
                     where_pt = " WHERE Source = ?"
                     args_pt.append(src)
                 cur.execute(
-                    f"SELECT TOP ({limit}) * FROM dbo.fn_AgentProcessTrend(?, ?){where_pt} "
+                    f"SELECT TOP ({limit}) * FROM dbo.fn_AgentProcessTrendRun(?, ?, ?, ?){where_pt} "
                     f"ORDER BY ABS(ISNULL(DriftPct, 0)) DESC, Source, ParamName",
                     tuple(args_pt),
                 )
-                return _rows_to_dicts(cur)
+                return _chuan_hoa_label(_rows_to_dicts(cur))
 
             if query_name == "checksheet_ng":
                 mc = (p.get("machine_code") or "").strip()
@@ -910,14 +931,22 @@ class QueryDbMixin:
                     min_n_pd = max(10, min(500, int(p.get("min_n", 30))))
                 except (TypeError, ValueError):
                     min_n_pd = 30
+                try:
+                    gap_min_pd = max(2, min(60, int(p.get("gap_min", 5))))
+                except (TypeError, ValueError):
+                    gap_min_pd = 5
+                try:
+                    skip_shots_pd = max(0, min(50, int(p.get("skip_shots", 5))))
+                except (TypeError, ValueError):
+                    skip_shots_pd = 5
                 cur.execute(
                     "SELECT t.MachineCode, t.Source, t.ParamName, t.Label, t.N, t.AvgBase, t.AvgLast30m, "
                     "t.LastValue, t.StdevV, t.DriftPct "
-                    "FROM dbo.vw_AgentMachineNow m CROSS APPLY dbo.fn_AgentProcessTrend(m.Code, ?) t "
+                    "FROM dbo.vw_AgentMachineNow m CROSS APPLY dbo.fn_AgentProcessTrendRun(m.Code, ?, ?, ?) t "
                     "WHERE t.N >= ? AND ABS(t.AvgBase) >= 1 AND t.AvgLast30m IS NOT NULL",
-                    (hours_pd, min_n_pd),
+                    (hours_pd, gap_min_pd, skip_shots_pd, min_n_pd),
                 )
-                return _rows_to_dicts(cur)
+                return _chuan_hoa_label(_rows_to_dicts(cur))
 
             if query_name == "setpoints_now":
                 cur.execute(
@@ -960,7 +989,7 @@ class QueryDbMixin:
                 cur.execute(
                     "SELECT TOP (15) pc.Ts, pc.ParamName, pc.OldValue, pc.NewValue FROM dbo.ParamChange pc "
                     "JOIN dbo.Machine m ON m.MachineId = pc.MachineId "
-                    "WHERE m.Code = ? AND pc.Ts >= TRY_CAST(? AS datetime2(0)) ORDER BY pc.Ts DESC",
+                    f"WHERE m.Code = ? AND pc.Ts >= TRY_CAST(? AS datetime2(0)) AND pc.{_KHONG_THONG_SO_TAY} ORDER BY pc.Ts DESC",
                     (mc_pc, str(p.get("since") or "")),
                 )
                 return _rows_to_dicts(cur)

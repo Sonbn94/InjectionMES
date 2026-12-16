@@ -19,6 +19,7 @@ from typing import Any
 from . import qc_kakao
 from .db import MULTIDAY_QUERIES, AgentDb
 from .memory_io import MemoryStore
+from .thuat_ngu import boi_dam_thong_so
 
 
 def _truncate_kakao_safe(text: str, max_len: int = 750) -> str:
@@ -83,7 +84,7 @@ def dreaming_sql_read(db: AgentDb, args: dict[str, Any]) -> dict[str, Any]:
 LIVE_TOOL_SPECS: list[dict[str, Any]] = [
     {
         "name": "sql_read_query",
-        "description": "Đọc dữ liệu MES chỉ-đọc qua danh sách truy vấn định sẵn: machines_now, recent_shots, downtime_24h, micro_stops_2h, io_status, shift_metrics, critical_alarms, param_churn_2h, escalations, shift_notes_24h, oee_daily, reject_summary, production_orders, plan_now, plan_shift, item_molds, mold_counters, mold_on_machine, param_changes_recent, alarm_last, cond_diff, process_trend, checksheet_ng, mold_history, item_run_history. oee_daily params: days (1-31), machine_code, group_by machine|day|shift (machine = xếp hạng OEE từng máy, thấp nhất trước). plan_now params: item_code, model, only_unmounted – tiến độ KHSX ca hiện tại & PO tuần (đơn vị ShiftPlan/ShiftProduced/PoWeek là sản phẩm EA/cái, KHÔNG phải shot; có Model, Item, PlanSource, MappedMolds, MountedMachines). plan_shift params: shift_date (YYYY-MM-DD, mặc định hôm nay), shift_id (1|2, bỏ trống = cả 2 ca), item_code, model, only_unmounted – KHSX chi tiết từng ca (PlanQty đơn vị EA/cái; có MappedMolds, MountedMachines). item_molds params: item_code, mold_code, model, only_unmounted – bảng quy đổi mã hàng <-> khuôn kèm máy đang lắp. param_changes_recent params tùy chọn: machine_code, since (yyyy-mm-dd HH:MM:SS). alarm_last params: machine_code (tùy chọn; bỏ trống trả 50 máy mới nhất), like/likes (lọc nội dung). cond_diff params: machine_code (bắt buộc), before (yyyy-mm-dd HH:MM:SS, mặc định hiện tại). process_trend params: machine_code (bắt buộc), hours (1-24, mặc định 4), source SAMPLE|SHOT – xu hướng thông số quá trình/nhiệt độ: trung bình nền vs 30 phút cuối, DriftPct lớn = đang trôi. checksheet_ng params: machine_code, days (1-31), only_open – ô check sheet NG và việc xử lý. mold_history params: machine_code, mold_code, days (1-180) – lịch sử thay khuôn (PLANNED/UNPLANNED, quá giờ). item_run_history params: machine_code, item_code, days (1-180) – mã hàng đã chạy trên máy.",
+        "description": "Đọc dữ liệu MES chỉ-đọc qua danh sách truy vấn định sẵn: machines_now, recent_shots, downtime_24h, micro_stops_2h, io_status, shift_metrics, critical_alarms, param_churn_2h, escalations, shift_notes_24h, oee_daily, reject_summary, production_orders, plan_now, plan_shift, item_molds, mold_counters, mold_on_machine, param_changes_recent, alarm_last, cond_diff, process_trend, checksheet_ng, mold_history, item_run_history. oee_daily params: days (1-31), machine_code, group_by machine|day|shift (machine = xếp hạng OEE từng máy, thấp nhất trước). plan_now params: item_code, model, only_unmounted – tiến độ KHSX ca hiện tại & PO tuần (đơn vị ShiftPlan/ShiftProduced/PoWeek là sản phẩm EA/cái, KHÔNG phải shot; có Model, Item, PlanSource, MappedMolds, MountedMachines). plan_shift params: shift_date (YYYY-MM-DD, mặc định hôm nay), shift_id (1|2, bỏ trống = cả 2 ca), item_code, model, only_unmounted – KHSX chi tiết từng ca (PlanQty đơn vị EA/cái; có MappedMolds, MountedMachines). item_molds params: item_code, mold_code, model, only_unmounted – bảng quy đổi mã hàng <-> khuôn kèm máy đang lắp. param_changes_recent params tùy chọn: machine_code, since (yyyy-mm-dd HH:MM:SS). alarm_last params: machine_code (tùy chọn; bỏ trống trả 50 máy mới nhất), like/likes (lọc nội dung). cond_diff params: machine_code (bắt buộc), before (yyyy-mm-dd HH:MM:SS, mặc định hiện tại). process_trend params: machine_code (bắt buộc), hours (1-24, mặc định 4), source SAMPLE|SHOT – xu hướng thông số quá trình/nhiệt độ (chỉ gồm lúc máy ra shot, đã bỏ lúc dừng và vài shot đầu sau khi chạy lại): trung bình nền vs 30 phút cuối, DriftPct lớn = đang trôi. checksheet_ng params: machine_code, days (1-31), only_open – ô check sheet NG và việc xử lý. mold_history params: machine_code, mold_code, days (1-180) – lịch sử thay khuôn (PLANNED/UNPLANNED, quá giờ). item_run_history params: machine_code, item_code, days (1-180) – mã hàng đã chạy trên máy.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -327,7 +328,7 @@ class LiveToolExecutor:
                 kind="TASK_SNAPSHOT",
                 severity=str(args.get("severity") or "INFO"),
                 title=f"[{status_label}] {_clean_display_text(args['title'])}",
-                body_md=_clean_display_text(args["summary"]),
+                body_md=boi_dam_thong_so(_clean_display_text(args["summary"])),
                 machine_code=args.get("machine_code"),
                 ref_task_id=tid,
             )
@@ -337,6 +338,8 @@ class LiveToolExecutor:
             kind = str(args.get("kind") or "ALERT").upper()
             title = _clean_display_text(args.get("title") or "")
             body_md = _clean_display_text(args.get("body_md") or args.get("kakao_text") or "")
+            if kind in ("ALERT", "TASK_SNAPSHOT"):
+                body_md = boi_dam_thong_so(body_md)
             kakao_raw = args.get("kakao_text")
             kakao_text = _clean_display_text(kakao_raw) if kakao_raw else None
             if not title or not body_md:

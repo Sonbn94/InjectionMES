@@ -70,6 +70,8 @@ def load_config(path: str | Path) -> dict[str, Any]:
     w.setdefault("drift_params", "Temp*,Cushion_mm,InjPressPeak,HoldPressPeak,ChargeTime_s,InjTime_s,VpTime_s")
     w.setdefault("drift_high_params", "Cushion*")   # thông số trôi → cảnh báo luôn HIGH (fnmatch, không phân biệt hoa thường, cách nhau dấu phẩy; rỗng = tắt)
     w.setdefault("drift_window_h", 2)
+    w.setdefault("drift_stop_gap_min", 5)         # khoảng nghỉ (phút) giữa các shot để tách lượt chạy khi tính xu hướng
+    w.setdefault("drift_skip_shots", 5)           # số shot đầu bỏ qua sau mỗi lần dừng chạy lại
     w.setdefault("drift_cluster_min", 3)
     w.setdefault("drift_after_mount_min", 45)
     w.setdefault("drift_dedup_min", 240)

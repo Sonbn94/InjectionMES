@@ -718,7 +718,7 @@ namespace MesWeb
                         foreach (DataRow r in t.Rows)
                         {
                             long oid = Convert.ToInt64(r["OutboxId"]);
-                            string raw = (r["Txt"] as string ?? "").Replace("\r", " ").Replace("\n", " · ").Trim();
+                            string raw = (r["Txt"] as string ?? "").Replace("**", "").Replace("\r", " ").Replace("\n", " · ").Trim();
                             while (raw.Contains("  ")) raw = raw.Replace("  ", " ");
                             if (raw.Length > 160) raw = raw.Substring(0, 157) + "...";
                             var i = new Incident { Key = (d.Code == "AGENT_HANDOVER" ? "AGENT_HO:" : "AGENT_AL:") + oid };

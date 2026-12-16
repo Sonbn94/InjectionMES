@@ -1099,10 +1099,24 @@ function copyFallback(txt) {
     } catch (e) { rej(e); }
   });
 }
-function hoClean(s) {
+function hoCleanKeep(s) {
   return String(s || '').split(/<\s*\/?\s*parameter\b/i)[0]
-    .replace(/\\r\\n|\\n/g, '\n').replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\\r\\n|\\n/g, '\n')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\n{3,}/g, '\n\n').trim().replace(/[",]+$/, '');
+}
+function hoClean(s) {
+  return hoCleanKeep(s).replace(/\*\*([^*]+)\*\*/g, '$1');
+}
+function hoRich(s) {
+  var parts = hoCleanKeep(s).split(/\*\*([^*]+)\*\*/);
+  var box = h('div', { class: 'ho-ibody' });
+  for (var i = 0; i < parts.length; i++) {
+    var p = parts[i];
+    if (!p) continue;
+    if (i % 2 === 1) box.appendChild(h('strong', { text: p }));
+    else box.appendChild(document.createTextNode(p.replace(/\*\*/g, '')));
+  }
+  return box;
 }
 function hoTitle(code, title) {
   var t = hoClean(title);
@@ -1428,7 +1442,7 @@ function pageHandover(page, params, ctx) {
         alertCard.appendChild(makeFoldCard(
           'a:' + a.OutboxId, sevCls(a.Severity), hoTitle(a.MachineCode, a.Title),
           fmtDT(a.CreatedAt).slice(0, 16), a.Status === 'NEW' ? 'Mới' : '',
-          h('div', { class: 'ho-ibody', text: hoClean(a.BodyMd) }), acts));
+          hoRich(a.BodyMd), acts));
       });
     }
 
@@ -1443,7 +1457,7 @@ function pageHandover(page, params, ctx) {
         taskCard.appendChild(makeFoldCard(
           't:' + t.OutboxId, sevCls(t.Severity), hoTitle(t.MachineCode, t.Title),
           fmtDT(t.UpdatedAt || t.CreatedAt).slice(0, 16), '',
-          h('div', { class: 'ho-ibody', text: hoClean(t.BodyMd) }), tActs));
+          hoRich(t.BodyMd), tActs));
       });
     }
   }

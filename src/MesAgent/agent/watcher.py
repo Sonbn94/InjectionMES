@@ -758,7 +758,14 @@ class AgentWatcher:
         if not self.cfg.get("drift_enabled", True):
             return 0
         try:
-            rows = self.db.read_query("process_drift_scan", {"hours": self.cfg.get("drift_window_h", 2)})
+            rows = self.db.read_query(
+                "process_drift_scan",
+                {
+                    "hours": self.cfg.get("drift_window_h", 2),
+                    "gap_min": self.cfg.get("drift_stop_gap_min", 5),
+                    "skip_shots": self.cfg.get("drift_skip_shots", 5),
+                },
+            )
         except Exception as exc:
             if not self._warned_drift:
                 self._warned_drift = True
@@ -1070,7 +1077,7 @@ class AgentWatcher:
                 if cand.get("truncated_head"):
                     header.append(f"(Có thể đã chỉnh từ trước {ep_first:%H:%M}.)")
                 diff_lines = [
-                    f"- {ten_tham_so(r.get('ParamName'))}: {_fmt_num(r.get('RefValue'))} → {_fmt_num(r.get('CurValue'))}"
+                    f"- **{ten_tham_so(r.get('ParamName'))}**: {_fmt_num(r.get('RefValue'))} → {_fmt_num(r.get('CurValue'))}"
                     for r in diff_rows[:15]
                 ]
                 if n > 15:

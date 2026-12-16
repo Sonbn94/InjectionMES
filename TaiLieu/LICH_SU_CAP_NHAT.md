@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-16 (b) – Trợ lý AI: tên thông số theo màn hình FANUC, bỏ thông số chạy tay, bôi đậm tên thông số, chỉ phân tích lúc máy ra shot (gói `2026-12-16b_agent_ten_thong_so`, Web + SQL 116 + MesAgent)
+**Lý do**: anh Sơn đọc báo cáo A-12 – "vị trí trước định lượng" khó hiểu (trên máy là B.đầu đùn), "làm nguội" phải là "làm mát", áp lưng tay chỉ có tác dụng khi chạy manual nên bỏ khỏi báo cáo, tên thông số cần bôi đậm.
+**Nội dung**:
+- `thuat_ngu.py`: `CoolTime` = Thời gian làm mát; `boi_dam_thong_so()` tự bọc `**…**` quanh tên thông số (ALERT + TASK_SNAPSHOT; tiêu đề, tin Kakao, giao ca giữ chữ thường); 2 luật văn phong mới. `db_queries.py`: nhãn xu hướng lấy theo `thuat_ngu.py` thay cho tên cũ trong DB; bỏ `ManBackPress`, `ManRecPos`, `ManScrewRpm` khỏi dữ liệu đổi thông số đưa cho Agent (không đổi luật bỏ qua cảnh báo trôi). `tools.py`, `watcher.py`: áp dụng bôi đậm.
+- **Chỉ phân tích khi có shot** (anh Sơn 16/12): `Database/116_AgentXuHuongKhiCoShot.sql` – hàm `fn_AgentProcessTrendRun` bỏ số đo lúc máy dừng (> 5 phút không shot), bỏ 5 shot đầu sau khi chạy lại, nền < 15 số đo thì không kết luận; `db_queries.py`, `watcher.py`, `runner.py`, `config.py` gọi hàm mới (hàm cũ giữ nguyên). Cảnh báo A-12 07:23 16/12 (đệm +29%) là báo nhầm: 2 shot khởi động 06:46–06:47 có đệm −0,01 kéo nền xuống, từ 06:48 đệm đứng 8,8–8,9 mm.
+- Web: `downtime-handover.js` `hoRich()` hiện chữ đậm ở thẻ cảnh báo + việc theo dõi (không dùng innerHTML); `Notify.cs` gỡ `**` khỏi thông báo đẩy.
+**Kiểm tra**: build MesWeb + `node --check` đạt; `test_ten_thong_so` (mới), `test_p2_an_toan` 6/6, `test_p3` 7/7, `test_p4` 13/13, `test_process_drift` 14/14, `test_dedup_replay`, `test_self_audit` đạt; đọc thử dữ liệu thật A-12: không còn áp lưng tay, nhãn B.đầu đùn; trang `handover` trên MES_THU. SQL 116 cài thử MES_THU 2 lần, self-test đạt; phát lại 24 giờ số liệu thật (mỗi 90 phút): lượt vượt ngưỡng 26 → 12, A-12 lúc 07:23 không còn báo; quét toàn xưởng ~0,5 s. **ĐÃ CÀI 16/12 09:00**, `InjectionMES_AgentWorker` khởi động lại 09:01, đợt quét đầu không lỗi; chưa có cảnh báo thật nào do bản mới viết.
+**Quay lại**: `Backup\2026-12-16b_agent_ten_thong_so_20261216_090052\Web` + `git revert` + khởi động lại `InjectionMES_AgentWorker`; hàm SQL 116 để lại không ảnh hưởng.
+
 ## 2026-12-16 (a) – Tổng quan: dải ô tổng trên máy tính gọn, hết chồng số (gói `2026-12-16a_tong_quan_dai_o_may_tinh`)
 **Lý do**: anh Sơn yêu cầu sửa giao diện máy tính cho đẹp và gọn – ô đôi bị ép 150 px nên "112%" chồng sang ô PO SX, "Mất kết nối" xuống 2 dòng làm cả hàng cao lên.
 **Nội dung**: `app.css` thêm khối `@media (min-width: 761px)` cho `.summary.ovsum`: thẻ rộng theo nội dung (thay lưới chia đều), chữ số 27 → 24 px, hàng thấp hơn. Điện thoại giữ nguyên.
@@ -3485,3 +3494,7 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-15q_nut_doi_ma_hang** lúc 2026-12-15 22:41:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15q_nut_doi_ma_hang_20261215_224110`
 
 > **Đã cài gói 2026-12-15r_tong_quan_gop_chay_dung** lúc 2026-12-15 23:13:59 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-15r_tong_quan_gop_chay_dung_20261215_231347`
+
+> **Đã cài gói 2026-12-16a_tong_quan_dai_o_may_tinh** lúc 2026-12-16 08:23:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16a_tong_quan_dai_o_may_tinh_20261216_082344`
+
+> **Đã cài gói 2026-12-16b_agent_ten_thong_so** lúc 2026-12-16 09:01:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16b_agent_ten_thong_so_20261216_090052`

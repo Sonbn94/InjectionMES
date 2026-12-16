@@ -630,7 +630,16 @@ class LiveAgentRunner:
         if mc and not is_handover:
             try:
                 machine_process_trend = self._pick_keys(
-                    self.db.read_query("process_trend", {"machine_code": mc, "hours": 4, "limit": 12}),
+                    self.db.read_query(
+                        "process_trend",
+                        {
+                            "machine_code": mc,
+                            "hours": 4,
+                            "limit": 12,
+                            "gap_min": self.cfg.get("drift_stop_gap_min", 5),
+                            "skip_shots": self.cfg.get("drift_skip_shots", 5),
+                        },
+                    ),
                     ("Source", "ParamName", "Label", "AvgBase", "AvgLast30m", "LastValue", "MinV", "MaxV", "DriftPct"),
                 )
             except Exception as exc:

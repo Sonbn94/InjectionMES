@@ -266,6 +266,13 @@ Mỗi lần ghi **Lắp khuôn** (`dbo.MoldChange`, `MoldId IS NOT NULL`) đư�
 
 ---
 
+## 7b. Xu hướng thông số máy ép cho MES Agent (SQL 116, 16/12/2026)
+- Hàm `dbo.fn_AgentProcessTrendRun(@MachineCode, @Hours, @GapMin, @SkipShots)`: so trung bình 30 phút cuối với phần trước đó trong cửa sổ (quét cảnh báo 2 giờ, Agent phân tích 4 giờ).
+- **Chỉ lấy số liệu lúc máy ra shot**: hai shot cách nhau > `@GapMin` phút (mặc định 5) là máy dừng, tách thành lượt chạy mới; số đo theo phút (nhiệt độ…) nằm ngoài lượt chạy bị bỏ.
+- **Bỏ `@SkipShots` shot đầu** (mặc định 5) mỗi lượt chạy vì shot khởi động chưa ổn định.
+- Phần nền < 15 số đo (máy vừa chạy lại) → `AvgBase`, `DriftPct` = NULL: chưa đủ để so, không cảnh báo.
+- Chỉnh `drift_stop_gap_min`, `drift_skip_shots` trong mục `worker` của `MesAgent/config.json`; mức 15 số đo nằm trong hàm SQL.
+
 ## 8. Bảng tra nhanh: Chỗ nào chỉnh trên Web vs chỗ nào cần sửa Code/SQL
 
 | Hạng mục muốn sửa | Chỉnh ngay trên Web (*Cài đặt hệ thống*)? | Cần sửa Code / SQL? |
