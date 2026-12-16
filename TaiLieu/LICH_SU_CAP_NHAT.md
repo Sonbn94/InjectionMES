@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-16 (i) – FANUC: đọc cảnh báo đủ 3 path CNC + lịch sử lỗi màn hình ROBOSHOT qua MOLD 24i (gói `2026-12-16i_fanuc_alarm_3path_hmi`, Collector + Web + SQL 119)
+**Lý do**: A-22 báo mất pha nguồn servo (SV0607 / DS0613) nhưng MES chỉ ghi trục X2; anh Sơn hỏi cách lấy chi tiết alarm từ máy. Nguyên nhân: FOCAS mặc định path 1, máy có 3 path (1 trục phun / quay vít, 2 khuôn Y, 3 đẩy A); gói lịch sử lỗi 0x0002 của MOLD 24i trước đây chỉ ACK rồi bỏ.
+**Nội dung**:
+- `Focas2.cs`, `FocasDriver.cs` (`ReadCncStatus`, `ReadPathAlarms`, `ReadAlarmMessages`): `cnc_getpath` / `cnc_setpath`, đọc trạng thái + alarm mọi path, luôn trả về path 1; nội dung thêm mã `SV0607 …`, `DS0613 …`. Lỗi ở path 2 / 3 giờ cũng tính là máy đang báo lỗi.
+- `FanucAlarm.cs` (mới), `Resources/FanucAlarmVi.txt` (1.361 tên lỗi tiếng Việt), `Mold24Server.cs`, `Db.EnqueueHmiAlarm`, `MachineRunner.cs`: giải mã bản ghi 36 byte, ghi `AlarmLog` với nhãn `[HMI]`, cập nhật giờ xóa, bù lệch đồng hồ màn hình; không đổi trạng thái / OEE. Mã 999 (lỗi CNC) bỏ qua vì đã đọc qua FOCAS.
+- SQL `119_AlarmHmi_Agent.sql`: `vw_AgentCriticalAlarms` bỏ dòng `[HMI]` trừ 38, 598, 599, 841–848.
+- Cài đặt mới (Cài đặt hệ thống, nhóm Collector): `focasAllPaths`, `mold24AlarmLog`, mặc định bật.
+**Kiểm tra**: giải mã 34/34 lỗi gói thật A-03; giả lập TCP → MES_THU 12/12 đạt; 22/22 máy FANUC đọc đủ 3 path (+ ~30 ms mỗi lượt); SQL 119 chạy 2 lần; trang syscfg, alarms, machine × 3 cỡ 0 lỗi; mes-reviewer không có lỗi chặn. **ĐÃ CÀI 16/12 14:43**; sau cài 0 ERROR, 134 shot / 17 máy trong 5 phút, A-05 ghi lỗi 065 đủ giờ xuất hiện + giờ xóa. Chưa gặp alarm thật ở path 2 / 3. Quay lại: tắt 2 cài đặt trên, hoặc `Backup\2026-12-16i_fanuc_alarm_3path_hmi_20261216_144342`.
+
 ## 2026-12-16 (h) – Check sheet: gộp QR vào nút Quét QR ở thanh dưới, menu mở thẳng tab Thiết bị (gói `2026-12-16h_checksheet_gop_qr`, chỉ giao diện)
 **Lý do**: anh Sơn yêu cầu gộp nút QR nổi của tab Thiết bị vào thanh điều hướng; bấm menu Check sheet ra tab Điền phiếu trống (chỉ tài khoản bộ phận TB mới tự vào tab Thiết bị). Đã duyệt mẫu 16/12/2026.
 **Nội dung**:
@@ -3567,3 +3576,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-16g_checksheet_may_dung** lúc 2026-12-16 13:03:21 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16g_checksheet_may_dung_20261216_130312`
 
 > **Đã cài gói 2026-12-16h_checksheet_gop_qr** lúc 2026-12-16 13:20:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16h_checksheet_gop_qr_20261216_132038`
+
+> **Đã cài gói 2026-12-16i_fanuc_alarm_3path_hmi** lúc 2026-12-16 14:43:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16i_fanuc_alarm_3path_hmi_20261216_144342`

@@ -24,6 +24,10 @@ namespace InjectionCollector.Drivers
         /// <summary>ODBST (9 x short): hdck, tmmode, aut, run, motion, mstb, emergency, alarm, edit</summary>
         [DllImport(DLL)] public static extern short cnc_statinfo(ushort h, [Out] byte[] odbst);
 
+        // 16/12/2026: đọc / đổi path CNC (path 1 = trục phun, path 2 = trục khuôn Y, path 3 = trục đẩy A)
+        [DllImport(DLL)] public static extern short cnc_getpath(ushort h, out short path_no, out short maxpath_no);
+        [DllImport(DLL)] public static extern short cnc_setpath(ushort h, short path_no);
+
         [DllImport(DLL)] public static extern short cnc_alarm2(ushort h, out int alarm);
 
         /// <summary>ODBALMMSG2 (76 byte/cảnh báo): int alm_no, short type, short axis, short dummy, short msg_len, char alm_msg[64].

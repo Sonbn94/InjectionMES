@@ -1,0 +1,1361 @@
+1	Lỗi hệ thống.
+2	Khởi động chương trình thất bại (1).
+3	Khởi động chương trình thất bại (2).
+4	Khởi động chương trình thất bại (3).
+5	Khởi động chương trình thất bại (4).
+6	Lỗi hệ thống (giao tiếp DSP).
+20	Tín hiệu dự đoán quá tải BẬT khi biến tần ngưng.
+21	Lỗi biến tần.
+22	Lỗi giao tiếp biến tần.
+23	Quá hành trình (Khối phun tiến).
+24	Quá hành trình (Khối phun lùi).
+25	Quá hành trình (Mặt chỉnh khuôn tiến).
+26	Quá hành trình (Mặt chỉnh khuôn lùi).
+27	Bộ đệm ngõ ra mạch IO bị lỗi (Y0).
+28	Bộ đệm ngõ ra mạch IO bị lỗi (Y1).
+29	Bộ đệm ngõ ra mạch IO bị lỗi (Y2).
+30	Bộ đệm ngõ ra mạch IO bị lỗi (Y3).
+31	Bộ đệm ngõ ra mạch IO bị lỗi (Y4).
+32	Bộ đệm ngõ ra mạch IO bị lỗi (Y5).
+33	Bộ đệm ngõ ra mạch IO bị lỗi (Y6).
+34	Bộ đệm ngõ ra mạch IO bị lỗi (Y7).
+37	Lỗi mạch rơ le cổng an toàn (KA11, KA12).
+38	Lỗi mạch công tắc tơ cho Servo (KM2, KM21, CX3).
+39	Lỗi mạch rơ le dừng khẩn cấp (KA13, KA14).
+40	Lỗi mạch rơ le đ.kh chuyển động (KA15, KA16)
+41	Lỗi mạch phanh EJ (V22)
+42	Cửa trước mở hờ hoặc công tắc cửa trước lỗi.
+43	Đứt cầu chì mạch phanh(FU06)
+44	Đứt cầu chì mạch phanh EJ (FU23, FU24)
+45	Đứt cầu chì nguồn DC24V (F20).
+46	Đứt cầu chị nguồn DC24V (F21).
+47	Đứt cầu chì nguồn DC24V (F22).
+48	Lỗi mạch gia nhiệt nòng phun (KM3).
+49	Lỗi bảng thao tác.
+50	Có lỗi quá hành trình khi thao tác (Tiến trục xoắn).
+51	Có lỗi quá hành trình khi thao tác (Lùi trục xoắn).
+52	Có lỗi quá hành trình khi thao tác (Kẹp khuôn).
+53	Có lỗi quá hành trình khi thao tác (Mở khuôn).
+54	Có lỗi quá hành trình khi thao tác (Đẩy pin).
+55	Có lỗi quá hành trình khi thao tác (Thu pin).
+56	Lỗi áp suất phun cao.
+57	Lỗi truyền số hiệu chương trình SR Mate
+58	Lỗi SR Mate (Dừng chu kì).
+59	Lỗi SR Mate (Dừng tức thời).
+60	Nhiệt tăng cao khi đang vận hành.
+61	Nhiệt thấp khi đang vận hành.
+62	Nhiệt thấp khi Phun, Ép hoặc Lấy nhựa.
+63	Báo lỗi bảo vệ khuôn.
+64	Báo lỗi bảo vệ khuôn AI khi đóng khuôn.
+65	Lỗi hết nhựa (trong chu kì tự động).
+66	Lỗi hết nhựa (lấy nhựa thủ công).
+68	Tắc vòi phun. Trục xoắn đã lui về vị trí hoàn tất lấy nhựa.
+69	Ngắt ngang do mở cửa trước.
+70	Quá nhiệt vòi phun 1.
+71	Quá nhiệt vòi phun 2.
+72	Quá nhiệt bộ chuyển đổi vòi phun.
+73	Quá nhiệt nòng phun 1.
+74	Quá nhiệt nòng phun 2.
+75	Quá nhiệt nòng phun 3.
+76	Quá nhiệt nòng phun 4.
+77	Quá nhiệt nòng phun 5.
+78	Quá nhiệt nòng phun 6.
+79	Quá nhiệt cổ lấy nhựa.
+80	Quá nhiệt cổ lấy nhựa 2.
+81	Giám sát khối phun: quá nhiệt.
+82	Quá nhiệt tấm gá 1.
+83	Quá nhiệt tấm gá 2.
+84	Giám sát khuôn 1: quá nhiệt.
+85	Giám sát khuôn 2: quá nhiệt.
+86	Quá nhiệt khuôn 1.
+87	Quá nhiệt khuôn 2.
+88	Quá nhiệt khuôn 3.
+89	Quá nhiệt khuôn 4.
+90	Quá nhiệt khuôn 5.
+91	Quá nhiệt khuôn 6.
+92	Quá nhiệt khuôn 7.
+93	Quá nhiệt khuôn 8.
+94	Quá nhiệt CH25.
+95	Quá nhiệt CH26.
+96	Quá nhiệt CH27.
+97	Quá nhiệt CH28.
+98	Quá nhiệt CH28.
+99	Quá nhiệt CH30.
+100	Quá nhiệt CH31.
+101	Quá nhiệt CH32.
+102	Quá nhiệt CH33.
+103	Quá nhiệt CH34.
+104	Quá nhiệt CH35.
+105	Quá nhiệt CH36.
+106	Quá nhiệt CH37.
+107	Quá nhiệt CH38.
+108	Quá nhiệt CH39.
+109	Quá nhiệt CH40.
+110	Quá nhiệt CH41.
+111	Quá nhiệt CH42.
+112	Quá nhiệt CH43.
+113	Quá nhiệt CH44.
+114	Quá nhiệt CH45.
+115	Quá nhiệt CH46.
+116	Quá nhiệt CH47.
+117	Quá nhiệt CH48.
+118	Đứt (dây) cảm biến nhiệt điện vòi phun 1.
+119	Đứt (dây) cảm biến nhiệt điện vòi phun 2.
+120	Đứt (dây) cảm biến nhiệt bộ cđ vòi phun.
+121	Đứt (dây) cảm biến nhiệt điện nòng 1.
+122	Đứt (dây) cảm biến nhiệt điện nòng 2.
+123	Đứt (dây) cảm biến nhiệt điện nòng 3.
+124	Đứt (dây) cảm biến nhiệt điện nòng 4
+125	Đứt (dây) cảm biến nhiệt điện nòng 5.
+126	Đứt (dây) cảm biến nhiệt điện nòng 6.
+127	Đứt (dây) cảm biến nhiệt điện cổ lấy nhựa.
+128	Đứt (dây) nối cảm biến nhiệt điện cổ lấy nhựa 2.
+129	Giám sát nhiệt khối phun: Đứt (dây) cảm biến nhiệt điện.
+130	Đứt (dây) cảm biến nhiệt điện tấm gá 1.
+131	Đứt (dây) cảm biến nhiệt điện tấm gá 2.
+132	Giám sát nhiệt kẹp khuôn 1: đứt (dây) cảm biến nhiệt điện.
+133	Giám sát nhiệt kẹp khuôn 2: đứt (dây) cảm biến nhiệt điện.
+134	Đứt (dây) cảm biến nhiệt điện khuôn 1.
+135	Đứt (dây) cảm biến nhiệt điện khuôn 2.
+136	Đứt (dây) cảm biến nhiệt điện khuôn 3.
+137	Đứt (dây) cảm biến nhiệt điện khuôn 4.
+138	Đứt (dây) cảm biến nhiệt điện khuôn 5.
+139	Đứt (dây) cảm biến nhiệt điện khuôn 6.
+140	Đứt (dây) cảm biến nhiệt điện khuôn 7.
+141	Đứt (dây) cảm biến nhiệt điện khuôn 8.
+142	Đứt (dây) cảm biến nhiệt điện CH25.
+143	Đứt (dây) cảm biến nhiệt điện CH26.
+144	Đứt (dây) cảm biến nhiệt điện CH27.
+145	Đứt (dây) cảm biến nhiệt điện CH28.
+146	Đứt (dây) cảm biến nhiệt điện CH29.
+147	Đứt (dây) cảm biến nhiệt điện CH30
+148	Đứt (dây) cảm biến nhiệt điện CH31.
+149	Đứt (dây) cảm biến nhiệt điện CH32.
+150	Đứt (dây) cảm biến nhiệt điện CH33.
+151	Đứt (dây) cảm biến nhiệt điện CH34.
+152	Đứt (dây) cảm biến nhiệt điện CH35.
+153	Đứt (dây) cảm biến nhiệt điện CH36.
+154	Đứt (dây) cảm biến nhiệt điện CH37.
+155	Đứt (dây) cảm biến nhiệt điện CH38.
+156	Đứt (dây) cảm biến nhiệt điện CH39.
+157	Đứt (dây) cảm biến nhiệt điện CH40.
+158	Đứt (dây) cảm biến nhiệt điện CH41.
+159	Đứt (dây) cảm biến nhiệt điện CH42.
+160	Đứt (dây) cảm biến nhiệt điện CH43.
+161	Đứt (dây) cảm biến nhiệt điện CH44.
+162	Đứt (dây) cảm biến nhiệt điện CH45.
+163	Đứt (dây) cảm biến nhiệt điện CH46.
+164	Đứt (dây) cảm biến nhiệt điện CH47.
+165	Đứt (dây) cảm biến nhiệt điện CH48.
+166	Đứt (dây) điện trở gia nhiệt vòi phun 1.
+167	Đứt (dây) điện trở gia nhiệt vòi phun 2.
+168	Đứt (dây) điện trở gia nhiệt bộ cđ vòi phun.
+169	Đứt (dây) điện trở gia nhiệt nòng phun 1.
+170	Đứt (dây) điện trở gia nhiệt nòng phun 2.
+171	Đứt (dây) điện trở gia nhiệt nòng phun 3.
+172	Đứt (dây) điện trở gia nhiệt nòng phun 4.
+173	Đứt (dây) điện trở gia nhiệt nòng phun 5.
+174	Đứt (dây) điện trở gia nhiệt nòng phun 6.
+175	Đứt (dây) điện trở gia nhiệt phễu lấy liệu.
+176	Đứt (dây) điện trở gia nhiệt phễu lấy liệu 2.
+177	Đứt (dây) điều khiển nhiệt độ khối phun.
+178	Đứt (dây) điện trở gia nhiệt tấm gá 1.
+179	Đứt (dây) điện trở gia nhiệt tấm gá 2.
+180	Đứt (dây) điều khiển nhiệt độ khối kẹp khuôn 1.
+181	Đứt (dây) điều khiển nhiệt độ khối kẹp khuôn 2.
+182	Đứt (dây) điện trở gia nhiệt khuôn 1.
+183	Đứt (dây) điện trở gia nhiệt khuôn 2.
+184	Đứt (dây) điện trở gia nhiệt khuôn 3.
+185	Đứt (dây) điện trở gia nhiệt khuôn 4.
+186	Đứt (dây) điện trở gia nhiệt khuôn 5.
+187	Đứt (dây) điện trở gia nhiệt khuôn 6.
+188	Đứt (dây) điện trở gia nhiệt khuôn 7.
+189	Đứt (dây) điện trở gia nhiệt khuôn 8.
+190	Đứt (dây) điện trở gia nhiệt CH25.
+191	Đứt (dây) điện trở gia nhiệt CH26.
+192	Đứt (dây) điện trở gia nhiệt CH27.
+193	Đứt (dây) điện trở gia nhiệt CH28.
+194	Đứt (dây) điện trở gia nhiệt CH29.
+195	Đứt (dây) điện trở gia nhiệt CH30.
+196	Đứt (dây) điện trở gia nhiệt CH31.
+197	Đứt (dây) điện trở gia nhiệt CH32.
+198	Đứt (dây) điện trở gia nhiệt CH33.
+199	Đứt (dây) điện trở gia nhiệt CH34.
+200	Đứt (dây) điện trở gia nhiệt CH35.
+201	Đứt (dây) điện trở gia nhiệt CH36.
+202	Đứt (dây) điện trở gia nhiệt CH37.
+203	Đứt (dây) điện trở gia nhiệt CH38.
+204	Đứt (dây) điện trở gia nhiệt CH39.
+205	Đứt (dây) điện trở gia nhiệt CH40.
+206	Đứt (dây) điện trở gia nhiệt CH41.
+207	Đứt (dây) điện trở gia nhiệt CH42.
+208	Đứt (dây) điện trở gia nhiệt CH43.
+209	Đứt (dây) điện trở gia nhiệt CH44.
+210	Đứt (dây) điện trở gia nhiệt CH45.
+211	Đứt (dây) điện trở gia nhiệt CH46.
+212	Đứt (dây) điện trở gia nhiệt CH47.
+213	Đứt (dây) điện trở gia nhiệt CH48.
+214	Ngắn mạch SSR cho vòi phun.
+215	Ngắn mạch SSR cho vòi phun 2.
+216	Ngắn mạch SSR cho bộ cđ vòi phun.
+217	Ngắn mạch SSR cho nòng phun 1.
+218	Ngắn mạch SSR cho nòng phun 2.
+219	Ngắn mạch SSR cho nòng phun 3.
+220	Ngắn mạch SSR cho nòng phun 4.
+221	Ngắn mạch SSR cho nòng phun 5.
+222	Ngắn mạch SSR cho nòng phun 6.
+223	Ngắn mạch SSR cho cổ lấy nhựa.
+224	Ngắn mạch SSR cho cổ lấy nhựa 2.
+225	Giám sát: ngắn mạch SSR điều khiển nhiệt khối phun.
+226	Ngắn mạch SSR cho tấm gá 1.
+227	Ngắn mạch SSR cho tấm gá 2.
+228	Giám sát: ngắn mạch SSR điều khiển nhiệt khối kẹp khuôn 1.
+229	Giám sát: ngắn mạch SSR điều khiển nhiệt khối kẹp khuôn 2.
+230	Ngắn mạch SSR khuôn 1.
+231	Ngắn mạch SSR khuôn 2.
+232	Mold 3 SSR short.
+233	Ngắn mạch SSR khuôn 4.
+234	Ngắn mạch SSR khuôn 5.
+235	Ngắn mạch SSR khuôn 6.
+236	Ngắn mạch SSR khuôn 7.
+237	Ngắn mạch SSR khuôn 8.
+238	Ngắn mạch SSR CH25.
+239	Ngắn mạch SSR CH26.
+240	Ngắn mạch SSR CH27.
+241	Ngắn mạch SSR CH28.
+242	Ngắn mạch SSR CH29.
+243	Ngắn mạch SSR CH30.
+244	Ngắn mạch SSR CH31.
+245	Ngắn mạch SSR CH32.
+246	Ngắn mạch SSR CH33.
+247	Ngắn mạch SSR CH34.
+248	Ngắn mạch SSR CH35.
+249	Ngắn mạch SSR CH36.
+250	Ngắn mạch SSR CH37.
+251	Ngắn mạch SSR CH38.
+252	Ngắn mạch SSR CH39.
+253	Ngắn mạch SSR CH40.
+254	Ngắn mạch SSR CH41.
+255	Ngắn mạch SSR CH42.
+256	Ngắn mạch SSR CH43.
+257	Ngắn mạch SSR CH44.
+258	Ngắn mạch SSR CH45.
+259	Ngắn mạch SSR CH46.
+260	Ngắn mạch SSR CH47.
+261	Ngắn mạch SSR CH48.
+262	Đứt (dây)/ngắn mạch điện trở gia nhiệt VP1 (phần mềm p.tích).
+263	Đứt (dây)/ngắn mạch điện trở gia nhiệt VP2 (phần mềm p.tích)..
+264	Đứt (dây)/ngắn mạch điện trở gia nhiệt bộ cđVP (phần mềm p.tích).
+265	Đứt (dây)/ngắn mạch điện trở gia nhiệt nòng 1(phần mềm p.tích).
+266	Đứt (dây)/ngắn mạch điện trở gia nhiệt nòng 2(phần mềm p.tích).
+267	Đứt (dây)/ngắn mạch điện trở gia nhiệt nòng 3(phần mềm p.tích).
+268	Đứt (dây)/ngắn mạch điện trở gia nhiệt nòng 4(phần mềm p.tích).
+269	Đứt (dây)/ngắn mạch điện trở gia nhiệt nòng 5(phần mềm p.tích).
+270	Đứt (dây)/ngắn mạch điện trở gia nhiệt nòng 6(phần mềm p.tích).
+271	Đứt (dây)/ngắn mạch điện trở gia nhiệt cổ lấy nhựa(phần mềm p.tích).
+272	Đứt (dây)/ngắn mạch điện trở gia nhiệt cổ lấy nhựa2(phần mềm p.tích).
+273	Đứt (dây)/ngắn mạch điều khiển nhiệt khối phun (phần mềm p.tích).
+274	Đứt (dây)/ngắn mạch điện trở gia nhiệt tấm gá1(phần mềm p.tích).
+275	Đứt (dây)/ngắn mạch điện trở gia nhiệt tấm gá2(phần mềm p.tích).
+276	Đứt (dây)/ngắn mạch cáp điều khiển nhiệt khối kẹp khuôn 1(phần mềm pt).
+277	Đứt (dây)/ngắn mạch cáp điều khiển nhiệt khối kẹp khuôn 2(phần mềm pt).
+278	Đứt (dây)/ngắn mạch trở gia nhiệt khuôn 1(phần mềm pt).
+279	Đứt (dây)/ngắn mạch trở gia nhiệt khuôn 2(phần mềm pt).
+280	Đứt (dây)/ngắn mạch trở gia nhiệt khuôn 3(phần mềm pt).
+281	Đứt (dây)/ngắn mạch trở gia nhiệt khuôn 4(phần mềm pt).
+282	Đứt (dây)/ngắn mạch trở gia nhiệt khuôn 5(phần mềm pt).
+283	Đứt (dây)/ngắn mạch trở gia nhiệt khuôn 6(phần mềm pt).
+284	Đứt (dây)/ngắn mạch trở gia nhiệt khuôn 7(phần mềm pt).
+285	Đứt (dây)/ngắn mạch trở gia nhiệt khuôn 8(phần mềm pt).
+286	Đứt (dây)/ngắn mạch trở gia nhiệt CH25 (phần mềm pt).
+287	Đứt (dây)/ngắn mạch trở gia nhiệt CH26 (phần mềm pt).
+288	Đứt (dây)/ngắn mạch trở gia nhiệt CH27 (phần mềm pt).
+289	Đứt (dây)/ngắn mạch trở gia nhiệt CH28 (phần mềm pt).
+290	Đứt (dây)/ngắn mạch trở gia nhiệt CH29 (phần mềm pt).
+291	Đứt (dây)/ngắn mạch trở gia nhiệt CH30 (phần mềm pt).
+292	Đứt (dây)/ngắn mạch trở gia nhiệt CH31 (phần mềm pt).
+293	Đứt (dây)/ngắn mạch trở gia nhiệt CH31 (phần mềm pt).
+294	Đứt (dây)/ngắn mạch trở gia nhiệt CH33 (phần mềm pt).
+295	Đứt (dây)/ngắn mạch trở gia nhiệt CH34 (phần mềm pt).
+296	Đứt (dây)/ngắn mạch trở gia nhiệt CH35 (phần mềm pt).
+297	Đứt (dây)/ngắn mạch trở gia nhiệt CH36 (phần mềm pt).
+298	Đứt (dây)/ngắn mạch trở gia nhiệt CH37 (phần mềm pt).
+299	Đứt (dây)/ngắn mạch trở gia nhiệt CH38 (phần mềm pt).
+300	Đứt (dây)/ngắn mạch trở gia nhiệt CH39 (phần mềm pt).
+301	Đứt (dây)/ngắn mạch trở gia nhiệt CH40 (phần mềm pt)
+302	Đứt (dây)/ngắn mạch trở gia nhiệt CH41 (phần mềm pt)
+303	Đứt (dây)/ngắn mạch trở gia nhiệt CH42 (phần mềm pt)
+304	Đứt (dây)/ngắn mạch trở gia nhiệt CH43 (phần mềm pt)
+305	Đứt (dây)/ngắn mạch trở gia nhiệt CH44 (phần mềm pt)
+306	Đứt (dây)/ngắn mạch trở gia nhiệt CH45 (phần mềm pt)
+307	Đứt (dây)/ngắn mạch trở gia nhiệt CH46 (phần mềm pt)
+308	Đứt (dây)/ngắn mạch trở gia nhiệt CH47 (phần mềm pt)
+309	Đứt (dây)/ngắn mạch trở gia nhiệt CH48 (phần mềm pt)
+310	Lỗi khối điều khiển nhiệt VP1.
+311	Lỗi khối điều khiển nhiệt VP2.
+312	Lỗi khối điều khiển nhiệt bộ cđVP.
+313	Lỗi khối điều khiển nhiệt nòng 1.
+314	Lỗi khối điều khiển nhiệt nòng 2.
+315	Lỗi khối điều khiển nhiệt nòng 3.
+316	Lỗi khối điều khiển nhiệt nòng 4.
+317	Lỗi khối điều khiển nhiệt nòng 5.
+318	Lỗi khối điều khiển nhiệt nòng 6.
+319	Lỗi khối điều khiển nhiệt cổ lấy nhựa.
+320	Lỗi khối điều khiển nhiệt cổ lấy nhựa 2.
+321	Giám sát: lỗi khối điều khiển nhiệt khối phun.
+322	Lỗi khối điều khiển nhiệt Mặt gá 1.
+323	Lỗi khối điều khiển nhiệt Mặt gá 2.
+324	Giám sát: lỗi khối điều khiển nhiệt khối kẹp khuôn 1.
+325	Giám sát: lỗi khối điều khiển nhiệt khối kẹp khuôn 2.
+326	Lỗi khối điều khiển nhiệt Khuôn 1.
+327	Lỗi khối điều khiển nhiệt Khuôn 2.
+328	Lỗi khối điều khiển nhiệt Khuôn 3.
+329	Lỗi khối điều khiển nhiệt Khuôn 4.
+330	Lỗi khối điều khiển nhiệt Khuôn 5.
+331	Lỗi khối điều khiển nhiệt Khuôn 6.
+332	Lỗi khối điều khiển nhiệt Khuôn 7.
+333	Lỗi khối điều khiển nhiệt Khuôn 8.
+334	Lỗi khối điều khiển nhiệt CH25.
+335	Lỗi khối điều khiển nhiệt CH26.
+336	Lỗi khối điều khiển nhiệt CH27.
+337	Lỗi khối điều khiển nhiệt CH28.
+338	Lỗi khối điều khiển nhiệt CH29.
+339	Lỗi khối điều khiển nhiệt CH30.
+340	Lỗi khối điều khiển nhiệt CH31.
+341	Lỗi khối điều khiển nhiệt CH32.
+342	Lỗi khối điều khiển nhiệt CH33.
+343	Lỗi khối điều khiển nhiệt CH34.
+344	Lỗi khối điều khiển nhiệt CH35.
+345	Lỗi khối điều khiển nhiệt CH36.
+346	Lỗi khối điều khiển nhiệt CH37.
+347	Lỗi khối điều khiển nhiệt CH38.
+348	Lỗi khối điều khiển nhiệt CH39.
+349	Lỗi khối điều khiển nhiệt CH40.
+350	Lỗi khối điều khiển nhiệt CH41.
+351	Lỗi khối điều khiển nhiệt CH42.
+352	Lỗi khối điều khiển nhiệt CH43.
+353	Lỗi khối điều khiển nhiệt CH44.
+354	Lỗi khối điều khiển nhiệt CH45.
+355	Lỗi khối điều khiển nhiệt CH46.
+356	Lỗi khối điều khiển nhiệt CH47.
+357	Lỗi khối điều khiển nhiệt CH48.
+358	Lỗi phần mềm trên Bộ điều khiển nhiệt 01.
+359	Lỗi phần mềm trên Bộ điều khiển nhiệt 02.
+360	Lỗi phần mềm trên Bộ điều khiển nhiệt 03.
+361	Lỗi phần mềm trên Bộ điều khiển kênh dẫn/nhiệt 04.
+362	Lỗi phần mềm trên Bộ điều khiển nhiệt 05.
+363	Lỗi phần mềm trên Bộ điều khiển nhiệt 06.
+364	Lỗi phần mềm trên Bộ điều khiển nhiệt 07.
+365	Lỗi phần mềm trên Bộ điều khiển nhiệt 08.
+366	Lỗi phần mềm trên Bộ điều khiển nhiệt 09.
+367	Lỗi phần mềm trên Bộ điều khiển nhiệt 10.
+368	Lỗi phần mềm trên Bộ điều khiển nhiệt 11.
+369	Lỗi phần mềm trên Bộ điều khiển nhiệt 12.
+370	Lỗi phần mềm trên Bộ điều khiển nhiệt 13.
+371	Lỗi phần mềm trên Bộ điều khiển nhiệt 14.
+372	Lỗi phần mềm trên Bộ điều khiển nhiệt 15.
+373	Lỗi phần mềm trên Bộ điều khiển nhiệt 16.
+374	Lỗi phần mềm trên Bộ điều khiển nhiệt 17.
+375	Lỗi phần mềm trên Bộ điều khiển nhiệt 18.
+376	Lỗi phần mềm trên Bộ điều khiển nhiệt 19.
+377	Lỗi phần mềm trên Bộ điều khiển nhiệt 20.
+378	Lỗi phần mềm trên Bộ điều khiển nhiệt 21.
+379	Lỗi phần mềm trên Bộ điều khiển nhiệt 22.
+380	Lỗi phần mềm trên Bộ điều khiển nhiệt 23.
+381	Lỗi phần mềm trên Bộ điều khiển nhiệt 24.
+382	Lỗi phần mềm trên Bộ điều khiển nhiệt 25.
+383	Lỗi phần mềm trên Bộ điều khiển nhiệt 26.
+384	Lỗi phần mềm trên Bộ điều khiển nhiệt 27.
+385	Lỗi phần mềm trên Bộ điều khiển nhiệt 28.
+386	Lỗi phần mềm trên Bộ điều khiển nhiệt 29.
+387	Lỗi phần mềm trên Bộ điều khiển nhiệt 30.
+388	Lỗi phần mềm trên Bộ điều khiển nhiệt 31.
+389	Lỗi phần mềm trên Bộ điều khiển nhiệt 32.
+390	Lỗi phần mềm trên Bộ điều khiển nhiệt 33.
+391	Lỗi phần mềm trên Bộ điều khiển nhiệt 34.
+392	Lỗi phần mềm trên Bộ điều khiển nhiệt 35.
+393	Lỗi phần mềm trên Bộ điều khiển nhiệt 36.
+394	Lỗi phần mềm trên Bộ điều khiển nhiệt 37.
+395	Lỗi phần mềm trên Bộ điều khiển nhiệt 38.
+396	Lỗi phần mềm trên Bộ điều khiển nhiệt 39.
+397	Lỗi phần mềm trên Bộ điều khiển nhiệt 40.
+398	Lỗi phần mềm trên Bộ điều khiển nhiệt 41.
+399	Lỗi phần mềm trên Bộ điều khiển nhiệt 42.
+400	Lỗi phần mềm trên Bộ điều khiển nhiệt 43.
+401	Lỗi phần mềm trên Bộ điều khiển nhiệt 44.
+402	Lỗi phần mềm trên Bộ điều khiển nhiệt 45.
+403	Lỗi phần mềm trên Bộ điều khiển nhiệt 46.
+404	Lỗi phần mềm trên Bộ điều khiển nhiệt 47.
+405	Lỗi phần mềm trên Bộ điều khiển nhiệt 48.
+406	Lỗi giao tiếp Bộ điều khiển nhiệt 01.
+407	Lỗi giao tiếp Bộ điều khiển nhiệt 02.
+408	Lỗi giao tiếp Bộ điều khiển nhiệt 03.
+409	Lỗi giao tiếp Bộ điều khiển kênh dẫn/nhiệt 04.
+410	Lỗi giao tiếp Bộ điều khiển nhiệt 05.
+411	Lỗi giao tiếp Bộ điều khiển nhiệt 06.
+412	Lỗi giao tiếp Bộ điều khiển nhiệt 07.
+413	Lỗi giao tiếp Bộ điều khiển nhiệt 08.
+414	Lỗi giao tiếp Bộ điều khiển nhiệt 09.
+415	Lỗi giao tiếp Bộ điều khiển nhiệt 10.
+416	Lỗi giao tiếp Bộ điều khiển nhiệt 11.
+417	Lỗi giao tiếp Bộ điều khiển nhiệt 12.
+418	Lỗi giao tiếp Bộ điều khiển nhiệt 13.
+419	Lỗi giao tiếp Bộ điều khiển nhiệt 14.
+420	Lỗi giao tiếp Bộ điều khiển nhiệt 15.
+421	Lỗi giao tiếp Bộ điều khiển nhiệt 16.
+422	Lỗi giao tiếp Bộ điều khiển nhiệt 17.
+423	Lỗi giao tiếp Bộ điều khiển nhiệt 18.
+424	Lỗi giao tiếp Bộ điều khiển nhiệt 19.
+425	Lỗi giao tiếp Bộ điều khiển nhiệt 20.
+426	Lỗi giao tiếp Bộ điều khiển nhiệt 21.
+427	Lỗi giao tiếp Bộ điều khiển nhiệt 22.
+428	Lỗi giao tiếp Bộ điều khiển nhiệt 23.
+429	Lỗi giao tiếp Bộ điều khiển nhiệt 24.
+430	Lỗi giao tiếp Bộ điều khiển nhiệt 25.
+431	Lỗi giao tiếp Bộ điều khiển nhiệt 26.
+432	Lỗi giao tiếp Bộ điều khiển nhiệt 27.
+433	Lỗi giao tiếp Bộ điều khiển nhiệt 28.
+434	Lỗi giao tiếp Bộ điều khiển nhiệt 29.
+435	Lỗi giao tiếp Bộ điều khiển nhiệt 30.
+436	Lỗi giao tiếp Bộ điều khiển nhiệt 31.
+437	Lỗi giao tiếp Bộ điều khiển nhiệt 32.
+438	Lỗi giao tiếp Bộ điều khiển nhiệt 33.
+439	Lỗi giao tiếp Bộ điều khiển nhiệt 34.
+440	Lỗi giao tiếp Bộ điều khiển nhiệt 35.
+441	Lỗi giao tiếp Bộ điều khiển nhiệt 36.
+442	Lỗi giao tiếp Bộ điều khiển nhiệt 37.
+443	Lỗi giao tiếp Bộ điều khiển nhiệt 38.
+444	Lỗi giao tiếp Bộ điều khiển nhiệt 39.
+445	Lỗi giao tiếp Bộ điều khiển nhiệt 40.
+446	Lỗi giao tiếp Bộ điều khiển nhiệt 41.
+447	Lỗi giao tiếp Bộ điều khiển nhiệt 42.
+448	Lỗi giao tiếp Bộ điều khiển nhiệt 43.
+449	Lỗi giao tiếp Bộ điều khiển nhiệt 44.
+450	Lỗi giao tiếp Bộ điều khiển nhiệt 45.
+451	Lỗi giao tiếp Bộ điều khiển nhiệt 46.
+452	Lỗi giao tiếp Bộ điều khiển nhiệt 47.
+453	Lỗi giao tiếp Bộ điều khiển nhiệt 48.
+454	Lỗi phần cứng Bộ điều khiển nhiệt 01.
+455	Lỗi phần cứng Bộ điều khiển nhiệt 02.
+456	Lỗi phần cứng Bộ điều khiển nhiệt 02.
+457	Lỗi phần cứng trên %s (vùng 01-06).
+458	Lỗi phần cứng trên %s (vùng 07-12).
+459	Lỗi phần cứng trên %s (vùng 13-18).
+460	Lỗi phần cứng trên %s (vùng 19-24).
+461	Lỗi phần cứng trên %s (vùng 25-30).
+462	Lỗi phần cứng trên %s (vùng 31-36).
+463	Lỗi phần cứng trên %s (vùng 37-42).
+464	Lỗi phần cứng trên %s (vùng 43-48).
+465	Lỗi phần cứng Bộ điều khiển nhiệt 12.
+466	Lỗi phần cứng Bộ điều khiển nhiệt 13.
+467	Lỗi phần cứng Bộ điều khiển nhiệt 14.
+468	Lỗi phần cứng Bộ điều khiển nhiệt 15.
+469	Lỗi phần cứng Bộ điều khiển nhiệt 16.
+470	Lỗi phần cứng Bộ điều khiển nhiệt 17.
+471	Lỗi phần cứng Bộ điều khiển nhiệt 18.
+472	Lỗi phần cứng Bộ điều khiển nhiệt 19.
+473	Lỗi phần cứng Bộ điều khiển nhiệt 20.
+474	Lỗi phần cứng Bộ điều khiển nhiệt 21.
+475	Lỗi phần cứng Bộ điều khiển nhiệt 22.
+476	Lỗi phần cứng Bộ điều khiển nhiệt 23.
+477	Lỗi phần cứng Bộ điều khiển nhiệt 24.
+478	Lỗi phần cứng Bộ điều khiển nhiệt 25.
+479	Lỗi phần cứng Bộ điều khiển nhiệt 26.
+480	Lỗi phần cứng Bộ điều khiển nhiệt 27.
+481	Lỗi phần cứng Bộ điều khiển nhiệt 28.
+482	Lỗi phần cứng Bộ điều khiển nhiệt 29.
+483	Lỗi phần cứng Bộ điều khiển nhiệt 30.
+484	Lỗi phần cứng Bộ điều khiển nhiệt 31.
+485	Lỗi phần cứng Bộ điều khiển nhiệt 32.
+486	Lỗi phần cứng Bộ điều khiển nhiệt 33.
+487	Lỗi phần cứng Bộ điều khiển nhiệt 34.
+488	Lỗi phần cứng Bộ điều khiển nhiệt 35.
+489	Lỗi phần cứng Bộ điều khiển nhiệt 36.
+490	Lỗi phần cứng Bộ điều khiển nhiệt 37.
+491	Lỗi phần cứng Bộ điều khiển nhiệt 38.
+492	Lỗi phần cứng Bộ điều khiển nhiệt 39.
+493	Lỗi phần cứng Bộ điều khiển nhiệt 40.
+494	Lỗi phần cứng Bộ điều khiển nhiệt 41.
+495	Lỗi phần cứng Bộ điều khiển nhiệt 42.
+496	Lỗi phần cứng Bộ điều khiển nhiệt 43.
+497	Lỗi phần cứng Bộ điều khiển nhiệt 44.
+498	Lỗi phần cứng Bộ điều khiển nhiệt 45.
+499	Lỗi phần cứng Bộ điều khiển nhiệt 46.
+500	Lỗi phần cứng Bộ điều khiển nhiệt 47.
+501	Lỗi phần cứng Bộ điều khiển nhiệt 48.
+502	Hết mỡ bôi trơn khối phun. Xoá lỗi trên màn hình bơm mỡ.
+503	Tắc ống dẫn tra mỡ khối phun. Xoá lỗi trên màn hình bơm mỡ.
+504	Hết mỡ bôi trơn khối kẹp khuôn 1. Xoá lỗi trên màn hình bơm mỡ.
+505	Lỗi áp suất mỡ khối kẹp khuôn 1. Xoá lỗi trên màn hình bơm mỡ.
+506	Hết mỡ bôi trơn khối kẹp khuôn 2. Xoá lỗi trên màn hình bơm mỡ.
+507	Lỗi áp suất mỡ khối kẹp khuôn 2. Xoá lỗi trên màn hình bơm mỡ.
+508	Lỗi bôi trơn khối phun. Vui lòng chạy bơm mỡ thủ công (cấm gia công).
+509	Lỗi bôi trơn khối kẹp khuôn 1. Vui lòng chạy bơm mỡ thủ công (cấm gia công).
+510	Lỗi bôi trơn khối kẹp khuôn 2. Vui lòng chạy bơm mỡ thủ công (cấm gia công).
+511	Tái cân chỉnh áp suất phun không thành công (xả tự động).
+512	Hết nhựa (xả tự động).
+513	Tín hiệu nhiệt của Van cổng 1 TẮT khi đang vận hành.
+514	Tín hiệu nhiệt của Van cổng 2 TẮT khi đang vận hành.
+515	Tín hiệu nhiệt của Van cổng 3 TẮT khi đang vận hành.
+516	Tín hiệu nhiệt của Van cổng 4 TẮT khi đang vận hành.
+517	Lỗi áp suất Van cổng.
+518	Ủ nhiệt: nhiệt không giảm đúng thời gian dự tính (Nòng, VP).
+519	Vòi phun bị tắc.
+520	Lỗi áp suất cao bất thường trong nòng phun.
+521	Trục xoắn đã xoay trong tình trạng áp suất phản hồi cao.
+522	Lỗi áp suất cao trong khuôn.
+523	Không di chuyển được truc xoắn: nhựa chưa đủ độ tan chảy.
+524	Đã chuyển trạng thái khoá MOTION khi đang vận hành.
+525	Cửa phun bị mở khi đang vận hành.
+526	Nhựa nung chảy trong nòng phun quá lâu (gia nhiệt Nòng/VP).
+527	Lỗi truyền tham số cài đặt Servo.
+528	Lỗi khoá liên động Pin đẩy.
+529	Lỗi Camera giám sát.
+530	Tín hiệu cho phép phun đã TẮT.
+531	Lỗi máy lạnh tuần hoàn.
+532	Ủ nhiệt: nhiệt không giảm đúng thời gian dự tính (Khuôn).
+535	Lỗi cảm biến suất phun-Loadcell (Ngưng giám sát áp suất).
+536	Lỗi cảm biến suất phun-Loadcell (Quá mức).
+537	Lỗi cảm biến suất phun-Loadcell (Bộ khuếch đại).
+538	Lỗi cảm biến suất phun Loadcell (Mạch giao tiếp cảm biến).
+539	Thời gian chu kì ép bất thường.
+540	Sản phẩm ép hỏng liên tiếp.
+541	Lỗi dừng tức thời (Thiết bị ngoại vi 1).
+542	Lỗi dừng tức thời (Thiết bị ngoại vi 2).
+543	Lỗi dừng tức thời (Thiết bị ngoại vi 3).
+544	Lỗi dừng tức thời (Thiết bị ngoại vi 4).
+545	Dừng do hết chu kì (Thiết bị ngoại vi 1).
+546	Dừng do hết chu kì (Thiết bị ngoại vi 2).
+547	Dừng do hết chu kì (Thiết bị ngoại vi 3).
+548	Dừng do hết chu kì (Thiết bị ngoại vi 4).
+549	Dòng điện bất thường qua Động cơ trục xoắn khi phun nhựa.
+550	Gia nhiệt bị TẮT khi đang gia công.
+551	Quy trình ủ nhiệt khởi động khi đang gia công.
+552	Lỗi gửi chương trình Robot Fanuc.
+553	Robot Fanuc báo lỗi (Dừng khi hết chu kì).
+554	Robot Fanuc báo lỗi (Dừng tức thời).
+555	Nhiệt độ tăng trong quá trình ủ nhiệt (thấp).
+556	Động cơ phun không ngừng khi cửa an toàn bị mở (Chế độ MOTION-di chuyển).
+557	Đứt cầu chì ngõ ra điều khiển gá khuôn tự động - Auto Clamper.
+558	Đứt cầu chì ngõ vào điều khiển gá khuôn tự động - Auto Clamper.
+559	Thời gian đóng khuôn vượt ngưỡng cài đặt giám sát bảo vệ khuôn AI.
+560	Dữ liệu thông tin tham khảo đặt hàng bị lỗi.
+561	Thông tin đặt hàng không đúng: bộ màn hình LCD.
+562	Thông tin đặt hàng không đúng: bộ CNC.
+563	Thông tin đặt hàng không đúng (Phần mềm 3).
+564	Thông tin đặt hàng không đúng (Phần mềm 2).
+565	Thông tin đặt hàng không đúng (Phần mềm 1).
+566	Lỗi truy cập FROM.
+567	Dữ liệu thông tin máy bị lỗi.
+568	Lỗi bảo vệ pin đẩy AI khi đẩy pin.
+569	Thời gian đẩy pin vượt ngưỡng cài đặt giám sát bảo vệ pin đẩy AI.
+570	Lỗi gửi dữ liệu từ chức năng đánh giá tính chất nhựa -> Mold24i.
+571	Lỗi thời gian quy trình gia nhiệt (đánh giá tính chất nhựa).
+572	Lỗi thời gian quy trình lùi vòi phun (đánh giá tính chất nhựa).
+573	Lỗi thời gian quy trình tiến vòi phun (đánh giá tính chất nhựa).
+574	Lỗi thời gian ngắt quy trình đánh giá tính chất nhựa.
+575	Lỗi phun nhựa khi chạy chức năng đánh giá chất lượng nhựa.
+576	Lỗi thời gian đùn nhựa (chức năng đánh giá chất lượng nhựa).
+577	CB dừng tức thời (bộ điều khiển nhiệt).
+578	CB dừng tức thời (Tay gắp/Robot).
+579	CB dừng tức thời (Camera giám sát).
+580	CB dừng tức thời (bộ trữ SP).
+581	CB dừng tức thời (Đồng hồ lưu lượng).
+582	CB dừng tức thời (Máy sấy).
+583	Dừng khi hết chu kì gia công (Bộ điều khiển nhiệt).
+584	Dừng khi hết chu kì gia công (Tay gắp/Robot).
+585	Dừng khi hết chu kì gia công (Camera giám sát).
+586	Dừng khi hết chu kì gia công (Thiết bị trữ SP).
+587	Dừng khi hết chu kì (Đồng hồ lưu lượng).
+588	Dừng khi hết chu kì (Máy sấy).
+589	Tín hiệu hệ thống sẵn sàng SYSRDY duy trì BẬT khi cửa an toàn đã (SR Mate).
+590	Đã thay đổi cài đặt máy. Bắt buộc tắt máy rồi mở lại.
+591	Bộ đếm INT A vượt.
+592	Dừng khi hết chu kì (%s).
+593	Lỗi giao tiếp Kênh dẫn nóng.
+594	Chu kì áp suất phun lớn nhất bị kéo dài vượt ngưỡng cho phép.
+595	Lỗi áp suất phun quá cao 2.
+596	Dừng tức thời (Máy phát hiện kim loại).
+597	Dừng khi hết chu kì (Máy phát hiện kim loại).
+598	Nguồn điện điều khiển bị ngắt đột ngột (Lỗi mạch tắt nguồn máy).
+599	Nguồn điện điều khiển bị ngắt đột ngột (Lỗi phần mềm trên LCD).
+600	Lỗi Kiểm tra an toàn chéo.
+601	Lỗi giám sát khoá LD2.
+602	Lỗi giám sát KA17 và KA18.
+603	Lỗi giám sát khoá LD1.
+604	Lỗi giám sát EXOF(Y).
+605	Lỗi giám sát EXOF(A).
+606	Lỗi giám sát DRDY(X).
+607	Lỗi giám sát DRDY(C).
+608	Lỗi giám sát DRDY(Y).
+609	Lỗi giám sát DRDY(A).
+610	Lỗi giám sát KM2.
+611	Lỗi giám sát KA11 và KA12.
+612	Lỗi giám sát KM5.
+613	Lỗi giám sát KM6.
+614	Lỗi giám sát KA13 và KA14.
+615	Lỗi giám sát tín hiệu dừng khẩn cấp.
+616	Đứt cầu chì mạch Kiểm tra an toàn chéo (FU25).
+617	Lỗi giám sát KA19.
+618	Lỗi giám sát DRDY(U).
+619	Lỗi giám sát DRDY(V).
+620	CB dừng (từ Máy sấy).
+621	CB dừng (từ Máy lạnh).
+622	CB dừng (từ Khuôn 1).
+623	CB dừng (từ Khuôn 2).
+624	CB dừng (từ Khuôn 3).
+625	CB dừng (từ Khuôn 4).
+626	CB dừng (từ bộ nạp).
+627	CB dừng(từ đầu cấp).
+628	Lỗi Tham số. Kiểm tra lại kiểu máy và thông tin trên màn hình Thiết lập máy.
+629	Lỗi đường truyền dữ liệu với Tay gắp/Robot.
+630	Quá thời gian lấy mẫu tự động.
+631	Phát hiện đứt(dây) điện trở gia nhiệt (Kiểm tra phần cứng).
+632	Không thể vận hành. Tay robot đang phía trong khuôn.
+633	Không thể vận hành. Hãy kiểm tra vị trí tay gắp của Robot.
+634	Không thể vận hành. Hãy kiểm tra vị trí cánh tay Robot chạy.
+635	Lỗi: bảo vệ khuôn AI khi đang mở khuôn.
+636	Thời gian mở khuôn vượt ngưỡng cài đặt giám sát bảo vệ khuôn AI.
+637	Ngắn mạch trên đầu nối Rơ le cho Bộ gá khuôn tự động (KA1-ngõ ra an toàn).
+638	Ngắn mạch trên đầu nối Rơ le cho Bộ gá khuôn tự động (KA2,KA3-FG+FS).
+639	Ngắn mạch trên đầu nối Rơ le cho Bộ gá khuôn tự động (KA4, KA5-dừng khẩn cấp).
+640	SP lỗi (Chưa dùng).
+641	SP lỗi (Chưa dùng).
+642	SP lỗi (Giới hạn thời gian trên của chu kì ép).
+643	SP lỗi (Giới hạn thời gian dưới của chu kì ép).
+644	SP lỗi (Giới hạn trên thời gian phun nhựa).
+645	SP lỗi (Giới hạn dưới thời gian phun nhựa).
+646	SP lỗi (Giới hạn trên thời gian đùn nhựa).
+647	SP lỗi (Giới hạn dưới thời gian đùn nhựa).
+648	SP lỗi (Ngưỡng trên của lượng đệm nhỏ nhất).
+649	SP lỗi (ngưỡng dưới của lượng đệm nhỏ nhất).
+650	SP lỗi (ngưỡng trên của vị trí bắt đầu đùn).
+651	SP lỗi (ngưỡng dưới của vị trí bắt đầu đùn).
+652	SP lỗi (Ngưỡng trên của vị trí bắt đầu phun).
+653	SP lỗi (Ngưỡng dưới của vị trí bắt đầu phun).
+654	SP lỗi (Ngưỡng trên của lượng phun).
+655	SP lỗi (Ngưỡng dưới của lượng phun).
+656	SP lỗi (Ngưỡng trên của vị trí chuyển đổi V-P).
+657	SP lỗi (Ngưỡng dưới của vị trí chuyển đổi V-P).
+658	SP lỗi (Ngưỡng trên của vận tốc chuyển đổi V-P).
+659	SP lỗi (Ngưỡng dưới của vận tốc chuyển đổi V-P).
+660	SP lỗi (Ngưỡng trên của áp suất phun khi bắt đầu).
+661	SP lỗi (Ngưỡng dưới của áp suất phun khi bắt đầu).
+662	SP lỗi (Ngưỡng trên của áp suất chuyển đổi V-P).
+663	SP lỗi (Ngưỡng dưới của áp suất chuyển đổi V-P).
+664	SP lỗi (Ngưỡng trên thời gian phun tối đa).
+665	SP lỗi (Ngưỡng dưới thời gian phun tối đa).
+666	SP lỗi (Ngưỡng trên vị trí phun tối đa).
+667	SP lỗi (Ngưỡng dưới vị trí phun tối đa).
+668	SP lỗi (Ngưỡng trên áp suất phun tối đa).
+669	SP lỗi (Ngưỡng dưới áp suất phun tối đa).
+670	SP lỗi (Ngưỡng trên của giám sát áp suất 1).
+671	SP lỗi (Ngưỡng dưới của giám sát áp suất 1).
+672	SP lỗi (Ngưỡng trên của giám sát áp suất 2).
+673	SP lỗi (Ngưỡng dưới của giám sát áp suất 2).
+674	SP lỗi (Ngưỡng trên của giám sát áp suất 3).
+675	SP lỗi (Ngưỡng dưới của giám sát áp suất 3).
+676	SP lỗi (Ngưỡng trên của giám sát áp suất 4).
+677	SP lỗi (Ngưỡng dưới của giám sát áp suất 4).
+678	SP lỗi (Ngưỡng trên của giám sát áp suất 5).
+679	SP lỗi (Ngưỡng dưới của giám sát áp suất 5).
+680	SP lỗi (Ngưỡng trên của lực đùn 1).
+681	SP lỗi (Ngưỡng dưới của lực đùn 1).
+682	SP lỗi (Ngưỡng trên của lực đùn 2).
+683	SP lỗi (Ngưỡng dưới của lực đùn 2).
+684	SP lỗi (Ngưỡng trên của lực đùn 3).
+685	SP lỗi (Ngưỡng dưới của lực đùn 3).
+686	SP lỗi (Ngưỡng trên của lực đùn 4).
+687	SP lỗi (Ngưỡng dưới của lực đùn 4).
+688	SP lỗi (Ngưỡng trên của lực đùn 5).
+689	SP lỗi (Ngưỡng dưới của lực đùn 5).
+690	SP lỗi (Ngưỡng trên của lực đùn).
+691	SP lỗi (Ngưỡng dưới của lực đùn).
+692	SP lỗi (Ngưỡng trên của thời gian đóng khuôn).
+693	SP lỗi (Ngưỡng dưới của thời gian đóng khuôn).
+694	SP lỗi (Ngưỡng trên của thời gian khoá khuôn).
+695	SP lỗi (Ngưỡng dưới của thời gian khoá khuôn).
+696	SP lỗi (Ngưỡng trên của đỉnh thời gian cđ AD-CH1).
+697	SP lỗi (Ngưỡng dưới của đỉnh thời gian cđ AD-CH1).
+698	SP lỗi (Ngưỡng trên của đỉnh thời gian cđ AD-CH2).
+699	SP lỗi (Ngưỡng dưới của đỉnh thời gian cđ AD-CH2).
+700	SP lỗi (Ngưỡng trên của đỉnh thời gian cđ AD-CH3).
+701	SP lỗi (Ngưỡng dưới của đỉnh thời gian cđ AD-CH3).
+702	SP lỗi (Ngưỡng trên của đỉnh thời gian cđ AD-CH4).
+703	SP lỗi (Ngưỡng dưới của đỉnh thời gian cđ AD-CH4).
+704	SP lỗi (Ngưỡng trên của vị trí đỉnh AD-CH1).
+705	SP lỗi (Ngưỡng dưới của vị trí đỉnh AD-CH1).
+706	SP lỗi (Ngưỡng trên của vị trí đỉnh AD-CH2).
+707	SP lỗi (Ngưỡng dưới của vị trí đỉnh AD-CH2).
+708	SP lỗi (Ngưỡng trên của vị trí đỉnh AD-CH3).
+709	SP lỗi (Ngưỡng dưới của vị trí đỉnh AD-CH3).
+710	SP lỗi (Ngưỡng trên của vị trí đỉnh AD-CH4).
+711	SP lỗi (Ngưỡng dưới của vị trí đỉnh AD-CH4).
+712	SP lỗi (Ngưỡng trên của đỉnh AD-CH1).
+713	SP lỗi (Ngưỡng dưới của đỉnh AD-CH1).
+714	SP lỗi (Ngưỡng trên của đỉnh AD-CH2).
+715	SP lỗi (Ngưỡng dưới của đỉnh AD-CH2).
+716	SP lỗi (Ngưỡng trên của đỉnh AD-CH3).
+717	SP lỗi (Ngưỡng dưới của đỉnh AD-CH3).
+718	SP lỗi (Ngưỡng trên của đỉnh AD-CH4).
+719	SP lỗi (Ngưỡng dưới của đỉnh AD-CH3).
+720	SP lỗi (Ngưỡng trên của khoảng lấy nhựa).
+721	SP lỗi (Ngưỡng dưới của khoảng lấy nhựa).
+722	SP lỗi (Ngưỡng trên của đỉnh cđ AD-CH6).
+723	SP lỗi (Ngưỡng dưới của đỉnh cđ AD-CH6).
+724	SP lỗi (Ngưỡng trên mở khuôn cố định).
+725	SP lỗi (Ngưỡng dưới mở khuôn cố định).
+726	SP lỗi (Ngưỡng trên của đỉnh AD-CH7).
+727	SP lỗi (Ngưỡng dưới của đỉnh AD-CH7).
+728	SP lỗi (Ngưỡng trên của dđộng mở khuôn).
+729	SP lỗi (Ngưỡng dưới của dđộng mở khuôn).
+730	SP lỗi (Ngưỡng trên của thời gian nung chảy nhựa).
+731	SP lỗi (Ngưỡng dưới của thời gian nung chảy nhựa).
+732	SP lỗi (Ngưỡng trên của khoảng ép).
+733	SP lỗi (Ngưỡng dưới của khoảng ép).
+734	SP lỗi (Ngưỡng trên của áp suất ép).
+735	SP lỗi (Ngưỡng dưới của áp suất nén).
+736	SP lỗi (Ngưỡng trên điều chỉnh V-P).
+737	SP lỗi (Ngưỡng dưới điều chỉnh V-P).
+738	SP lỗi (Ngưỡng trên của áp suất đỉnh dòng nhựa).
+739	SP lỗi (Ngưỡng dưới của áp suất đỉnh dòng nhựa).
+740	SP lỗi (Ngưỡng trên của lưu lượng ngược)
+741	SP lỗi (Ngưỡng dưới của lưu lượng ngược)
+742	SP lỗi (Ngưỡng trên của TG dòng chảy tối đa).
+743	SP lỗi (Ngưỡng dưới của TG dòng chảy tối đa).
+744	SP lỗi (Ngưỡng trên của vt đỉnh dòng)
+745	SP lỗi (Ngưỡng dưới của vt đỉnh dòng)
+746	SP lỗi (Ngưỡng trên của thời gian lấy).
+747	SP lỗi (Ngưỡng dưới của thời gian lấy).
+748	SP lỗi (Ngưỡng trên đỉnh AD-CH1).
+749	SP lỗi (Ngưỡng dưới đỉnh AD-CH1).
+750	SP lỗi (Ngưỡng trên đáy AD-CH1).
+751	SP lỗi (Ngưỡng dưới đáy AD-CH1).
+752	SP lỗi (Ngưỡng trên trung bình AD-CH1).
+753	SP lỗi (Ngưỡng dưới trung bình AD-CH1).
+754	SP lỗi (Ngưỡng trên đỉnh AD-CH2).
+755	SP lỗi (Ngưỡng dưới đỉnh AD-CH2).
+756	SP lỗi (Ngưỡng trên đáy AD-CH2).
+757	SP lỗi (Ngưỡng dưới đáy AD-CH2).
+758	SP lỗi (Ngưỡng trên trung bình AD-CH2).
+759	SP lỗi (Ngưỡng dưới trung bình AD-CH2).
+760	SP lỗi (Ngưỡng trên đỉnh AD-CH3).
+761	SP lỗi (Ngưỡng dưới đỉnh AD-CH3).
+762	SP lỗi (Ngưỡng trên đáy AD-CH3).
+763	SP lỗi (Ngưỡng dưới đáy AD-CH3).
+764	SP lỗi (Ngưỡng trên trung bình AD-CH3).
+765	SP lỗi (Ngưỡng dưới trung bình AD-CH3).
+766	SP lỗi (Ngưỡng trên đỉnh AD-CH4).
+767	SP lỗi (Ngưỡng dưới đỉnh AD-CH4).
+800	Lỗi tín hiệu vào kiểm tra kẹp (di động 1) (LSB1).
+801	Lỗi tín hiệu vào kiểm tra kẹp (di động 2) (LSB2).
+802	Lỗi tín hiệu vào kiểm tra kẹp (di động 3) (LSB3).
+803	Lỗi tín hiệu vào kiểm tra kẹp (di động 4) (LSB4).
+804	Lỗi tín hiệu vào kiểm tra mở kẹp (di động 1) (LSB5).
+805	Lỗi tín hiệu vào kiểm tra mở kẹp (di động 2) (LSB6).
+806	Lỗi tín hiệu vào kiểm tra mở kẹp (di động 3) (LSB7).
+807	Lỗi tín hiệu vào kiểm tra mở kẹp (di động 4) (LSB8).
+808	Lỗi tín hiệu vào kiểm tra kẹp (cố định 1) (LSA1).
+809	Lỗi tín hiệu vào kiểm tra kẹp (cố định 2) (LSA2).
+810	Lỗi tín hiệu vào kiểm tra kẹp (cố định 3) (LSA3).
+811	Lỗi tín hiệu vào kiểm tra kẹp (cố định 4) (LSA4).
+812	Lỗi tín hiệu vào kiểm tra mở kẹp (cố định 1) (LSA5).
+813	Lỗi tín hiệu vào kiểm tra mở kẹp (cố định 2) (LSA6).
+814	Lỗi tín hiệu vào kiểm tra mở kẹp (cố định 3) (LSA7).
+815	Lỗi tín hiệu vào kiểm tra mở kẹp (cố định 4) (LSA8).
+816	Lỗi cảm biến áp suất (di động) (SL2)
+817	Lỗi cảm biến áp suất (cố định) (SL1)
+818	Lỗi công tắc báo có khuôn phía di động(LSB19).
+819	Lỗi công tắc báo có khuôn phía cố định(LSB19).
+820	Lỗi công tắc kt tháo Pin định vị (LSA18).
+821	Lỗi công tắc kt vào Pin định vị (LSA17).
+824	Cài đặt trục servo tháo ren đã thay đổi. Hãy tắt máy.
+825	Tham số cài đặt trục servo tháo ren không đúng.
+826	Canh chỉnh lại áp suất thất bại.
+827	Áp sau giảm áp trên ngưỡng cài đặt (Định lượng chính xác 3-PM3).
+828	Tham số cài đặt & số tt công tắc cửa phun không khớp.
+829	Tín hiệu báo lỗi Robot Fanuc đang BẬT.
+830	Lỗi: Pin cho Robot Fanuc.
+831	Cảm biến xâm nhập khu vực của robot Fanuc (Dừng khi hết chu kì).
+832	Cảm biến xâm nhập khu vực của robot Fanuc (Dừng tức thời).
+833	Công tắc phản hồi thu pin đẩy bị nối tắt.
+834	Lỗi giao tiếp trên bộ điều khiển nhiệt độ.
+835	Khối phun bị xoay khi vận hành.
+836	Hết mỡ bôi trơn. Xoá lỗi trong màn hình bơm mỡ.
+837	Áp suất mỡ bôi trơn bất thường. Xoá lỗi trong màn hình bơm mỡ.
+838	Lỗi bơm mỡ. Hãy tiến hành bơm mỡ thủ công (Cấm chu kì gia công).
+840	Vòi phun/bộ chuyển đổi VP không hợp. Hãy chạy ch.năng Thay trục xoắn Screw Change.
+841	Dính tiếp điểm rơ le điều khiển KM2 - KA18.
+842	Lỗi giám sát tín hiệu dừng khẩn cấp trên Servo Amplifier (X).
+843	Lỗi giám sát tín hiệu dừng khẩn cấp trên Servo Amplifier (C).
+844	Lỗi giám sát tín hiệu dừng khẩn cấp trên Servo Amplifier (U).
+845	Lỗi giám sát tín hiệu dừng khẩn cấp trên Servo Amplifier (V).
+846	Lỗi giám sát tín hiệu dừng khẩn cấp trên Servo Amplifier (W).
+847	Lỗi giám sát tín hiệu dừng khẩn cấp trên Servo Amplifier (Y).
+848	Lỗi giám sát tín hiệu dừng khẩn cấp trên Servo Amplifier (A).
+849	Đã thao tác cửa bảo vệ khi máy đang chạy.
+850	Lỗi mạch rơ le cho cửa an toàn (KA31).
+851	Nhiệt độ biến áp tăng quá cao.
+852	Thao tác đóng khuôn bị ngắt ngang (Tín hiệu ngõ vào).
+853	Giám sát áp suất 1: có lỗi.
+854	Giám sát áp suất 2: có lỗi.
+855	Giám sát áp suất 3: có lỗi.
+856	Giám sát áp suất 4: có lỗi.
+857	Giám sát áp suất 5: có lỗi.
+858	Đã thay đổi thông số bộ kẹp khuôn tự động. Vui lòng kiểm tra dây kết nối.
+859	Áp suất phun thực tế vượt quá ngưỡng bảo vệ.
+860	Lỗi giám sát EXOF(W).
+861	Lỗi giám sát DRDY(W).
+862	Lỗi trên khối phun phụ.
+863	Tín hiệu sẵn sàng chu kì gia công bị TẮT (Khối phun phụ).
+864	Lỗi trên mạch phanh (thắng) cho trục servo phụ trợ (FU26).
+865	Lỗi trên mạch phanh (thắng) cho trục servo phụ trợ (KM26).
+866	Lỗi tham số cài đặt (tăng tốc đóng mở khuôn).
+867	Lỗi kết hợp phần mềm không đúng.
+868	Nhiệt độ %s vượt quá ngưỡng cảnh báo.
+869	Lỗi dừng tức thời (từ Kênh dẫn nóng).
+870	Lỗi dừng cuối chu kì (kênh dẫn nóng).
+871	Lỗi trạng thái ngoại vi (duy trì chu kì kênh dẫn nóng).
+872	Nhiệt độ tăng cao khi gia công (%s).
+873	Nhiệt độ xuống thấp khi đang vận hành (%s).
+874	Nhiệt độ %s quá cao.
+875	Đứt (dây) gia nhiệt (Kênh dẫn nóng vùng 1-6).
+876	Đứt (dây) gia nhiệt (Kênh dẫn nóng vùng 7-12).
+877	Đứt (dây) gia nhiệt (Kênh dẫn nóng vùng 13-18).
+878	Đứt (dây) gia nhiệt (Kênh dẫn nóng vùng 19-24).
+879	Quá thời gian Intrusion.
+880	Yêu cầu dừng khi hết chu kì bởi chức năng giám sát & phân tích lỗi.
+881	Lỗi bảo vệ khuôn trong quá trình thử lại.
+882	Quá trình thử lại bị ngắt ngang.
+883	Lỗi áp suất phản hồi Intrusion.
+884	Đo khuôn tự động có lò xo bị lỗi. Hãy tăng chiều dày khuôn thủ công rồi thử lại.
+885	Lỗi mạch điều khiển nhiệt độ. Ngưng giám sát nhiệt độ (Vòi/Nòng phun).
+886	Lỗi mạch điều khiển nhiệt độ. Ngưng giám sát nhiệt độ (Khuôn).
+887	Lỗi mạch điều khiển nhiệt độ. Ngưng giám sát nhiệt độ (Bộ ĐK nhiệt 3).
+888	Lỗi mạch điều khiển nhiệt độ. Ngưng giám sát nhiệt độ (Kênh dẫn 1).
+889	Lỗi mạch điều khiển nhiệt độ. Ngưng giám sát nhiệt độ (Kênh dẫn 2).
+890	Lỗi mạch điều khiển nhiệt độ. Ngưng giám sát nhiệt độ (Kênh dẫn 3).
+891	Lỗi mạch điều khiển nhiệt độ. Ngưng giám sát nhiệt độ (Kênh dẫn 4).
+892	Loại biến tần không phù hợp. Hồi tiếp động cơ chỉnh khuôn không sử dụng được.
+893	Hãy chạy chức năng bù trừ điểm 0 cho tấm gá.
+894	Lỗi phản hồi từ động cơ đo khuôn: Encoder không dùng được.
+895	Hãy chạy chức năng bù trừ điểm 0 cho động cơ đo khuôn.
+897	Lỗi tốc độ lui trục xoắn (nhựa chưa tan chảy).
+898	Không lùi được trục xoắn do nhựa không nóng chảy.
+899	Đứt (dây)/ngắn mạch gia nhiệt %s(Kiểm tra bằng phần mềm).
+900	Hết mỡ bôi trơn khối phun. Xoá lỗi trong màn hình bơm mỡ.
+901	Lỗi áp suất mỡ bôi trơn khối phun. Xoá lỗi trong màn hình bơm mỡ.
+902	Hết mỡ bôi trơn khối khuôn. Xoá lỗi trong màn hình bơm mỡ.
+903	Lỗi áp suất mỡ bôi trơn khối khuôn. Xoá lỗi trong màn hình bơm mỡ.
+904	Lỗi bơm mỡ khối phun. Hãy chạy bơm mỡ thủ công (cấm chu kì gia công).
+905	Lỗi bơm mỡ bộ phận khuôn. Hãy bơm mỡ thủ công (cấm chu kì gia công).
+906	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 01 (Kiểm tra bằng phần mềm).
+907	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 02 (Kiểm tra bằng phần mềm).
+908	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 03 (Kiểm tra bằng phần mềm).
+909	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 04 (Kiểm tra bằng phần mềm).
+910	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 05 (Kiểm tra bằng phần mềm).
+911	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 04 (Kiểm tra bằng phần mềm).
+912	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 07 (Kiểm tra bằng phần mềm).
+913	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 08 (Kiểm tra bằng phần mềm).
+914	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 09 (Kiểm tra bằng phần mềm).
+915	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 10 (Kiểm tra bằng phần mềm).
+916	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 11 (Kiểm tra bằng phần mềm).
+917	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 12 (Kiểm tra bằng phần mềm).
+918	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 13 (Kiểm tra bằng phần mềm).
+919	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 14 (Kiểm tra bằng phần mềm).
+920	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 15 (Kiểm tra bằng phần mềm).
+921	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 16 (Kiểm tra bằng phần mềm).
+922	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 17 (Kiểm tra bằng phần mềm).
+923	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 18 (Kiểm tra bằng phần mềm).
+924	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 19 (Kiểm tra bằng phần mềm).
+925	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 20 (Kiểm tra bằng phần mềm).
+926	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 21 (Kiểm tra bằng phần mềm).
+927	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 22 (Kiểm tra bằng phần mềm).
+928	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 23 (Kiểm tra bằng phần mềm).
+929	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 24 (Kiểm tra bằng phần mềm).
+930	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 25 (Kiểm tra bằng phần mềm).
+931	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 26 (Kiểm tra bằng phần mềm).
+932	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 27 (Kiểm tra bằng phần mềm).
+933	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 28 (Kiểm tra bằng phần mềm).
+934	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 29 (Kiểm tra bằng phần mềm).
+935	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 30 (Kiểm tra bằng phần mềm).
+936	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 31 (Kiểm tra bằng phần mềm).
+937	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 32 (Kiểm tra bằng phần mềm).
+938	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 33 (Kiểm tra bằng phần mềm).
+939	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 34 (Kiểm tra bằng phần mềm).
+940	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 35 (Kiểm tra bằng phần mềm).
+941	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 36 (Kiểm tra bằng phần mềm).
+942	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 37 (Kiểm tra bằng phần mềm).
+943	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 38 (Kiểm tra bằng phần mềm).
+944	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 39 (Kiểm tra bằng phần mềm).
+945	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 40 (Kiểm tra bằng phần mềm).
+946	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 41 (Kiểm tra bằng phần mềm).
+947	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 42 (Kiểm tra bằng phần mềm).
+948	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 43 (Kiểm tra bằng phần mềm).
+949	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 44 (Kiểm tra bằng phần mềm).
+950	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 45 (Kiểm tra bằng phần mềm).
+951	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 46 (Kiểm tra bằng phần mềm).
+952	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 47 (Kiểm tra bằng phần mềm).
+953	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn 48 (Kiểm tra bằng phần mềm).
+954	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn (Vùng 1-6).
+955	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn (Vùng 7-12).
+956	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn (Vùng 13-18).
+957	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn (Vùng 19-24).
+958	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn (Vùng 25-30).
+959	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn (Vùng 31-36).
+960	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn (Vùng 37-42).
+961	Đứt (dây)/ngắn mạch gia nhiệt kênh dẫn (Vùng 43-48).
+962	Điều chỉnh lực kẹp trong chu kì thất bại. Hãy chạy lại đo khuôn tự động.
+963	Lỗi cảm biến lực kẹp khuôn.
+964	Ngắt ngang chức năng đo khuôn tự động (Tính độ dày khuôn bị lỗi).
+965	Ngắt ngang chức năng đo khuôn tự động (Cài đặt độ dày khuôn bị lỗi).
+966	Hoàn tất đo khuôn tự động không dùng chức năng đo chính xác.
+967	Áp suất xả chậm (tự động xả áp).
+968	Quá hành trình (Trục servo phụ trợ 1).
+969	Quá hành trình (Trục servo phụ trợ 2).
+970	Ngắt ngang quá trình đóng cửa sau (Hệ thống mở cửa tự động).
+971	Ngắt ngang quá trình mở cửa sau (Hệ thống mở cửa tự động).
+972	Ngắt ngang quá trình đóng cửa trước (Hệ thống mở cửa tự động).
+973	Ngắt ngang quá trình mở cửa trước (Hệ thống mở cửa tự động).
+974	Tham số cài đặt và phiên bản phần mềm không khớp.
+975	Lỗi kẹp khuôn tự động khi vận hành (phía cố định).
+976	Lỗi kẹp khuôn tự động khi vận hành (phía di động).
+977	Lỗi thiết bị thay khuôn.
+978	Lượng đ.chỉnh điểm 0 của AD-CH1 quá lớn. Hãy chỉnh điểm 0 cho cảm biến.
+979	Lượng đ.chỉnh điểm 0 của AD-CH2 quá lớn. Hãy chỉnh điểm 0 cho cảm biến.
+980	Lượng đ.chỉnh điểm 0 của AD-CH3 quá lớn. Hãy chỉnh điểm 0 cho cảm biến.
+981	Lượng đ.chỉnh điểm 0 của AD-CH4 quá lớn. Hãy chỉnh điểm 0 cho cảm biến.
+982	Lượng đ.chỉnh điểm 0 của AD-CH5 quá lớn. Hãy chỉnh điểm 0 cho cảm biến.
+983	Lượng đ.chỉnh điểm 0 của AD-CH6 quá lớn. Hãy chỉnh điểm 0 cho cảm biến.
+984	Lượng đ.chỉnh điểm 0 của AD-CH7 quá lớn. Hãy chỉnh điểm 0 cho cảm biến.
+985	Lỗi bảo vệ Pin AI khi lùi Pin đẩy.
+986	Thời gian lùi Pin đẩy vượt ngưỡng giám sát bảo vệ Pin AI.
+987	Yêu cầu dừng tức thời (từ Bơm thuỷ lực).
+988	Yêu cầu dừng khi hết chu kì (từ Bơm thuỷ lực).
+989	Nhu cầu sử dụng điện vượt ngưỡng cảnh báo.
+990	Nhu cầu sử dụng điện vượt ngưỡng đo đạc.
+991	Nhu cầu sử dụng điện vượt ngưỡng giới hạn.
+992	Áp suất cao trong Khuôn/Vòi phun.
+995	Hãy xác nhận cài đặt cho trục servo phụ trên màn hình cài đặt lõi.
+996	Đứt (dây) cảm biến nhiệt điện cho %s.
+999	Lỗi bộ điều khiển CNC.
+1000	Lỗi cài đặt tham số (Gia tốc kẹp/khoá khuôn).
+1001	Lỗi cảm biến khoảng cách khuôn.
+1002	Độ mở khuôn vượt ngưỡng giới hạn (Giai đoạn chờ phun).
+1003	Độ mở khuôn vượt ngưỡng giới hạn (Giám sát mở khuôn).
+1004	Lỗi khay chứa sản phẩm hỏng.
+1005	Tắc nhựa trong thiết bị cung cấp nhựa.
+1006	Xác nhận cài đặt trục servo phụ trên màn hình Phun/Ép nâng cao.
+1007	Tín hiệu nhiệt của Van cổng 5 TẮT khi đang vận hành.
+1008	Tín hiệu nhiệt của Van cổng 6 TẮT khi đang vận hành.
+1009	Tín hiệu nhiệt của Van cổng 7 TẮT khi đang vận hành.
+1010	Tín hiệu nhiệt của Van cổng 8 TẮT khi đang vận hành.
+1011	Giám sát: Lỗi KA34.
+1012	Giám sát: Lỗi KA35.
+1013	Giám sát: Lỗi KA36.
+1014	Kết nối XA98 đã thay đổi. Yêu cầu tắt máy mở lại.
+1015	Giám sát: Lỗi KA31, KA32, KA33.
+1016	Giám sát: Lỗi khoá S5.
+1021	Giám sát: Lỗi khoá S5.
+1026	Nhiệt độ Nòng/Vòi phun được cài đặt dưới 0℃ khi đang chạy.
+1027	Lỗi mạch giám sát áp suất trong khuôn.
+1028	Điểm chạm khuôn quá lớn.
+1031	Lực kẹp khuôn quá lớn (Cảm biến).
+1032	Không thể điều chỉnh lực kẹp khuôn. Kiểm tra cảm biến lực kẹp.
+1033	Thao tác mở cửa trước quá thời gian cho phép (Cửa tự động).
+1034	Thao tác đóng cửa trước quá thời gian cho phép (Cửa tự động).
+1035	Thao tác mở cửa sau quá thời gian cho phép (Cửa tự động).
+1036	Thao tác đóng cửa sau quá thời gian cho phép (Cửa tự động).
+1037	Lỗi quy trình đẩy lõi.
+1038	Kiểu biến tần không phù hợp. Không thể chạy chạm nòng.
+1039	Hãy xác nhận tín hiệu vào của lệnh đẩy lõi (Lõi servo).
+1040	Hãy xác nhận tín hiệu vào của lệnh thu lõi (Lõi servo).
+1041	Quá hành trình (Servo đẩy lõi).
+1042	Quá hành trình (Servo thu lõi).
+1043	Máy phân loại SP không ở vị trí SP tốt.
+1044	Máy phân loại SP không ở vị trí SP lỗi.
+1045	Máy phân loại SP không ở vị trí lấy mẫu.
+1046	Lỗi tín hiệu vào từ máy phân loại sản phẩm.
+1047	Lỗi vị trí lỗ dẫn hướng (Gia công đai).
+1048	Lỗi đếm lỗ dẫn hướng (Gia công đai).
+1049	Không có dây (Gia công đai).
+1050	Trục cuốn đã dừng (Gia công đai).
+1051	Quá thời gian (Gia công đai).
+1052	Quá hành trình tiến (Servo đai).
+1053	Quá hành trình lùi (Servo đai).
+1054	Kiểm tra cài đặt cho Servo đai trong màn hình cài đặt gia công đai.
+1055	Không đổi được vị trí chạm khuôn. Hãy cài đặt bằng tay (đang trong quy trình).
+1056	Tín hiệu nhiệt của Van cổng đã TẮT khi đang vận hành.
+1057	Khoảng cách đo khuôn trong chu kì theo lực kẹp đã vượt giới hạn max.
+1058	Dừng tức thời (Van cổng).
+1059	Dừng cuối chu kì (Van cổng).
+1060	Nhựa nội trú quá lâu (%s).
+1061	Moment pin đẩy quá thấp.
+1062	Pin yếu trên bộ điều khiển.
+1063	Pin yếu: (các) bộ mã hoá vị trí Pulsecoder
+1064	Cần bảo trì quạt làm mát.
+1065	Hoàn tất ghi nhận lực kẹp khuôn nhỏ nhất do thay đổi cài đặt.
+1066	Core set was not completed in protection time.
+1067	Core pull was not completed in protection time.
+1072	Lỗi gửi Máy sấy.
+1073	(T) của Máy sấy quá cao
+1074	(T) của Máy sấy quá thấp
+1076	Lỗi của Máy sấy.
+1077	Lỗi gửi của máy (T) (K) 1.
+1078	(T) của máy (T) (K) 1 quá cao
+1079	(T) của máy (T) (K) 1 quá thấp
+1080	dòng chậm của máy (T) (K) 1
+1081	Lỗi của máy (T) (K) 1
+1082	Lỗi gửi của máy (T) (K) 2.
+1083	(T) của máy (T) (K) 2 quá cao
+1084	(T) của máy (T) (K) 2 quá thấp
+1085	dòng chậm của máy (T) (K) 2
+1086	Lỗi của máy (T) (K) 2
+1087	Lỗi gửi của máy (T) (K) 3.
+1088	(T) của máy (T) (K) 3 quá cao
+1089	(T) của máy (T) (K) 3 quá thấp
+1090	dòng chậm của máy (T) (K) 3
+1091	Lỗi của máy (T) (K) 3
+1092	Lỗi gửi của máy (T) (K) 4.
+1093	(T) của máy (T) (K) 4 quá cao
+1094	(T) của máy (T) (K) 4 quá thấp
+1095	dòng chậm của máy (T) (K) 4
+1096	Lỗi của máy (T) (K) 4
+1097	Lỗi gửi của bộ Llạnh
+1098	Lỗi gửi của bộ tải
+1099	Lỗi gửi của đầu cấp
+1113	Đã P.h lỗi của vt set của công tắc để kt bộ phận lùi EJ
+1152	dđộng TB lỗi(Chưa dùng)
+1153	dđộng TB lỗi(Chưa dùng)
+1154	dđộng TB lỗi(ghtr của TGchkỳ)
+1155	dđộng TB lỗi(ghd của TGchkỳ)
+1156	dđộng TB lỗi(ghtr của TG phun)
+1157	dđộng TB lỗi(ghd của TG phun)
+1158	dđộng TB lỗi(ghtr của TG đo)
+1159	dđộng TB lỗi(ghd của TGchkỳ)
+1160	dđộng TB lỗi(ghtr của lượng đệm MIN)
+1161	dđộng TB lỗi(ghd của lượng đệm MIN)
+1162	dđộng TB lỗi (ghtr của vt bđ đo)
+1163	dđộng TB lỗi(ghd của vt bđ đo)
+1164	dđộng TB lỗi(ghtr của vt bđ phun)
+1165	dđộng TB lỗi(ghd của vt bđ phun)
+1166	dđộng TB lỗi(ghtr của lượng phun)
+1167	dđộng TB lỗi(Gh dưới lượng phun)
+1168	dđộng TB lỗi(ghtr của của vt thđổi V-P)
+1169	dđộng TB lỗi(ghd của của vt thđổi V-P)
+1170	dđộng TB lỗi(ghtr của tđộ thđổi V-P)
+1171	dđộng TB lỗi(ghd của tđộ thđổi V-P)
+1172	dđộng TB lỗi(ghtr của (P) bđ phun)
+1173	dđộng TB lỗi(ghd của (P) bđ phun)
+1174	dđộng TB lỗi(ghtr của (P) thđổi V-P)
+1175	dđộng TB lỗi(ghd của (P) thđổi V-P)
+1176	dđộng TB lỗi(ghtr của TG có đỉnh (P) phun)
+1177	dđộng TB lỗi(ghd của TG có đỉnh (P) phun)
+1178	dđộng TB lỗi(ghtr của vt có đỉnh (P) phun)
+1179	dđộng TB lỗi(ghd của vt có (P) phun đỉnh )
+1180	dđộng TB lỗi(ghtr của (P) phun đỉnh)
+1181	dđộng TB lỗi(ghd của (P) phun đỉnh)
+1182	dđộng TB lỗi(ghtr của m.hình (P) 1)
+1183	dđộng TB lỗi(ghd của m.hình (P) 1)
+1184	dđộng TB lỗi(ghtr của m.hình (P) 2)
+1185	dđộng TB lỗi(ghd của m.hình (P) 2)
+1186	dđộng TB lỗi(ghtr của m.hình (P) 3)
+1187	dđộng TB lỗi(ghd của m.hình (P) 3)
+1188	dđộng TB lỗi(ghtr của m.hình (P) 4)
+1189	dđộng TB lỗi(ghd của m.hình (P) 4)
+1190	dđộng TB lỗi(ghtr của m.hình (P) 5)
+1191	dđộng TB lỗi(ghd của m.hình (P) 5)
+1192	dđộng TB lỗi(ghtr của momen đo 1)
+1193	dđộng TB lỗi(ghd của momen đo 1)
+1194	dđộng TB lỗi(ghtr của momen đo 2)
+1195	dđộng TB lỗi(ghd của momen đo 2)
+1196	dđộng TB lỗi(ghtr của momen đo 3)
+1197	dđộng TB lỗi(ghd của momen đo 3)
+1198	dđộng TB lỗi(ghtr của momen đo 4)
+1199	dđộng TB lỗi(ghd của momen đo 4)
+1200	dđộng TB lỗi(ghtr của momen đo 5)
+1201	dđộng TB lỗi(ghd của momen đo 5)
+1202	dđộng TB lỗi(ghtr của (M) đo)
+1203	dđộng TB lỗi(ghd của (M) đo)
+1204	dđộng TB lỗi(ghtr của TG M(K))
+1205	dđộng TB lỗi(ghd của TG M(K))
+1206	dđộng TB lỗi(ghtr của TG giữ (K))
+1207	dđộng TB lỗi(ghd của TG giữ (K))
+1208	dđộng TB lỗi(ghtr của TG đỉnh AD-CH1)
+1209	dđộng TB lỗi(ghd của TG đỉnh AD-CH1)
+1210	dđộng TB lỗi(ghtr của TG đỉnh AD-CH2)
+1211	dđộng TB lỗi(ghd của TG đỉnh AD-CH2)
+1212	dđộng TB lỗi(ghtr của TG đỉnh AD-CH3)
+1213	dđộng TB lỗi(ghd của TG đỉnh AD-CH3)
+1214	dđộng TB lỗi(ghtr của TG đỉnh AD-CH4)
+1215	dđộng TB lỗi(ghd của TG đỉnh AD-CH4)
+1216	dđộng TB lỗi(ghtr của vt đỉnh AD-CH1)
+1217	dđộng TB lỗi(ghd của vt đỉnh AD-CH1)
+1218	dđộng TB lỗi(ghtr của vt đỉnh AD-CH2)
+1219	dđộng TB lỗi(ghd của vt đỉnh AD-CH2)
+1220	dđộng TB lỗi(ghtr của vt đỉnh AD-CH3)
+1221	dđộng TB lỗi(ghd của vt đỉnh AD-CH3)
+1222	dđộng TB lỗi(ghtr của vt đỉnh AD-CH4)
+1223	dđộng TB lỗi(ghd của vt đỉnh AD-CH4)
+1224	dđộng TB lỗi(ghtr của đỉnh AD-CH1)
+1225	dđộng TB lỗi(ghd của đỉnh AD-CH1)
+1226	dđộng TB lỗi(ghtr của đỉnh AD-CH2)
+1227	dđộng TB lỗi(ghd của đỉnh AD-CH2)
+1228	dđộng TB lỗi(ghtr của đỉnh AD-CH3)
+1229	dđộng TB lỗi(ghd của đỉnh AD-CH3)
+1230	dđộng TB lỗi(ghtr của đỉnh AD-CH4)
+1231	dđộng TB lỗi(ghd của đỉnh AD-CH4)
+1232	dđộng TB lỗi(ghtr của vt xong đo)
+1233	dđộng TB lỗi(ghd của vt xong đo)
+1234	dđộng TB lỗi(ghtr của đỉnh AD-CH6)
+1235	dđộng TB lỗi(ghd của đỉnh AD-CH6)
+1236	dđộng TB lỗi(ghtr của C.định M(K))
+1237	dđộng TB lỗi(ghd của C.định M(K))
+1238	dđộng TB lỗi(ghtr của đỉnh AD-CH7)
+1239	dđộng TB lỗi(ghd của đỉnh AD-CH7)
+1240	dđộng TB lỗi(ghtr của dđộng M(K))
+1241	dđộng TB lỗi(ghd của dđộng M(K))
+1242	dđộng TB lỗi(ghtr của TG nhựa cònlại)
+1243	dđộng TB lỗi(ghd của TG nhựa cònlại)
+1244	dđộng TB lỗi(ghtr của lượng nén)
+1245	dđộng TB lỗi(ghd của lượng nén)
+1246	dđộng TB lỗi(ghtr của P nén)
+1247	dđộng TB lỗi(ghd của P nén)
+1248	dđộng TB lỗi(ghtr của sửa V-P)
+1249	dđộng TB lỗi(ghd của sửa V-P)
+1250	dđộng TB lỗi(ghtr của đỉnh dòng)
+1251	dđộng TB lỗi(ghd của đỉnh dòng)
+1252	dđộng TB lỗi(ghtr của dòng ngc)
+1253	dđộng TB lỗi(ghd của dòng ngc)
+1254	dđộng TB lỗi(ghtr của TG đỉnh dòng)
+1255	dđộng TB lỗi(ghd của TG đỉnh dòng)
+1256	dđộng TB lỗi(ghtr của vt đỉnh dòng)
+1257	dđộng TB lỗi(ghd của vt đỉnh dòng)
+1258	dđộng TB lỗi(ghtr của TG M lấyra )
+1259	dđộng TB lỗi(ghd của TG M lấyra )
+1260	dđộng TB lỗi(ghtr của Ph.đ MAX AD-CH1)
+1261	dđộng TB lỗi(ghd của Ph.đ MAX AD-CH1)
+1262	dđộng TB lỗi(ghtr của Ph.đ MIN AD-CH1)
+1263	dđộng TB lỗi(ghd của Ph.đ MIN AD-CH1)
+1264	dđộng TB lỗi(ghtr của Ph.đ TB) AD-CH1
+1265	dđộng TB lỗi(ghd của Ph.đ TB AD-CH1)
+1266	dđộng TB lỗi(ghtr của Ph.đ MAX AD-CH2)
+1267	dđộng TB lỗi(ghd của Ph.đ MAX AD-CH2)
+1268	dđộng TB lỗi(ghtr của Ph.đ MIN AD-CH2)
+1269	dđộng TB lỗi(ghd của Ph.đ MIN AD-CH2)
+1270	dđộng TB lỗi(ghtr của Ph.đ TB) AD-CH2
+1271	dđộng TB lỗi(ghd của Ph.đ TB AD-CH2)
+1272	dđộng TB lỗi(ghtr của Ph.đ MAX AD-CH3)
+1273	dđộng TB lỗi(ghd của Ph.đ MAX AD-CH3)
+1274	dđộng TB lỗi(ghtr của Ph.đ MIN AD-CH3)
+1275	dđộng TB lỗi(ghd của Ph.đ MIN AD-CH3)
+1276	dđộng TB lỗi(ghtr của Ph.đ TB) AD-CH3
+1277	dđộng TB lỗi(ghd của Ph.đ TB AD-CH3)
+1278	dđộng TB lỗi(ghtr của Ph.đ MAX AD-CH4)
+1279	dđộng TB lỗi(ghd của Ph.đ MAX AD-CH4)
+1280	dđộng TB lỗi(ghtr của Ph.đ MIN AD-CH4)
+1281	dđộng TB lỗi(ghd của Ph.đ MIN AD-CH4)
+1282	dđộng TB lỗi(ghtr của Ph.đ TB) AD-CH4
+1283	dđộng TB lỗi(ghd của Ph.đ TB AD-CH4)
+1284	dđộng TB lỗi(ghtr của Ph.đ MAX AD-CH5)
+1285	dđộng TB lỗi(ghd của Ph.đ MAX AD-CH5)
+1286	dđộng TB lỗi(ghtr của Ph.đ MIN AD-CH5)
+1287	dđộng TB lỗi(ghd của Ph.đ MIN AD-CH5)
+1288	dđộng TB lỗi(ghtr của Ph.đ TB) AD-CH5
+1289	dđộng TB lỗi(ghd của Ph.đ TB AD-CH5)
+1290	dđộng TB lỗi(ghtr của Ph.đ MAX AD-CH6)
+1291	dđộng TB lỗi(ghd của Ph.đ MAX AD-CH6)
+1292	dđộng TB lỗi(ghtr của Ph.đ MIN AD-CH6)
+1293	dđộng TB lỗi(ghd của Ph.đ MIN AD-CH6)
+1294	dđộng TB lỗi(ghtr của Ph.đ TB) AD-CH6
+1295	dđộng TB lỗi(ghd của Ph.đ TB AD-CH6)
+1296	dđộng TB lỗi(ghtr của Ph.đ MAX AD-CH7)
+1297	dđộng TB lỗi(ghd của Ph.đ MAX AD-CH7)
+1298	dđộng TB lỗi(ghtr của Ph.đ MIN AD-CH7)
+1299	dđộng TB lỗi(ghd của Ph.đ MIN AD-CH7)
+1300	dđộng TB lỗi(ghtr của Ph.đ TB) AD-CH7
+1301	dđộng TB lỗi(ghd của Ph.đ TB AD-CH7)
+1302	dđộng TB lỗi(ghtr của đỉnh AD-CH5)
+1303	dđộng TB lỗi(ghd của đỉnh AD-CH5)
+1304	dđộng TB lỗi(ghtr của TG đỉnh AD-CH5)
+1305	dđộng TB lỗi(ghd của TG đỉnh AD-CH5)
+1306	dđộng TB lỗi(ghtr của TG đỉnh AD-CH6)
+1307	dđộng TB lỗi(ghd của TG đỉnh AD-CH6)
+1308	dđộng TB lỗi(ghtr của TG đỉnh AD-CH7)
+1309	dđộng TB lỗi(ghd của TG đỉnh AD-CH7)
+1310	dđộng TB lỗi(ghtr của đỉnh AD-CH5)
+1311	dđộng TB lỗi(ghd của đỉnh AD-CH5)
+1312	dđộng TB lỗi(ghtr của đỉnh AD-CH6)
+1313	dđộng TB lỗi(ghd của đỉnh AD-CH6)
+1314	dđộng TB lỗi(ghtr của đỉnh AD-CH7)
+1315	dđộng TB lỗi(ghd của đỉnh AD-CH7)
+1316	dđộng TB lỗi(ghtr của đệm tuyệtđối)
+1317	dđộng TB lỗi(ghd của đệm tuyệtđối)
+1318	dđộng TB lỗi(ghtr của đtiến nén EJ )
+1319	dđộng TB lỗi(ghd của đtiến nén EJ )
+1320	dđộng TB lỗi
+1321	dđộng TB lỗi
+1322	dđộng TB lỗi
+1323	dđộng TB lỗi
+1324	dđộng TB lỗi
+1325	dđộng TB lỗi
+1326	dđộng TB lỗi
+1327	dđộng TB lỗi
+1328	dđộng TB lỗi
+1329	dđộng TB lỗi
+1330	dđộng TB lỗi
+1331	dđộng TB lỗi
+1332	dđộng TB lỗi
+1333	dđộng TB lỗi
+1334	dđộng TB lỗi
+1335	dđộng TB lỗi
+1336	dđộng TB lỗi
+1337	dđộng TB lỗi
+1338	dđộng TB lỗi
+1339	dđộng TB lỗi
+1340	dđộng TB lỗi
+1341	dđộng TB lỗi
+1342	dđộng TB lỗi
+1343	dđộng TB lỗi
+1344	dđộng TB lỗi(ghtr của (T) Vòi1)
+1345	dđộng TB lỗi(ghd của (T) Vòi1)
+1346	dđộng TB lỗi(ghtr của (T) Vòi2)
+1347	dđộng TB lỗi(ghd của (T) Vòi2)
+1348	dđộng TB lỗi(ghtr của (T) bộCĐVòi)
+1349	dđộng TB lỗi(ghd của (T) bộCĐVòi)
+1350	dđộng TB lỗi(ghtr của (T) bình 1 )
+1351	dđộng TB lỗi(ghd của (T) bình 1)
+1352	dđộng TB lỗi(ghtr của (T) bình 2 )
+1353	dđộng TB lỗi(ghd của (T) bình 2)
+1354	dđộng TB lỗi(ghtr của (T) bình 3 )
+1355	dđộng TB lỗi(ghd của (T) bình 3)
+1356	dđộng TB lỗi(ghtr của (T) bình 4 )
+1357	dđộng TB lỗi(ghd của (T) bình 4)
+1358	dđộng TB lỗi(ghtr của (T) dưới phễu)
+1359	dđộng TB lỗi(ghd của (T) dưới phễu)
+1360	dđộng TB lỗi(ghtr của (T) (K) 1)
+1361	dđộng TB lỗi(ghd của (T) (K) 1)
+1362	dđộng TB lỗi(ghtr của (T) (K) 2)
+1363	dđộng TB lỗi(ghd của (T) (K) 2)
+1364	dđộng TB lỗi(ghtr của (T) (K) 3)
+1365	dđộng TB lỗi(ghd của (T) (K) 3)
+1366	dđộng TB lỗi(ghtr của (T) (K) 4)
+1367	dđộng TB lỗi(ghd của (T) (K) 4)
+1368	dđộng TB lỗi(ghtr của (T) (K) 5)
+1369	dđộng TB lỗi(ghd của (T) (K) 5)
+1370	dđộng TB lỗi(ghtr của (T) (K) 6)
+1371	dđộng TB lỗi(ghd của (T) (K) 6)
+1372	dđộng TB lỗi(ghtr của (T) (K) 7)
+1373	dđộng TB lỗi(ghd của (T) (K) 7)
+1374	dđộng TB lỗi(ghtr của (T) (K) 8)
+1375	dđộng TB lỗi(ghd của (T) (K) 8)
+1376	dđộng TB lỗi
+1377	dđộng TB lỗi
+1378	dđộng TB lỗi
+1379	dđộng TB lỗi
+1380	dđộng TB lỗi
+1381	dđộng TB lỗi
+1382	dđộng TB lỗi
+1383	dđộng TB lỗi
+1384	dđộng TB lỗi
+1385	dđộng TB lỗi
+1386	dđộng TB lỗi
+1387	dđộng TB lỗi
+1388	dđộng TB lỗi
+1389	dđộng TB lỗi
+1390	dđộng TB lỗi
+1391	dđộng TB lỗi
+1392	dđộng TB lỗi
+1393	dđộng TB lỗi
+1394	dđộng TB lỗi
+1395	dđộng TB lỗi
+1396	dđộng TB lỗi
+1397	dđộng TB lỗi
+1398	dđộng TB lỗi
+1399	dđộng TB lỗi
+1400	dđộng TB lỗi
+1401	dđộng TB lỗi
+1402	dđộng TB lỗi
+1403	dđộng TB lỗi
+1404	dđộng TB lỗi
+1405	dđộng TB lỗi
+1406	dđộng TB lỗi
+1407	dđộng TB lỗi
+1408	SP lỗi(ghtr của Ph.đ MIN AD-CH4)
+1409	SP lỗi(ghd của Ph.đ MIN AD-CH4)
+1410	SP lỗi(ghtr của Ph.đ TB AD-CH4)
+1411	SP lỗi(ghd của Ph.đ TB AD-CH4)
+1412	SP lỗi(ghtr của Ph.đ MAX AD-CH5)
+1413	SP lỗi(ghd của Ph.đ MAX AD-CH5)
+1414	SP lỗi(ghtr của Ph.đ MIN AD-CH5)
+1415	SP lỗi(ghd của Ph.đ MIN AD-CH5)
+1416	SP lỗi(ghtr của Ph.đ TB AD-CH5)
+1417	SP lỗi(ghd của Ph.đ TB AD-CH5)
+1418	SP lỗi(ghtr của Ph.đ MAX AD-CH6)
+1419	SP lỗi(ghd của Ph.đ MAX AD-CH6)
+1420	SP lỗi(ghtr của Ph.đ MIN AD-CH6)
+1421	SP lỗi(ghd của Ph.đ MIN AD-CH6)
+1422	SP lỗi(ghtr của Ph.đ TB AD-CH6)
+1423	SP lỗi(ghd của Ph.đ TB AD-CH6)
+1424	SP lỗi(ghtr của Ph.đ MAX AD-CH7)
+1425	SP lỗi(ghd của Ph.đ MAX AD-CH7)
+1426	SP lỗi(ghtr của Ph.đ MIN AD-CH7)
+1427	SP lỗi(ghd của Ph.đ MIN AD-CH7)
+1428	SP lỗi(ghtr của Ph.đ TB AD-CH7)
+1429	SP lỗi(ghd của Ph.đ TB AD-CH7)
+1430	SP lỗi(ghtr của đỉnh AD-CH5)
+1431	SP lỗi(ghd của đỉnh AD-CH5)
+1432	SP lỗi(ghtr của TG đỉnh AD-CH5)
+1433	SP lỗi(ghd của TG đỉnh AD-CH5)
+1434	SP lỗi(ghtr của TG đỉnh AD-CH6)
+1435	SP lỗi(ghd của TG đỉnh AD-CH6)
+1436	SP lỗi(ghtr của TG đỉnh AD-CH7)
+1437	SP lỗi(ghd của TG đỉnh AD-CH7)
+1438	SP lỗi(ghtr của đỉnh AD-CH5)
+1439	SP lỗi(ghd của đỉnh AD-CH5)
+1440	SP lỗi(ghtr của đỉnh AD-CH6)
+1441	SP lỗi(ghd của đỉnh AD-CH6)
+1442	SP lỗi(ghtr của đỉnh AD-CH7)
+1443	SP lỗi(ghd của đỉnh AD-CH7)
+1444	SP lỗi(ghtr của đệm tuyệtđối)
+1445	SP lỗi(ghd của đệm tuyệtđối)
+1446	SP lỗi(ghtr của vt nén tiến EJ)
+1447	SP lỗi(ghd của vt nén tiến EJ)
+1448	SP lỗi(ghtr của độM(K) tđchạm)
+1449	SP lỗi(ghd của độM(K) tđchạm)
+1450	SP lỗi(ghtr của độM(K) chờ)
+1451	SP lỗi(ghd của độM(K) chờ)
+1452	SP lỗi(ghtr của độM(K) MIN)
+1453	SP lỗi(ghd của độM(K) MIN)
+1472	SP lỗi (ghtr của (T) Vòi1)
+1473	SP lỗi(ghd của (T) Vòi1)
+1474	SP lỗi (ghtr của (T) Vòi2)
+1475	SP lỗi(ghd của (T) Vòi2)
+1476	SP lỗi (ghtr của (T) bộCĐVòi)
+1477	SP lỗi (ghd của (T) bộCĐVòi)
+1478	SP lỗi(ghtr của (T) bình 1)
+1479	SP lỗi (ghd của (T) bình 1)
+1480	SP lỗi(ghtr của (T) bình 2)
+1481	SP lỗi (ghd của (T) bình 2)
+1482	SP lỗi(ghtr của (T) bình 3)
+1483	SP lỗi (ghd của (T) bình 3)
+1484	SP lỗi(ghtr của (T) bình 4)
+1485	SP lỗi (ghd của (T) bình 4)
+1486	SP lỗi(ghtr của (T) dưới phễu)
+1487	SP lỗi((ghd của (T) dưới phễu)
+1488	SP lỗi(ghtr của (T) (K) 1)
+1489	SP lỗi(ghd của (T) (K) 1)
+1490	SP lỗi(ghtr của (T) (K) 2)
+1491	SP lỗi(ghd của (T) (K) 2)
+1492	SP lỗi(ghtr của (T) (K) 3)
+1493	SP lỗi(ghd của (T) (K) 3)
+1494	SP lỗi(ghtr của (T) (K) 4)
+1495	SP lỗi(ghd của (T) (K) 4)
+1496	SP lỗi(ghtr của (T) (K) 5)
+1497	SP lỗi(ghd của (T) (K) 5)
+1498	SP lỗi(ghtr của (T) (K) 6)
+1499	SP lỗi(ghd của (T) (K) 6)
+1500	SP lỗi(ghtr của (T) (K) 7)
+1501	SP lỗi(ghd của (T) (K) 7)
+1502	SP lỗi(ghtr của (T) (K) 8)
+1503	SP lỗi(ghd của (T) (K) 8)

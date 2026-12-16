@@ -59,6 +59,17 @@ namespace InjectionCollector.Core
         public DateTime? ShotTime;
         /// <summary>true = driver còn shot đã nhận chờ đọc tiếp (Sumitomo bù shot dồn) → MachineRunner đọc lại sau 50 ms thay vì PollIntervalMs (03/12/2026).</summary>
         public bool MorePending;
+        /// <summary>Lịch sử lỗi màn hình HMI từ MOLD 24i (16/12/2026); null = không có.</summary>
+        public List<HmiAlarm> HmiAlarms;
+    }
+
+    public class HmiAlarm
+    {
+        public int No;
+        public string Message;
+        public DateTime Start;
+        public DateTime? End;
+        public bool IsClose;
     }
 
     public class AlarmItem

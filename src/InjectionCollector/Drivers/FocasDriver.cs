@@ -116,6 +116,7 @@ namespace InjectionCollector.Drivers
         DateTime _lastSlow = DateTime.MinValue;
         bool _readAlarmMsg;
         ushort _h;
+        short _maxPath;   // 0 = chưa hỏi; hỏi cnc_getpath 1 lần sau Connect, tối đa 10 (16/12/2026)
 
         // ---- FANUC MOLD 24i (10/12/2026): chỉ bổ sung giá trị cho Reading; ConfigJson không có "Mold24".Enabled=true → không dùng gì ở đây
         readonly bool _m24Cfg;
@@ -258,11 +259,19 @@ namespace InjectionCollector.Drivers
         public virtual void Connect()
         {
             Disconnect();
+            _maxPath = 0;
             M24Register();
             short rc = Focas2.cnc_allclibhndl3(_ip, _port, _timeout, out _h);
             if (rc != Focas2.EW_OK) throw new FocasException("cnc_allclibhndl3 " + _ip, rc);
             IsConnected = true;
             _lastSlow = DateTime.MinValue;      // đọc lại toàn bộ ngay sau khi kết nối
+            try
+            {
+                short cur, max;
+                short prc = Focas2.cnc_getpath(_h, out cur, out max);
+                _maxPath = (prc == Focas2.EW_OK && max >= 1) ? Math.Min(max, (short)10) : (short)1;
+            }
+            catch (EntryPointNotFoundException) { _maxPath = 1; }
         }
 
         public virtual void Disconnect()
@@ -376,7 +385,42 @@ namespace InjectionCollector.Drivers
             if (_cycleTag != "" && r.Values.TryGetValue(_cycleTag, out x) && x > 0) r.CycleTimeSec = x;
             if (_autoTag != "" && r.Values.TryGetValue(_autoTag, out x)) r.AutoMode = x != 0;
             if (_alarmTag != "" && r.Values.TryGetValue(_alarmTag, out x) && x != 0) { r.Alarm = true; r.AlarmText = r.AlarmText ?? _alarmTag; }
+            if (_m24 != null)
+            {
+                var hmi = _m24.TakeAlarms();
+                if (hmi != null && hmi.Count > 0) r.HmiAlarms = hmi;
+            }
             return r;
+        }
+
+        struct ParsedAlarm
+        {
+            public AlarmItem Item;
+            public bool HasPrefix;
+        }
+
+        static string FanucAlarmPrefix(short type)
+        {
+            switch (type)
+            {
+                case 0: return "SW";
+                case 1: return "PW";
+                case 2: return "IO";
+                case 3: return "PS";
+                case 4: return "OT";
+                case 5: return "OH";
+                case 6: return "SV";
+                case 7: return "SR";
+                case 8: return "MC";
+                case 9: return "SP";
+                case 10: return "DS";
+                case 11: return "IE";
+                case 12: return "BG";
+                case 13: return "SN";
+                case 15: return "EX";
+                case 19: return "PC";
+                default: return null;
+            }
         }
 
         protected virtual void ReadCncStatus(Reading r)
@@ -386,16 +430,63 @@ namespace InjectionCollector.Drivers
             short rc = Focas2.cnc_statinfo(_h, b);
             if (IsConnLost(rc)) { Fail(); throw new FocasException("cnc_statinfo", rc); }
             if (rc != Focas2.EW_OK) return;
-            short emg = BitConverter.ToInt16(b, 12), alm = BitConverter.ToInt16(b, 14);
-            // 27/11/2026: ODBST.alarm = 1 ALARM, 2 BATTERY LOW (pin nhớ yếu – chỉ là cảnh báo, máy vẫn chạy đủ shot). Trước đây mọi giá trị ≠ 0 tính là Lỗi:
-            // B-05 (alarm = 2, cnc_alarm2 = 0, danh sách alarm trống) bị ghi Lỗi cả ca dù ra sản lượng đều → A / OEE ≈ 5 %.
-            bool batteryLow = alm == 2;
+            short emg1 = BitConverter.ToInt16(b, 12), alm1 = BitConverter.ToInt16(b, 14);
+            bool anyEmg = emg1 != 0;
+            bool anyRealAlarm = alm1 != 0 && alm1 != 2;
+            bool anyBattery = alm1 == 2;
+            List<ParsedAlarm> extraAlarms = null;
+
+            // 16/12/2026: FANUC ROBOSHOT có 3 path (path 2 = trục khuôn Y, path 3 = trục đẩy A); luôn trả về path 1 trong finally
+            if (_maxPath > 1 && SysSettings.Bool("focasAllPaths"))
+            {
+                bool switched = false;
+                try
+                {
+                    for (short p = 2; p <= _maxPath; p++)
+                    {
+                        LastCallCount++;
+                        short rcSet = Focas2.cnc_setpath(_h, p);
+                        if (IsConnLost(rcSet)) { Fail(); throw new FocasException("cnc_setpath " + p, rcSet); }
+                        if (rcSet != Focas2.EW_OK) continue;
+                        switched = true;
+
+                        LastCallCount++;
+                        var bp = new byte[18];
+                        short rcp = Focas2.cnc_statinfo(_h, bp);
+                        if (IsConnLost(rcp)) { Fail(); throw new FocasException("cnc_statinfo path " + p, rcp); }
+                        if (rcp != Focas2.EW_OK) continue;
+
+                        short emgp = BitConverter.ToInt16(bp, 12), almp = BitConverter.ToInt16(bp, 14);
+                        if (emgp != 0) anyEmg = true;
+                        if (almp == 2) anyBattery = true;
+                        else if (almp != 0) anyRealAlarm = true;
+
+                        if ((emgp != 0 || almp != 0) && _readAlarmMsg)
+                        {
+                            if (extraAlarms == null) extraAlarms = new List<ParsedAlarm>();
+                            ReadPathAlarms(extraAlarms);
+                        }
+                    }
+                }
+                finally
+                {
+                    if (switched && IsConnected)
+                    {
+                        LastCallCount++;
+                        short rcBack = Focas2.cnc_setpath(_h, 1);
+                        if (rcBack != Focas2.EW_OK) { Fail(); throw new FocasException("cnc_setpath 1", rcBack); }
+                    }
+                }
+            }
+
+            // 27/11/2026: ODBST.alarm = 1 ALARM, 2 BATTERY LOW (pin nhớ yếu – chỉ là cảnh báo, máy vẫn chạy đủ shot).
+            bool batteryLow = anyBattery && !anyRealAlarm;
             if (batteryLow) r.WarningText = "Pin thấp (BATTERY LOW) – cảnh báo, máy vẫn chạy";
             // 14/12/2026: FANUC ROBOSHOT (Manual tr. 838) – khi emergency=1 không kèm alarm thật, đọc 1 byte PMC X8 để phân biệt:
             //   X8.4 (0x10) = Emergency stop circuit normal (1 = bình thường, 0 = nhấn Emergency thật)
             //   X8.0 (0x01) = Safety gate (1 = cửa an toàn đang mở)
-            bool realEmg = emg != 0;
-            if (realEmg && (alm == 0 || batteryLow))
+            bool realEmg = anyEmg;
+            if (realEmg && !anyRealAlarm)
             {
                 var x8Buf = new byte[9];
                 LastCallCount++;
@@ -412,17 +503,17 @@ namespace InjectionCollector.Drivers
                     }
                 }
             }
-            r.Alarm = realEmg || (alm != 0 && !batteryLow);
+            r.Alarm = realEmg || anyRealAlarm;
             if (r.Alarm == true) r.AlarmText = realEmg ? "EMERGENCY" : "ALARM";
-            if (r.Alarm == true && _readAlarmMsg) ReadAlarmMessages(r, realEmg);
+            if (r.Alarm == true && _readAlarmMsg) ReadAlarmMessages(r, realEmg, extraAlarms);
             // 03/12/2026: EMERGENCY kèm alarm thật mà không đọc được nội dung (máy không hỗ trợ / lỗi tạm) → báo thêm mục "ALARM" để MachineRunner
             // không coi là "EMERGENCY một mình" (mở cửa) và nuốt mất alarm thật
-            if (realEmg && alm != 0 && !batteryLow && r.Alarms == null)
+            if (realEmg && anyRealAlarm && r.Alarms == null)
                 r.Alarms = new List<AlarmItem> { new AlarmItem { Message = "EMERGENCY" }, new AlarmItem { Message = "ALARM" } };
         }
 
-        /// <summary>Đọc nội dung cảnh báo (nếu bộ điều khiển hỗ trợ cnc_rdalmmsg2).</summary>
-        void ReadAlarmMessages(Reading r, bool emergency)
+        /// <summary>Đọc nội dung cảnh báo trên path hiện tại (76 byte/mục: alm_no @0, type @4, axis @6, msg_len @10, char[64] @12).</summary>
+        bool ReadPathAlarms(List<ParsedAlarm> into)
         {
             try
             {
@@ -430,22 +521,63 @@ namespace InjectionCollector.Drivers
                 short num = 10;
                 var buf = new byte[76 * 10];
                 short rc = Focas2.cnc_rdalmmsg2(_h, -1, ref num, buf);
-                if (IsConnLost(rc)) return;                                   // lần đọc sau sẽ phát hiện mất kết nối
-                if (rc == 1 || rc == 6) { _readAlarmMsg = false; return; }     // EW_FUNC / EW_NOOPT: không hỗ trợ -> thôi không gọi nữa
-                if (rc != Focas2.EW_OK) return;                                // lỗi tạm (bận…): lần sau đọc lại – 24/11/2026
-                r.Alarms = new List<AlarmItem>();
-                if (emergency) r.Alarms.Add(new AlarmItem { Message = "EMERGENCY" });
+                if (IsConnLost(rc)) return false;                                   // lần đọc sau sẽ phát hiện mất kết nối
+                if (rc == 1 || rc == 6) { _readAlarmMsg = false; return false; }     // EW_FUNC / EW_NOOPT: không hỗ trợ -> thôi không gọi nữa
+                if (rc != Focas2.EW_OK) return false;                                // lỗi tạm (bận…): lần sau đọc lại – 24/11/2026
                 for (int i = 0; i < num && i < 10; i++)
                 {
                     int o = i * 76;
+                    int almNo = BitConverter.ToInt32(buf, o);
+                    short almType = BitConverter.ToInt16(buf, o + 4);
                     int len = Math.Max(0, Math.Min(64, (int)BitConverter.ToInt16(buf, o + 10)));
-                    string msg = System.Text.Encoding.Default.GetString(buf, o + 12, len).Trim('\0', ' ');
-                    r.Alarms.Add(new AlarmItem { No = BitConverter.ToInt32(buf, o), Message = msg == "" ? "ALARM" : msg });
+                    string raw = System.Text.Encoding.Default.GetString(buf, o + 12, len).Trim('\0', ' ');
+                    string body = raw == "" ? "ALARM" : raw;
+                    string prefix = almNo != 0 ? FanucAlarmPrefix(almType) : null;
+                    string msg = prefix != null ? (prefix + almNo.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + " " + body) : body;
+                    into.Add(new ParsedAlarm { Item = new AlarmItem { No = almNo, Message = msg }, HasPrefix = prefix != null });
                 }
-                if (r.Alarms.Count == 0) r.Alarms = null;
-                else if (!emergency) r.AlarmText = r.Alarms[0].No + " " + r.Alarms[0].Message;
+                return true;
             }
-            catch (EntryPointNotFoundException) { _readAlarmMsg = false; }
+            catch (EntryPointNotFoundException) { _readAlarmMsg = false; return false; }
+        }
+
+        /// <summary>Đọc nội dung cảnh báo path 1 và gộp các path còn lại (bỏ trùng theo Key).</summary>
+        void ReadAlarmMessages(Reading r, bool emergency, List<ParsedAlarm> extraAlarms)
+        {
+            var p1 = new List<ParsedAlarm>();
+            bool p1Ok = ReadPathAlarms(p1);
+            bool hasExtra = extraAlarms != null && extraAlarms.Count > 0;
+            if (!p1Ok && !hasExtra) return;
+
+            var list = new List<AlarmItem>();
+            var seen = new HashSet<string>();
+            bool firstHasPrefix = false;
+            if (emergency)
+            {
+                var emItem = new AlarmItem { Message = "EMERGENCY" };
+                seen.Add(emItem.Key);
+                list.Add(emItem);
+            }
+            Action<List<ParsedAlarm>> addAll = src =>
+            {
+                if (src == null) return;
+                foreach (var p in src)
+                {
+                    if (!seen.Add(p.Item.Key)) continue;
+                    if (list.Count == 0) firstHasPrefix = p.HasPrefix;
+                    list.Add(p.Item);
+                }
+            };
+            if (p1Ok) addAll(p1);
+            addAll(extraAlarms);
+
+            if (list.Count == 0) r.Alarms = null;
+            else
+            {
+                r.Alarms = list;
+                if (!emergency)
+                    r.AlarmText = firstHasPrefix ? r.Alarms[0].Message : (r.Alarms[0].No + " " + r.Alarms[0].Message);
+            }
         }
 
         double ReadMacro(short number)

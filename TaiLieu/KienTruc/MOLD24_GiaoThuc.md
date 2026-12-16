@@ -282,6 +282,15 @@ Máy lưu `ServerVer` ở `this+17740` (`0x454c`) và so sánh `sltu` với các
 ### 6.4. Lịch sử Báo lỗi (`0x0002`) & Đổi thông số (`0x0004`)
 
 * **Báo lỗi (`0x0002`, hàm `0x14488`):** Đọc bản ghi mới từ `\Storage Card\FData\CE-SHOT\A.dat` so với con trỏ lưu trong `\CE-MOLD24\AlmHstInf.dat`, đóng gói kèm dấu thời gian ASCII 15 byte `"YYYYMMDDHHMMSS "` (`%04d%02d%02d%02d%02d%02d `) rồi đẩy lên Server.
+  * Với `ServerVer < 2.14` (Collector báo `2.12` / `2.13`), mỗi bản ghi dài **36 byte** (`f.Blocks[0].Data` là `N × 36` byte; từ `ServerVer >= 2.14` dùng bản ghi **96 byte**):
+
+| Offset | Kích thước | Kiểu (LE) | Ý nghĩa |
+| :--- | :--- | :--- | :--- |
+| `0..1` | 2 byte | `UInt16` | `1` = bản ghi lỗi mới; `0` = báo **giờ xóa** của lỗi đã gửi trước đó lúc còn đang mở. |
+| `2..3` | 2 byte | `UInt16` | Mã lỗi ROBOSHOT (mã **`999`** = lỗi CNC `SV/DS/OT` – bỏ qua vì đã đọc chi tiết qua FOCAS). |
+| `4..19` | 16 byte | `ASCII` | Giờ xuất hiện `"yyyyMMddHHmmss"` + khoảng trắng + `\0`. |
+| `20..35` | 16 byte | `ASCII` | Giờ xóa cùng định dạng; toàn khoảng trắng nếu lỗi chưa xóa. |
+
 * **Lịch sử đổi thông số (`0x0004`, hàm `0x1c410`):** Đọc bản ghi mới từ `\Storage Card\FData\CE-SHOT\C.dat` so với `\CE-MOLD24\CondHstInf.dat`, đóng gói kèm dấu thời gian 15 byte tương tự rồi đẩy lên Server.
 * **Quy tắc bắt buộc:** Server phải gửi ngay gói ACK `24` byte (`MsgType = 2`, giữ nguyên `CommandId = 0x0002` hoặc `0x0004`, `Status = 0`, `BlockCount = 0`) sau mỗi gói nhận được; nếu không, cờ khóa `17732` của Client không được xóa và máy sẽ ngừng đẩy các sự kiện kế tiếp.
 

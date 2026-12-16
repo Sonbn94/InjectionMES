@@ -119,3 +119,4 @@
 116_AgentXuHuongKhiCoShot.sql  *
 117_CheckSheetThietBi.sql      *
 118_CheckSheetXoaPhieu.sql     *
+119_AlarmHmi_Agent.sql         *

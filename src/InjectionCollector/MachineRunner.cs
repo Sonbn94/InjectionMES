@@ -390,6 +390,10 @@ namespace InjectionCollector
 
             TrackSetpoints(r, now);
             TrackAlarms(r, now);
+            // 16/12/2026: lịch sử lỗi màn hình HMI (MOLD 24i) chỉ ghi AlarmLog, không ảnh hưởng trạng thái / OEE
+            if (r.HmiAlarms != null)
+                foreach (var a in r.HmiAlarms)
+                    _db.EnqueueHmiAlarm(Info.MachineId, a);
 
             if (r.Values.Count > 0)
             {

@@ -60,6 +60,54 @@ namespace InjectionCollector.Drivers
             readonly Queue<long> _order = new Queue<long>();
             long _lastShotNo = long.MinValue;
             public int PushCount;
+            const int MaxClockObs = 20, MaxAlarms = 1000;
+            readonly Queue<TimeSpan> _clockObs = new Queue<TimeSpan>();
+            readonly Queue<HmiAlarm> _alarms = new Queue<HmiAlarm>();
+            public volatile bool WarnedBadAlarmLen;
+
+            /// <summary>Phiên mới: GIỮ độ lệch giờ đã học (lỗi gửi ngay sau khi tắt / bật máy vẫn đúng giờ), đặt lại _lastShotNo để dòng đầu của phiên không tính là quan sát (16/12/2026).</summary>
+            public void ResetClockForNewSession()
+            {
+                lock (this)
+                {
+                    _lastShotNo = long.MinValue;
+                }
+            }
+
+            public TimeSpan GetClockOffset()
+            {
+                lock (this)
+                {
+                    if (_clockObs.Count == 0) return TimeSpan.Zero;
+                    TimeSpan min = TimeSpan.MaxValue;
+                    foreach (var t in _clockObs) if (t < min) min = t;
+                    return min;
+                }
+            }
+
+            public void EnqueueAlarms(List<HmiAlarm> list)
+            {
+                if (list == null || list.Count == 0) return;
+                lock (this)
+                {
+                    foreach (var a in list)
+                    {
+                        if (_alarms.Count >= MaxAlarms) _alarms.Dequeue();
+                        _alarms.Enqueue(a);
+                    }
+                }
+            }
+
+            public List<HmiAlarm> TakeAlarms()
+            {
+                lock (this)
+                {
+                    if (_alarms.Count == 0) return null;
+                    var res = new List<HmiAlarm>(_alarms);
+                    _alarms.Clear();
+                    return res;
+                }
+            }
 
             public bool Alive(int sec)
             {
@@ -126,6 +174,8 @@ namespace InjectionCollector.Drivers
                     long shotNo;
                     if (!long.TryParse(parts[ShotCol - 1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out shotNo)) return;
                     if (shotNo == _lastShotNo) return;               // dòng Promoni đổi đúng 1 lần mỗi shot
+                    // 16/12/2026: chỉ quan sát lệch giờ máy khi shotNo đổi ngay trong phiên (_lastShotNo khác long.MinValue)
+                    if (_lastShotNo != long.MinValue) ObserveClock(parts);
                     _lastShotNo = shotNo;
 
                     var rec = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -138,10 +188,22 @@ namespace InjectionCollector.Drivers
                         for (int c = DefaultColFrom; c <= DefaultColTo && c <= parts.Length && rec.Count < DefaultColMax; c++)
                             if (c != ShotCol) AddCol(rec, parts, c, "M24_C" + c.ToString("000", CultureInfo.InvariantCulture));
                     }
+                    if (!_shots.ContainsKey(shotNo)) _order.Enqueue(shotNo);
                     _shots[shotNo] = rec;
-                    _order.Enqueue(shotNo);
                     while (_order.Count > RingSize) _shots.Remove(_order.Dequeue());
                 }
+            }
+
+            void ObserveClock(string[] parts)
+            {
+                if (parts.Length < 3) return;
+                string dtStr = parts[1].Trim() + parts[2].Trim();
+                DateTime machineTime;
+                if (!DateTime.TryParseExact(dtStr, "yyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out machineTime)) return;
+                TimeSpan obs = DateTime.Now - machineTime;
+                if (Math.Abs(obs.TotalHours) > 24.0) return;
+                if (_clockObs.Count >= MaxClockObs) _clockObs.Dequeue();
+                _clockObs.Enqueue(obs);
             }
 
             static void AddTemp(Dictionary<string, double> into, byte[] p, int off, string name)
@@ -382,6 +444,7 @@ namespace InjectionCollector.Drivers
             {
                 Socket old;
                 lock (st) { old = st.Sock; st.Sock = s; st.LastRx = DateTime.Now; }
+                st.ResetClockForNewSession();
                 if (old != null && old != s) { Log.Info(tag + ": có kết nối mới từ " + st.Ip + ", đóng phiên cũ"); try { old.Close(); } catch { } }
 
                 Send(s, sendLock, BuildHandshake());
@@ -414,30 +477,60 @@ namespace InjectionCollector.Drivers
                     }
                     else if (f.MsgType == 1)
                     {
-                        // máy đẩy gói lên (0x0002/0x0004/0x0040/0x0400/0x10000...): chỉ ACK; giai đoạn 2 mới phân tích
+                        // máy đẩy gói lên: phân tích lịch sử lỗi 0x0002 (khi bật mold24AlarmLog), 0x0400 sub 71 trả giờ PC nếu bật; các gói khác chỉ ACK (16/12/2026)
                         int c;
                         lock (st) c = ++st.PushCount;
-                        if (c == 1) Log.Info(tag + ": máy đẩy gói 0x" + f.Cmd.ToString("X") + " (chỉ ACK, không phân tích)");
-                        if (f.Cmd == 0x0400)
+                        if (f.Cmd == 0x0002 && SysSettings.Bool("mold24AlarmLog"))
                         {
-                            uint sub = f.Blocks.Count > 0 ? f.Blocks[0].SubCmd : 0u;
-                            byte[] ackData = new byte[0];
-                            if (sub == 71 && SysSettings.Bool("mold24PcDateSync"))
+                            try
                             {
-                                // CE-MOLD24 (0x18c7c → 0x1dd38): chép 12 byte = 6 UInt16 LE năm,tháng,ngày,giờ,phút,giây → SetLocalTime + cnc_settimer; phải trả trong 2 s
-                                DateTime n = DateTime.Now; ackData = new byte[12];
-                                int[] v = { n.Year, n.Month, n.Day, n.Hour, n.Minute, n.Second };
-                                for (int i = 0; i < 6; i++) { ackData[2 * i] = (byte)v[i]; ackData[2 * i + 1] = (byte)(v[i] >> 8); }
-                                Log.Info(tag + ": máy xin giờ PC (sub 71) – trả " + n.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+                                TimeSpan offset = st.GetClockOffset();
+                                DateTime now = DateTime.Now;
+                                int added = 0;
+                                foreach (var blk in f.Blocks)
+                                {
+                                    if (blk.Data == null || blk.Data.Length == 0) continue;
+                                    if (blk.Data.Length % 36 != 0)
+                                    {
+                                        if (!st.WarnedBadAlarmLen)
+                                        {
+                                            st.WarnedBadAlarmLen = true;
+                                            Log.Warn(tag + ": gói 0x0002 có độ dài " + blk.Data.Length + " byte không chia hết cho 36 – bỏ qua không phân tích");
+                                        }
+                                        continue;
+                                    }
+                                    var parsed = FanucAlarm.Parse(blk.Data, offset, now);
+                                    if (parsed.Count > 0) { st.EnqueueAlarms(parsed); added += parsed.Count; }
+                                }
+                                if (added > 0) Log.Info(tag + ": nhận " + added + " bản ghi lỗi màn hình (0x0002)");
                             }
-                            else if (sub == 71 && !_warnedPcDate)
-                            {
-                                _warnedPcDate = true;
-                                Log.Info(tag + ": máy xin giờ PC (0x0400 sub 71) – chỉ ACK rỗng, không đồng bộ giờ");
-                            }
-                            Send(s, sendLock, BuildFrame(2, 0x0400, 0, new Block { Cmd = 0x0400, SubCmd = sub, Status = 0, Data = ackData }));
+                            catch (Exception ex) { Log.Warn(tag + ": lỗi phân tích gói 0x0002 – " + ex.Message); }
+                            Send(s, sendLock, BuildFrame(2, f.Cmd, 0, null));
                         }
-                        else Send(s, sendLock, BuildFrame(2, f.Cmd, 0, null));
+                        else
+                        {
+                            if (c == 1) Log.Info(tag + ": máy đẩy gói 0x" + f.Cmd.ToString("X") + " (chỉ ACK, không phân tích)");
+                            if (f.Cmd == 0x0400)
+                            {
+                                uint sub = f.Blocks.Count > 0 ? f.Blocks[0].SubCmd : 0u;
+                                byte[] ackData = new byte[0];
+                                if (sub == 71 && SysSettings.Bool("mold24PcDateSync"))
+                                {
+                                    // CE-MOLD24 (0x18c7c → 0x1dd38): chép 12 byte = 6 UInt16 LE năm,tháng,ngày,giờ,phút,giây → SetLocalTime + cnc_settimer; phải trả trong 2 s
+                                    DateTime n = DateTime.Now; ackData = new byte[12];
+                                    int[] v = { n.Year, n.Month, n.Day, n.Hour, n.Minute, n.Second };
+                                    for (int i = 0; i < 6; i++) { ackData[2 * i] = (byte)v[i]; ackData[2 * i + 1] = (byte)(v[i] >> 8); }
+                                    Log.Info(tag + ": máy xin giờ PC (sub 71) – trả " + n.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+                                }
+                                else if (sub == 71 && !_warnedPcDate)
+                                {
+                                    _warnedPcDate = true;
+                                    Log.Info(tag + ": máy xin giờ PC (0x0400 sub 71) – chỉ ACK rỗng, không đồng bộ giờ");
+                                }
+                                Send(s, sendLock, BuildFrame(2, 0x0400, 0, new Block { Cmd = 0x0400, SubCmd = sub, Status = 0, Data = ackData }));
+                            }
+                            else Send(s, sendLock, BuildFrame(2, f.Cmd, 0, null));
+                        }
                     }
                 }
             }

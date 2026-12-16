@@ -313,6 +313,43 @@ namespace InjectionCollector.Core
             });
         }
 
+        /// <summary>Ghi lịch sử lỗi màn hình ROBOSHOT từ MOLD 24i gói 0x0002 (16/12/2026).</summary>
+        public void EnqueueHmiAlarm(int machineId, HmiAlarm a)
+        {
+            if (a == null) return;
+            DateTime start = FloorSec(a.Start);
+            DateTime? end = a.End.HasValue ? FloorSec(a.End.Value) : (DateTime?)null;
+            if (end.HasValue && end.Value < start) end = start;
+            string msg = Trunc(string.IsNullOrEmpty(a.Message) ? "ALARM" : a.Message, 200);
+            int no = a.No;
+            bool isClose = a.IsClose;
+            Enqueue(c =>
+            {
+                using (var cmd = new SqlCommand(
+                    "DECLARE @win int = CASE WHEN @c = 1 THEN 900 ELSE 2 END; " +
+                    "WITH T AS (" +
+                    " SELECT TOP (1) EndTime FROM dbo.AlarmLog" +
+                    " WHERE MachineId = @m AND AlarmNo = @n AND Message = @msg" +
+                    " AND StartTime BETWEEN DATEADD(second, -@win, @s) AND DATEADD(second, @win, @s)" +
+                    " ORDER BY ABS(DATEDIFF(second, StartTime, @s)), Id DESC" +
+                    ") " +
+                    "UPDATE T SET EndTime = COALESCE(@e, EndTime); " +
+                    "IF @@ROWCOUNT = 0 " +
+                    "INSERT dbo.AlarmLog (MachineId, StartTime, EndTime, AlarmNo, Message) VALUES (@m, @s, @e, @n, @msg);", c))
+                {
+                    cmd.Parameters.Add("@m", SqlDbType.Int).Value = machineId;
+                    cmd.Parameters.Add("@s", SqlDbType.DateTime2).Value = start;
+                    cmd.Parameters.Add("@e", SqlDbType.DateTime2).Value = (object)end ?? DBNull.Value;
+                    cmd.Parameters.Add("@n", SqlDbType.Int).Value = no;
+                    cmd.Parameters.Add("@msg", SqlDbType.NVarChar, 200).Value = msg;
+                    cmd.Parameters.Add("@c", SqlDbType.Bit).Value = isClose;
+                    cmd.ExecuteNonQuery();
+                }
+            });
+        }
+
+        static DateTime FloorSec(DateTime dt) { return new DateTime(dt.Ticks - dt.Ticks % TimeSpan.TicksPerSecond); }
+
         public void EnqueueLog(string level, int? machineId, string message)
         {
             if (_queue.Count >= LogDropQueue) return;     // A1.7: không nhồi thêm CollectorLog khi hàng đợi đang nghẽn

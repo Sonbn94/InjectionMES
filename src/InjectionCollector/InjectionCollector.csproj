@@ -58,6 +58,10 @@
     <Compile Include="Drivers\ModbusIoDriver.cs" />
     <Compile Include="Drivers\SumitomoDriver.cs" />
     <Compile Include="Drivers\Mold24Server.cs" />
+    <Compile Include="Drivers\FanucAlarm.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\FanucAlarmVi.txt" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
