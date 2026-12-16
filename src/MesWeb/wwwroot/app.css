@@ -90,6 +90,14 @@ table.grid tr.click { cursor: pointer; }
 .sbox.dual .half + .half { border-left: 1px solid var(--line); }
 .sbox.dual .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sbox.dual .half.on { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-soft); }   /* nửa thẻ đôi đang lọc – 15/12/2026 */
+@media (min-width: 761px) {   /* Tổng quan máy tính: thẻ rộng theo nội dung, số thẻ đôi không chồng nhau – 16/12/2026 */
+  .summary.ovsum { display: flex; gap: 8px; }
+  .summary.ovsum .sbox { flex: none; min-width: 136px; padding: 5px 12px 6px; border-left-width: 4px; }
+  .summary.ovsum .sbox .v { font-size: 24px; font-variant-numeric: tabular-nums; }
+  .summary.ovsum .sbox .sub { margin-top: 1px; }
+  .summary.ovsum .sbox.dual { min-width: 0; padding: 0; }
+  .summary.ovsum .sbox.dual .half { flex: none; min-width: 100px; padding: 5px 12px 6px; }
+}
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 12px; }
 .tile { position: relative; background: var(--surface); border: 1px solid var(--line); cursor: pointer; border-radius: 4px; overflow: hidden; }
 .tile:hover { outline: 2px solid var(--accent); }

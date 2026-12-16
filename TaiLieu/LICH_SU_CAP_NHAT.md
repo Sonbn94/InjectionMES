@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-16 (a) – Tổng quan: dải ô tổng trên máy tính gọn, hết chồng số (gói `2026-12-16a_tong_quan_dai_o_may_tinh`)
+**Lý do**: anh Sơn yêu cầu sửa giao diện máy tính cho đẹp và gọn – ô đôi bị ép 150 px nên "112%" chồng sang ô PO SX, "Mất kết nối" xuống 2 dòng làm cả hàng cao lên.
+**Nội dung**: `app.css` thêm khối `@media (min-width: 761px)` cho `.summary.ovsum`: thẻ rộng theo nội dung (thay lưới chia đều), chữ số 27 → 24 px, hàng thấp hơn. Điện thoại giữ nguyên.
+**Kiểm tra**: mẫu trước / sau anh Sơn duyệt; trang mẫu dùng `app.css` thật, số giả dài nhất ở 761 / 1280 / 1366 / 1920: 0 ô tràn, không cuộn ngang; chỉ giao diện → không chạy MES_THU (ngoại lệ 09/12). **ĐÃ CÀI 16/12 08:23**. Quay lại: `Backup\2026-12-16a_tong_quan_dai_o_may_tinh_20261216_082344\Web`.
+
 ## 2026-12-15 (r) – Tổng quan: gộp ô Đang chạy + Dừng thành thẻ đôi Chạy | Dừng (gói `2026-12-15r_tong_quan_gop_chay_dung`)
 **Lý do**: anh Sơn yêu cầu gộp thẻ máy chạy và dừng thành 1 khung, cùng kiểu thẻ Lỗi | Mất kết nối.
 **Nội dung**: `app.js` (`draw` – ô tổng Tổng quan) → thẻ `.sbox.dual` Chạy | Dừng, bấm từng nửa lọc máy như cũ (`stFilter`), viền trái xanh khi có máy chạy, vàng khi không; vẽ chung một đoạn với thẻ Lỗi | Mất kết nối.
