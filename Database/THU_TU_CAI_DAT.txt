@@ -120,3 +120,4 @@
 117_CheckSheetThietBi.sql      *
 118_CheckSheetXoaPhieu.sql     *
 119_AlarmHmi_Agent.sql         *
+120_AlarmHmi_MoRong.sql        *
