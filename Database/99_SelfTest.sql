@@ -733,6 +733,37 @@ END
 ELSE
     PRINT N'PO Sản xuất (SQL 112): đủ cột PoProdQty, PoWeek = PO SX';
 
+/* ---- (m) Check sheet Thiết bị (SQL 117): đủ cột/bảng, ràng buộc 'Review' và 4 mẫu JSON hợp lệ ---- */
+IF OBJECT_ID(N'dbo.CsShiftRun', N'U') IS NULL OR OBJECT_ID(N'dbo.EquipHandover', N'U') IS NULL
+   OR COL_LENGTH(N'dbo.AppUser', N'Dept') IS NULL OR COL_LENGTH(N'dbo.Machine', N'IsStandard') IS NULL
+   OR COL_LENGTH(N'dbo.CsTemplate', N'GroupCode') IS NULL OR COL_LENGTH(N'dbo.CsResult', N'IssueType') IS NULL
+   OR COL_LENGTH(N'dbo.CsSlot', N'ViaQr') IS NULL OR COL_LENGTH(N'dbo.CsSlot', N'ClientAt') IS NULL OR COL_LENGTH(N'dbo.CsSlot', N'IsFast') IS NULL
+   OR COL_LENGTH(N'dbo.CsAction', N'IssueType') IS NULL OR COL_LENGTH(N'dbo.CsAction', N'ClosedBy') IS NULL
+   OR COL_LENGTH(N'dbo.CsAction', N'ClosedAt') IS NULL OR COL_LENGTH(N'dbo.CsAction', N'RejectNote') IS NULL
+BEGIN
+    SET @fail += 1;
+    PRINT N'>>> SAI: thiếu bảng hoặc cột Check sheet Thiết bị (chạy 117_CheckSheetThietBi.sql)';
+END
+ELSE
+BEGIN
+    DECLARE @cs117Ok int = (
+        SELECT COUNT(*) FROM dbo.CsTemplate t
+        JOIN dbo.CsTemplateVer v ON v.Id = t.CurrentVerId
+        WHERE t.Code IN ('CS_TB_MAY','CS_TB_KHI','CS_TB_NUOC','CS_TB_TUAN') AND ISJSON(v.Definition) = 1
+    );
+    DECLARE @ck117 int = (
+        SELECT COUNT(*) FROM sys.check_constraints
+        WHERE parent_object_id = OBJECT_ID(N'dbo.CsAction') AND name = N'CK_CsAction_Status' AND definition LIKE N'%Review%'
+    );
+    DECLARE @ix117 int = (
+        SELECT COUNT(*) FROM sys.indexes
+        WHERE object_id = OBJECT_ID(N'dbo.CsAction') AND name = N'UX_CsAction_Open' AND filter_definition LIKE N'%Review%'
+    );
+    PRINT N'Check sheet Thiết bị (SQL 117): 4 mẫu JSON=' + CAST(@cs117Ok AS varchar(10)) + N' (4), CK_Review=' + CAST(@ck117 AS varchar(10)) + N' (1), UX_Review=' + CAST(@ix117 AS varchar(10)) + N' (1)';
+    IF @cs117Ok <> 4 OR @ck117 <> 1 OR @ix117 <> 1
+    BEGIN SET @fail += 1; PRINT N'>>> SAI: ràng buộc Review hoặc 4 mẫu Check sheet Thiết bị (SQL 117)'; END
+END
+
 ROLLBACK TRANSACTION;
 PRINT N'';
 IF @fail = 0 PRINT N'=== TẤT CẢ ĐỀU ĐÚNG – dữ liệu thử đã được hủy ===';

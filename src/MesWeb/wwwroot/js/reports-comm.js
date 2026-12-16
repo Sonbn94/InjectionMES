@@ -321,7 +321,7 @@ function csReport(box, S) {
       if (!tpl.value) { clear(out); return; }
       var t = S.tpls.filter(function (x) { return String(x.id) === tpl.value; })[0];
       if (!item.value) { clear(out).appendChild(h('div', { class: 'empty', text: 'Mẫu này không có hạng mục số đo.' })); return; }
-      var tgt = S.tpl && String(S.tpl.id) === tpl.value ? S.target : (t && t.targets && t.targets[0] ? (t.targets[0].id !== undefined ? t.targets[0].id : t.targets[0]) : '');
+      var tgt = S.tpl && String(S.tpl.id) === tpl.value && S.target ? S.target : (t && t.targets && t.targets[0] ? (t.targets[0].id !== undefined ? t.targets[0].id : t.targets[0]) : '');
       S.ctx.api('GET', '/api/checksheet/stats/trend?' + qs({ from: fi.value, to: ti.value, template: tpl.value, target: tgt, item: item.value }), undefined, 'rep').then(function (r) {
         cur = { type: 'trend', r: r };
         clear(out); out.appendChild(h('h4', { text: r.text + ' – ' + r.target + (r.unit ? ' (' + r.unit + ')' : '') })); var cb = h('div', { class: 'cstrend' }); out.appendChild(cb); csTrendChart(cb, r);
@@ -333,7 +333,7 @@ function csReport(box, S) {
 }
 
 // ------------------------------------------------------------ Check sheet: việc cần xử lý, thư viện ảnh NG, nháp ngoại tuyến, cờ máy (24/11/2026 – specs\004-checksheet-actions)
-var CS_ACT = { New: ['Mới', 'var(--alarm)'], Doing: ['Đang xử lý', 'var(--idle)'], Done: ['Đã xử lý', 'var(--run)'], Cancel: ['Hủy', 'var(--off)'] };
+var CS_ACT = { New: ['Mới', 'var(--alarm)'], Doing: ['Đang xử lý', 'var(--idle)'], Review: ['Chờ duyệt', 'var(--warn-2)'], Done: ['Đã xử lý', 'var(--run)'], Cancel: ['Hủy', 'var(--off)'] };
 
 /** Chụp ảnh bằng camera của app rồi trả data URL (dùng trong hộp thoại xử lý việc). */
 function csPickPhoto(thumb, state) {
@@ -342,48 +342,80 @@ function csPickPhoto(thumb, state) {
   });
 }
 
+function csActUrl(a) { return (a.GroupCode ? '/api/checksheet/equip/action/' : '/api/checksheet/actions/') + a.Id; }
 /** Tab "Việc cần xử lý": danh sách việc tự tạo từ mục NG; nhận việc → đã xử lý (ghi cách xử lý + ảnh sau). */
 function csActionsView(box, S, init) {
-  var st = sel([{ id: 'open', name: 'Đang mở' }, { id: 'mine', name: 'Của tôi' }, { id: 'done', name: 'Đã đóng' }], init && init.status || 'open'), out = h('div', { class: 'csacts' }), machine = init && init.machine || '';
-  box.appendChild(h('div', { class: 'bar csbar' }, [st, btn('Tải lại', function () { load(); })])); box.appendChild(out);
+  var st = sel([{ id: 'open', name: 'Đang mở' }, { id: 'review', name: 'Chờ duyệt' }, { id: 'mine', name: 'Của tôi' }, { id: 'done', name: 'Đã đóng' }], init && init.status || 'open');
+  var grp = sel([{ id: '', name: 'Tất cả nhóm' }, { id: 'EQUIP', name: 'Thiết bị' }], init && init.group || '');
+  var out = h('div', { class: 'csacts' }), machine = init && init.machine || '';
+  box.appendChild(h('div', { class: 'bar csbar' }, [st, grp, btn('Tải lại', function () { load(); })])); box.appendChild(out);
   st.addEventListener('change', function () { load(); });
+  grp.addEventListener('change', function () { load(); });
   function load() {
-    var q = { status: st.value === 'mine' ? 'open' : st.value }; if (st.value === 'mine') q.mine = 1; if (machine) q.machine = machine;
+    var q = { status: st.value === 'mine' ? 'open' : st.value };
+    if (st.value === 'mine') q.mine = 1;
+    if (machine) q.machine = machine;
+    if (grp.value) q.group = grp.value;
     api('GET', '/api/checksheet/actions?' + qs(q)).then(render, fail);
   }
-  function post(id, body, msg) { return api('POST', '/api/checksheet/actions/' + id, body).then(function () { toast(msg); load(); refreshCsBadge(); }, fail); }
+  function post(a, body, msg) { return api('POST', csActUrl(a), body).then(function () { toast(msg); load(); refreshCsBadge(); }, fail); }
+  function dueText(a) {
+    if (!a.DueAt || a.Status === 'Done' || a.Status === 'Cancel') return null;
+    var ms = new Date(a.DueAt).getTime() - Date.now();
+    if (a.overdue || ms < 0) return { txt: 'Quá hạn', bad: true };
+    return { txt: 'còn ' + Math.max(1, Math.ceil(ms / 3600000)) + ' giờ', bad: false };
+  }
   function render(r) {
     clear(out);
-    if (!r.actions.length) { out.appendChild(h('div', { class: 'empty', text: st.value === 'done' ? 'Chưa có việc nào đã đóng.' : 'Không có việc cần xử lý.' })); return; }
+    if (!r.actions.length) { out.appendChild(h('div', { class: 'empty', text: st.value === 'done' ? 'Chưa có việc nào đã đóng.' : st.value === 'review' ? 'Không có việc chờ duyệt.' : 'Không có việc cần xử lý.' })); return; }
     r.actions.forEach(function (a) {
       var s = CS_ACT[a.Status] || [a.Status, 'var(--off)'], open = a.Status === 'New' || a.Status === 'Doing';
+      var issLbl = a.IssueType === '5S_TECH' ? 'Lỗi 5S / Kỹ thuật' : (a.IssueType === 'EQUIPMENT' ? 'Lỗi thiết bị' : '');
+      var due = dueText(a);
+      var meta = [issLbl, a.Tpl, 'phát hiện ' + fmtDT(a.CreatedAt).slice(0, 16) + (a.CreatedBy ? ' bởi ' + a.CreatedBy : ''), a.AssignedTo ? 'giao ' + a.AssignedTo : ''].filter(Boolean).join(' · ');
       var card = h('div', { class: 'csact' }, [
         h('div', { class: 'csacthead' }, [h('span', { class: 'badge', style: 'background:' + s[1], text: s[0] }), h('b', { text: a.Title })]),
-        h('div', { class: 'hint', text: a.Tpl + ' · phát hiện ' + fmtDT(a.CreatedAt).slice(0, 16) + (a.CreatedBy ? ' bởi ' + a.CreatedBy : '') + (a.AssignedTo ? ' · giao ' + a.AssignedTo : '') }),
+        h('div', { class: 'hint' }, [
+          h('span', { text: meta }),
+          due ? h('span', { class: due.bad ? 'bad' : '', style: due.bad ? 'font-weight:700;margin-left:6px' : 'margin-left:6px', text: '· ' + due.txt }) : null
+        ]),
         a.Detail ? h('div', { text: a.Detail }) : null,
         h('div', { class: 'csph' }, [a.PhotoBefore ? h('img', { class: 'cthumb big', src: '/api/checksheet/photo/' + a.PhotoBefore + '?w=240', alt: 'ảnh NG', title: 'Ảnh lúc phát hiện', onclick: function () { csViewPhotos([a.PhotoBefore], 0); } }) : null,
           a.PhotoAfter ? h('img', { class: 'cthumb big', src: '/api/checksheet/photo/' + a.PhotoAfter + '?w=240', alt: 'ảnh sau xử lý', title: 'Ảnh sau xử lý', onclick: function () { csViewPhotos([a.PhotoAfter], 0); } }) : null]),
-        a.DoneNote ? h('div', { class: 'good', text: 'Xử lý: ' + a.DoneNote + ' – ' + (a.DoneBy || '') + ' ' + fmtDT(a.DoneAt).slice(0, 16) }) : null]);
+        a.DoneNote ? h('div', { class: 'good', text: 'Xử lý: ' + a.DoneNote + ' – ' + (a.DoneBy || '') + ' ' + fmtDT(a.DoneAt).slice(0, 16) }) : null,
+        a.RejectNote ? h('div', { class: 'bad', text: 'Trả lại: ' + a.RejectNote }) : null,
+        a.ClosedBy ? h('div', { class: 'hint', text: 'Duyệt đóng: ' + a.ClosedBy + (a.ClosedAt ? ' ' + fmtDT(a.ClosedAt).slice(0, 16) : '') }) : null]);
       var foot = h('div', { class: 'csfoot2' });
-      if (a.Status === 'New') foot.appendChild(btn('Nhận việc', function () { post(a.Id, { op: 'take' }, 'Đã nhận việc.'); }, 'primary'));
+      if (a.Status === 'New') foot.appendChild(btn('Nhận việc', function () { post(a, { op: 'take' }, 'Đã nhận việc.'); }, 'primary'));
       if (open) foot.appendChild(btn('Đã xử lý', function () { doneDialog(a); }, a.Status === 'Doing' ? 'primary' : ''));
+      if (a.Status === 'Review' && a.canApprove) {
+        foot.appendChild(btn('Duyệt đóng', function () { post(a, { op: 'approve' }, 'Đã duyệt đóng.'); }, 'primary'));
+        foot.appendChild(btn('Trả lại', function () {
+          dialog('Trả lại việc: ' + (a.TargetLabel || ''), [{ name: 'note', label: 'Lý do trả lại (ít nhất 3 ký tự)' }], function (v) {
+            if (String(v.note || '').trim().length < 3) return Promise.reject(new Error('Ghi lý do trả lại (ít nhất 3 ký tự).'));
+            return api('POST', csActUrl(a), { op: 'reject', note: v.note }).then(function () { toast('Đã trả lại để xử lý lại.'); load(); refreshCsBadge(); });
+          }, { okText: 'Trả lại' });
+        }, 'danger'));
+      }
       if (open && r.canAssign) {
         foot.appendChild(btn('Giao việc', function () {
           dialog('Giao việc', [{ name: 'to', label: 'Giao cho', type: 'select', value: a.AssignedTo || '', options: [{ id: '', name: '(chưa giao)' }].concat((r.users || []).map(function (u) { return { id: u.UserName, name: (u.FullName || u.UserName) + ' (' + u.UserName + ')' }; })) }],
-            function (v) { return api('POST', '/api/checksheet/actions/' + a.Id, { op: 'assign', assignedTo: v.to }).then(function () { toast('Đã giao.'); load(); }); }, { okText: 'Giao' }); }));
+            function (v) { return api('POST', csActUrl(a), { op: 'assign', assignedTo: v.to }).then(function () { toast('Đã giao.'); load(); }); }, { okText: 'Giao' }); }));
         foot.appendChild(btn('Hủy việc', function () {
-          dialog('Hủy việc', [{ name: 'note', label: 'Lý do hủy' }], function (v) { return api('POST', '/api/checksheet/actions/' + a.Id, { op: 'cancel', note: v.note }).then(function () { toast('Đã hủy.'); load(); refreshCsBadge(); }); }, { okText: 'Hủy việc' }); }, 'danger'));
+          dialog('Hủy việc', [{ name: 'note', label: 'Lý do hủy' }], function (v) { return api('POST', csActUrl(a), { op: 'cancel', note: v.note }).then(function () { toast('Đã hủy.'); load(); refreshCsBadge(); }); }, { okText: 'Hủy việc' }); }, 'danger'));
       }
-      if (!open && r.canAssign) foot.appendChild(btn('Mở lại', function () { post(a.Id, { op: 'reopen' }, 'Đã mở lại.'); }));
+      if (!open && a.Status !== 'Review' && r.canAssign) foot.appendChild(btn('Mở lại', function () { post(a, { op: 'reopen' }, 'Đã mở lại.'); }));
       card.appendChild(foot); out.appendChild(card);
     });
   }
   function doneDialog(a) {
+    var isEq = a.GroupCode === 'EQUIP' || a.GroupCode === 'EQUIPW';
     var ps = { photo: null }, thumb = h('img', { class: 'cthumb big', style: 'display:none', alt: 'ảnh' });
     var d = dialog('Đã xử lý: ' + a.TargetLabel, [{ name: 'note', label: 'Cách xử lý' }], function (v) {
+      if (isEq && !ps.photo) return Promise.reject(new Error('Việc check sheet thiết bị bắt buộc chụp ảnh sau xử lý.'));
       var b = { op: 'done', note: v.note }; if (ps.photo) b.photo = ps.photo;
-      return api('POST', '/api/checksheet/actions/' + a.Id, b).then(function () { toast('Đã đóng việc.'); load(); refreshCsBadge(); });
-    }, { okText: 'Đóng việc' });
+      return api('POST', csActUrl(a), b).then(function () { toast(isEq ? 'Đã gửi chờ duyệt.' : 'Đã đóng việc.'); load(); refreshCsBadge(); });
+    }, { okText: isEq ? 'Gửi chờ duyệt' : 'Đóng việc' });
     var bd = d.inputs.note.parentNode.parentNode; bd.appendChild(h('div', { class: 'row' }, [csPickPhoto(thumb, ps), thumb]));
   }
   load();

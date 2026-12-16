@@ -110,7 +110,10 @@ namespace MesWeb
             NeedInstalled();
             var t = LoadTpl(c.RInt("id")); bool on = c.S("active") == "true";
             if (on && t.CurrentVerId == 0) throw new ApiException(400, "Loại chưa có nội dung.");
-            Sql.Exec("UPDATE dbo.CsTemplate SET Active = @a WHERE Id = @i", "@a", on, "@i", t.Id);
+            if (on && EquipInstalled())
+                Sql.Exec("UPDATE dbo.CsTemplate SET Active = 1, ActivatedAt = SYSDATETIME() WHERE Id = @i", "@i", t.Id);
+            else
+                Sql.Exec("UPDATE dbo.CsTemplate SET Active = @a WHERE Id = @i", "@a", on, "@i", t.Id);
             c.Audit("Check sheet " + (on ? "bật" : "tắt") + " loại", t.Name);
             return Json.Obj("ok", true);
         }
@@ -142,7 +145,7 @@ namespace MesWeb
             catch (Exception ex) { Program.Log("Check sheet: tóm tắt quá hạn: " + ex.Message); }
             try { ng = DetectNg(new NotifyApi.Rule { Thr = 24 }).Count; } catch (Exception ex) { Program.Log("Check sheet: tóm tắt NG: " + ex.Message); }
             int actions = 0, mold = 0;
-            try { if (ActionsInstalled()) actions = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsAction WHERE Status IN ('New','Doing')")); } catch (Exception ex) { Program.Log("Check sheet: tóm tắt hành động NG: " + ex.Message); }
+            try { if (ActionsInstalled()) actions = Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsAction WHERE Status IN ('New','Doing','Review')")); } catch (Exception ex) { Program.Log("Check sheet: tóm tắt hành động NG: " + ex.Message); }
             try { foreach (var p in PendingAfterMold()) { mold++; moldList.Add(Json.Obj("templateId", p["templateId"], "template", p["template"], "machineId", p["machineId"], "machine", p["machine"], "mold", p["mold"], "since", p["since"])); } } catch (Exception ex) { Program.Log("Check sheet: tóm tắt sau thay khuôn: " + ex.Message); }
             // lateList / moldList: chi tiết để trang Check sheet chỉ rõ mẫu / máy nào đang quá hạn (26/11/2026)
             return Json.Obj("late", late, "ng", ng, "actions", actions, "mold", mold, "lateList", lateList, "moldList", moldList);
@@ -154,7 +157,7 @@ namespace MesWeb
             try { return Sql.Scalar("SELECT OBJECT_ID(N'dbo.CsAction')") is int; } catch { return false; }
         }
 
-        class NgInfo { public Item It; public string Value, Note; public int? Photo; }
+        class NgInfo { public Item It; public string Value, Note, IssueType; public int? Photo; }
 
         /// <summary>Sau khi lưu cột: mục NG → tạo việc cần xử lý (nếu chưa có việc đang mở); mục đã sửa thành OK → hủy việc đang mở.</summary>
         static void SyncActions(Tpl t, SheetRow sh, Target tg, Slot slot, List<NgInfo> ngs, List<string> okKeys, string user)
@@ -162,20 +165,52 @@ namespace MesWeb
             if (!ActionsInstalled()) return;
             try
             {
+                bool eqInst = EquipInstalled();
+                bool isEquip = eqInst && IsEquip(t);
+                int fixH = isEquip ? SysSettings.Int("csFix5sHours") : 24;
                 foreach (var g in ngs)
                 {
-                    if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsAction WHERE SheetId = @s AND SlotKey = @k AND ItemKey = @i AND Status IN ('New','Doing')", "@s", sh.Id, "@k", slot.Key, "@i", g.It.Key)) > 0) continue;
+                    if (eqInst)
+                    {
+                        var ex = Sql.Query("SELECT Id, IssueType FROM dbo.CsAction WHERE SheetId = @s AND SlotKey = @k AND ItemKey = @i AND Status IN ('New','Doing','Review')", "@s", sh.Id, "@k", slot.Key, "@i", g.It.Key);
+                        if (ex.Rows.Count > 0)
+                        {
+                            string oldIt = ex.Rows[0]["IssueType"] as string;
+                            if (isEquip && !string.Equals(oldIt, g.IssueType, StringComparison.OrdinalIgnoreCase))
+                            {
+                                if (g.IssueType == "5S_TECH")
+                                    Sql.Exec("UPDATE dbo.CsAction SET IssueType = @it, DueAt = DATEADD(hour, @h, SYSDATETIME()) WHERE Id = @id", "@it", g.IssueType, "@h", fixH, "@id", ex.Rows[0]["Id"]);
+                                else
+                                    Sql.Exec("UPDATE dbo.CsAction SET IssueType = @it, DueAt = NULL WHERE Id = @id", "@it", (object)g.IssueType, "@id", ex.Rows[0]["Id"]);
+                            }
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsAction WHERE SheetId = @s AND SlotKey = @k AND ItemKey = @i AND Status IN ('New','Doing')", "@s", sh.Id, "@k", slot.Key, "@i", g.It.Key)) > 0) continue;
+                    }
                     string title = (tg.Label + ": " + g.It.Text + (string.IsNullOrEmpty(g.Value) ? "" : " – " + g.Value)); if (title.Length > 300) title = title.Substring(0, 300);
                     try
                     {
-                        Sql.Exec("INSERT dbo.CsAction (TemplateId, SheetId, SlotKey, ItemKey, MachineId, TargetLabel, Title, Detail, CreatedBy, PhotoBefore) VALUES (@t, @s, @k, @i, @m, @l, @ti, @d, @u, @p)",
-                                 "@t", t.Id, "@s", sh.Id, "@k", slot.Key, "@i", g.It.Key, "@m", (object)(t.Kind == "Machine" ? tg.Id : null), "@l", tg.Label, "@ti", title,
-                                 "@d", (object)(string.IsNullOrWhiteSpace(g.Note) ? null : g.Note), "@u", user, "@p", (object)g.Photo);
+                        if (isEquip)
+                        {
+                            Sql.Exec("INSERT dbo.CsAction (TemplateId, SheetId, SlotKey, ItemKey, MachineId, TargetLabel, Title, Detail, CreatedBy, PhotoBefore, IssueType, DueAt) " +
+                                     "VALUES (@t, @s, @k, @i, @m, @l, @ti, @d, @u, @p, @it, " + (g.IssueType == "5S_TECH" ? "DATEADD(hour, @h, SYSDATETIME())" : "NULL") + ")",
+                                     "@t", t.Id, "@s", sh.Id, "@k", slot.Key, "@i", g.It.Key, "@m", (object)(t.Kind == "Machine" ? tg.Id : null), "@l", tg.Label, "@ti", title,
+                                     "@d", (object)(string.IsNullOrWhiteSpace(g.Note) ? null : g.Note), "@u", user, "@p", (object)g.Photo, "@it", (object)g.IssueType, "@h", fixH);
+                        }
+                        else
+                        {
+                            Sql.Exec("INSERT dbo.CsAction (TemplateId, SheetId, SlotKey, ItemKey, MachineId, TargetLabel, Title, Detail, CreatedBy, PhotoBefore) VALUES (@t, @s, @k, @i, @m, @l, @ti, @d, @u, @p)",
+                                     "@t", t.Id, "@s", sh.Id, "@k", slot.Key, "@i", g.It.Key, "@m", (object)(t.Kind == "Machine" ? tg.Id : null), "@l", tg.Label, "@ti", title,
+                                     "@d", (object)(string.IsNullOrWhiteSpace(g.Note) ? null : g.Note), "@u", user, "@p", (object)g.Photo);
+                        }
                     }
                     catch (System.Data.SqlClient.SqlException ex) { if (ex.Number != 2627 && ex.Number != 2601) throw; }
                 }
                 foreach (var k in okKeys)
-                    Sql.Exec("UPDATE dbo.CsAction SET Status = 'Cancel', DoneAt = SYSDATETIME(), DoneBy = @u, DoneNote = N'Kết quả đã được sửa thành OK' WHERE SheetId = @s AND SlotKey = @k AND ItemKey = @i AND Status IN ('New','Doing')",
+                    Sql.Exec("UPDATE dbo.CsAction SET Status = 'Cancel', DoneAt = SYSDATETIME(), DoneBy = @u, DoneNote = N'Kết quả đã được sửa thành OK' WHERE SheetId = @s AND SlotKey = @k AND ItemKey = @i AND Status IN ('New','Doing','Review')",
                              "@u", user, "@s", sh.Id, "@k", slot.Key, "@i", k);
             }
             catch (Exception ex) { Program.Log("Check sheet: lỗi đồng bộ việc cần xử lý: " + ex.Message); }
@@ -184,12 +219,19 @@ namespace MesWeb
         static object Actions(Ctx c)
         {
             NeedInstalled(); if (!ActionsInstalled()) throw new ApiException(503, "Chưa cài Database\\30_CheckSheetViec.sql.");
+            bool eqInst = EquipInstalled();
             string status = c.Q("status", "open"), where = " WHERE 1 = 1"; var p = new List<object>();
-            if (status == "open") where += " AND a.Status IN ('New','Doing')"; else if (status == "done") where += " AND a.Status IN ('Done','Cancel')";
+            if (status == "open") where += " AND a.Status IN ('New','Doing','Review')";
+            else if (status == "review") where += " AND a.Status = 'Review'";
+            else if (status == "done") where += " AND a.Status IN ('Done','Cancel')";
             int? mach = c.QInt("machine"); if (mach.HasValue) { where += " AND a.MachineId = @m"; p.Add("@m"); p.Add(mach.Value); }
             if (c.Q("mine") == "1") { where += " AND a.AssignedTo = @me"; p.Add("@me"); p.Add(c.Session.UserName); }
-            var rows = Sql.Query("SELECT TOP (200) a.Id, a.CreatedAt, a.CreatedBy, t.Name AS Tpl, a.TemplateId, a.SheetId, a.SlotKey, a.MachineId, a.TargetLabel, a.Title, a.Detail, a.Status, a.AssignedTo, a.DueAt, a.StartedAt, a.DoneAt, a.DoneBy, a.DoneNote, a.PhotoBefore, a.PhotoAfter " +
-                                 "FROM dbo.CsAction a JOIN dbo.CsTemplate t ON t.Id = a.TemplateId" + where + " ORDER BY CASE WHEN a.Status IN ('New','Doing') THEN 0 ELSE 1 END, a.CreatedAt DESC", p.ToArray());
+            string grp = c.Q("group", "");
+            if (eqInst && string.Equals(grp, "EQUIP", StringComparison.OrdinalIgnoreCase)) where += " AND t.GroupCode IN ('EQUIP','EQUIPW')";
+            string eqCols = eqInst ? ", a.IssueType, a.ClosedBy, a.ClosedAt, a.RejectNote, t.GroupCode" : "";
+            var rows = Sql.Query("SELECT TOP (200) a.Id, a.CreatedAt, a.CreatedBy, t.Name AS Tpl, a.TemplateId, a.SheetId, a.SlotKey, a.MachineId, a.TargetLabel, a.Title, a.Detail, a.Status, a.AssignedTo, a.DueAt, a.StartedAt, a.DoneAt, a.DoneBy, a.DoneNote, a.PhotoBefore, a.PhotoAfter" + eqCols + " " +
+                                 "FROM dbo.CsAction a JOIN dbo.CsTemplate t ON t.Id = a.TemplateId" + where + " ORDER BY CASE WHEN a.Status IN ('New','Doing','Review') THEN 0 ELSE 1 END, a.CreatedAt DESC", p.ToArray());
+            EnrichActionRows(rows, c, eqInst);
             object users = c.Session.Role >= Role.Engineer ? (object)Sql.Query("SELECT UserName, FullName FROM dbo.AppUser WHERE Active = 1 AND Role IN ('Supervisor','Engineer','Admin') ORDER BY FullName, UserName") : null;
             return Json.Obj("actions", rows, "users", users, "canAssign", c.Session.Role >= Role.Engineer);
         }
@@ -199,30 +241,35 @@ namespace MesWeb
             NeedInstalled();
             int id; if (!int.TryParse(c.Route["id"], out id)) throw new ApiException(400, "Mã việc không hợp lệ.");
             string op = c.Need("op");
-            var r = Sql.Query("SELECT a.*, t.Name AS Tpl FROM dbo.CsAction a JOIN dbo.CsTemplate t ON t.Id = a.TemplateId WHERE a.Id = @i", "@i", id);
+            bool eqInst = EquipInstalled();
+            var r = Sql.Query("SELECT a.*, t.Name AS Tpl" + (eqInst ? ", t.GroupCode" : "") + " FROM dbo.CsAction a JOIN dbo.CsTemplate t ON t.Id = a.TemplateId WHERE a.Id = @i", "@i", id);
             if (r.Rows.Count == 0) throw new ApiException(404, "Không có việc này."); var a = r.Rows[0]; string st = (string)a["Status"]; string me = c.Session.UserName;
+            bool isEqRow = eqInst && IsEquipRow(a);
             bool open = st == "New" || st == "Doing";
             if (op == "take")
             {
                 if (c.Session.Role < Role.Supervisor) throw new ApiException(403, "Chỉ Tổ trưởng trở lên nhận việc xử lý.");
-                if (!open) throw new ApiException(409, "Việc đã đóng.");
-                Sql.Exec("UPDATE dbo.CsAction SET Status = 'Doing', StartedAt = ISNULL(StartedAt, SYSDATETIME()), AssignedTo = ISNULL(AssignedTo, @u) WHERE Id = @i", "@u", me, "@i", id);
+                if (!open) throw new ApiException(409, "Việc đã đóng hoặc đang chờ duyệt.");
+                int n = Sql.Exec("UPDATE dbo.CsAction SET Status = 'Doing', StartedAt = ISNULL(StartedAt, SYSDATETIME()), AssignedTo = ISNULL(AssignedTo, @u) WHERE Id = @i AND Status IN ('New','Doing')", "@u", me, "@i", id);
+                if (n == 0) throw new ApiException(409, "Trạng thái việc đã thay đổi.");
             }
             else if (op == "assign")
             {
                 if (c.Session.Role < Role.Engineer) throw new ApiException(403, "Chỉ Kỹ thuật trở lên giao việc.");
-                if (!open) throw new ApiException(409, "Việc đã đóng.");
+                if (!open) throw new ApiException(409, "Việc đã đóng hoặc đang chờ duyệt.");
                 string to = c.S("assignedTo", "").Trim(); if (to.Length > 50) throw new ApiException(400, "Tên người nhận không hợp lệ.");
                 if (to.Length > 0 && Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.AppUser WHERE UserName = @u AND Active = 1", "@u", to)) == 0) throw new ApiException(400, "Người dùng không tồn tại.");
-                Sql.Exec("UPDATE dbo.CsAction SET AssignedTo = @a WHERE Id = @i", "@a", (object)(to.Length == 0 ? null : to), "@i", id);
+                int n = Sql.Exec("UPDATE dbo.CsAction SET AssignedTo = @a WHERE Id = @i AND Status IN ('New','Doing')", "@a", (object)(to.Length == 0 ? null : to), "@i", id);
+                if (n == 0) throw new ApiException(409, "Trạng thái việc đã thay đổi.");
             }
             else if (op == "done")
             {
                 if (c.Session.Role < Role.Supervisor) throw new ApiException(403, "Chỉ Tổ trưởng trở lên đóng việc xử lý.");
-                if (!open) throw new ApiException(409, "Việc đã đóng.");
+                if (!open) throw new ApiException(409, "Việc đã đóng hoặc đang chờ duyệt.");
                 string note = c.S("note", "").Trim(); if (note.Length < 3) throw new ApiException(400, "Ghi cách xử lý (ít nhất 3 ký tự).");
                 if (note.Length > 500) note = note.Substring(0, 500);
                 int? photo = null; string dataUrl = c.S("photo");
+                if (isEqRow && string.IsNullOrEmpty(dataUrl)) throw new ApiException(400, "Việc check sheet thiết bị bắt buộc có ảnh sau xử lý.");
                 if (!string.IsNullOrEmpty(dataUrl))
                 {
                     var now = DateTime.Now; string who = string.IsNullOrWhiteSpace(c.Session.FullName) ? me : c.Session.FullName.Trim();
@@ -230,18 +277,45 @@ namespace MesWeb
                     string rel = PhotoStore.Save(PhotoStore.XuLyBatThuong, dataUrl, "A" + id, stamp, now);
                     photo = Convert.ToInt32(Sql.Scalar("INSERT dbo.CsPhoto (SheetId, SlotKey, ItemKey, FileName, UploadedBy, Attached) OUTPUT INSERTED.Id VALUES (@s, 'ACT', @i, @f, @u, 1)", "@s", a["SheetId"], "@i", "A" + id, "@f", rel, "@u", me));
                 }
-                Sql.Exec("UPDATE dbo.CsAction SET Status = 'Done', DoneAt = SYSDATETIME(), DoneBy = @u, DoneNote = @n, PhotoAfter = @p, StartedAt = ISNULL(StartedAt, SYSDATETIME()), AssignedTo = ISNULL(AssignedTo, @u) WHERE Id = @i", "@u", me, "@n", note, "@p", (object)photo, "@i", id);
+                string nextSt = isEqRow ? "Review" : "Done";
+                int n = Sql.Exec("UPDATE dbo.CsAction SET Status = @ns, DoneAt = SYSDATETIME(), DoneBy = @u, DoneNote = @n, PhotoAfter = @p, StartedAt = ISNULL(StartedAt, SYSDATETIME()), AssignedTo = ISNULL(AssignedTo, @u) WHERE Id = @i AND Status IN ('New','Doing')", "@ns", nextSt, "@u", me, "@n", note, "@p", (object)photo, "@i", id);
+                if (n == 0) throw new ApiException(409, "Trạng thái việc đã thay đổi.");
+            }
+            else if (op == "approve")
+            {
+                if (!eqInst) throw new ApiException(503, "Chưa cài Database\\117_CheckSheetThietBi.sql.");
+                if (!isEqRow) throw new ApiException(400, "Chỉ việc check sheet thiết bị mới cần duyệt.");
+                if (c.Session.Role != Role.Admin && !IsDeptTb(c)) throw new ApiException(403, "Chỉ Quản trị hoặc bộ phận Thiết bị (TB) mới được duyệt.");
+                if (st != "Review") throw new ApiException(409, "Việc không ở trạng thái Chờ duyệt.");
+                if (string.Equals(a["DoneBy"] as string, me, StringComparison.OrdinalIgnoreCase))
+                    throw new ApiException(403, "Không thể tự duyệt việc do chính mình xử lý.");
+                int n = Sql.Exec("UPDATE dbo.CsAction SET Status = 'Done', ClosedBy = @u, ClosedAt = SYSDATETIME() WHERE Id = @i AND Status = 'Review'", "@u", me, "@i", id);
+                if (n == 0) throw new ApiException(409, "Việc đã được duyệt hoặc đổi trạng thái.");
+            }
+            else if (op == "reject")
+            {
+                if (!eqInst) throw new ApiException(503, "Chưa cài Database\\117_CheckSheetThietBi.sql.");
+                if (!isEqRow) throw new ApiException(400, "Chỉ việc check sheet thiết bị mới có thao tác trả lại.");
+                if (c.Session.Role != Role.Admin && !IsDeptTb(c)) throw new ApiException(403, "Chỉ Quản trị hoặc bộ phận Thiết bị (TB) mới được trả lại.");
+                if (st != "Review") throw new ApiException(409, "Việc không ở trạng thái Chờ duyệt.");
+                if (string.Equals(a["DoneBy"] as string, me, StringComparison.OrdinalIgnoreCase))
+                    throw new ApiException(403, "Không thể tự trả lại việc do chính mình xử lý.");
+                string note = c.S("note", "").Trim(); if (note.Length < 3) throw new ApiException(400, "Ghi lý do trả lại (ít nhất 3 ký tự).");
+                if (note.Length > 500) note = note.Substring(0, 500);
+                int n = Sql.Exec("UPDATE dbo.CsAction SET Status = 'Doing', RejectNote = @rn, DoneAt = NULL, DoneBy = NULL WHERE Id = @i AND Status = 'Review'", "@rn", note, "@i", id);
+                if (n == 0) throw new ApiException(409, "Việc đã được xử lý hoặc đổi trạng thái.");
             }
             else if (op == "reopen")
             {
                 if (c.Session.Role < Role.Engineer) throw new ApiException(403, "Chỉ Kỹ thuật trở lên mở lại việc.");
-                Sql.Exec("UPDATE dbo.CsAction SET Status = 'New', DoneAt = NULL, DoneBy = NULL, DoneNote = NULL WHERE Id = @i", "@i", id);
+                Sql.Exec("UPDATE dbo.CsAction SET Status = 'New', DoneAt = NULL, DoneBy = NULL, DoneNote = NULL" + (eqInst ? ", ClosedBy = NULL, ClosedAt = NULL, RejectNote = NULL" : "") + " WHERE Id = @i", "@i", id);
             }
             else if (op == "cancel")
             {
                 if (c.Session.Role < Role.Engineer) throw new ApiException(403, "Chỉ Kỹ thuật trở lên hủy việc.");
                 string note = c.S("note", "").Trim(); if (note.Length < 3) throw new ApiException(400, "Ghi lý do hủy.");
-                Sql.Exec("UPDATE dbo.CsAction SET Status = 'Cancel', DoneAt = SYSDATETIME(), DoneBy = @u, DoneNote = @n WHERE Id = @i AND Status IN ('New','Doing')", "@u", me, "@n", note.Length > 500 ? note.Substring(0, 500) : note, "@i", id);
+                int n = Sql.Exec("UPDATE dbo.CsAction SET Status = 'Cancel', DoneAt = SYSDATETIME(), DoneBy = @u, DoneNote = @n WHERE Id = @i AND Status IN ('New','Doing','Review')", "@u", me, "@n", note.Length > 500 ? note.Substring(0, 500) : note, "@i", id);
+                if (n == 0) throw new ApiException(409, "Việc đã đóng.");
             }
             else throw new ApiException(400, "Thao tác không hợp lệ.");
             c.Audit("Check sheet việc cần xử lý " + op, "#" + id + " " + Convert.ToString(a["Title"]));
@@ -280,7 +354,7 @@ namespace MesWeb
             if (Installed())
             {
                 if (ActionsInstalled())
-                    foreach (DataRow r in Sql.Query("SELECT MachineId, COUNT(*) AS N FROM dbo.CsAction WHERE Status IN ('New','Doing') AND MachineId IS NOT NULL GROUP BY MachineId").Rows)
+                    foreach (DataRow r in Sql.Query("SELECT MachineId, COUNT(*) AS N FROM dbo.CsAction WHERE Status IN ('New','Doing','Review') AND MachineId IS NOT NULL GROUP BY MachineId").Rows)
                         M(Convert.ToInt32(r["MachineId"]))["actions"] = Convert.ToInt32(r["N"]);
                 foreach (var p in PendingAfterMold()) ((List<object>)M((int)p["machineId"])["afterMold"]).Add(Json.Obj("templateId", p["templateId"], "template", p["template"], "since", p["since"], "mold", p["mold"]));
             }
@@ -318,10 +392,13 @@ namespace MesWeb
         {
             var list = new List<NotifyApi.Incident>(); if (!Installed()) return list;
             var now = DateTime.Now; int lead = (int)Math.Max(1, rule.Thr);
+            bool eqInst = EquipInstalled();
+            var eqTpls = new List<Tpl>();
             foreach (DataRow r in Sql.Query("SELECT * FROM dbo.CsTemplate WHERE Active = 1 AND CurrentVerId IS NOT NULL").Rows)
             {
                 var t = ReadTpl(r); if (t.Kind == "Mold") continue;
-                var curDef = ParseDef(VerJson(t.CurrentVerId)); if (!curDef.NotifyLate || curDef.Trigger != "") continue;
+                var curDef = ParseDef(VerJson(t.CurrentVerId)); if (!curDef.NotifyLate || curDef.Trigger != "" || (eqInst && t.GroupCode == "EQUIPW")) continue;
+                if (eqInst && string.Equals(t.GroupCode, "EQUIP", StringComparison.OrdinalIgnoreCase)) { eqTpls.Add(t); continue; }
                 var targets = ExpectedTargets(t); if (targets.Count == 0) continue;
                 foreach (var date in new[] { now.Date, now.Date.AddDays(-1) })
                 {
@@ -344,6 +421,54 @@ namespace MesWeb
                         inc.Vars["mau"] = t.Name; inc.Vars["doi_tuong"] = tg.Label; inc.Vars["cot"] = first.Label; inc.Vars["han"] = DueAt(date, first).ToString("HH:mm");
                         inc.Vars["phut"] = Math.Max(0, (int)Math.Ceiling((DueAt(date, first) - now).TotalMinutes)).ToString();
                         list.Add(inc);
+                    }
+                }
+            }
+            if (eqInst && eqTpls.Count > 0)
+            {
+                var mayTpl = eqTpls.FirstOrDefault(x => x.Code == "CS_TB_MAY") ?? eqTpls[0];
+                var eqDefs = eqTpls.ToDictionary(x => x.Id, x => ParseDef(VerJson(x.CurrentVerId)));
+                var eqVerAt = eqTpls.ToDictionary(x => x.Id, x => (Sql.Scalar("SELECT CreatedAt FROM dbo.CsTemplateVer WHERE Id = @i", "@i", x.CurrentVerId) as DateTime?) ?? DateTime.MinValue);
+                var eqTargets = eqTpls.ToDictionary(x => x.Id, x => ExpectedTargets(x));
+                DateTime maxAct = DateTime.MinValue;
+                foreach (var et in eqTpls)
+                    if (et.ActivatedAt.HasValue && et.ActivatedAt.Value > maxAct) maxAct = et.ActivatedAt.Value;
+                var slots = eqDefs[mayTpl.Id].Slots;
+                foreach (var date in new[] { now.Date, now.Date.AddDays(-1) })
+                {
+                    var doneSet = new HashSet<string>(Sql.Query(
+                        "SELECT s.TemplateId, s.TargetKey, k.SlotKey FROM dbo.CsSlot k JOIN dbo.CsSheet s ON s.Id = k.SheetId JOIN dbo.CsTemplate t ON t.Id = s.TemplateId " +
+                        "WHERE t.GroupCode = 'EQUIP' AND s.WorkDate = @d", "@d", date).Rows.Cast<DataRow>().Select(x => x[0] + "|" + x[1] + "|" + x[2]));
+                    foreach (var s in slots)
+                    {
+                        var due = DueAt(date, s);
+                        if (now >= due || now < due.AddMinutes(-lead)) continue;
+                        if (due < maxAct) continue;
+                        if (SysSettings.Bool("holidaySkipNotify") && !WorkCalendar.IsWorkingAt(due.AddMinutes(-1))) continue;
+                        var runningSet = new HashSet<int>();
+                        foreach (DataRow mr in Sql.Query("SELECT DISTINCT MachineId FROM dbo.Shot WHERE Ts >= @f AND Ts <= @t AND ISNULL(ShotDelta, 1) > 0", "@f", OpenFrom(date, s), "@t", now).Rows)
+                            runningSet.Add(Convert.ToInt32(mr["MachineId"]));
+                        int missing = 0;
+                        foreach (var et in eqTpls)
+                        {
+                            if (due < eqVerAt[et.Id] || !eqDefs[et.Id].Slots.Any(x => x.Key == s.Key)) continue;
+                            foreach (var tg in eqTargets[et.Id])
+                            {
+                                if (doneSet.Contains(et.Id + "|" + tg.Key + "|" + s.Key)) continue;
+                                if (et.Kind == "Machine" && tg.Id.HasValue && !runningSet.Contains(tg.Id.Value)) continue;
+                                missing++;
+                            }
+                        }
+                        if (missing > 0)
+                        {
+                            var inc = new NotifyApi.Incident { Id = mayTpl.Id, Key = "DUEEQ:" + date.ToString("yyyyMMdd") + ":" + s.Key };
+                            inc.Vars["mau"] = "Check sheet thiết bị";
+                            inc.Vars["doi_tuong"] = "còn " + missing + " điểm";
+                            inc.Vars["cot"] = s.Label;
+                            inc.Vars["han"] = due.ToString("HH:mm");
+                            inc.Vars["phut"] = Math.Max(0, (int)Math.Ceiling((due - now).TotalMinutes)).ToString();
+                            list.Add(inc);
+                        }
                     }
                 }
             }
@@ -393,8 +518,9 @@ namespace MesWeb
             var rows = new List<object>(); var users = new Dictionary<string, int[]>(); var slotAgg = new Dictionary<string, object[]>();
             foreach (DataRow tr in Sql.Query("SELECT * FROM dbo.CsTemplate WHERE CurrentVerId IS NOT NULL" + (onlyTpl > 0 ? " AND Id = " + onlyTpl : " AND Active = 1") + " ORDER BY Sort, Name").Rows)
             {
-                var t = ReadTpl(tr); var targets = ExpectedTargets(t); if (targets.Count == 0) continue;
-                var curDef = ParseDef(VerJson(t.CurrentVerId)); if (curDef.Trigger != "") continue;
+                var t = ReadTpl(tr);
+                var curDef = ParseDef(VerJson(t.CurrentVerId)); if (curDef.Trigger != "" || (EquipInstalled() && t.GroupCode == "EQUIPW")) continue;
+                var targets = ExpectedTargets(t); if (targets.Count == 0) continue;
                 var first = (Sql.Scalar("SELECT MIN(CreatedAt) FROM dbo.CsTemplateVer WHERE TemplateId = @t", "@t", t.Id) as DateTime?) ?? DateTime.MinValue;
                 var sheets = new Dictionary<string, Tuple<int, int>>();
                 foreach (DataRow s in Sql.Query("SELECT Id, VerId, TargetKey, WorkDate FROM dbo.CsSheet WHERE TemplateId = @t AND WorkDate BETWEEN @a AND @b", "@t", t.Id, "@a", from, "@b", to).Rows)
@@ -508,8 +634,10 @@ namespace MesWeb
         internal static List<NotifyApi.Incident> DetectNg(NotifyApi.Rule rule)
         {
             var list = new List<NotifyApi.Incident>(); if (!Installed()) return list;
-            var t = Sql.Query("SELECT r.Id, r.SheetId, r.SlotKey, r.ItemKey, r.Symbol, r.NumValue, r.TextValue, r.FilledBy, r.FilledAt, s.TemplateId, s.TargetLabel, s.VerId, t.Name " +
-                              "FROM dbo.CsResult r JOIN dbo.CsSheet s ON s.Id = r.SheetId JOIN dbo.CsTemplate t ON t.Id = s.TemplateId " +
+            bool eqInst = EquipInstalled();
+            var t = Sql.Query("SELECT r.Id, r.SheetId, r.SlotKey, r.ItemKey, r.Symbol, r.NumValue, r.TextValue, r.Note, r.FilledBy, r.FilledAt, s.TemplateId, s.TargetLabel, s.VerId, t.Name" +
+                              (eqInst ? ", t.GroupCode" : "") +
+                              " FROM dbo.CsResult r JOIN dbo.CsSheet s ON s.Id = r.SheetId JOIN dbo.CsTemplate t ON t.Id = s.TemplateId " +
                               "JOIN dbo.CsSlot k ON k.SheetId = r.SheetId AND k.SlotKey = r.SlotKey " +
                               "WHERE r.Status = 'NG' AND k.ConfirmedAt IS NULL AND k.NotApplicable = 0 AND r.FilledAt >= DATEADD(minute, -@m, SYSDATETIME())", "@m", (int)(Math.Max(1, rule.Thr) * 60));
             var defs = new Dictionary<int, Def>();
@@ -519,10 +647,46 @@ namespace MesWeb
                 if (!d.NotifyNg) continue;
                 var it = d.Items.FirstOrDefault(x => x.Key == (string)r["ItemKey"]); if (it == null) continue;
                 var sl = d.Slots.FirstOrDefault(x => x.Key == (string)r["SlotKey"]);
-                string val = it.Type == "sym" ? (string)r["Symbol"] : it.Type == "num" ? (r["NumValue"] is DBNull ? "" : Convert.ToDouble(r["NumValue"]).ToString("0.##", CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(it.Unit) ? "" : " " + it.Unit)) : (r["TextValue"] as string ?? "");
+                string val;
+                if (eqInst && IsEquipRow(r))
+                {
+                    string note = (r["Note"] as string ?? "").Trim();
+                    if (it.Type == "num" && !(r["NumValue"] is DBNull))
+                    {
+                        string numStr = Convert.ToDouble(r["NumValue"]).ToString("0.##", CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(it.Unit) ? "" : " " + it.Unit);
+                        val = numStr + (note != "" ? " – " + note : "");
+                    }
+                    else val = "NG" + (note != "" ? " – " + note : "");
+                }
+                else
+                {
+                    val = it.Type == "sym" ? (string)r["Symbol"] : it.Type == "num" ? (r["NumValue"] is DBNull ? "" : Convert.ToDouble(r["NumValue"]).ToString("0.##", CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(it.Unit) ? "" : " " + it.Unit)) : (r["TextValue"] as string ?? "");
+                }
                 var inc = new NotifyApi.Incident { Id = Convert.ToInt32(r["SheetId"]), Key = "CHK:" + r["SheetId"] + ":" + r["SlotKey"] + ":" + r["ItemKey"] };
                 inc.Vars["mau"] = (string)r["Name"]; inc.Vars["doi_tuong"] = (string)r["TargetLabel"]; inc.Vars["hang_muc"] = it.Text; inc.Vars["gia_tri"] = val;
                 inc.Vars["cot"] = sl == null ? (string)r["SlotKey"] : sl.Label; inc.Vars["nguoi"] = r["FilledBy"] as string ?? ""; inc.Vars["gio"] = ((DateTime)r["FilledAt"]).ToString("HH:mm");
+                list.Add(inc);
+            }
+            return list;
+        }
+
+        /// <summary>CHECK_5S_LATE: việc 5S_TECH đang mở và quá DueAt.</summary>
+        internal static List<NotifyApi.Incident> Detect5sLate(NotifyApi.Rule rule)
+        {
+            var list = new List<NotifyApi.Incident>();
+            if (!Installed() || !ActionsInstalled() || !EquipInstalled()) return list;
+            int extraMin = (int)Math.Max(0, rule.Thr);
+            var t = Sql.Query(
+                "SELECT Id, TargetLabel, Title, DueAt FROM dbo.CsAction " +
+                "WHERE IssueType = '5S_TECH' AND Status IN ('New','Doing','Review') AND DueAt IS NOT NULL AND DATEADD(minute, @m, DueAt) < SYSDATETIME()",
+                "@m", extraMin);
+            foreach (DataRow r in t.Rows)
+            {
+                int id = Convert.ToInt32(r["Id"]);
+                var inc = new NotifyApi.Incident { Id = id, Key = "CS5S:" + id };
+                inc.Vars["doi_tuong"] = Convert.ToString(r["TargetLabel"]);
+                inc.Vars["tieu_de"] = Convert.ToString(r["Title"]);
+                inc.Vars["han"] = ((DateTime)r["DueAt"]).ToString("HH:mm dd/MM");
                 list.Add(inc);
             }
             return list;
@@ -533,9 +697,16 @@ namespace MesWeb
         {
             var list = new List<NotifyApi.Incident>(); if (!Installed()) return list;
             var now = DateTime.Now;
+            bool eqInst = EquipInstalled();
+            var eqTpls = new List<Tpl>();
             foreach (DataRow r in Sql.Query("SELECT * FROM dbo.CsTemplate WHERE Active = 1 AND CurrentVerId IS NOT NULL").Rows)
             {
                 var t = ReadTpl(r); if (t.Kind == "Mold") continue;           // khuôn không có danh sách bắt buộc
+                if (eqInst && IsEquip(t))
+                {
+                    if (string.Equals(t.GroupCode, "EQUIP", StringComparison.OrdinalIgnoreCase)) eqTpls.Add(t);
+                    continue;
+                }
                 var targets = new List<Target>();
                 if (t.Kind == "Machine")
                 {
@@ -576,6 +747,80 @@ namespace MesWeb
                             inc.Vars["target_id"] = tg.Id.HasValue ? tg.Id.Value.ToString() : tg.Label;     // mở đúng phiếu từ danh sách "Cần làm" (26/11/2026)
                             inc.Vars["date"] = date.ToString("yyyy-MM-dd");
                             list.Add(inc);
+                        }
+                    }
+                }
+            }
+            if (eqInst && eqTpls.Count > 0)
+            {
+                var activeEq = new List<Tpl>();
+                var eqDefs = new Dictionary<int, Def>();
+                var eqVerAt = new Dictionary<int, DateTime>();
+                var eqTargets = new Dictionary<int, List<Target>>();
+                foreach (var et in eqTpls)
+                {
+                    var d = ParseDef(VerJson(et.CurrentVerId));
+                    if (!d.NotifyLate || d.Trigger != "") continue;
+                    var tgts = ExpectedTargets(et);
+                    if (tgts.Count == 0) continue;
+                    activeEq.Add(et);
+                    eqDefs[et.Id] = d;
+                    eqVerAt[et.Id] = (Sql.Scalar("SELECT CreatedAt FROM dbo.CsTemplateVer WHERE Id = @i", "@i", et.CurrentVerId) as DateTime?) ?? DateTime.MinValue;
+                    eqTargets[et.Id] = tgts;
+                }
+                if (activeEq.Count > 0)
+                {
+                    var mayTpl = activeEq.FirstOrDefault(x => x.Code == "CS_TB_MAY") ?? activeEq[0];
+                    var slots = eqDefs[mayTpl.Id].Slots;
+                    DateTime maxAct = DateTime.MinValue;
+                    foreach (var et in activeEq)
+                        if (et.ActivatedAt.HasValue && et.ActivatedAt.Value > maxAct) maxAct = et.ActivatedAt.Value;
+                    foreach (var date in new[] { now.Date, now.Date.AddDays(-1) })
+                    {
+                        var doneSet = new HashSet<string>(Sql.Query(
+                            "SELECT s.TemplateId, s.TargetKey, k.SlotKey FROM dbo.CsSlot k JOIN dbo.CsSheet s ON s.Id = k.SheetId JOIN dbo.CsTemplate t ON t.Id = s.TemplateId " +
+                            "WHERE t.GroupCode = 'EQUIP' AND s.WorkDate = @d", "@d", date).Rows.Cast<DataRow>().Select(x => x[0] + "|" + x[1] + "|" + x[2]));
+                        foreach (var s in slots)
+                        {
+                            var due = DueAt(date, s);
+                            if (due < maxAct) continue;
+                            var due1 = due.AddMinutes(rule.Thr);
+                            var due2 = GraceEnd(date, s).AddMinutes(rule.Thr);
+                            if (due2 < due1) due1 = due2;
+                            if (now < due1 || now > due.AddHours(12)) continue;
+                            if (SysSettings.Bool("holidaySkipNotify") && !WorkCalendar.IsWorkingAt(due.AddMinutes(-1))) continue;
+                            int milestone = now < due2 ? 1 : 2;
+                            HashSet<int> runningSet = null;
+                            if (milestone == 1)
+                            {
+                                runningSet = new HashSet<int>();
+                                foreach (DataRow mr in Sql.Query("SELECT DISTINCT MachineId FROM dbo.Shot WHERE Ts >= @f AND Ts <= @t AND ISNULL(ShotDelta, 1) > 0", "@f", OpenFrom(date, s), "@t", now).Rows)
+                                    runningSet.Add(Convert.ToInt32(mr["MachineId"]));
+                            }
+                            int missing = 0;
+                            foreach (var et in activeEq)
+                            {
+                                if (due < eqVerAt[et.Id] || !eqDefs[et.Id].Slots.Any(x => x.Key == s.Key)) continue;
+                                foreach (var tg in eqTargets[et.Id])
+                                {
+                                    if (doneSet.Contains(et.Id + "|" + tg.Key + "|" + s.Key)) continue;
+                                    if (milestone == 1 && et.Kind == "Machine" && tg.Id.HasValue && !runningSet.Contains(tg.Id.Value)) continue;
+                                    missing++;
+                                }
+                            }
+                            if (missing > 0)
+                            {
+                                var inc = new NotifyApi.Incident { Id = mayTpl.Id, Key = "LATEEQ:" + date.ToString("yyyyMMdd") + ":" + s.Key + ":" + milestone };
+                                inc.Vars["mau"] = "Check sheet thiết bị";
+                                inc.Vars["doi_tuong"] = "còn " + missing + " điểm";
+                                inc.Vars["cot"] = s.Label;
+                                inc.Vars["so_cot"] = missing.ToString();
+                                inc.Vars["han"] = due.ToString("HH:mm");
+                                inc.Vars["ngay"] = date.ToString("dd/MM");
+                                inc.Vars["target_id"] = "";
+                                inc.Vars["date"] = date.ToString("yyyy-MM-dd");
+                                list.Add(inc);
+                            }
                         }
                     }
                 }

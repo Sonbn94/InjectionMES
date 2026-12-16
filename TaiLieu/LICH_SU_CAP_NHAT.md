@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-16 (d) – Check sheet thiết bị hằng ngày cho nhóm Thiết bị (gói `2026-12-16d_checksheet_thiet_bi`, Web + SQL 117)
+**Lý do**: anh Sơn đưa đặc tả SPEC-MES-CS-001, duyệt mẫu + hạng mục 16/12/2026 (1 người / ca, đủ 37 máy + 2 khu vực, áp khí 6–8, áp nước 4–7 kg/cm²).
+**Nội dung**:
+- `Database/117_CheckSheetThietBi.sql`: `AppUser.Dept`, `Machine.IsStandard`, `CsTemplate.GroupCode / ActivatedAt`, nhóm lỗi + trạng thái `Review` của `CsAction`, `CsSlot.ViaQr / ClientAt / IsFast`, bảng `CsShiftRun`, `EquipHandover`; 4 mẫu `CS_TB_MAY / KHI / NUOC / TUAN` (tắt sẵn).
+- `CheckSheet.Equip.cs` (mới): `/api/checksheet/equip`, `/complete`, `/history`, `/handover`, `/std`, `/action/{id}`. `CheckSheet.cs`, `CheckSheet.AdminStats.cs`: quyền điền theo bộ phận TB, nhóm lỗi + mô tả ≥ 5 ký tự + ảnh, nhớ Không có, tự điền Máy dừng, duyệt đóng (không tự duyệt), báo trễ gộp 2 mốc, `CHECK_5S_LATE`. Người vừa điền tự sửa phiếu của mình tới khi Hoàn tất ca.
+- Giao diện: `js/checksheet-equip.js` (mới) + thẻ Thiết bị, Việc cần xử lý, cột Bộ phận ở Người dùng, `huongdan.html`. Cài đặt: `csFix5sHours`, `csFastSec`.
+**Kiểm tra**: build + `node --check`; review độc lập máy chủ và giao diện, đã sửa góp ý; MES_THU: SQL 117 chạy 2 lần, self-test đạt, kịch bản API 89 bước 0 lỗi (kể cả hai người bấm cùng lúc, ca đêm hôm qua), bấm thử 375 / 1280 / 1366 gồm mất mạng, 6 trang × 3 cỡ 0 lỗi. Chưa thử: quét QR và camera bằng điện thoại thật, thông báo đẩy thật (máy chủ thử không chạy việc nền). **ĐÃ CÀI 16/12 10:49** (4 mẫu đang tắt); bản thật: SQL 117 + self-test đạt, web và Collector chạy. Gói kèm 1 thay đổi của phiên song song: cột Asset No ở Shot theo giờ (`ShotHour.cs`, `oee-shothour.js`), phiên đó tự commit. Self-test chạy trên bản thật làm vài tác vụ nền bị deadlock / quá giờ một lần (10:49–10:50, cũng gặp 09:03) – tránh chạy trong giờ sản xuất. Quay lại: `Backup\2026-12-16d_checksheet_thiet_bi_20261216_104854\Web`; SQL chỉ thêm, để lại không ảnh hưởng.
+**Sau khi cài**: gán Bộ phận cho tài khoản nhóm Thiết bị (vai trò từ Tổ trưởng) → bật 4 mẫu ở Mẫu check sheet.
+
 ## 2026-12-16 (c) – Tiến độ: mã PO SX < 1/2 ca nhưng KHSX vẫn xếp máy → giữ PO SX + nhãn "PO < ½ ca" (gói `2026-12-16c_po_nho_co_xep_may`, Web + dashboard Andon TV)
 **Lý do**: anh Sơn yêu cầu – luật gói 15j đặt PO SX = 0 cho mọi mã PO SX < 50% ca, kể cả mã đã xếp máy; VD `GH61-18106B` (PO SX 1.118, nửa ca 1.309, A-05 đang chạy) chỉ hiện PO SX "–", không phân biệt được.
 **Nội dung**:
@@ -3508,3 +3517,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-16b_agent_ten_thong_so** lúc 2026-12-16 09:01:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16b_agent_ten_thong_so_20261216_090052`
 
 > **Đã cài gói 2026-12-16c_po_nho_co_xep_may** lúc 2026-12-16 09:55:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16c_po_nho_co_xep_may_20261216_095544`
+
+> **Đã cài gói 2026-12-16d_checksheet_thiet_bi** lúc 2026-12-16 10:49:08 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16d_checksheet_thiet_bi_20261216_104854`

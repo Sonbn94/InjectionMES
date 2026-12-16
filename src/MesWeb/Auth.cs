@@ -14,6 +14,7 @@ namespace MesWeb
     internal class Session
     {
         public string Token, UserName, FullName, Client;
+        public string Dept = "";
         public int UserId;
         public Role Role;
         public DateTime Expires, Checked, LastSeen;
@@ -113,11 +114,13 @@ namespace MesWeb
             if (s.Expires < DateTime.Now) { Remove(token); return null; }
             if ((DateTime.Now - s.Checked).TotalSeconds > 60)
             {
-                var t = Sql.Query("SELECT UserName, FullName, Role, Active, VpnAccess FROM dbo.AppUser WHERE UserId = @id", "@id", s.UserId);
+                bool hasDept = CheckSheetApi.EquipInstalled();
+                var t = Sql.Query("SELECT UserName, FullName, Role, Active, VpnAccess" + (hasDept ? ", Dept" : "") + " FROM dbo.AppUser WHERE UserId = @id", "@id", s.UserId);
                 if (t.Rows.Count != 1 || !Convert.ToBoolean(t.Rows[0]["Active"])) { Remove(token); return null; }
                 s.UserName = Convert.ToString(t.Rows[0]["UserName"]);
                 s.FullName = Convert.ToString(t.Rows[0]["FullName"]);
                 s.Vpn = Convert.ToBoolean(t.Rows[0]["VpnAccess"]);
+                if (hasDept) s.Dept = (Convert.ToString(t.Rows[0]["Dept"]) ?? "").Trim();
                 Role r;
                 if (Enum.TryParse(Convert.ToString(t.Rows[0]["Role"]), true, out r)) s.Role = r;
                 s.Checked = DateTime.Now;
@@ -236,7 +239,8 @@ namespace MesWeb
                 }
                 try
                 {
-                    var t = Sql.Query("SELECT u.UserId, u.UserName, u.FullName, u.Role, u.MustChangePassword, u.VpnAccess FROM dbo.LoginToken k " +
+                    bool hasDept = CheckSheetApi.EquipInstalled();
+                    var t = Sql.Query("SELECT u.UserId, u.UserName, u.FullName, u.Role, u.MustChangePassword, u.VpnAccess" + (hasDept ? ", u.Dept" : "") + " FROM dbo.LoginToken k " +
                                       "JOIN dbo.AppUser u ON u.UserId = k.UserId WHERE k.TokenHash = @h AND k.ExpiresAt > SYSDATETIME() AND u.Active = 1", "@h", h);
                     if (t.Rows.Count != 1) { LoginThrottle.Hit(remKey, 20); Remove(token); return null; }
                     var r = t.Rows[0];
@@ -245,6 +249,7 @@ namespace MesWeb
                     var s = Sessions.Create(Convert.ToInt32(r["UserId"]), Convert.ToString(r["UserName"]), Convert.ToString(r["FullName"]), role, client);
                     s.MustChange = Convert.ToBoolean(r["MustChangePassword"]);
                     s.Vpn = Convert.ToBoolean(r["VpnAccess"]);
+                    if (hasDept) s.Dept = (Convert.ToString(r["Dept"]) ?? "").Trim();
                     if (NetZone.Blocked(client, s.Vpn)) { Sessions.Remove(s.Token); return null; }      // ngoài mạng công ty mà không được dùng VPN
                     // 27/11/2026: chỉ 1 yêu cầu trong 2 phút được đổi mã (yêu cầu song song thấy 0 dòng → không đổi). Mã cũ còn dùng được tối đa 1 ngày
                     // kể từ lần đổi đầu (phản hồi mang mã mới có thể bị mất – tải lại trang, Wi-Fi yếu): sau 2 phút thiết bị vẫn gửi mã cũ thì cấp lại mã mới.

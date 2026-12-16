@@ -24,13 +24,13 @@ namespace MesWeb
         internal class Sym { public string Code, Label; public bool Abnormal; }
         internal class Item
         {
-            public string Key, Group, Text, Std, Method, Type = "sym", Unit, Photo = "none", Note = "none";
+            public string Key, Group, Text, Std, Method, Type = "sym", Unit, Photo = "none", Note = "none", Only = "";
             public List<Sym> Syms = new List<Sym>(); public double? Min, Max; public bool Optional;
         }
         internal class Def { public List<Slot> Slots = new List<Slot>(); public List<Item> Items = new List<Item>(); public bool NotifyNg = true, NotifyLate = true; public string Trigger = ""; }
-        class Tpl
+        internal class Tpl
         {
-            public int Id, CurrentVerId; public string Code, Name, DocCode, Kind, FillRole, ConfirmRole; public bool Active; public string TargetList; public int Sort;
+            public int Id, CurrentVerId; public string Code, Name, DocCode, Kind, FillRole, ConfirmRole, GroupCode; public bool Active; public string TargetList; public int Sort; public DateTime? ActivatedAt;
         }
 
         const int MaxSlots = 24, MaxItems = 120, MaxSyms = 12, MaxPhotosPerItem = 3, MaxDefBytes = 100 * 1024;
@@ -99,12 +99,14 @@ namespace MesWeb
                 }
                 double? min = type == "num" ? NumOrNull(d, "min") : null, max = type == "num" ? NumOrNull(d, "max") : null;
                 if (min.HasValue && max.HasValue && min > max) throw new ApiException(400, "Giới hạn dưới lớn hơn giới hạn trên ở hạng mục \"" + text + "\".");
+                string only = Str(d, "only", 10, ""); if (only != "std") only = "";
                 outItems.Add(Json.Obj("key", key, "group", Str(d, "group", 60, ""), "text", text, "std", Str(d, "std", 300, ""), "method", Str(d, "method", 100, ""),
-                    "type", type, "symbols", syms, "unit", Str(d, "unit", 12, ""), "min", min, "max", max, "photo", photo, "note", note, "optional", Bool(d, "optional", false)));
+                    "type", type, "symbols", syms, "unit", Str(d, "unit", 12, ""), "min", min, "max", max, "photo", photo, "note", note, "optional", Bool(d, "optional", false), "only", only));
             }
             var nt = MiniJson.Obj(raw, "notify");
             var outDef = Json.Obj("slots", outSlots, "items", outItems, "notify", Json.Obj("onAbnormal", Bool(nt, "onAbnormal", true), "onLate", Bool(nt, "onLate", true)));
-            if (Str(raw, "trigger", 12, "") == "moldchange") outDef["trigger"] = "moldchange";
+            string trig = Str(raw, "trigger", 12, "");
+            if (trig == "moldchange" || trig == "weekly") outDef["trigger"] = trig;
             string json = Json.Write(outDef);
             if (Encoding.UTF8.GetByteCount(json) > MaxDefBytes) throw new ApiException(400, "Mẫu quá lớn.");
             return json;
@@ -125,6 +127,7 @@ namespace MesWeb
                 var s = o as Dictionary<string, object>; if (s == null) continue;
                 var it = new Item { Key = MiniJson.Str(s, "key", ""), Group = MiniJson.Str(s, "group", ""), Text = MiniJson.Str(s, "text", ""), Std = MiniJson.Str(s, "std", ""), Method = MiniJson.Str(s, "method", ""),
                                     Type = MiniJson.Str(s, "type", "sym"), Unit = MiniJson.Str(s, "unit", ""), Photo = MiniJson.Str(s, "photo", "none"), Note = MiniJson.Str(s, "note", "none"),
+                                    Only = MiniJson.Str(s, "only", "") ?? "",
                                     Min = NumOrNull(s, "min"), Max = NumOrNull(s, "max"), Optional = Bool(s, "optional", false) };
                 foreach (var so in MiniJson.Arr(s, "symbols") ?? new List<object>())
                 { var sd = so as Dictionary<string, object>; if (sd != null) it.Syms.Add(new Sym { Code = MiniJson.Str(sd, "code", ""), Label = MiniJson.Str(sd, "label", ""), Abnormal = Bool(sd, "abnormal", false) }); }
@@ -152,6 +155,17 @@ namespace MesWeb
             return now.Date;
         }
 
+        static DateTime DefaultDateFor(Tpl t, Def def, DateTime now)
+        {
+            if (EquipInstalled() && t != null && string.Equals(t.GroupCode, "EQUIP", StringComparison.OrdinalIgnoreCase))
+            {
+                DateTime d; string sk;
+                DefaultEquipShift(now, out d, out sk);
+                return d;
+            }
+            return DefaultDate(def, now);
+        }
+
         // ================================================================== truy cập mẫu / phiếu
         static bool? _installed; static DateTime _checked;
         internal static bool Installed()
@@ -167,7 +181,9 @@ namespace MesWeb
         {
             return new Tpl { Id = Convert.ToInt32(r["Id"]), Code = (string)r["Code"], Name = (string)r["Name"], DocCode = r["DocCode"] as string, Kind = (string)r["TargetKind"],
                              TargetList = r["TargetList"] as string, FillRole = (string)r["FillRole"], ConfirmRole = (string)r["ConfirmRole"], Active = Convert.ToBoolean(r["Active"]),
-                             CurrentVerId = r["CurrentVerId"] is DBNull ? 0 : Convert.ToInt32(r["CurrentVerId"]), Sort = Convert.ToInt32(r["Sort"]) };
+                             CurrentVerId = r["CurrentVerId"] is DBNull ? 0 : Convert.ToInt32(r["CurrentVerId"]), Sort = Convert.ToInt32(r["Sort"]),
+                             GroupCode = r.Table.Columns.Contains("GroupCode") ? (r["GroupCode"] as string) : null,
+                             ActivatedAt = r.Table.Columns.Contains("ActivatedAt") && !(r["ActivatedAt"] is DBNull) ? Convert.ToDateTime(r["ActivatedAt"]) : (DateTime?)null };
         }
         static Tpl LoadTpl(int id)
         {
@@ -229,7 +245,17 @@ namespace MesWeb
             return s;
         }
 
-        static bool CanFill(Ctx c, Tpl t) { return c.Session.Role >= RoleOf(t.FillRole); }
+        static bool CanFill(Ctx c, Tpl t)
+        {
+            if (EquipInstalled() && IsEquip(t))
+                return c.Session.Role == Role.Admin || (IsDeptTb(c) && c.Session.Role >= Role.Supervisor);
+            return c.Session.Role >= RoleOf(t.FillRole);
+        }
+        static bool OwnOpenEquipSlot(SheetRow sh, string slotKey, DateTime date, string user)
+        {
+            return sh != null && Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.CsSlot WHERE SheetId = @s AND SlotKey = @k AND FilledBy = @u AND NOT EXISTS (SELECT 1 FROM dbo.CsShiftRun WHERE GroupCode = 'EQUIP' AND WorkDate = @d AND SlotKey = @k)",
+                                                            "@s", sh.Id, "@k", slotKey, "@u", user, "@d", date)) > 0;
+        }
         static bool CanConfirm(Ctx c, Tpl t) { return c.Session.Role >= RoleOf(t.ConfirmRole); }
         static string IsoMs(object o) { return o is DateTime ? ((DateTime)o).ToString("yyyy-MM-ddTHH:mm:ss") : null; }
 
@@ -258,6 +284,14 @@ namespace MesWeb
             w.Map("POST", "/api/checksheet-admin/templates/{id}/active", Role.Admin, AdminActive);
             w.Map("DELETE", "/api/checksheet-admin/templates/{id}", Role.Admin, AdminDelete);
             w.Map("POST", "/api/checksheet-admin/slot/unlock", Role.Admin, SlotUnlock);
+            w.Map("GET", "/api/checksheet/equip", Role.Viewer, EquipDashboard);
+            w.Map("POST", "/api/checksheet/equip/complete", Role.Supervisor, EquipComplete);
+            w.Map("POST", "/api/checksheet/equip/action/{id}", Role.Supervisor, EquipAction);
+            w.Map("GET", "/api/checksheet/equip/history", Role.Viewer, EquipHistory);
+            w.Map("POST", "/api/checksheet/equip/handover", Role.Supervisor, EquipHandoverCreate);
+            w.Map("POST", "/api/checksheet/equip/handover/{id}", Role.Supervisor, EquipHandoverUpdate);
+            w.Map("GET", "/api/checksheet/equip/handover/{id}/photo", Role.Viewer, EquipHandoverPhoto);
+            w.Map("POST", "/api/checksheet/equip/std/{machineId}", Role.Admin, EquipStdToggle);
         }
 
         // ------------------------------------------------------------------ danh sách mẫu cho người dùng
@@ -276,8 +310,8 @@ namespace MesWeb
                 }
                 else if (t.Kind == "Line" || t.Kind == "Other") targets = TargetListOf(t);
                 else needMolds = true;
-                list.Add(Json.Obj("id", t.Id, "name", t.Name, "docCode", t.DocCode, "kind", t.Kind, "canFill", CanFill(c, t), "canConfirm", CanConfirm(c, t),
-                                  "targets", targets, "slots", def.Slots.Count, "numItems", def.Items.Where(i => i.Type == "num").Select(i => Json.Obj("key", i.Key, "text", i.Text, "unit", i.Unit, "min", i.Min, "max", i.Max)).ToList(), "defaultDate", DefaultDate(def, DateTime.Now).ToString("yyyy-MM-dd")));
+                list.Add(Json.Obj("id", t.Id, "name", t.Name, "docCode", t.DocCode, "kind", t.Kind, "groupCode", t.GroupCode, "canFill", CanFill(c, t), "canConfirm", CanConfirm(c, t),
+                                  "targets", targets, "slots", def.Slots.Count, "numItems", def.Items.Where(i => i.Type == "num").Select(i => Json.Obj("key", i.Key, "text", i.Text, "unit", i.Unit, "min", i.Min, "max", i.Max)).ToList(), "defaultDate", DefaultDateFor(t, def, DateTime.Now).ToString("yyyy-MM-dd")));
             }
             object molds = needMolds ? (object)Sql.Query("SELECT md.MoldId AS id, " + Api.MoldNameSqlPublic + " AS label FROM dbo.Mold md WHERE md.Active = 1 ORDER BY 2") : null;
             return Json.Obj("templates", list, "molds", molds, "now", DateTime.Now);
@@ -300,10 +334,32 @@ namespace MesWeb
                 t = LoadTpl(c.QInt("template") ?? 0);
                 string target = c.Q("target");
                 tg = ResolveTarget(t, target);
-                date = c.Q("date") == null ? DefaultDate(ParseDef(VerJson(t.CurrentVerId)), DateTime.Now) : ParseDate(c.Q("date"), DateTime.Now.Date);
+                date = c.Q("date") == null ? DefaultDateFor(t, ParseDef(VerJson(t.CurrentVerId)), DateTime.Now) : ParseDate(c.Q("date"), DateTime.Now.Date);
                 sh = FindSheet(t.Id, tg.Key, date);
             }
+            bool eqInst = EquipInstalled();
+            bool isEquip = eqInst && IsEquip(t);
+            bool isStd = false;
+            if (eqInst && t.Kind == "Machine" && tg.Id.HasValue)
+                isStd = Convert.ToBoolean(Sql.Scalar("SELECT IsStandard FROM dbo.Machine WHERE MachineId = @i", "@i", tg.Id.Value));
+
             string defJson = VerJson(sh != null ? sh.VerId : t.CurrentVerId); var def = ParseDef(defJson); var now = DateTime.Now;
+            var defObj = MiniJson.Parse(defJson) as Dictionary<string, object>;
+            if (eqInst && !isStd && defObj != null)
+            {
+                var rawItems = MiniJson.Arr(defObj, "items");
+                if (rawItems != null)
+                {
+                    var kept = new List<object>();
+                    foreach (var o in rawItems)
+                    {
+                        var d = o as Dictionary<string, object>;
+                        if (d != null && MiniJson.Str(d, "only", "") == "std") continue;
+                        kept.Add(o);
+                    }
+                    defObj["items"] = kept;
+                }
+            }
             var slots = new Dictionary<string, object>(); var results = new Dictionary<string, object>();
             if (sh != null)
             {
@@ -316,12 +372,43 @@ namespace MesWeb
                     string k = r["SlotKey"] + "|" + r["ItemKey"]; List<object> l; if (!photos.TryGetValue(k, out l)) photos[k] = l = new List<object>();
                     l.Add(Json.Obj("id", r["Id"], "pending", !Convert.ToBoolean(r["Attached"])));
                 }
-                foreach (DataRow r in Sql.Query("SELECT SlotKey, ItemKey, Symbol, NumValue, TextValue, Status, Note, FilledBy, FilledAt FROM dbo.CsResult WHERE SheetId = @s", "@s", sh.Id).Rows)
+                foreach (DataRow r in Sql.Query("SELECT SlotKey, ItemKey, Symbol, NumValue, TextValue, Status, Note, FilledBy, FilledAt" + (eqInst ? ", IssueType" : "") + " FROM dbo.CsResult WHERE SheetId = @s", "@s", sh.Id).Rows)
                 {
                     string k = r["SlotKey"] + "|" + r["ItemKey"]; List<object> l; photos.TryGetValue(k, out l);
-                    results[k] = Json.Obj("symbol", r["Symbol"], "num", r["NumValue"], "text", r["TextValue"], "status", r["Status"], "note", r["Note"], "by", r["FilledBy"], "at", r["FilledAt"], "photos", l ?? new List<object>());
+                    var ro = Json.Obj("symbol", r["Symbol"], "num", r["NumValue"], "text", r["TextValue"], "status", r["Status"], "note", r["Note"], "by", r["FilledBy"], "at", r["FilledAt"], "photos", l ?? new List<object>());
+                    if (eqInst) ro["issue"] = r["IssueType"];
+                    results[k] = ro;
                 }
                 foreach (var kv in photos) if (!results.ContainsKey(kv.Key)) results[kv.Key] = Json.Obj("photos", kv.Value);       // ảnh chờ của ô chưa lưu
+            }
+            var presets = new Dictionary<string, string>();
+            if (isEquip)
+            {
+                foreach (DataRow pr in Sql.Query(
+                    "SELECT r.ItemKey, r.Symbol FROM (" +
+                    "SELECT r.ItemKey, r.Symbol, ROW_NUMBER() OVER (PARTITION BY r.ItemKey ORDER BY s.WorkDate DESC, r.FilledAt DESC, r.Id DESC) AS rn " +
+                    "FROM dbo.CsResult r JOIN dbo.CsSheet s ON s.Id = r.SheetId WHERE s.TemplateId = @t AND s.TargetKey = @k AND s.WorkDate <= @d" +
+                    ") r WHERE r.rn = 1 AND r.Symbol = N'KC'", "@t", t.Id, "@k", tg.Key, "@d", date).Rows)
+                    presets[Convert.ToString(pr["ItemKey"])] = "KC";
+                if (t.Kind == "Machine" && tg.Id.HasValue)
+                {
+                    DateTime curShiftDate; string curShiftSlot;
+                    DefaultEquipShift(now, out curShiftDate, out curShiftSlot);
+                    string reqSlot = c.Q("slot");
+                    bool isCurShift = date == curShiftDate && (string.IsNullOrEmpty(reqSlot)
+                        ? def.Slots.Any(s => s.Key == curShiftSlot)
+                        : string.Equals(reqSlot, curShiftSlot, StringComparison.OrdinalIgnoreCase));
+                    if (isCurShift)
+                    {
+                        bool hasShot30 = Convert.ToInt32(Sql.Scalar(
+                            "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.Shot WHERE MachineId = @m AND Ts >= DATEADD(minute, -30, SYSDATETIME()) AND ISNULL(ShotDelta, 1) > 0) THEN 1 ELSE 0 END",
+                            "@m", tg.Id.Value)) == 1;
+                        if (!hasShot30)
+                            foreach (var it in def.Items)
+                                if ((it.Only != "std" || isStd) && !presets.ContainsKey(it.Key) && it.Syms.Any(y => y.Code == "MD"))
+                                    presets[it.Key] = "MD";
+                    }
+                }
             }
             var info = new Dictionary<string, object>();
             foreach (var s in def.Slots)
@@ -329,9 +416,9 @@ namespace MesWeb
                 string state = def.Trigger != "" ? "open" : now < OpenFrom(date, s) ? "future" : now > BuEnd(date) ? "closed" : now > GraceEnd(date, s) ? "late" : "open";
                 info[s.Key] = Json.Obj("due", DueAt(date, s), "openFrom", OpenFrom(date, s), "graceEnd", GraceEnd(date, s), "state", state);
             }
-            return Json.Obj("template", Json.Obj("id", t.Id, "name", t.Name, "docCode", t.DocCode, "kind", t.Kind, "active", t.Active, "canFill", CanFill(c, t), "canConfirm", CanConfirm(c, t), "confirmRole", t.ConfirmRole),
-                            "def", MiniJson.Parse(defJson), "sheet", Json.Obj("id", sh == null ? (int?)null : sh.Id, "target", tg.Id.HasValue ? tg.Id.Value.ToString() : tg.Label, "targetLabel", tg.Label, "workDate", date.ToString("yyyy-MM-dd")),
-                            "slots", slots, "results", results, "info", info, "now", now);
+            return Json.Obj("template", Json.Obj("id", t.Id, "name", t.Name, "docCode", t.DocCode, "kind", t.Kind, "groupCode", t.GroupCode, "active", t.Active, "canFill", CanFill(c, t), "canConfirm", CanConfirm(c, t), "confirmRole", t.ConfirmRole),
+                            "def", defObj, "sheet", Json.Obj("id", sh == null ? (int?)null : sh.Id, "target", tg.Id.HasValue ? tg.Id.Value.ToString() : tg.Label, "targetLabel", tg.Label, "workDate", date.ToString("yyyy-MM-dd"), "isStd", isStd),
+                            "isStd", isStd, "presets", presets, "slots", slots, "results", results, "info", info, "now", now);
         }
 
         // ------------------------------------------------------------------ ảnh
@@ -439,7 +526,8 @@ namespace MesWeb
             string slotKey = c.Need("slot");
             var sh0 = FindSheet(t.Id, tg.Key, date); var def = ParseDef(VerJson(sh0 != null ? sh0.VerId : t.CurrentVerId));
             bool existing; var slot = CheckWritable(c, t, def, date, slotKey, sh0, out existing);
-            if (existing) Access.RequireEdit("checksheet", c, "Tài khoản chỉ có quyền Nhập mới, không được sửa cột check sheet đã điền.");
+            // nhóm Thiết bị: người vừa điền được tự sửa phiếu của mình tới khi ca bấm Hoàn tất (16/12/2026)
+            if (existing && !(IsEquip(t) && OwnOpenEquipSlot(sh0, slotKey, date, c.Session.UserName))) Access.RequireEdit("checksheet", c, "Tài khoản chỉ có quyền Nhập mới, không được sửa cột check sheet đã điền.");
             var now = DateTime.Now; string lateReason = null; bool trig = def.Trigger != ""; bool late = !trig && now > GraceEnd(date, slot);
             if (!trig && now > BuEnd(date))
             {
@@ -468,10 +556,23 @@ namespace MesWeb
             Action<string, object> P = (nm, v) => { pars.Add(nm); pars.Add(v); };
             P("@sh", sh.Id); P("@sk", slotKey); P("@u", c.Session.UserName);
             var delFiles = new List<string>(); int anyNg = 0;
+            bool eqInst = EquipInstalled();
+            bool isEquip = eqInst && IsEquip(t);
+            bool isStd = false;
+            if (eqInst && t.Kind == "Machine" && tg.Id.HasValue)
+                isStd = Convert.ToBoolean(Sql.Scalar("SELECT IsStandard FROM dbo.Machine WHERE MachineId = @i", "@i", tg.Id.Value));
             foreach (var it in def.Items)
             {
+                if (eqInst && it.Only == "std" && !isStd)
+                {
+                    if (oldRes.ContainsKey(it.Key)) { n++; sb.Append("DELETE dbo.CsResult WHERE SheetId = @sh AND SlotKey = @sk AND ItemKey = @ik" + n + ";"); P("@ik" + n, it.Key); }
+                    oks.Add(it.Key);
+                    continue;
+                }
                 Dictionary<string, object> d; byKey.TryGetValue(it.Key, out d);
                 string symbol = null, text = null, note = null; double? num = null;
+                string issue = isEquip && d != null ? (MiniJson.Str(d, "issue", "") ?? "").Trim().ToUpperInvariant() : null;
+                if (string.IsNullOrEmpty(issue)) issue = null;
                 if (d != null)
                 {
                     note = MiniJson.Str(d, "note", null); note = string.IsNullOrWhiteSpace(note) ? null : (note.Trim().Length > 300 ? note.Trim().Substring(0, 300) : note.Trim());
@@ -497,15 +598,31 @@ namespace MesWeb
                                                 (Convert.ToBoolean(p["Attached"]) || (string)p["UploadedBy"] == c.Session.UserName)).ToList();
                 if (mine.Count != photoIds.Count) { errors.Add(Short(it) + ": ảnh không hợp lệ, chụp lại"); continue; }
                 if (mine.Count > MaxPhotosPerItem) { errors.Add(Short(it) + ": tối đa " + MaxPhotosPerItem + " ảnh"); continue; }
-                if ((it.Photo == "always" || (it.Photo == "abnormal" && status == "NG")) && mine.Count == 0) errors.Add(Short(it) + ": " + (it.Photo == "always" ? "bắt buộc chụp ảnh" : "bất thường – bắt buộc chụp ảnh"));
-                if (it.Note == "abnormal" && status == "NG" && note == null) errors.Add(Short(it) + ": bất thường – bắt buộc ghi chú");
-                if (status == "NG") { anyNg++; ngs.Add(new NgInfo { It = it, Value = ValText(it, symbol, num, text) + (it.Type == "num" && !string.IsNullOrEmpty(it.Unit) ? " " + it.Unit : ""), Note = note, Photo = mine.Count > 0 ? (int?)Convert.ToInt32(mine[0]["Id"]) : null }); } else oks.Add(it.Key);
+                if ((it.Photo == "always" || ((it.Photo == "abnormal" || isEquip) && status == "NG")) && mine.Count == 0) errors.Add(Short(it) + ": " + (it.Photo == "always" ? "bắt buộc chụp ảnh" : "bất thường – bắt buộc chụp ảnh"));
+                if (isEquip && status == "NG")
+                {
+                    if (issue != "EQUIPMENT" && issue != "5S_TECH") errors.Add(Short(it) + ": bất thường – chọn phân loại lỗi (Thiết bị hoặc 5S / Kỹ thuật)");
+                    if (note == null || note.Length < 5) errors.Add(Short(it) + ": bất thường – ghi chú tối thiểu 5 ký tự");
+                }
+                else if (it.Note == "abnormal" && status == "NG" && note == null) errors.Add(Short(it) + ": bất thường – bắt buộc ghi chú");
+                if (status != "NG") issue = null;
+                if (status == "NG") { anyNg++; ngs.Add(new NgInfo { It = it, Value = ValText(it, symbol, num, text) + (it.Type == "num" && !string.IsNullOrEmpty(it.Unit) ? " " + it.Unit : ""), Note = note, Photo = mine.Count > 0 ? (int?)Convert.ToInt32(mine[0]["Id"]) : null, IssueType = issue }); } else oks.Add(it.Key);
                 n++;
                 string a = "@ik" + n, sy2 = "@sy" + n, nu = "@nu" + n, tx = "@tx" + n, st = "@st" + n, nt = "@nt" + n;
                 P(a, it.Key); P(sy2, (object)symbol); P(nu, (object)num); P(tx, (object)text); P(st, status); P(nt, (object)note);
-                sb.Append("IF EXISTS (SELECT 1 FROM dbo.CsResult WHERE SheetId = @sh AND SlotKey = @sk AND ItemKey = " + a + ") UPDATE dbo.CsResult SET Symbol = " + sy2 + ", NumValue = " + nu + ", TextValue = " + tx +
-                          ", Status = " + st + ", Note = " + nt + ", FilledBy = @u, FilledAt = SYSDATETIME() WHERE SheetId = @sh AND SlotKey = @sk AND ItemKey = " + a +
-                          " ELSE INSERT dbo.CsResult (SheetId, SlotKey, ItemKey, Symbol, NumValue, TextValue, Status, Note, FilledBy) VALUES (@sh, @sk, " + a + ", " + sy2 + ", " + nu + ", " + tx + ", " + st + ", " + nt + ", @u);");
+                if (isEquip)
+                {
+                    string isn = "@is" + n; P(isn, (object)issue);
+                    sb.Append("IF EXISTS (SELECT 1 FROM dbo.CsResult WHERE SheetId = @sh AND SlotKey = @sk AND ItemKey = " + a + ") UPDATE dbo.CsResult SET Symbol = " + sy2 + ", NumValue = " + nu + ", TextValue = " + tx +
+                              ", Status = " + st + ", Note = " + nt + ", IssueType = " + isn + ", FilledBy = @u, FilledAt = SYSDATETIME() WHERE SheetId = @sh AND SlotKey = @sk AND ItemKey = " + a +
+                              " ELSE INSERT dbo.CsResult (SheetId, SlotKey, ItemKey, Symbol, NumValue, TextValue, Status, Note, IssueType, FilledBy) VALUES (@sh, @sk, " + a + ", " + sy2 + ", " + nu + ", " + tx + ", " + st + ", " + nt + ", " + isn + ", @u);");
+                }
+                else
+                {
+                    sb.Append("IF EXISTS (SELECT 1 FROM dbo.CsResult WHERE SheetId = @sh AND SlotKey = @sk AND ItemKey = " + a + ") UPDATE dbo.CsResult SET Symbol = " + sy2 + ", NumValue = " + nu + ", TextValue = " + tx +
+                              ", Status = " + st + ", Note = " + nt + ", FilledBy = @u, FilledAt = SYSDATETIME() WHERE SheetId = @sh AND SlotKey = @sk AND ItemKey = " + a +
+                              " ELSE INSERT dbo.CsResult (SheetId, SlotKey, ItemKey, Symbol, NumValue, TextValue, Status, Note, FilledBy) VALUES (@sh, @sk, " + a + ", " + sy2 + ", " + nu + ", " + tx + ", " + st + ", " + nt + ", @u);");
+                }
                 DataRow o2; if (oldRes.TryGetValue(it.Key, out o2))
                 {
                     string ov = ValText(it, o2["Symbol"] as string, o2["NumValue"] is DBNull ? (double?)null : Convert.ToDouble(o2["NumValue"]), o2["TextValue"] as string), nv = ValText(it, symbol, num, text);
@@ -521,8 +638,45 @@ namespace MesWeb
                 { sb.Append("DELETE dbo.CsPhoto WHERE Id = " + Convert.ToInt32(p["Id"]) + ";"); delFiles.Add((string)p["FileName"]); }
             }
             if (errors.Count > 0) throw new ApiException(400, string.Join("; ", errors.Take(8)) + (errors.Count > 8 ? "; … (" + errors.Count + " mục)" : ""));
-            string slotSql = "IF EXISTS (SELECT 1 FROM dbo.CsSlot WHERE SheetId = @sh AND SlotKey = @sk) UPDATE dbo.CsSlot SET FilledBy = @u, FilledAt = SYSDATETIME() WHERE SheetId = @sh AND SlotKey = @sk " +
-                             "ELSE INSERT dbo.CsSlot (SheetId, SlotKey, FilledBy, IsLate, LateReason) VALUES (@sh, @sk, @u, @late, @lr);";
+            string slotSql;
+            if (isEquip)
+            {
+                bool viaQr = c.S("viaQr", "") == "true";
+                DateTime clientAt = now;
+                string rawCa = c.S("clientAt", null);
+                DateTime parsedCa;
+                if (!string.IsNullOrWhiteSpace(rawCa) && DateTime.TryParse(rawCa, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out parsedCa))
+                {
+                    if (parsedCa.Kind == DateTimeKind.Utc) parsedCa = parsedCa.ToLocalTime();
+                    else if (parsedCa.Kind == DateTimeKind.Unspecified) parsedCa = DateTime.SpecifyKind(parsedCa, DateTimeKind.Local);
+                    if (parsedCa >= now.AddHours(-24) && parsedCa <= now.AddMinutes(5))
+                        clientAt = parsedCa;
+                }
+                clientAt = new DateTime(clientAt.Year, clientAt.Month, clientAt.Day, clientAt.Hour, clientAt.Minute, clientAt.Second);
+                bool isFast = false;
+                int fastSec = SysSettings.Int("csFastSec");
+                if (fastSec > 0)
+                {
+                    var prevAt = Sql.Scalar(
+                        "SELECT TOP (1) k.ClientAt FROM dbo.CsSlot k " +
+                        "JOIN dbo.CsSheet s ON s.Id = k.SheetId JOIN dbo.CsTemplate t ON t.Id = s.TemplateId " +
+                        "WHERE k.FilledBy = @u AND t.GroupCode IN ('EQUIP','EQUIPW') AND k.ClientAt IS NOT NULL " +
+                        "AND NOT (k.SheetId = @sh AND k.SlotKey = @sk) AND s.TargetKey <> @tk " +
+                        "AND k.ClientAt <= @ca ORDER BY k.ClientAt DESC",
+                        "@u", c.Session.UserName, "@sh", sh.Id, "@sk", slotKey, "@tk", tg.Key, "@ca", clientAt) as DateTime?;
+                    if (prevAt.HasValue && (clientAt - prevAt.Value).TotalSeconds < fastSec)
+                        isFast = true;
+                }
+                slotSql = "IF EXISTS (SELECT 1 FROM dbo.CsSlot WHERE SheetId = @sh AND SlotKey = @sk) " +
+                          "UPDATE dbo.CsSlot SET FilledBy = @u, FilledAt = SYSDATETIME(), ViaQr = @vq, ClientAt = @ca, IsFast = @fs WHERE SheetId = @sh AND SlotKey = @sk " +
+                          "ELSE INSERT dbo.CsSlot (SheetId, SlotKey, FilledBy, IsLate, LateReason, ViaQr, ClientAt, IsFast) VALUES (@sh, @sk, @u, @late, @lr, @vq, @ca, @fs);";
+                P("@vq", viaQr); P("@ca", clientAt); P("@fs", isFast);
+            }
+            else
+            {
+                slotSql = "IF EXISTS (SELECT 1 FROM dbo.CsSlot WHERE SheetId = @sh AND SlotKey = @sk) UPDATE dbo.CsSlot SET FilledBy = @u, FilledAt = SYSDATETIME() WHERE SheetId = @sh AND SlotKey = @sk " +
+                          "ELSE INSERT dbo.CsSlot (SheetId, SlotKey, FilledBy, IsLate, LateReason) VALUES (@sh, @sk, @u, @late, @lr);";
+            }
             P("@late", late); P("@lr", (object)lateReason);
             Sql.Exec("SET XACT_ABORT ON; BEGIN TRAN; " + slotSql + sb + " COMMIT;", pars.ToArray());
             foreach (var f in delFiles) PhotoStore.Delete(f);

@@ -98,6 +98,10 @@ namespace MesWeb
                 Roles = new[] { "Supervisor", "Engineer" }, RepeatMin = 30, RepeatMax = 2,
                 Title = "{may}: chưa kiểm sau thay khuôn", Body = "Khuôn {khuon} lắp lúc {gio} ({phut} phút), chưa có phiếu \"{mau}\".", Url = "#machine?id={id}",
                 Vars = new[] { new[] { "may", "mã máy" }, new[] { "khuon", "tên khuôn" }, new[] { "mau", "tên phiếu" }, new[] { "gio", "giờ lắp khuôn (HH:mm)" }, new[] { "phut", "số phút từ lúc lắp" } } },
+            new Def { Code = "CHECK_5S_LATE", Name = "Lỗi 5S quá hạn khắc phục", Group = "Check sheet", ThrLabel = "Quá hạn thêm", Unit = "phút", Thr = 0,
+                Roles = new[] { "Admin" }, RepeatMin = 60, RepeatMax = 2,
+                Title = "Lỗi 5S quá hạn: {doi_tuong}", Body = "{tieu_de} (hạn {han}).", Url = "#checksheet?tab=actions",
+                Vars = new[] { new[] { "doi_tuong", "máy / đối tượng" }, new[] { "tieu_de", "nội dung việc 5S" }, new[] { "han", "giờ hạn (HH:mm dd/MM)" } } },
             new Def { Code = "AGENT_HANDOVER", Name = "Bản nháp giao ca AI sẵn sàng", Group = "Trợ lý AI", ThrLabel = "Giữ mới trong", Unit = "giờ", Thr = 12,
                 Roles = new[] { "Supervisor", "Engineer", "Admin" }, RepeatMin = 0, RepeatMax = 0,
                 Title = "Giao ca AI: {tieu_de}", Body = "{noi_dung}", Url = "#handover",
@@ -676,6 +680,7 @@ namespace MesWeb
                 case "CHECK_LATE": list = CheckSheetApi.DetectLate(rule); break;
                 case "CHECK_DUE": list = CheckSheetApi.DetectDue(rule); break;
                 case "CHECK_MOLD": list = CheckSheetApi.DetectMold(rule); break;
+                case "CHECK_5S_LATE": list = CheckSheetApi.Detect5sLate(rule); break;
                 case "COMM_SLOW": list = CommMonitorApi.DetectSlow(rule); break;
                 case "COMM_FLAP": list = CommMonitorApi.DetectFlap(rule); break;
                 case "SYS_DISK": list = CommMonitorApi.DetectDisk(rule); break;

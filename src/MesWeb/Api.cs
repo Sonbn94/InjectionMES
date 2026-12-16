@@ -86,7 +86,8 @@ namespace MesWeb
 
             // ---- quản trị
             w.Map("GET", "/api/users", Role.Admin, c => Sql.Query(
-                "SELECT UserId, UserName, FullName, Role, Active, MustChangePassword, VpnAccess, CreatedAt, LastLogin FROM dbo.AppUser ORDER BY UserName"));
+                "SELECT UserId, UserName, FullName, Role, " + (CheckSheetApi.EquipInstalled() ? "Dept, " : "") +
+                "Active, MustChangePassword, VpnAccess, CreatedAt, LastLogin FROM dbo.AppUser ORDER BY UserName"));
             w.Map("POST", "/api/users", Role.Admin, SaveUser);
             w.Map("DELETE", "/api/users/{id}", Role.Admin, DeleteUser);
             MoldShotApi.Register(w);                                       // shot khuôn: ảnh bộ đếm, bảo dưỡng (18/11/2026)
@@ -106,7 +107,7 @@ namespace MesWeb
         // ================================================================== phiên đăng nhập
         static object SessionInfo(Session s)
         {
-            return Json.Obj("userName", s.UserName, "fullName", s.FullName, "role", s.Role.ToString(), "level", Sessions.LevelOf(s.Role), "mustChange", s.MustChange);
+            return Json.Obj("userName", s.UserName, "fullName", s.FullName, "role", s.Role.ToString(), "level", Sessions.LevelOf(s.Role), "mustChange", s.MustChange, "dept", s.Dept ?? "");
         }
 
         static object GetHealth(Ctx c)
@@ -192,7 +193,8 @@ namespace MesWeb
                 throw new ApiException(403, "Từ ngoài mạng công ty phải đăng nhập qua HTTPS (địa chỉ https://…:8443).");
             }
 
-            var t = Sql.Query("SELECT UserId, UserName, FullName, Role, PasswordHash, Salt, Iterations, Active, MustChangePassword, VpnAccess FROM dbo.AppUser WHERE UserName = @u", "@u", user);
+            bool hasDept = CheckSheetApi.EquipInstalled();
+            var t = Sql.Query("SELECT UserId, UserName, FullName, Role, PasswordHash, Salt, Iterations, Active, MustChangePassword, VpnAccess" + (hasDept ? ", Dept" : "") + " FROM dbo.AppUser WHERE UserName = @u", "@u", user);
             if (t.Rows.Count != 1) Passwords.Verify(pass, DummySalt, Passwords.DefaultIterations, DummySalt);   // cùng thời gian dù tên không có (không lộ tên đăng nhập)
             bool ok = t.Rows.Count == 1 && Convert.ToBoolean(t.Rows[0]["Active"])
                       && Passwords.Verify(pass, (byte[])t.Rows[0]["Salt"], Convert.ToInt32(t.Rows[0]["Iterations"]), (byte[])t.Rows[0]["PasswordHash"]);
@@ -221,6 +223,7 @@ namespace MesWeb
             var s = Sessions.Create(Convert.ToInt32(r["UserId"]), Convert.ToString(r["UserName"]), Convert.ToString(r["FullName"]), role, c.Client);
             s.MustChange = Convert.ToBoolean(r["MustChangePassword"]);
             s.Vpn = Convert.ToBoolean(r["VpnAccess"]);
+            if (hasDept) s.Dept = (Convert.ToString(r["Dept"]) ?? "").Trim();
             Sql.Exec("UPDATE dbo.AppUser SET LastLogin = SYSDATETIME() WHERE UserId = @id", "@id", s.UserId);
             if (!lan)
             {
@@ -380,6 +383,11 @@ namespace MesWeb
             Role role;
             if (!Enum.TryParse(c.Need("role"), true, out role)) throw new ApiException(400, "Vai trò không hợp lệ.");
             string pass = c.S("password", ""), full = c.S("fullName", "");
+            bool hasDeptKey = c.Body != null && c.Body.ContainsKey("dept");
+            string dept = hasDeptKey ? c.S("dept", "").Trim().ToUpperInvariant() : "";
+            if (hasDeptKey && dept != "" && dept != "TB" && dept != "KT" && dept != "SX" && dept != "QC" && dept != "VP")
+                throw new ApiException(400, "Bộ phận không hợp lệ.");
+            bool hasDept = CheckSheetApi.EquipInstalled();
             bool active = c.S("active", "true") == "true";
             bool vpn = c.S("vpn", "false") == "true" || role == Role.Admin && c.S("vpn", "") == "";
             string idText = c.S("userId");
@@ -393,8 +401,11 @@ namespace MesWeb
                 if (err != null) throw new ApiException(400, err);
                 if (Convert.ToInt32(Sql.Scalar("SELECT COUNT(*) FROM dbo.AppUser WHERE UserName = @u", "@u", user)) > 0) throw new ApiException(409, "Tên đăng nhập đã tồn tại.");
                 Passwords.Create(user, full, role, pass, true);
-                Sql.Exec("UPDATE dbo.AppUser SET VpnAccess = @v WHERE UserName = @u", "@v", vpn, "@u", user);
-                c.Audit("Tạo người dùng", user + " (" + role + ")" + (vpn ? ", cho dùng VPN" : ""));
+                if (hasDept && hasDeptKey)
+                    Sql.Exec("UPDATE dbo.AppUser SET VpnAccess = @v, Dept = @d WHERE UserName = @u", "@v", vpn, "@d", dept == "" ? (object)DBNull.Value : dept, "@u", user);
+                else
+                    Sql.Exec("UPDATE dbo.AppUser SET VpnAccess = @v WHERE UserName = @u", "@v", vpn, "@u", user);
+                c.Audit("Tạo người dùng", user + " (" + role + (dept != "" ? ", " + dept : "") + ")" + (vpn ? ", cho dùng VPN" : ""));
                 return null;
             }
 
@@ -421,8 +432,11 @@ namespace MesWeb
                 string err = Passwords.CheckStrength(pass, newUser);
                 if (err != null) throw new ApiException(400, err);
             }
-            int n = Sql.Exec("UPDATE dbo.AppUser SET UserName = @u, FullName = @f, Role = @r, Active = @a, VpnAccess = @v WHERE UserId = @id",
-                "@u", newUser, "@f", full, "@r", role.ToString(), "@a", active, "@v", vpn, "@id", id);
+            int n = (hasDept && hasDeptKey)
+                ? Sql.Exec("UPDATE dbo.AppUser SET UserName = @u, FullName = @f, Role = @r, Dept = @d, Active = @a, VpnAccess = @v WHERE UserId = @id",
+                    "@u", newUser, "@f", full, "@r", role.ToString(), "@d", dept == "" ? (object)DBNull.Value : dept, "@a", active, "@v", vpn, "@id", id)
+                : Sql.Exec("UPDATE dbo.AppUser SET UserName = @u, FullName = @f, Role = @r, Active = @a, VpnAccess = @v WHERE UserId = @id",
+                    "@u", newUser, "@f", full, "@r", role.ToString(), "@a", active, "@v", vpn, "@id", id);
             if (n == 0) throw new ApiException(404, "Không tìm thấy người dùng.");
             if (pass != "") Passwords.Set(id, pass, true);
             if (renamed) Access.RenameOrRemoveUser(oldUser, newUser);
@@ -431,6 +445,7 @@ namespace MesWeb
             {
                 c.Session.UserName = newUser;
                 c.Session.FullName = full;
+                if (hasDept && hasDeptKey) c.Session.Dept = dept;
                 if (renamed || pass != "" || roleChanged)
                 {
                     Sessions.RemoveUser(id, c.Session.Token);
