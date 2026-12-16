@@ -18,3 +18,8 @@
 | 02/12/2026 | Xác nhận: sơ đồ CN → leader line → tổ trưởng → trưởng ca → quản lý; VP hành chính, QC theo ca; lý do dừng nhập < 15 phút; VP làm báo cáo shot khách | anh Sơn |
 | 02/12/2026 | Xác nhận: 2 ca dùng MES như nhau; còn ghi song song thay khuôn/shot khuôn + phiếu sản lượng ca (ý tưởng #12, #13); bảng câu hỏi đã trả lời hết | anh Sơn |
 | 08/12/2026 | Thêm: 2 tổ (mỗi tổ 1 trưởng ca) luân phiên 2 tuần ngày / 2 tuần đêm, có lúc kéo dài / hoãn; 1 kỹ sư đã nghỉ việc, xóa tài khoản | anh Sơn |
+| 16/12/2026 | Xác nhận: nhóm Thiết bị = đội bảo trì máy, ca đêm có người trực sửa, trưởng ca duyệt đóng lỗi; máy nước nóng / lạnh thiếu ở 10 máy ép (theo check sheet 16/12) là do máy nước hỏng đang chờ sửa | anh Sơn |
+| 16/12/2026 | Xác nhận: đội Thiết bị tự sửa hết (máy nước, jig, hot runner, 5S); máy nước chưa có mã; chưa quy định ai quyết định khi máy ép thiếu máy nước mà vẫn chạy | anh Sơn |
+| 16/12/2026 | Làm rõ: Thiết bị sửa phần hỏng để máy chạy được; kỹ thuật đúc setup và vận hành khi máy đã chạy bình thường | anh Sơn |
+| 16/12/2026 | Xác nhận: ~70 máy nước; thiếu thì lấy từ máy dừng hoặc chạy 1 máy nước; phụ trợ hỏng vẫn giao Thiết bị; muốn tem QR tài sản + lịch sử sửa / bảo trì | anh Sơn |
+| 16/12/2026 | Xác nhận: máy ép chạy lại thì MES tự đóng lỗi; phụ trợ mỗi loại ~40 cái, chưa có danh sách tài sản, chưa có lịch bảo trì định kỳ | anh Sơn |

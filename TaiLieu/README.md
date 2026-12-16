@@ -4,7 +4,7 @@
 > - **Gốc `TaiLieu\`** (file lõi): [TIEP_TUC.md](TIEP_TUC.md) · [TINH_NANG.md](TINH_NANG.md) · [LICH_SU_CAP_NHAT.md](LICH_SU_CAP_NHAT.md) · [HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md)
 > - **`TaiLieu\KienTruc\`**: [LOGIC_TINH_TOAN_HIEU_SUAT_VA_CHISO.md](KienTruc/LOGIC_TINH_TOAN_HIEU_SUAT_VA_CHISO.md) · [MOLD24_GiaoThuc.md](KienTruc/MOLD24_GiaoThuc.md) · [Sumitomo_iii.md](KienTruc/Sumitomo_iii.md) · [MAY_CHU.md](KienTruc/MAY_CHU.md) · [GIOI_THIEU_TRO_LY_AI_MES.md](KienTruc/GIOI_THIEU_TRO_LY_AI_MES.md) · [CHECK_SHEET_MAU_CO_SAN.md](KienTruc/CHECK_SHEET_MAU_CO_SAN.md)
 > - **`TaiLieu\HuongDan\`**: [HUONG_DAN_TV.md](HuongDan/HUONG_DAN_TV.md) · [HUONG_DAN_VPN_TAILSCALE.md](HuongDan/HUONG_DAN_VPN_TAILSCALE.md)
-> - **`TaiLieu\KeHoach\`**: các kế hoạch mở (`KE_HOACH_*.md`, `LO_TRINH_NANG_CAP_AGENT_MES.md`)
+> - **`TaiLieu\KeHoach\`**: các kế hoạch mở (`KE_HOACH_*.md`, `DAC_TA_TAI_SAN_THIET_BI_QR.md`, `LO_TRINH_NANG_CAP_AGENT_MES.md`)
 > - **`TaiLieu\LoTrinh\`**: [DANH_GIA_DU_AN_2026-12-14.md](LoTrinh/DANH_GIA_DU_AN_2026-12-14.md) · [DANH_GIA_AI_AGENT_2026-12-14.md](LoTrinh/DANH_GIA_AI_AGENT_2026-12-14.md) · [TIEN_DO_LO_TRINH.md](LoTrinh/TIEN_DO_LO_TRINH.md) (đánh giá tổng thể, AI & tiến độ cải tiến kỹ thuật)
 > - **Luật & Skill dùng chung cho Antigravity + Claude Code:** [`AGENTS.md`](../AGENTS.md), [`GEMINI.md`](../GEMINI.md), [`CLAUDE.md`](../CLAUDE.md), `.claude\skills\` (nạp cho Antigravity qua `.agents\skills.json`), tìm hàm nhanh `CongCu\TimHam.ps1`.
 >

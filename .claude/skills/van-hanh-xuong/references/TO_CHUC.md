@@ -67,6 +67,17 @@ Nguồn đối chiếu: `src/MesWeb/Access.cs`, `TaiLieu/TINH_NANG.md`, `.claude
 | 02/12/2026 | **KHSX hay đổi giữa ca; file ở `D:\MES_KHSX`** (đúng thư mục MES đang đọc). |
 | 02/12/2026 | **Nhân viên văn phòng CHƯA có tài khoản MES** → cần tạo (anh Sơn tạo ở `#users`, Role ≥ Supervisor để xác nhận shot lệch + `#shotreport`). |
 | 02/12/2026 | **Bảo trì máy: có đội bảo trì riêng, muốn ghi trên MES** (MES chưa có chức năng bảo trì máy). |
+| 16/12/2026 | **Nhóm Thiết bị (điền check sheet thiết bị) chính là đội bảo trì máy**: cùng một đội vừa kiểm vừa sửa. |
+| 16/12/2026 | **Ca đêm có người của đội Thiết bị / bảo trì trực để sửa.** |
+| 16/12/2026 | **Duyệt đóng lỗi thiết bị sau khi sửa: trưởng ca.** (MES hiện chỉ cho bộ phận TB và Quản trị duyệt – lệch, chưa sửa.) |
+| 16/12/2026 | **Đội Thiết bị tự sửa hết lỗi trong check sheet thiết bị**, gồm máy nước, jig, hot runner, 5S; không gửi ngoài máy nước. |
+| 16/12/2026 | **Ranh giới Thiết bị – kỹ thuật đúc:** Thiết bị sửa máy hỏng không chạy được (mất nguồn, hỏng cảm ứng…); máy chạy lại bình thường thì kỹ thuật đúc setup và vận hành. |
+| 16/12/2026 | **Máy nước nóng / lạnh chưa có mã / tem riêng.** |
+| 16/12/2026 | **Thiếu máy nước: lấy máy nước từ máy ép đang dừng sang, hoặc cho máy ép chạy với 1 máy nước.** Xưởng có khoảng 70 máy nước. |
+| 16/12/2026 | **Thiết bị phụ trợ hỏng mà máy ép vẫn chạy được: vẫn giao đội Thiết bị sửa.** |
+| 16/12/2026 | **Muốn dán tem QR tài sản cho toàn bộ thiết bị phụ trợ (máy nước, máy sấy nhựa…)** để quét và lưu lịch sử sửa chữa, bảo trì trên MES. |
+| 16/12/2026 | **Máy ép chạy ổn định lại thì MES tự đóng lỗi, trưởng ca chỉ xem**; thiết bị phụ trợ vẫn do trưởng ca duyệt đóng. (Phương án, chưa làm.) |
+| 16/12/2026 | **Thiết bị phụ trợ ngoài máy nước: mỗi loại khoảng 40 cái** (chưa chốt danh sách loại). Chưa có mã tài sản / file danh sách, phải kiểm kê; chưa có lịch bảo trì định kỳ. |
 | 02/12/2026 | **Công nhân không cần xem KHSX trên điện thoại** – trưởng ca phân công miệng. |
 | 02/12/2026 | **Báo lỗi / góp ý trên web: anh Sơn duyệt.** |
 | 02/12/2026 | **Có thêm vai trò "leader line" và "tổ trưởng"** (ngoài kỹ thuật, công nhân, QC, văn phòng, bảo trì, kế hoạch – không còn vai trò nào khác liên quan MES). |

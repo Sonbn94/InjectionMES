@@ -27,7 +27,7 @@
 - [x] (A) Ai chụp / nhập số shot khuôn (bộ đếm cơ khí), bao lâu một lần? Ai xác nhận số lệch? → kỹ thuật nào cũng nhập, theo số đỏ menu (02/12); VP xác nhận số lệch (02/12)
 - [x] (A) Ai được đặt điều kiện đúc chuẩn và sửa setpoint trên máy? Có quy định phải ghi chú khi đổi thông số không? → chỉ kỹ thuật đúc; muốn ghi lý do trên MES (02/12, TO_CHUC.md)
 - [x] (B) Bảo dưỡng khuôn (BD) theo shot: ai lên lịch, ai làm, ghi ở đâu ngoài MES? → VP thống kê Excel + nhóm chat; ảnh PM gửi khách xác nhận (02/12); PM 30k shot, cảnh báo 80%, KT khuôn làm, VP gửi ảnh (02/12, TO_CHUC.md)
-- [x] (C) Bảo trì máy (không phải khuôn): ai phụ trách, có muốn ghi trên MES không? → đội bảo trì riêng, muốn ghi MES (02/12, ý tưởng #9)
+- [x] (C) Bảo trì máy (không phải khuôn): ai phụ trách, có muốn ghi trên MES không? → đội bảo trì riêng, muốn ghi MES (02/12, ý tưởng #9); = nhóm Thiết bị, ca đêm có trực, trưởng ca duyệt đóng (16/12, TO_CHUC.md)
 
 ## 5. Kế hoạch – kho – QC
 - [x] (A) Ai lập file Excel KHSX, cập nhật lúc nào, để ở đâu? Có đổi kế hoạch giữa ca không? → phòng kế hoạch, hằng ngày (02/12); hay đổi giữa ca, file D:MES_KHSX (02/12)
