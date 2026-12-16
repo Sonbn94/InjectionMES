@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-16 (h) – Check sheet: gộp QR vào nút Quét QR ở thanh dưới, menu mở thẳng tab Thiết bị (gói `2026-12-16h_checksheet_gop_qr`, chỉ giao diện)
+**Lý do**: anh Sơn yêu cầu gộp nút QR nổi của tab Thiết bị vào thanh điều hướng; bấm menu Check sheet ra tab Điền phiếu trống (chỉ tài khoản bộ phận TB mới tự vào tab Thiết bị). Đã duyệt mẫu 16/12/2026.
+**Nội dung**:
+- `js/moldshot-qr.js` (`quickScan`), `js/checksheet.js` (`state.csQr`, `equipNav`), `app.js`: đang ở tab Thiết bị (kể cả đang mở phiếu máy khác) thì quét tem máy mở phiếu kiểm của máy đó, ghi nhận có quét QR; nơi khác vẫn mở Hoạt động máy, tem khuôn vẫn mở Shot khuôn.
+- `js/checksheet.js` (`load`, `buildTabs`): chỉ có mẫu nhóm Thiết bị đang bật thì mở thẳng tab Thiết bị và ẩn tab Điền phiếu, số đỏ quá hạn chuyển sang tab Thiết bị; bật lại mẫu khác thì tab Điền phiếu tự hiện.
+- `app.css`: ẩn `.eq-fab` từ 760 px trở xuống (761–820 px không có thanh dưới nên giữ). `huongdan.html` cập nhật.
+**Kiểm tra**: MES_THU `CheckSheet_QR.mjs` (giả lập kết quả quét), `CheckSheet_MayDung_UI.mjs`, `CheckSheet_XoaPhieu.mjs`, `CheckSheet_Tab.mjs` 0 lỗi; trang checksheet, moldshot, machine × 3 cỡ 0 lỗi. **ĐÃ CÀI 16/12 13:20**. Chưa quét tem thật bằng camera điện thoại. Quay lại: `Backup\2026-12-16h_checksheet_gop_qr_20261216_132038\Web`.
+
 ## 2026-12-16 (g) – Check sheet thiết bị: chỉ bắt buộc kiểm máy đang chạy, bật mẫu Khí nén + Nước giải nhiệt (gói `2026-12-16g_checksheet_may_dung`, chỉ Web)
 **Lý do**: anh Sơn thấy kiểm đủ 37 máy mỗi ca quá lâu (ước tính 63–66 phút / người) và thiếu máy nén khí, tháp giải nhiệt; đã duyệt mẫu lưới máy 16/12/2026. Thay quyết định cũ "đủ 37 máy kể cả máy dừng".
 **Nội dung**:
@@ -3557,3 +3565,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-16f_checksheet_xoa_phieu** lúc 2026-12-16 12:30:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16f_checksheet_xoa_phieu_20261216_122954`
 
 > **Đã cài gói 2026-12-16g_checksheet_may_dung** lúc 2026-12-16 13:03:21 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16g_checksheet_may_dung_20261216_130312`
+
+> **Đã cài gói 2026-12-16h_checksheet_gop_qr** lúc 2026-12-16 13:20:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16h_checksheet_gop_qr_20261216_132038`

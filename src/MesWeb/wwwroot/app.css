@@ -1788,3 +1788,4 @@ table.eq-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 @media (min-width: 821px) { .eqg:not(.two) { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); } .eqc span { white-space: nowrap; } .eqg.two .eqc span { white-space: normal; } }
 @media (min-width: 761px) { .csrep .tablewrap { max-height: 62vh; } }
 @media (max-width: 820px) { .eq-fab { right: auto; left: 14px; } .eq-ft, .csfoot.eqfoot { padding-right: 70px; } }
+@media (max-width: 760px) { .eq-fab { display: none; } }

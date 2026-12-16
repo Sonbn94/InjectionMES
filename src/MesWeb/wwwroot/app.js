@@ -1012,7 +1012,7 @@ function closeFloating() {
 function stopPage() {
   if (state.cleanup) { try { state.cleanup(); } catch (e) { } state.cleanup = null; }
   if (state.ctx) { try { state.ctx.dispose(); } catch (e) { } state.ctx = null; }
-  state.csTodo = null;
+  state.csTodo = null; state.csQr = null;
   closeFloating();
 }
 /** Đăng xuất / hết phiên: dừng mọi timer của khung và xóa dữ liệu của người dùng cũ (máy dùng chung). */
@@ -1020,7 +1020,7 @@ function stopShellTimers() {
   if (typeof aiChatStop === 'function') aiChatStop();
   ['msTimer', 'dtTimer', 'csTimer', 'bellTimer', 'csqTimer', 'agentTimer'].forEach(function (k) { if (state[k] && state[k].stop) state[k].stop(); state[k] = null; });
   if (state.csqOnline) { window.removeEventListener('online', state.csqOnline); state.csqOnline = null; }
-  state.msOn = false; state.dtOn = false; state.csOn = false; state.agentOn = false; state.csSum = null; state.csTodo = null; state.csqN = 0; state.csqEl = null;
+  state.msOn = false; state.dtOn = false; state.csOn = false; state.agentOn = false; state.csSum = null; state.csTodo = null; state.csQr = null; state.csqN = 0; state.csqEl = null;
   Object.keys(BADGE).forEach(function (k) { delete BADGE[k]; });
   _csFlagsCache = null;
 }

@@ -213,12 +213,12 @@ function qrFindBtn(input, want, after) {
   });
   return b;
 }
-/** Quét nhanh (thanh dưới điện thoại, 19/11/2026): QR khuôn → lịch sử lắp / tháo + shot khuôn (nhập shot luôn); QR máy → hoạt động máy. */
+/** Quét nhanh (thanh dưới điện thoại, 19/11/2026): QR khuôn → lịch sử lắp / tháo + shot khuôn (nhập shot luôn); QR máy → phiếu Check sheet Thiết bị (nếu đang mở tab Thiết bị) hoặc hoạt động máy. */
 function quickScan() {
   scanQr('mold', 'Quét tem QR trên khuôn hoặc máy').then(function (r) {
     var t = '&_=' + Date.now();
     if (r.kind === 'mold') location.hash = '#moldshot?mold=' + r.id + t;
-    else if (r.kind === 'machine') location.hash = '#machine?id=' + r.id + t;
+    else if (r.kind === 'machine') { if (state.csQr && state.csQr(r)) return; location.hash = '#machine?id=' + r.id + t; }
     else toast('QR "' + r.text + '" không khớp khuôn / máy nào (Danh mục → Khuôn: mã tài sản; Danh mục → Máy: mã máy).', true);
   }).catch(function (e) { if (e) fail(e); });
 }

@@ -10,15 +10,18 @@ function pageCheckSheet(page, params, ctx) {
   var bar = h('div', { class: 'bar csbar' }, [tplSel, tgtBox, dateIn]), tabs = h('div', { class: 'tabs' }), body = h('div', { class: 'csbody' });
   function buildTabs(hasEquip) {
     clear(tabs);
-    var list = (hasEquip ? [['equip', 'Thiết bị']] : []).concat([['fill', 'Điền phiếu'], ['act', 'Việc cần xử lý'], ['month', 'Bảng tháng'], ['report', 'Báo cáo'], ['photos', 'Ảnh']]);
+    var hideFill = hasEquip && !fillTpls().length;
+    var list = (hasEquip ? [['equip', 'Thiết bị']] : []).concat(hideFill ? [] : [['fill', 'Điền phiếu']])
+      .concat([['act', 'Việc cần xử lý'], ['month', 'Bảng tháng'], ['report', 'Báo cáo'], ['photos', 'Ảnh']]);
     list.forEach(function (t) {
+      var bd = t[0] === 'act' ? badgeEl('cs:act') : (t[0] === 'fill' || (t[0] === 'equip' && hideFill)) ? badgeEl('cs:fill') : null;
       tabs.appendChild(h('button', { 'data-id': t[0], class: t[0] === S.tab ? 'on' : '', onclick: function () {
         if (draftDue) { clearTimeout(draftTimer); draftWrite(); }
         if (t[0] === 'equip') { S.fromEquip = false; S.viaQr = false; }
         else { S.fromEquip = false; S.viaQr = false; }
         S.tab = t[0]; markTabs(); switchTab();
       } },
-        [h('span', { text: t[1] }), t[0] === 'fill' || t[0] === 'act' ? badgeEl('cs:' + t[0]) : null]));   // số đỏ đúng tab (26/11/2026)
+        [h('span', { text: t[1] }), bd]));   // số đỏ đúng tab (ẩn Điền phiếu → gắn sang Thiết bị, 16/12/2026)
     });
   }
   buildTabs(false);
@@ -61,6 +64,13 @@ function pageCheckSheet(page, params, ctx) {
     });
   }
   state.csTodo = drawTodo;
+  state.csQr = function (r) {
+    if (gone || !body.isConnected || S.tab !== 'equip' || !S.equipLast || !S.equipLast.canFill) return false;
+    var pt = (S.equipLast.points || []).filter(function (p) { return String(p.target) === String(r.id) && p.area !== 'OUT'; })[0];
+    if (!pt) return false;
+    equipNav.open(pt.templateId, pt.target, S.equipLast.date, S.equipLast.slot, true);
+    return true;
+  };
   if (state.csSum) drawTodo(state.csSum);
   refreshCsBadge();
 page.appendChild(tabs); page.appendChild(qbar); page.appendChild(todo); page.appendChild(bar); page.appendChild(body);
@@ -105,7 +115,8 @@ page.appendChild(tabs); page.appendChild(qbar); page.appendChild(todo); page.app
       S.hasEquip = S.tpls.some(function (t) { return t.groupCode === 'EQUIP'; });
       if (params.tab === 'equip' && S.hasEquip) S.tab = 'equip';
       else if (['act', 'photos', 'report', 'month'].indexOf(params.tab) >= 0) S.tab = params.tab;
-      else if (S.hasEquip && state.user && state.user.dept === 'TB' && !params.template && !params.sheet && !params.tab) S.tab = 'equip';
+      else if (S.hasEquip && !params.template && !params.sheet &&
+        ((state.user && state.user.dept === 'TB' && !params.tab) || ((!params.tab || params.tab === 'fill') && !fillTpls().length))) S.tab = 'equip';
       buildTabs(S.hasEquip); markTabs();
       if (!S.tpls.length) { bar.style.display = 'none'; clear(body).appendChild(h('div', { class: 'empty', text: 'Chưa có mẫu check sheet nào đang bật.' })); return; }
       if (params.sheet) return api('GET', '/api/checksheet/sheet?sheet=' + encodeURIComponent(params.sheet)).then(function (d) {
@@ -275,22 +286,20 @@ page.appendChild(tabs); page.appendChild(qbar); page.appendChild(todo); page.app
     }, function () { });
   }
   function draw() { markTabs(); if (S.tab === 'equip') { if (S.fromEquip) drawFill(); else drawEquip(); return; } if (S.tab === 'month') { drawMonth(); return; } if (S.tab === 'report') { drawReport(); return; } if (S.tab === 'act') { drawAct(); return; } if (S.tab === 'photos') { drawPhotos(); return; } drawFill(); }
-  function drawEquip() {
-    clear(body);
-    csEquipView(body, S, {
-      open: function (tplId, target, date, slot, viaQr) {
-        if (draftDue) { clearTimeout(draftTimer); draftWrite(); }
-        S.tab = 'equip'; S.fromEquip = true; S.equipDate = date; S.equipSlot = slot; S.date = date;
-        bar.style.display = 'none'; todo.style.display = 'none'; markTabs();
-        pickTemplate(tplId, target, slot, viaQr);
-      },
-      openAct: function (opts) {
-        if (draftDue) { clearTimeout(draftTimer); draftWrite(); }
-        S.fromEquip = false; S.viaQr = false; S.actInit = opts || {}; S.tab = 'act';
-        markTabs(); switchTab();
-      }
-    });
-  }
+  var equipNav = {
+    open: function (tplId, target, date, slot, viaQr) {
+      if (draftDue) { clearTimeout(draftTimer); draftWrite(); }
+      S.tab = 'equip'; S.fromEquip = true; S.equipDate = date; S.equipSlot = slot; S.date = date;
+      bar.style.display = 'none'; todo.style.display = 'none'; markTabs();
+      pickTemplate(tplId, target, slot, viaQr);
+    },
+    openAct: function (opts) {
+      if (draftDue) { clearTimeout(draftTimer); draftWrite(); }
+      S.fromEquip = false; S.viaQr = false; S.actInit = opts || {}; S.tab = 'act';
+      markTabs(); switchTab();
+    }
+  };
+  function drawEquip() { clear(body); csEquipView(body, S, equipNav); }
   function drawAct() { var init = S.actInit || { machine: params.machine, group: params.group, status: params.status }; S.actInit = null; clear(body); csActionsView(body, S, init); }
   function drawPhotos() { clear(body); if (S.tpls.length) csPhotosView(body, S); }
   function drawReport() { clear(body); if (!S.tpl && S.tpls.length) S.tpl = S.tpls[0]; if (S.tpl) csReport(body, S); }
@@ -688,7 +697,7 @@ page.appendChild(tabs); page.appendChild(qbar); page.appendChild(todo); page.app
   });
   load(); refreshQueue();
   return function () {
-    gone = true; state.csTodo = null;
+    gone = true; state.csTodo = null; state.csQr = null;
     if (draftDue) { clearTimeout(draftTimer); draftWrite(); }      // lưu nháp còn chờ trước khi rời trang (không mất chữ vừa gõ)
   };
 }
