@@ -1709,6 +1709,8 @@ table.grid tfoot tr.gridfoot td { font-weight: 700; background: var(--bg); borde
 .eqc:hover { filter: brightness(.97); }
 .eqc b { font-size: 14px; color: var(--ink); }
 .eqc.run { border-color: var(--accent); border-width: 2px; }
+.eqc.off { background: transparent; border-style: dashed; color: var(--dim); }
+.eqc.off b { color: var(--dim); }
 .eqc.pend { background: var(--warn-bg); border-color: var(--warn); color: var(--warn-ink); }
 .eqc.ok { background: var(--ok-bg-2); border-color: var(--run); color: var(--ok-dark); }
 .eqc.ok b { color: var(--ok-dark); }

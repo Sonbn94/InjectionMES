@@ -5,7 +5,7 @@ Trạng thái: anh Sơn duyệt 16/12/2026; đã làm và thử trên MES_THU, *
 ## Đã chốt (anh Sơn 16/12/2026)
 1. Mở rộng phân hệ Check sheet đang có, không làm phân hệ riêng.
 2. Thêm nhãn **bộ phận** cho tài khoản (Thiết bị / Kỹ thuật…), giữ nguyên các vai trò hiện có.
-3. Mỗi ca kiểm **đủ 37 máy + 2 khu vực ngoài xưởng**, kể cả máy dừng.
+3. Mỗi ca kiểm **đủ 37 máy + 2 khu vực ngoài xưởng**, kể cả máy dừng. **Đổi 16/12/2026 (gói 16g):** máy dừng không bắt buộc kiểm, chỉ máy có shot trong ca + 2 khu vực ngoài xưởng.
 4. Báo lỗi qua chuông + thông báo đẩy MES trước; Zalo làm sau.
 
 ## Đối chiếu đặc tả

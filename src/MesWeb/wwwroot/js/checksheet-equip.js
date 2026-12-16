@@ -120,8 +120,10 @@ function csEquipView(box, S, nav) {
     var st = pend ? 'pend' : p.state;
     var cls = 'eqc' + (st === 'ok' ? ' ok' : st === 'ng' ? ' ng' : st === 'pend' ? ' pend' : '');
     if (st === 'none' && p.running) cls += ' run';
+    var off = st === 'none' && p.required === false;                              // máy dừng: không bắt buộc kiểm (16/12/2026)
+    if (off) cls += ' off';
 
-    var subTxt = pend ? 'Chờ gửi' : st === 'ok' ? 'OK' : st === 'ng' ? ((p.ng || 1) + ' NG') : 'Chưa kiểm';
+    var subTxt = pend ? 'Chờ gửi' : st === 'ok' ? 'OK' : st === 'ng' ? ((p.ng || 1) + ' NG') : off ? 'Máy dừng' : 'Chưa kiểm';
     var kids = [h('b', { text: p.label }), h('span', { text: subTxt })];
     if (p.isStd) kids.push(h('i', { text: '★', title: 'Máy mẫu' }));
 

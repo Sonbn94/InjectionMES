@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-16 (g) – Check sheet thiết bị: chỉ bắt buộc kiểm máy đang chạy, bật mẫu Khí nén + Nước giải nhiệt (gói `2026-12-16g_checksheet_may_dung`, chỉ Web)
+**Lý do**: anh Sơn thấy kiểm đủ 37 máy mỗi ca quá lâu (ước tính 63–66 phút / người) và thiếu máy nén khí, tháp giải nhiệt; đã duyệt mẫu lưới máy 16/12/2026. Thay quyết định cũ "đủ 37 máy kể cả máy dừng".
+**Nội dung**:
+- `CheckSheet.Equip.cs` (`EquipDashboard`, `EquipComplete`, `RunningMachines`, `EquipRunFrom`): máy không có shot từ giờ mở cột thì không tính vào tổng điểm, không chặn Hoàn tất ca; chạy lại giữa ca thì thành bắt buộc; 30 phút đầu ca tính cả shot 30 phút trước đó.
+- `CheckSheet.AdminStats.cs`: `DetectLate` mốc 2 bỏ máy dừng, máy chạy lại sau 60 phút mới tính trễ; `StatsCompliance` không tính máy dừng chưa kiểm là thiếu.
+- `SysSettings.cs`: cài đặt `csSkipStopped` (mặc định bật; tắt = đủ mọi máy như cũ).
+- `js/checksheet-equip.js`, `app.css`: ô Máy dừng viền đứt, chữ xám. `huongdan.html` cập nhật.
+- DB MES: bật mẫu `CS_TB_KHI`, `CS_TB_NUOC` lúc 12:49 (ghi AuditLog). Hạn hai mẫu này 09:00 / 21:00, mẫu máy ép 10:00 / 22:00.
+**Kiểm tra**: MES_THU ca ngày 15/12: 23 máy chạy + 2 ngoài xưởng = 25 điểm, 14 máy dừng; `CheckSheet_MayDung.mjs`, `CheckSheet_MayDung_UI.mjs`, `CheckSheet_XoaPhieu.mjs` 0 lỗi; trang checksheet, settings × 3 cỡ 0 lỗi; truy vấn gộp 92 ngày trên MES 0,6 giây. **ĐÃ CÀI 16/12 13:03**. Chưa thử đúng lúc đầu ca; máy mất kết nối bị coi là máy dừng (B-11, B-14 không có shot 30 ngày). Quay lại: `Backup\2026-12-16g_checksheet_may_dung_20261216_130312\Web`.
+
 ## 2026-12-16 (f) – Check sheet: Quản trị tự duyệt được, thêm nút Xóa phiếu (gói `2026-12-16f_checksheet_xoa_phieu`, Web + SQL 118)
 **Lý do**: anh Sơn yêu cầu Quản trị có toàn quyền; trước đó Quản trị bị chặn tự duyệt việc mình xử lý và web chưa có chức năng xóa phiếu. Đã duyệt mẫu và cho phép chạy SQL 16/12/2026.
 **Nội dung**:
@@ -3545,3 +3555,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-16e_checksheet_tab_co_dinh** lúc 2026-12-16 11:36:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16e_checksheet_tab_co_dinh_20261216_113615`
 
 > **Đã cài gói 2026-12-16f_checksheet_xoa_phieu** lúc 2026-12-16 12:30:05 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16f_checksheet_xoa_phieu_20261216_122954`
+
+> **Đã cài gói 2026-12-16g_checksheet_may_dung** lúc 2026-12-16 13:03:21 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16g_checksheet_may_dung_20261216_130312`

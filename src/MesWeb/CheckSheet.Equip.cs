@@ -85,22 +85,10 @@ namespace MesWeb
             }
         }
 
-        // ------------------------------------------------------------------ GET /api/checksheet/equip
-        static object EquipDashboard(Ctx c)
+        static Slot EquipSlotDef(List<Tpl> dailyTpls, string slotKey)
         {
-            NeedEquipInstalled();
-            DateTime now = DateTime.Now, defDate; string defSlot;
-            DefaultEquipShift(now, out defDate, out defSlot);
-            DateTime date = ParseDate(c.Q("date"), defDate);
-            string slotKey = c.Q("slot", defSlot);
-            if (slotKey != "s1" && slotKey != "s2") throw new ApiException(400, "Ca không hợp lệ.");
-
-            var allTpls = LoadEquipTemplates(false);
-            var dailyTpls = allTpls.Where(t => string.Equals(t.GroupCode, "EQUIP", StringComparison.OrdinalIgnoreCase)).ToList();
-            var weekTpl = allTpls.FirstOrDefault(t => string.Equals(t.GroupCode, "EQUIPW", StringComparison.OrdinalIgnoreCase));
             var refTpl = dailyTpls.FirstOrDefault(t => t.Code == "CS_TB_MAY") ?? dailyTpls.FirstOrDefault();
-
-            Slot slotDef = new Slot
+            var slotDef = new Slot
             {
                 Key = slotKey,
                 Label = slotKey == "s1" ? "Ca ngày" : "Ca đêm",
@@ -114,10 +102,40 @@ namespace MesWeb
                 var found = ParseDef(VerJson(refTpl.CurrentVerId)).Slots.FirstOrDefault(s => s.Key == slotKey);
                 if (found != null) slotDef = found;
             }
+            return slotDef;
+        }
+
+        /// <summary>30 phút đầu ca: tính cả shot của 30 phút trước giờ mở, để máy đang chạy chưa kịp ra shot không bị coi là dừng.</summary>
+        static DateTime EquipRunFrom(DateTime openFrom, DateTime now) { return now < openFrom.AddMinutes(30) ? openFrom.AddMinutes(-30) : openFrom; }
+
+        static HashSet<int> RunningMachines(DateTime from, DateTime to)
+        {
+            var set = new HashSet<int>();
+            foreach (DataRow r in Sql.Query("SELECT DISTINCT MachineId FROM dbo.Shot WHERE Ts >= @f AND Ts <= @t AND ISNULL(ShotDelta, 1) > 0", "@f", from, "@t", to).Rows)
+                set.Add(Convert.ToInt32(r["MachineId"]));
+            return set;
+        }
+
+        // ------------------------------------------------------------------ GET /api/checksheet/equip
+        static object EquipDashboard(Ctx c)
+        {
+            NeedEquipInstalled();
+            DateTime now = DateTime.Now, defDate; string defSlot;
+            DefaultEquipShift(now, out defDate, out defSlot);
+            DateTime date = ParseDate(c.Q("date"), defDate);
+            string slotKey = c.Q("slot", defSlot);
+            if (slotKey != "s1" && slotKey != "s2") throw new ApiException(400, "Ca không hợp lệ.");
+
+            var allTpls = LoadEquipTemplates(false);
+            var dailyTpls = allTpls.Where(t => string.Equals(t.GroupCode, "EQUIP", StringComparison.OrdinalIgnoreCase)).ToList();
+            var weekTpl = allTpls.FirstOrDefault(t => string.Equals(t.GroupCode, "EQUIPW", StringComparison.OrdinalIgnoreCase));
+
+            var slotDef = EquipSlotDef(dailyTpls, slotKey);
             DateTime due = DueAt(date, slotDef);
             DateTime due2 = GraceEnd(date, slotDef);
             DateTime openFrom = OpenFrom(date, slotDef);
             DateTime winEnd = openFrom.AddHours(12);
+            if (now < winEnd) winEnd = now;
             bool working = WorkCalendar.IsWorkingAt(due.AddMinutes(-1));
 
             // 1 truy vấn danh sách máy Enabled + IsStandard + Area
@@ -127,9 +145,8 @@ namespace MesWeb
                 machines.Add(Tuple.Create(Convert.ToInt32(m["MachineId"]), Convert.ToString(m["Code"]), MachineArea(m["Area"], Convert.ToString(m["Code"])), Convert.ToBoolean(m["IsStandard"])));
 
             // 1 truy vấn các máy có shot trong ca tính từ giờ mở cột
-            var runningSet = new HashSet<int>();
-            foreach (DataRow r in Sql.Query("SELECT DISTINCT MachineId FROM dbo.Shot WHERE Ts >= @f AND Ts <= @t AND ISNULL(ShotDelta, 1) > 0", "@f", openFrom, "@t", winEnd).Rows)
-                runningSet.Add(Convert.ToInt32(r["MachineId"]));
+            bool skipStopped = SysSettings.Bool("csSkipStopped");
+            var runningSet = RunningMachines(EquipRunFrom(openFrom, now), winEnd);
 
             // 2 truy vấn gộp trạng thái cột + số lượng NG của ngày đang xem cho nhóm EQUIP/EQUIPW
             var slotMap = new Dictionary<string, DataRow>();
@@ -148,7 +165,7 @@ namespace MesWeb
                 ngMap[r["TemplateId"] + "|" + r["TargetKey"] + "|" + r["SlotKey"]] = Convert.ToInt32(r["N"]);
 
             var points = new List<object>();
-            int done = 0;
+            int done = 0, reqTotal = 0;
             foreach (var t in dailyTpls)
             {
                 if (t.Kind == "Machine")
@@ -162,6 +179,9 @@ namespace MesWeb
                         int ng; ngMap.TryGetValue(key, out ng);
                         string st = sr == null ? "none" : (ng > 0 ? "ng" : "ok");
                         if (sr != null) done++;
+                        bool running = runningSet.Contains(m.Item1);
+                        bool required = sr != null || running || !skipStopped;
+                        if (required) reqTotal++;
                         points.Add(Json.Obj(
                             "templateId", t.Id,
                             "target", m.Item1.ToString(CultureInfo.InvariantCulture),
@@ -169,7 +189,8 @@ namespace MesWeb
                             "area", m.Item3,
                             "state", st,
                             "ng", ng,
-                            "running", runningSet.Contains(m.Item1),
+                            "running", running,
+                            "required", required,
                             "isStd", m.Item4,
                             "filledBy", sr == null ? null : sr["FilledBy"],
                             "filledAt", sr == null ? null : sr["FilledAt"],
@@ -187,6 +208,7 @@ namespace MesWeb
                         int ng; ngMap.TryGetValue(key, out ng);
                         string st = sr == null ? "none" : (ng > 0 ? "ng" : "ok");
                         if (sr != null) done++;
+                        reqTotal++;
                         points.Add(Json.Obj(
                             "templateId", t.Id,
                             "target", lbl,
@@ -195,6 +217,7 @@ namespace MesWeb
                             "state", st,
                             "ng", ng,
                             "running", false,
+                            "required", true,
                             "isStd", false,
                             "filledBy", sr == null ? null : sr["FilledBy"],
                             "filledAt", sr == null ? null : sr["FilledAt"],
@@ -278,7 +301,7 @@ namespace MesWeb
                 "isAdmin", isAdmin,
                 "points", points,
                 "done", done,
-                "total", points.Count,
+                "total", reqTotal,
                 "completedAt", completedAt,
                 "completedBy", completedBy,
                 "kpi", kpi,
@@ -316,12 +339,26 @@ namespace MesWeb
                 "WHERE t.GroupCode = 'EQUIP' AND s.WorkDate = @d AND k.SlotKey = @sk", "@d", date, "@sk", slotKey).Rows)
                 filled.Add(r["TemplateId"] + "|" + r["TargetKey"]);
 
+            bool skipStopped = SysSettings.Bool("csSkipStopped");
+            HashSet<int> runningSet = null;
+            if (skipStopped)
+            {
+                DateTime now = DateTime.Now;
+                var slotDef = EquipSlotDef(dailyTpls, slotKey);
+                DateTime openFrom = OpenFrom(date, slotDef);
+                DateTime winEnd = openFrom.AddHours(12);
+                if (now < winEnd) winEnd = now;
+                runningSet = RunningMachines(EquipRunFrom(openFrom, now), winEnd);
+            }
+
             var missing = new List<string>();
             foreach (var t in dailyTpls)
             {
                 foreach (var tg in ExpectedTargets(t))
                 {
-                    if (!filled.Contains(t.Id + "|" + tg.Key)) missing.Add(tg.Label);
+                    if (filled.Contains(t.Id + "|" + tg.Key)) continue;
+                    if (skipStopped && t.Kind == "Machine" && tg.Id.HasValue && !runningSet.Contains(tg.Id.Value)) continue;
+                    missing.Add(tg.Label);
                 }
             }
             if (missing.Count > 0)

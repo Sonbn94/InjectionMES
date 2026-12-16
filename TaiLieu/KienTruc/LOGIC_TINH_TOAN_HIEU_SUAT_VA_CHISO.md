@@ -276,6 +276,14 @@ Mỗi lần ghi **Lắp khuôn** (`dbo.MoldChange`, `MoldId IS NOT NULL`) đư�
 - Phần nền < 15 số đo (máy vừa chạy lại) → `AvgBase`, `DriftPct` = NULL: chưa đủ để so, không cảnh báo.
 - Chỉnh `drift_stop_gap_min`, `drift_skip_shots` trong mục `worker` của `MesAgent/config.json`; mức 15 số đo nằm trong hàm SQL.
 
+## 7c. Số điểm phải kiểm của Check sheet thiết bị (gói 16g, 16/12/2026)
+- **Điểm phải kiểm** = máy có ≥ 1 shot (`ShotDelta > 0`) từ giờ mở cột (08:00 / 20:00) đến hiện tại, tối đa 12 giờ + máy đã điền phiếu + điểm ngoài xưởng. 30 phút đầu ca tính cả shot của 30 phút trước giờ mở.
+- **Báo trễ**: mốc 1 = máy đang chạy + ngoài xưởng; mốc 2 = máy có shot trước đó ít nhất 60 phút + ngoài xưởng.
+- **Tỉ lệ kiểm đúng hạn** (`StatsCompliance`): máy dừng cả ca mà chưa điền thì không tính vào số phải kiểm, không tính thiếu.
+- Máy mất kết nối không có shot nên bị coi là máy dừng. Tắt `csSkipStopped` (Cài đặt) = tính đủ mọi máy.
+
+---
+
 ## 8. Bảng tra nhanh: Chỗ nào chỉnh trên Web vs chỗ nào cần sửa Code/SQL
 
 | Hạng mục muốn sửa | Chỉnh ngay trên Web (*Cài đặt hệ thống*)? | Cần sửa Code / SQL? |

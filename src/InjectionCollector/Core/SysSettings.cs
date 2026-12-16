@@ -269,6 +269,7 @@ namespace InjectionCollector.Core
             // ---- Check sheet thiết bị
             I(GCs, "csFix5sHours", "Hạn khắc phục lỗi 5S (Check sheet thiết bị)", 24, 1, 720, "giờ", "Số giờ tối đa cho phép xử lý xong việc 5S_TECH từ lúc phát hiện NG trước khi báo quá hạn.", false, "Web"),
             I(GCs, "csFastSec", "Đánh dấu điền nhanh giữa 2 đối tượng", 20, 1, 600, "giây", "Hai phiếu liên tiếp của cùng người trong nhóm Check sheet thiết bị có giờ thiết bị cách nhau dưới số giây này sẽ gắn cờ IsFast.", false, "Web"),
+            B(GCs, "csSkipStopped", "Không bắt buộc kiểm máy dừng", true, "Check sheet thiết bị: máy không ra shot trong ca thì không tính vào số điểm phải kiểm và không báo trễ.", false, "Web"),
         };
 
         static readonly Dictionary<string, SettingDef> ByKey = Defs.ToDictionary(d => d.Key, StringComparer.OrdinalIgnoreCase);

@@ -445,9 +445,7 @@ namespace MesWeb
                         if (now >= due || now < due.AddMinutes(-lead)) continue;
                         if (due < maxAct) continue;
                         if (SysSettings.Bool("holidaySkipNotify") && !WorkCalendar.IsWorkingAt(due.AddMinutes(-1))) continue;
-                        var runningSet = new HashSet<int>();
-                        foreach (DataRow mr in Sql.Query("SELECT DISTINCT MachineId FROM dbo.Shot WHERE Ts >= @f AND Ts <= @t AND ISNULL(ShotDelta, 1) > 0", "@f", OpenFrom(date, s), "@t", now).Rows)
-                            runningSet.Add(Convert.ToInt32(mr["MachineId"]));
+                        var runningSet = RunningMachines(OpenFrom(date, s), now);
                         int missing = 0;
                         foreach (var et in eqTpls)
                         {
@@ -515,12 +513,40 @@ namespace MesWeb
         {
             NeedInstalled(); DateTime from, to; Range(c, out from, out to); var now = DateTime.Now;
             int onlyTpl = c.QInt("template") ?? 0;
+            bool eqInst = EquipInstalled();
+            bool skipStopped = eqInst && SysSettings.Bool("csSkipStopped");
+            HashSet<string> eqShotBuckets = null;
+            int eqOffMin = 480;
             var rows = new List<object>(); var users = new Dictionary<string, int[]>(); var slotAgg = new Dictionary<string, object[]>();
             foreach (DataRow tr in Sql.Query("SELECT * FROM dbo.CsTemplate WHERE CurrentVerId IS NOT NULL" + (onlyTpl > 0 ? " AND Id = " + onlyTpl : " AND Active = 1") + " ORDER BY Sort, Name").Rows)
             {
                 var t = ReadTpl(tr);
-                var curDef = ParseDef(VerJson(t.CurrentVerId)); if (curDef.Trigger != "" || (EquipInstalled() && t.GroupCode == "EQUIPW")) continue;
+                var curDef = ParseDef(VerJson(t.CurrentVerId)); if (curDef.Trigger != "" || (eqInst && t.GroupCode == "EQUIPW")) continue;
                 var targets = ExpectedTargets(t); if (targets.Count == 0) continue;
+                bool isEquipMach = eqInst && string.Equals(t.GroupCode, "EQUIP", StringComparison.OrdinalIgnoreCase) && t.Kind == "Machine";
+                if (isEquipMach && skipStopped && eqShotBuckets == null)
+                {
+                    var d0 = new DateTime(2000, 1, 1);
+                    var ord = curDef.Slots.OrderBy(x => OpenFrom(d0, x)).ToList();
+                    eqOffMin = ord.Count > 0 ? (int)(OpenFrom(d0, ord[0]) - d0).TotalMinutes : 480;
+                    DateTime startDate = t.ActivatedAt.HasValue && t.ActivatedAt.Value.Date > from ? t.ActivatedAt.Value.Date : from;
+                    eqShotBuckets = new HashSet<string>();
+                    if (startDate <= to && ord.Count > 0)
+                    {
+                        DateTime qFrom = OpenFrom(startDate, ord[0]);
+                        DateTime qTo = OpenFrom(to, ord[ord.Count - 1]).AddHours(12);
+                        if (now < qTo) qTo = now;
+                        if (qFrom <= qTo)
+                        {
+                            foreach (DataRow sr in Sql.Query(
+                                "SELECT DISTINCT MachineId, CAST(DATEADD(minute, -@off, Ts) AS date) AS ShiftDate, " +
+                                "CASE WHEN DATEPART(hour, DATEADD(minute, -@off, Ts)) < 12 THEN 0 ELSE 1 END AS Half " +
+                                "FROM dbo.Shot WHERE Ts >= @f AND Ts <= @t AND ISNULL(ShotDelta, 1) > 0",
+                                "@off", eqOffMin, "@f", qFrom, "@t", qTo).Rows)
+                                eqShotBuckets.Add(sr["MachineId"] + "|" + ((DateTime)sr["ShiftDate"]).ToString("yyyyMMdd") + "|" + sr["Half"]);
+                        }
+                    }
+                }
                 var first = (Sql.Scalar("SELECT MIN(CreatedAt) FROM dbo.CsTemplateVer WHERE TemplateId = @t", "@t", t.Id) as DateTime?) ?? DateTime.MinValue;
                 var sheets = new Dictionary<string, Tuple<int, int>>();
                 foreach (DataRow s in Sql.Query("SELECT Id, VerId, TargetKey, WorkDate FROM dbo.CsSheet WHERE TemplateId = @t AND WorkDate BETWEEN @a AND @b", "@t", t.Id, "@a", from, "@b", to).Rows)
@@ -540,6 +566,11 @@ namespace MesWeb
                         {
                             if (DueAt(d, s) > now || (DueAt(d, s) < first && sh == null)) continue;
                             DataRow row = null; if (sh != null) slotRows.TryGetValue(sh.Item1 + "|" + s.Key, out row);
+                            if (row == null && isEquipMach && skipStopped && tg.Id.HasValue)
+                            {
+                                var shifted = OpenFrom(d, s).AddMinutes(-eqOffMin);
+                                if (!eqShotBuckets.Contains(tg.Id.Value + "|" + shifted.Date.ToString("yyyyMMdd") + "|" + (shifted.Hour < 12 ? 0 : 1))) continue;
+                            }
                             string sk = t.Name + "|" + s.Label; object[] a; if (!slotAgg.TryGetValue(sk, out a)) slotAgg[sk] = a = new object[] { t.Name, s.Label, 0, 0, 0, 0 };
                             if (row != null && Convert.ToBoolean(row["NotApplicable"])) { na++; continue; }
                             if (row != null)
@@ -775,6 +806,7 @@ namespace MesWeb
                     DateTime maxAct = DateTime.MinValue;
                     foreach (var et in activeEq)
                         if (et.ActivatedAt.HasValue && et.ActivatedAt.Value > maxAct) maxAct = et.ActivatedAt.Value;
+                    bool skipStopped = SysSettings.Bool("csSkipStopped");
                     foreach (var date in new[] { now.Date, now.Date.AddDays(-1) })
                     {
                         var doneSet = new HashSet<string>(Sql.Query(
@@ -790,12 +822,14 @@ namespace MesWeb
                             if (now < due1 || now > due.AddHours(12)) continue;
                             if (SysSettings.Bool("holidaySkipNotify") && !WorkCalendar.IsWorkingAt(due.AddMinutes(-1))) continue;
                             int milestone = now < due2 ? 1 : 2;
+                            DateTime openFrom = OpenFrom(date, s);
                             HashSet<int> runningSet = null;
                             if (milestone == 1)
+                                runningSet = RunningMachines(openFrom, now);
+                            else if (skipStopped)
                             {
-                                runningSet = new HashSet<int>();
-                                foreach (DataRow mr in Sql.Query("SELECT DISTINCT MachineId FROM dbo.Shot WHERE Ts >= @f AND Ts <= @t AND ISNULL(ShotDelta, 1) > 0", "@f", OpenFrom(date, s), "@t", now).Rows)
-                                    runningSet.Add(Convert.ToInt32(mr["MachineId"]));
+                                DateTime to2 = now.AddMinutes(-60);
+                                runningSet = to2 >= openFrom ? RunningMachines(openFrom, to2) : new HashSet<int>();
                             }
                             int missing = 0;
                             foreach (var et in activeEq)
@@ -804,7 +838,7 @@ namespace MesWeb
                                 foreach (var tg in eqTargets[et.Id])
                                 {
                                     if (doneSet.Contains(et.Id + "|" + tg.Key + "|" + s.Key)) continue;
-                                    if (milestone == 1 && et.Kind == "Machine" && tg.Id.HasValue && !runningSet.Contains(tg.Id.Value)) continue;
+                                    if (runningSet != null && et.Kind == "Machine" && tg.Id.HasValue && !runningSet.Contains(tg.Id.Value)) continue;
                                     missing++;
                                 }
                             }
