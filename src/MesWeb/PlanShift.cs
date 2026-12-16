@@ -316,12 +316,26 @@ namespace MesWeb
                     }
                 }
 
-                int poSxSmall = 0;
+                int poSxSmall = 0, poSxKeep = 0;
                 double minPct = SysSettings.Num("poSxMinShiftPct");
                 if (colPoProd > 0 && minPct > 0)
+                {
+                    DateTime ws = PlanWeek.WeekStart(DateTime.Today);
+                    DateTime we = ws.AddDays(6);
+                    var plannedWeek = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (PlanRow r in planList)
+                        if (r.PlanQty > 0 && r.ShiftDate >= ws && r.ShiftDate <= we)
+                            plannedWeek.Add(r.ItemCode);
+
                     foreach (PoRow pr in poDict.Values)
+                    {
                         if (pr.PoProdQty > 0 && pr.DayCapacity > 0 && pr.PoProdQty < minPct / 100.0 * pr.DayCapacity / 2.0)
-                        { pr.PoProdQty = 0; poSxSmall++; }
+                        {
+                            if (plannedWeek.Contains(pr.ItemCode)) poSxKeep++;
+                            else { pr.PoProdQty = 0; poSxSmall++; }
+                        }
+                    }
+                }
 
                 DataTable dt = BuildPlanTable(planList, sourceName);
                 SyncToDatabase(dt, minDate, maxDate, poDict.Values, colPo > 0, colPoProd > 0, sourceName);
@@ -342,6 +356,7 @@ namespace MesWeb
                     + (colPo > 0 ? ", PO tuần " + poCnt + " mã" : "")
                     + (colPoProd > 0 ? ", PO SX " + poProdCnt + " mã" : "")
                     + (poSxSmall > 0 ? " (bỏ " + poSxSmall + " mã PO SX < " + minPct + "% ca)" : "")
+                    + (poSxKeep > 0 ? ", giữ " + poSxKeep + " mã PO SX < " + minPct + "% ca có xếp máy" : "")
                     + (skippedStage.Count > 0 ? ", bỏ " + skippedStage.Count + " mã không Injection" : "");
                 return true;
             }

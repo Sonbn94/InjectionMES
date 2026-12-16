@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-16 (c) – Tiến độ: mã PO SX < 1/2 ca nhưng KHSX vẫn xếp máy → giữ PO SX + nhãn "PO < ½ ca" (gói `2026-12-16c_po_nho_co_xep_may`, Web + dashboard Andon TV)
+**Lý do**: anh Sơn yêu cầu – luật gói 15j đặt PO SX = 0 cho mọi mã PO SX < 50% ca, kể cả mã đã xếp máy; VD `GH61-18106B` (PO SX 1.118, nửa ca 1.309, A-05 đang chạy) chỉ hiện PO SX "–", không phân biệt được.
+**Nội dung**:
+- `PlanShift.cs`: chỉ bỏ PO SX khi mã không xếp máy ca nào trong tuần hiện tại; có xếp máy thì giữ PO SX thật, thông báo nhập thêm "giữ k mã PO SX < x% ca có xếp máy". `PlanWeek.cs`: cột `PoSmall`. `oee-shothour.js`: nhãn cam ở bảng Tiến độ (máy tính + điện thoại), tìm kiếm, xuất file. `SysSettings.cs`: mô tả `poSxMinShiftPct`.
+- Grafana `05-andon-tv.json` (script `TaoDashboardAndon.ps1`): cột Mã hàng thêm "· PO < ½ ca" chữ cam.
+- Ảnh hưởng: các mã này được cộng lại vào tổng PO SX; luật OEE `oeeSkipPoDone` lấy mốc PO SX thật thay cho tổng KH ca.
+**Kiểm tra**: mẫu + ảnh sau sửa anh Sơn duyệt; nhập bản sao KHSX thật vào MES_THU: chỉ `GH61-18106B` đổi (0 → 1.118); kịch bản `TienDo_PoNho.mjs` 1366 / 1280 / 375 đạt; ChayKiemTra analysis, overview, oee × 3 cỡ 0 lỗi; Andon xem trước cổng 3099 đạt. Bản thật: nhập KHSX "PO SX 39 mã, giữ 1 mã PO SX < 50% ca có xếp máy", PlanNowSnap có PO 1.118. Chưa thử bằng số thật: mã dưới ngưỡng không xếp máy (tuần này không có); chưa so OEE trước / sau. **ĐÃ CÀI 16/12 09:55**. Quay lại: `Backup\2026-12-16c_po_nho_co_xep_may_20261216_095544\Web` + `Grafana\05-andon-tv.json` cùng thư mục.
+
 ## 2026-12-16 (b) – Trợ lý AI: tên thông số theo màn hình FANUC, bỏ thông số chạy tay, bôi đậm tên thông số, chỉ phân tích lúc máy ra shot (gói `2026-12-16b_agent_ten_thong_so`, Web + SQL 116 + MesAgent)
 **Lý do**: anh Sơn đọc báo cáo A-12 – "vị trí trước định lượng" khó hiểu (trên máy là B.đầu đùn), "làm nguội" phải là "làm mát", áp lưng tay chỉ có tác dụng khi chạy manual nên bỏ khỏi báo cáo, tên thông số cần bôi đậm.
 **Nội dung**:
@@ -3498,3 +3506,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-16a_tong_quan_dai_o_may_tinh** lúc 2026-12-16 08:23:55 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16a_tong_quan_dai_o_may_tinh_20261216_082344`
 
 > **Đã cài gói 2026-12-16b_agent_ten_thong_so** lúc 2026-12-16 09:01:07 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16b_agent_ten_thong_so_20261216_090052`
+
+> **Đã cài gói 2026-12-16c_po_nho_co_xep_may** lúc 2026-12-16 09:55:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16c_po_nho_co_xep_may_20261216_095544`

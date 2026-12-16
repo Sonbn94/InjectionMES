@@ -156,7 +156,7 @@ namespace InjectionCollector.Core
             T(GPlan, "khsxFile", "File / thư mục KHSX trên server (tự đọc ngay khi file thay đổi)", "", "Đường dẫn đầy đủ trên máy chủ, VD: D:\\KHSX\\KHSX.xlsx hoặc \\\\NAS\\KHSX\\KHSX.xlsx. Để trống = chỉ nhập trên web. File đang mở trong Excel vẫn đọc được.", false, "Web"),
             T(GPlan, "khsxSheet", "Tên sheet KHSX", "", "Để trống = sheet đầu tiên.", false, "Web"),
             I(GPlan, "khsxReloadMin", "Đọc lại file KHSX định kỳ", 5, 0, 1440, "phút", "Ngoài việc tự đọc ngay khi file thay đổi, cứ N phút đọc lại toàn bộ file (kể cả không đổi) và tự ghép lại khuôn. 0 = tắt.", false, "Web"),
-            I(GPlan, "poSxMinShiftPct", "PO SX tối thiểu để chạy mã", 50, 0, 100, "% sản lượng 1 ca", "Khi nhập KHSX: mã có tổng PO Sản xuất cả tuần nhỏ hơn % này của sản lượng 1 ca (1 day working ÷ 2) thì tuần này coi như không chạy mã (PO SX = 0, không tự chia KH, không vào tiến độ / luật OEE) cho tới lần nhập KHSX mới. 0 = tắt.", false, "Web"),
+            I(GPlan, "poSxMinShiftPct", "PO SX tối thiểu để chạy mã", 50, 0, 100, "% sản lượng 1 ca", "Khi nhập KHSX: mã có tổng PO Sản xuất cả tuần nhỏ hơn % này của sản lượng 1 ca (1 day working ÷ 2) thì chỉ bỏ mã khi KHSX không xếp máy ca nào trong tuần (PO SX = 0, không tự chia KH, không vào tiến độ / luật OEE); có xếp máy thì vẫn hiện tiến độ, gắn nhãn \"PO < ½ ca\". 0 = tắt.", false, "Web"),
 
             // ---- Khuôn & điều kiện đúc
             I(GMold, "moldChangeWarnMin", "Thời gian thay khuôn vàng từ", 60, 1, 1440, "phút", "Ở Phân tích → Thay khuôn (SMED): ngưỡng dự phòng tô vàng khi chưa dùng định mức theo cỡ máy.", true),

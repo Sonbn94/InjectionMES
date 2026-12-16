@@ -151,8 +151,14 @@ FROM a
   }
 }
 $sqlTienDo = @'
-WITH s AS (
-  SELECT ItemCode, ShiftPlan, ShiftProduced, WeekProduced, PoWeek, ShiftFrac, WeekFrac
+WITH cfg AS (
+  SELECT ISNULL(
+    (SELECT TOP (1) CASE WHEN ISJSON(Value) = 1 THEN TRY_CAST(JSON_VALUE(Value, '$.poSxMinShiftPct') AS float) END
+     FROM dbo.WebSetting
+     WHERE Name = N'System' AND ISJSON(Value) = 1),
+    50.0) AS pct
+), s AS (
+  SELECT WeekStart, ItemCode, ShiftPlan, ShiftProduced, WeekProduced, PoWeek, ShiftFrac, WeekFrac
   FROM dbo.PlanNowSnap
   WHERE UpdatedAt >= DATEADD(minute, -10, SYSDATETIME()) AND (ShiftPlan > 0 OR PoWeek > 0)
 ), c AS (
@@ -163,7 +169,8 @@ WITH s AS (
               ELSE 100.0 * CAST(ISNULL(s.WeekProduced, 0) AS float) / (s.PoWeek * CASE WHEN s.WeekFrac > 1 THEN 1.0 ELSE s.WeekFrac END) END AS gt
   FROM s
 )
-SELECT c.ItemCode AS [Mã hàng], ISNULL(mi.Model, N'—') AS [Model], ISNULL(mi.Item, N'—') AS [Item],
+SELECT c.ItemCode + CASE WHEN cfg.pct > 0 AND w.PoProdQty > 0 AND w.DayCapacity > 0 AND w.PoProdQty < cfg.pct / 100.0 * w.DayCapacity / 2.0 THEN N' · PO < ½ ca' ELSE N'' END AS [Mã hàng],
+       ISNULL(mi.Model, N'—') AS [Model], ISNULL(mi.Item, N'—') AS [Item],
        ISNULL((
          SELECT STRING_AGG(d.MachineCode, N', ') WITHIN GROUP (ORDER BY d.MachineCode)
          FROM (
@@ -187,6 +194,8 @@ SELECT c.ItemCode AS [Mã hàng], ISNULL(mi.Model, N'—') AS [Model], ISNULL(mi
                  + CASE WHEN c.gt IS NULL THEN N'' WHEN c.gt >= 90 THEN NCHAR(8203) WHEN c.gt >= 75 THEN NCHAR(8204) ELSE NCHAR(8205) END
        END AS [% tuần]
 FROM c
+CROSS JOIN cfg
+OUTER APPLY (SELECT TOP (1) w.PoProdQty, w.DayCapacity FROM dbo.PlanWeekPo w WHERE w.WeekStart = c.WeekStart AND w.ItemCode = c.ItemCode) w
 OUTER APPLY (SELECT TOP 1 x.Model, x.Item FROM (SELECT p.Model, p.Item, p.ShiftDate AS d FROM dbo.PlanShift p WHERE p.ItemCode = c.ItemCode AND ISNULL(p.Item, N'') <> N'' UNION ALL SELECT w.Model, w.Item, '19000101' FROM dbo.PlanWeekPo w WHERE w.ItemCode = c.ItemCode AND ISNULL(w.Item, N'') <> N'') x ORDER BY x.d DESC) mi
 ORDER BY CASE WHEN ISNULL(c.ShiftPlan, 0) > 0 THEN 0 ELSE 1 END,
          CASE WHEN COALESCE(c.gc, c.gt) IS NULL THEN 1 ELSE 0 END,
@@ -217,7 +226,12 @@ $khuon.fieldConfig.defaults.thresholds = @{ mode = 'absolute'; steps = @(@{ colo
 $pErr.fieldConfig.defaults.color = @{ mode = 'thresholds' }
 $pErr.fieldConfig.defaults.thresholds = @{ mode = 'absolute'; steps = @(@{ color = '#2C3235'; value = $null }, @{ color = '#dc2626'; value = 1 }) }
 $tienDo = Table 'TIẾN ĐỘ THEO MÃ HÀNG' 0 10 17 17 $sqlTienDo @(
-  @{ matcher = @{ id = 'byName'; options = 'Mã hàng' }; properties = @(@{ id = 'custom.width'; value = 220 }) },
+  @{ matcher = @{ id = 'byName'; options = 'Mã hàng' }; properties = @(
+    @{ id = 'mappings'; value = @(@{ type = 'regex'; options = @{ pattern = '.*PO < ½ ca'; result = @{ color = '#ea580c'; index = 0 } } }) },
+    @{ id = 'custom.cellOptions'; value = @{ type = 'color-text' } },
+    @{ id = 'color'; value = @{ mode = 'thresholds' } },
+    @{ id = 'thresholds'; value = @{ mode = 'absolute'; steps = @(@{ color = '#d8d9da'; value = $null }) } },
+    @{ id = 'custom.width'; value = 250 }) },
   @{ matcher = @{ id = 'byName'; options = 'Model' }; properties = @(@{ id = 'custom.width'; value = 130 }) },
   @{ matcher = @{ id = 'byName'; options = 'Ca SL / KH' }; properties = @(@{ id = 'custom.align'; value = 'center' }) },
   @{ matcher = @{ id = 'byName'; options = '% ca' }; properties = $pctProps },

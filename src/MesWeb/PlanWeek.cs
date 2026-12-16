@@ -55,6 +55,7 @@ namespace MesWeb
 
             var cum = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
             DateTime ws = WeekStart(from);
+            double minPct = SysSettings.Num("poSxMinShiftPct");
 
             for (DateTime d = ws; d <= to; d = d.AddDays(1))
             {
@@ -72,6 +73,7 @@ namespace MesWeb
                     dt.Columns["PlanQty"].ReadOnly = false;
                 dt.Columns.Add("WeekProduced", typeof(long));
                 dt.Columns.Add("PoShort", typeof(long)).AllowDBNull = true;
+                dt.Columns.Add("PoSmall", typeof(bool));
 
                 var rows = new List<DataRow>(dt.Rows.Count);
                 foreach (DataRow r in dt.Rows) rows.Add(r);
@@ -89,6 +91,7 @@ namespace MesWeb
 
                 DateTime weekEnd = curWs.AddDays(6);
                 var remainCache = new Dictionary<int, int>();
+                bool hasDayCap = dt.Columns.Contains("DayCapacity");
 
                 foreach (DataRow r in rows)
                 {
@@ -134,6 +137,8 @@ namespace MesWeb
                     cum[itemCode] = nextCum;
                     r["WeekProduced"] = nextCum;
                     r["PoShort"] = hasPo ? (object)Math.Max(poWeek - nextCum, 0L) : DBNull.Value;
+                    int dayCap = hasDayCap && !(r["DayCapacity"] is DBNull) ? Convert.ToInt32(r["DayCapacity"]) : 0;
+                    r["PoSmall"] = !poOnly && hasPo && minPct > 0 && dayCap > 0 && poWeek < minPct / 100.0 * dayCap / 2.0;
                 }
 
                 for (int i = dt.Rows.Count - 1; i >= 0; i--)

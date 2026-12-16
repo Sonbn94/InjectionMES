@@ -277,9 +277,18 @@ function progressDay(box, go) {
     if (!r.MoldCount) return 'nomap';
     return r._pct >= 0.9 ? 'ok' : 'under';
   }
+  function poSmallBadge() {
+    return h('span', { class: 'badge', style: 'background:var(--orange);white-space:nowrap', title: 'PO SX nhỏ hơn mức tối thiểu của 1 ca, KHSX vẫn xếp máy', text: 'PO < ½ ca' });
+  }
   function buildCols() {
     var cols = [
-      { key: 'ItemCode', label: 'Code' },
+      {
+        key: 'ItemCode', label: 'Code',
+        fmt: function (v, r) {
+          return r.PoSmall ? h('div', null, [h('div', { text: v }), h('div', null, [poSmallBadge()])]) : v;
+        },
+        csv: function (v, r) { return v + (r.PoSmall ? ' (PO < ½ ca)' : ''); }
+      },
       {
         key: 'Item', label: 'Sản phẩm', wrap: true,
         fmt: function (v, r) {
@@ -383,13 +392,18 @@ function progressDay(box, go) {
     chips: ['Chưa đạt', 'Chưa ghép khuôn'],
     groups: function () { return GRP.map(function (g) { return { id: g[0], label: g[1], icon: g[2] }; }); },
     groupOf: groupOf,
-    text: function (r) { return [r.ItemCode, r.Vendor, r.Model, r.Item, r.Color, r.Run, GRP_LABEL[groupOf(r)]].join(' '); },
+    text: function (r) { return [r.ItemCode, r.Vendor, r.Model, r.Item, r.Color, r.Run, GRP_LABEL[groupOf(r)], r.PoSmall ? 'PO < ½ ca' : ''].join(' '); },
     draw: function (rows, b) {
       var g = grid(rows, buildCols(), {
         sortId: 'progress-day',
         mobile: function (r) {
+          var right = [];
+          if (r.PoSmall) right.push(poSmallBadge());
+          if (r.MoldCount > 0 && r.Shared && canCreate('progress')) {
+            right.push(btn('Mã chạy', function (e) { if (e) e.stopPropagation(); runItemDialog({ itemCode: r.ItemCode, onDone: load }); }, 'rbtn', 'list-check'));
+          }
           return mline(r.ItemCode + ' · ' + (r.Item || ''), num(r.Prod) + ' / ' + (r.PoOnly ? '≈ ' : '') + num(r.Plan) + ' · ' + num(r._pct * 100, 0) + '%' + (curPlan && r._curPct !== null && r._curPct !== undefined ? ' · ca ' + num(r._curPct * 100, 0) + '%' : '') + (r.PoWeek !== null && r.PoWeek !== undefined ? ' · PO ' + num(r.WeekProd) + '/' + num(r.PoWeek) + ' (thiếu ' + num(r.PoShort) + ')' : '') + (r.Run ? ' · ' + r.Run : ''),
-            r.MoldCount > 0 && r.Shared && canCreate('progress') ? btn('Mã chạy', function (e) { if (e) e.stopPropagation(); runItemDialog({ itemCode: r.ItemCode, onDone: load }); }, 'rbtn', 'list-check') : null);
+            right.length ? right : null);
         }
       });
       g.classList.add('pgday');
@@ -427,7 +441,7 @@ function progressDay(box, go) {
             ItemCode: x.ItemCode, Vendor: x.Vendor || '', Model: x.Model || '',
             Item: x.Item || '', Color: x.Color || '', DayCapacity: x.DayCapacity,
             MoldCount: x.MoldCount || 0, NoMold: !!x.NoMold, Shared: !!x.SharedMold,
-            PoOnly: true, PoWeek: null, WeekProd: null, PoShort: null,
+            PoOnly: true, PoWeek: null, WeekProd: null, PoShort: null, PoSmall: false,
             S: {}, Plan: 0, Prod: 0, _runs: {}, Run: '', _pct: 0, _curPct: null
           };
           byCode[x.ItemCode] = r;
@@ -437,6 +451,7 @@ function progressDay(box, go) {
         if (x.NoMold) r.NoMold = true;
         if (x.SharedMold) r.Shared = true;
         if (!x.PoOnly) r.PoOnly = false;
+        if (x.PoSmall) r.PoSmall = true;
         if (x.PoWeek !== null && x.PoWeek !== undefined) r.PoWeek = x.PoWeek;
         if (x.WeekProduced !== null && x.WeekProduced !== undefined && (r.WeekProd === null || x.WeekProduced > r.WeekProd)) r.WeekProd = x.WeekProduced;
         if (x.PoShort !== null && x.PoShort !== undefined && (r.PoShort === null || x.PoShort < r.PoShort)) r.PoShort = x.PoShort;
