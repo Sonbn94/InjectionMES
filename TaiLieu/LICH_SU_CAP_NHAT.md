@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-16 (e) – Check sheet: hàng tab cố định trên cùng, Check sheet là mục riêng trên menu (gói `2026-12-16e_checksheet_tab_co_dinh`, chỉ Web)
+**Lý do**: anh Sơn báo tab "Việc cần xử lý" đẩy hàng tab xuống dưới, và yêu cầu Check sheet là mục riêng trên menu; đã duyệt mẫu 16/12/2026.
+**Nội dung**:
+- `js/checksheet.js` (`pageCheckSheet`): hàng tab gắn trước thanh chọn mẫu và khung Cần làm; khung Cần làm chỉ ở tab Điền phiếu; tab Việc cần xử lý và Ảnh bỏ thanh chọn mẫu / ngày (có bộ lọc riêng); mở thẳng `#checksheet?tab=act` ra đúng danh sách khi chỉ có mẫu Thiết bị đang bật.
+- `app.js` (`shellBuild`): số đỏ Check sheet theo quyền xem trang, không theo nhóm menu.
+- Cấu hình menu trên DB MES (`WebSetting` 'Menu'): thêm nhóm `c_checksheet` ngay dưới Nhập liệu; nhóm AI AGENT đổi biểu tượng `bookmark-ai`.
+**Kiểm tra**: `node --check`; MES_THU `CheckSheet_Tab.mjs` 1366 / 1280 / 375, cả khi có và không có mẫu Thiết bị: 0 lỗi; trang checksheet, overview × 3 cỡ 0 lỗi. **ĐÃ CÀI 16/12 11:36**. Chưa mở giao diện bản thật bằng tài khoản người dùng. Quay lại: `Backup\2026-12-16e_checksheet_tab_co_dinh_20261216_113615\Web`; menu cũ: `Menu_cu.json` cùng thư mục.
+
 ## 2026-12-16 (d2) – Shot theo giờ: thêm cột Asset No ở bảng Chi tiết từng giờ (đi cùng gói `2026-12-16d_checksheet_thiet_bi`, chỉ Web)
 **Lý do**: anh Sơn yêu cầu, đã duyệt mẫu 16/12/2026.
 **Nội dung**: `ShotHour.cs` (`GET /api/shothour`) trả thêm `AssetNo` = `Mold.AssetCode`; `oee-shothour.js` (`pageShotHour`) thêm cột Asset No sau cột Khuôn, CSV có thêm cột. Không SQL, không Collector.
@@ -3524,3 +3532,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-16c_po_nho_co_xep_may** lúc 2026-12-16 09:55:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16c_po_nho_co_xep_may_20261216_095544`
 
 > **Đã cài gói 2026-12-16d_checksheet_thiet_bi** lúc 2026-12-16 10:49:08 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16d_checksheet_thiet_bi_20261216_104854`
+
+> **Đã cài gói 2026-12-16e_checksheet_tab_co_dinh** lúc 2026-12-16 11:36:22 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16e_checksheet_tab_co_dinh_20261216_113615`

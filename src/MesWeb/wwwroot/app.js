@@ -1227,7 +1227,7 @@ function shellBuild() {
   if (canView(pageById('moldshot')) && canCreate('moldshot')) {
     state.msOn = true; state.msTimer = pollLoop(function () { if (!state.user) { state.msTimer.stop(); return; } return refreshMsBadge(); }, 120000, true);
   }
-  if (links.checksheet) {                                           // việc check sheet cần chú ý (24/11/2026)
+  if (canView(pageById('checksheet'))) {                              // việc check sheet cần chú ý (24/11/2026)
     state.csOn = true; state.csTimer = pollLoop(function () { if (!state.user) { state.csTimer.stop(); return; } return refreshCsBadge(); }, 120000, true);
   }
   if (canView(pageById('handover'))) {                              // bản nháp bàn giao ca & cảnh báo AI (06/12/2026)

@@ -22,13 +22,13 @@ function pageCheckSheet(page, params, ctx) {
     });
   }
   buildTabs(false);
-  function markTabs() { [].forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.getAttribute('data-id') === S.tab); }); }
+  function markTabs() { [].forEach.call(tabs.children, function (b) { b.classList.toggle('on', b.getAttribute('data-id') === S.tab); }); if (S.tab !== 'fill') todo.style.display = 'none'; }
   var qbar = h('div', { class: 'csqbar', style: 'display:none' });
   // "Cần làm" (26/11/2026): số đỏ trên menu là gì – liệt kê mẫu quá hạn / máy chưa kiểm sau thay khuôn / việc đang mở, bấm là mở đúng phiếu
   var todo = h('div', { class: 'cstodo', style: 'display:none' });
   function drawTodo(sm) {
     if (!todo.isConnected && todo.parentNode) return;
-    if (S.tab === 'equip') { todo.style.display = 'none'; return; }
+    if (S.tab !== 'fill') { todo.style.display = 'none'; return; }
     clear(todo); var groups = {}, order = [], n = 0;
     function grp(key, icon, cls, title, sub) { if (!groups[key]) { groups[key] = { icon: icon, cls: cls, title: title, sub: sub, chips: [] }; order.push(key); } return groups[key]; }
     // gom theo mẫu: 1 dòng tên mẫu + nút từng máy / đối tượng (bấm là mở đúng phiếu)
@@ -63,7 +63,7 @@ function pageCheckSheet(page, params, ctx) {
   state.csTodo = drawTodo;
   if (state.csSum) drawTodo(state.csSum);
   refreshCsBadge();
-page.appendChild(bar); page.appendChild(qbar); page.appendChild(todo); page.appendChild(tabs); page.appendChild(body);
+page.appendChild(tabs); page.appendChild(qbar); page.appendChild(todo); page.appendChild(bar); page.appendChild(body);
 
   function tplOf(id) { return S.tpls.filter(function (t) { return String(t.id) === String(id); })[0]; }
   function fillTpls() { return S.tpls.filter(function (t) { return !isEquipTpl(t); }); }
@@ -96,7 +96,7 @@ page.appendChild(bar); page.appendChild(qbar); page.appendChild(todo); page.appe
       else refresh();
       return;
     }
-    bar.style.display = S.tpls.length ? '' : 'none';
+    bar.style.display = S.tab === 'report' && tplSel.options.length ? '' : 'none';
     draw();
   }
   function load() {
@@ -124,6 +124,7 @@ page.appendChild(bar); page.appendChild(qbar); page.appendChild(todo); page.appe
         S.fromEquip = false;
       }
       if (S.tab === 'equip') { bar.style.display = 'none'; todo.style.display = 'none'; draw(); return; }
+      if (S.tab === 'act' || S.tab === 'photos') { switchTab(); return; }
       var list = S.tab === 'month' ? S.tpls : fillTpls();
       syncTplSel(list);
       if (!list.length) { bar.style.display = 'none'; clear(body).appendChild(h('div', { class: 'empty', text: 'Chưa có mẫu check sheet nào đang bật.' })); return; }
