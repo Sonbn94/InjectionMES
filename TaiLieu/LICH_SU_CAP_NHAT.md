@@ -8,6 +8,11 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-16 (k) – Trợ lý AI: báo tắc vòi phun (519) và bảo vệ khuôn (063) khi lặp nhiều lần (gói `2026-12-16k_fanuc_hmi_lap_lai`, SQL 121 + Web)
+**Lý do**: anh Sơn yêu cầu 16/12/2026; hai lỗi này chỉ đáng báo khi lặp lại.
+**Nội dung**: `121_AlarmHmi_LapLai.sql` – `vw_AgentCriticalAlarms` thêm loại riêng `NOZZLE_PLUG` (519), `MOLD_PROTECT` (63), chỉ giữ các lần nằm trong khoảng 60 phút có từ 3 lần trở lên trên cùng máy (loại riêng để khóa chống trùng 12 giờ `ALARM:<máy>:<loại>` không bị lỗi khác che). `SysSettings.cs`: `hmiRepeatCount` (3), `hmiRepeatMinutes` (60), nhóm Trợ lý AI. Lỗi 064 không nằm trong quy tắc.
+**Kiểm tra**: MES_THU 6 tình huống đúng (3 lần / 45 phút, đúng biên 60 phút, 2 lần, rải rác, trộn mã, hai mã cùng lúc), đổi ngưỡng có tác dụng, `mes_agent_ro` đọc được; trang syscfg × 3 cỡ 0 lỗi. **ĐÃ CÀI 16/12 15:03**, không dừng Collector. Quay lại: chạy lại `Database\120_AlarmHmi_MoRong.sql`; Web `Backup\2026-12-16k_fanuc_hmi_lap_lai_20261216_150336\Web`.
+
 ## 2026-12-16 (j) – Trợ lý AI: thêm 5 nhóm lỗi màn hình FANUC `[HMI]` vào danh sách nghiêm trọng (gói `2026-12-16j_fanuc_hmi_nghiem_trong`, chỉ SQL 120)
 **Lý do**: anh Sơn chọn theo đề xuất 16/12/2026 (danh sách cũ chỉ có 11 mã nguồn / servo).
 **Nội dung**: `120_AlarmHmi_MoRong.sql` – `vw_AgentCriticalAlarms` giữ 147 mã `[HMI]`: nguồn / servo (38, 598, 599, 841–848); A. điện, an toàn (2–6, 20–22, 27–34, 37, 39–41, 43–48, 527, 556, 600–619, 850, 851, 860, 861, 864, 865); B. bơm mỡ (502–510, 836–838, 900–905); C. áp suất phun (520, 535–538, 549, 859); D. gia nhiệt (454–501, 631, 834, 885–887, 899, 996); E. pin (1062, 1063 → `BATTERY_LOW`). Không thêm: mở cửa, bảo vệ khuôn, hết nhựa, quá nhiệt vùng, 001.
@@ -3585,3 +3590,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-16i_fanuc_alarm_3path_hmi** lúc 2026-12-16 14:43:57 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16i_fanuc_alarm_3path_hmi_20261216_144342`
 
 > **Đã cài gói 2026-12-16j_fanuc_hmi_nghiem_trong** lúc 2026-12-16 14:58:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16j_fanuc_hmi_nghiem_trong_20261216_145830`
+
+> **Đã cài gói 2026-12-16k_fanuc_hmi_lap_lai** lúc 2026-12-16 15:03:50 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16k_fanuc_hmi_lap_lai_20261216_150336`

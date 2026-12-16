@@ -116,6 +116,8 @@ namespace InjectionCollector.Core
 
             // ---- Trợ lý AI (Always-on MES Agent) – đồng bộ tự động sang MesAgent\config.json (~12 giây có hiệu lực)
             B(GAgent, "agentInboxEnabled", "Đẩy sự kiện dừng máy / ghi chú ca sang MES Agent", true, "Bật = khi lưu lý do dừng hoặc ghi chú ca, MesWeb ghi sự kiện vào dbo.AgentEventInbox để Trợ lý AI xử lý nền.", false, "Web"),
+            I(GAgent, "hmiRepeatCount", "Báo tắc vòi phun (519) / bảo vệ khuôn (063) khi lặp từ", 3, 2, 100, "lần", "Trợ lý AI chỉ báo lỗi màn hình FANUC 519 và 063 khi cùng máy gặp đủ số lần này trong khoảng phút bên dưới.", false, "SQL"),
+            I(GAgent, "hmiRepeatMinutes", "Tắc vòi phun (519) / bảo vệ khuôn (063): xét trong khoảng", 60, 5, 1440, "phút", "Khung thời gian đếm số lần lặp của lỗi 519 và 063 trên cùng máy.", false, "SQL"),
             I(GAgent, "agentDailyTokenBudget", "Trần hạn mức token mỗi ngày (cả Worker + Dreaming)", 1200000, 0, 50000000, "token/ngày", "Tổng token đầu vào + đầu ra tối đa trong ngày (0 = không giới hạn). Riêng Dreaming 02:30 dùng khoảng 250.000 token; khuyến nghị 1.200.000–2.000.000 token/ngày.", false, "Agent"),
             T(GAgent, "agentChatMinRole", "Quyền tối thiểu được hỏi Trợ lý AI", "Supervisor", "Chọn một trong: Viewer (Xem), Office (Văn phòng), Supervisor (Tổ trưởng), Engineer (Kỹ thuật), Admin (Quản trị). Giá trị khác coi như Supervisor.", true, "Web"),
             I(GAgent, "agentChatDailyTokens", "Trần token hỏi đáp mỗi ngày", 300000, 0, 5000000, "token/ngày", "Giới hạn tổng token riêng cho tính năng Hỏi đáp Trợ lý AI mỗi ngày (0 = tắt hỏi đáp). Tách khỏi ngân sách cảnh báo / giao ca.", true, "Agent"),

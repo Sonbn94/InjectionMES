@@ -121,3 +121,4 @@
 118_CheckSheetXoaPhieu.sql     *
 119_AlarmHmi_Agent.sql         *
 120_AlarmHmi_MoRong.sql        *
+121_AlarmHmi_LapLai.sql        *
