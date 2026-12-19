@@ -442,6 +442,26 @@ class QueryDbMixin:
                 )
                 return _rows_to_dicts(cur)
 
+            if query_name == "rd_trial_windows":
+                try:
+                    hours_rd = max(1, min(168, int(p.get("hours", 48))))
+                except (TypeError, ValueError):
+                    hours_rd = 48
+                cur.execute(
+                    "WITH e AS ("
+                    "  SELECT e.MachineId, e.StartTime, e.ReasonCode,"
+                    "         ISNULL(LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id), SYSDATETIME()) AS EndTime"
+                    "  FROM dbo.StatusEvent e"
+                    "  WHERE e.StartTime >= DATEADD(hour, -?, SYSDATETIME())"
+                    ") "
+                    "SELECT m.Code AS MachineCode, e.StartTime, e.EndTime "
+                    "FROM e JOIN dbo.Machine m ON m.MachineId = e.MachineId "
+                    "WHERE e.ReasonCode = 'THUKHUON' "
+                    "ORDER BY m.Code, e.StartTime",
+                    (hours_rd,),
+                )
+                return _rows_to_dicts(cur)
+
             if query_name == "shots_since_count":
                 mc = (p.get("machine_code") or "").strip()
                 since = p.get("since")

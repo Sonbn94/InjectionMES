@@ -270,7 +270,6 @@ namespace InjectionCollector.Core
             B(GSec, "loginHttpsOutside", "Từ ngoài mạng công ty chỉ được đăng nhập qua HTTPS", true, "Bật = máy ở ngoài (VPN / 4G / Internet) vào bằng http:// sẽ bị từ chối, phải dùng https://…:8443 để mật khẩu không đi trên mạng dạng chữ thường.", false),
             B(GSec, "loginAlert", "Báo Quản trị khi có dấu hiệu dò mật khẩu hoặc đăng nhập từ ngoài lần đầu", true, "Gửi thông báo (chuông + đẩy nếu đã bật) tới mọi tài khoản Quản trị khi một tài khoản / địa chỉ bị khóa do sai mật khẩu nhiều lần, hoặc khi một tài khoản đăng nhập từ địa chỉ ngoài mạng công ty chưa từng dùng trong 90 ngày.", false),
             T(GSec, "lanExtra", "Dải mạng nội bộ thêm (ngoài 192.168.x, 10.x, 172.16-31.x)", "", "Dạng CIDR như 100.64.0.0/10, cách nhau dấu phẩy (chỉ nhập nếu có dải LAN riêng; để trống nếu không cần).", false),
-            T(GCol, "agentRdMachines", "Máy thử khuôn / R&D (Trợ lý AI không báo nhiễu)", "B-03", "Danh sách mã máy thử khuôn cách nhau dấu phẩy (VD: B-03). Trợ lý AI bỏ qua cảnh báo chỉnh thông số / dừng thử khuôn trên các máy này.", true),
 
             // ---- Check sheet thiết bị
             I(GCs, "csFix5sHours", "Hạn khắc phục lỗi 5S (Check sheet thiết bị)", 24, 1, 720, "giờ", "Số giờ tối đa cho phép xử lý xong việc 5S_TECH từ lúc phát hiện NG trước khi báo quá hạn.", false, "Web"),

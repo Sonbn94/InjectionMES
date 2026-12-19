@@ -43,6 +43,13 @@ def _fmt_num(val: Any) -> str:
         return str(val)
 
 
+def _in_rd_window(wins: list[tuple[datetime, datetime]], t1: datetime, t2: datetime) -> bool:
+    """True nếu đoạn [t1, t2] giao với bất kỳ cửa sổ thử khuôn nào (datetime naive cùng múi UTC+7)."""
+    if t2 < t1:
+        t1, t2 = t2, t1
+    return any(t1 <= w_end and t2 >= w_start for w_start, w_end in wins)
+
+
 def group_param_bursts(
     rows: list[dict[str, Any]],
     gap_min: float,
@@ -332,6 +339,7 @@ class AgentWatcher:
         self._warned_cond_diff = False
         self._warned_shots_count = False
         self._warned_outbox_hw = False
+        self._warned_rd_trial = False
 
     def reload_config(self, cfg: dict[str, Any]) -> None:
         self.cfg = cfg["worker"]
@@ -528,15 +536,29 @@ class AgentWatcher:
                     added += 1
         return added
 
-    def _rd_machines(self) -> set[str]:
-        raw = self.cfg.get("rd_machines", ["B-03"])
-        if isinstance(raw, str):
-            items = [x.strip().upper() for x in raw.split(",") if x.strip()]
-        elif isinstance(raw, (list, tuple, set)):
-            items = [str(x).strip().upper() for x in raw if str(x).strip()]
-        else:
-            items = ["B-03"]
-        return set(items)
+    def _rd_trial_windows(self) -> dict[str, list[tuple[datetime, datetime]]]:
+        try:
+            rows = self.db.read_query("rd_trial_windows", {"hours": 48})
+        except Exception as exc:
+            if not self._warned_rd_trial:
+                self._warned_rd_trial = True
+                self.log.warning("Bỏ qua đọc cửa sổ thử khuôn THUKHUON: %s", exc)
+            return {}
+        raw_m = self.cfg.get("rd_trial_margin_h", 4)
+        try:
+            margin_h = max(0.0, float(4 if raw_m is None else raw_m))
+        except (TypeError, ValueError):
+            margin_h = 4.0
+        margin = timedelta(hours=margin_h)
+        out: dict[str, list[tuple[datetime, datetime]]] = defaultdict(list)
+        for r in rows:
+            mc = str(r.get("MachineCode") or "").strip().upper()
+            st = _parse_ts(r.get("StartTime"))
+            en = _parse_ts(r.get("EndTime"))
+            if not mc or st is None or en is None:
+                continue
+            out[mc].append((st - margin, en + margin))
+        return dict(out)
 
     def _scan_critical_alarms(self, now: datetime) -> int:
         """Lọc lỗi PLC nghiêm trọng 24h (BATTERY_LOW, POWER_PHASE, OVERTRAVEL...) bỏ nhiễu EMERGENCY và DI2 Moxa."""
@@ -918,15 +940,18 @@ class AgentWatcher:
         by_machine = group_param_bursts(rows, gap_min, run_shots)
 
         cutoff_2h = now - timedelta(hours=2)
-        rd_machines = self._rd_machines()
+        rd_wins = self._rd_trial_windows()
         require_std = bool(self.cfg.get("param_diff_require_std", True))
         added = 0
         stopped_bursts_cnt = 0
         restart_candidates: list[dict[str, Any]] = []
 
         for mc, bursts in by_machine.items():
-            if mc.upper() in rd_machines:
-                continue
+            wins = rd_wins.get(mc.upper())
+            if wins:
+                bursts = [b for b in bursts if not _in_rd_window(wins, b["first_at"], b["last_at"])]
+                if not bursts:
+                    continue
             # Quy tắc 3: đang chạy (bỏ qua trong 45 phút đầu sau lắp khuôn)
             run_bursts = [b for b in bursts if b["running"] and not b["after_mount"] and b["last_at"] >= cutoff_2h]
             if len(run_bursts) >= burst_thresh:
@@ -1123,16 +1148,13 @@ class AgentWatcher:
         except Exception as exc:
             self.log.warning("Bỏ qua quét escalations (có thể chưa chạy 74_AgentMes_LeoThang.sql): %s", exc)
             return 0
-        rd_machines = self._rd_machines()
         added = 0
         for r in rows:
             mc = str(r["MachineCode"])
             kind = str(r.get("EscKind") or "DETAIL_MISSING_LONG")
             lvl = str(r.get("EscLevel") or "WARN").upper()
             reason_up = str(r.get("ReasonCode") or "").strip().upper()
-            if kind in ("STALE_INCIDENT", "DETAIL_MISSING_LONG") and (
-                mc.upper() in rd_machines or reason_up in ("NHANSU", "THUKHUON")
-            ):
+            if kind in ("STALE_INCIDENT", "DETAIL_MISSING_LONG") and reason_up in ("NHANSU", "THUKHUON"):
                 continue
             ev_id = r.get("EventId")
             if kind == "INTERMITTENT_STOP":

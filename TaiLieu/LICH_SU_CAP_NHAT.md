@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (l) – Trợ lý AI: nhận máy thử khuôn theo lý do dừng Thử khuôn (±4 giờ), bỏ ô cài đặt máy thử khuôn cố định (gói `2026-12-19l_agent_thu_khuon_theo_ly_do`, Web + MesAgent)
+**Lý do**: anh Sơn – máy thử khuôn không cố định (không chỉ B-03), ô `agentRdMachines` không phản ánh đúng; dựa vào báo lý do dừng *Thử khuôn / Test R&D* (`THUKHUON`).
+**Nội dung**:
+- `src/MesAgent/agent/db_queries.py`: truy vấn mới `rd_trial_windows` – các khoảng dừng `THUKHUON` trong 48 giờ (StatusEvent, EndTime = mốc sự kiện kế tiếp).
+- `src/MesAgent/agent/watcher.py`: `_rd_trial_windows()` mở rộng mỗi khoảng thêm 4 giờ trước / sau (`rd_trial_margin_h`, mặc định 4); `_scan_param_churn` bỏ các đợt chỉnh thông số nằm trong cửa sổ đó (không phát PARAM_CHURN / PARAM_DIFF); leo thang dừng vẫn bỏ qua lý do `NHANSU` / `THUKHUON`, bỏ danh sách máy cố định.
+- `src/InjectionCollector/Core/SysSettings.cs`: bỏ ô *Máy thử khuôn / R&D* (`agentRdMachines`) – ô này thực ra chưa từng được Agent đọc (Agent dùng mặc định B-03 trong code).
+**Đã kiểm**: MSBuild đạt; `py_compile`; `test_p2_an_toan` 6/6, `test_p3` 7/7, `test_p4` 13/13, `test_process_drift` 14/14, `test_dedup_replay` 0 lặp; chạy thử truy vấn trên MES thật (chỉ đọc): 48 giờ qua nhận ra A-16, B-01, B-03 có báo Thử khuôn; ChuTrinh trang `syshome` 3 cỡ 0 lỗi. **ĐÃ CÀI 19/12 19:30**, MesWeb.exe mới không còn `agentRdMachines`; `InjectionMES_AgentWorker` (tác vụ định kỳ) khởi động lại 19:31, lượt quét đầu không lỗi.
+**Quay lại**: `git revert` commit này + gói Web `Backup\2026-12-19l_*` + khởi động lại tác vụ `InjectionMES_AgentWorker`.
+
 ## 2026-12-19 (k) – Hoạt động máy: nút Lịch sử sản xuất (gói `2026-12-19k_lich_su_san_xuat`, chỉ Web: JS + CSS + HDSD)
 **Lý do**: Hoạt động máy: thêm nút Lịch sử sản xuất – cửa sổ bảng chi tiết sản xuất từng ca (khuôn/mã hàng, shot, SP, NG, chu kỳ TB, giờ chạy, OEE, dòng tổng), chip Hôm nay/24 giờ/7 ngày/30 ngày, xuất Excel.
 **Nội dung**:
@@ -3729,3 +3738,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19j_cs_gon_dienthoai** lúc 2026-12-19 17:24:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19j_cs_gon_dienthoai_20261219_172422`
 
 > **Đã cài gói 2026-12-19k_lich_su_san_xuat** lúc 2026-12-19 19:19:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19k_lich_su_san_xuat_20261219_191859`
+
+> **Đã cài gói 2026-12-19l_agent_thu_khuon_theo_ly_do** lúc 2026-12-19 19:30:25 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19l_agent_thu_khuon_theo_ly_do_20261219_193017`
