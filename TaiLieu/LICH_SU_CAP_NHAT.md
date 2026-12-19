@@ -8,6 +8,17 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (k) – Hoạt động máy: nút Lịch sử sản xuất (gói `2026-12-19k_lich_su_san_xuat`, chỉ Web: JS + CSS + HDSD)
+**Lý do**: Hoạt động máy: thêm nút Lịch sử sản xuất – cửa sổ bảng chi tiết sản xuất từng ca (khuôn/mã hàng, shot, SP, NG, chu kỳ TB, giờ chạy, OEE, dòng tổng), chip Hôm nay/24 giờ/7 ngày/30 ngày, xuất Excel.
+**Nội dung**:
+- Nút *Lịch sử sản xuất* cạnh *Tra cứu thông số* trên màn Hoạt động máy (chỉ hiện khi có quyền trang OEE).
+- Dữ liệu lấy từ `/api/oee?machine=` + `/api/moldchanges` (không đổi API/SQL/C#). Hàm mới `machineProdHistory` trong `js/oee-shothour.js`; CSS `.dialog.prodhist` trong `app.css`; cập nhật mục Hoạt động máy trong `huongdan.html`.
+- Lưu ý: CK TB = giờ chạy ÷ shot (gần đúng); chip *Hôm nay* tính ca bắt đầu từ 0h.
+**Đã kiểm**: `node --check` app.js / oee-shothour.js / sw.js đạt; thử tay `KichBan/HoatDongMay_LichSuSX.mjs` ở 1366 + 375, 0 lỗi JS (ngoại lệ chỉ sửa giao diện 09/12/2026, không chạy MES_THU).
+**Cài**: 2026-12-19 19:19:11 – sao lưu `C:\InjectionMES\Backup\2026-12-19k_lich_su_san_xuat_20261219_191859`. **Quay lại**: chép lại từ thư mục Backup trên.
+
+---
+
 ## 2026-12-19 (j) – Check sheet Thiết bị gọn điện thoại (gói `2026-12-19j_cs_gon_dienthoai`, chỉ Web: JS + CSS)
 **Lý do**: Check sheet Thiết bị gọn trên điện thoại: Lỗi đang mở dạng thẻ (hết ngắt chữ), thanh công cụ lưới 2 hàng, nút Hoàn tất ca sát đáy.
 **Nội dung**:
@@ -3716,3 +3727,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19i_kpi_dong_oee** lúc 2026-12-19 11:49:35 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19i_kpi_dong_oee_20261219_114926`
 
 > **Đã cài gói 2026-12-19j_cs_gon_dienthoai** lúc 2026-12-19 17:24:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19j_cs_gon_dienthoai_20261219_172422`
+
+> **Đã cài gói 2026-12-19k_lich_su_san_xuat** lúc 2026-12-19 19:19:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19k_lich_su_san_xuat_20261219_191859`

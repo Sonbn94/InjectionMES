@@ -2284,6 +2284,7 @@ function pageMachine(page, params) {
           canGo('moldshot') && canCreate('moldshot') && m.MoldCode ? btn('Lịch sử nhập shot', go('#moldshot?machine=' + m.MachineId + '&hist=1&_=' + Date.now()), '', 'file-digit') : null,
           canGo('downtime') ? btn('Lý do dừng', go('#downtime?machine=' + m.MachineId), canCreate('downtime') ? 'primary' : '', 'player-pause') : null,
           canGo('molds') ? btn('Lịch sử thay khuôn', go('#molds?machine=' + m.MachineId + '&hist=1&_=' + Date.now()), '', 'history') : null,
+          canGo('oee') ? btn('Lịch sử sản xuất', function () { machineProdHistory(m); }, '', 'table') : null,
           btn('Tra cứu thông số', go('#lookup?machine=' + m.MachineId), '', 'adjustments-horizontal')])]));
     }
     // --- dải trạng thái theo thời gian
