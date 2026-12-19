@@ -158,6 +158,7 @@ var SYS_ROWS = [
   { keys: ['smedAutoReasonMaxBackMin', 'smedAutoReasonMaxDurMin'], label: 'Thay khuôn: giới hạn tự gán lý do dừng', sub: ['Lùi tối đa', 'Dừng dài tối đa'] },
   { keys: ['moldChangeWarnMin', 'moldChangeBadMin'], label: 'Thời gian thay khuôn (dự phòng)', sub: ['Vàng từ', 'Đỏ từ'] },
   { keys: ['moldDevShots', 'moldDevPct'], label: 'Số đọc bộ đếm khuôn lệch shot máy', sub: ['Từ', 'Và từ'] },
+  { keys: ['moldDevPlusShots', 'moldDevPlusPct'], label: 'Bộ đếm khuôn CAO hơn shot máy: cho phép', sub: ['Đến', 'Và đến'] },
   { keys: ['moldNightFromHour', 'moldNightDeadlineHour'], label: 'Ca đêm: kiểm cập nhật shot khuôn', sub: ['Bắt đầu', 'Chốt trước'] },
   { keys: ['moldOcrPriceIn', 'moldOcrPriceOut'], label: 'Giá token OCR (ước tính chi phí)', sub: ['Đầu vào', 'Đầu ra'] },
   { keys: ['moldOcrDailyLimit', 'moldOcrReserve', 'moldOcrRpm'], label: 'Hạn mức OCR mỗi key × model', sub: ['Mỗi ngày', 'Chuyển khi còn', 'Mỗi phút'] },

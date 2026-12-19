@@ -79,7 +79,7 @@ namespace MesWeb
             return o == null || o is DBNull ? 0 : Convert.ToInt64(o);
         }
 
-        static bool Deviates(long dev, long baseShots) { return Math.Abs(dev) > Math.Max(DevMinShots, DevPercent * baseShots); }
+        static bool Deviates(long dev, long baseShots) { return dev > 0 ? dev > Math.Max(DevPlusShots, DevPlusPercent * baseShots) : -dev > Math.Max(DevMinShots, DevPercent * baseShots); }
 
         static Pending PlanUnmount(Interval prev, DateTime t, long? value, bool reset)
         {
@@ -131,7 +131,7 @@ namespace MesWeb
             if (!bigOk && big > 0 && Math.Abs(dev) >= big)
                 throw new ApiException(400, "BIG_DEV:Số đếm " + (what == "" ? "" : what + " ") + p.Value.Value.ToString("N0", Vi) + " lệch " + (dev >= 0 ? "+" : "") + dev.ToString("N0", Vi) +
                     " so với ước tính " + p.Expected.Value.ToString("N0", Vi) + ". Kiểm tra lại có thừa / thiếu chữ số không. Số này đúng?");
-            if (p.Kind == "Unmount" ? (p.MachineShots > 0 && Deviates(dev, p.MachineShots.Value)) : Math.Abs(dev) > DevMinShots)
+            if (p.Kind == "Unmount" ? (p.MachineShots > 0 && Deviates(dev, p.MachineShots.Value)) : (dev > 0 ? dev > DevPlusShots : -dev > DevMinShots))
                 p.Status = "Pending";
         }
         static readonly CultureInfo Vi = new CultureInfo("vi-VN");

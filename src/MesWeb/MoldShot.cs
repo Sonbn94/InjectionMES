@@ -21,6 +21,8 @@ namespace MesWeb
         // lệch tối thiểu (shot) mới coi là lệch, và lệch > N % shot máy – Cài đặt hệ thống (26/11/2026)
         public static int DevMinShots { get { return SysSettings.Int("moldDevShots"); } }
         public static double DevPercent { get { return SysSettings.Num("moldDevPct") / 100.0; } }
+        public static int DevPlusShots { get { return SysSettings.Int("moldDevPlusShots"); } }
+        public static double DevPlusPercent { get { return SysSettings.Num("moldDevPlusPct") / 100.0; } }
         const int MaxPhotoBytes = 4 * 1024 * 1024;
 
 

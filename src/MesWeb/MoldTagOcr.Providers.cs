@@ -113,7 +113,7 @@ namespace MesWeb
                         {
                             long dev = val.Value - est.Value;
                             long baseShots = Math.Max(0, est.Value - last.Value);
-                            double lim = Math.Max(SysSettings.Int("moldDevShots"), SysSettings.Num("moldDevPct") / 100.0 * baseShots);
+                            double lim = dev > 0 ? Math.Max(SysSettings.Int("moldDevPlusShots"), SysSettings.Num("moldDevPlusPct") / 100.0 * baseShots) : Math.Max(SysSettings.Int("moldDevShots"), SysSettings.Num("moldDevPct") / 100.0 * baseShots);
                             if (Math.Abs(dev) > lim)
                                 warn = "lệch " + (dev >= 0 ? "+" : "") + dev.ToString("N0", vi) + " so với ước tính " + est.Value.ToString("N0", vi);
                         }
