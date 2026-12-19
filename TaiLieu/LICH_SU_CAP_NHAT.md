@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (e) – Giãn cách tự nối lý do dừng (gói `2026-12-19e_gian_noi_ly_do`, chỉ SQL 123)
+
+**Lý do**: rà soát truy vấn DB 19/12/2026, mục 5 (anh Sơn duyệt): `usp_CalcOeeShift` đo lại sau gói 19c chỉ ~2,2 s (trước 6,95 s), trong đó ~1,2 s là `usp_InheritStopReason`; thủ tục tự nối vẫn bị gọi ~11 s/lần vì MesWeb, `usp_CalcOee` và `usp_CalcShotHour` cùng gọi.
+
+**Nội dung**: `123_GianNoiLyDo.sql` – bảng mốc `dbo.ProcRunMark` (1 dòng); đầu `usp_InheritStopReason` giữ chỗ bằng 1 lệnh UPDATE, lần gọi cách lần trước < `inheritMinGapSec` giây (WebSetting System, mặc định 30, 0 = tắt) thì thoát ngay, vẫn trả dạng "không nối gì" cho MesWeb. Thân thủ tục giữ nguyên bản 122. `SysSettings.cs` thêm `inheritMinGapSec` (nhóm Lý do dừng) – chưa đóng gói exe vì phiên khác đang sửa MesWeb, sẽ hiện ở gói Web kế tiếp. `LOGIC_TINH_TOAN…` mục 4.3 ghi độ trễ tự nối.
+
+**Kiểm tra**: MES_THU – lần 1 2,0 s, lần 2–3 trong 30 s 0 ms, sau 31 s chạy lại 1,6 s; gap = 0 luôn chạy; `usp_CalcOee` lần 2 3,5 s → 1,9 s; chạy lại script không lỗi; downtime, oee, syscfg × 3 cỡ 0 lỗi; MSBuild 0 lỗi. Bản thật sau cài (4 phút 43 s): 7 lần gọi, tổng 6,5 s (trước ~26 s / 4 phút); `usp_CalcOee` 3,1 s → 1,6 s, `usp_CalcShotHour` 1,4 s → 0,12 s.
+
+**Cài đặt**: ĐÃ CÀI 2026-12-19 10:13, không dừng dịch vụ. Quay lại: đặt `inheritMinGapSec = 0` hoặc chạy lại `Database\122_NoiLyDoNhanh.sql`.
+
 ## 2026-12-19 (d) – Tăng tốc truy vấn dừng máy (gói `2026-12-19d_dung_may_nhanh`, chỉ Web)
 
 **Lý do**: rà soát truy vấn DB 19/12/2026, mục 2–4 (anh Sơn yêu cầu làm tiếp sau gói 19c).
@@ -3645,3 +3655,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19c_noi_ly_do_nhanh** lúc 2026-12-19 09:40:29 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19c_noi_ly_do_nhanh_20261219_094029`
 
 > **Đã cài gói 2026-12-19d_dung_may_nhanh** lúc 2026-12-19 09:50:51 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19d_dung_may_nhanh_20261219_095042`
+
+> **Đã cài gói 2026-12-19e_gian_noi_ly_do** lúc 2026-12-19 10:13:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19e_gian_noi_ly_do_20261219_101345`

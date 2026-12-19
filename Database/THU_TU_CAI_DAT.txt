@@ -123,3 +123,4 @@
 120_AlarmHmi_MoRong.sql        *
 121_AlarmHmi_LapLai.sql        *
 122_NoiLyDoNhanh.sql           *
+123_GianNoiLyDo.sql            *

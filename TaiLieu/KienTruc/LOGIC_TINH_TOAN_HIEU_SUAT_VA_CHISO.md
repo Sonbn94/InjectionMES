@@ -137,6 +137,7 @@ Cộng dồn **theo trọng số thời gian** (không lấy trung bình cộng 
 ### 4.3. Thứ tự ưu tiên 7 luật tự động gán (`DowntimeAuto.cs` – chạy mỗi 60 giây)
 0. **Gỡ dừng ngắn:** nếu hệ thống từng tự gán `DUNGNGAN` mà sau đó lần dừng nối dài ≥ `minMinutes` → tự gỡ để hỏi lý do thật.
 1. **Cùng lần dừng:** lần dừng gộp đã có đúng 1 lý do → đoạn còn trống tự nhận cùng lý do.
+   - Phần nối trong SQL (`dbo.usp_InheritStopReason`, gọi từ Web, `usp_CalcOee`, `usp_CalcShotHour`) chạy tối đa 1 lần / `inheritMinGapSec` (mặc định **`30 giây`**, 0 = tắt; SQL 123 từ 19/12/2026) → lý do tự nối có thể trễ tới ~30–50 giây.
 2. **Lý do kéo dài (`dtStickyReasons`):** lần dừng trước của máy thuộc `KHONGKH, BAOTRI, KHUONKH, THUKHUON` và giữa 2 lần dừng có `< dtStickyMinShots` (`3 shot`) → tự nối tiếp.
 3. **Trọn trong lịch nghỉ (`dtAutoCalendar = true`):** lần dừng đã kết thúc và nằm 100% ngoài ca làm việc (`WorkingSeconds = 0`) → tự gán `KHONGKH`.
 4. **Xả nhựa trước lịch nghỉ (`dtAutoPreHolidayMin = 60 phút`):** lần dừng bắt đầu trước mốc nghỉ không quá `60 phút` (`0 < WorkingSeconds ≤ 60p`) và kéo dài sang thời gian nghỉ `≥ 30 phút` (kể cả đang dừng) → tự gán `KHONGKH`.
