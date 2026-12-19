@@ -208,11 +208,12 @@ class AgentDb(OutboxDbMixin, QueryDbMixin, ChatDbMixin):
     ) -> list[dict[str, Any]]:
         """Claim 1 sự kiện (hoặc 1 batch DOWNTIME_SUBMIT cùng máy đã qua ngưỡng debounce_sec)."""
         type_filter = ""
-        params: list[Any] = [max(0, debounce_sec)]
+        params: list[Any] = []
         if only_event_types:
             ph = ",".join("?" for _ in only_event_types)
             type_filter = f" AND e.EventType IN ({ph})"
             params.extend(only_event_types)
+        params.append(max(0, debounce_sec))  # dấu ? của DATEADD nằm SAU bộ lọc EventType
         with self.connect() as cn:
             cur = cn.cursor()
             # Tìm sự kiện PENDING cũ nhất đủ điều kiện (DOWNTIME_SUBMIT chờ đủ debounce kể từ sự kiện mới nhất cùng máy)
