@@ -439,13 +439,16 @@ namespace MesWeb
             DateTime from, to; Days(c, out from, out to);
             bool inst = Installed();
             return Sql.Query(
-                "WITH s AS (SELECT s.MachineId, i.MoldId, s.ShotDelta, s.CycleTimeSec, md.StdCycleSec, md.Cavity, " +
-                "  CASE WHEN s.ShotDelta = 1 AND s.CycleTimeSec > 0 AND s.CycleTimeSec <= 3 * md.StdCycleSec THEN 1 ELSE 0 END AS Norm " +
+                "WITH s AS (SELECT s.MachineId, i.MoldId, s.ShotDelta, s.CycleTimeSec, ISNULL(h.StdCycleSec, md.StdCycleSec) AS StdCycleSec, md.Cavity, " +
+                "  CASE WHEN s.ShotDelta = 1 AND s.CycleTimeSec > 0 AND s.CycleTimeSec <= 3 * ISNULL(h.StdCycleSec, md.StdCycleSec) THEN 1 ELSE 0 END AS Norm " +
                 "  FROM dbo.Shot s JOIN dbo.vw_MoldInterval i ON i.MachineId = s.MachineId AND s.Ts >= i.StartTime AND (i.EndTime IS NULL OR s.Ts < i.EndTime) " +
-                "  JOIN dbo.Mold md ON md.MoldId = i.MoldId WHERE s.Ts >= @a AND s.Ts < @b AND (@m IS NULL OR s.MachineId = @m)), " +
-                "g AS (SELECT MoldId, MAX(StdCycleSec) AS StdCycle, MAX(Cavity) AS Cavity, SUM(CAST(ShotDelta AS bigint)) AS Shots, " +
+                "  JOIN dbo.Mold md ON md.MoldId = i.MoldId " +
+                "  LEFT JOIN dbo.vw_MoldStdCycle h ON h.MoldId = i.MoldId AND s.Ts >= h.ValidFrom AND s.Ts < h.ValidTo " +
+                "  WHERE s.Ts >= @a AND s.Ts < @b AND (@m IS NULL OR s.MachineId = @m)), " +
+                "g AS (SELECT MoldId, CAST(ISNULL(SUM(CASE WHEN Norm = 1 THEN CAST(StdCycleSec AS float) END) / NULLIF(SUM(Norm), 0), MAX(StdCycleSec)) AS decimal(9,2)) AS StdCycle, MAX(Cavity) AS Cavity, SUM(CAST(ShotDelta AS bigint)) AS Shots, " +
                 "  SUM(CAST(ShotDelta AS bigint) * Cavity) AS Parts, SUM(Norm) AS NormShots, " +
                 "  SUM(CASE WHEN Norm = 1 THEN CAST(CycleTimeSec AS float) END) AS CycleSum, " +
+                "  SUM(CASE WHEN Norm = 1 THEN CAST(StdCycleSec AS float) END) AS StdSum, " +
                 "  SUM(CASE WHEN Norm = 1 AND CycleTimeSec > StdCycleSec THEN CAST(CycleTimeSec - StdCycleSec AS float) ELSE 0 END) AS SlowSec, " +
                 "  COUNT(DISTINCT MachineId) AS Machines FROM s GROUP BY MoldId), " +
                 (inst ? "r AS (SELECT r.MoldId, SUM(CAST(r.Qty AS bigint)) AS Rejects FROM dbo.Reject r WHERE r.MoldId IS NOT NULL AND " +
@@ -455,7 +458,7 @@ namespace MesWeb
                 "  STUFF((SELECT DISTINCT N', ' + mm.Code FROM s JOIN dbo.Machine mm ON mm.MachineId = s.MachineId WHERE s.MoldId = g.MoldId FOR XML PATH(''), TYPE).value('.', 'nvarchar(400)'), 1, 2, N'') AS Machines, " +
                 "  g.Cavity, g.StdCycle, CAST(g.CycleSum / NULLIF(g.NormShots, 0) AS decimal(9,2)) AS AvgCycle, g.Shots, g.Parts, " +
                 "  CAST(g.CycleSum / 3600.0 AS decimal(12,2)) AS RunHours, CAST(g.SlowSec / 3600.0 AS decimal(12,2)) AS SlowHours, " +
-                "  CAST(CASE WHEN g.CycleSum > 0 THEN g.StdCycle * g.NormShots / g.CycleSum END AS decimal(12,4)) AS P, " +
+                "  CAST(CASE WHEN g.CycleSum > 0 THEN g.StdSum / g.CycleSum END AS decimal(12,4)) AS P, " +
                 "  ISNULL(r.Rejects, 0) AS Rejects, " +
                 "  CAST(CASE WHEN g.Parts > 0 THEN 1.0 - CAST(CASE WHEN ISNULL(r.Rejects, 0) > g.Parts THEN g.Parts ELSE ISNULL(r.Rejects, 0) END AS float) / g.Parts END AS decimal(6,4)) AS Q, " +
                 "  CAST(CASE WHEN g.Parts > 0 THEN ISNULL(r.Rejects, 0) * 1000000.0 / g.Parts END AS decimal(12,0)) AS Ppm " +

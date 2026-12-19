@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (n) – Theo khuôn dùng chu kỳ chuẩn theo thời điểm + sửa self-test tự nối (gói `2026-12-19n_theo_khuon_chuan_thoi_diem`, chỉ Web)
+**Giờ cài**: 2026-12-19 21:38 – THÀNH CÔNG. **Backup**: `C:\InjectionMES\Backup\2026-12-19n_theo_khuon_chuan_thoi_diem_20261219_213835`.
+**Lý do**: anh Sơn duyệt 19/12 (việc còn mở sau gói 19m): tab Theo khuôn vẫn so với chuẩn hiện hành; self-test báo 3 mục "tự nối" sai.
+**Nội dung**: `Analysis.cs` `Molds()`: LEFT JOIN `dbo.vw_MoldStdCycle` theo thời điểm shot; cột Chu kỳ chuẩn = bình quân chuẩn trên shot bình thường; P = Σ chuẩn / Σ chu kỳ thực; Norm và Giờ mất do chậm theo chuẩn từng shot. `99_SelfTest.sql`: đặt `inheritMinGapSec = 0` đầu transaction và trong JSON WebSetting System dựng lại ở kịch bản lịch – 3 mục sai trước đây do giãn cách 30 s của SQL 123 (self-test gọi thủ tục liên tiếp), không phải lỗi logic SQL 122.
+**Kiểm tra**: MSBuild 0 lỗi; so truy vấn cũ/mới trên MES 7 ngày (60 khuôn, 229.462 shot): chuẩn lệch 0, P lệch 0; self-test MES_THU TẤT CẢ ĐỀU ĐÚNG (bản 101 cũng đạt – xác nhận logic 122/123 tương đương); ChuTrinh trang analysis: 1 trang × 3 cỡ – 0 lỗi. Tài liệu: LOGIC_TINH_TOAN_HIEU_SUAT_VA_CHISO.md mục 5, TIEP_TUC.md (B2 Agent Dreaming, B3 rà khuôn lệch chuẩn để sau).
+**Cài đặt**: 21:38, Backup `C:\InjectionMES\Backup\2026-12-19n_theo_khuon_chuan_thoi_diem_20261219_213835`. Quay lại: chép Backup\...\Web vào Web (dừng MesWeb trước).
+
 ## 2026-12-19 (m) – Phân tích: tab *Chu kỳ thực tế* + chu kỳ chuẩn có hiệu lực theo thời điểm (gói `2026-12-19m_chu_ky_thuc_te`, Web + SQL 124)
 **Giờ cài**: 2026-12-19 20:44:58 – THÀNH CÔNG. **Backup**: `C:\InjectionMES\Backup\2026-12-19m_chu_ky_thuc_te_20261219_204449`.
 **Nội dung**:
@@ -3752,3 +3759,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19l_agent_thu_khuon_theo_ly_do** lúc 2026-12-19 19:30:25 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19l_agent_thu_khuon_theo_ly_do_20261219_193017`
 
 > **Đã cài gói 2026-12-19m_chu_ky_thuc_te** lúc 2026-12-19 20:44:58 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19m_chu_ky_thuc_te_20261219_204449`
+
+> **Đã cài gói 2026-12-19n_theo_khuon_chuan_thoi_diem** lúc 2026-12-19 21:38:44 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19n_theo_khuon_chuan_thoi_diem_20261219_213835`

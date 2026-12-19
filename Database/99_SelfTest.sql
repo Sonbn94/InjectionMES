@@ -13,6 +13,8 @@ GO
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
+/* SQL 123: tắt giãn cách inheritMinGapSec trong lúc thử (gọi usp_InheritStopReason nhiều lần liên tiếp); transaction tự hủy */
+UPDATE dbo.WebSetting SET Value = JSON_MODIFY(Value, '$.inheritMinGapSec', 0) WHERE Name = N'System' AND ISJSON(Value) = 1;
 
 DECLARE @d date = DATEADD(day, -1, CAST(SYSDATETIME() AS date));
 IF DATEDIFF(day, '19000107', @d) % 7 = 0 SET @d = DATEADD(day, -1, @d);   -- chọn ngày thường (tránh Chủ nhật mặc định nghỉ)
@@ -167,7 +169,7 @@ BEGIN
     IF OBJECT_ID(N'dbo.WebSetting') IS NOT NULL
     BEGIN
         DELETE FROM dbo.WebSetting WHERE Name = N'System';
-        INSERT dbo.WebSetting (Name, Value) VALUES (N'System', N'{"sundayDayOff":true,"sundayNightOff":true,"holidayAutoOvertime":true,"holidayOtMinMin":15,"holidayOtMinShots":20,"holidayOtHourMinMin":10}');
+        INSERT dbo.WebSetting (Name, Value) VALUES (N'System', N'{"sundayDayOff":true,"sundayNightOff":true,"holidayAutoOvertime":true,"holidayOtMinMin":15,"holidayOtMinShots":20,"holidayOtHourMinMin":10,"inheritMinGapSec":0}');
     END
 
     EXEC sp_executesql N'DELETE FROM dbo.WorkCalendar WHERE WorkDate IN (@sat, @sun)', N'@sat date, @sun date', @sat = @sat, @sun = @sun;

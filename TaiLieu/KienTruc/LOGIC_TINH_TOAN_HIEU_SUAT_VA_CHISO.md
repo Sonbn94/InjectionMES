@@ -1,4 +1,4 @@
-# TỔNG HỢP LOGIC TÍNH TOÁN HIỆU SUẤT & CÁC CHỈ SỐ – InjectionMES
+﻿# TỔNG HỢP LOGIC TÍNH TOÁN HIỆU SUẤT & CÁC CHỈ SỐ – InjectionMES
 
 > **Cập nhật theo mã nguồn Production:** `07/12/2026` (gói `2026-12-07b`).  
 > Tài liệu dùng để đối chiếu, kiểm tra và điều chỉnh các công thức tính toán nghiệp vụ. Mọi thông số có ghi `Khóa cài đặt` đều chỉnh trực tiếp được tại **Hệ thống → Cài đặt hệ thống** (không cần sửa code).
@@ -164,12 +164,13 @@ Cộng dồn **theo trọng số thời gian** (không lấy trung bình cộng 
 
 *Nguồn: `src\MesWeb\Analysis.cs` (`Molds`)*
 
+- **Chu kỳ chuẩn từng shot (từ 19/12/2026):** `StdCycleSec` lấy theo `dbo.vw_MoldStdCycle` tại thời điểm shot (dự phòng `dbo.Mold.StdCycleSec`); cột **Chu kỳ chuẩn** = bình quân chuẩn trên các shot `Norm` (chưa đổi chuẩn → bằng chuẩn hiện hành).
 - Chỉ tính các **shot bình thường (`Norm`)**: `ShotDelta = 1` **và** `0 < CycleTimeSec ≤ 3 × StdCycleSec` (loại bỏ shot đầu sau dừng dài để không làm lệch chu kỳ trung bình).
 - **Chu kỳ thực trung bình:** $\text{AvgCycle} = \dfrac{\sum \text{CycleTimeSec}_{\text{Norm}}}{\text{NormShots}}$
 - **Giờ mất do chạy chậm (`SlowHours`):**
   $$\text{SlowHours} = \dfrac{\sum_{\text{Norm},\, \text{Cycle} > \text{StdCycle}} (\text{CycleTimeSec} - \text{StdCycleSec})}{3600}$$
 - **Tô màu vàng chu kỳ chậm:** khi $\text{AvgCycle}$ chậm hơn $\text{StdCycle}$ từ `cycleSlowPct = 5%` trở lên.
-- **Hiệu suất tốc độ khuôn (`P`):** $\dfrac{\text{StdCycle} \times \text{NormShots}}{\sum \text{CycleTimeSec}_{\text{Norm}}}$
+- **Hiệu suất tốc độ khuôn (`P`):** $\dfrac{\sum \text{StdCycleSec}_{\text{Norm}}}{\sum \text{CycleTimeSec}_{\text{Norm}}}$ (chuẩn từng shot)
 - **Tỉ lệ lỗi (`PPM`):** $\dfrac{\text{Rejects} \times 1.000.000}{\text{TotalParts}}$
 
 ### 5b. Chu kỳ chuẩn theo thời điểm hiệu lực & Chu kỳ thực tế (`19/12/2026`)
@@ -185,7 +186,7 @@ Cộng dồn **theo trọng số thời gian** (không lấy trung bình cộng 
   2. Theo từng cặp khuôn × máy, tìm trung vị thô $m_0$, chỉ giữ các shot trong $[ \text{cycOutLo} \times m_0,\; \text{cycOutHi} \times m_0 ]$ (mặc định `0,5 × m0` đến `1,5 × m0`). Bỏ cặp có số shot hợp lệ `< cycMinShots` (mặc định `50`).
   3. Tính `Median`, `P10`, `P90`, `Avg` trên phân bố đã lọc; gộp histogram đã lọc của các máy theo từng khuôn. Lệch chuẩn $\text{DevPct} = \dfrac{\text{Median} - \text{Std}}{\text{Std}} \times 100$ (tô màu khi $|\text{DevPct}| \ge \text{cycDevPct}$, mặc định `10%`).
   4. Chuỗi theo giờ (`/cycles/series`) bỏ giờ có `< 5` shot hợp lệ và trả bậc thang `StdCycleSec` từ `vw_MoldStdCycle` giao khoảng xem.
-- **Lưu ý:** tab **"Theo khuôn"** (`GET /api/analysis/molds`) và **MES Agent** vẫn đối chiếu với `dbo.Mold.StdCycleSec` hiện hành.
+- **Tab "Theo khuôn"** (`GET /api/analysis/molds`) dùng chuẩn tại thời điểm shot (gói 19/12 tối). **MES Agent** vẫn đối chiếu với `dbo.Mold.StdCycleSec` hiện hành (phần Dreaming để sau – xem `TIEP_TUC.md`).
 
 ---
 
