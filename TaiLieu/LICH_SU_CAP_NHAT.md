@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (c) – Tăng tốc tự nối lý do dừng `usp_InheritStopReason` (gói `2026-12-19c_noi_ly_do_nhanh`, chỉ SQL 122)
+
+**Lý do**: rà soát truy vấn DB 19/12/2026 (anh Sơn duyệt cài): thủ tục chạy mỗi ~35 s (MesWeb + Collector qua `usp_CalcShotHour`), mỗi lần ~5,7 s (tối đa 19 s), chiếm ~65% CPU SQL từ 14/12; Collector chờ khóa khi ghi `StatusEvent` tới 29 s. Nguyên nhân: `fn_MachineHasShiftPlan` và `fn_ShiftOfTime` bị gọi cho từng sự kiện trong 30 ngày (~48.000 dòng, `PlanShift` 8,5 triệu lượt đọc).
+
+**Nội dung**: `122_NoiLyDoNhanh.sql` – chép thủ tục từ SQL 101, đổi: dựng bảng tạm `#ev`; chỉ gọi `fn_MachineHasShiftPlan` cho dòng sang ca (chỗ duy nhất dùng `HasPlan`); tra ca theo lịch ca dựng sẵn `#sw` thay `fn_ShiftOfTime`; phần trả khoảng dùng `MIN()` theo index. Logic nối không đổi.
+
+**Kiểm tra**: MES_THU (làm mới 19/12): xóa 7.644 lý do "(tự nối)" rồi chạy bản cũ / mới – cùng nối 5.815 sự kiện, so từng cột 51.030 dòng 0 khác biệt; 9,4 s → 1,26 s (ca nặng 12,8 s → 1,6 s); `99_SelfTest` đạt; trang downtime, oee × 3 cỡ 0 lỗi. Bản thật sau cài: 5 lần đầu trung bình 1,23 s, tối đa 1,25 s; log Web / Collector không lỗi.
+
+**Cài đặt**: ĐÃ CÀI 2026-12-19 09:40, không dừng dịch vụ. Quay lại: chạy lại `Database\101_DungNoiLyDoHetCa.sql`.
+
 ## 2026-12-19 (b) – Trang OEE: hiện khuôn / tóm tắt ca nhanh hơn (gói `2026-12-19b_oee_khuon_nhanh`, chỉ Web)
 
 **Lý do**: anh Sơn báo 19/12/2026 vào trang OEE mất ~10 giây mới hiện khuôn đang chạy của máy.
@@ -3618,3 +3628,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19a_shot_khuon_so_lech** lúc 2026-12-19 08:39:31 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19a_shot_khuon_so_lech_20261219_083921`
 
 > **Đã cài gói 2026-12-19b_oee_khuon_nhanh** lúc 2026-12-19 08:42:10 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19b_oee_khuon_nhanh_20261219_084202`
+
+> **Đã cài gói 2026-12-19c_noi_ly_do_nhanh** lúc 2026-12-19 09:40:29 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19c_noi_ly_do_nhanh_20261219_094029`

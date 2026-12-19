@@ -1,25 +1,24 @@
-﻿CẬP NHẬT – 2026-12-19 08:42:02
-Gói: 2026-12-19b_oee_khuon_nhanh
+﻿CẬP NHẬT – 2026-12-19 09:40:29
+Gói: 2026-12-19c_noi_ly_do_nhanh
 Lý do / nội dung:
-   Gói 2026-12-19b – Trang OEE: tăng tốc hiện khuôn / tóm tắt ca (chỉ Web)
-   Lý do: anh Sơn báo 19/12/2026 vào trang OEE mất ~10 giây mới hiện khuôn đang chạy của máy.
-   Nguyên nhân: /api/oee/shift-detail chạy 2 truy vấn dừng máy dùng OUTER APPLY tìm sự kiện kế tiếp trên StatusEvent (7 ngày), mỗi truy vấn ~4,9 s.
-   Sửa: Api.Downtime.cs OeeShiftDetail – thay OUTER APPLY bằng LEAD() (kết quả giống hệt, 4,9 s -> 0,04 s / truy vấn).
-   Không SQL, không Collector.
-2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-19b_oee_khuon_nhanh_20261219_084202\Web
-   + MesWeb.exe
-   Dịch vụ MesWeb: Running
+   Gói 2026-12-19c – Tăng tốc tự nối lý do dừng (chỉ SQL 122, anh Sơn duyệt 19/12/2026)
+   Lý do: rà soát DB 19/12 – dbo.usp_InheritStopReason chạy mỗi ~35 s, mỗi lần ~5,7 s (tối đa 19 s), chiếm ~65% CPU SQL; Collector chờ khóa khi ghi StatusEvent tới 29 s.
+   Sửa: 122_NoiLyDoNhanh.sql – chỉ gọi fn_MachineHasShiftPlan cho dòng sang ca; tra ca theo lịch ca dựng sẵn thay fn_ShiftOfTime từng dòng; phần trả khoảng dùng MIN() theo index. Logic không đổi.
+   Kiểm tra MES_THU: so từng cột 51.030 dòng sau khi nối lại 5.815 sự kiện – 0 khác biệt; 9,4 s -> 1,26 s; 99_SelfTest đạt.
+   Không đổi bảng / dữ liệu, không dừng dịch vụ. Quay lại: chạy lại 101_DungNoiLyDoHetCa.sql.
+1. Chạy 122_NoiLyDoNhanh.sql ...
+   Changed database context to 'MES'.
+   122_NoiLyDoNhanh: xong
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    Health: DB=ok (0ms), MesCollector=ok (lag 0s)
    5 dòng cuối web_20261219.log:
-     2026-12-19 08:39:30 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1126 dòng KH ca, 82 mã, ngày 04/11–01/01, PO tuần 45 mã, PO SX 39 mã (bỏ 1 mã PO SX < 50% ca), bỏ 100 mã không Injection
-     2026-12-19 08:39:52 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-12-19 08:42:02 === MesWeb đã dừng ===
-     2026-12-19 08:42:06 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-19 08:42:06 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-19 09:26:48 Lý do dừng tự động: đã gán 4 sự kiện.
+     2026-12-19 09:27:36 Điều kiện đúc: tự lưu A-05 #1375 MOUNT
+     2026-12-19 09:35:55 Lý do dừng tự động: đã gán 3 sự kiện.
+     2026-12-19 09:37:48 Lý do dừng tự động: đã gán 1 sự kiện.
+     2026-12-19 09:39:48 Lý do dừng tự động: đã gán 2 sự kiện.
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19b_oee_khuon_nhanh_20261219_084202\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19c_noi_ly_do_nhanh_20261219_094029\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
