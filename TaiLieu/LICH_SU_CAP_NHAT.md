@@ -8,6 +8,18 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (b) – Trang OEE: hiện khuôn / tóm tắt ca nhanh hơn (gói `2026-12-19b_oee_khuon_nhanh`, chỉ Web)
+
+**Lý do**: anh Sơn báo 19/12/2026 vào trang OEE mất ~10 giây mới hiện khuôn đang chạy của máy.
+
+**Nguyên nhân**: cột Khuôn và thẻ "Thay khuôn · Dừng chưa lý do" chờ `/api/oee/shift-detail`; API chạy 2 truy vấn dừng máy dùng `OUTER APPLY` tìm sự kiện kế tiếp trên `StatusEvent` (7 ngày), mỗi truy vấn ~4,9 s.
+
+**Nội dung**: `Api.Downtime.cs` `OeeShiftDetail` – thay `OUTER APPLY` bằng `LEAD()` theo máy. Logic tính không đổi.
+
+**Kiểm tra**: trên DB MES ca đêm 16/12 cách cũ và cách mới cho cùng kết quả (457 sự kiện, 907.247 s dừng, 4 lần dừng chưa lý do); 4.889 ms → 42 ms / truy vấn. MSBuild 0 lỗi; MES_THU trang oee × 3 cỡ 0 lỗi.
+
+**Cài đặt**: ĐÃ CÀI 2026-12-19 08:42. Backup: `C:\InjectionMES\Backup\2026-12-19b_oee_khuon_nhanh_20261219_084202`.
+
 ## 2026-12-19 (a) – Shot khuôn: sửa số tính lại các lần đọc sau + hỏi lại khi số lệch quá xa (gói `2026-12-19a_shot_khuon_so_lech`, chỉ Web)
 
 **Lý do**: anh Sơn báo 19/12/2026 log ghi nhận shot sai khi OCR đọc sai. Tra 14 ngày: số sai lưu vào là do gõ tay thừa/thiếu chữ số (OCR nghi sai vốn không tự điền); sửa số #768 (khuôn 16) / #721 (khuôn 49) nhưng #723, #784, #789 vẫn giữ ước tính từ số sai → lệch ±1.000.000.
@@ -3604,3 +3616,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-16k_fanuc_hmi_lap_lai** lúc 2026-12-16 15:03:50 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16k_fanuc_hmi_lap_lai_20261216_150336`
 
 > **Đã cài gói 2026-12-19a_shot_khuon_so_lech** lúc 2026-12-19 08:39:31 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19a_shot_khuon_so_lech_20261219_083921`
+
+> **Đã cài gói 2026-12-19b_oee_khuon_nhanh** lúc 2026-12-19 08:42:10 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19b_oee_khuon_nhanh_20261219_084202`

@@ -1,75 +1,25 @@
-﻿CẬP NHẬT – 2026-12-19 08:39:21
-Gói: 2026-12-19a_shot_khuon_so_lech
+﻿CẬP NHẬT – 2026-12-19 08:42:02
+Gói: 2026-12-19b_oee_khuon_nhanh
 Lý do / nội dung:
-   Sửa số đếm shot khuôn: sửa 1 lần đọc thì tính lại ước tính các lần đọc sau; số nhập lệch ước tính từ 100.000 shot thì hỏi xác nhận trước khi lưu (chống gõ/đọc thừa thiếu chữ số).
+   Gói 2026-12-19b – Trang OEE: tăng tốc hiện khuôn / tóm tắt ca (chỉ Web)
+   Lý do: anh Sơn báo 19/12/2026 vào trang OEE mất ~10 giây mới hiện khuôn đang chạy của máy.
+   Nguyên nhân: /api/oee/shift-detail chạy 2 truy vấn dừng máy dùng OUTER APPLY tìm sự kiện kế tiếp trên StatusEvent (7 ngày), mỗi truy vấn ~4,9 s.
+   Sửa: Api.Downtime.cs OeeShiftDetail – thay OUTER APPLY bằng LEAD() (kết quả giống hệt, 4,9 s -> 0,04 s / truy vấn).
+   Không SQL, không Collector.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-19a_shot_khuon_so_lech_20261219_083921\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-19b_oee_khuon_nhanh_20261219_084202\Web
    + MesWeb.exe
-   + wwwroot\app.js
-   + wwwroot\huongdan.html
-   + wwwroot\huongdan-img\02_dang_nhap_dien.jpg
-   + wwwroot\huongdan-img\04_doi_mat_khau_dien.jpg
-   + wwwroot\huongdan-img\06_tong_quan.jpg
-   + wwwroot\huongdan-img\07_menu.jpg
-   + wwwroot\huongdan-img\08_cai_app.jpg
-   + wwwroot\huongdan-img\09b_cai_app_https.jpg
-   + wwwroot\huongdan-img\09_cai_app_khoa.jpg
-   + wwwroot\huongdan-img\10_thong_bao_may.jpg
-   + wwwroot\huongdan-img\11_chuong.jpg
-   + wwwroot\huongdan-img\12_ly_do_dung.jpg
-   + wwwroot\huongdan-img\13b_ly_do_dung_the.jpg
-   + wwwroot\huongdan-img\15_thay_khuon_chon_may.jpg
-   + wwwroot\huongdan-img\17_thay_khuon_so_dem.jpg
-   + wwwroot\huongdan-img\19_shot_khuon_chon.jpg
-   + wwwroot\huongdan-img\20_shot_khuon_so_dem.jpg
-   + wwwroot\huongdan-img\21_hoat_dong_may.jpg
-   + wwwroot\huongdan-img\22_quet_qr.jpg
-   + wwwroot\huongdan-img\23_chup_bo_dem.jpg
-   + wwwroot\huongdan-img\24_bao_cao_shot_kh.jpg
-   + wwwroot\huongdan-img\24_checksheet_chon.jpg
-   + wwwroot\huongdan-img\25_checksheet_dien.jpg
-   + wwwroot\huongdan-img\26_checksheet_thang.jpg
-   + wwwroot\huongdan-img\28b_mau_xem_truoc.jpg
-   + wwwroot\huongdan-img\28_mau_soan.jpg
-   + wwwroot\huongdan-img\29_checksheet_dung_gio.jpg
-   + wwwroot\huongdan-img\30_checksheet_xu_huong.jpg
-   + wwwroot\huongdan-img\31_checksheet_viec.jpg
-   + wwwroot\huongdan-img\32_checksheet_anh.jpg
-   + wwwroot\huongdan-img\33_checksheet_sau_thay_khuon.jpg
-   + wwwroot\huongdan-img\34_truyen_thong_may.jpg
-   + wwwroot\huongdan-img\35_truyen_thong_may_chu.jpg
-   + wwwroot\huongdan-img\36_truyen_thong_mat_ket_noi.jpg
-   + wwwroot\huongdan-img\37_sp_loi_nhap.jpg
-   + wwwroot\huongdan-img\38_phan_tich_loi.jpg
-   + wwwroot\huongdan-img\39_phan_tich_dung.jpg
-   + wwwroot\huongdan-img\40_phan_tich_khuon.jpg
-   + wwwroot\huongdan-img\41_phan_tich_thay_khuon.jpg
-   + wwwroot\js\ai-chat.js
-   + wwwroot\js\analysis-rejects.js
-   + wwwroot\js\catalog-qrgen.js
-   + wwwroot\js\checksheet-equip.js
-   + wwwroot\js\checksheet.js
-   + wwwroot\js\downtime-handover.js
-   + wwwroot\js\fanuc-screen.js
-   + wwwroot\js\kpi-equip.js
-   + wwwroot\js\moldshot-qr.js
-   + wwwroot\js\oee-shothour.js
-   + wwwroot\js\reports-comm.js
-   + wwwroot\js\sumi-screen.js
-   + wwwroot\js\sys-config-backup.js
-   + wwwroot\js\sys-upload-users.js
-   + wwwroot\js\xlsx-io.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    Health: DB=ok (0ms), MesCollector=ok (lag 0s)
    5 dòng cuối web_20261219.log:
-     2026-12-19 08:27:02 Điều kiện đúc: tự lưu A-01 #1371 MOUNT (5 thông số đổi)
-     2026-12-19 08:39:21 === MesWeb đã dừng ===
-     2026-12-19 08:39:27 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-19 08:39:27 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
      2026-12-19 08:39:30 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1126 dòng KH ca, 82 mã, ngày 04/11–01/01, PO tuần 45 mã, PO SX 39 mã (bỏ 1 mã PO SX < 50% ca), bỏ 100 mã không Injection
+     2026-12-19 08:39:52 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-12-19 08:42:02 === MesWeb đã dừng ===
+     2026-12-19 08:42:06 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-19 08:42:06 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19a_shot_khuon_so_lech_20261219_083921\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19b_oee_khuon_nhanh_20261219_084202\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
