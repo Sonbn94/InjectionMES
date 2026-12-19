@@ -17,7 +17,6 @@ function csEquipView(box, S, nav) {
   var s2Btn = btn('Ca đêm', function () { setShift('s2'); });
   var xlBtn = btn('Xuất Excel', exportExcel, 'eq-xl-btn', 'file-spreadsheet');
   var stdBtn = btn('Máy mẫu', openHandoverDlg, 'eq-std-btn', 'star');
-  stdBtn.style.marginLeft = 'auto';
   stdBtn.style.display = 'none';
 
   var bar = h('div', { class: 'bar csbar eq-bar' }, [dateEl, s1Btn, s2Btn, xlBtn, stdBtn]);
@@ -246,31 +245,25 @@ function csEquipView(box, S, nav) {
       return boxEl;
     }
     var stMap = { New: ['Mới', 'bo'], Doing: ['Đang xử lý', 'bi'], Review: ['Chờ duyệt', 'bw'], Done: ['Đã đóng', 'bk'] };
-    var tb = h('table', { class: 'eq-tbl' }, [
-      h('thead', null, h('tr', null, [
-        h('th', { text: 'Máy' }), h('th', { text: 'Hạng mục' }), h('th', { text: 'Nhóm' }),
-        h('th', { text: 'Mô tả' }), h('th', { text: 'Phát hiện' }), h('th', { text: 'Trạng thái' })
-      ])),
-      h('tbody', null, list.map(function (a) {
-        var st = stMap[a.Status] || [a.Status, 'bo'];
-        var grpTxt = a.IssueType === '5S_TECH' ? '5S / KT' : (a.IssueType === 'EQUIPMENT' ? 'Thiết bị' : '');
-        return h('tr', {
-          class: 'click',
-          onclick: function () { nav.openAct({ group: 'EQUIP', status: a.Status === 'Review' ? 'review' : 'open', machine: a.MachineId || '' }); }
-        }, [
-          h('td', null, h('b', { text: a.TargetLabel || '' })),
-          h('td', { text: shortTitle(a) }),
-          h('td', { text: grpTxt }),
-          h('td', { class: 'eq-desc', text: a.Detail || '' }),
-          h('td', { text: fmtFound(a.CreatedAt) }),
-          h('td', null, [
-            h('span', { class: 'eq-bd ' + st[1], text: st[0] }),
-            a.overdue ? h('span', { class: 'eq-bd bo', style: 'margin-left:4px', text: 'Quá hạn' }) : null
-          ])
-        ]);
-      }))
-    ]);
-    boxEl.appendChild(h('div', { class: 'eq-tblwrap' }, tb));
+    var lst = h('div', { class: 'eq-al' }, list.map(function (a) {
+      var st = stMap[a.Status] || [a.Status, 'bo'];
+      var grpTxt = a.IssueType === '5S_TECH' ? '5S / KT' : (a.IssueType === 'EQUIPMENT' ? 'Thiết bị' : '');
+      var meta = [grpTxt, fmtFound(a.CreatedAt)].filter(Boolean).join(' · ');
+      return h('div', {
+        class: 'eq-ali',
+        onclick: function () { nav.openAct({ group: 'EQUIP', status: a.Status === 'Review' ? 'review' : 'open', machine: a.MachineId || '' }); }
+      }, [
+        h('div', { class: 'eq-alr' }, [
+          h('b', { text: a.TargetLabel || '' }),
+          h('span', { class: 'eq-alt', text: shortTitle(a), title: shortTitle(a) }),
+          a.overdue ? h('span', { class: 'eq-bd bo', text: 'Quá hạn' }) : null,
+          h('span', { class: 'eq-bd ' + st[1], text: st[0] })
+        ]),
+        a.Detail ? h('div', { class: 'eq-ald', text: a.Detail, title: a.Detail }) : null,
+        meta ? h('div', { class: 'eq-alm', text: meta }) : null
+      ]);
+    }));
+    boxEl.appendChild(lst);
     return boxEl;
   }
 

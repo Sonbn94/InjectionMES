@@ -8,6 +8,15 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (j) – Check sheet Thiết bị gọn điện thoại (gói `2026-12-19j_cs_gon_dienthoai`, chỉ Web: JS + CSS)
+**Lý do**: Check sheet Thiết bị gọn trên điện thoại: Lỗi đang mở dạng thẻ (hết ngắt chữ), thanh công cụ lưới 2 hàng, nút Hoàn tất ca sát đáy.
+**Nội dung**:
+- "Lỗi đang mở": bỏ bảng 6 cột → thẻ 3 dòng (Máy · Hạng mục cắt "…" · nhãn Trạng thái/Quá hạn; Mô tả tối đa 2 dòng; Nhóm · giờ phát hiện), áp dụng cả máy tính. Hàm `buildActionsBox()` trong `js/checksheet-equip.js`; CSS `.eq-ali/.eq-alr/.eq-alt/.eq-ald/.eq-alm`, xóa `.eq-tbl/.eq-tblwrap/.eq-desc`.
+- Thanh công cụ ≤ 820 px: lưới 4 cột (Ngày span 2 | Ca ngày | Ca đêm; Xuất Excel | Máy mẫu), bỏ marginLeft inline của nút Máy mẫu (chuyển sang CSS `.eq-std-btn`).
+- Nút Hoàn tất ca ≤ 760 px: bottom -28px bù padding đáy `.page` → không còn ô máy lọt dưới nút.
+**Kiểm tra**: node --check; MES_THU 375 + 1366 kịch bản `CheckSheet_GonDienThoai.mjs` + KiemTra checksheet 1 trang × 3 cỡ 0 lỗi. Điện thoại/tablet đang mở trang cần tải lại.
+**Cài đặt**: 19/12/2026 17:24:30 – THÀNH CÔNG; sao lưu `C:\InjectionMES\Backup\2026-12-19j_cs_gon_dienthoai_20261219_172422`. Quay lại: chép thư mục `Web` trong Backup trên vào `C:\InjectionMES\Web` sau khi dừng MesWeb (chỉ Web, không SQL).
+
 ## 2026-12-19 (i) – Excel KPI Thiết bị: dòng OEE đầu bảng Tổng quan, bỏ 2 sheet tuần (gói `2026-12-19i_kpi_dong_oee`, chỉ Web)
 **Lý do**: anh Sơn 19/12/2026: 2 sheet thêm ở gói (h) không cần; cần dòng Hiệu suất thiết bị tổng thể (OEE) ở trang Tổng quan, đặt đầu bảng.
 **Nội dung**: KpiEquip.Export.cs – bỏ sheet "OEE tổng hợp tuần", "Tổng quan tuần" và truy vấn khuôn/KH theo tuần; sheet "Tổng quan KPI" thêm STT 1 "Hiệu suất thiết bị tổng thể - OEE" (E = OEE gộp OeeShift trong kỳ: A=ΣChạy/ΣKH, P trọng số giờ chạy, Q; F = mục tiêu OEE; Đạt ≥ mục tiêu, Cảnh báo ≥ 95 % mục tiêu; kỳ chưa có dữ liệu → để trống), 16 KPI cũ lùi STT 2–17 (dời cả vùng shared formula). Tài liệu LOGIC mục 7d.
@@ -3705,3 +3714,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19h_kpi_tuan** lúc 2026-12-19 11:38:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19h_kpi_tuan_20261219_113815`
 
 > **Đã cài gói 2026-12-19i_kpi_dong_oee** lúc 2026-12-19 11:49:35 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19i_kpi_dong_oee_20261219_114926`
+
+> **Đã cài gói 2026-12-19j_cs_gon_dienthoai** lúc 2026-12-19 17:24:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19j_cs_gon_dienthoai_20261219_172422`
