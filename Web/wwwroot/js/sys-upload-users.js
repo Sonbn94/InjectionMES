@@ -989,11 +989,15 @@ function bkFormSections(form, icons) {
 }
 function pageUsers(page, params) {
   var roleOpts = Object.keys(ROLES).map(function (k) { return { id: k, name: ROLES[k] + ' (' + k + ')' }; });
+  var DEPTS = { '': '–', TB: 'Thiết bị (TB)', KT: 'Kỹ thuật (KT)', SX: 'Sản xuất (SX)', QC: 'QC', VP: 'Văn phòng (VP)' };
+  var deptOpts = [{ id: '', name: '(Trống)' }, { id: 'TB', name: 'Thiết bị (TB)' }, { id: 'KT', name: 'Kỹ thuật (KT)' }, { id: 'SX', name: 'Sản xuất (SX)' }, { id: 'QC', name: 'QC' }, { id: 'VP', name: 'Văn phòng (VP)' }];
   function isSelf(r) { return !!(state.user && r && String(r.UserName || '').toLowerCase() === String(state.user.userName || '').toLowerCase()); }
   function edit(u) {
     dialog(u ? 'Sửa người dùng' : 'Thêm người dùng', [
       { name: 'userName', label: 'Tên đăng nhập', value: u ? u.UserName : '' }, { name: 'fullName', label: 'Họ tên', value: u ? u.FullName : '' },
-      { name: 'role', label: 'Vai trò', type: 'select', options: roleOpts, value: u ? u.Role : 'Viewer' }, { name: 'active', label: 'Đang hoạt động', type: 'bool', value: u ? u.Active : true },
+      { name: 'role', label: 'Vai trò', type: 'select', options: roleOpts, value: u ? u.Role : 'Viewer' },
+      { name: 'dept', label: 'Bộ phận', type: 'select', options: deptOpts, value: u && u.Dept ? u.Dept : '' },
+      { name: 'active', label: 'Đang hoạt động', type: 'bool', value: u ? u.Active : true },
       { name: 'vpn', label: 'Cho dùng VPN (truy cập từ ngoài mạng công ty, 4G)', type: 'bool', value: u ? !!u.VpnAccess : false,
         note: 'Cần cài Tailscale trên điện thoại. Không tick = chỉ vào được khi ở trong mạng công ty. Quản trị (Hệ thống → Cài đặt hệ thống → Đăng nhập & bảo mật) có thể tắt giới hạn này.' },
       { name: 'password', label: u ? 'Đặt lại mật khẩu' : 'Mật khẩu tạm', type: 'text',
@@ -1003,7 +1007,10 @@ function pageUsers(page, params) {
         if (!v.userName) return Promise.reject(new Error('Nhập tên đăng nhập.'));
         v.userId = u ? u.UserId : null;
         return api('POST', '/api/users', v).then(function (res) {
-          if (res && res.selfRenamed && state.user) state.user.userName = res.userName;
+          if (state.user && (isSelf(u) || (res && res.selfRenamed))) {
+            if (res && res.selfRenamed) state.user.userName = res.userName;
+            if (isSelf(u)) state.user.dept = v.dept || '';
+          }
           toast('Đã lưu.'); load();
         });
       });
@@ -1025,15 +1032,16 @@ function pageUsers(page, params) {
     return b;
   }
   var cols = [{ key: 'UserName', label: 'Tên đăng nhập' }, { key: 'FullName', label: 'Họ tên' }, { key: 'Role', label: 'Vai trò', fmt: function (v) { return ROLES[v] || v; } },
+    { key: 'Dept', label: 'Bộ phận', fmt: function (v) { return DEPTS[v || ''] || v || '–'; } },
     { key: 'Active', label: 'Trạng thái', fmt: function (v, r) { return v ? (r.MustChangePassword ? 'Hoạt động (chờ đổi mật khẩu)' : 'Hoạt động') : 'Đã khóa'; } },
     { key: 'VpnAccess', label: 'VPN', fmt: function (v) { return v ? 'Được dùng' : '–'; } },
     { key: 'CreatedAt', label: 'Tạo lúc', fmt: fmtDT }, { key: 'LastLogin', label: 'Đăng nhập gần nhất', fmt: fmtDT }];
-  var F = navSearchPage(page, { placeholder: 'Tìm tên đăng nhập, họ tên, vai trò, VPN, trạng thái…', q0: params && params.q, unit: 'tài khoản',
+  var F = navSearchPage(page, { placeholder: 'Tìm tên đăng nhập, họ tên, vai trò, bộ phận, VPN, trạng thái…', q0: params && params.q, unit: 'tài khoản',
     tools: [btn('Thêm người dùng', function () { edit(null); }, 'primary', 'user-plus')],
     chips: ['Đã khóa', 'Chờ đổi mật khẩu', 'VPN', 'Chưa đăng nhập'],
     groups: function () { return [{ id: 'Admin', label: 'Quản trị', icon: 'shield-lock' }, { id: 'Engineer', label: 'Kỹ thuật', icon: 'tool' }, { id: 'Supervisor', label: 'Tổ trưởng', icon: 'user-check' }, { id: 'Office', label: 'Văn phòng', icon: 'clipboard-list' }, { id: 'Viewer', label: 'Chỉ xem', icon: 'eye' }]; },
     groupOf: function (r) { return r.Role; },
-    text: function (r) { return [r.UserName, r.FullName, r.Role, ROLES[r.Role] || '', r.Active ? 'hoạt động' : 'đã khóa', r.MustChangePassword ? 'chờ đổi mật khẩu' : '', r.VpnAccess ? 'vpn được dùng' : ''].join(' ') + (r.LastLogin ? '' : ' chưa đăng nhập'); },
+    text: function (r) { return [r.UserName, r.FullName, r.Role, ROLES[r.Role] || '', r.Dept || '', DEPTS[r.Dept || ''] || '', r.Active ? 'hoạt động' : 'đã khóa', r.MustChangePassword ? 'chờ đổi mật khẩu' : '', r.VpnAccess ? 'vpn được dùng' : ''].join(' ') + (r.LastLogin ? '' : ' chưa đăng nhập'); },
     draw: function (rows, box) {
       var mob = window.matchMedia && matchMedia('(max-width: 760px)').matches;
       if (!mob) {
@@ -1047,7 +1055,7 @@ function pageUsers(page, params) {
       box.appendChild(grid(rows, mcols, {
         sortId: 'users',
         mobile: function (r) {
-          var sub = [r.UserName, ROLES[r.Role] || r.Role, r.VpnAccess ? 'VPN' : '', r.LastLogin ? fmtDT(r.LastLogin).slice(0, 16) : 'chưa đăng nhập'].filter(Boolean).join(' · ');
+          var sub = [r.UserName, ROLES[r.Role] || r.Role, r.Dept ? (DEPTS[r.Dept] || r.Dept) : '', r.VpnAccess ? 'VPN' : '', r.LastLogin ? fmtDT(r.LastLogin).slice(0, 16) : 'chưa đăng nhập'].filter(Boolean).join(' · ');
           var bdg = !r.Active ? h('span', { class: 'badge', style: 'background:var(--alarm)', text: 'Đã khóa' })
             : r.MustChangePassword ? h('span', { class: 'badge', style: 'background:var(--idle)', text: 'Chờ đổi MK' }) : null;
           return mline(r.FullName || r.UserName, sub, bdg);

@@ -1,21 +1,25 @@
-﻿CẬP NHẬT – 2026-12-19 11:32:20
-Gói: 2026-12-19g_canh_bao_ai_thoi_gian
+﻿CẬP NHẬT – 2026-12-19 22:14:42
+Gói: 2026-12-19o_anh_cat_khoanh_tay
 Lý do / nội dung:
-   Trang Giao ca / AI Agent: cảnh báo sắp theo thời gian – chưa xem (NEW) lên trước, trong nhóm mới nhất lên đầu; bỏ sắp theo mức độ (anh Sơn chọn 19/12/2026).
+   Ngày: 19/12/2026
+   Lý do: anh Sơn báo ảnh cắt vùng số shot khuôn J16775 bị quay 90° – người dùng "Khoanh vùng số" chạm 4 góc đúng chiều kim đồng hồ nhưng bắt đầu sai góc (trên-phải).
+   Thay đổi:
+   - Web\wwwroot\js\moldshot-qr.js: manualCrop tự xoay thứ tự 4 góc đã chạm sao cho cạnh dài nằm trên, đọc trái→phải → ảnh cắt luôn thẳng dù bắt đầu chạm từ góc nào.
+   Không dừng InjectionCollector. Không SQL, không exe.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-19g_canh_bao_ai_thoi_gian_20261219_113220\Web
-   + MesWeb.exe
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-19o_anh_cat_khoanh_tay_20261219_221442\Web
+   + wwwroot\js\moldshot-qr.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    Health: DB=ok (0ms), MesCollector=ok (lag 0s)
    5 dòng cuối web_20261219.log:
-     2026-12-19 11:24:18 Điều kiện đúc: tự lưu A-08 #1385 CHANGE (2 thông số đổi)
-     2026-12-19 11:30:21 Lý do dừng tự động: đã gán 5 sự kiện.
-     2026-12-19 11:32:20 === MesWeb đã dừng ===
-     2026-12-19 11:32:24 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-19 11:32:24 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-19 22:10:46 OCR bộ đếm: 1462 ms · gemini-3.1-flash-lite-preview · Key 1 · 923+130 tok
+     2026-12-19 22:14:42 === MesWeb đã dừng ===
+     2026-12-19 22:14:49 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-19 22:14:49 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-19 22:14:50 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1126 dòng KH ca, 82 mã, ngày 04/11–01/01, PO tuần 45 mã, PO SX 39 mã (bỏ 1 mã PO SX < 50% ca), bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19g_canh_bao_ai_thoi_gian_20261219_113220\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19o_anh_cat_khoanh_tay_20261219_221442\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

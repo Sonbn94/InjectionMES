@@ -52,6 +52,19 @@ function pageKpiEquip(page) {
     tabBar.appendChild(b);
   });
 
+  var todayStr = (function () {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  })();
+  var expMode = h('select', {}, [
+    h('option', { value: 'month', text: 'Tháng' }),
+    h('option', { value: 'week', text: 'Tuần' })
+  ]);
+  var dateIn = h('input', { type: 'date', value: todayStr, style: 'display:none' });
+  expMode.addEventListener('change', function () {
+    dateIn.style.display = expMode.value === 'week' ? '' : 'none';
+  });
+
   var lockInfo = h('span', { class: 'hint' });
   var btnRecalc = isAdm ? btn('Tính lại', function () { doSnapshot('recalc'); }, '', 'refresh') : null;
   var btnTargets = isAdm ? btn('Mục tiêu', openTargetsDialog, '', 'target') : null;
@@ -59,6 +72,7 @@ function pageKpiEquip(page) {
   var bar = h('div', { class: 'bar' }, [
     h('label', { text: 'Tháng' }), monthIn,
     btn('Xem', function () { loadCurrent(true); }, 'primary', 'refresh'),
+    h('label', { text: 'Kỳ xuất' }), expMode, dateIn,
     btnExport, btnTargets, btnRecalc, lockInfo
   ]);
 
@@ -488,6 +502,11 @@ function pageKpiEquip(page) {
 
   // ---- XUAT EXCEL THEO TUNG TAB
   function exportExcel5Sheets() {
+    if (expMode.value === 'week') {
+      if (!dateIn.value) { toast('Chọn ngày trong tuần cần xuất.', true); return; }
+      window.location.href = '/api/kpiequip/export?week=' + encodeURIComponent(dateIn.value);
+      return;
+    }
     var ym = monthIn.value || curYm;
     if (tab === 'summary') {
       // Tab Tong quan KPI: xuat dung form file mau 5 sheet (cong thuc + mau nen + 2 bieu do)

@@ -277,9 +277,18 @@ function progressDay(box, go) {
     if (!r.MoldCount) return 'nomap';
     return r._pct >= 0.9 ? 'ok' : 'under';
   }
+  function poSmallBadge() {
+    return h('span', { class: 'badge', style: 'background:var(--orange);white-space:nowrap', title: 'PO SX nhỏ hơn mức tối thiểu của 1 ca, KHSX vẫn xếp máy', text: 'PO < ½ ca' });
+  }
   function buildCols() {
     var cols = [
-      { key: 'ItemCode', label: 'Code' },
+      {
+        key: 'ItemCode', label: 'Code',
+        fmt: function (v, r) {
+          return r.PoSmall ? h('div', null, [h('div', { text: v }), h('div', null, [poSmallBadge()])]) : v;
+        },
+        csv: function (v, r) { return v + (r.PoSmall ? ' (PO < ½ ca)' : ''); }
+      },
       {
         key: 'Item', label: 'Sản phẩm', wrap: true,
         fmt: function (v, r) {
@@ -383,13 +392,18 @@ function progressDay(box, go) {
     chips: ['Chưa đạt', 'Chưa ghép khuôn'],
     groups: function () { return GRP.map(function (g) { return { id: g[0], label: g[1], icon: g[2] }; }); },
     groupOf: groupOf,
-    text: function (r) { return [r.ItemCode, r.Vendor, r.Model, r.Item, r.Color, r.Run, GRP_LABEL[groupOf(r)]].join(' '); },
+    text: function (r) { return [r.ItemCode, r.Vendor, r.Model, r.Item, r.Color, r.Run, GRP_LABEL[groupOf(r)], r.PoSmall ? 'PO < ½ ca' : ''].join(' '); },
     draw: function (rows, b) {
       var g = grid(rows, buildCols(), {
         sortId: 'progress-day',
         mobile: function (r) {
+          var right = [];
+          if (r.PoSmall) right.push(poSmallBadge());
+          if (r.MoldCount > 0 && r.Shared && canCreate('progress')) {
+            right.push(btn('Mã chạy', function (e) { if (e) e.stopPropagation(); runItemDialog({ itemCode: r.ItemCode, onDone: load }); }, 'rbtn', 'list-check'));
+          }
           return mline(r.ItemCode + ' · ' + (r.Item || ''), num(r.Prod) + ' / ' + (r.PoOnly ? '≈ ' : '') + num(r.Plan) + ' · ' + num(r._pct * 100, 0) + '%' + (curPlan && r._curPct !== null && r._curPct !== undefined ? ' · ca ' + num(r._curPct * 100, 0) + '%' : '') + (r.PoWeek !== null && r.PoWeek !== undefined ? ' · PO ' + num(r.WeekProd) + '/' + num(r.PoWeek) + ' (thiếu ' + num(r.PoShort) + ')' : '') + (r.Run ? ' · ' + r.Run : ''),
-            r.MoldCount > 0 && r.Shared && canCreate('progress') ? btn('Mã chạy', function (e) { if (e) e.stopPropagation(); runItemDialog({ itemCode: r.ItemCode, onDone: load }); }, 'rbtn', 'list-check') : null);
+            right.length ? right : null);
         }
       });
       g.classList.add('pgday');
@@ -427,7 +441,7 @@ function progressDay(box, go) {
             ItemCode: x.ItemCode, Vendor: x.Vendor || '', Model: x.Model || '',
             Item: x.Item || '', Color: x.Color || '', DayCapacity: x.DayCapacity,
             MoldCount: x.MoldCount || 0, NoMold: !!x.NoMold, Shared: !!x.SharedMold,
-            PoOnly: true, PoWeek: null, WeekProd: null, PoShort: null,
+            PoOnly: true, PoWeek: null, WeekProd: null, PoShort: null, PoSmall: false,
             S: {}, Plan: 0, Prod: 0, _runs: {}, Run: '', _pct: 0, _curPct: null
           };
           byCode[x.ItemCode] = r;
@@ -437,6 +451,7 @@ function progressDay(box, go) {
         if (x.NoMold) r.NoMold = true;
         if (x.SharedMold) r.Shared = true;
         if (!x.PoOnly) r.PoOnly = false;
+        if (x.PoSmall) r.PoSmall = true;
         if (x.PoWeek !== null && x.PoWeek !== undefined) r.PoWeek = x.PoWeek;
         if (x.WeekProduced !== null && x.WeekProduced !== undefined && (r.WeekProd === null || x.WeekProduced > r.WeekProd)) r.WeekProd = x.WeekProduced;
         if (x.PoShort !== null && x.PoShort !== undefined && (r.PoShort === null || x.PoShort < r.PoShort)) r.PoShort = x.PoShort;
@@ -721,7 +736,7 @@ function pageShotHour(page, params, ctx) {
     return curSh ? last.rows.filter(function (r) { return hourInShift(r.HourStart.slice(11, 13)); }) : last.rows;
   }
   var cols = [{ key: 'HourStart', label: 'Giờ', fmt: function (v, r) { return r && r._foot ? (curSh ? 'Tổng ca' : 'Tổng ngày') : v.slice(11, 13) + ':00 ' + v.slice(8, 10) + '/' + v.slice(5, 7); } },
-    { key: 'MachineCode', label: 'Máy' }, { key: 'Mold', label: 'Khuôn' }, { key: 'Customer', label: 'Khách hàng' },
+    { key: 'MachineCode', label: 'Máy' }, { key: 'Mold', label: 'Khuôn' }, { key: 'AssetNo', label: 'Asset No' }, { key: 'Customer', label: 'Khách hàng' },
     { key: 'Shots', label: 'Shot', num: true }, { key: 'Parts', label: 'Sản phẩm', num: true },
     { key: 'AvgCycleSec', label: 'Chu kỳ TB (giây)', num: true, fmt: function (v) { return v === null ? '' : num(v, 1); } },
     { key: 'StdCycleSec', label: 'Chu kỳ chuẩn (giây)', num: true },
@@ -864,6 +879,156 @@ function pageShotHour(page, params, ctx) {
     if (!noScroll) det.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   machine.addEventListener('change', load); day.addEventListener('change', load);
+  load();
+}
+
+function machineProdHistory(m) {
+  if (!m) return;
+  var RANGES = [
+    { id: 'today', label: 'Hôm nay', from: function (to) { return new Date(to.getFullYear(), to.getMonth(), to.getDate()); } },
+    { id: '24h', label: '24 giờ', from: function (to) { return new Date(to.getTime() - 24 * 3600e3); } },
+    { id: '7d', label: '7 ngày', from: function (to) { return new Date(to.getTime() - 7 * 864e5); } },
+    { id: '30d', label: '30 ngày', from: function (to) { return new Date(to.getTime() - 30 * 864e5); } }
+  ];
+  var curRange = RANGES[2], seq = 0, curData = null;
+  var chipBar = h('div', { class: 'datechips', style: 'flex:none' });
+  var resBox = h('div', { style: 'flex:1 1 auto;display:flex;flex-direction:column;min-height:0' });
+  var chipBtns = RANGES.map(function (rg) {
+    var b = h('button', { type: 'button', class: 'dchip' + (rg === curRange ? ' on' : ''), text: rg.label, onclick: function () {
+      curRange = rg;
+      chipBtns.forEach(function (x) { x.classList.toggle('on', x === b); });
+      load();
+    } });
+    chipBar.appendChild(b);
+    return b;
+  });
+  function close() {
+    seq++;
+    ov.remove();
+    document.removeEventListener('keydown', onEsc);
+  }
+  function onEsc(e) {
+    if (e.key === 'Escape') {
+      var all = document.querySelectorAll('.overlay');
+      if (!all.length || all[all.length - 1] === ov) { e.preventDefault(); close(); }
+    }
+  }
+  function xuat() {
+    if (!curData || !curData.shifts.length) { toast('Chưa có dữ liệu để xuất.', true); return; }
+    var H = function (a) { return a.map(function (x) { return { v: x, s: 4 }; }); };
+    var C = function (a) { return a.map(function (x) { return { v: x === undefined ? null : x, s: 6 }; }); };
+    var rgTxt = fmtDT(localInput(curData.from)).slice(0, 16) + ' → ' + fmtDT(localInput(curData.to)).slice(0, 16);
+    var rows = [
+      [{ v: 'Lịch sử sản xuất – ' + m.MachineCode + ' (' + rgTxt + ')', s: 3 }],
+      H(['Ngày · Ca', 'Khuôn / mã hàng', 'Shot', 'SP', 'NG', 'CK TB (s)', 'Giờ chạy', 'OEE (%)'])
+    ];
+    curData.all.forEach(function (r) {
+      var ck = r.Shots > 0 ? Math.round((r.RunSec || 0) / r.Shots * 10) / 10 : null;
+      var hrs = Math.round((r.RunSec || 0) / 360) / 10;
+      var oee = r.OEE === null || r.OEE === undefined ? null : Math.round(r.OEE * 1000) / 10;
+      rows.push(C([r._label, r._mold || '', r.Shots || 0, r.TotalParts || 0, r.RejectParts || 0, ck, hrs, oee]));
+    });
+    var d = curData.to, ymd = '' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+    download(makeXlsx('LichSuSX', rows, [22, 32, 10, 12, 10, 12, 12, 11], { plain: true, stylesXml: CS_XLS_STYLES, hdr: 1 }),
+      'LichSuSX_' + m.MachineCode + '_' + ymd + '.xlsx');
+  }
+  var dlg = h('div', { class: 'dialog wide prodhist', role: 'dialog', 'aria-modal': 'true' }, [
+    h('div', { class: 'dlghead' }, [
+      h('h3', { text: 'Lịch sử sản xuất – ' + m.MachineCode }),
+      h('button', { type: 'button', class: 'dlgx', 'aria-label': 'Đóng', title: 'Đóng (Esc)', onclick: close }, '✕')
+    ]),
+    h('div', { class: 'body' }, [chipBar, resBox]),
+    h('div', { class: 'foot' }, [btn('Xuất Excel', xuat, '', 'file-spreadsheet'), btn('Đóng', close)])
+  ]);
+  var ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) close(); } }, dlg);
+  document.addEventListener('keydown', onEsc);
+  document.body.appendChild(ov);
+
+  var cols = [
+    { key: '_label', label: 'Ngày · Ca' },
+    { key: '_mold', label: 'Khuôn / mã hàng', wrap: true },
+    { key: 'Shots', label: 'Shot', num: true },
+    { key: 'TotalParts', label: 'SP', num: true },
+    { key: 'RejectParts', label: 'NG', num: true },
+    { key: '_ck', label: 'CK TB (s)', num: true, fmt: function (v) { return v === null ? '–' : num(v, 1); } },
+    { key: 'RunSec', label: 'Giờ chạy', num: true, fmt: function (v) { return num((v || 0) / 3600, 1); } },
+    {
+      key: 'OEE', label: 'OEE', num: true,
+      fmt: function (v) { return v === null || v === undefined ? '–' : pct(v); },
+      cls: function (v) { return v === null || v === undefined ? '' : (v >= 0.75 ? 'good' : v >= 0.5 ? 'warn' : 'bad'); }
+    }
+  ];
+
+  function load() {
+    var my = ++seq, to = new Date(), from = curRange.from(to), rgLabel = curRange.label;
+    curData = null;
+    clear(resBox).appendChild(h('div', { class: 'hint', text: 'Đang tải…' }));
+    Promise.all([
+      api('GET', '/api/oee?' + qs({ machine: m.MachineId, from: localInput(from), to: localInput(to) })),
+      api('GET', '/api/moldchanges?' + qs({ machine: m.MachineId, from: localInput(new Date(from.getTime() - 60 * 864e5)) })).catch(function () { return []; })
+    ]).then(function (res) {
+      if (my !== seq || !ov.isConnected) return;
+      var shifts = (res[0] || []).slice().sort(function (a, b) {
+        var sa = String(a.ShiftStart || ''), sb = String(b.ShiftStart || '');
+        return sb > sa ? 1 : sb < sa ? -1 : 0;
+      });
+      var changes = res[1] || [];
+      clear(resBox);
+      if (!shifts.length) {
+        curData = { shifts: [], all: [], from: from, to: to };
+        resBox.appendChild(h('div', { class: 'hint', text: 'Không có dữ liệu trong khoảng này.' }));
+        return;
+      }
+      var totShots = 0, totParts = 0, totRej = 0, totRun = 0, oeeW = 0, oeePl = 0, oeeSum = 0, oeeCnt = 0;
+      var rows = shifts.map(function (r) {
+        var ss = new Date(r.ShiftStart).getTime(), se = new Date(r.ShiftEnd).getTime();
+        var matched = changes.filter(function (c) {
+          if (!c || !c.Mold || !c.StartTime) return false;
+          var cs = new Date(c.StartTime).getTime(), ce = c.EndTime ? new Date(c.EndTime).getTime() : Infinity;
+          return cs < se && ce > ss;
+        }).sort(function (a, b) { return new Date(a.StartTime).getTime() - new Date(b.StartTime).getTime(); });
+        var names = [];
+        matched.forEach(function (c) {
+          var nm = (c.Model || c.Mold) + (c.Item ? ' / ' + c.Item : '');
+          if (!names.length || names[names.length - 1] !== nm) names.push(nm);
+        });
+        var shots = r.Shots || 0, run = r.RunSec || 0, parts = r.TotalParts || 0, rej = r.RejectParts || 0;
+        totShots += shots; totParts += parts; totRej += rej; totRun += run;
+        if (r.OEE !== null && r.OEE !== undefined) {
+          var pl = r.PlannedSec || 0;
+          if (pl > 0) { oeeW += r.OEE * pl; oeePl += pl; }
+          oeeSum += r.OEE; oeeCnt += 1;
+        }
+        return {
+          _label: fmtD(r.ShiftDate).slice(0, 5) + ' · ' + (r.ShiftName || ''),
+          _mold: names.length ? names.join(' → ') : 'Không lắp khuôn',
+          Shots: shots, TotalParts: parts, RejectParts: rej,
+          _ck: shots > 0 ? run / shots : null,
+          RunSec: run,
+          OEE: r.OEE === undefined ? null : r.OEE
+        };
+      });
+      var totRow = {
+        _tot: true,
+        _label: 'Tổng ' + rgLabel,
+        _mold: '',
+        Shots: totShots, TotalParts: totParts, RejectParts: totRej,
+        _ck: totShots > 0 ? totRun / totShots : null,
+        RunSec: totRun,
+        OEE: oeePl > 0 ? oeeW / oeePl : (oeeCnt > 0 ? oeeSum / oeeCnt : null)
+      };
+      var allRows = [totRow].concat(rows);
+      curData = { shifts: rows, all: allRows, from: from, to: to };
+      var tw = grid(allRows, cols, { noSort: true, rowClass: function (r) { return r._tot ? 'tot' : ''; } });
+      var tbl = tw.querySelector('table.grid');
+      if (tbl) tbl.classList.add('keept');
+      resBox.appendChild(tw);
+    }, function (e) {
+      if (my !== seq || !ov.isConnected) return;
+      curData = null;
+      clear(resBox).appendChild(h('div', { class: 'hint', text: (e && e.message) || String(e) }));
+    });
+  }
   load();
 }
 
