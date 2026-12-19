@@ -8,6 +8,22 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (f) – OCR bộ đếm shot: ảnh cắt vùng số (gói `2026-12-19f_ocr_cat_so`, chỉ Web)
+
+**Lý do**: ảnh cắt vùng số shot phải chỉ còn hàng chữ số, xoay nằm ngang, cao 96 px; khoanh vùng tay 4 góc (anh Sơn duyệt).
+
+**Nội dung**:
+- AI trả thêm `quad` 4 góc hàng số (thứ tự đọc); máy chủ (`OcrDigitCrop.cs` mới) tìm từng chữ số trong vùng AI khoanh, đo góc nghiêng (±30° quanh hướng quad, xoay được 90/180/270°), cắt sát chỉ hàng số, lấy mẫu từ ảnh gốc (không góc đen), cao 96 px giữ tỉ lệ. Không tìm được chữ số → cắt theo box (vẫn xoay theo quad).
+- "Khoanh vùng số" bằng tay: chạm 4 góc (tự đảo khi chạm ngược chiều), nắn phối cảnh. `geo.manual` đổi 4 → 8 số.
+
+**Kiểm tra**: 40 ảnh thật 39/40 tìm được hàng số (~86 ms/ảnh); xoay 90/270° 4/4, 180° 3/4; 5 ảnh qua API 8099 đọc số giống trước; ChayKiemTra moldshot × 3 cỡ 0 lỗi; MSBuild + node --check đạt.
+
+**Tồn tại**: LCD rất tối (#782) rơi về cắt box; bộ đếm cơ đôi khi còn nửa số lăn hàng trên. Ảnh cũ không tạo lại.
+
+**Cài đặt**: ĐÃ CÀI 2026-12-19 10:54, không dừng tay dịch vụ. Sao lưu: `C:\InjectionMES\Backup\2026-12-19f_ocr_cat_so_20261219_105444`. Quay lại: chạy lại gói trước từ Backup.
+
+---
+
 ## 2026-12-19 (e) – Giãn cách tự nối lý do dừng (gói `2026-12-19e_gian_noi_ly_do`, chỉ SQL 123)
 
 **Lý do**: rà soát truy vấn DB 19/12/2026, mục 5 (anh Sơn duyệt): `usp_CalcOeeShift` đo lại sau gói 19c chỉ ~2,2 s (trước 6,95 s), trong đó ~1,2 s là `usp_InheritStopReason`; thủ tục tự nối vẫn bị gọi ~11 s/lần vì MesWeb, `usp_CalcOee` và `usp_CalcShotHour` cùng gọi.
@@ -3657,3 +3673,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19d_dung_may_nhanh** lúc 2026-12-19 09:50:51 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19d_dung_may_nhanh_20261219_095042`
 
 > **Đã cài gói 2026-12-19e_gian_noi_ly_do** lúc 2026-12-19 10:13:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19e_gian_noi_ly_do_20261219_101345`
+
+> **Đã cài gói 2026-12-19f_ocr_cat_so** lúc 2026-12-19 10:54:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19f_ocr_cat_so_20261219_105444`

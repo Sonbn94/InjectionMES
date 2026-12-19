@@ -69,11 +69,19 @@ namespace MesWeb
                 serial = Cut(Convert.ToString(so, CultureInfo.InvariantCulture).Trim(), 60);
 
             int[] box = ParseBox(f.ContainsKey("box") ? f["box"] : null);
-            string cropDataUrl = box != null ? CropRegionJpeg(jpeg, box) : null;
+            double[] quad = ParseQuad(f.ContainsKey("quad") ? f["quad"] : null);
+            int[] quadInt = null;
+            if (quad != null)
+            {
+                quadInt = new int[8];
+                for (int i = 0; i < 8; i++) quadInt[i] = (int)Math.Round(quad[i]);
+            }
+            string cropDataUrl = CropDigitsJpeg(jpeg, box, quad, rawDigits.Length);
 
             var geoObj = Json.Obj("src", "api", "engine", opt.Engine);
             geoObj["model"] = usedModel;
             if (box != null) geoObj["box"] = box;
+            if (quadInt != null) geoObj["quad"] = quadInt;
             if (val.HasValue) geoObj["ocrValue"] = val.Value;
             if (rawDigits != "") geoObj["ocrRaw"] = rawDigits;
             string geoJson = Json.Write(geoObj);
@@ -124,6 +132,7 @@ namespace MesWeb
                 "raw", rawDigits,
                 "serial", serial,
                 "box", box,
+                "quad", quadInt,
                 "crop", cropDataUrl,
                 "geo", geoJson,
                 "warn", warn,
@@ -147,41 +156,88 @@ namespace MesWeb
             return b;
         }
 
-        /// <summary>Cắt vùng số từ ảnh JPEG gốc theo box [ymin, xmin, ymax, xmax] (thang 0..1000), nới lề nhẹ và thu về rộng tối đa 384px.</summary>
-        static string CropRegionJpeg(byte[] jpeg, int[] box)
+        /// <summary>Phân tích tứ giác 4 góc dãy số [[x,y]×4] (thang 0..1000), kiểm tra lồi, diện tích và hướng ngang; xoay 1 bước nếu AI trả dọc 90°.</summary>
+        static double[] ParseQuad(object o)
         {
+            var arr = o as List<object>;
+            if (arr == null || arr.Count != 4) return null;
+            var q = new double[8];
+            for (int i = 0; i < 4; i++)
+            {
+                var pt = arr[i] as List<object>;
+                if (pt == null || pt.Count != 2) return null;
+                double x, y;
+                if (pt[0] == null || !double.TryParse(Convert.ToString(pt[0], CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out x) || double.IsNaN(x) || double.IsInfinity(x))
+                    return null;
+                if (pt[1] == null || !double.TryParse(Convert.ToString(pt[1], CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out y) || double.IsNaN(y) || double.IsInfinity(y))
+                    return null;
+                q[i * 2] = Math.Max(0.0, Math.Min(1000.0, x));
+                q[i * 2 + 1] = Math.Max(0.0, Math.Min(1000.0, y));
+            }
+
+            if (!IsConvexPositiveArea(q)) return null;
+
+            // Ngược chiều kim đồng hồ (trên ảnh, y xuống) -> đảo về TL,TR,BR,BL
+            double sa = 0.0;
+            for (int i = 0; i < 4; i++) { int j = (i + 1) & 3; sa += q[i * 2] * q[j * 2 + 1] - q[j * 2] * q[i * 2 + 1]; }
+            if (sa < 0) q = new[] { q[0], q[1], q[6], q[7], q[4], q[5], q[2], q[3] };
+
+            double top = EdgeLen(q, 0, 1);
+            double left = EdgeLen(q, 0, 3);
+            if (left > 1e-3 && top >= 1.5 * left) return q;
+
+            if (top > 1e-3 && left >= 1.5 * top)
+            {
+                // Xoay vòng thứ tự điểm 1 bước (bl→tl, tl→tr, tr→br, br→bl) khi AI trả xoay 90°
+                var rot = new[] { q[6], q[7], q[0], q[1], q[2], q[3], q[4], q[5] };
+                if (IsConvexPositiveArea(rot))
+                {
+                    double rTop = EdgeLen(rot, 0, 1);
+                    double rLeft = EdgeLen(rot, 0, 3);
+                    if (rLeft > 1e-3 && rTop >= 1.5 * rLeft) return rot;
+                }
+            }
+            return null;
+        }
+
+        static double EdgeLen(double[] q, int i, int j)
+        {
+            double dx = q[j * 2] - q[i * 2], dy = q[j * 2 + 1] - q[i * 2 + 1];
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        static bool IsConvexPositiveArea(double[] q)
+        {
+            double area2 = 0.0;
+            int sign = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                int j = (i + 1) & 3, k = (i + 2) & 3;
+                double x1 = q[i * 2], y1 = q[i * 2 + 1];
+                double x2 = q[j * 2], y2 = q[j * 2 + 1];
+                double x3 = q[k * 2], y3 = q[k * 2 + 1];
+                area2 += x1 * y2 - x2 * y1;
+                double cross = (x2 - x1) * (y3 - y2) - (y2 - y1) * (x3 - x2);
+                if (Math.Abs(cross) < 1e-3) return false;
+                int s = cross > 0 ? 1 : -1;
+                if (sign == 0) sign = s;
+                else if (sign != s) return false;
+            }
+            return Math.Abs(area2) * 0.5 > 1.0;
+        }
+
+        /// <summary>Cắt dải chữ số từ ảnh gốc (xoay thẳng, cắt sát, cao 96px) qua OcrDigitCrop; không tìm được chữ số thì OcrDigitCrop tự rơi về cắt theo box.</summary>
+        static string CropDigitsJpeg(byte[] jpeg, int[] box, double[] quad, int expectDigits)
+        {
+            if (box == null && quad == null) return null;
             try
             {
                 using (var ms = new MemoryStream(jpeg))
-                using (var src = new Bitmap(ms))
+                using (var rawBmp = new Bitmap(ms))
+                using (var crop = OcrDigitCrop.Crop(rawBmp, box, quad, expectDigits))
                 {
-                    int w = src.Width, h = src.Height;
-                    if (w < 20 || h < 20) return null;
-                    int y1 = box[0] * h / 1000, x1 = box[1] * w / 1000;
-                    int y2 = box[2] * h / 1000, x2 = box[3] * w / 1000;
-                    int bw = x2 - x1, bh = y2 - y1;
-                    if (bw < 8 || bh < 8) return null;
-
-                    int padX = Math.Max(6, (int)(bw * 0.08));
-                    int padY = Math.Max(6, (int)(bh * 0.14));
-                    x1 = Math.Max(0, x1 - padX); y1 = Math.Max(0, y1 - padY);
-                    x2 = Math.Min(w, x2 + padX); y2 = Math.Min(h, y2 + padY);
-                    int cw = x2 - x1, ch = y2 - y1;
-                    if (cw < 8 || ch < 8) return null;
-
-                    int dstW = Math.Min(384, Math.Max(cw, 240));
-                    int dstH = Math.Max(24, (int)Math.Round(ch * (double)dstW / cw));
-                    if (dstH > 384) { dstH = 384; dstW = Math.Max(24, (int)Math.Round(cw * (double)dstH / ch)); }
-
-                    using (var dst = new Bitmap(dstW, dstH))
-                    using (var g = Graphics.FromImage(dst))
-                    {
-                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                        g.SmoothingMode = SmoothingMode.HighQuality;
-                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                        g.DrawImage(src, new Rectangle(0, 0, dstW, dstH), new Rectangle(x1, y1, cw, ch), GraphicsUnit.Pixel);
-                        return "data:image/jpeg;base64," + Convert.ToBase64String(EncodeJpeg(dst, 92L));
-                    }
+                    if (crop == null) return null;
+                    return "data:image/jpeg;base64," + Convert.ToBase64String(EncodeJpeg(crop, 92L));
                 }
             }
             catch { return null; }

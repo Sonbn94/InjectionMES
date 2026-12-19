@@ -246,7 +246,7 @@ function assignQr(r, moldId, moldName, oldAsset) {
 // = 1 mẫu huấn luyện (server lưu đuôi _so.jpg, giữ mãi). Không tìm được thì vẫn ghi bình thường, chỉ nhắc chụp lại.
 // Vùng màn số tính theo đơn vị cạnh tem QR, đo trên ảnh thật 18–19/11, bao cả 2 loại có tem QR: ShotLine "Mold Sensor" (màn số ngang tem)
 // và Samsung "Digital Shot Counter" (màn số cao hơn tem): ngang từ -3.2 đến -0.1, dọc từ -0.8 đến 1.1.
-// Bộ đếm cơ (PRACTICABLE, PROGRESSIVE…) không có tem QR → người chụp bấm "Khoanh vùng số", chạm 2 góc dãy số.
+// Bộ đếm cơ (PRACTICABLE, PROGRESSIVE…) không có tem QR → người chụp bấm "Khoanh vùng số", chạm 4 góc dãy số.
 var LCD_A = [-3.2, -0.1], LCD_B = [-0.8, 1.1], LCD_W = 384, GLARE_WARN = 0.02;
 /** Đọc data URL → canvas. */
 function dataToCanvas(d) {
@@ -336,6 +336,69 @@ function cropLcd(cv, q) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   return { canvas: out, lcd: [P(LCD_A[0], LCD_B[0]), P(LCD_A[1], LCD_B[0]), P(LCD_A[1], LCD_B[1]), P(LCD_A[0], LCD_B[1])] };
 }
+/** Cắt + nắn thẳng tứ giác 4 góc [tl, tr, br, bl] (tọa độ ảnh gốc) về cao H (mặc định 96px), nới 4% ngang / 10% dọc. */
+function warpQuad(cv, pts, H) {
+  if (!pts || pts.length !== 4) return null;
+  function P(u, v) {
+    var w0 = (1 - u) * (1 - v), w1 = u * (1 - v), w2 = u * v, w3 = (1 - u) * v;
+    return { x: w0 * pts[0].x + w1 * pts[1].x + w2 * pts[2].x + w3 * pts[3].x, y: w0 * pts[0].y + w1 * pts[1].y + w2 * pts[2].y + w3 * pts[3].y };
+  }
+  var q = [P(-0.04, -0.10), P(1.04, -0.10), P(1.04, 1.10), P(-0.04, 1.10)];
+  function dist(a, b) { return Math.hypot(b.x - a.x, b.y - a.y); }
+  var avgW = 0.5 * (dist(q[0], q[1]) + dist(q[3], q[2])), avgH = 0.5 * (dist(q[0], q[3]) + dist(q[1], q[2]));
+  if (avgW < 8 || avgH < 4) return null;
+  var dstH = H || 96, dstW = Math.max(160, Math.min(640, Math.round(dstH * avgW / avgH)));
+  var us = [0, dstW, dstW, 0], vs = [0, 0, dstH, dstH], a = [];
+  for (var i = 0; i < 4; i++) {
+    var u = us[i], v = vs[i], x = q[i].x, y = q[i].y;
+    a.push([u, v, 1, 0, 0, 0, -u * x, -v * x, x]);
+    a.push([0, 0, 0, u, v, 1, -u * y, -v * y, y]);
+  }
+  for (var col = 0; col < 8; col++) {
+    var piv = col, maxV = Math.abs(a[col][col]);
+    for (var r = col + 1; r < 8; r++) { if (Math.abs(a[r][col]) > maxV) { maxV = Math.abs(a[r][col]); piv = r; } }
+    if (maxV < 1e-12) return null;
+    if (piv !== col) { var tmp = a[col]; a[col] = a[piv]; a[piv] = tmp; }
+    var diag = a[col][col];
+    for (var c = col; c < 9; c++) a[col][c] /= diag;
+    for (r = 0; r < 8; r++) {
+      if (r === col) continue;
+      var f = a[r][col];
+      if (Math.abs(f) < 1e-15) continue;
+      for (c = col; c < 9; c++) a[r][c] -= f * a[col][c];
+    }
+  }
+  var h0 = a[0][8], h1 = a[1][8], h2 = a[2][8], h3 = a[3][8], h4 = a[4][8], h5 = a[5][8], h6 = a[6][8], h7 = a[7][8];
+  var xs = q.map(function (p) { return p.x; }), ys = q.map(function (p) { return p.y; });
+  var bx0 = Math.max(0, Math.floor(Math.min.apply(null, xs)) - 1), by0 = Math.max(0, Math.floor(Math.min.apply(null, ys)) - 1);
+  var bx1 = Math.min(cv.width - 1, Math.ceil(Math.max.apply(null, xs)) + 1), by1 = Math.min(cv.height - 1, Math.ceil(Math.max.apply(null, ys)) + 1);
+  var out = document.createElement('canvas'); out.width = dstW; out.height = dstH;
+  var og = out.getContext('2d'), dstImg = og.createImageData(dstW, dstH), dd = dstImg.data;
+  if (bx1 >= bx0 && by1 >= by0) {
+    var bw = bx1 - bx0 + 1, bh = by1 - by0 + 1, sd = cv.getContext('2d').getImageData(bx0, by0, bw, bh).data;
+    for (var py = 0; py < dstH; py++) {
+      var vv = py + 0.5;
+      for (var px = 0; px < dstW; px++) {
+        var uu = px + 0.5, di = (py * dstW + px) * 4, den = h6 * uu + h7 * vv + 1;
+        dd[di + 3] = 255;
+        if (Math.abs(den) < 1e-9) continue;
+        var sx = (h0 * uu + h1 * vv + h2) / den, sy = (h3 * uu + h4 * vv + h5) / den;
+        if (sx < 0 || sy < 0 || sx > cv.width - 1 || sy > cv.height - 1) continue;
+        var lx = sx - bx0, ly = sy - by0, x0 = Math.max(0, Math.floor(lx)), y0 = Math.max(0, Math.floor(ly));
+        var x1 = Math.min(bw - 1, x0 + 1), y1 = Math.min(bh - 1, y0 + 1), fx = lx - x0, fy = ly - y0;
+        var w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+        var i00 = (y0 * bw + x0) * 4, i10 = (y0 * bw + x1) * 4, i01 = (y1 * bw + x0) * 4, i11 = (y1 * bw + x1) * 4;
+        dd[di] = Math.round(w00 * sd[i00] + w10 * sd[i10] + w01 * sd[i01] + w11 * sd[i11]);
+        dd[di + 1] = Math.round(w00 * sd[i00 + 1] + w10 * sd[i10 + 1] + w01 * sd[i01 + 1] + w11 * sd[i11 + 1]);
+        dd[di + 2] = Math.round(w00 * sd[i00 + 2] + w10 * sd[i10 + 2] + w01 * sd[i01 + 2] + w11 * sd[i11 + 2]);
+      }
+    }
+  } else {
+    for (var k = 3; k < dd.length; k += 4) dd[k] = 255;
+  }
+  og.putImageData(dstImg, 0, 0);
+  return out;
+}
 /** Lóa (tỉ lệ điểm gần trắng ở phần giữa vùng số) + độ nét (phương sai Laplace trên ảnh xám). */
 function lcdQuality(c) {
   var W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data, gray = new Float32Array(W * H);
@@ -357,7 +420,7 @@ function analyzeCounter(dataUrl, asset, moldId) {
       var s = pickSensorQr(qrs, asset);
       var geo = { v: 1, w: cv.width, h: cv.height, qrs: qrs.map(function (q) { return { t: q.text.slice(0, 60), p: q.pts.map(function (p) { return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]; }) }; }) };
       if (!s) {
-        r.level = 'warn'; r.msg = 'Không thấy tem QR của bộ đếm (bộ đếm cơ không có tem) – bấm "Khoanh vùng số" rồi chạm 2 góc dãy số trên ảnh. Bộ đếm có tem QR thì chụp lại gần hơn. Vẫn ghi được.';
+        r.level = 'warn'; r.msg = 'Không thấy tem QR của bộ đếm (bộ đếm cơ không có tem) – bấm "Khoanh vùng số" rồi chạm 4 góc dãy số trên ảnh. Bộ đếm có tem QR thì chụp lại gần hơn. Vẫn ghi được.';
         r.geo = JSON.stringify(geo).slice(0, 600); return r;
       }
       var k = cropLcd(cv, s), qa = lcdQuality(k.canvas);
@@ -384,12 +447,13 @@ function analyzeCounter(dataUrl, asset, moldId) {
     });
   }).catch(function () { return null; });
 }
-/** Khoanh vùng số bằng tay: hiện ảnh, chạm góc trên-trái rồi góc dưới-phải dãy số → Promise<kết quả như analyzeCounter> (hủy → null). */
+/** Khoanh vùng số bằng tay: hiện ảnh, chạm lần lượt 4 góc dãy số (trên-trái, trên-phải, dưới-phải, dưới-trái) → Promise<kết quả như analyzeCounter> (hủy → null). */
 function manualCrop(dataUrl, prev) {
   return dataToCanvas(dataUrl).then(function (cv) {
     return new Promise(function (ok) {
       var view = document.createElement('canvas'), pts = [], k = 1;
-      var msg = h('div', { class: 'cammsg', text: 'Chạm GÓC TRÊN-TRÁI của dãy số' });
+      var prompts = ['Chạm GÓC TRÊN-TRÁI của dãy số', 'Chạm GÓC TRÊN-PHẢI của dãy số', 'Chạm GÓC DƯỚI-PHẢI của dãy số', 'Chạm GÓC DƯỚI-TRÁI của dãy số', 'Đang cắt vùng số…'];
+      var msg = h('div', { class: 'cammsg', text: prompts[0] });
       var ov = h('div', { class: 'camera' }, [h('div', { class: 'camview' }, view), msg, h('div', { class: 'cambar' }, [btn('Hủy', function () { ov.remove(); ok(null); }), btn('Chạm lại', function () { pts = []; draw(); })])]);
       document.body.appendChild(ov);
       var area = ov.querySelector('.camview').getBoundingClientRect();
@@ -397,24 +461,40 @@ function manualCrop(dataUrl, prev) {
       view.style.cssText = 'display:block;margin:auto;max-width:100%;max-height:100%;touch-action:none';
       function draw() {
         var g = view.getContext('2d'); g.drawImage(cv, 0, 0, view.width, view.height); g.strokeStyle = '#22c55e'; g.lineWidth = 3; g.fillStyle = '#22c55e';
+        if (pts.length >= 2) {
+          g.beginPath(); g.moveTo(pts[0].x * k, pts[0].y * k);
+          for (var i = 1; i < pts.length; i++) g.lineTo(pts[i].x * k, pts[i].y * k);
+          if (pts.length === 4) g.closePath();
+          g.stroke();
+        }
         pts.forEach(function (p) { g.beginPath(); g.arc(p.x * k, p.y * k, 6, 0, 7); g.fill(); });
-        if (pts.length === 2) g.strokeRect(pts[0].x * k, pts[0].y * k, (pts[1].x - pts[0].x) * k, (pts[1].y - pts[0].y) * k);
-        msg.textContent = pts.length === 2 ? 'Đang cắt vùng số…' : pts.length ? 'Chạm GÓC DƯỚI-PHẢI của dãy số' : 'Chạm GÓC TRÊN-TRÁI của dãy số';
+        msg.textContent = prompts[Math.min(pts.length, 4)];
       }
       draw();
       view.addEventListener('pointerdown', function (e) {
+        if (pts.length >= 4 || e.isPrimary === false) return;
         var r = view.getBoundingClientRect(), s = view.width / r.width;
         pts.push({ x: (e.clientX - r.left) * s / k, y: (e.clientY - r.top) * s / k });
-        if (pts.length < 2) { draw(); return; }
+        if (pts.length < 4) { draw(); return; }
         draw();
-        var x0 = Math.min(pts[0].x, pts[1].x), y0 = Math.min(pts[0].y, pts[1].y), w = Math.abs(pts[1].x - pts[0].x), hh = Math.abs(pts[1].y - pts[0].y);
-        if (w < 10 || hh < 5) { pts = []; draw(); toast('Vùng quá nhỏ – chạm lại 2 góc.', true); return; }
-        // nới 8 % mỗi bên cho chắc lấy đủ số
-        x0 = Math.max(0, x0 - w * 0.08); y0 = Math.max(0, y0 - hh * 0.15); w = Math.min(cv.width - x0, w * 1.16); hh = Math.min(cv.height - y0, hh * 1.3);
-        var out = document.createElement('canvas'); out.width = LCD_W; out.height = Math.max(40, Math.min(400, Math.round(LCD_W * hh / w)));
-        var g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, x0, y0, w, hh, 0, 0, out.width, out.height);
+        var sign = 0, convex = true;
+        for (var i = 0; i < 4; i++) {
+          var p0 = pts[i], p1 = pts[(i + 1) % 4], p2 = pts[(i + 2) % 4];
+          var cross = (p1.x - p0.x) * (p2.y - p1.y) - (p1.y - p0.y) * (p2.x - p1.x);
+          if (Math.abs(cross) < 1e-3) { convex = false; break; }
+          var sg = cross > 0 ? 1 : -1;
+          if (!sign) sign = sg; else if (sign !== sg) { convex = false; break; }
+        }
+        if (!convex) { pts = []; draw(); toast('Chạm sai thứ tự – chạm lại 4 góc theo chiều kim đồng hồ.', true); return; }
+        var area2 = 0;
+        for (var i = 0; i < 4; i++) { var a = pts[i], b = pts[(i + 1) % 4]; area2 += a.x * b.y - b.x * a.y; }
+        if (Math.abs(area2) * 0.5 < 200) { pts = []; draw(); toast('Vùng quá nhỏ – chạm lại 4 góc.', true); return; }
+        if (area2 < 0) pts = [pts[0], pts[3], pts[2], pts[1]]; // chạm ngược chiều kim đồng hồ -> tự đảo về TL,TR,BR,BL
+        var out = warpQuad(cv, pts, 96);
+        if (!out) { pts = []; draw(); toast('4 góc không hợp lệ – chạm lại theo thứ tự vòng quanh.', true); return; }
         var qa = lcdQuality(out), geo = prev && prev.geo ? JSON.parse(prev.geo) : { v: 1, w: cv.width, h: cv.height };
-        geo.manual = [x0, y0, x0 + w, y0 + hh].map(function (v) { return Math.round(v * 10) / 10; }); delete geo.lcd;
+        var m8 = []; pts.forEach(function (p) { m8.push(Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10); });
+        geo.manual = m8; delete geo.lcd;
         var res = { serial: prev ? prev.serial : null, serialQr: !!(prev && prev.serialQr), serialWarn: !!(prev && prev.serialWarn), serialMsg: prev ? prev.serialMsg : '', plate: prev ? prev.plate : null, crop: out.toDataURL('image/jpeg', 0.92),
                     glare: Math.round(qa.glare * 10000) / 10000, sharp: Math.round(qa.sharp * 10) / 10, geo: JSON.stringify(geo).slice(0, 600), level: 'ok',
                     msg: 'Đã khoanh vùng số bằng tay. Nhìn ảnh cắt để nhập đúng số – ảnh + số này dùng để dạy máy đọc số.' };

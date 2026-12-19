@@ -48,11 +48,12 @@ namespace MesWeb
         const string CounterPrompt =
             "You read the shot counter value and locate the numeric display window on an injection mold counter photo (mechanical counter like PROGRESSIVE/PRACTICABLE/HASCO or LCD counter like ShotLine/Samsung Digital Shot Counter). " +
             "Return ONLY a valid JSON object (no markdown fences, no commentary) with these exact keys: " +
-            "{\"value\":null,\"raw\":\"\",\"box\":null,\"serial\":\"\"}. " +
+            "{\"value\":null,\"raw\":\"\",\"box\":null,\"quad\":null,\"serial\":\"\"}. " +
             "Rules: " +
             "value = integer shot count read from the counter display (e.g. 280423 for \"0280423\"), or null if unreadable; " +
             "raw = exact digits string shown on the display keeping leading zeros (e.g. \"0280423\"); " +
-            "box = tight bounding box [ymin, xmin, ymax, xmax] normalized 0..1000 around ONLY the numeric display window showing the digits, or null if not found; " +
+            "box = tight bounding box [ymin, xmin, ymax, xmax] normalized 0..1000 tight around the digit cells only, or null if not found; " +
+            "quad = the 4 corners of ONLY the digit area (the row of digit cells, excluding frame, labels, icons) as [[x,y],[x,y],[x,y],[x,y]] normalized 0..1000 in order top-left, top-right, bottom-right, bottom-left of the digits as they read (follow the display's tilt/perspective, not the image axes), or null; " +
             "serial = counter serial printed next to the LCD if visible (e.g. CSC2539J80252), else \"\"." +
             " Read EVERY digit cell of the display from left to right and never drop the rightmost digit: LCD counters usually show 7 digits (e.g. \"0186221\"); on mechanical counters the rightmost wheel may be rolling between two numbers or be darker – still report one digit for it (the digit occupying the larger part of its window). raw must contain exactly one character per digit cell shown on the display.";
 
