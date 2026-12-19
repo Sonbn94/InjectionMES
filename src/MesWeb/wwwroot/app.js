@@ -2494,7 +2494,7 @@ function pageMolds(page, params) {
         if (Math.abs(w - n.lastValue) > 50) checks.push({ box: newBox, text: 'Khuôn lắp vào ' + n.name + ': đọc ' + num(w) + ', lần trước ' + num(n.lastValue) + ' (lệch ' + num(w - n.lastValue) + ').' });
       }
     }
-    var doSave = function (forceFlag) {
+    var doSave = function (forceFlag, bigFlag) {
       if (checkBackdateUi() && backReason.value.trim().length < 5) {
         toast('Ghi lùi quá ' + (sysv('smedMaxBackdateMin') || 120) + ' phút – nhập lý do ghi lùi (từ 5 ký tự).', true);
         backReason.focus(); return;
@@ -2503,7 +2503,7 @@ function pageMolds(page, params) {
         var body = {
           machineId: machine.value, action: act.value, moldId: un ? null : mold.value, startTime: t.value, note: note.value,
           changeType: un ? 'PLANNED' : changeType.value, technician: techSel.value, backdateReason: backReason.value.trim(),
-          force: !!forceFlag
+          force: !!forceFlag, bigDevOk: bigFlag ? 1 : null
         };
         if (useOld) { body.oldValue = oldBox.value(); body.oldPhoto = oldBox.photo(); body.oldReset = oldBox.reset(); body.oldReason = oldBox.reason; body.oldQr = oldBox.qr(); body.oldSkip = skOld; if (body.oldPhoto && !skOld) ocrBody(body, oldBox.ocr(), 'old'); }
         if (useNew) { body.newValue = newBox.value(); body.newPhoto = newBox.photo(); body.newReset = newBox.reset(); body.newReason = newBox.reason; body.newQr = newBox.qr(); body.newSkip = skNew; if (body.newPhoto && !skNew) ocrBody(body, newBox.ocr(), 'new'); }
@@ -2521,9 +2521,10 @@ function pageMolds(page, params) {
           }
         });
       }).catch(function (e) {
+        if (bigDevAsk(e, function () { doSave(forceFlag, true); })) { setBusy(saveBtn, false); return; }
         if (e && e.message && e.message.indexOf('RUNNING_GUARD:') === 0) {
           setBusy(saveBtn, false);
-          confirmDlg(e.message.slice('RUNNING_GUARD:'.length), { okText: 'Vẫn ghi nhận', danger: true }).then(function (ok) { if (ok) doSave(true); });
+          confirmDlg(e.message.slice('RUNNING_GUARD:'.length), { okText: 'Vẫn ghi nhận', danger: true }).then(function (ok) { if (ok) doSave(true, bigFlag); });
           return;
         }
         if (e) fail(e);

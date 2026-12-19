@@ -211,6 +211,7 @@ namespace InjectionCollector.Core
             N(GMold, "moldOcrPriceIn", "Giá token đầu vào (ước tính chi phí)", 0.5, 0, 1000, "USD / 1 triệu token", "Giá Gemini cho token đầu vào (ảnh + prompt). Xem bảng giá ai.google.dev/pricing.", false, "Web"),
             N(GMold, "moldOcrPriceOut", "Giá token đầu ra (ước tính chi phí)", 3, 0, 1000, "USD / 1 triệu token", "Giá Gemini cho token đầu ra (kể cả token suy luận).", false, "Web"),
             I(GMold, "moldOcrDigits","Số chữ số màn bộ đếm khuôn", 7, 0, 12, "chữ số", "AI đọc được ít chữ số hơn số này → cảnh báo nghi thiếu số, không tự điền. 0 = tắt kiểm tra.", false, "Web"),
+            I(GMold, "moldBigDevShots", "Hỏi lại khi số đếm khuôn lệch ước tính từ", 100000, 0, 100000000, "shot", "Số đếm nhập lệch ước tính từ mức này (thường do đọc / gõ thừa, thiếu chữ số) → hiện hộp hỏi xác nhận trước khi lưu. 0 = tắt.", false, "Web"),
             T(GMold, "qrMoldSuffix", "Số tem sau mã tài sản trên QR khuôn", "01,02,03,04,05,06,07,08,09", "Tem QR = mã tài sản + số tem (VD J40997 → J4099701, J4099702). Quét không khớp nguyên mã thì bỏ số tem ở cuối rồi tìm lại. Cách nhau dấu phẩy; ghi 0 = tắt.", false, "Web"),
 
             // ---- Lưu trữ dữ liệu (usp_PurgeOldData chạy 02:00; ảnh / giám sát / log do MesWeb – Collector tự dọn)

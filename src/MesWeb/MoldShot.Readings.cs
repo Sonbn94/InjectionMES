@@ -114,7 +114,7 @@ namespace MesWeb
         }
 
         /// <summary>Kiểm tra số đọc mới với lần đọc trước; tính trạng thái lệch.</summary>
-        static void Evaluate(Pending p, string what)
+        static void Evaluate(Pending p, string what, bool bigOk = false)
         {
             if (!p.Value.HasValue) { p.Status = "Missing"; return; }
             // 03/12/2026: chặn đánh dấu về 0 khi số mới >= lần đọc trước; dòng về 0 luôn chờ Quản trị xác nhận
@@ -127,6 +127,10 @@ namespace MesWeb
                                             " lúc " + Dt(p.LastReadAt) + "). Nếu bộ đếm đã thay / về 0 thì đánh dấu \"Bộ đếm đã thay / về 0\".");
             if (!p.Expected.HasValue) return;
             long dev = p.Deviation.Value;
+            int big = SysSettings.Int("moldBigDevShots");
+            if (!bigOk && big > 0 && Math.Abs(dev) >= big)
+                throw new ApiException(400, "BIG_DEV:Số đếm " + (what == "" ? "" : what + " ") + p.Value.Value.ToString("N0", Vi) + " lệch " + (dev >= 0 ? "+" : "") + dev.ToString("N0", Vi) +
+                    " so với ước tính " + p.Expected.Value.ToString("N0", Vi) + ". Kiểm tra lại có thừa / thiếu chữ số không. Số này đúng?");
             if (p.Kind == "Unmount" ? (p.MachineShots > 0 && Deviates(dev, p.MachineShots.Value)) : Math.Abs(dev) > DevMinShots)
                 p.Status = "Pending";
         }
@@ -163,7 +167,7 @@ namespace MesWeb
                 p.Reason = Trim(c.S("oldReason"), 100); p.Note = Trim(c.S("note"), 300);
                 p.QrOk = QrApi.Verify(c.S("oldQr"), prev.MoldId, prev.MoldName + " (khuôn tháo ra)");
                 if (prev.NoCounter && !v.HasValue) { p.Reset = false; p.Status = "OK"; }
-                else Evaluate(p, "khuôn tháo ra");
+                else Evaluate(p, "khuôn tháo ra", Flag(c, "bigDevOk"));
                 p.Photo = SavePhoto(photo, prev.MoldId, t, "T", c, machine);
                 ReadOcr(c, "old", p);
                 plan.Items.Add(p);
@@ -181,7 +185,7 @@ namespace MesWeb
                 p.QrOk = QrApi.Verify(c.S("newQr"), newMold.Value, k.Name + " (khuôn lắp vào)");
                 // khuôn không có bộ đếm, không số, không ảnh: chỉ ghi khi có quét QR xác nhận
                 if (k.NoCounter && !p.Value.HasValue) { if (string.IsNullOrEmpty(c.S("newPhoto")) && p.QrOk == null) return plan; p.Reset = false; p.Status = "OK"; }
-                else Evaluate(p, "khuôn lắp vào");
+                else Evaluate(p, "khuôn lắp vào", Flag(c, "bigDevOk"));
                 p.Photo = SavePhoto(c.S("newPhoto"), newMold.Value, t, "L", c, machine);
                 ReadOcr(c, "new", p);
                 plan.Items.Add(p);
@@ -755,7 +759,7 @@ namespace MesWeb
                 p.Expected = p.LastValue + p.MachineShots;
             }
             if (!p.Value.HasValue) p.Reset = false;
-            if (p.Value.HasValue) Evaluate(p, "");
+            if (p.Value.HasValue) Evaluate(p, "", Flag(c, "bigDevOk"));
             // 03/12/2026: dòng đánh dấu về 0 không được tự hạ về OK
             if (p.Status == "Pending" && !p.Reset && kind == "Check" && p.MachineShots > 0 && !Deviates(p.Deviation ?? 0, p.MachineShots.Value)) p.Status = "OK";
             if (kind == "Maint" && p.Status == "Missing") p.Status = "OK";
@@ -932,7 +936,7 @@ namespace MesWeb
 
         static string ApplyValueEdit(SqlTx tx, int id, long v, string reason, string user, long? upperBound)
         {
-            var dt = tx.Query("SELECT MoldId, Kind, ReadAt, CounterValue, IsReset, ExpectedValue FROM dbo.MoldCounter WHERE Id = @id", "@id", id);
+            var dt = tx.Query("SELECT MoldId, Kind, ReadAt, CounterValue, IsReset, ExpectedValue, IntervalId FROM dbo.MoldCounter WHERE Id = @id", "@id", id);
             if (dt.Rows.Count == 0) throw new ApiException(404, "Không tìm thấy.");
 
             var row = dt.Rows[0];
@@ -943,6 +947,7 @@ namespace MesWeb
             string kind = Convert.ToString(row["Kind"]);
             DateTime readAt = (DateTime)row["ReadAt"];
             bool isReset = (bool)row["IsReset"];
+            int? intervalId = row["IntervalId"] is DBNull ? (int?)null : Convert.ToInt32(row["IntervalId"]);
 
             if (!isReset)
             {
@@ -991,7 +996,40 @@ namespace MesWeb
                 : tx.Exec(updateSql, "@v", v, "@n", note, "@id", id);
             if (n == 0) throw new ApiException(409, "Dòng đã bị thay đổi, tải lại rồi thử lại.");
 
-            return "#" + id + " " + kind + " khuôn " + moldId + ": " + (old.HasValue ? old.Value.ToString(CultureInfo.InvariantCulture) : "–") + " → " + v + " – " + reason;
+            int cnt = 0;
+            // 19/12/2026: sửa số một lần đọc → dời ExpectedValue/Deviation của các lần đọc sau phụ thuộc vào mốc này (không đổi Status)
+            if (old.HasValue && !isReset)
+            {
+                long delta = v - old.Value;
+                var shiftIds = new List<int>();
+                var nxt = tx.Query(
+                    "SELECT TOP (1) Id, Kind FROM dbo.MoldCounter WHERE MoldId = @k AND CounterValue IS NOT NULL AND Id <> @id " +
+                    "AND (ReadAt > @t OR (ReadAt = @t AND Id > @id)) ORDER BY ReadAt ASC, Id ASC",
+                    "@k", moldId, "@id", id, "@t", readAt);
+                if (nxt.Rows.Count > 0 && Convert.ToString(nxt.Rows[0]["Kind"]) != "Unmount")
+                    shiftIds.Add(Convert.ToInt32(nxt.Rows[0]["Id"]));
+                if (kind == "Mount" && intervalId.HasValue)
+                {
+                    var unmounts = tx.Query(
+                        "SELECT Id FROM dbo.MoldCounter WHERE Kind = 'Unmount' AND IntervalId = @iv AND MoldId = @k AND Id <> @id",
+                        "@iv", intervalId.Value, "@k", moldId, "@id", id);
+                    foreach (DataRow ur in unmounts.Rows)
+                    {
+                        int uid = Convert.ToInt32(ur["Id"]);
+                        if (!shiftIds.Contains(uid)) shiftIds.Add(uid);
+                    }
+                }
+                foreach (int x in shiftIds)
+                {
+                    cnt += tx.Exec(
+                        "UPDATE dbo.MoldCounter SET ExpectedValue = ExpectedValue + @d, Deviation = CounterValue - (ExpectedValue + @d) " +
+                        "WHERE Id = @x AND ExpectedValue IS NOT NULL AND IsReset = 0 AND CounterValue IS NOT NULL",
+                        "@d", delta, "@x", x);
+                }
+            }
+
+            return "#" + id + " " + kind + " khuôn " + moldId + ": " + (old.HasValue ? old.Value.ToString(CultureInfo.InvariantCulture) : "–") + " → " + v + " – " + reason +
+                (cnt > 0 ? " · tính lại ước tính " + cnt + " lần đọc sau" : "");
         }
     }
 }

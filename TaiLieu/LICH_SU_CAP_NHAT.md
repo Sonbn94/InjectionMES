@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (a) – Shot khuôn: sửa số tính lại các lần đọc sau + hỏi lại khi số lệch quá xa (gói `2026-12-19a_shot_khuon_so_lech`, chỉ Web)
+
+**Lý do**: anh Sơn báo 19/12/2026 log ghi nhận shot sai khi OCR đọc sai. Tra 14 ngày: số sai lưu vào là do gõ tay thừa/thiếu chữ số (OCR nghi sai vốn không tự điền); sửa số #768 (khuôn 16) / #721 (khuôn 49) nhưng #723, #784, #789 vẫn giữ ước tính từ số sai → lệch ±1.000.000.
+
+**Nội dung**: `MoldShot.Readings.cs` `ApplyValueEdit` – sửa số một lần đọc thì dời `ExpectedValue`/`Deviation` của lần đọc kế tiếp (không phải Tháo) và lần Tháo cùng lần lắp (khi sửa số Lắp), không đổi trạng thái. `Evaluate` – số lệch ước tính ≥ `moldBigDevShots` (mới, mặc định 100.000, 0 = tắt, nhóm Khuôn) trả lỗi `BIG_DEV:`; giao diện (đọc kiểm tra, hộp Đọc kiểm tra/PM, form Thay khuôn) hiện hộp hỏi "Số đúng, vẫn ghi" rồi gửi lại với `bigDevOk`. HDSD + LOGIC_TINH_TOAN cập nhật.
+
+**Kiểm tra**: MSBuild 0 lỗi, node --check; MES_THU: lệch 1.000.034 không cờ → 400, có cờ → lưu Pending; sửa số 1.004.700 → 4.700 thì lần đọc sau ExpectedValue 1.004.700 → 4.700 (đã xóa dữ liệu thử); trang moldshot, molds × 3 cỡ 0 lỗi. Chưa thử trên MES_THU luồng sửa số Lắp → dời số Tháo. Dữ liệu cũ #723/#784/#789 chưa sửa.
+
+**Cài đặt**: ĐÃ CÀI 2026-12-19 08:39. Backup: `C:\InjectionMES\Backup\2026-12-19a_shot_khuon_so_lech_20261219_083921`.
+
 ## 2026-12-16 (k) – Trợ lý AI: báo tắc vòi phun (519) và bảo vệ khuôn (063) khi lặp nhiều lần (gói `2026-12-16k_fanuc_hmi_lap_lai`, SQL 121 + Web)
 **Lý do**: anh Sơn yêu cầu 16/12/2026; hai lỗi này chỉ đáng báo khi lặp lại.
 **Nội dung**: `121_AlarmHmi_LapLai.sql` – `vw_AgentCriticalAlarms` thêm loại riêng `NOZZLE_PLUG` (519), `MOLD_PROTECT` (63), chỉ giữ các lần nằm trong khoảng 60 phút có từ 3 lần trở lên trên cùng máy (loại riêng để khóa chống trùng 12 giờ `ALARM:<máy>:<loại>` không bị lỗi khác che). `SysSettings.cs`: `hmiRepeatCount` (3), `hmiRepeatMinutes` (60), nhóm Trợ lý AI. Lỗi 064 không nằm trong quy tắc.
@@ -3592,3 +3602,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-16j_fanuc_hmi_nghiem_trong** lúc 2026-12-16 14:58:30 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16j_fanuc_hmi_nghiem_trong_20261216_145830`
 
 > **Đã cài gói 2026-12-16k_fanuc_hmi_lap_lai** lúc 2026-12-16 15:03:50 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-16k_fanuc_hmi_lap_lai_20261216_150336`
+
+> **Đã cài gói 2026-12-19a_shot_khuon_so_lech** lúc 2026-12-19 08:39:31 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19a_shot_khuon_so_lech_20261219_083921`

@@ -425,6 +425,12 @@ function manualCrop(dataUrl, prev) {
     });
   }).catch(function () { return null; });
 }
+/** Lỗi BIG_DEV (số lệch xa ước tính) → hỏi xác nhận; Đồng ý thì gọi again(). Trả true nếu đã xử lý. */
+function bigDevAsk(e, again) {
+  if (!e || !e.message || e.message.indexOf('BIG_DEV:') !== 0) return false;
+  confirmDlg(e.message.slice('BIG_DEV:'.length), { okText: 'Số đúng, vẫn ghi', danger: true }).then(function (ok) { if (ok) again(); });
+  return true;
+}
 /** Trường gửi kèm ảnh cho server (pre = '' | 'old' | 'new'). */
 function ocrBody(o, r, pre) {
   if (!r) return o;
@@ -757,12 +763,18 @@ function pageMoldShot(page, params) {
     if (rmsg) { toast(rmsg, true); box.focus(); return; }
     var isReset = box.reset();
     esave.disabled = true;
-    api('POST', '/api/moldshot/reading', ocrBody({ moldId: m.MoldId, kind: kind.value, value: box.value(), readAt: localInput(new Date()), reset: isReset, note: enote.value,
-      photo: box.photo(), qr: box.qr() }, box.photo() ? box.ocr() : null, '')).then(function (r) {
-      toast((r.status === 'Pending' ? (isReset ? 'Đã ghi bộ đếm về 0, chờ Quản trị xác nhận.' : 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ trưởng ca xác nhận.') : 'Đã ghi ' + (kind.value === 'Maint' ? 'PM' : 'số đếm') + ' khuôn ' + moldLabel(m) + '.') +
-        (r.closedMissing ? ' Khuôn không còn trong danh sách chờ nhập số shot.' : ''));
-      box.clear(); enote.value = ''; refreshMsBadge(); return load().then(function () { fillE(); fillWait(); });
-    }, fail).then(function () { esave.disabled = false; });
+    function send(bigOk) {
+      var body = ocrBody({ moldId: m.MoldId, kind: kind.value, value: box.value(), readAt: localInput(new Date()), reset: isReset, note: enote.value,
+        photo: box.photo(), qr: box.qr(), bigDevOk: bigOk ? 1 : null }, box.photo() ? box.ocr() : null, '');
+      api('POST', '/api/moldshot/reading', body).then(function (r) {
+        toast((r.status === 'Pending' ? (isReset ? 'Đã ghi bộ đếm về 0, chờ Quản trị xác nhận.' : 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ trưởng ca xác nhận.') : 'Đã ghi ' + (kind.value === 'Maint' ? 'PM' : 'số đếm') + ' khuôn ' + moldLabel(m) + '.') +
+          (r.closedMissing ? ' Khuôn không còn trong danh sách chờ nhập số shot.' : ''));
+        box.clear(); enote.value = ''; refreshMsBadge(); return load().then(function () { fillE(); fillWait(); });
+      }, function (e) {
+        if (!bigDevAsk(e, function () { esave.disabled = true; send(true); })) fail(e);
+      }).then(function () { esave.disabled = false; });
+    }
+    send(false);
   }, 'primary');
   et.entry.appendChild(wait);
   et.entry.appendChild(h('div', { class: 'bar' }, [].concat(field('Khuôn', eq), [qrFindBtn(eq, 'mold', function (r) { emold.value = String(r.id); pickE(); box.presetQr(r.id, r.text); }), emold, en],
@@ -917,8 +929,17 @@ function pageMoldShot(page, params) {
             var rmsg = resetErrMsg('', v.value, m.LastValue, m.LastReadAt);
             if (rmsg) throw new Error(rmsg);
           }
-          return api('POST', '/api/moldshot/reading', ocrBody({ moldId: m.MoldId, kind: kind, value: v.value, readAt: v.readAt, reset: v.reset, note: v.note, photo: pick.get(), qr: qv.get() }, pick.get() ? pick.ocr() : null, ''))
-            .then(function (r) { toast(r.status === 'Pending' ? (v.reset ? 'Đã ghi bộ đếm về 0, chờ Quản trị xác nhận.' : 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ xác nhận.') : 'Đã ghi.'); reload(); load(); refreshMsBadge(); });
+          function send(bigOk) {
+            return api('POST', '/api/moldshot/reading', ocrBody({ moldId: m.MoldId, kind: kind, value: v.value, readAt: v.readAt, reset: v.reset, note: v.note, photo: pick.get(), qr: qv.get(), bigDevOk: bigOk ? 1 : null }, pick.get() ? pick.ocr() : null, ''))
+              .then(function (r) { toast(r.status === 'Pending' ? (v.reset ? 'Đã ghi bộ đếm về 0, chờ Quản trị xác nhận.' : 'Đã ghi – số đếm lệch ' + num(r.deviation) + ' so với dự kiến, chờ xác nhận.') : 'Đã ghi.'); reload(); load(); refreshMsBadge(); });
+          }
+          return send(false).catch(function (e) {
+            if (!e || !e.message || e.message.indexOf('BIG_DEV:') !== 0) throw e;
+            return confirmDlg(e.message.slice('BIG_DEV:'.length), { okText: 'Số đúng, vẫn ghi', danger: true }).then(function (ok) {
+              if (!ok) throw new Error('Đã hủy – kiểm tra lại số đếm.');
+              return send(true);
+            });
+          });
         }, { note: m.NoCounter ? 'Khuôn không có bộ đếm: không cần số / ảnh.' : null, noFocus: true });
       var bd = d.inputs.value.closest('.body'), vRow = d.inputs.value.closest('.row');
       var qrRow = h('div', { class: 'row' }, [h('label', { text: 'Xác nhận khuôn' }), qv.el]);

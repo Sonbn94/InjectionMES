@@ -1,9 +1,9 @@
-﻿CẬP NHẬT – 2026-12-15 22:14:07
-Gói: 2026-12-15o_shot_khong_so
+﻿CẬP NHẬT – 2026-12-19 08:39:21
+Gói: 2026-12-19a_shot_khuon_so_lech
 Lý do / nội dung:
-   Shot khuôn: dòng đọc chưa có số (lắp khuôn để trống số) – hộp Xác nhận có ô "Số đếm shot" (bắt buộc với dòng bộ đếm về 0), Quản trị có nút "Nhập số" bổ sung số cho dòng trống; Tổng quan gộp 2 thẻ thành 1 thẻ chia đôi "Thiếu shot | Chờ duyệt" để không nhầm.
+   Sửa số đếm shot khuôn: sửa 1 lần đọc thì tính lại ước tính các lần đọc sau; số nhập lệch ước tính từ 100.000 shot thì hỏi xác nhận trước khi lưu (chống gõ/đọc thừa thiếu chữ số).
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-15o_shot_khong_so_20261215_221407\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-19a_shot_khuon_so_lech_20261219_083921\Web
    + MesWeb.exe
    + wwwroot\app.js
    + wwwroot\huongdan.html
@@ -47,6 +47,7 @@ Lý do / nội dung:
    + wwwroot\js\ai-chat.js
    + wwwroot\js\analysis-rejects.js
    + wwwroot\js\catalog-qrgen.js
+   + wwwroot\js\checksheet-equip.js
    + wwwroot\js\checksheet.js
    + wwwroot\js\downtime-handover.js
    + wwwroot\js\fanuc-screen.js
@@ -62,13 +63,13 @@ Lý do / nội dung:
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    Health: DB=ok (0ms), MesCollector=ok (lag 0s)
-   5 dòng cuối web_20261215.log:
-     2026-12-15 22:07:48 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-15 22:14:03 Lý do dừng tự động: đã gán 3 sự kiện.
-     2026-12-15 22:14:07 === MesWeb đã dừng ===
-     2026-12-15 22:14:11 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-15 22:14:11 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+   5 dòng cuối web_20261219.log:
+     2026-12-19 08:27:02 Điều kiện đúc: tự lưu A-01 #1371 MOUNT (5 thông số đổi)
+     2026-12-19 08:39:21 === MesWeb đã dừng ===
+     2026-12-19 08:39:27 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-19 08:39:27 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-19 08:39:30 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1126 dòng KH ca, 82 mã, ngày 04/11–01/01, PO tuần 45 mã, PO SX 39 mã (bỏ 1 mã PO SX < 50% ca), bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-15o_shot_khong_so_20261215_221407\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19a_shot_khuon_so_lech_20261219_083921\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

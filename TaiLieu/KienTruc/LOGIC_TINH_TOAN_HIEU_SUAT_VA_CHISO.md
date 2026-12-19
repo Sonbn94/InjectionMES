@@ -240,7 +240,9 @@ Mỗi lần ghi **Lắp khuôn** (`dbo.MoldChange`, `MoldId IS NOT NULL`) đư�
 
 - **Số shot ước tính hiện tại (`EstValue`):**
   $$\text{EstValue} = \text{LastValue (lần chụp gần nhất)} + \sum \text{ShotDelta của máy kể từ lần chụp đó}$$
-- **Phát hiện lệch bộ đếm (`Chờ xác nhận`):** khi số đọc mới lệch so với `EstValue` vượt **CẢ 2 ngưỡng**:
+- **Phát hiện lệch bộ đếm (`Chờ xác nhận`) & Hỏi lại khi lệch quá xa (`19/12/2026`):**
+  - Khi số đọc mới (`!IsReset`) lệch so với `ExpectedValue` từ `moldBigDevShots` trở lên (mặc định **`100.000 shot`**, `0 = tắt`), server chặn tạm với mã `BIG_DEV:` để web hiện hộp hỏi xác nhận (tránh nhập thừa/thiếu chữ số) trước khi lưu (`bigDevOk = 1`).
+  - Khi số đọc mới lệch so với `EstValue` vượt **CẢ 2 ngưỡng**:
   - `|Đọc mới − EstValue| > moldDevShots` (mặc định **`50 shot`**), **VÀ**
   - `|Đọc mới − EstValue| > moldDevPct% × (EstValue − LastValue)` (mặc định **`2%`**).
 - **Chu kỳ bảo dưỡng PM khuôn (`dbo.vw_MoldShotStatus` – SQL 111, 15/12/2026):**
@@ -256,7 +258,7 @@ Mỗi lần ghi **Lắp khuôn** (`dbo.MoldChange`, `MoldId IS NOT NULL`) đư�
   $$\text{Shot cộng dồn} = \sum \text{Số đục} + \text{Số trên bộ đếm hiện tại}$$
 - **Tính bất biến của số đục:** mỗi số đục trên thân khuôn là lịch sử cố định (bất biến), chỉ thêm số mới khi bộ đếm hỏng/thay mới và được đục thêm số lên thân khuôn (chỉ Quản trị được xóa để sửa nhập nhầm).
 - **Lưu trữ & đồng bộ (`dbo.MoldStamp` → `dbo.Mold`):** bảng `dbo.MoldStamp` lưu từng số đục (`StampValue`, `StampedAt`, `CounterId`, `Source`). Khi thêm/xóa số đục, hệ thống tự tính lại và đồng bộ `Mold.ShotOffset = SUM(StampValue)` và `Mold.ShotOffsetAt = MAX(StampedAt)` (thời điểm lắp bộ đếm mới).
-- **Xác nhận bộ đếm về 0:** khi xác nhận lần đọc có `IsReset = 1` (`POST /api/moldshot/confirm/{id}`), bắt buộc khuôn phải có số đục (đã có trong `dbo.MoldStamp` hoặc nhập kèm `stampValue` mới). Nếu chọn lý do **"Lần đọc trước ghi nhầm"** → không cần số đục, dòng chuyển `IsReset = 0`, nếu số lần này < lần đọc trước thì lần đọc trước bị đặt `CounterValue = NULL` (giữ số cũ trong `Note` + AuditLog) → không còn tham gia mốc so sánh, đoạn cộng shot, PM; Quản trị cũng có thể sửa số một lần đọc qua `POST /api/moldshot/reading/{id}/value` (giữ trong biên lần trước/lần sau, ghi `Note` + `AuditLog`).
+- **Xác nhận bộ đếm về 0 & Sửa số đọc:** khi xác nhận lần đọc có `IsReset = 1` (`POST /api/moldshot/confirm/{id}`), bắt buộc khuôn phải có số đục (đã có trong `dbo.MoldStamp` hoặc nhập kèm `stampValue` mới). Nếu chọn lý do **"Lần đọc trước ghi nhầm"** → không cần số đục, dòng chuyển `IsReset = 0`, nếu số lần này < lần đọc trước thì lần đọc trước bị đặt `CounterValue = NULL` (giữ số cũ trong `Note` + AuditLog) → không còn tham gia mốc so sánh, đoạn cộng shot, PM; Quản trị cũng có thể sửa số một lần đọc qua `POST /api/moldshot/reading/{id}/value` (giữ trong biên lần trước/lần sau, ghi `Note` + `AuditLog`). Khi sửa bản ghi đã có số và `!IsReset`, hệ thống dời `ExpectedValue` (và tính lại `Deviation`) theo chênh lệch `v - old` cho lần đọc kế tiếp có giá trị (nếu `Kind <> 'Unmount'`) và các lần `Unmount` cùng `IntervalId` (nếu đang sửa bản ghi `Mount`), giữ nguyên `Status`.
 - **AI OCR số đục (`POST /api/moldstamp/ocr`):** nhận ảnh trực tiếp (`photo`) hoặc `counterId` (đọc `PhotoFile` từ `dbo.MoldCounter` qua `PhotoStore`). AI OCR chỉ **đề xuất** số đục mới (`fresh`) và số bộ đếm, bắt buộc người dùng kiểm tra và xác nhận trước khi lưu.
 - **Vai trò shot máy đếm:** shot từ máy đếm (`MachineShots` / `EstValue`) chỉ dùng để đối chiếu phát hiện lệch và cảnh báo, **không** dùng để ghi đè hay thay đổi giá trị shot cộng dồn trong file báo cáo khách hàng.
 - **Cảnh báo mới trong báo cáo shot khách hàng (`ShotReport.cs`):**

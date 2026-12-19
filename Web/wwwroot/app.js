@@ -619,7 +619,7 @@ function dialog(title, fields, onOk, opts) {
       if (!all.length || all[all.length - 1] === ov) { e.preventDefault(); cancel(); }
     }
   }
-  var ok = btn(opts.okText || 'Lưu', submit, 'primary');
+  var ok = btn(opts.okText || 'Lưu', submit, opts.okCls || 'primary', opts.okIcon);
   function submit() {
     if (ok.disabled) return;                                   // Enter khi đang gửi: không gửi lần 2 (24/11/2026)
     var v = {};
@@ -1012,7 +1012,7 @@ function closeFloating() {
 function stopPage() {
   if (state.cleanup) { try { state.cleanup(); } catch (e) { } state.cleanup = null; }
   if (state.ctx) { try { state.ctx.dispose(); } catch (e) { } state.ctx = null; }
-  state.csTodo = null;
+  state.csTodo = null; state.csQr = null;
   closeFloating();
 }
 /** Đăng xuất / hết phiên: dừng mọi timer của khung và xóa dữ liệu của người dùng cũ (máy dùng chung). */
@@ -1020,7 +1020,7 @@ function stopShellTimers() {
   if (typeof aiChatStop === 'function') aiChatStop();
   ['msTimer', 'dtTimer', 'csTimer', 'bellTimer', 'csqTimer', 'agentTimer'].forEach(function (k) { if (state[k] && state[k].stop) state[k].stop(); state[k] = null; });
   if (state.csqOnline) { window.removeEventListener('online', state.csqOnline); state.csqOnline = null; }
-  state.msOn = false; state.dtOn = false; state.csOn = false; state.agentOn = false; state.csSum = null; state.csTodo = null; state.csqN = 0; state.csqEl = null;
+  state.msOn = false; state.dtOn = false; state.csOn = false; state.agentOn = false; state.csSum = null; state.csTodo = null; state.csQr = null; state.csqN = 0; state.csqEl = null;
   Object.keys(BADGE).forEach(function (k) { delete BADGE[k]; });
   _csFlagsCache = null;
 }
@@ -1227,7 +1227,7 @@ function shellBuild() {
   if (canView(pageById('moldshot')) && canCreate('moldshot')) {
     state.msOn = true; state.msTimer = pollLoop(function () { if (!state.user) { state.msTimer.stop(); return; } return refreshMsBadge(); }, 120000, true);
   }
-  if (links.checksheet) {                                           // việc check sheet cần chú ý (24/11/2026)
+  if (canView(pageById('checksheet'))) {                              // việc check sheet cần chú ý (24/11/2026)
     state.csOn = true; state.csTimer = pollLoop(function () { if (!state.user) { state.csTimer.stop(); return; } return refreshCsBadge(); }, 120000, true);
   }
   if (canView(pageById('handover'))) {                              // bản nháp bàn giao ca & cảnh báo AI (06/12/2026)
@@ -1484,9 +1484,11 @@ function pageOverview(page, params, ctx) {
           h('div', { class: 'line dim', style: st === 3 || st === 0 ? 'color:' + S.color : poTxt && noteText === poTxt && poShort <= 0 ? 'color:var(--run)' : '', title: poTitle,   /* đủ PO tuần → chữ xanh (15/12/2026) */ text: noteText || ' ' })]));
       });
       clear(summary);
-      [['Đang chạy', 1, 'var(--run)'], ['Dừng', 2, 'var(--warn)'], ['Lỗi', 3, 'var(--alarm)'], ['Mất kết nối', 0, 'var(--off)']].forEach(function (x) {
-        var b = sbox(x[0], cnt[x[1]], x[2], x[0] + ' · Bấm để chỉ hiện các máy này, bấm lại để hiện tất cả');
-        b.className += ' flt' + (stFilter === x[1] ? ' on' : ''); b.onclick = function () { stFilter = stFilter === x[1] ? null : x[1]; draw(false); }; summary.appendChild(b);
+      [[cnt[1] > 0 ? 'var(--run)' : 'var(--warn)', ['Chạy', 1, 'var(--run)'], ['Dừng', 2, 'var(--warn)']],
+       [cnt[3] > 0 ? 'var(--alarm)' : 'var(--off)', ['Lỗi', 3, 'var(--alarm)'], ['Mất kết nối', 0, 'var(--off)']]].forEach(function (d) {   // thẻ đôi Chạy | Dừng và Lỗi | Mất kết nối, bấm từng nửa để lọc (15/12/2026)
+        summary.appendChild(h('div', { class: 'sbox dual', style: 'border-left-color:' + d[0] }, d.slice(1).map(function (x) {
+          return h('div', { class: 'half' + (stFilter === x[1] ? ' on' : ''), style: 'cursor:pointer', title: x[0] + ' · Bấm để chỉ hiện các máy này, bấm lại để hiện tất cả', onclick: function () { stFilter = stFilter === x[1] ? null : x[1]; draw(false); } }, [h('div', { class: 't', style: 'white-space:normal', text: x[0] }), h('div', { class: 'v', style: 'color:' + x[2], text: cnt[x[1]] })]);
+        })));
       });
       var oeeAll = null, wA = null, wP = null, wQ = null;
       if (hasW) {
@@ -2276,12 +2278,13 @@ function pageMachine(page, params) {
         m.AlarmText ? h('div', { class: 'warn', text: 'Lỗi: ' + m.AlarmText }) : null,
         // 21/11/2026: mọi thao tác cho máy này ngay tại đây (mở từ Tổng quan hoặc Quét QR máy) – trang đích chọn sẵn máy / khuôn đang lắp
         h('div', { class: 'mbtns' }, [
-          canGo('molds') && canCreate('molds') ? btn('⇄ Thay khuôn', go('#molds?machine=' + m.MachineId), 'primary') : null,
-          canGo('moldshot') && m.MoldCode ? btn('▤ Nhập shot khuôn', go('#moldshot?machine=' + m.MachineId + '&_=' + Date.now()), canCreate('moldshot') ? 'primary' : '') : null,
-          canGo('moldshot') && canCreate('moldshot') && m.MoldCode ? btn('Lịch sử nhập shot', go('#moldshot?machine=' + m.MachineId + '&hist=1&_=' + Date.now())) : null,
-          canGo('downtime') ? btn('⏸ Lý do dừng', go('#downtime?machine=' + m.MachineId), canCreate('downtime') ? 'primary' : '') : null,
-          canGo('molds') ? btn('Lịch sử thay khuôn', go('#molds?machine=' + m.MachineId + '&hist=1&_=' + Date.now())) : null,
-          btn('Tra cứu thông số', go('#lookup?machine=' + m.MachineId))])]));
+          canGo('molds') && canCreate('molds') ? btn('Thay khuôn', go('#molds?machine=' + m.MachineId), 'primary', 'replace') : null,
+          canGo('molds') && canCreate('molds') && m.MoldCode ? btn('Đổi mã hàng', function () { runItemDialog({ machineId: m.MachineId }); }, 'primary', 'tags') : null,
+          canGo('moldshot') && m.MoldCode ? btn('Nhập shot khuôn', go('#moldshot?machine=' + m.MachineId + '&_=' + Date.now()), canCreate('moldshot') ? 'primary' : '', 'numbers') : null,
+          canGo('moldshot') && canCreate('moldshot') && m.MoldCode ? btn('Lịch sử nhập shot', go('#moldshot?machine=' + m.MachineId + '&hist=1&_=' + Date.now()), '', 'file-digit') : null,
+          canGo('downtime') ? btn('Lý do dừng', go('#downtime?machine=' + m.MachineId), canCreate('downtime') ? 'primary' : '', 'player-pause') : null,
+          canGo('molds') ? btn('Lịch sử thay khuôn', go('#molds?machine=' + m.MachineId + '&hist=1&_=' + Date.now()), '', 'history') : null,
+          btn('Tra cứu thông số', go('#lookup?machine=' + m.MachineId), '', 'adjustments-horizontal')])]));
     }
     // --- dải trạng thái theo thời gian
     var tl = h('div', { class: 'tl' }), stops = [];
@@ -2491,7 +2494,7 @@ function pageMolds(page, params) {
         if (Math.abs(w - n.lastValue) > 50) checks.push({ box: newBox, text: 'Khuôn lắp vào ' + n.name + ': đọc ' + num(w) + ', lần trước ' + num(n.lastValue) + ' (lệch ' + num(w - n.lastValue) + ').' });
       }
     }
-    var doSave = function (forceFlag) {
+    var doSave = function (forceFlag, bigFlag) {
       if (checkBackdateUi() && backReason.value.trim().length < 5) {
         toast('Ghi lùi quá ' + (sysv('smedMaxBackdateMin') || 120) + ' phút – nhập lý do ghi lùi (từ 5 ký tự).', true);
         backReason.focus(); return;
@@ -2500,7 +2503,7 @@ function pageMolds(page, params) {
         var body = {
           machineId: machine.value, action: act.value, moldId: un ? null : mold.value, startTime: t.value, note: note.value,
           changeType: un ? 'PLANNED' : changeType.value, technician: techSel.value, backdateReason: backReason.value.trim(),
-          force: !!forceFlag
+          force: !!forceFlag, bigDevOk: bigFlag ? 1 : null
         };
         if (useOld) { body.oldValue = oldBox.value(); body.oldPhoto = oldBox.photo(); body.oldReset = oldBox.reset(); body.oldReason = oldBox.reason; body.oldQr = oldBox.qr(); body.oldSkip = skOld; if (body.oldPhoto && !skOld) ocrBody(body, oldBox.ocr(), 'old'); }
         if (useNew) { body.newValue = newBox.value(); body.newPhoto = newBox.photo(); body.newReset = newBox.reset(); body.newReason = newBox.reason; body.newQr = newBox.qr(); body.newSkip = skNew; if (body.newPhoto && !skNew) ocrBody(body, newBox.ocr(), 'new'); }
@@ -2518,9 +2521,10 @@ function pageMolds(page, params) {
           }
         });
       }).catch(function (e) {
+        if (bigDevAsk(e, function () { doSave(forceFlag, true); })) { setBusy(saveBtn, false); return; }
         if (e && e.message && e.message.indexOf('RUNNING_GUARD:') === 0) {
           setBusy(saveBtn, false);
-          confirmDlg(e.message.slice('RUNNING_GUARD:'.length), { okText: 'Vẫn ghi nhận', danger: true }).then(function (ok) { if (ok) doSave(true); });
+          confirmDlg(e.message.slice('RUNNING_GUARD:'.length), { okText: 'Vẫn ghi nhận', danger: true }).then(function (ok) { if (ok) doSave(true, bigFlag); });
           return;
         }
         if (e) fail(e);
