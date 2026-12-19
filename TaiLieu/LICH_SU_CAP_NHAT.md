@@ -8,6 +8,20 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (q) – Tối ưu 6 điểm tác vụ chạy ngầm + tách partial class C# < 1.000 dòng + sửa tràn dọc lịch sử chu kỳ 375 px (gói `2026-12-19q_tu_dong_ck_va_toi_uu`, chỉ Web)
+**Giờ cài**: 2026-12-19 22:37 – THÀNH CÔNG. **Backup**: `C:\InjectionMES\Backup\2026-12-19q_tu_dong_ck_va_toi_uu_20261219_223726`.
+**Lý do**: anh Sơn duyệt tối ưu 6 điểm sau đợt kiểm tra các hàm chạy ngầm `MesWeb` (`Program.StartServer`) và dọn nợ 4 tệp C# vượt 1.000 dòng, đồng thời khắc phục lỗi tràn dọc bảng Lịch sử chu kỳ chuẩn ở màn hình 375 px (đã ghi nhận ở gói 19p).
+**Nội dung**:
+- Lệch pha khởi động 12 timer `MesWeb` (`5s, 15s, 25s, 35s, 45s, 55s, 70s, 85s, 100s, 130s, 165s, 300s`), xóa 4 cụm nổ cùng lúc.
+- `Program.cs`: đưa `PhotoStore.MigrateOld()` và `LoginThrottle.Seed()` sang nền (`ThreadPool`) để không chặn `ServiceBase.OnStart()`.
+- `Backup.cs`, `Notify.cs`: cache `Installed()` (bỏ ~5.760 truy vấn `SELECT OBJECT_ID` thừa/ngày); bổ sung `Interlocked` chống chồng cho `BackupApi.Tick()` và `PhotoStore.CleanOld()`.
+- `CommMonitor.cs`: giới hạn tối đa 8 luồng ping song song (`Parallel.ForEach MaxDegreeOfParallelism = 8`, trần 20 s) thay 37 `Task.Run`; sửa log cứng `"45 ngày"` / `"90 ngày"` (`CommMonitor.cs`, `Notify.cs`) sang in đúng biến cài đặt `keep` / `keepNotifyDays`.
+- Tách 4 tệp C# vượt 1.000 dòng về dưới 1.000 dòng (`100%` tệp C# < 1.000 dòng): `Api.Downtime.Unassigned.cs`, `Analysis.Cycles.cs`, `ShotReport.Formats.Uil.cs`, `MoldShot.Readings.Crud.cs` (+ `MesWeb.csproj`).
+- `app.css`: bọc `.cyc-hist .tablewrap { max-height: 260px; }` trong `@media (min-width: 761px)` (hết tràn dọc trên điện thoại 375 px; mã phiên bản giao diện `d1d860a8`).
+- Tài liệu: `TIEN_DO_LO_TRINH.md`, `AGENTS.md`, `TIEP_TUC.md`. Không đổi SQL, không dừng `MesCollector`.
+**Kiểm tra**: MSBuild Release x86 0 lỗi; Unit Test 11/11 PASS; `ChuTrinh.ps1` trên `MES_THU` 7 trang (`analysis, downtime, moldshot, shotreport, comm, backup, syscfg`) × 3 cỡ – 0 lỗi; `KiemTraApi.mjs` 61 endpoint + 5 kiểm thử hệ thống/bảo mật – 0 lỗi. Sau cài: 4 dịch vụ `Running`, `/api/health` 200 OK (`dbMs: 0`, `collectorLagSec: 0`), log khởi động không lỗi.
+**Quay lại**: dừng `MesWeb`, chép `Backup\2026-12-19q_tu_dong_ck_va_toi_uu_20261219_223726\Web` vào `C:\InjectionMES\Web`.
+
 ## 2026-12-19 (p) – Shot khuôn: nới ngưỡng lệch DƯƠNG bộ đếm khuôn + Phân tích: tự động áp dụng chu kỳ chuẩn (gói `2026-12-19p_lech_duong_chu_ky_tu_dong`, chỉ Web)
 **Giờ cài**: 2026-12-19 22:23 – THÀNH CÔNG. **Backup**: `C:\InjectionMES\Backup\2026-12-19p_lech_duong_chu_ky_tu_dong_20261219_222330`.
 **Lý do**: anh Sơn 19/12: bộ đếm khuôn tăng cả khi đóng/mở khuôn bằng tay nên thường cao hơn shot máy → hạn chế xác nhận số lệch ít (ca J16775 tháo khuôn +329 / 609 shot máy phải xác nhận). Gộp gói tự áp chu kỳ chuẩn của phiên song song (commit 90c5d2b).
@@ -3780,3 +3794,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19o_anh_cat_khoanh_tay** lúc 2026-12-19 22:14:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19o_anh_cat_khoanh_tay_20261219_221442`
 
 > **Đã cài gói 2026-12-19p_lech_duong_chu_ky_tu_dong** lúc 2026-12-19 22:23:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19p_lech_duong_chu_ky_tu_dong_20261219_222330`
+
+> **Đã cài gói 2026-12-19q_tu_dong_ck_va_toi_uu** lúc 2026-12-19 22:37:40 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19q_tu_dong_ck_va_toi_uu_20261219_223726`

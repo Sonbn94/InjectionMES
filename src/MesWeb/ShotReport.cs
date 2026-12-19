@@ -528,7 +528,7 @@ namespace MesWeb
         // ================================================================== tự tạo hằng ngày
         public static void StartAuto()
         {
-            _timer = new Timer(_ => Tick(), null, TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(5));
+            _timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(130), TimeSpan.FromMinutes(5));
         }
 
         static int _busy;

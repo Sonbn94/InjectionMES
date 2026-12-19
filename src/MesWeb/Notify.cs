@@ -227,7 +227,13 @@ namespace MesWeb
             }
         }
 
-        static bool Installed() { try { return Sql.Scalar("SELECT OBJECT_ID(N'dbo.Notification')") is int; } catch { return false; } }
+        static bool? _installed; static DateTime _instChecked;
+        static bool Installed()
+        {
+            if (_installed == true || (_installed.HasValue && (DateTime.Now - _instChecked).TotalSeconds < 60)) return _installed.Value;
+            try { _installed = Sql.Scalar("SELECT OBJECT_ID(N'dbo.Notification')") is int; } catch { _installed = false; }
+            _instChecked = DateTime.Now; return _installed.Value;
+        }
         static object NeedTables() { throw new ApiException(503, "Chưa cài Database\\24_ThongBao.sql."); }
 
         // ================================================================== API
@@ -424,7 +430,7 @@ namespace MesWeb
         static DateTime _lastErr = DateTime.MinValue, _cleaned = DateTime.MinValue;
         static bool _missingLogged;
 
-        public static void Start() { _timer = new Timer(_ => Tick(), null, 60000, 30000); }
+        public static void Start() { _timer = new Timer(_ => Tick(), null, 70000, 30000); }
 
         internal class Incident { public string Key; public int? MachineId; public int Id; public Dictionary<string, string> Vars = new Dictionary<string, string>(); }
 
@@ -473,8 +479,9 @@ namespace MesWeb
                 if (_cleaned != DateTime.Today)
                 {
                     _cleaned = DateTime.Today;
-                    int n = Sql.Exec("DELETE dbo.Notification WHERE CreatedAt < DATEADD(day, -@k, SYSDATETIME())", "@k", InjectionCollector.Core.SysSettings.Int("keepNotifyDays"));
-                    if (n > 0) Program.Log("Thông báo: đã xóa " + n + " thông báo cũ hơn 90 ngày.");
+                    int keepDays = InjectionCollector.Core.SysSettings.Int("keepNotifyDays");
+                    int n = Sql.Exec("DELETE dbo.Notification WHERE CreatedAt < DATEADD(day, -@k, SYSDATETIME())", "@k", keepDays);
+                    if (n > 0) Program.Log("Thông báo: đã xóa " + n + " thông báo cũ hơn " + keepDays + " ngày.");
                 }
             }
             catch (Exception ex) { LogErr("Thông báo: " + ex.Message); }

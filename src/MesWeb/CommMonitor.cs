@@ -49,7 +49,7 @@ namespace MesWeb
         public static void Start()
         {
             try { _cpu = new PerformanceCounter("Processor", "% Processor Time", "_Total"); _cpu.NextValue(); } catch { _cpu = null; }
-            _timer = new Timer(_ => Tick(), null, 20000, 60000);
+            _timer = new Timer(_ => Tick(), null, 15000, 60000);
         }
 
         static void Tick()
@@ -59,11 +59,11 @@ namespace MesWeb
             {
                 if (!Installed()) return;
                 var minute = DateTime.Now; minute = new DateTime(minute.Year, minute.Month, minute.Day, minute.Hour, minute.Minute, 0);
-                // --- ping từng máy (song song)
+                // --- ping từng máy (giới hạn tối đa 8 luồng song song, tránh chiếm 37 luồng ThreadPool cùng lúc)
                 var machines = Sql.Query("SELECT MachineId, IpAddress FROM dbo.Machine WHERE Enabled = 1 AND IpAddress IS NOT NULL AND LTRIM(RTRIM(IpAddress)) <> ''").Rows.Cast<DataRow>()
                                   .Select(r => new { Id = Convert.ToInt32(r["MachineId"]), Ip = ((string)r["IpAddress"]).Trim() }).ToList();
-                var tasks = machines.Select(m => Task.Run(() => PingOne(m.Id, m.Ip, minute))).ToArray();
-                try { Task.WaitAll(tasks, 15000); } catch { }
+                var pingTask = Task.Run(() => Parallel.ForEach(machines, new ParallelOptions { MaxDegreeOfParallelism = 8 }, m => PingOne(m.Id, m.Ip, minute)));
+                try { pingTask.Wait(20000); } catch { }
                 // --- máy chủ
                 SampleSystem(minute);
                 if (_cleaned != DateTime.Today)
@@ -71,7 +71,7 @@ namespace MesWeb
                     _cleaned = DateTime.Today;
                     int keep = InjectionCollector.Core.SysSettings.Int("commKeepDays");   // Cài đặt hệ thống (26/11/2026)
                     int n = Sql.Exec("DELETE dbo.CommStat WHERE At < DATEADD(day, -@k, SYSDATETIME()); DELETE dbo.SysStat WHERE At < DATEADD(day, -@k, SYSDATETIME())", "@k", keep);
-                    Program.Log("Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.");
+                    if (n > 0) Program.Log("Giám sát truyền thông: đã dọn " + n + " dòng cũ hơn " + keep + " ngày.");
                 }
             }
             catch (Exception ex) { LogErr("Giám sát truyền thông: " + ex.Message); }

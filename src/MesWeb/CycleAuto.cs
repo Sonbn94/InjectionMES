@@ -21,7 +21,7 @@ namespace MesWeb
         internal static void Start()
         {
             if (_timer != null) return;
-            _timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(120), TimeSpan.FromMinutes(30));
+            _timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(165), TimeSpan.FromMinutes(30));
         }
 
         internal static void StopTimer()

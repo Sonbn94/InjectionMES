@@ -840,7 +840,7 @@ table.shgrid th { text-align: center; }
 .cyc-mob-apply { display: none; }
 .cyc-hist { margin-top: 10px; }
 .cyc-hist h4 { margin: 0 0 6px; font-size: 14px; }
-.cyc-hist .tablewrap { max-height: 260px; }
+@media (min-width: 761px) { .cyc-hist .tablewrap { max-height: 260px; } }
 @media (max-width: 760px) {
   .anatabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; border: 0; margin-bottom: 8px; }
   .anatabs button { flex-direction: column; gap: 2px; padding: 7px 2px; font-size: 12.5px; line-height: 1.15; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }

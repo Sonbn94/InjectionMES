@@ -1,8 +1,8 @@
 /* InjectionMES – service worker (chỉ chạy khi trang mở bằng HTTPS).
    Giao diện: lấy mới từ server trước, mất mạng thì dùng bản đã lưu. API: luôn hỏi server, không lưu. */
-var CACHE = 'mes-shell-1dda1ab5';
-/* DongGoi.ps1 thay 1dda1ab5 bằng mã băm app.js+app.css trong BẢN COPY vào gói; chạy trực tiếp từ nguồn thì chuỗi này vô hại. */
-var SHELL = ['/', '/index.html', '/js/ai-chat.js?v=1dda1ab5', '/js/fanuc-screen.js?v=1dda1ab5', '/js/sumi-screen.js?v=1dda1ab5', '/js/xlsx-io.js?v=1dda1ab5', '/js/checksheet-equip.js?v=1dda1ab5', '/js/checksheet.js?v=1dda1ab5', '/js/oee-shothour.js?v=1dda1ab5', '/js/kpi-equip.js?v=1dda1ab5', '/js/downtime-handover.js?v=1dda1ab5', '/js/moldshot-qr.js?v=1dda1ab5', '/js/catalog-qrgen.js?v=1dda1ab5', '/js/sys-upload-users.js?v=1dda1ab5', '/js/sys-config-backup.js?v=1dda1ab5', '/js/analysis-rejects.js?v=1dda1ab5', '/js/reports-comm.js?v=1dda1ab5', '/app.js?v=1dda1ab5', '/app.css?v=1dda1ab5', '/manifest.webmanifest', '/favicon.ico', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/tabler-icons.json', '/jsQR.js'];
+var CACHE = 'mes-shell-d1d860a8';
+/* DongGoi.ps1 thay d1d860a8 bằng mã băm app.js+app.css trong BẢN COPY vào gói; chạy trực tiếp từ nguồn thì chuỗi này vô hại. */
+var SHELL = ['/', '/index.html', '/js/ai-chat.js?v=d1d860a8', '/js/fanuc-screen.js?v=d1d860a8', '/js/sumi-screen.js?v=d1d860a8', '/js/xlsx-io.js?v=d1d860a8', '/js/checksheet-equip.js?v=d1d860a8', '/js/checksheet.js?v=d1d860a8', '/js/oee-shothour.js?v=d1d860a8', '/js/kpi-equip.js?v=d1d860a8', '/js/downtime-handover.js?v=d1d860a8', '/js/moldshot-qr.js?v=d1d860a8', '/js/catalog-qrgen.js?v=d1d860a8', '/js/sys-upload-users.js?v=d1d860a8', '/js/sys-config-backup.js?v=d1d860a8', '/js/analysis-rejects.js?v=d1d860a8', '/js/reports-comm.js?v=d1d860a8', '/app.js?v=d1d860a8', '/app.css?v=d1d860a8', '/manifest.webmanifest', '/favicon.ico', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/tabler-icons.json', '/jsQR.js'];
 var NET_WAIT_MS = 4000;
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

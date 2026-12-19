@@ -28,7 +28,7 @@ namespace MesWeb
 
         public static void Start()
         {
-            _timer = new Timer(_ => Tick(), null, 20000, 60000);
+            _timer = new Timer(_ => Tick(), null, 25000, 60000);
         }
 
         internal static void TriggerNow()

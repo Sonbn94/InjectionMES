@@ -4,7 +4,7 @@
 > Quy trình & luật dùng chung 2 AI: `..\AGENTS.md` (`..\CLAUDE.md`, `..\GEMINI.md`) + `.claude\skills\` (Antigravity nạp qua `.agents\skills.json`, công cụ tìm hàm `CongCu\TimHam.ps1`). Kiến trúc / quy ước / edge-case: `.claude\skills\injection-mes\`. Tính năng: `TINH_NANG.md`. Hướng mở rộng: `KeHoach\KE_HOACH_MO_RONG.md`.
 
 ## 1. Người dùng & môi trường
-- anh Sơn (KB Tech), trả lời tiếng Việt, ngắn gọn. Thích tự commit + **tự push** lên GitHub sau mỗi lần sửa đã kiểm tra.
+- anh Sơn (KB Tech), trả lời tiếng Việt, ngắn gọn. **Khi anh Sơn cho phép cài đặt → tự động làm trọn chuỗi: đóng gói → cài lên bản thật → ghi `LICH_SU_CAP_NHAT.md` → `git commit` → `git push` lên GitHub** (anh Sơn chốt 19/12/2026).
 - Claude chạy thẳng trên SERVER `C:\InjectionMES` (máy INJ-MES-SERVER) từ 18/11/2026; remote `https://github.com/Sonbn94/InjectionMES`, nhánh `master`, git user repo-local "InjectionMES Server".
 - MSBuild: `C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe` (hoặc `Scripts\build.bat`). sqlcmd chạy từ PowerShell: `sqlcmd -S "localhost\SQLEXPRESS01" -E -d MES` (từ Bash lỗi kết nối).
 - Dịch vụ: `MesCollector` (tên cũ `InjectionCollector`), `MesWeb` (HTTP 8080, HTTPS 8443 cho camera / app, có `/api/health`), `Grafana`, `MSSQL$SQLEXPRESS01`. Tác vụ: `InjectionMES_AgentWorker`, `InjectionMES_AgentDreaming`, `InjectionMES Backup`.

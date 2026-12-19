@@ -214,7 +214,7 @@ namespace MesWeb
         /// <summary>Gọi usp_MoldConditionSnapshot mỗi 60 giây (lần đầu sau 30 giây).</summary>
         public static void StartAuto()
         {
-            _timer = new Timer(_ => Tick(), null, 30000, 60000);
+            _timer = new Timer(_ => Tick(), null, 35000, 60000);
         }
 
         static void Tick()

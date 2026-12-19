@@ -134,10 +134,17 @@ namespace MesWeb
             });
         }
 
-        static bool Installed() { try { return Convert.ToInt32(Sql.Scalar("SELECT CASE WHEN OBJECT_ID(N'dbo.BackupRun') IS NULL THEN 0 ELSE 1 END")) == 1; } catch { return false; } }
+        static bool? _installed; static DateTime _instChecked;
+        static bool Installed()
+        {
+            if (_installed == true || (_installed.HasValue && (DateTime.Now - _instChecked).TotalSeconds < 60)) return _installed.Value;
+            try { _installed = Convert.ToInt32(Sql.Scalar("SELECT CASE WHEN OBJECT_ID(N'dbo.BackupRun') IS NULL THEN 0 ELSE 1 END")) == 1; } catch { _installed = false; }
+            _instChecked = DateTime.Now; return _installed.Value;
+        }
         static void Need() { if (!Installed()) throw new ApiException(503, "Chưa cài Database\\41_SaoLuuWeb.sql."); }
 
         static Timer _timer;
+        static int _tickBusy;
         /// <summary>03/12/2026 (D4.6): dừng timer nền khi tắt dịch vụ.</summary>
         internal static void StopTimer() { var t = _timer; _timer = null; if (t != null) t.Dispose(); }
         static Process _curProc;
@@ -147,11 +154,12 @@ namespace MesWeb
         {
             // lần chạy dở dang do dịch vụ dừng / khởi động lại (luồng sao lưu mất theo) → đánh dấu lỗi, không treo "đang chạy"
             try { if (Installed()) Sql.Exec("UPDATE dbo.BackupRun SET EndAt = SYSDATETIME(), Error = N'Dừng giữa chừng (MesWeb khởi động lại).' WHERE EndAt IS NULL"); } catch (Exception ex) { LogErr("dọn trạng thái treo khi khởi động: " + ex.Message); }
-            _timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(30));
+            _timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(100), TimeSpan.FromSeconds(30));
         }
 
         static void Tick()
         {
+            if (Interlocked.Exchange(ref _tickBusy, 1) == 1) return;
             try
             {
                 if (_running != null || !Installed()) return;
@@ -163,6 +171,7 @@ namespace MesWeb
                 StartJob("Auto", null, null);
             }
             catch (Exception ex) { LogErr("lịch: " + ex.Message); }
+            finally { Interlocked.Exchange(ref _tickBusy, 0); }
         }
 
         static DateTime _lastErr = DateTime.MinValue;

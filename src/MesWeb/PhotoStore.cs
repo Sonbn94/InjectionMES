@@ -125,6 +125,7 @@ namespace MesWeb
 
         // ================================================================== dọn ảnh quá hạn (mọi mục)
         static System.Threading.Timer _cleanup;
+        static int _cleanBusy;
         /// <summary>03/12/2026 (D4.6): dừng timer nền khi tắt dịch vụ.</summary>
         internal static void StopTimer() { var t = _cleanup; _cleanup = null; if (t != null) t.Dispose(); }
         public static void StartCleanup()
@@ -135,6 +136,7 @@ namespace MesWeb
         /// <summary>Xóa ảnh cũ hơn PhotoKeepYears năm (mặc định 3) trong mọi mục; ảnh vùng số (_so.jpg) giữ lại để đối chiếu số đếm.</summary>
         static void CleanOld()
         {
+            if (System.Threading.Interlocked.Exchange(ref _cleanBusy, 1) == 1) return;
             try
             {
                 double years = InjectionCollector.Core.SysSettings.Num("photoKeepYears");   // Cài đặt hệ thống (26/11/2026; trước: PhotoKeepYears trong config)
@@ -146,6 +148,7 @@ namespace MesWeb
                 if (n > 0) Program.Log("Ảnh: đã xóa " + n + " ảnh cũ hơn " + years + " năm.");
             }
             catch (Exception ex) { Program.Log("Ảnh: lỗi dọn ảnh cũ: " + ex.Message); }
+            finally { System.Threading.Interlocked.Exchange(ref _cleanBusy, 0); }
         }
 
         // ================================================================== chuyển ảnh theo cách lưu cũ (1 lần, lúc khởi động)

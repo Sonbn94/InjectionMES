@@ -1,18 +1,31 @@
-﻿CẬP NHẬT – 2026-12-19 22:23:30
-Gói: 2026-12-19p_lech_duong_chu_ky_tu_dong
+﻿CẬP NHẬT – 2026-12-19 22:37:26
+Gói: 2026-12-19q_tu_dong_ck_va_toi_uu
 Lý do / nội dung:
    Ngày: 19/12/2026
-   Lý do: anh Sơn duyệt 19/12: (1) bộ đếm khuôn tăng cả khi đóng/mở khuôn bằng tay → nới ngưỡng lệch DƯƠNG, hạn chế xác nhận số lệch ít; (2) gộp gói tự động áp dụng chu kỳ chuẩn theo thực tế (phiên song song, đã commit 90c5d2b).
+   Lý do: Tự động áp dụng chu kỳ chuẩn theo thực tế (>= 1000 shot, giảm 2-50%), tách ngưỡng lệch dương bộ đếm khuôn, và tối ưu 6 điểm tác vụ chạy ngầm + tách partial class C# < 1000 dòng (anh Sơn duyệt cài).
    Thay đổi:
-   - MesWeb.exe: MoldShot.Readings.cs Deviates + đánh giá lệch: lệch dương dùng moldDevPlusShots (500) / moldDevPlusPct (20%), lệch âm giữ moldDevShots / moldDevPct; MoldTagOcr.Providers.cs cảnh báo OCR nghi sai dùng cùng ngưỡng; SysSettings 2 ô mới nhóm Shot khuôn.
-   - MesWeb.exe: CycleAuto.cs tự áp chu kỳ chuẩn khi trung vị thực tế nhanh hơn (cycAuto*), Analysis.cs, Program.cs, SystemSettings.cs.
-   - js\sys-config-backup.js (nhóm 2 ô lệch dương), js\analysis-rejects.js, huongdan.html.
-   Không SQL. Không dừng InjectionCollector.
+   - CycleAuto.cs + Analysis.Cycles.cs + SysSettings.cs + SystemSettings.cs: tác vụ nền mỗi 30 phút tự cập nhật Mold.StdCycleSec (nguồn 'auto' vào MoldStdCycleHist + AuditLog, không tính lại OEE ngày cũ); 5 cấu hình động cycAuto*.
+   - MoldShot.cs, MoldShot.Readings.cs, MoldTagOcr.Providers.cs, sys-config-backup.js: tách ngưỡng lệch dương riêng cho bộ đếm khuôn (moldDevPlusShots=500, moldDevPlusPct=20%).
+   - Tối ưu 12 tác vụ chạy ngầm MesWeb: lệch pha khởi động timer, đưa PhotoStore.MigrateOld/LoginThrottle.Seed sang nền khỏi OnStart, cache Installed() ở Backup/Notify, thêm Interlocked cho Backup/PhotoStore, giới hạn 8 luồng ping ở CommMonitor, sửa log cứng ngày giữ.
+   - Tách partial class đưa 100% file C# < 1000 dòng (Api.Downtime.Unassigned.cs, Analysis.Cycles.cs, ShotReport.Formats.Uil.cs, MoldShot.Readings.Crud.cs).
+   - analysis-rejects.js, app.css, huongdan.html: hộp thoại Cài đặt tự động áp chuẩn, nguồn 'Tự động áp dụng', sửa tràn dọc .cyc-hist trên điện thoại 375px.
+   Không đổi SQL. Không dừng MesCollector.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-19p_lech_duong_chu_ky_tu_dong_20261219_222330\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-19q_tu_dong_ck_va_toi_uu_20261219_223726\Web
    + MesWeb.exe
+   + wwwroot\app.css
    + wwwroot\app.js
+   + wwwroot\apple-touch-icon.png
+   + wwwroot\favicon.ico
    + wwwroot\huongdan.html
+   + wwwroot\icon-192.png
+   + wwwroot\icon-512.png
+   + wwwroot\icon-maskable-512.png
+   + wwwroot\index.html
+   + wwwroot\jsQR.js
+   + wwwroot\manifest.webmanifest
+   + wwwroot\sw.js
+   + wwwroot\tabler-icons.json
    + wwwroot\huongdan-img\02_dang_nhap_dien.jpg
    + wwwroot\huongdan-img\04_doi_mat_khau_dien.jpg
    + wwwroot\huongdan-img\06_tong_quan.jpg
@@ -70,12 +83,12 @@ Lý do / nội dung:
    Web http://localhost:8080 trả lời: 200
    Health: DB=ok (0ms), MesCollector=ok (lag 0s)
    5 dòng cuối web_20261219.log:
-     2026-12-19 22:14:50 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1126 dòng KH ca, 82 mã, ngày 04/11–01/01, PO tuần 45 mã, PO SX 39 mã (bỏ 1 mã PO SX < 50% ca), bỏ 100 mã không Injection
-     2026-12-19 22:15:14 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
-     2026-12-19 22:23:30 === MesWeb đã dừng ===
-     2026-12-19 22:23:35 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-19 22:23:35 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-19 22:35:14 Đã nhận log KakaoTalk QC: KakaoTalk_20261219_223502_auto.txt (2789433 byte, IP fe80::434b:adf3:b31b:7ffc%8)
+     2026-12-19 22:37:26 === MesWeb đã dừng ===
+     2026-12-19 22:37:35 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-19 22:37:35 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-19 22:37:36 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1126 dòng KH ca, 82 mã, ngày 04/11–01/01, PO tuần 45 mã, PO SX 39 mã (bỏ 1 mã PO SX < 50% ca), bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19p_lech_duong_chu_ky_tu_dong_20261219_222330\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19q_tu_dong_ck_va_toi_uu_20261219_223726\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

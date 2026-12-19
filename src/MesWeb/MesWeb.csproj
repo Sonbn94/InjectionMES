@@ -53,6 +53,7 @@
     <Compile Include="WebServer.cs" />
     <Compile Include="Api.cs" />
     <Compile Include="Api.Downtime.cs" />
+    <Compile Include="Api.Downtime.Unassigned.cs" />
     <Compile Include="Api.MoldChange.cs" />
     <Compile Include="Api.Catalog.cs" />
     <Compile Include="Auth.cs" />
@@ -62,6 +63,7 @@
     <Compile Include="Access.cs" />
     <Compile Include="MoldShot.cs" />
     <Compile Include="MoldShot.Readings.cs" />
+    <Compile Include="MoldShot.Readings.Crud.cs" />
     <Compile Include="MoldStamp.cs" />
     <Compile Include="PhotoStamp.cs" />
     <Compile Include="PhotoStore.cs" />
@@ -77,7 +79,9 @@
     <Compile Include="XlsxWriter.cs" />
     <Compile Include="ShotReport.cs" />
     <Compile Include="ShotReport.Formats.cs" />
+    <Compile Include="ShotReport.Formats.Uil.cs" />
     <Compile Include="Analysis.cs" />
+    <Compile Include="Analysis.Cycles.cs" />
     <Compile Include="CycleAuto.cs" />
     <Compile Include="KpiEquip.cs" />
     <Compile Include="KpiEquip.Export.cs" />

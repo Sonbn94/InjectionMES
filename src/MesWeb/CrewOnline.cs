@@ -69,7 +69,7 @@ namespace MesWeb
         public static void Start()
         {
             if (_timer != null) return;
-            _timer = new Timer(Tick, null, 60000, 300000);
+            _timer = new Timer(Tick, null, 85000, 300000);
         }
 
         public static void StopTimer()

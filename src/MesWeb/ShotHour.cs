@@ -74,7 +74,7 @@ namespace MesWeb
 
         public static void Start()
         {
-            _timer = new Timer(_ => Tick(), null, 45000, 300000);
+            _timer = new Timer(_ => Tick(), null, 55000, 300000);
         }
 
         static void Tick()
