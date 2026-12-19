@@ -14,7 +14,7 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 **Nội dung**: `MoldShot.Readings.cs` `ApplyValueEdit` – sửa số một lần đọc thì dời `ExpectedValue`/`Deviation` của lần đọc kế tiếp (không phải Tháo) và lần Tháo cùng lần lắp (khi sửa số Lắp), không đổi trạng thái. `Evaluate` – số lệch ước tính ≥ `moldBigDevShots` (mới, mặc định 100.000, 0 = tắt, nhóm Khuôn) trả lỗi `BIG_DEV:`; giao diện (đọc kiểm tra, hộp Đọc kiểm tra/PM, form Thay khuôn) hiện hộp hỏi "Số đúng, vẫn ghi" rồi gửi lại với `bigDevOk`. HDSD + LOGIC_TINH_TOAN cập nhật.
 
-**Kiểm tra**: MSBuild 0 lỗi, node --check; MES_THU: lệch 1.000.034 không cờ → 400, có cờ → lưu Pending; sửa số 1.004.700 → 4.700 thì lần đọc sau ExpectedValue 1.004.700 → 4.700 (đã xóa dữ liệu thử); trang moldshot, molds × 3 cỡ 0 lỗi. Chưa thử trên MES_THU luồng sửa số Lắp → dời số Tháo. Dữ liệu cũ #723/#784/#789 chưa sửa.
+**Kiểm tra**: MSBuild 0 lỗi, node --check; MES_THU: lệch 1.000.034 không cờ → 400, có cờ → lưu Pending; sửa số 1.004.700 → 4.700 thì lần đọc sau ExpectedValue 1.004.700 → 4.700 (đã xóa dữ liệu thử); trang moldshot, molds × 3 cỡ 0 lỗi. Chưa thử trên MES_THU luồng sửa số Lắp → dời số Tháo. Dữ liệu cũ #723/#784/#789 đã sửa trên MES 19/12 (anh Sơn duyệt): ExpectedValue −1.000.000, Deviation còn 0 / +52 / +52.
 
 **Cài đặt**: ĐÃ CÀI 2026-12-19 08:39. Backup: `C:\InjectionMES\Backup\2026-12-19a_shot_khuon_so_lech_20261219_083921`.
 
