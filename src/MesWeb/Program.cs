@@ -35,6 +35,7 @@ namespace MesWeb
         public static void StopJobs()
         {
             try { AnalysisApi.StopRecalc(); } catch { }
+            try { CycleAutoJob.StopTimer(); } catch { }
             try { MoldConditionApi.StopTimer(); } catch { }
             try { PhotoStore.StopTimer(); } catch { }
             try { NotifyApi.StopTimer(); } catch { }
@@ -121,6 +122,7 @@ namespace MesWeb
             ShotHourApi.Start();                        // tính shot theo giờ mỗi 5 phút
             PlanSnapJob.Start();                        // ghi tiến độ KH ca / PO tuần cho Grafana mỗi phút
             ShotReportApi.StartAuto();                  // tự tạo báo cáo shot khách hàng sau giờ chốt mỗi ngày
+            CycleAutoJob.Start();                       // tự áp chu kỳ chuẩn mới khi thực tế nhanh hơn đủ số shot (19/12/2026)
             BackupApi.Start();                          // lịch sao lưu trên web (mặc định tắt – tác vụ 02:00 cũ vẫn chạy)
             Log("=== MesWeb đang chạy tại " + prefix + " ===");
             try { string cs = Sql.ConnectionString; Log("Cấu hình: " + Sql.PasswordNote); }

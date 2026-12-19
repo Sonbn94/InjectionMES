@@ -79,6 +79,7 @@ namespace MesWeb
             if (V("oeeWarnPct") > V("oeeGoodPct")) throw new ApiException(400, "OEE cảnh báo phải nhỏ hơn hoặc bằng OEE đạt.");
             if (V("moldChangeWarnMin") > V("moldChangeBadMin")) throw new ApiException(400, "Thời gian thay khuôn vàng phải nhỏ hơn đỏ.");
             if (V("smedTier1MaxTon") >= V("smedTier2MaxTon")) throw new ApiException(400, "Mốc lực kẹp Máy nhỏ phải nhỏ hơn mốc Máy trung.");
+            if (V("cycAutoMinDropPct") >= V("cycAutoMaxDropPct")) throw new ApiException(400, "Tự động áp chuẩn: mức giảm tối thiểu phải nhỏ hơn mức chặn nhiễu tối đa.");
             if (changes.Count > 0)
             {
                 string json = Json.Write(saved);

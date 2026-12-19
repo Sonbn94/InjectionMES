@@ -175,12 +175,18 @@ Cộng dồn **theo trọng số thời gian** (không lấy trung bình cộng 
 
 ### 5b. Chu kỳ chuẩn theo thời điểm hiệu lực & Chu kỳ thực tế (`19/12/2026`)
 
-*Nguồn: `Database\124_LichSuChuKyChuan.sql`, `src\MesWeb\Analysis.cs` (`Cycles`, `CyclesSeries`, `CyclesHist`, `CyclesApply`), `SysSettings.cs`*
+*Nguồn: `Database\124_LichSuChuKyChuan.sql`, `src\MesWeb\Analysis.cs` (`Cycles`, `CyclesSeries`, `CyclesHist`, `CyclesApply`), `src\MesWeb\CycleAuto.cs` (`CycleAutoJob`), `SysSettings.cs`*
 
-- **Lưu lịch sử theo khuôn (`dbo.MoldStdCycleHist`):** mỗi khuôn giữ `dbo.Mold.StdCycleSec` là giá trị hiện hành. Bảng `MoldStdCycleHist` (không FK vì gộp khuôn có xóa `Mold`) ghi nhận mốc gốc `'goc'` (`EffectiveFrom = 2000-01-01`) và mọi lần đổi (`'sua'` khi sửa ở Danh mục/OCR tag khuôn, `'cyc'` khi áp dụng từ tab Chu kỳ thực tế) qua trigger `dbo.tr_Mold_StdCycleHist` (đọc `SESSION_CONTEXT` `mes_user`, `mes_std_src`, `mes_std_note`).
+- **Lưu lịch sử theo khuôn (`dbo.MoldStdCycleHist`):** mỗi khuôn giữ `dbo.Mold.StdCycleSec` là giá trị hiện hành. Bảng `MoldStdCycleHist` (không FK vì gộp khuôn có xóa `Mold`) ghi nhận mốc gốc `'goc'` (`EffectiveFrom = 2000-01-01`) và mọi lần đổi (`'sua'` khi sửa ở Danh mục/OCR tag khuôn, `'cyc'` khi áp dụng từ tab Chu kỳ thực tế, `'auto'` khi hệ thống tự động áp dụng) qua trigger `dbo.tr_Mold_StdCycleHist` (đọc `SESSION_CONTEXT` `mes_user`, `mes_std_src`, `mes_std_note`).
 - **View hiệu lực (`dbo.vw_MoldStdCycle`):** nối `LEAD(EffectiveFrom)` thành khoảng nửa mở `[ValidFrom, ValidTo)`, loại bỏ dòng `ValidFrom = ValidTo` (nếu đổi 2 lần cùng giây), và dự phòng lấy `dbo.Mold.StdCycleSec` cho khuôn chưa có lịch sử.
 - **Áp dụng vào OEE & Shot theo giờ:** `dbo.usp_CalcOeeShift` (cắt khoảng `#mold_iv` theo `vw_MoldStdCycle`) và `dbo.usp_CalcShotHour` (lấy `StdCycleSec` tại thời điểm `s.Ts`) dùng chu kỳ chuẩn đang hiệu lực tại thời điểm shot.
-- **Không tính lại ngày cũ khi đổi chuẩn:** khi sửa `StdCycleSec` ở Danh mục, OCR tag khuôn hoặc áp dụng từ Chu kỳ thực tế, hệ thống **không** chạy lại OEE các ngày trước đó (chỉ áp dụng từ thời điểm đổi; riêng `CyclesApply` xếp tính lại `Today` cho ca đang chạy). Đổi **`Cavity`** vẫn xếp tính lại OEE ≤ 93 ngày như cũ.
+- **Không tính lại ngày cũ khi đổi chuẩn:** khi sửa `StdCycleSec` ở Danh mục, OCR tag khuôn, áp dụng từ Chu kỳ thực tế hoặc tự động áp dụng, hệ thống **không** chạy lại OEE các ngày trước đó (chỉ áp dụng từ thời điểm đổi; riêng `CyclesApply` và `CycleAutoJob` xếp tính lại hôm qua + hôm nay cho ca hiện hành). Đổi **`Cavity`** vẫn xếp tính lại OEE ≤ 93 ngày như cũ.
+- **Tự động áp dụng chu kỳ chuẩn khi thực tế nhanh hơn (`CycleAutoJob`, `19/12/2026`):**
+  - Chạy nền trong `MesWeb` mỗi **30 phút** (tự tắt khi `/nojobs`; công tắc `cycAutoEnabled`, mặc định bật).
+  - Với từng khuôn có `StdCycleSec > 0`, xét các shot liền mạch (`ShotDelta = 1`, `0 < CycleTimeSec < 3600`) từ mốc `EvalFrom = max(EffectiveFrom gần nhất trong MoldStdCycleHist, hiện tại − cycAutoWindowDays)` (mặc định tối đa `30 ngày`).
+  - Lọc ngoại lai theo trung vị từng máy `[cycOutLo × m0, cycOutHi × m0]` (bỏ máy lẻ `< 10` shot), gộp histogram toàn khuôn rồi tính trung vị `Median`, làm tròn `0,1 giây` (`newStd`).
+  - Chỉ tự cập nhật khi thỏa đồng thời: tổng shot hợp lệ `≥ cycAutoMinShots` (mặc định **`1.000 shot`**), `0 < newStd < oldStd`, và tỉ lệ giảm `(oldStd − newStd) / oldStd × 100%` nằm trong `[cycAutoMinDropPct, cycAutoMaxDropPct]` (mặc định **`2%` đến `50%`** – tránh đổi lặt vặt và chặn nhiễu cảm biến).
+  - Cập nhật `dbo.Mold.StdCycleSec` có khóa lạc quan (`WHERE MoldId = @k AND StdCycleSec = @old`), ghi `MoldStdCycleHist` với `ChangedBy = 'Hệ thống'`, `Source = 'auto'`, ghi `AuditLog` (`Tự động đổi chu kỳ chuẩn`), không bắn thông báo chuông; chỉ tính lại OEE hôm qua + hôm nay. Sau khi cập nhật, mốc `EffectiveFrom` tự tiến lên thời điểm mới nên khuôn phải chạy đủ ≥ `1.000` shot mới mới được xét lại.
 - **Tính Chu kỳ thực tế (`/api/analysis/cycles`, `/api/analysis/cycles/series`):**
   1. Lấy histogram `ROUND(CycleTimeSec, 1)` của các shot liền mạch (`ShotDelta = 1`, `0 < CycleTimeSec < 3600`), **không** lọc bằng chu kỳ chuẩn.
   2. Theo từng cặp khuôn × máy, tìm trung vị thô $m_0$, chỉ giữ các shot trong $[ \text{cycOutLo} \times m_0,\; \text{cycOutHi} \times m_0 ]$ (mặc định `0,5 × m0` đến `1,5 × m0`). Bỏ cặp có số shot hợp lệ `< cycMinShots` (mặc định `50`).
@@ -259,9 +265,9 @@ Mỗi lần ghi **Lắp khuôn** (`dbo.MoldChange`, `MoldId IS NOT NULL`) đư�
   $$\text{EstValue} = \text{LastValue (lần chụp gần nhất)} + \sum \text{ShotDelta của máy kể từ lần chụp đó}$$
 - **Phát hiện lệch bộ đếm (`Chờ xác nhận`) & Hỏi lại khi lệch quá xa (`19/12/2026`):**
   - Khi số đọc mới (`!IsReset`) lệch so với `ExpectedValue` từ `moldBigDevShots` trở lên (mặc định **`100.000 shot`**, `0 = tắt`), server chặn tạm với mã `BIG_DEV:` để web hiện hộp hỏi xác nhận (tránh nhập thừa/thiếu chữ số) trước khi lưu (`bigDevOk = 1`).
-  - Khi số đọc mới lệch so với `EstValue` vượt **CẢ 2 ngưỡng**:
-  - `|Đọc mới − EstValue| > moldDevShots` (mặc định **`50 shot`**), **VÀ**
-  - `|Đọc mới − EstValue| > moldDevPct% × (EstValue − LastValue)` (mặc định **`2%`**).
+  - Khi số đọc mới lệch so với `EstValue` vượt **CẢ 2 ngưỡng** (tách riêng lệch âm/dương từ 19/12/2026 vì bộ đếm khuôn tăng cả khi đóng/mở khuôn bằng tay):
+    - **Lệch ÂM (`Đọc mới < EstValue`):** `EstValue − Đọc mới > moldDevShots` (mặc định **`50 shot`**) **VÀ** `> moldDevPct% × (EstValue − LastValue)` (mặc định **`2%`**).
+    - **Lệch DƯƠNG (`Đọc mới > EstValue`):** `Đọc mới − EstValue > moldDevPlusShots` (mặc định **`500 shot`**) **VÀ** `> moldDevPlusPct% × (EstValue − LastValue)` (mặc định **`20%`**).
 - **Chu kỳ bảo dưỡng PM khuôn (`dbo.vw_MoldShotStatus` – SQL 111, 15/12/2026):**
   - Dùng `Mold.MaintIntervalShots`; nếu khuôn chưa khai báo thì dùng mặc định `moldDefaultMaint = 50.000 shot`.
   - **Shot PM (`ShotsSinceMaint = PmCounterShots`)** **chỉ tính theo chuỗi lần đọc bộ đếm khuôn hợp lệ** (`CounterValue IS NOT NULL`, `Status IN ('OK', 'Confirmed')`, có ảnh `PhotoFile <> ''`) có `ReadAt >= BaseAt` (`BaseAt = ISNULL(MaintAt, FirstAt)`). Không dùng shot máy (`PmMachineShots = 0`) và không cộng phần ước tính sau lần đọc cuối (`% PM` chỉ tăng khi có lần đọc mới).

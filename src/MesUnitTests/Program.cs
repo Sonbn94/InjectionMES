@@ -209,6 +209,61 @@ namespace MesUnitTests
                 }
             });
 
+            // 10. CycleAutoJob.EvaluateMold (tu dong ap dung chu ky chuan thuc te)
+            Test("CycleAutoJob.EvaluateMold: du 1000 shot nhanh hon, thieu shot, chan nhieu va gop nhieu may", () =>
+            {
+                DateTime t0 = new DateTime(2026, 12, 18, 8, 0, 0);
+                // 10a. Du 1050 shot hop le (trung vi 27.4s < chuan 30s -> giam 8.7%) + 30 shot ngoai lai 120s bi loc
+                var h1 = new Dictionary<int, Dictionary<double, long>>
+                {
+                    { 1, new Dictionary<double, long> { { 27.3, 400 }, { 27.4, 450 }, { 27.5, 200 }, { 120.0, 30 } } }
+                };
+                var c1 = CycleAutoJob.EvaluateMold(10, "M10", 30.0m, t0, h1, 0.5, 1.5, 1000, 2.0, 50.0);
+                AssertTrue(c1 != null, "Du 1050 shot giam 8.7% phai ra ung vien");
+                AssertEq(27.4m, c1.NewStd, "Chuan moi phai la 27.4s");
+                AssertEq(1050L, c1.Shots, "Shot hop le phai loai 30 shot ngoai lai");
+
+                // 10b. Chi co 999 shot hop le (< 1000) -> bo qua
+                var h2 = new Dictionary<int, Dictionary<double, long>>
+                {
+                    { 1, new Dictionary<double, long> { { 27.0, 999 }, { 150.0, 50 } } }
+                };
+                AssertTrue(CycleAutoJob.EvaluateMold(11, "M11", 30.0m, t0, h2, 0.5, 1.5, 1000, 2.0, 50.0) == null, "999 shot hop le khong duoc ap dung");
+
+                // 10c. Giam qua it (29.7s vs 30s = 1% < 2%) -> bo qua tranh doi lat vat
+                var h3 = new Dictionary<int, Dictionary<double, long>>
+                {
+                    { 1, new Dictionary<double, long> { { 29.7, 1500 } } }
+                };
+                AssertTrue(CycleAutoJob.EvaluateMold(12, "M12", 30.0m, t0, h3, 0.5, 1.5, 1000, 2.0, 50.0) == null, "Giam 1% < 2% phai bo qua");
+
+                // 10d. Giam qua sau (12s vs 30s = 60% > 50%) -> chan nhieu cam bien
+                var h4 = new Dictionary<int, Dictionary<double, long>>
+                {
+                    { 1, new Dictionary<double, long> { { 12.0, 1500 } } }
+                };
+                AssertTrue(CycleAutoJob.EvaluateMold(13, "M13", 30.0m, t0, h4, 0.5, 1.5, 1000, 2.0, 50.0) == null, "Giam 60% > 50% phai bi chan");
+
+                // 10e. Thuc te cham hon chuan (33s vs 30s) -> bo qua
+                var h5 = new Dictionary<int, Dictionary<double, long>>
+                {
+                    { 1, new Dictionary<double, long> { { 33.0, 2000 } } }
+                };
+                AssertTrue(CycleAutoJob.EvaluateMold(14, "M14", 30.0m, t0, h5, 0.5, 1.5, 1000, 2.0, 50.0) == null, "Thuc te cham hon chuan phai bo qua");
+
+                // 10f. Gop nhieu may (may 1: 600 shot @ 26.0s, may 2: 500 shot @ 27.0s -> 1100 shot, trung vi 26.0s)
+                var h6 = new Dictionary<int, Dictionary<double, long>>
+                {
+                    { 1, new Dictionary<double, long> { { 26.0, 600 } } },
+                    { 2, new Dictionary<double, long> { { 27.0, 500 } } }
+                };
+                var c6 = CycleAutoJob.EvaluateMold(15, "M15", 30.0m, t0, h6, 0.5, 1.5, 1000, 2.0, 50.0);
+                AssertTrue(c6 != null && c6.Shots == 1100L && c6.NewStd == 26.0m, "Gop 2 may du 1100 shot phai ap dung 26.0s");
+
+                // 10g. Khuon chua khai chuan (Std = 0) -> bo qua
+                AssertTrue(CycleAutoJob.EvaluateMold(16, "M16", 0m, t0, h1, 0.5, 1.5, 1000, 2.0, 50.0) == null, "Std=0 phai bo qua");
+            });
+
             Console.WriteLine("=== KET QUA: " + _passed + " PASS / " + _failed + " FAIL ===");
             return _failed == 0 ? 0 : 1;
         }

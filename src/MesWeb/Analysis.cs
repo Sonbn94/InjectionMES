@@ -989,7 +989,7 @@ namespace MesWeb
             lock (_cycLock) _cycCache.Clear();
         }
 
-        static bool HasStdHist()
+        internal static bool HasStdHist()
         {
             if (_stdHist == true || (_stdHist.HasValue && (DateTime.Now - _stdHistChecked).TotalSeconds < 60)) return _stdHist.Value;
             try
@@ -1002,10 +1002,10 @@ namespace MesWeb
             return _stdHist.Value;
         }
 
-        sealed class CycBucket { public double C; public long N; }
-        sealed class CycSummary { public long Shots; public double Median, P10, P90, Avg; }
+        internal sealed class CycBucket { public double C; public long N; }
+        internal sealed class CycSummary { public long Shots; public double Median, P10, P90, Avg; }
 
-        static List<CycBucket> SortBuckets(Dictionary<double, long> hist)
+        internal static List<CycBucket> SortBuckets(Dictionary<double, long> hist)
         {
             return hist.OrderBy(kv => kv.Key).Select(kv => new CycBucket { C = kv.Key, N = kv.Value }).ToList();
         }
@@ -1026,7 +1026,7 @@ namespace MesWeb
             return vLo + (vHi - vLo) * (pos - loIdx);
         }
 
-        static CycSummary CalcStatsFromSorted(List<CycBucket> sorted)
+        internal static CycSummary CalcStatsFromSorted(List<CycBucket> sorted)
         {
             long n = 0; double sum = 0;
             for (int i = 0; i < sorted.Count; i++) { n += sorted[i].N; sum += sorted[i].C * sorted[i].N; }
@@ -1041,7 +1041,7 @@ namespace MesWeb
             };
         }
 
-        static CycSummary CalcFilteredStats(Dictionary<double, long> hist, double loFactor, double hiFactor, out Dictionary<double, long> filtered)
+        internal static CycSummary CalcFilteredStats(Dictionary<double, long> hist, double loFactor, double hiFactor, out Dictionary<double, long> filtered)
         {
             filtered = null;
             if (hist == null || hist.Count == 0) return null;

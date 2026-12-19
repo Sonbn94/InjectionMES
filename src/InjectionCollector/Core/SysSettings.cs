@@ -81,6 +81,11 @@ namespace InjectionCollector.Core
             N(GOee, "cycOutHi", "Lọc shot chậm bất thường: trên × trung vị", 1.5, 1.05, 5, "× trung vị", "Ở Phân tích → Chu kỳ thực tế: bỏ các shot có chu kỳ lớn hơn hệ số này × trung vị thô.", true),
             I(GOee, "cycMinShots", "Số shot tối thiểu để hiện cặp khuôn × máy", 50, 1, 100000, "shot", "Ở Phân tích → Chu kỳ thực tế: cặp khuôn × máy có ít hơn số shot hợp lệ này sẽ không hiện.", true),
             N(GOee, "cycDevPct", "Chu kỳ thực tế lệch chuẩn (tô màu) từ", 10, 0, 100, "%", "Ở Phân tích → Chu kỳ thực tế: chênh lệch so với chu kỳ chuẩn từ mức % này trở lên sẽ tô màu.", true),
+            B(GOee, "cycAutoEnabled", "Tự động áp dụng chu kỳ chuẩn khi thực tế nhanh hơn", true, "Bật = định kỳ kiểm tra khuôn có trung vị chu kỳ thực tế nhỏ hơn chuẩn hiện hành sau đủ số shot hợp lệ kể từ lần đổi chuẩn gần nhất → tự cập nhật chuẩn mới (hiệu lực từ lúc đổi, không tính lại OEE ngày cũ).", true, "Web"),
+            I(GOee, "cycAutoMinShots", "Tự động áp chuẩn: số shot hợp lệ tối thiểu", 1000, 100, 1000000, "shot", "Số shot hợp lệ (đã lọc ngoại lai) của khuôn tính từ sau lần đổi chuẩn gần nhất phải đạt từ mức này trở lên mới tự áp dụng chuẩn mới.", true, "Web"),
+            N(GOee, "cycAutoMinDropPct", "Tự động áp chuẩn: nhỏ hơn chuẩn ít nhất", 2, 0, 50, "%", "Trung vị chu kỳ thực tế phải nhỏ hơn chuẩn hiện hành ít nhất tỉ lệ % này mới tự áp dụng (tránh đổi lặt vặt khi dao động nhẹ).", true, "Web"),
+            N(GOee, "cycAutoMaxDropPct", "Tự động áp chuẩn: chặn giảm quá mức (chống nhiễu)", 50, 5, 90, "%", "Khóa an toàn: nếu trung vị thực tế thấp hơn chuẩn quá tỉ lệ % này (nghi lỗi cảm biến / đếm đôi shot) thì KHÔNG tự áp dụng để Quản trị kiểm tra tay.", true, "Web"),
+            I(GOee, "cycAutoWindowDays", "Tự động áp chuẩn: xét dữ liệu tối đa", 30, 1, 92, "ngày", "Chỉ xét các shot trong tối đa số ngày gần nhất này (và luôn tính từ sau thời điểm hiệu lực của lần đổi chuẩn gần nhất).", true, "Web"),
 
             // ---- Lịch sản xuất & ngày nghỉ (SQL 53)
             B(GCal, "sundayDayOff", "Chủ nhật mặc định không có KHSX – ca trong ngày", true, "Bật = ca ban ngày Chủ nhật (VD 08:00–20:00) mặc định nghỉ, trừ khi khai báo đi làm ở Danh mục → Lịch sản xuất.", false, "SQL"),
@@ -195,6 +200,8 @@ namespace InjectionCollector.Core
             B(GMold, "smedBlockWhenRunning", "Thay khuôn: chặn cứng khi máy đang chạy", false, "Bật = chặn không cho ghi khi máy vừa nổ shot; Tắt = hiện cảnh báo yêu cầu xác nhận.", false, "Web"),
             I(GMold, "moldDevShots", "Số đọc bộ đếm khuôn lệch shot máy: từ (shot)", 50, 0, 100000, "shot", "Số đọc bộ đếm khuôn lệch so với shot máy từ lần đọc trước: chỉ đưa vào Chờ xác nhận khi vượt CẢ ngưỡng shot này lẫn ngưỡng % bên dưới.", false),
             N(GMold, "moldDevPct", "Số đọc bộ đếm khuôn lệch shot máy: và từ (%)", 2, 0, 100, "%", "Ngưỡng tỉ lệ % đi kèm ngưỡng shot ở trên để phát hiện sai lệch bộ đếm khuôn.", false),
+            I(GMold, "moldDevPlusShots", "Bộ đếm khuôn CAO hơn shot máy: cho phép đến (shot)", 500, 0, 100000, "shot", "Bộ đếm khuôn tăng cả khi đóng mở khuôn bằng tay nên thường cao hơn shot máy: lệch dương chỉ đưa vào Chờ xác nhận khi vượt CẢ ngưỡng shot này lẫn ngưỡng % bên dưới. Lệch âm dùng 2 ô phía trên.", false),
+            N(GMold, "moldDevPlusPct", "Bộ đếm khuôn CAO hơn shot máy: và đến (%)", 20, 0, 1000, "%", "Ngưỡng % (so với shot máy) đi kèm ngưỡng shot ở trên cho lệch dương.", false),
             I(GMold, "moldDefaultMaint", "Chu kỳ PM khi khuôn chưa khai", 50000, 100, 10000000, "shot", "Áp dụng cho khuôn chưa nhập chu kỳ PM riêng. Ngưỡng báo Sắp hạn / Quá hạn chỉnh ở Hệ thống → Thông báo.", false, "SQL"),
             I(GMold, "moldCounterMinCycleSec", "PM: chu kỳ tối thiểu để kiểm số bộ đếm", 10, 1, 120, "giây", "Giữa 2 lần đọc bộ đếm khuôn, nếu số tăng nhiều hơn (số giây giữa 2 lần đọc ÷ giá trị này) thì coi là đọc sai và dùng shot máy cho đoạn đó khi tính % PM.", false, "SQL"),
             I(GMold, "moldNightFromHour", "Ca đêm bắt đầu lúc (giờ)", 20, 0, 23, "giờ", "Giờ bắt đầu tính ca đêm để kiểm tra cập nhật shot khuôn (kết hợp cùng giờ chốt sáng hôm sau).", false),
