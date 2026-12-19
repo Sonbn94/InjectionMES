@@ -1,75 +1,21 @@
-﻿CẬP NHẬT – 2026-12-19 10:54:44
-Gói: 2026-12-19f_ocr_cat_so
+﻿CẬP NHẬT – 2026-12-19 11:32:20
+Gói: 2026-12-19g_canh_bao_ai_thoi_gian
 Lý do / nội dung:
-   Ảnh cắt vùng số shot: chỉ còn hàng chữ số, xoay nằm ngang, cao 96 px; khoanh vùng tay 4 góc
+   Trang Giao ca / AI Agent: cảnh báo sắp theo thời gian – chưa xem (NEW) lên trước, trong nhóm mới nhất lên đầu; bỏ sắp theo mức độ (anh Sơn chọn 19/12/2026).
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-19f_ocr_cat_so_20261219_105444\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-19g_canh_bao_ai_thoi_gian_20261219_113220\Web
    + MesWeb.exe
-   + wwwroot\app.js
-   + wwwroot\huongdan.html
-   + wwwroot\huongdan-img\02_dang_nhap_dien.jpg
-   + wwwroot\huongdan-img\04_doi_mat_khau_dien.jpg
-   + wwwroot\huongdan-img\06_tong_quan.jpg
-   + wwwroot\huongdan-img\07_menu.jpg
-   + wwwroot\huongdan-img\08_cai_app.jpg
-   + wwwroot\huongdan-img\09b_cai_app_https.jpg
-   + wwwroot\huongdan-img\09_cai_app_khoa.jpg
-   + wwwroot\huongdan-img\10_thong_bao_may.jpg
-   + wwwroot\huongdan-img\11_chuong.jpg
-   + wwwroot\huongdan-img\12_ly_do_dung.jpg
-   + wwwroot\huongdan-img\13b_ly_do_dung_the.jpg
-   + wwwroot\huongdan-img\15_thay_khuon_chon_may.jpg
-   + wwwroot\huongdan-img\17_thay_khuon_so_dem.jpg
-   + wwwroot\huongdan-img\19_shot_khuon_chon.jpg
-   + wwwroot\huongdan-img\20_shot_khuon_so_dem.jpg
-   + wwwroot\huongdan-img\21_hoat_dong_may.jpg
-   + wwwroot\huongdan-img\22_quet_qr.jpg
-   + wwwroot\huongdan-img\23_chup_bo_dem.jpg
-   + wwwroot\huongdan-img\24_bao_cao_shot_kh.jpg
-   + wwwroot\huongdan-img\24_checksheet_chon.jpg
-   + wwwroot\huongdan-img\25_checksheet_dien.jpg
-   + wwwroot\huongdan-img\26_checksheet_thang.jpg
-   + wwwroot\huongdan-img\28b_mau_xem_truoc.jpg
-   + wwwroot\huongdan-img\28_mau_soan.jpg
-   + wwwroot\huongdan-img\29_checksheet_dung_gio.jpg
-   + wwwroot\huongdan-img\30_checksheet_xu_huong.jpg
-   + wwwroot\huongdan-img\31_checksheet_viec.jpg
-   + wwwroot\huongdan-img\32_checksheet_anh.jpg
-   + wwwroot\huongdan-img\33_checksheet_sau_thay_khuon.jpg
-   + wwwroot\huongdan-img\34_truyen_thong_may.jpg
-   + wwwroot\huongdan-img\35_truyen_thong_may_chu.jpg
-   + wwwroot\huongdan-img\36_truyen_thong_mat_ket_noi.jpg
-   + wwwroot\huongdan-img\37_sp_loi_nhap.jpg
-   + wwwroot\huongdan-img\38_phan_tich_loi.jpg
-   + wwwroot\huongdan-img\39_phan_tich_dung.jpg
-   + wwwroot\huongdan-img\40_phan_tich_khuon.jpg
-   + wwwroot\huongdan-img\41_phan_tich_thay_khuon.jpg
-   + wwwroot\js\ai-chat.js
-   + wwwroot\js\analysis-rejects.js
-   + wwwroot\js\catalog-qrgen.js
-   + wwwroot\js\checksheet-equip.js
-   + wwwroot\js\checksheet.js
-   + wwwroot\js\downtime-handover.js
-   + wwwroot\js\fanuc-screen.js
-   + wwwroot\js\kpi-equip.js
-   + wwwroot\js\moldshot-qr.js
-   + wwwroot\js\oee-shothour.js
-   + wwwroot\js\reports-comm.js
-   + wwwroot\js\sumi-screen.js
-   + wwwroot\js\sys-config-backup.js
-   + wwwroot\js\sys-upload-users.js
-   + wwwroot\js\xlsx-io.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    Health: DB=ok (0ms), MesCollector=ok (lag 0s)
    5 dòng cuối web_20261219.log:
-     2026-12-19 10:50:42 OCR bộ đếm: 2071 ms · gemini-3.1-flash-lite-preview · Key 1 · 830+68 tok
-     2026-12-19 10:50:46 KHSX: tự động ghép mã chạy cho 1 máy (A-02→GH98-50004A)
-     2026-12-19 10:54:44 === MesWeb đã dừng ===
-     2026-12-19 10:54:48 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-19 10:54:48 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-19 11:24:18 Điều kiện đúc: tự lưu A-08 #1385 CHANGE (2 thông số đổi)
+     2026-12-19 11:30:21 Lý do dừng tự động: đã gán 5 sự kiện.
+     2026-12-19 11:32:20 === MesWeb đã dừng ===
+     2026-12-19 11:32:24 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-19 11:32:24 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19f_ocr_cat_so_20261219_105444\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19g_canh_bao_ai_thoi_gian_20261219_113220\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

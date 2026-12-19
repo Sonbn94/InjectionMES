@@ -8,6 +8,18 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (g) – Cảnh báo AI Agent sắp theo thời gian (gói `2026-12-19g_canh_bao_ai_thoi_gian`, chỉ Web)
+
+**Lý do**: cảnh báo cũ mức HIGH đứng trên cảnh báo mới → nhìn như lộn thứ tự (anh Sơn chọn 19/12/2026).
+
+**Nội dung**: trang Giao ca / AI Agent (`/api/agent/dashboard`, `AgentApi.cs`): cảnh báo sắp theo thời gian – chưa xem (NEW) lên trước, trong nhóm mới nhất lên đầu; bỏ sắp theo mức độ (`ORDER BY CASE Status WHEN 'NEW' THEN 0 ELSE 1 END, CreatedAt DESC, OutboxId DESC`).
+
+**Kiểm tra**: build MesWeb, ChayKiemTra handover × 3 cỡ 0 lỗi.
+
+**Cài đặt**: ĐÃ CÀI 2026-12-19 11:32, không dừng tay dịch vụ. Sao lưu: `C:\InjectionMES\Backup\2026-12-19g_canh_bao_ai_thoi_gian_20261219_113220`. Quay lại: chạy lại gói trước từ Backup.
+
+---
+
 ## 2026-12-19 (f) – OCR bộ đếm shot: ảnh cắt vùng số (gói `2026-12-19f_ocr_cat_so`, chỉ Web)
 
 **Lý do**: ảnh cắt vùng số shot phải chỉ còn hàng chữ số, xoay nằm ngang, cao 96 px; khoanh vùng tay 4 góc (anh Sơn duyệt).
@@ -3675,3 +3687,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19e_gian_noi_ly_do** lúc 2026-12-19 10:13:46 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19e_gian_noi_ly_do_20261219_101345`
 
 > **Đã cài gói 2026-12-19f_ocr_cat_so** lúc 2026-12-19 10:54:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19f_ocr_cat_so_20261219_105444`
+
+> **Đã cài gói 2026-12-19g_canh_bao_ai_thoi_gian** lúc 2026-12-19 11:32:28 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19g_canh_bao_ai_thoi_gian_20261219_113220`

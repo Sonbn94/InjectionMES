@@ -581,7 +581,7 @@ namespace MesWeb
                 "SELECT TOP (40) OutboxId, Severity, MachineCode, RefTaskId, Title, BodyMd, KakaoText, Status, CreatedAt, AckBy, AckAt " +
                 "FROM dbo.AgentOutbox WHERE Kind = 'ALERT' AND Status IN ('NEW','ACK') AND CreatedAt >= DATEADD(day, -7, SYSDATETIME()) " +
                 alertFilter +
-                "ORDER BY CASE Status WHEN 'NEW' THEN 0 ELSE 1 END, CASE Severity WHEN 'HIGH' THEN 0 WHEN 'WARN' THEN 1 ELSE 2 END, CreatedAt DESC");
+                "ORDER BY CASE Status WHEN 'NEW' THEN 0 ELSE 1 END, CreatedAt DESC, OutboxId DESC");
             var tasks = Sql.Query(
                 "SELECT TOP (40) OutboxId, Severity, MachineCode, RefTaskId, Title, BodyMd, Status, CreatedAt, UpdatedAt " +
                 "FROM dbo.AgentOutbox WHERE Kind = 'TASK_SNAPSHOT' AND Status IN ('NEW','ACK') " +
