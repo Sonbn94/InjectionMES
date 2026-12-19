@@ -8,6 +8,19 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (d) – Tăng tốc truy vấn dừng máy (gói `2026-12-19d_dung_may_nhanh`, chỉ Web)
+
+**Lý do**: rà soát truy vấn DB 19/12/2026, mục 2–4 (anh Sơn yêu cầu làm tiếp sau gói 19c).
+
+**Nội dung**:
+- `Api.Downtime.cs` `DtGroupSqlShift` (dùng chung cho danh sách / gộp lần dừng, phân tích, thay khuôn, thông báo, tự động lý do): dựng lịch ca `#dtsw` rồi tra ca theo index thay `fn_ShiftOfTime` từng dòng; chỉ gọi `fn_MachineHasShiftPlan` ở dòng sang ca. 30 ngày 4,3 s → 1,3 s; 7 ngày 1,2 s → 0,4 s.
+- `Api.Catalog.cs`: đổi "Có kế hoạch" của lý do dừng tìm khoảng tính lại OEE bằng `LEAD()` – 8,0 s → 0,1 s.
+- `AgentApi.cs`, `Api.Downtime.cs` (lưu / xóa lý do, chia phần ca, gộp lùi): tìm sự kiện kế tiếp bằng `MIN()` theo index thay `TOP (1) … ORDER BY StartTime, Id` – 2.000 sự kiện 1,0 s → 0,02 s.
+
+**Kiểm tra**: MES_THU (dữ liệu đứng yên) so checksum 12 cặp cũ/mới (1/7/30 ngày, có / không cột chi tiết) giống hệt; mục 3, 4 so giá trị khớp trên MES; MSBuild 0 lỗi; downtime, analysis, oee, molds × 3 cỡ 0 lỗi; API pending / groups / unassigned 30 ngày trả dữ liệu bình thường. Logic tính không đổi.
+
+**Cài đặt**: ĐÃ CÀI 2026-12-19 09:50. Backup: `C:\InjectionMES\Backup\2026-12-19d_dung_may_nhanh_20261219_095042`.
+
 ## 2026-12-19 (c) – Tăng tốc tự nối lý do dừng `usp_InheritStopReason` (gói `2026-12-19c_noi_ly_do_nhanh`, chỉ SQL 122)
 
 **Lý do**: rà soát truy vấn DB 19/12/2026 (anh Sơn duyệt cài): thủ tục chạy mỗi ~35 s (MesWeb + Collector qua `usp_CalcShotHour`), mỗi lần ~5,7 s (tối đa 19 s), chiếm ~65% CPU SQL từ 14/12; Collector chờ khóa khi ghi `StatusEvent` tới 29 s. Nguyên nhân: `fn_MachineHasShiftPlan` và `fn_ShiftOfTime` bị gọi cho từng sự kiện trong 30 ngày (~48.000 dòng, `PlanShift` 8,5 triệu lượt đọc).
@@ -3630,3 +3643,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19b_oee_khuon_nhanh** lúc 2026-12-19 08:42:10 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19b_oee_khuon_nhanh_20261219_084202`
 
 > **Đã cài gói 2026-12-19c_noi_ly_do_nhanh** lúc 2026-12-19 09:40:29 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19c_noi_ly_do_nhanh_20261219_094029`
+
+> **Đã cài gói 2026-12-19d_dung_may_nhanh** lúc 2026-12-19 09:50:51 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19d_dung_may_nhanh_20261219_095042`

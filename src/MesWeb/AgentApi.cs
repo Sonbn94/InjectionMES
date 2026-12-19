@@ -152,7 +152,7 @@ namespace MesWeb
                     "WITH Ids AS (SELECT DISTINCT TRY_CAST(value AS bigint) AS Id FROM STRING_SPLIT(@ids, ',') WHERE TRY_CAST(value AS bigint) IS NOT NULL), " +
                     "Ev AS (SELECT e.Id, e.MachineId, e.StartTime, ISNULL(nx.StartTime, SYSDATETIME()) AS EndTime " +
                     "  FROM dbo.StatusEvent e JOIN Ids i ON i.Id = e.Id " +
-                    "  OUTER APPLY (SELECT TOP (1) n.StartTime FROM dbo.StatusEvent n WHERE n.MachineId = e.MachineId AND (n.StartTime > e.StartTime OR (n.StartTime = e.StartTime AND n.Id > e.Id)) ORDER BY n.StartTime, n.Id) nx " +
+                    "  OUTER APPLY (SELECT MIN(n.StartTime) AS StartTime FROM dbo.StatusEvent n WHERE n.MachineId = e.MachineId AND n.StartTime >= e.StartTime AND (n.StartTime > e.StartTime OR n.Id > e.Id)) nx " +
                     "  WHERE e.Status IN (0, 2, 3)) " +
                     "SELECT m.Code AS MachineCode, MIN(ev.Id) AS FirstId, MIN(ev.StartTime) AS StartTime, MAX(ev.EndTime) AS EndTime, " +
                     "  SUM(DATEDIFF(second, ev.StartTime, ev.EndTime)) AS StopSec, COUNT(*) AS EventCount " +

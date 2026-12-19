@@ -1,24 +1,25 @@
-﻿CẬP NHẬT – 2026-12-19 09:40:29
-Gói: 2026-12-19c_noi_ly_do_nhanh
+﻿CẬP NHẬT – 2026-12-19 09:50:42
+Gói: 2026-12-19d_dung_may_nhanh
 Lý do / nội dung:
-   Gói 2026-12-19c – Tăng tốc tự nối lý do dừng (chỉ SQL 122, anh Sơn duyệt 19/12/2026)
-   Lý do: rà soát DB 19/12 – dbo.usp_InheritStopReason chạy mỗi ~35 s, mỗi lần ~5,7 s (tối đa 19 s), chiếm ~65% CPU SQL; Collector chờ khóa khi ghi StatusEvent tới 29 s.
-   Sửa: 122_NoiLyDoNhanh.sql – chỉ gọi fn_MachineHasShiftPlan cho dòng sang ca; tra ca theo lịch ca dựng sẵn thay fn_ShiftOfTime từng dòng; phần trả khoảng dùng MIN() theo index. Logic không đổi.
-   Kiểm tra MES_THU: so từng cột 51.030 dòng sau khi nối lại 5.815 sự kiện – 0 khác biệt; 9,4 s -> 1,26 s; 99_SelfTest đạt.
-   Không đổi bảng / dữ liệu, không dừng dịch vụ. Quay lại: chạy lại 101_DungNoiLyDoHetCa.sql.
-1. Chạy 122_NoiLyDoNhanh.sql ...
-   Changed database context to 'MES'.
-   122_NoiLyDoNhanh: xong
+   Gói 2026-12-19d – Tăng tốc truy vấn dừng máy (rà soát DB 19/12, mục 2–4, chỉ Web)
+   2. Api.Downtime.cs DtGroupSqlShift (danh sách / gộp lần dừng, phân tích, thông báo, tự động lý do): chỉ gọi fn_MachineHasShiftPlan ở dòng sang ca + tra ca theo lịch #dtsw dựng sẵn – 30 ngày 4,3 s -> 1,3 s, 7 ngày 1,2 s -> 0,4 s.
+   3. Api.Catalog.cs đổi "Có kế hoạch" lý do dừng: LEAD() thay OUTER APPLY – 8,0 s -> 0,1 s.
+   4. AgentApi.cs:155, Api.Downtime.cs (lưu / xóa lý do, tính phần ca, gộp lùi): tìm sự kiện kế tiếp bằng MIN() theo index – 2000 sự kiện 1,0 s -> 0,02 s.
+   Kiểm tra: MES_THU so checksum 12 cặp (1/7/30 ngày, có / không cột chi tiết) giống hệt; mục 3, 4 so giá trị khớp trên MES; build 0 lỗi; downtime, analysis, oee, molds × 3 cỡ 0 lỗi.
+2. Cập nhật Web (dịch vụ MesWeb)
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-19d_dung_may_nhanh_20261219_095042\Web
+   + MesWeb.exe
+   Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    Health: DB=ok (0ms), MesCollector=ok (lag 0s)
    5 dòng cuối web_20261219.log:
-     2026-12-19 09:26:48 Lý do dừng tự động: đã gán 4 sự kiện.
-     2026-12-19 09:27:36 Điều kiện đúc: tự lưu A-05 #1375 MOUNT
-     2026-12-19 09:35:55 Lý do dừng tự động: đã gán 3 sự kiện.
-     2026-12-19 09:37:48 Lý do dừng tự động: đã gán 1 sự kiện.
-     2026-12-19 09:39:48 Lý do dừng tự động: đã gán 2 sự kiện.
+     2026-12-19 09:50:40 Lý do dừng tự động: đã gán 2 sự kiện.
+     2026-12-19 09:50:42 === MesWeb đã dừng ===
+     2026-12-19 09:50:47 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-19 09:50:47 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
+     2026-12-19 09:50:51 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1126 dòng KH ca, 82 mã, ngày 04/11–01/01, PO tuần 45 mã, PO SX 39 mã (bỏ 1 mã PO SX < 50% ca), bỏ 100 mã không Injection
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19c_noi_ly_do_nhanh_20261219_094029\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19d_dung_may_nhanh_20261219_095042\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt

@@ -724,12 +724,10 @@ namespace MesWeb
             if (oldStopPlanned.HasValue && conv.ContainsKey("IsPlanned") && conv["IsPlanned"] is bool && (bool)conv["IsPlanned"] != oldStopPlanned.Value)
             {
                 var sp = Sql.Query(
-                    "SELECT MIN(e.StartTime) AS MinStart, MAX(ISNULL(nx.StartTime, SYSDATETIME())) AS MaxEnd " +
-                    "FROM dbo.StatusEvent e " +
-                    "OUTER APPLY (SELECT TOP (1) n.StartTime FROM dbo.StatusEvent n " +
-                    "  WHERE n.MachineId = e.MachineId AND (n.StartTime > e.StartTime OR (n.StartTime = e.StartTime AND n.Id > e.Id)) " +
-                    "  ORDER BY n.StartTime, n.Id) nx " +
-                    "WHERE e.ReasonCode = @k AND e.StartTime >= DATEADD(day, -93, SYSDATETIME())", "@k", key);
+                    "SELECT MIN(x.StartTime) AS MinStart, MAX(x.EndTime) AS MaxEnd " +
+                    "FROM (SELECT e.ReasonCode, e.StartTime, ISNULL(LEAD(e.StartTime) OVER (PARTITION BY e.MachineId ORDER BY e.StartTime, e.Id), SYSDATETIME()) AS EndTime " +
+                    "  FROM dbo.StatusEvent e WHERE e.StartTime >= DATEADD(day, -93, SYSDATETIME())) x " +
+                    "WHERE x.ReasonCode = @k", "@k", key);
                 if (sp.Rows.Count == 1 && sp.Rows[0]["MinStart"] is DateTime)
                     AnalysisApi.RecalcOee(((DateTime)sp.Rows[0]["MinStart"]).AddDays(-1), sp.Rows[0]["MaxEnd"] is DateTime ? (DateTime)sp.Rows[0]["MaxEnd"] : DateTime.Now);
             }
