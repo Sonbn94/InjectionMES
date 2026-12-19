@@ -823,6 +823,24 @@ table.shgrid th { text-align: center; }
 .anatabs button svg.ti { width: 17px; height: 17px; }
 .anabar .af, .anabar .afb { display: flex; align-items: center; gap: 6px; }
 .csparhead { display: none; }
+.cyc-top { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 6px; }
+.cyc-tbl tr.cyc-m td { background: var(--accent-soft); font-weight: 600; }
+.cyc-tbl tr.cyc-m.sel td { background: var(--accent-sel); }
+.cyc-tbl tr.cyc-sub td { background: var(--surface); font-weight: 400; }
+.cyc-tbl tr.cyc-sub td:first-child { padding-left: 26px; color: var(--ink-3); }
+.cyc-tbl td.cyc-mold { max-width: 330px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cyc-detail { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; margin-top: 10px; }
+.cyc-detail h4 { margin: 0 0 6px; font-size: 14px; }
+.cyc-dtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cyc-lg { display: flex; gap: 6px 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-3); margin-bottom: 6px; }
+.cyc-lg span { display: inline-flex; align-items: center; gap: 5px; background: var(--hover); border: 1px solid var(--line-soft); border-radius: 999px; padding: 2px 8px; }
+.cyc-lg i { display: inline-block; width: 16px; height: 0; border-top: 3px solid; }
+.cyc-cbox { position: relative; height: 240px; width: 100%; }
+.cyc-cbox canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.cyc-mob-apply { display: none; }
+.cyc-hist { margin-top: 10px; }
+.cyc-hist h4 { margin: 0 0 6px; font-size: 14px; }
+.cyc-hist .tablewrap { max-height: 260px; }
 @media (max-width: 760px) {
   .anatabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; border: 0; margin-bottom: 8px; }
   .anatabs button { flex-direction: column; gap: 2px; padding: 7px 2px; font-size: 12.5px; line-height: 1.15; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
@@ -862,6 +880,24 @@ table.shgrid th { text-align: center; }
   .anaout:not(.anaprog) table.grid td::before { font-weight: 400; }
   .anaout:not(.anaprog) table.grid tr:nth-child(even) td { background: transparent; }
   .anaout:not(.anaprog) table.grid td:empty { display: none; }
+  .anaout .cyc-tbl.tablewrap { overflow-x: auto; border: 1px solid var(--line); background: var(--surface); }
+  .anaout .cyc-tbl table.grid { display: table; width: 100%; font-size: 12.5px; }
+  .anaout .cyc-tbl table.grid thead { display: table-header-group; }
+  .anaout .cyc-tbl table.grid tbody { display: table-row-group; }
+  .anaout .cyc-tbl table.grid tr { display: table-row; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; }
+  .anaout .cyc-tbl table.grid th, .anaout .cyc-tbl table.grid td { display: table-cell; width: auto; padding: 5px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; text-align: left; font-size: 12.5px; }
+  .anaout .cyc-tbl table.grid td.num, .anaout .cyc-tbl table.grid th.num { text-align: right !important; }
+  .anaout .cyc-tbl table.grid td::before { content: none; }
+  .anaout .cyc-tbl table.grid td:first-child { border-bottom: 1px solid var(--line-soft); margin: 0; font-size: 12.5px; font-weight: inherit; }
+  .anaout .cyc-tbl table.grid tr.cyc-m td { background: var(--accent-soft); font-weight: 600; }
+  .anaout .cyc-tbl table.grid tr.cyc-m.sel td { background: var(--accent-sel); }
+  .anaout .cyc-tbl table.grid tr.cyc-sub td { background: var(--surface); font-weight: 400; }
+  .anaout .cyc-tbl table.grid tr.cyc-sub td:first-child { padding-left: 18px; }
+  .anaout .cyc-tbl table.grid .cyc-hide-m { display: none !important; }
+  .anaout .cyc-tbl table.grid td.cyc-mold { max-width: 120px; }
+  .anaout .cyc-tbl table.grid th { white-space: normal; line-height: 1.2; vertical-align: bottom; }
+  .cyc-cbox { height: 190px; }
+  .cyc-mob-apply { display: inline-flex; width: 100%; min-height: 44px; margin-top: 8px; }
 }
 /* ---- Bảng dòng gọn trên điện thoại (grid opts.mobile) + bảng giữ dạng bảng (.keept) – 26/11/2026 */
 table.grid th.mrow, table.grid td.mrow { display: none; }

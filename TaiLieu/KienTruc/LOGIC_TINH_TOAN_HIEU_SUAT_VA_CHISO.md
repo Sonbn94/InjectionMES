@@ -172,6 +172,21 @@ Cộng dồn **theo trọng số thời gian** (không lấy trung bình cộng 
 - **Hiệu suất tốc độ khuôn (`P`):** $\dfrac{\text{StdCycle} \times \text{NormShots}}{\sum \text{CycleTimeSec}_{\text{Norm}}}$
 - **Tỉ lệ lỗi (`PPM`):** $\dfrac{\text{Rejects} \times 1.000.000}{\text{TotalParts}}$
 
+### 5b. Chu kỳ chuẩn theo thời điểm hiệu lực & Chu kỳ thực tế (`19/12/2026`)
+
+*Nguồn: `Database\124_LichSuChuKyChuan.sql`, `src\MesWeb\Analysis.cs` (`Cycles`, `CyclesSeries`, `CyclesHist`, `CyclesApply`), `SysSettings.cs`*
+
+- **Lưu lịch sử theo khuôn (`dbo.MoldStdCycleHist`):** mỗi khuôn giữ `dbo.Mold.StdCycleSec` là giá trị hiện hành. Bảng `MoldStdCycleHist` (không FK vì gộp khuôn có xóa `Mold`) ghi nhận mốc gốc `'goc'` (`EffectiveFrom = 2000-01-01`) và mọi lần đổi (`'sua'` khi sửa ở Danh mục/OCR tag khuôn, `'cyc'` khi áp dụng từ tab Chu kỳ thực tế) qua trigger `dbo.tr_Mold_StdCycleHist` (đọc `SESSION_CONTEXT` `mes_user`, `mes_std_src`, `mes_std_note`).
+- **View hiệu lực (`dbo.vw_MoldStdCycle`):** nối `LEAD(EffectiveFrom)` thành khoảng nửa mở `[ValidFrom, ValidTo)`, loại bỏ dòng `ValidFrom = ValidTo` (nếu đổi 2 lần cùng giây), và dự phòng lấy `dbo.Mold.StdCycleSec` cho khuôn chưa có lịch sử.
+- **Áp dụng vào OEE & Shot theo giờ:** `dbo.usp_CalcOeeShift` (cắt khoảng `#mold_iv` theo `vw_MoldStdCycle`) và `dbo.usp_CalcShotHour` (lấy `StdCycleSec` tại thời điểm `s.Ts`) dùng chu kỳ chuẩn đang hiệu lực tại thời điểm shot.
+- **Không tính lại ngày cũ khi đổi chuẩn:** khi sửa `StdCycleSec` ở Danh mục, OCR tag khuôn hoặc áp dụng từ Chu kỳ thực tế, hệ thống **không** chạy lại OEE các ngày trước đó (chỉ áp dụng từ thời điểm đổi; riêng `CyclesApply` xếp tính lại `Today` cho ca đang chạy). Đổi **`Cavity`** vẫn xếp tính lại OEE ≤ 93 ngày như cũ.
+- **Tính Chu kỳ thực tế (`/api/analysis/cycles`, `/api/analysis/cycles/series`):**
+  1. Lấy histogram `ROUND(CycleTimeSec, 1)` của các shot liền mạch (`ShotDelta = 1`, `0 < CycleTimeSec < 3600`), **không** lọc bằng chu kỳ chuẩn.
+  2. Theo từng cặp khuôn × máy, tìm trung vị thô $m_0$, chỉ giữ các shot trong $[ \text{cycOutLo} \times m_0,\; \text{cycOutHi} \times m_0 ]$ (mặc định `0,5 × m0` đến `1,5 × m0`). Bỏ cặp có số shot hợp lệ `< cycMinShots` (mặc định `50`).
+  3. Tính `Median`, `P10`, `P90`, `Avg` trên phân bố đã lọc; gộp histogram đã lọc của các máy theo từng khuôn. Lệch chuẩn $\text{DevPct} = \dfrac{\text{Median} - \text{Std}}{\text{Std}} \times 100$ (tô màu khi $|\text{DevPct}| \ge \text{cycDevPct}$, mặc định `10%`).
+  4. Chuỗi theo giờ (`/cycles/series`) bỏ giờ có `< 5` shot hợp lệ và trả bậc thang `StdCycleSec` từ `vw_MoldStdCycle` giao khoảng xem.
+- **Lưu ý:** tab **"Theo khuôn"** (`GET /api/analysis/molds`) và **MES Agent** vẫn đối chiếu với `dbo.Mold.StdCycleSec` hiện hành.
+
 ---
 
 ## 6. Thời gian thay khuôn (SMED) (`Phân tích → Thay khuôn`)

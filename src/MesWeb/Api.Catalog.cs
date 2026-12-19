@@ -719,7 +719,9 @@ namespace MesWeb
             {
                 decimal nc = conv.ContainsKey("Cavity") && conv["Cavity"] != null && !(conv["Cavity"] is DBNull) ? Convert.ToDecimal(conv["Cavity"]) : -1m;
                 decimal ns = conv.ContainsKey("StdCycleSec") && conv["StdCycleSec"] != null && !(conv["StdCycleSec"] is DBNull) ? Convert.ToDecimal(conv["StdCycleSec"]) : -1m;
-                if ((nc >= 0 && nc != Convert.ToDecimal(oldCav)) || (ns >= 0 && ns != Convert.ToDecimal(oldStd))) AnalysisApi.RecalcAfterMoldSpec(Ctx.ParseInt(key, "MoldId"));
+                // 19/12/2026: đổi chu kỳ chuẩn chỉ hiệu lực từ lúc đổi (trigger ghi MoldStdCycleHist), không tính lại ngày cũ
+                if (nc >= 0 && nc != Convert.ToDecimal(oldCav)) AnalysisApi.RecalcAfterMoldSpec(Ctx.ParseInt(key, "MoldId"));
+                if (ns >= 0 && ns != Convert.ToDecimal(oldStd)) { AnalysisApi.InvalidateCyclesCache(); AnalysisApi.RecalcOee(DateTime.Today.AddDays(-1), DateTime.Today); }
             }
             if (oldStopPlanned.HasValue && conv.ContainsKey("IsPlanned") && conv["IsPlanned"] is bool && (bool)conv["IsPlanned"] != oldStopPlanned.Value)
             {

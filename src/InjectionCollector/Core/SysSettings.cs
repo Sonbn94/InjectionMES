@@ -77,6 +77,10 @@ namespace InjectionCollector.Core
             I(GOee, "oeeGoodPct", "OEE đạt (xanh) từ", 85, 0, 100, "%", "OEE ca và A×P (Shot theo giờ) từ mức này trở lên tô màu xanh đạt chỉ tiêu.", true),
             I(GOee, "oeeWarnPct", "OEE cảnh báo (vàng) từ – thấp hơn là đỏ", 60, 0, 100, "%", "Từ mức này đến dưới OEE đạt tô màu vàng; thấp hơn mức này tô màu đỏ.", true),
             N(GOee, "cycleSlowPct", "Chu kỳ thực chậm hơn chuẩn (tô vàng) từ", 5, 0, 100, "%", "Ở Phân tích → Theo khuôn: chu kỳ thực tế chậm hơn chu kỳ chuẩn từ tỉ lệ % này trở lên sẽ tô vàng.", true),
+            N(GOee, "cycOutLo", "Lọc shot nhanh bất thường: dưới × trung vị", 0.5, 0.1, 0.95, "× trung vị", "Ở Phân tích → Chu kỳ thực tế: bỏ các shot có chu kỳ nhỏ hơn hệ số này × trung vị thô.", true),
+            N(GOee, "cycOutHi", "Lọc shot chậm bất thường: trên × trung vị", 1.5, 1.05, 5, "× trung vị", "Ở Phân tích → Chu kỳ thực tế: bỏ các shot có chu kỳ lớn hơn hệ số này × trung vị thô.", true),
+            I(GOee, "cycMinShots", "Số shot tối thiểu để hiện cặp khuôn × máy", 50, 1, 100000, "shot", "Ở Phân tích → Chu kỳ thực tế: cặp khuôn × máy có ít hơn số shot hợp lệ này sẽ không hiện.", true),
+            N(GOee, "cycDevPct", "Chu kỳ thực tế lệch chuẩn (tô màu) từ", 10, 0, 100, "%", "Ở Phân tích → Chu kỳ thực tế: chênh lệch so với chu kỳ chuẩn từ mức % này trở lên sẽ tô màu.", true),
 
             // ---- Lịch sản xuất & ngày nghỉ (SQL 53)
             B(GCal, "sundayDayOff", "Chủ nhật mặc định không có KHSX – ca trong ngày", true, "Bật = ca ban ngày Chủ nhật (VD 08:00–20:00) mặc định nghỉ, trừ khi khai báo đi làm ở Danh mục → Lịch sản xuất.", false, "SQL"),

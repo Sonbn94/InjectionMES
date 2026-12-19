@@ -292,9 +292,9 @@ function progressPlanChanges(box, initParams) {
 }
 
 function pageAnalysis(page, params) {
-  var L = state.lookups, cur = null, stopProg = null;
+  var L = state.lookups, cur = null, stopProg = null, cycSelMoldId = null, cycDetSeq = 0;
   var machine = sel(L.machines, params && params.machine || null, true), crew = crewSel(), from = h('input', { type: 'date', value: dateInput(hoursAgo(24 * 6)) }), to = h('input', { type: 'date', value: dateInput(new Date()) });
-  var TABS = (canView(pageById('progress')) ? [['prog', 'Tiến độ', 'list-check'], ['planchg', 'Đổi KHSX', 'history']] : []).concat([['def', 'Lỗi đúc', 'circle-x'], ['stop', 'Dừng máy', 'player-pause'], ['mold', 'Theo khuôn', 'tool'], ['co', 'Thay khuôn', 'replace']]);
+  var TABS = (canView(pageById('progress')) ? [['prog', 'Tiến độ', 'list-check'], ['planchg', 'Đổi KHSX', 'history']] : []).concat([['def', 'Lỗi đúc', 'circle-x'], ['stop', 'Dừng máy', 'player-pause'], ['mold', 'Theo khuôn', 'tool'], ['co', 'Thay khuôn', 'replace'], ['cyc', 'Chu kỳ thực tế', 'stopwatch']]);
   var tab = (params && params.tab) || lsGet('mes.anaTab') || TABS[0][0];
   if (!TABS.some(function (t) { return t[0] === tab; })) tab = TABS[0][0];
   var tabs = h('div', { class: 'tabs anatabs' }), out = h('div', { class: 'anaout' }), info = h('div', { class: 'info' });
@@ -334,8 +334,8 @@ function pageAnalysis(page, params) {
     }
     clear(out).appendChild(h('div', { class: 'empty', text: 'Đang tải…' })); info.textContent = ''; cur = null;
     var t = tab;
-    var done = function (r) { if (t !== tab) return; clear(out); cur = { tab: t, r: r }; ({ def: showDef, stop: showStop, mold: showMold, co: showCo })[t](r); };
-    api('GET', '/api/analysis/' + { def: 'defects', stop: 'stops', mold: 'molds', co: 'changeovers' }[t] + '?' + q(t)).then(done, function (e) { clear(out); fail(e); });
+    var done = function (r) { if (t !== tab) return; clear(out); cur = { tab: t, r: r }; ({ def: showDef, stop: showStop, mold: showMold, co: showCo, cyc: showCyc })[t](r); };
+    api('GET', '/api/analysis/' + { def: 'defects', stop: 'stops', mold: 'molds', co: 'changeovers', cyc: 'cycles' }[t] + '?' + q(t)).then(done, function (e) { clear(out); fail(e); });
   }
 
   // ---- Lỗi đúc: Pareto loại lỗi, PPM theo khuôn / máy
@@ -558,6 +558,330 @@ function pageAnalysis(page, params) {
     out.appendChild(aggBar); out.appendChild(aggBox); drawAgg();
   }
 
+  // ---- Chu kỳ thực tế & lịch sử chu kỳ chuẩn
+  function parseCycMs(s) {
+    if (typeof s === 'number') return s;
+    var p = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
+    return p ? Date.UTC(+p[1], +p[2] - 1, +p[3], +p[4], +p[5], +(p[6] || 0)) : Date.parse(s);
+  }
+  function cycChart(box, data, moldRow) {
+    clear(box);
+    var mList = (data && data.machines) || [], stdRaw = (data && data.std) || [];
+    var parsedM = mList.map(function (mc) {
+      return { name: mc.Machine, pts: (mc.points || []).map(function (p) { return { t: parseCycMs(p[0]), v: Number(p[1]) }; }).filter(function (p) { return isFinite(p.t) && isFinite(p.v); }) };
+    }).filter(function (mc) { return mc.pts.length > 0; });
+    if (!parsedM.length) { box.appendChild(h('div', { class: 'empty', text: 'Không có dữ liệu chuỗi thời gian.' })); return; }
+
+    var tMin = Infinity, tMax = -Infinity, minV = Infinity, maxV = -Infinity;
+    parsedM.forEach(function (mc) {
+      mc.pts.forEach(function (p) {
+        if (p.t < tMin) tMin = p.t; if (p.t > tMax) tMax = p.t;
+        if (p.v < minV) minV = p.v; if (p.v > maxV) maxV = p.v;
+      });
+    });
+    if (tMax <= tMin) { tMin -= 1800e3; tMax += 1800e3; }
+    var stdPts = stdRaw.map(function (p) { return { t: parseCycMs(p[0]), v: Number(p[1]) }; }).filter(function (p) { return isFinite(p.t) && isFinite(p.v); });
+    stdPts.forEach(function (p) { if (p.v < minV) minV = p.v; if (p.v > maxV) maxV = p.v; });
+    var medVal = moldRow && moldRow.Median != null ? Number(moldRow.Median) : null;
+    if (medVal !== null && isFinite(medVal)) { if (medVal < minV) minV = medVal; if (medVal > maxV) maxV = medVal; }
+    if (maxV - minV < 1e-6) { minV -= 1; maxV += 1; }
+    var padY = (maxV - minV) * 0.1, yLo = Math.max(0, minV - padY), yHi = maxV + padY;
+
+    var pal = ['--accent', '--orange', '--run', '--nomold', '--idle', '--slate-500'].map(cssv);
+    var cv = h('canvas'); box.appendChild(cv);
+    var ML = 46, MR = 12, MT = 10, MB = 24, hoverX = -1;
+
+    function draw() {
+      var W = box.clientWidth, H = box.clientHeight;
+      if (W < 60 || H < 60) return;
+      var dpr = window.devicePixelRatio || 1;
+      cv.width = W * dpr; cv.height = H * dpr;
+      var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+      var plotW = W - ML - MR, plotH = H - MT - MB;
+      if (plotW < 40 || plotH < 30) return;
+      var px = function (t) { return ML + (t - tMin) / (tMax - tMin) * plotW; };
+      var py = function (v) { return MT + (yHi - v) / (yHi - yLo) * plotH; };
+
+      g.font = '11.5px "Segoe UI", Arial, sans-serif'; g.textBaseline = 'middle';
+      var ySteps = 4;
+      for (var yi = 0; yi <= ySteps; yi++) {
+        var v = yLo + (yHi - yLo) * yi / ySteps, yy = Math.round(py(v)) + 0.5;
+        g.strokeStyle = cssv('--line-soft'); g.lineWidth = 1;
+        g.beginPath(); g.moveTo(ML, yy); g.lineTo(W - MR, yy); g.stroke();
+        g.fillStyle = cssv('--dim'); g.textAlign = 'right';
+        g.fillText(num(v, yHi - yLo < 10 ? 1 : 0), ML - 6, yy);
+      }
+
+      var span = tMax - tMin, fmt = span <= 2 * 86400e3 ? 'dt' : 'd';
+      var xTicks = Math.max(2, Math.min(W > 500 ? 6 : 3, Math.floor(plotW / 95)));
+      g.strokeStyle = cssv('--line'); g.beginPath(); g.moveTo(ML, MT + plotH + 0.5); g.lineTo(W - MR, MT + plotH + 0.5); g.stroke();
+      g.fillStyle = cssv('--dim'); g.textBaseline = 'top';
+      for (var xi = 0; xi <= xTicks; xi++) {
+        var xt = tMin + span * xi / xTicks, xx = px(xt);
+        g.beginPath(); g.moveTo(xx, MT + plotH); g.lineTo(xx, MT + plotH + 4); g.stroke();
+        g.textAlign = xi === 0 ? 'left' : xi === xTicks ? 'right' : 'center';
+        g.fillText(msFmt(xt, fmt), xx, MT + plotH + 6);
+      }
+
+      g.save(); g.beginPath(); g.rect(ML, MT, plotW, plotH); g.clip();
+      if (stdPts.length) {
+        g.strokeStyle = cssv('--alarm'); g.lineWidth = 2; g.setLineDash([7, 5]);
+        g.beginPath();
+        var sStarted = false, prevSy = 0;
+        for (var si = 0; si < stdPts.length; si++) {
+          var sx = Math.max(ML, Math.min(W - MR, px(stdPts[si].t))), sy = py(stdPts[si].v);
+          if (!sStarted) { g.moveTo(sx, sy); sStarted = true; }
+          else { g.lineTo(sx, prevSy); g.lineTo(sx, sy); }
+          prevSy = sy;
+        }
+        if (sStarted) g.lineTo(W - MR, prevSy);
+        g.stroke(); g.setLineDash([]);
+      }
+      if (medVal !== null && isFinite(medVal)) {
+        var my = py(medVal);
+        g.strokeStyle = cssv('--run'); g.lineWidth = 2; g.setLineDash([2, 4]);
+        g.beginPath(); g.moveTo(ML, my); g.lineTo(W - MR, my); g.stroke();
+        g.setLineDash([]);
+      }
+      parsedM.forEach(function (mc, idx) {
+        var col = pal[idx % pal.length];
+        g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2; g.lineJoin = 'round';
+        g.beginPath();
+        for (var i = 0; i < mc.pts.length; i++) {
+          var pt = mc.pts[i], x = px(pt.t), y = py(pt.v);
+          var brk = i === 0 || (pt.t - mc.pts[i - 1].t > 2 * 3600e3);
+          if (brk) g.moveTo(x, y); else g.lineTo(x, y);
+        }
+        g.stroke();
+        for (var j = 0; j < mc.pts.length; j++) {
+          var prevGap = j === 0 || (mc.pts[j].t - mc.pts[j - 1].t > 2 * 3600e3);
+          var nextGap = j === mc.pts.length - 1 || (mc.pts[j + 1].t - mc.pts[j].t > 2 * 3600e3);
+          if (prevGap && nextGap) { g.beginPath(); g.arc(px(mc.pts[j].t), py(mc.pts[j].v), 2.8, 0, 6.3); g.fill(); }
+        }
+      });
+      g.restore();
+
+      if (hoverX >= ML && hoverX <= W - MR) {
+        var tH = tMin + (hoverX - ML) / plotW * span;
+        var maxDist = Math.max(3600e3, span * 0.03), hits = [];
+        parsedM.forEach(function (mc, idx) {
+          var best = null, bd = Infinity;
+          for (var i = 0; i < mc.pts.length; i++) {
+            var d = Math.abs(mc.pts[i].t - tH);
+            if (d < bd) { bd = d; best = mc.pts[i]; }
+          }
+          if (best && bd <= maxDist) hits.push({ name: mc.name, v: best.v, t: best.t, col: pal[idx % pal.length] });
+        });
+        g.strokeStyle = cssv('--dim'); g.lineWidth = 1; g.setLineDash([4, 3]);
+        g.beginPath(); g.moveTo(hoverX + 0.5, MT); g.lineTo(hoverX + 0.5, MT + plotH); g.stroke();
+        g.setLineDash([]);
+        hits.forEach(function (ht) {
+          g.fillStyle = ht.col; g.beginPath(); g.arc(px(ht.t), py(ht.v), 4, 0, 6.3); g.fill();
+        });
+        var lines = [msFmt(tH, 'dt')].concat(hits.map(function (ht) { return ht.name + ': ' + num(ht.v, 1) + ' s'; }));
+        g.font = '12px "Segoe UI", Arial, sans-serif';
+        var bw = 0; lines.forEach(function (ln, li) { var w = g.measureText(ln).width + (li > 0 ? 14 : 0); if (w > bw) bw = w; });
+        bw += 14; var bh = lines.length * 17 + 10;
+        var bx = hoverX + 10 + bw <= W - MR ? hoverX + 10 : Math.max(ML, hoverX - bw - 10), by = MT + 6;
+        g.fillStyle = cssv('--surface'); g.strokeStyle = cssv('--line'); g.lineWidth = 1;
+        g.fillRect(bx, by, bw, bh); g.strokeRect(bx, by, bw, bh);
+        g.textAlign = 'left'; g.textBaseline = 'top';
+        lines.forEach(function (ln, li) {
+          if (li === 0) { g.fillStyle = cssv('--ink'); g.fillText(ln, bx + 7, by + 5); }
+          else {
+            g.fillStyle = hits[li - 1].col; g.fillRect(bx + 7, by + 5 + li * 17 + 3, 8, 8);
+            g.fillStyle = cssv('--ink'); g.fillText(ln, bx + 20, by + 5 + li * 17);
+          }
+        });
+      }
+    }
+
+    function setPos(cx) { var rc = cv.getBoundingClientRect(); hoverX = cx - rc.left; draw(); }
+    cv.addEventListener('mousemove', function (e) { setPos(e.clientX); });
+    cv.addEventListener('mouseleave', function () { hoverX = -1; draw(); });
+    cv.addEventListener('touchstart', function (e) { if (e.touches && e.touches[0]) setPos(e.touches[0].clientX); }, { passive: true });
+    cv.addEventListener('touchmove', function (e) { if (e.touches && e.touches[0]) setPos(e.touches[0].clientX); }, { passive: true });
+    var ro = new ResizeObserver(function () { if (!box.isConnected) { ro.disconnect(); return; } draw(); });
+    ro.observe(box);
+    draw();
+  }
+
+  function showCyc(r) {
+    var isAdmin = state.user && state.user.level >= 3;
+    var rows = r.rows || [];
+    var loPct = Math.round((r.lo || sysv('cycOutLo') || 0.5) * 100);
+    var hiPct = Math.round((r.hi || sysv('cycOutHi') || 1.5) * 100);
+    var minS = r.minShots != null ? r.minShots : (sysv('cycMinShots') || 50);
+    var devThr = Number(sysv('cycDevPct')); if (isNaN(devThr)) devThr = Number(r.devPct || 10);
+
+    function openSettings() {
+      dialog('Cài đặt chu kỳ thực tế', [
+        { name: 'cycOutLo', label: 'Lọc shot nhanh (% trung vị)', type: 'num', value: Math.round(sysv('cycOutLo') * 1000) / 10 },
+        { name: 'cycOutHi', label: 'Lọc shot chậm (% trung vị)', type: 'num', value: Math.round(sysv('cycOutHi') * 1000) / 10 },
+        { name: 'cycMinShots', label: 'Số shot tối thiểu', type: 'int', value: sysv('cycMinShots') },
+        { name: 'cycDevPct', label: 'Lệch tô màu (%)', type: 'num', value: sysv('cycDevPct') }
+      ], function (v) {
+        var loP = Number(v.cycOutLo), hiP = Number(v.cycOutHi), ms = Number(v.cycMinShots), dv = Number(v.cycDevPct);
+        if (!(loP >= 10 && loP <= 95)) throw new Error('Lọc shot nhanh phải từ 10% đến 95%.');
+        if (!(hiP >= 105 && hiP <= 500)) throw new Error('Lọc shot chậm phải từ 105% đến 500%.');
+        if (!(ms >= 1 && ms <= 100000)) throw new Error('Số shot tối thiểu phải từ 1 đến 100.000.');
+        if (!(dv >= 0 && dv <= 100)) throw new Error('Lệch tô màu phải từ 0% đến 100%.');
+        return api('POST', '/api/system/settings', { values: {
+          cycOutLo: Math.round(loP * 100) / 10000,
+          cycOutHi: Math.round(hiP * 100) / 10000,
+          cycMinShots: String(Math.round(ms)),
+          cycDevPct: String(dv)
+        } }).then(function () {
+          return api('GET', '/api/system/ui').then(function (u) { state.sys = u; toast('Đã lưu cài đặt chu kỳ thực tế.'); load(); });
+        });
+      });
+    }
+
+    function openApply(m) {
+      var pickMap = { all: Math.round(m.Median * 10) / 10 };
+      var pickOpts = [{ id: 'all', name: 'Tất cả máy – ' + num(m.Median, 1) + ' s' }];
+      (m.machines || []).forEach(function (mc) {
+        var k = 'm:' + mc.MachineId;
+        pickMap[k] = Math.round(mc.Median * 10) / 10;
+        pickOpts.push({ id: k, name: mc.Machine + ' – ' + num(mc.Median, 1) + ' s' });
+      });
+      var dlg = dialog('Áp dụng chu kỳ chuẩn', [
+        { name: 'moldName', label: 'Khuôn', value: m.Mold, readonly: true },
+        { name: 'oldStd', label: 'Chuẩn hiện tại', value: m.Std ? num(m.Std, 1) + ' s' : '–', readonly: true },
+        { name: 'pick', label: 'Lấy theo', type: 'select', options: pickOpts, value: 'all' },
+        { name: 'std', label: 'Chu kỳ chuẩn mới (s)', type: 'num', value: pickMap.all },
+        { name: 'note', label: 'Ghi chú' }
+      ], function (v) {
+        var stdVal = Number(v.std);
+        if (!stdVal || stdVal <= 0 || stdVal > 600) throw new Error('Chu kỳ chuẩn phải lớn hơn 0 và tối đa 600 giây.');
+        return api('POST', '/api/analysis/cycles/apply', { mold: m.MoldId, std: v.std, note: v.note }).then(function () {
+          cycSelMoldId = m.MoldId;
+          toast('Đã cập nhật chu kỳ chuẩn cho ' + m.Mold + '.');
+          load();
+        });
+      }, { okText: 'Áp dụng', okIcon: 'check' });
+      dlg.inputs.pick.addEventListener('change', function () {
+        dlg.inputs.std.value = cleanNum(pickMap[dlg.inputs.pick.value], 'num');
+      });
+      var bd = dlg.inputs.note.closest('.body');
+      if (bd) bd.appendChild(h('div', { class: 'waitbar', style: 'margin:8px 0 0;color:var(--warn-ink)' }, [tiIcon('alert-triangle'), 'Có hiệu lực từ bây giờ, OEE trước đó giữ nguyên.']));
+    }
+
+    if (isAdmin) out.appendChild(h('div', { class: 'cyc-top' }, [btn('Cài đặt', openSettings, '', 'settings')]));
+    if (!rows.length) {
+      out.appendChild(h('div', { class: 'empty', text: 'Không có cặp khuôn × máy nào đạt số shot tối thiểu.' }));
+      info.textContent = '0 khuôn · lọc shot ' + loPct + '%–' + hiPct + '% trung vị · tối thiểu ' + num(minS, 0) + ' shot';
+      return;
+    }
+
+    if (!cycSelMoldId || !rows.some(function (x) { return x.MoldId === cycSelMoldId; })) cycSelMoldId = rows[0].MoldId;
+    var flat = [];
+    rows.forEach(function (m) {
+      flat.push({ _isMold: true, _mold: m, Mold: m.Mold, Shots: m.Shots, Median: m.Median, P10: m.P10, P90: m.P90, Std: m.Std, StdSince: m.StdSince, DevPct: m.DevPct });
+      (m.machines || []).forEach(function (mc) {
+        flat.push({ _isMold: false, _mold: m, Mold: mc.Machine, Shots: mc.Shots, Median: mc.Median, P10: mc.P10, P90: mc.P90, Std: null, DevPct: mc.DevPct });
+      });
+    });
+
+    var cycCols = [
+      { key: 'Mold', label: 'Khuôn / Máy', cls: function (v, x) { return x._isMold ? 'cyc-mold' : ''; }, fmt: function (v, x) { return x._isMold ? h('span', { text: v || '', title: v || '' }) : (v || ''); } },
+      { key: 'Shots', label: 'Shot', num: true, hideMob: true, cls: function () { return 'cyc-hide-m'; }, fmt: function (v) { return num(v, 0); } },
+      { key: 'Median', label: 'Chu kỳ thực (trung vị)', num: true, fmt: function (v) { return v == null ? '' : num(v, 1) + ' s'; } },
+      { key: 'P10', label: 'Dao động (10–90%)', num: true, hideMob: true, cls: function () { return 'cyc-hide-m'; }, fmt: function (v, x) { return x.P10 != null && x.P90 != null ? num(x.P10, 1) + ' – ' + num(x.P90, 1) : ''; } },
+      { key: 'Std', label: 'Chuẩn hiện tại', num: true, fmt: function (v, x) {
+        if (!x._isMold) return '';
+        if (!v) return '–';
+        var t = num(v, 1) + ' s';
+        return x.StdSince ? h('span', { text: t, title: 'từ ' + fmtDT(x.StdSince).slice(0, 16) }) : t;
+      } },
+      { key: 'DevPct', label: 'Lệch', num: true,
+        fmt: function (v) {
+          if (v === null || v === undefined) return '';
+          var a = Math.abs(v);
+          return a < 0.05 ? '0%' : (v > 0 ? '+' : '−') + num(a, a < 10 ? 1 : 0) + '%';
+        },
+        cls: function (v) {
+          if (v === null || v === undefined || Math.abs(v) < devThr) return '';
+          return v > 0 ? 'bad' : 'warn';
+        }
+      }
+    ];
+    if (isAdmin) {
+      cycCols.push({ key: '_act', label: '', hideMob: true, cls: function () { return 'cyc-hide-m'; }, fmt: function (v, x) {
+        return x._isMold ? btn('Áp dụng', function (ev) { ev.stopPropagation(); openApply(x._mold); }, 'primary sm', 'check') : '';
+      } });
+    }
+
+    var detBox = h('div');
+    var tblWrap = grid(flat, cycCols, {
+      noSort: true,
+      rowClass: function (x) { return x._isMold ? ('cyc-m' + (x._mold.MoldId === cycSelMoldId ? ' sel' : '')) : 'cyc-sub'; },
+      onRow: function (x) {
+        cycSelMoldId = x._mold.MoldId;
+        var trs = tblWrap.querySelectorAll('tbody tr'), fi = 0;
+        for (var i = 0; i < trs.length && fi < flat.length; i++, fi++) {
+          if (flat[fi]._isMold) trs[i].classList.toggle('sel', flat[fi]._mold.MoldId === cycSelMoldId);
+        }
+        renderDetail(x._mold);
+      }
+    });
+    tblWrap.classList.add('cyc-tbl');
+    var ths = tblWrap.querySelectorAll('thead th');
+    cycCols.forEach(function (c, i) { if (c.hideMob && ths[i]) ths[i].classList.add('cyc-hide-m'); });
+
+    out.appendChild(tblWrap);
+    out.appendChild(detBox);
+
+    var palVars = ['--accent', '--orange', '--run', '--nomold', '--idle', '--slate-500'];
+    var SRC_TXT = { goc: 'Ban đầu', sua: 'Sửa danh mục', cyc: 'Áp dụng chu kỳ thực tế' };
+    var histCols = [
+      { key: 'EffectiveFrom', label: 'Thời điểm áp dụng', fmt: function (v) { return fmtDT(v).slice(0, 16); } },
+      { key: 'OldStdCycleSec', label: 'Cũ', num: true, fmt: function (v) { return v == null ? '–' : num(v, 1) + ' s'; } },
+      { key: 'StdCycleSec', label: 'Mới', num: true, fmt: function (v) { return v == null ? '–' : num(v, 1) + ' s'; } },
+      { key: 'ChangedBy', label: 'Người đổi' },
+      { key: 'Source', label: 'Nguồn', fmt: function (v) { return SRC_TXT[v] || v || ''; } },
+      { key: 'Note', label: 'Ghi chú', wrap: true }
+    ];
+
+    function renderDetail(m) {
+      var mySeq = ++cycDetSeq;
+      clear(detBox);
+      var lg = h('div', { class: 'cyc-lg' });
+      var cbox = h('div', { class: 'cyc-cbox' }, [h('div', { class: 'empty', text: 'Đang tải biểu đồ…' })]);
+      var mobBtn = isAdmin ? btn('Áp dụng làm chuẩn (' + num(m.Median, 1) + ' s)', function () { openApply(m); }, 'primary cyc-mob-apply', 'check') : null;
+      var histWrap = h('div', { class: 'cyc-hist' }, [h('h4', { text: 'Lịch sử chu kỳ chuẩn' }), h('div', { class: 'empty', text: 'Đang tải…' })]);
+      detBox.appendChild(h('div', { class: 'cyc-detail' }, [
+        h('h4', { class: 'cyc-dtitle', text: m.Mold + ' – chu kỳ theo giờ (trung vị)', title: m.Mold }),
+        lg, cbox, mobBtn, histWrap
+      ]));
+
+      api('GET', '/api/analysis/cycles/series?' + qs({ mold: m.MoldId, from: from.value, to: to.value, machine: machine.value })).then(function (sd) {
+        if (mySeq !== cycDetSeq || !detBox.isConnected) return;
+        clear(lg);
+        ((sd && sd.machines) || []).forEach(function (mc, idx) {
+          if ((mc.points || []).length) lg.appendChild(h('span', null, [h('i', { style: 'border-color:var(' + palVars[idx % palVars.length] + ')' }), mc.Machine]));
+        });
+        if (m.Std) lg.appendChild(h('span', null, [h('i', { style: 'border-top-style:dashed;border-color:var(--alarm)' }), 'Chuẩn ' + num(m.Std, 1) + ' s']));
+        if (m.Median != null) lg.appendChild(h('span', null, [h('i', { style: 'border-top-style:dotted;border-color:var(--run)' }), 'Thực tế ' + num(m.Median, 1) + ' s']));
+        cycChart(cbox, sd, m);
+      }, function (e) {
+        if (mySeq === cycDetSeq && detBox.isConnected) clear(cbox).appendChild(h('div', { class: 'empty', text: e.message || String(e) }));
+      });
+
+      api('GET', '/api/analysis/cycles/hist?' + qs({ mold: m.MoldId })).then(function (hr) {
+        if (mySeq !== cycDetSeq || !detBox.isConnected) return;
+        clear(histWrap).appendChild(h('h4', { text: 'Lịch sử chu kỳ chuẩn' }));
+        histWrap.appendChild(grid(Array.isArray(hr) ? hr : [], histCols, { noSort: true, empty: 'Chưa có lịch sử đổi chu kỳ chuẩn.' }));
+      }, function (e) {
+        if (mySeq === cycDetSeq && detBox.isConnected) clear(histWrap).appendChild(h('div', { class: 'empty', text: e.message || String(e) }));
+      });
+    }
+
+    var selMold = rows.filter(function (x) { return x.MoldId === cycSelMoldId; })[0] || rows[0];
+    renderDetail(selMold);
+    info.textContent = num(rows.length, 0) + ' khuôn · lọc shot ' + loPct + '%–' + hiPct + '% trung vị · tối thiểu ' + num(minS, 0) + ' shot';
+  }
+
   // ---- Xuất Excel đúng bảng đang xem
   function xlsx() {
     if (!cur) { toast('Chưa có dữ liệu để xuất.', true); return; }
@@ -579,6 +903,16 @@ function pageAnalysis(page, params) {
       name = 'TheoKhuon';
       block('Hiệu suất theo khuôn' + rg, ['Khuôn', 'Máy', 'Cavity', 'Chu kỳ chuẩn (s)', 'Chu kỳ thực (s)', 'Shot', 'Sản phẩm', 'Giờ chạy', 'Giờ mất do chậm', 'P %', 'Lỗi', 'Q %', 'PPM'],
         r.map(function (x) { return [x.Mold, x.Machines, x.Cavity, x.StdCycle, x.AvgCycle, x.Shots, x.Parts, x.RunHours, x.SlowHours, x.P === null ? null : Math.round(x.P * 1000) / 10, x.Rejects, x.Q === null ? null : Math.round(x.Q * 1000) / 10, x.Ppm]; }));
+    } else if (cur.tab === 'cyc') {
+      name = 'ChuKyThucTe';
+      var cycRows = [];
+      (r.rows || []).forEach(function (m) {
+        cycRows.push([m.Mold, 'Tất cả', m.Shots, m.Median, m.P10, m.P90, null, m.Std || null, m.StdSince ? fmtDT(m.StdSince).slice(0, 16) : '', m.DevPct]);
+        (m.machines || []).forEach(function (mc) {
+          cycRows.push([m.Mold, mc.Machine, mc.Shots, mc.Median, mc.P10, mc.P90, mc.Avg, null, '', mc.DevPct]);
+        });
+      });
+      block('Chu kỳ thực tế' + rg, ['Khuôn', 'Máy', 'Shot', 'Trung vị (s)', 'P10 (s)', 'P90 (s)', 'TB (s)', 'Chuẩn hiện tại (s)', 'Chuẩn từ', 'Lệch %'], cycRows);
     } else {
       name = 'ThayKhuon';
       var T = function (v) { return v ? fmtDT(v).slice(0, 16) : ''; }, S = r.summary || {};

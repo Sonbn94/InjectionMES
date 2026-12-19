@@ -801,8 +801,12 @@ namespace MesWeb
                     "@Made", SNull("MadeDate"), "@W", weight, "@Sz", SNull("SizeMm"), "@Part", SNull("PartCode"),
                     "@Photo", (object)savedPhoto ?? DBNull.Value, "@User", c.Session.UserName, "@Id", outId);
                 if (n == 0) throw new ApiException(404, "Không tìm thấy khuôn cần cập nhật (#" + outId + ").");
-                if (oldSpec.Rows.Count == 1 && (Convert.ToInt32(oldSpec.Rows[0][0]) != cavity || Convert.ToDecimal(oldSpec.Rows[0][1]) != stdCycle))
-                    AnalysisApi.RecalcAfterMoldSpec(outId);
+                // 19/12/2026: đổi chu kỳ chuẩn chỉ hiệu lực từ lúc đổi (trigger ghi MoldStdCycleHist), không tính lại ngày cũ
+                if (oldSpec.Rows.Count == 1)
+                {
+                    if (Convert.ToInt32(oldSpec.Rows[0][0]) != cavity) AnalysisApi.RecalcAfterMoldSpec(outId);
+                    if (Convert.ToDecimal(oldSpec.Rows[0][1]) != stdCycle) { AnalysisApi.InvalidateCyclesCache(); AnalysisApi.RecalcOee(DateTime.Today.AddDays(-1), DateTime.Today); }
+                }
                 if (savedPhoto != null && !string.IsNullOrEmpty(oldPhoto) && oldPhoto != savedPhoto) PhotoStore.Delete(oldPhoto);
                 c.Audit("Cập nhật khuôn từ ảnh tag", code + " (#" + outId + ", Asset=" + asset + ")");
             }

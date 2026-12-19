@@ -67,6 +67,7 @@ namespace MesWeb
             new[] { "*", "/api/kpiequip/", "kpiequip" },
             new[] { "*", "/api/shothour", "shothour" },
             new[] { "*", "/api/analysis/changeovers/", "molds|analysis" },
+            new[] { "*", "/api/analysis/cycles/apply", null },
             new[] { "*", "/api/analysis/", "analysis" },
             new[] { "E", "/api/plan/delete", "progress" },
             new[] { "E", "/api/plan/match", "progress" },

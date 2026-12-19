@@ -8,6 +8,16 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (m) – Phân tích: tab *Chu kỳ thực tế* + chu kỳ chuẩn có hiệu lực theo thời điểm (gói `2026-12-19m_chu_ky_thuc_te`, Web + SQL 124)
+**Giờ cài**: 2026-12-19 20:44:58 – THÀNH CÔNG. **Backup**: `C:\InjectionMES\Backup\2026-12-19m_chu_ky_thuc_te_20261219_204449`.
+**Nội dung**:
+- Tab *Chu kỳ thực tế* (Phân tích): theo khuôn → máy, trung vị/P10–P90/lệch %, lọc shot bất thường theo trung vị của chính dữ liệu (cycOutLo 50%, cycOutHi 150%, cycMinShots 50, cycDevPct 10% – nút Cài đặt cho Quản trị ngay trên tab), biểu đồ chu kỳ theo giờ + đường chuẩn bậc thang, lịch sử chu kỳ chuẩn, nút Áp dụng (Admin; mặc định trung vị, chọn theo máy hoặc sửa tay; API `POST /api/analysis/cycles/apply`), xuất Excel.
+- SQL 124: `dbo.MoldStdCycleHist` (mốc 'goc' 2000-01-01 cho mọi khuôn), trigger `tr_Mold_StdCycleHist` ghi mọi lần đổi (Danh mục, thẻ khuôn, Excel, Áp dụng), view `vw_MoldStdCycle`; `usp_CalcOeeShift` (#mold_iv cắt theo khoảng hiệu lực) và `usp_CalcShotHour` (#std) dùng chuẩn tại thời điểm shot; đổi chuẩn chỉ tính lại hôm qua + hôm nay, đổi Cavity vẫn tính lại ≤ 93 ngày.
+- Đo MES_THU 7 ngày: usp_CalcOee 6,1 s → 4,7 s, ShotHour 1,8 s, kết quả trùng khớp; API cycles 92 ngày 1,5 s (cache 5 phút 4 ms).
+- Tài liệu: LOGIC_TINH_TOAN_HIEU_SUAT_VA_CHISO.md, TINH_NANG.md, TIEP_TUC.md, huongdan.html.
+**Đã kiểm**: ChuTrinh trang analysis,catalog 3 cỡ 0 lỗi; kịch bản PhanTich_ChuKyThucTe.mjs đạt. Self-test: 3 mục tự nối lý do dừng sai có sẵn trước gói (đã có trên MES trước khi cài), tách xử lý riêng.
+**Quay lại**: khôi phục từ thư mục Backup nêu trên (SQL 124 idempotent, bảng/trigger mới không ảnh hưởng bản cũ).
+
 ## 2026-12-19 (l) – Trợ lý AI: nhận máy thử khuôn theo lý do dừng Thử khuôn (±4 giờ), bỏ ô cài đặt máy thử khuôn cố định (gói `2026-12-19l_agent_thu_khuon_theo_ly_do`, Web + MesAgent)
 **Lý do**: anh Sơn – máy thử khuôn không cố định (không chỉ B-03), ô `agentRdMachines` không phản ánh đúng; dựa vào báo lý do dừng *Thử khuôn / Test R&D* (`THUKHUON`).
 **Nội dung**:
@@ -3740,3 +3750,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19k_lich_su_san_xuat** lúc 2026-12-19 19:19:11 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19k_lich_su_san_xuat_20261219_191859`
 
 > **Đã cài gói 2026-12-19l_agent_thu_khuon_theo_ly_do** lúc 2026-12-19 19:30:25 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19l_agent_thu_khuon_theo_ly_do_20261219_193017`
+
+> **Đã cài gói 2026-12-19m_chu_ky_thuc_te** lúc 2026-12-19 20:44:58 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19m_chu_ky_thuc_te_20261219_204449`
