@@ -447,7 +447,7 @@ function analyzeCounter(dataUrl, asset, moldId) {
     });
   }).catch(function () { return null; });
 }
-/** Khoanh vùng số bằng tay: hiện ảnh, chạm lần lượt 4 góc dãy số (trên-trái, trên-phải, dưới-phải, dưới-trái) → Promise<kết quả như analyzeCounter> (hủy → null). */
+/** Khoanh vùng số bằng tay: hiện ảnh, chạm lần lượt 4 góc dãy số (trên-trái, trên-phải, dưới-phải, dưới-trái), tự xoay thứ tự góc để cạnh dài nằm trên, đọc trái→phải → Promise<kết quả như analyzeCounter> (hủy → null). */
 function manualCrop(dataUrl, prev) {
   return dataToCanvas(dataUrl).then(function (cv) {
     return new Promise(function (ok) {
@@ -490,6 +490,18 @@ function manualCrop(dataUrl, prev) {
         for (var i = 0; i < 4; i++) { var a = pts[i], b = pts[(i + 1) % 4]; area2 += a.x * b.y - b.x * a.y; }
         if (Math.abs(area2) * 0.5 < 200) { pts = []; draw(); toast('Vùng quá nhỏ – chạm lại 4 góc.', true); return; }
         if (area2 < 0) pts = [pts[0], pts[3], pts[2], pts[1]]; // chạm ngược chiều kim đồng hồ -> tự đảo về TL,TR,BR,BL
+        var cand = [], ri;
+        for (ri = 0; ri < 4; ri++) {
+          var a = pts[ri], b = pts[(ri + 1) % 4], c = pts[(ri + 2) % 4], d = pts[(ri + 3) % 4];
+          var sx = (b.x - a.x) + (c.x - d.x), sy = (b.y - a.y) + (c.y - d.y), lH = Math.sqrt(sx * sx + sy * sy) || 1;
+          var vx = (d.x - a.x) + (c.x - b.x), vy = (d.y - a.y) + (c.y - b.y), lV = Math.sqrt(vx * vx + vy * vy) || 1;
+          cand.push({ r: ri, lH: lH, lV: lV, cx: sx / lH });
+        }
+        var longR = cand.filter(function (o) { return Math.max(o.lH, o.lV) / Math.min(o.lH, o.lV) >= 1.5 && o.lH > o.lV; });
+        var pool = longR.length ? longR : cand, best;
+        if (longR.length && longR.every(function (o) { return Math.abs(o.cx) < 0.2; })) best = longR[0].r;
+        else { best = pool[0].r; for (ri = 1; ri < pool.length; ri++) if (pool[ri].cx > cand[best].cx) best = pool[ri].r; }
+        if (best) pts = [pts[best], pts[(best + 1) % 4], pts[(best + 2) % 4], pts[(best + 3) % 4]];
         var out = warpQuad(cv, pts, 96);
         if (!out) { pts = []; draw(); toast('4 góc không hợp lệ – chạm lại theo thứ tự vòng quanh.', true); return; }
         var qa = lcdQuality(out), geo = prev && prev.geo ? JSON.parse(prev.geo) : { v: 1, w: cv.width, h: cv.height };

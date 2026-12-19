@@ -8,6 +8,14 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (o) – Shot khuôn: ảnh cắt "Khoanh vùng số" luôn thẳng (gói `2026-12-19o_anh_cat_khoanh_tay`, chỉ JS)
+**Giờ cài**: 2026-12-19 22:14 – THÀNH CÔNG. **Backup**: `C:\InjectionMES\Backup\2026-12-19o_anh_cat_khoanh_tay_20261219_221442`.
+**Lý do**: anh Sơn báo ảnh cắt số shot khuôn J16775 (bản ghi MoldCounter 832) bị quay 90° – người dùng chạm 4 góc đúng chiều kim đồng hồ nhưng bắt đầu từ góc trên-phải; `manualCrop` luôn coi điểm chạm đầu là góc trên-trái.
+**Nội dung**: `moldshot-qr.js` `manualCrop`: sau khi đảo chiều (nếu chạm ngược kim đồng hồ) tự chọn góc bắt đầu sao cho cạnh dài nằm trên (tỉ lệ ≥ 1,5) và hướng đọc gần trái→phải nhất; vùng gần vuông → chọn hướng gần trái→phải nhất trong 4 hướng.
+**Kiểm tra**: node --check; chạy thử hàm chọn góc với 4 điểm thật của bản ghi 832 → bắt đầu đúng (314,645); ChuTrinh MES_THU trang moldshot + syscfg + kịch bản ShotKhuon_HopChup: 0 lỗi. Gói chỉ chép `moldshot-qr.js` (các file JS khác của phiên song song chưa cài, đã loại khỏi gói).
+**Còn lại**: nới ngưỡng lệch DƯƠNG bộ đếm khuôn (`moldDevPlusShots` 500 / `moldDevPlusPct` 20%, sửa `MoldShot*.cs`, `MoldTagOcr.Providers.cs`, `SysSettings.cs`, `sys-config-backup.js`, LOGIC doc) đã sửa + thử đạt trên MES_THU nhưng CHƯA cài – chờ gộp với gói "tự áp chu kỳ chuẩn" của phiên song song (chung SysSettings.cs / MesWeb.exe).
+**Quay lại**: chép Backup\...\Web vào Web.
+
 ## 2026-12-19 (n) – Theo khuôn dùng chu kỳ chuẩn theo thời điểm + sửa self-test tự nối (gói `2026-12-19n_theo_khuon_chuan_thoi_diem`, chỉ Web)
 **Giờ cài**: 2026-12-19 21:38 – THÀNH CÔNG. **Backup**: `C:\InjectionMES\Backup\2026-12-19n_theo_khuon_chuan_thoi_diem_20261219_213835`.
 **Lý do**: anh Sơn duyệt 19/12 (việc còn mở sau gói 19m): tab Theo khuôn vẫn so với chuẩn hiện hành; self-test báo 3 mục "tự nối" sai.
@@ -3761,3 +3769,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19m_chu_ky_thuc_te** lúc 2026-12-19 20:44:58 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19m_chu_ky_thuc_te_20261219_204449`
 
 > **Đã cài gói 2026-12-19n_theo_khuon_chuan_thoi_diem** lúc 2026-12-19 21:38:44 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19n_theo_khuon_chuan_thoi_diem_20261219_213835`
+
+> **Đã cài gói 2026-12-19o_anh_cat_khoanh_tay** lúc 2026-12-19 22:14:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19o_anh_cat_khoanh_tay_20261219_221442`
