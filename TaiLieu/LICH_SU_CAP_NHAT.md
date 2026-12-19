@@ -8,6 +8,13 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (p) – Shot khuôn: nới ngưỡng lệch DƯƠNG bộ đếm khuôn + Phân tích: tự động áp dụng chu kỳ chuẩn (gói `2026-12-19p_lech_duong_chu_ky_tu_dong`, chỉ Web)
+**Giờ cài**: 2026-12-19 22:23 – THÀNH CÔNG. **Backup**: `C:\InjectionMES\Backup\2026-12-19p_lech_duong_chu_ky_tu_dong_20261219_222330`.
+**Lý do**: anh Sơn 19/12: bộ đếm khuôn tăng cả khi đóng/mở khuôn bằng tay nên thường cao hơn shot máy → hạn chế xác nhận số lệch ít (ca J16775 tháo khuôn +329 / 609 shot máy phải xác nhận). Gộp gói tự áp chu kỳ chuẩn của phiên song song (commit 90c5d2b).
+**Nội dung**: `MoldShot.Readings.cs` `Deviates` + đánh giá lắp/kiểm: lệch dương chờ xác nhận khi vượt CẢ `moldDevPlusShots` (500) VÀ `moldDevPlusPct` (20% shot máy); lệch âm giữ `moldDevShots` 50 / `moldDevPct` 2%. `MoldTagOcr.Providers.cs` cảnh báo "AI đọc nghi sai" dùng cùng ngưỡng. `SysSettings.cs` 2 ô mới nhóm Shot khuôn; `sys-config-backup.js` nhóm 2 ô. Cùng gói: `CycleAuto.cs` + cài đặt `cycAuto*` (xem commit 90c5d2b). Tài liệu: LOGIC_TINH_TOAN_HIEU_SUAT_VA_CHISO.md (ngưỡng lệch bộ đếm khuôn).
+**Kiểm tra**: MSBuild 0 lỗi; ChuTrinh MES_THU trang moldshot, syscfg + kịch bản ShotKhuon_HopChup đạt; trang analysis 1 lỗi ở 375 px: bảng "Lịch sử chuẩn" tab Chu kỳ thực tế tràn dọc (CSS có từ gói 19m, dữ liệu thử MES_THU nhiều dòng lịch sử hơn – không do gói này, để xử lý riêng). Sau cài: MesWeb RUNNING, web 200, log không lỗi.
+**Quay lại**: dừng MesWeb, chép Backup\...\Web vào Web.
+
 ## 2026-12-19 (o) – Shot khuôn: ảnh cắt "Khoanh vùng số" luôn thẳng (gói `2026-12-19o_anh_cat_khoanh_tay`, chỉ JS)
 **Giờ cài**: 2026-12-19 22:14 – THÀNH CÔNG. **Backup**: `C:\InjectionMES\Backup\2026-12-19o_anh_cat_khoanh_tay_20261219_221442`.
 **Lý do**: anh Sơn báo ảnh cắt số shot khuôn J16775 (bản ghi MoldCounter 832) bị quay 90° – người dùng chạm 4 góc đúng chiều kim đồng hồ nhưng bắt đầu từ góc trên-phải; `manualCrop` luôn coi điểm chạm đầu là góc trên-trái.
@@ -3771,3 +3778,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19n_theo_khuon_chuan_thoi_diem** lúc 2026-12-19 21:38:44 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19n_theo_khuon_chuan_thoi_diem_20261219_213835`
 
 > **Đã cài gói 2026-12-19o_anh_cat_khoanh_tay** lúc 2026-12-19 22:14:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19o_anh_cat_khoanh_tay_20261219_221442`
+
+> **Đã cài gói 2026-12-19p_lech_duong_chu_ky_tu_dong** lúc 2026-12-19 22:23:39 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19p_lech_duong_chu_ky_tu_dong_20261219_222330`

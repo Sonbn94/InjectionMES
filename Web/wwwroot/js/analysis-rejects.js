@@ -719,18 +719,34 @@ function pageAnalysis(page, params) {
         { name: 'cycOutLo', label: 'Lọc shot nhanh (% trung vị)', type: 'num', value: Math.round(sysv('cycOutLo') * 1000) / 10 },
         { name: 'cycOutHi', label: 'Lọc shot chậm (% trung vị)', type: 'num', value: Math.round(sysv('cycOutHi') * 1000) / 10 },
         { name: 'cycMinShots', label: 'Số shot tối thiểu', type: 'int', value: sysv('cycMinShots') },
-        { name: 'cycDevPct', label: 'Lệch tô màu (%)', type: 'num', value: sysv('cycDevPct') }
+        { name: 'cycDevPct', label: 'Lệch tô màu (%)', type: 'num', value: sysv('cycDevPct') },
+        { name: 'cycAutoEnabled', label: 'Tự động áp dụng chuẩn khi thực tế nhanh hơn', type: 'bool', check: true, value: sysv('cycAutoEnabled') !== false },
+        { name: 'cycAutoMinShots', label: 'Tự động áp chuẩn: số shot tối thiểu', type: 'int', value: sysv('cycAutoMinShots') || 1000 },
+        { name: 'cycAutoMinDropPct', label: 'Tự động áp chuẩn: giảm ít nhất (%)', type: 'num', value: sysv('cycAutoMinDropPct') != null ? sysv('cycAutoMinDropPct') : 2 },
+        { name: 'cycAutoMaxDropPct', label: 'Tự động áp chuẩn: chặn giảm quá (%)', type: 'num', value: sysv('cycAutoMaxDropPct') != null ? sysv('cycAutoMaxDropPct') : 50 },
+        { name: 'cycAutoWindowDays', label: 'Tự động áp chuẩn: xét tối đa (ngày)', type: 'int', value: sysv('cycAutoWindowDays') || 30 }
       ], function (v) {
         var loP = Number(v.cycOutLo), hiP = Number(v.cycOutHi), ms = Number(v.cycMinShots), dv = Number(v.cycDevPct);
+        var aShots = Number(v.cycAutoMinShots), aMin = Number(v.cycAutoMinDropPct), aMax = Number(v.cycAutoMaxDropPct), aDays = Number(v.cycAutoWindowDays);
         if (!(loP >= 10 && loP <= 95)) throw new Error('Lọc shot nhanh phải từ 10% đến 95%.');
         if (!(hiP >= 105 && hiP <= 500)) throw new Error('Lọc shot chậm phải từ 105% đến 500%.');
         if (!(ms >= 1 && ms <= 100000)) throw new Error('Số shot tối thiểu phải từ 1 đến 100.000.');
         if (!(dv >= 0 && dv <= 100)) throw new Error('Lệch tô màu phải từ 0% đến 100%.');
+        if (!(aShots >= 100 && aShots <= 1000000)) throw new Error('Tự động áp chuẩn: số shot tối thiểu phải từ 100 đến 1.000.000.');
+        if (!(aMin >= 0 && aMin <= 50)) throw new Error('Tự động áp chuẩn: giảm ít nhất phải từ 0% đến 50%.');
+        if (!(aMax >= 5 && aMax <= 90)) throw new Error('Tự động áp chuẩn: chặn giảm quá phải từ 5% đến 90%.');
+        if (aMin >= aMax) throw new Error('Tự động áp chuẩn: mức giảm tối thiểu phải nhỏ hơn mức chặn nhiễu tối đa.');
+        if (!(aDays >= 1 && aDays <= 92)) throw new Error('Tự động áp chuẩn: số ngày xét phải từ 1 đến 92.');
         return api('POST', '/api/system/settings', { values: {
           cycOutLo: Math.round(loP * 100) / 10000,
           cycOutHi: Math.round(hiP * 100) / 10000,
           cycMinShots: String(Math.round(ms)),
-          cycDevPct: String(dv)
+          cycDevPct: String(dv),
+          cycAutoEnabled: !!v.cycAutoEnabled,
+          cycAutoMinShots: String(Math.round(aShots)),
+          cycAutoMinDropPct: String(aMin),
+          cycAutoMaxDropPct: String(aMax),
+          cycAutoWindowDays: String(Math.round(aDays))
         } }).then(function () {
           return api('GET', '/api/system/ui').then(function (u) { state.sys = u; toast('Đã lưu cài đặt chu kỳ thực tế.'); load(); });
         });
@@ -833,7 +849,7 @@ function pageAnalysis(page, params) {
     out.appendChild(detBox);
 
     var palVars = ['--accent', '--orange', '--run', '--nomold', '--idle', '--slate-500'];
-    var SRC_TXT = { goc: 'Ban đầu', sua: 'Sửa danh mục', cyc: 'Áp dụng chu kỳ thực tế' };
+    var SRC_TXT = { goc: 'Ban đầu', sua: 'Sửa danh mục', cyc: 'Áp dụng chu kỳ thực tế', auto: 'Tự động áp dụng' };
     var histCols = [
       { key: 'EffectiveFrom', label: 'Thời điểm áp dụng', fmt: function (v) { return fmtDT(v).slice(0, 16); } },
       { key: 'OldStdCycleSec', label: 'Cũ', num: true, fmt: function (v) { return v == null ? '–' : num(v, 1) + ' s'; } },

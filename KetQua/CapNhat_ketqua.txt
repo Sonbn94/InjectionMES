@@ -1,25 +1,81 @@
-﻿CẬP NHẬT – 2026-12-19 22:14:42
-Gói: 2026-12-19o_anh_cat_khoanh_tay
+﻿CẬP NHẬT – 2026-12-19 22:23:30
+Gói: 2026-12-19p_lech_duong_chu_ky_tu_dong
 Lý do / nội dung:
    Ngày: 19/12/2026
-   Lý do: anh Sơn báo ảnh cắt vùng số shot khuôn J16775 bị quay 90° – người dùng "Khoanh vùng số" chạm 4 góc đúng chiều kim đồng hồ nhưng bắt đầu sai góc (trên-phải).
+   Lý do: anh Sơn duyệt 19/12: (1) bộ đếm khuôn tăng cả khi đóng/mở khuôn bằng tay → nới ngưỡng lệch DƯƠNG, hạn chế xác nhận số lệch ít; (2) gộp gói tự động áp dụng chu kỳ chuẩn theo thực tế (phiên song song, đã commit 90c5d2b).
    Thay đổi:
-   - Web\wwwroot\js\moldshot-qr.js: manualCrop tự xoay thứ tự 4 góc đã chạm sao cho cạnh dài nằm trên, đọc trái→phải → ảnh cắt luôn thẳng dù bắt đầu chạm từ góc nào.
-   Không dừng InjectionCollector. Không SQL, không exe.
+   - MesWeb.exe: MoldShot.Readings.cs Deviates + đánh giá lệch: lệch dương dùng moldDevPlusShots (500) / moldDevPlusPct (20%), lệch âm giữ moldDevShots / moldDevPct; MoldTagOcr.Providers.cs cảnh báo OCR nghi sai dùng cùng ngưỡng; SysSettings 2 ô mới nhóm Shot khuôn.
+   - MesWeb.exe: CycleAuto.cs tự áp chu kỳ chuẩn khi trung vị thực tế nhanh hơn (cycAuto*), Analysis.cs, Program.cs, SystemSettings.cs.
+   - js\sys-config-backup.js (nhóm 2 ô lệch dương), js\analysis-rejects.js, huongdan.html.
+   Không SQL. Không dừng InjectionCollector.
 2. Cập nhật Web (dịch vụ MesWeb)
-   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-19o_anh_cat_khoanh_tay_20261219_221442\Web
+   Sao lưu bản cũ: C:\InjectionMES\Backup\2026-12-19p_lech_duong_chu_ky_tu_dong_20261219_222330\Web
+   + MesWeb.exe
+   + wwwroot\app.js
+   + wwwroot\huongdan.html
+   + wwwroot\huongdan-img\02_dang_nhap_dien.jpg
+   + wwwroot\huongdan-img\04_doi_mat_khau_dien.jpg
+   + wwwroot\huongdan-img\06_tong_quan.jpg
+   + wwwroot\huongdan-img\07_menu.jpg
+   + wwwroot\huongdan-img\08_cai_app.jpg
+   + wwwroot\huongdan-img\09b_cai_app_https.jpg
+   + wwwroot\huongdan-img\09_cai_app_khoa.jpg
+   + wwwroot\huongdan-img\10_thong_bao_may.jpg
+   + wwwroot\huongdan-img\11_chuong.jpg
+   + wwwroot\huongdan-img\12_ly_do_dung.jpg
+   + wwwroot\huongdan-img\13b_ly_do_dung_the.jpg
+   + wwwroot\huongdan-img\15_thay_khuon_chon_may.jpg
+   + wwwroot\huongdan-img\17_thay_khuon_so_dem.jpg
+   + wwwroot\huongdan-img\19_shot_khuon_chon.jpg
+   + wwwroot\huongdan-img\20_shot_khuon_so_dem.jpg
+   + wwwroot\huongdan-img\21_hoat_dong_may.jpg
+   + wwwroot\huongdan-img\22_quet_qr.jpg
+   + wwwroot\huongdan-img\23_chup_bo_dem.jpg
+   + wwwroot\huongdan-img\24_bao_cao_shot_kh.jpg
+   + wwwroot\huongdan-img\24_checksheet_chon.jpg
+   + wwwroot\huongdan-img\25_checksheet_dien.jpg
+   + wwwroot\huongdan-img\26_checksheet_thang.jpg
+   + wwwroot\huongdan-img\28b_mau_xem_truoc.jpg
+   + wwwroot\huongdan-img\28_mau_soan.jpg
+   + wwwroot\huongdan-img\29_checksheet_dung_gio.jpg
+   + wwwroot\huongdan-img\30_checksheet_xu_huong.jpg
+   + wwwroot\huongdan-img\31_checksheet_viec.jpg
+   + wwwroot\huongdan-img\32_checksheet_anh.jpg
+   + wwwroot\huongdan-img\33_checksheet_sau_thay_khuon.jpg
+   + wwwroot\huongdan-img\34_truyen_thong_may.jpg
+   + wwwroot\huongdan-img\35_truyen_thong_may_chu.jpg
+   + wwwroot\huongdan-img\36_truyen_thong_mat_ket_noi.jpg
+   + wwwroot\huongdan-img\37_sp_loi_nhap.jpg
+   + wwwroot\huongdan-img\38_phan_tich_loi.jpg
+   + wwwroot\huongdan-img\39_phan_tich_dung.jpg
+   + wwwroot\huongdan-img\40_phan_tich_khuon.jpg
+   + wwwroot\huongdan-img\41_phan_tich_thay_khuon.jpg
+   + wwwroot\js\ai-chat.js
+   + wwwroot\js\analysis-rejects.js
+   + wwwroot\js\catalog-qrgen.js
+   + wwwroot\js\checksheet-equip.js
+   + wwwroot\js\checksheet.js
+   + wwwroot\js\downtime-handover.js
+   + wwwroot\js\fanuc-screen.js
+   + wwwroot\js\kpi-equip.js
    + wwwroot\js\moldshot-qr.js
+   + wwwroot\js\oee-shothour.js
+   + wwwroot\js\reports-comm.js
+   + wwwroot\js\sumi-screen.js
+   + wwwroot\js\sys-config-backup.js
+   + wwwroot\js\sys-upload-users.js
+   + wwwroot\js\xlsx-io.js
    Dịch vụ MesWeb: Running
 3. Kiểm tra
    Web http://localhost:8080 trả lời: 200
    Health: DB=ok (0ms), MesCollector=ok (lag 0s)
    5 dòng cuối web_20261219.log:
-     2026-12-19 22:10:46 OCR bộ đếm: 1462 ms · gemini-3.1-flash-lite-preview · Key 1 · 923+130 tok
-     2026-12-19 22:14:42 === MesWeb đã dừng ===
-     2026-12-19 22:14:49 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
-     2026-12-19 22:14:49 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
      2026-12-19 22:14:50 KHSX: Kế hoạch 2026 V1.xlsx – Lệnh SX: 1126 dòng KH ca, 82 mã, ngày 04/11–01/01, PO tuần 45 mã, PO SX 39 mã (bỏ 1 mã PO SX < 50% ca), bỏ 100 mã không Injection
+     2026-12-19 22:15:14 Giám sát truyền thông: đã dọn dữ liệu cũ hơn 45 ngày.
+     2026-12-19 22:23:30 === MesWeb đã dừng ===
+     2026-12-19 22:23:35 === MesWeb đang chạy tại http://+:80/;http://+:8080/;https://+:443/;https://+:8443/ ===
+     2026-12-19 22:23:35 Cấu hình: mật khẩu SQL lấy từ C:\InjectionMES\MatKhau.txt (dòng APP)
 
 KẾT QUẢ: THÀNH CÔNG
-Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19o_anh_cat_khoanh_tay_20261219_221442\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
+Quay lại bản cũ: chép nội dung C:\InjectionMES\Backup\2026-12-19p_lech_duong_chu_ky_tu_dong_20261219_222330\Web vào C:\InjectionMES\Web (dừng dịch vụ MesWeb trước).
 Đã lưu: C:\InjectionMES\KetQua\CapNhat_ketqua.txt
