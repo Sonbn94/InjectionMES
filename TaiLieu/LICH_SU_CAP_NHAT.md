@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (i) – Excel KPI Thiết bị: dòng OEE đầu bảng Tổng quan, bỏ 2 sheet tuần (gói `2026-12-19i_kpi_dong_oee`, chỉ Web)
+**Lý do**: anh Sơn 19/12/2026: 2 sheet thêm ở gói (h) không cần; cần dòng Hiệu suất thiết bị tổng thể (OEE) ở trang Tổng quan, đặt đầu bảng.
+**Nội dung**: KpiEquip.Export.cs – bỏ sheet "OEE tổng hợp tuần", "Tổng quan tuần" và truy vấn khuôn/KH theo tuần; sheet "Tổng quan KPI" thêm STT 1 "Hiệu suất thiết bị tổng thể - OEE" (E = OEE gộp OeeShift trong kỳ: A=ΣChạy/ΣKH, P trọng số giờ chạy, Q; F = mục tiêu OEE; Đạt ≥ mục tiêu, Cảnh báo ≥ 95 % mục tiêu; kỳ chưa có dữ liệu → để trống), 16 KPI cũ lùi STT 2–17 (dời cả vùng shared formula). Tài liệu LOGIC mục 7d.
+**Kiểm tra**: build 0 lỗi; MES_THU xuất tuần 14–20/12 (OEE 83,8 %), tháng 12 (84,1 %), tháng 10 không dữ liệu (để trống) – mở bằng Excel thật 5 sheet không lỗi; mes-reviewer không lỗi chặn.
+**Cài đặt**: 19/12/2026 11:49:35 – THÀNH CÔNG; sao lưu `C:\InjectionMES\Backup\2026-12-19i_kpi_dong_oee_20261219_114926`. Quay lại: chép nội dung thư mục Backup trên (thư mục `Web`) vào `C:\InjectionMES\Web` sau khi dừng MesWeb, hoặc chạy lại gói `2026-12-19h_kpi_tuan` (chỉ Web, không SQL).
+
 ## 2026-12-19 (h) – KPI Thiết bị: sửa Giờ chạy TĐ + xuất Excel theo tuần (gói `2026-12-19h_kpi_tuan`, chỉ Web)
 **Lý do**: Tỉ lệ TĐ giờ chạy trong Excel KPI lên ~500 % vì cột Giờ chạy TĐ giữ số mẫu cứng của file mẫu; anh Sơn cần xuất theo tuần kèm OEE tổng hợp tuần và dữ liệu Tổng quan (anh Sơn duyệt 19/12/2026).
 **Nội dung**: Sheet "Theo dõi KPI 37 Máy" cột E = IF(OR(B="Tự động",B="Bán tự động"),D,0) (cả tháng và tuần). Trang KPI Thiết bị thêm Kỳ xuất Tháng/Tuần + ô ngày; `GET /api/kpiequip/export?week=` (KpiEquip.Export.cs, WeekWindow trong KpiEquip.cs): tuần thứ Hai 08:00 → thứ Hai 08:00, chốt hết ca đêm hôm qua; giờ KH/chạy từ OeeShift, dừng ngắn/PM từ StatusEvent (cùng logic SQL 106), nhật ký hỏng hóc theo khoảng tuần; thêm sheet "OEE tổng hợp tuần" (tổng / theo ngày / theo máy, A·P·Q·OEE giống trang OEE) và "Tổng quan tuần" (mỗi máy: khuôn, shot, SP, lỗi, KH, % đạt, giờ chạy/dừng, A, OEE + tổng xưởng). Tài liệu LOGIC mục 7d. Lưu ý: KH sản lượng có thể cộng trùng nếu 1 khuôn chạy 2 máy trong cùng ca (giống Chi tiết ca).
@@ -3697,3 +3703,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19g_canh_bao_ai_thoi_gian** lúc 2026-12-19 11:32:28 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19g_canh_bao_ai_thoi_gian_20261219_113220`
 
 > **Đã cài gói 2026-12-19h_kpi_tuan** lúc 2026-12-19 11:38:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19h_kpi_tuan_20261219_113815`
+
+> **Đã cài gói 2026-12-19i_kpi_dong_oee** lúc 2026-12-19 11:49:35 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19i_kpi_dong_oee_20261219_114926`

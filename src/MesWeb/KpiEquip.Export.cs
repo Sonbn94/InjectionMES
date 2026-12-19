@@ -52,9 +52,10 @@ namespace MesWeb
                 "ORDER BY m.SortOrder, m.Code",
                 "@ym", ym);
             var dtBd = QueryBreakdowns(mStart, clipEnd);
+            double? oee = QueryPeriodOee(mStart.Date, clipEnd.Date);
 
             byte[] data = BuildKpiWorkbook(dtMach, dtBd, tMap, mStart, clipEnd,
-                "Kỳ báo cáo: Tháng " + mStart.ToString("MM/yyyy") + " (" + cutoffLabel + ")", null);
+                "Kỳ báo cáo: Tháng " + mStart.ToString("MM/yyyy") + " (" + cutoffLabel + ")", oee);
 
             return new RawResult
             {
@@ -113,61 +114,9 @@ namespace MesWeb
                 "@ms", wStart, "@ce", clipEnd, "@sd", sd, "@ed", ed);
 
             var dtBd = QueryBreakdowns(wStart, clipEnd);
+            double? oee = QueryPeriodOee(sd, ed);
 
-            var dtOeeWeek = Sql.Query(
-                "SELECT o.MachineId, m.Code AS MachineCode, o.ShiftDate, o.ShiftId, " +
-                "       ISNULL(o.PlannedSec, 0) AS PlannedSec, ISNULL(o.RunSec, 0) AS RunSec, " +
-                "       ISNULL(o.Shots, 0) AS Shots, ISNULL(o.TotalParts, 0) AS TotalParts, " +
-                "       ISNULL(o.RejectParts, 0) AS RejectParts, o.Performance " +
-                "FROM dbo.OeeShift o " +
-                "INNER JOIN dbo.Machine m ON m.MachineId = o.MachineId " +
-                "WHERE o.ShiftDate >= @sd AND o.ShiftDate < @ed " +
-                "ORDER BY o.ShiftDate, o.ShiftId, m.SortOrder, m.Code",
-                "@sd", sd, "@ed", ed);
-
-            var dtMachPlanMold = Sql.Query(
-                ";WITH Shifts AS (" +
-                "  SELECT MachineId, ShiftDate, ShiftId, ShiftStart, ShiftEnd " +
-                "  FROM dbo.vw_OeeShift WHERE ShiftDate >= @sd AND ShiftDate < @ed" +
-                "), ShMold AS (" +
-                "  SELECT sh.MachineId, o.ShiftDate, o.ShiftId, sh.MoldId, SUM(sh.Shots) AS Shots, " +
-                "         ROW_NUMBER() OVER (PARTITION BY sh.MachineId, o.ShiftDate, o.ShiftId ORDER BY SUM(sh.Shots) DESC, MAX(sh.HourStart) DESC) AS rn " +
-                "  FROM Shifts o " +
-                "  JOIN dbo.ShotHour sh ON sh.MachineId = o.MachineId AND sh.HourStart >= o.ShiftStart AND sh.HourStart < o.ShiftEnd AND sh.MoldId IS NOT NULL " +
-                "  GROUP BY sh.MachineId, o.ShiftDate, o.ShiftId, sh.MoldId" +
-                "), Pick AS (" +
-                "  SELECT o.MachineId, o.ShiftDate, o.ShiftId, " +
-                "         COALESCE(s.MoldId, (SELECT TOP 1 mc.MoldId FROM dbo.MoldChange mc WHERE mc.MachineId = o.MachineId AND mc.StartTime < o.ShiftEnd ORDER BY mc.StartTime DESC, mc.Id DESC)) AS MoldId " +
-                "  FROM Shifts o " +
-                "  LEFT JOIN ShMold s ON s.MachineId = o.MachineId AND s.ShiftDate = o.ShiftDate AND s.ShiftId = o.ShiftId AND s.rn = 1" +
-                "), PlanByMold AS (" +
-                "  SELECT ps.ShiftDate, ps.ShiftId, pim.MoldId, " +
-                "         CAST(ROUND(SUM(CASE WHEN ISNULL(ps.Machines, 1) > 1 THEN 1.0 * ps.PlanQty / ps.Machines ELSE ps.PlanQty END), 0) AS INT) AS PlanQty " +
-                "  FROM dbo.PlanShift ps " +
-                "  JOIN dbo.PlanItemMold pim ON pim.ItemCode = ps.ItemCode " +
-                "  WHERE ps.ShiftDate >= @sd AND ps.ShiftDate < @ed AND ps.PlanQty > 0 " +
-                "  GROUP BY ps.ShiftDate, ps.ShiftId, pim.MoldId" +
-                "), PlanMach AS (" +
-                "  SELECT p.MachineId, SUM(pm.PlanQty) AS PlanQty " +
-                "  FROM Pick p " +
-                "  JOIN PlanByMold pm ON pm.ShiftDate = p.ShiftDate AND pm.ShiftId = p.ShiftId AND pm.MoldId = p.MoldId " +
-                "  GROUP BY p.MachineId" +
-                "), RanMolds AS (" +
-                "  SELECT sh.MachineId, m.Code AS MoldCode, SUM(sh.Shots) AS Shots " +
-                "  FROM dbo.ShotHour sh " +
-                "  JOIN dbo.Mold m ON m.MoldId = sh.MoldId " +
-                "  WHERE sh.HourStart >= @ws AND sh.HourStart < @ce AND sh.Shots > 0 AND sh.MoldId IS NOT NULL " +
-                "  GROUP BY sh.MachineId, m.Code" +
-                ") " +
-                "SELECT m.MachineId, ISNULL(pm.PlanQty, 0) AS PlanQty, " +
-                "       STUFF((SELECT N', ' + r.MoldCode FROM RanMolds r WHERE r.MachineId = m.MachineId ORDER BY r.Shots DESC, r.MoldCode FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, N'') AS MoldCodes " +
-                "FROM dbo.Machine m " +
-                "LEFT JOIN PlanMach pm ON pm.MachineId = m.MachineId " +
-                "WHERE m.Enabled = 1",
-                "@sd", sd, "@ed", ed, "@ws", wStart, "@ce", clipEnd);
-
-            byte[] data = BuildKpiWorkbook(dtMach, dtBd, tMap, wStart, clipEnd, "Kỳ báo cáo: " + label,
-                (zip, hdrS, numS, txtS) => AddWeeklySheets(zip, label, dtMach, dtOeeWeek, dtMachPlanMold, hdrS, numS, txtS));
+            byte[] data = BuildKpiWorkbook(dtMach, dtBd, tMap, wStart, clipEnd, "Kỳ báo cáo: " + label, oee);
 
             return new RawResult
             {
@@ -200,8 +149,22 @@ namespace MesWeb
                 : new DataTable();
         }
 
+        static double? QueryPeriodOee(DateTime sd, DateTime ed)
+        {
+            if (ed <= sd) return null;
+            var dt = Sql.Query(
+                "SELECT ISNULL(o.PlannedSec, 0) AS PlannedSec, ISNULL(o.RunSec, 0) AS RunSec, " +
+                "       ISNULL(o.Shots, 0) AS Shots, ISNULL(o.TotalParts, 0) AS TotalParts, " +
+                "       ISNULL(o.RejectParts, 0) AS RejectParts, o.Performance " +
+                "FROM dbo.OeeShift o " +
+                "INNER JOIN dbo.Machine m ON m.MachineId = o.MachineId " +
+                "WHERE o.ShiftDate >= @sd AND o.ShiftDate < @ed",
+                "@sd", sd, "@ed", ed);
+            return AggOeeRows(dt.Rows.Cast<DataRow>()).Oee;
+        }
+
         static byte[] BuildKpiWorkbook(DataTable dtMach, DataTable dtBd, Dictionary<string, double> tMap,
-            DateTime winStart, DateTime clipEnd, string periodText, Action<ZipArchive, string, string, string> extraSheets)
+            DateTime winStart, DateTime clipEnd, string periodText, double? periodOee)
         {
             var asm = typeof(KpiEquipApi).Assembly;
             string resName = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith("KPI_Thiet_bi_Mau.xlsx", StringComparison.OrdinalIgnoreCase));
@@ -214,7 +177,6 @@ namespace MesWeb
 
                 int bdCount = dtBd.Rows.Count;
                 int lastBdRow = Math.Max(2, bdCount + 1); // dong 2..lastBdRow (it nhat 1 dong de cong thuc khong loi)
-                string hdrStyle = null, numStyle = null, txtStyle = null;
 
                 using (var zip = new ZipArchive(ms, ZipArchiveMode.Update, true))
                 {
@@ -224,24 +186,11 @@ namespace MesWeb
                     // Sheet 2: Danh sach 37 May
                     UpdateEntryXml(zip, "xl/worksheets/sheet2.xml", doc => FillSheet2Machines(doc, dtMach));
 
-                    // Sheet 3: Theo doi KPI 37 May (dong thoi doc style mau A1, C2, A2)
-                    UpdateEntryXml(zip, "xl/worksheets/sheet3.xml", doc =>
-                    {
-                        var sd3 = doc.Root.Element(NsMain + "sheetData");
-                        if (sd3 != null)
-                        {
-                            var a1 = FindCell(sd3, "A1"); if (a1 != null) hdrStyle = (string)a1.Attribute("s");
-                            var c2 = FindCell(sd3, "C2"); if (c2 != null) numStyle = (string)c2.Attribute("s");
-                            var a2 = FindCell(sd3, "A2"); if (a2 != null) txtStyle = (string)a2.Attribute("s");
-                        }
-                        FillSheet3Kpi(doc, dtMach, lastBdRow);
-                    });
+                    // Sheet 3: Theo doi KPI 37 May
+                    UpdateEntryXml(zip, "xl/worksheets/sheet3.xml", doc => FillSheet3Kpi(doc, dtMach, lastBdRow));
 
                     // Sheet 1: Tong quan KPI
-                    UpdateEntryXml(zip, "xl/worksheets/sheet1.xml", doc => FillSheet1Overview(doc, periodText, tMap, lastBdRow));
-
-                    // Cac sheet bo sung (neu co, VD: xuat theo tuan)
-                    if (extraSheets != null) extraSheets(zip, hdrStyle, numStyle, txtStyle);
+                    UpdateEntryXml(zip, "xl/worksheets/sheet1.xml", doc => FillSheet1Overview(doc, periodText, tMap, lastBdRow, periodOee));
 
                     // Xoa xl/calcChain.xml + tham chieu trong [Content_Types].xml va workbook.xml.rels
                     RemoveCalcChain(zip);
@@ -295,7 +244,7 @@ namespace MesWeb
                 doc.Save(w, SaveOptions.DisableFormatting);
         }
 
-        static void FillSheet1Overview(XDocument doc, string periodText, Dictionary<string, double> tMap, int lastBdRow)
+        static void FillSheet1Overview(XDocument doc, string periodText, Dictionary<string, double> tMap, int lastBdRow, double? periodOee)
         {
             var sd = doc.Root.Element(NsMain + "sheetData");
             if (sd == null) return;
@@ -317,8 +266,159 @@ namespace MesWeb
             SetTarget(sd, "F19", tMap, "SP-SHARE", 0.01);
             SetTarget(sd, "F20", tMap, "MWT", 1.0);
 
+            // Dong 21 (STT 17): Hieu suat thiet bi tong the - OEE (copy style tu dong 11)
+            string[] cols21 = { "A", "B", "C", "D", "E", "F", "G", "H" };
+            var row11 = sd.Elements(NsMain + "row").FirstOrDefault(x => (string)x.Attribute("r") == "11");
+            bool row21Existed = sd.Elements(NsMain + "row").Any(x => (string)x.Attribute("r") == "21");
+            foreach (string col in cols21)
+            {
+                var src = FindCell(sd, col + "11");
+                var dst = GetOrCreateCell(sd, col + "21");
+                if (src != null)
+                {
+                    var sa = src.Attribute("s");
+                    if (sa != null) dst.SetAttributeValue("s", sa.Value);
+                }
+            }
+            if (!row21Existed && row11 != null)
+            {
+                var row21 = sd.Elements(NsMain + "row").FirstOrDefault(x => (string)x.Attribute("r") == "21");
+                string ht11 = (string)row11.Attribute("ht");
+                if (row21 != null && !string.IsNullOrEmpty(ht11))
+                {
+                    row21.SetAttributeValue("ht", ht11);
+                    row21.SetAttributeValue("customHeight", "1");
+                }
+            }
+            SetCellNum(sd, "A21", 17);
+            SetCellText(sd, "B21", "Hiệu suất thiết bị");
+            SetCellText(sd, "C21", "Hiệu suất thiết bị tổng thể - OEE");
+            SetCellText(sd, "D21", "%");
+            if (periodOee.HasValue)
+            {
+                SetCellNum(sd, "E21", periodOee.Value);
+            }
+            else
+            {
+                var e21 = GetOrCreateCell(sd, "E21");
+                var ta = e21.Attribute("t");
+                if (ta != null) ta.Remove();
+                e21.Elements(NsMain + "v").Remove();
+                e21.Elements(NsMain + "f").Remove();
+                e21.Elements(NsMain + "is").Remove();
+            }
+            double oeeTargetRaw;
+            double oeeTarget = tMap.TryGetValue("OEE", out oeeTargetRaw) ? oeeTargetRaw * 0.01 : 0.85;
+            SetCellNum(sd, "F21", oeeTarget);
+            SetCellFormula(sd, "G21", "IF(E21=\"\",\"\",E21-F21)");
+            SetCellFormula(sd, "H21", "IF(E21=\"\",\"\",IF(E21>=F21,\"Đạt\",IF(E21>=F21*0.95,\"Cảnh báo\",\"Chưa đạt\")))");
+
             // Cap nhat dai Sheet 4 trong cong thuc & xoa cached <v> cua moi o cong thuc
             UpdateSheet4RangeAndClearCache(sd, lastBdRow);
+
+            // Dua dong OEE (dong 21) len dau bang (dong 5), lui 5..20 xuong 6..21
+            MoveOeeRowToTop(sd);
+
+            // Mo rong conditionalFormatting & dam bao dimension bao duoc dong 21
+            foreach (var cf in doc.Root.Elements(NsMain + "conditionalFormatting"))
+            {
+                string sq = (string)cf.Attribute("sqref");
+                if (!string.IsNullOrEmpty(sq) && sq.IndexOf("H5:H20", StringComparison.OrdinalIgnoreCase) >= 0)
+                    cf.SetAttributeValue("sqref", Regex.Replace(sq, @"\bH5:H20\b", "H5:H21", RegexOptions.IgnoreCase));
+            }
+            var dim = doc.Root.Element(NsMain + "dimension");
+            if (dim != null)
+            {
+                string rf = (string)dim.Attribute("ref");
+                var m = !string.IsNullOrEmpty(rf) ? Regex.Match(rf, @"^([A-Z]+)(\d+):([A-Z]+)(\d+)$") : null;
+                if (m != null && m.Success)
+                {
+                    string endCol = m.Groups[3].Value;
+                    int endRow = int.Parse(m.Groups[4].Value, CultureInfo.InvariantCulture);
+                    if (ColIndex(endCol) < ColIndex("H") || endRow < 21)
+                    {
+                        string newCol = ColIndex(endCol) < ColIndex("H") ? "H" : endCol;
+                        int newRow = Math.Max(21, endRow);
+                        dim.SetAttributeValue("ref", m.Groups[1].Value + m.Groups[2].Value + ":" + newCol + newRow.ToString(CultureInfo.InvariantCulture));
+                    }
+                }
+            }
+        }
+
+        static readonly Regex SameSheetCellRefRx = new Regex(
+            @"""(?:""""|[^""])*""|(?:'(?:''|[^'])*'|[\p{L}0-9_.]+)!\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?|(?<![\p{L}0-9_!])(\$?[A-Za-z]{1,3}\$?)(\d+)(?![A-Za-z0-9_(])",
+            RegexOptions.Compiled);
+
+        static void MoveOeeRowToTop(XElement sd)
+        {
+            var rowsToMove = new List<KeyValuePair<int, XElement>>();
+            foreach (var row in sd.Elements(NsMain + "row"))
+            {
+                int oldRow;
+                if (int.TryParse((string)row.Attribute("r"), NumberStyles.Integer, CultureInfo.InvariantCulture, out oldRow)
+                    && oldRow >= 5 && oldRow <= 21)
+                {
+                    rowsToMove.Add(new KeyValuePair<int, XElement>(oldRow, row));
+                }
+            }
+            if (rowsToMove.Count == 0) return;
+
+            foreach (var item in rowsToMove)
+            {
+                int oldRow = item.Key;
+                int newRow = oldRow == 21 ? 5 : oldRow + 1;
+                string newRowStr = newRow.ToString(CultureInfo.InvariantCulture);
+                var row = item.Value;
+                row.SetAttributeValue("r", newRowStr);
+
+                foreach (var c in row.Elements(NsMain + "c"))
+                {
+                    string col = ColLetters((string)c.Attribute("r"));
+                    if (!string.IsNullOrEmpty(col))
+                        c.SetAttributeValue("r", col + newRowStr);
+
+                    var f = c.Element(NsMain + "f");
+                    if (f != null)
+                    {
+                        if (!string.IsNullOrEmpty(f.Value))
+                        {
+                            f.Value = SameSheetCellRefRx.Replace(f.Value, m =>
+                            {
+                                if (!m.Groups[2].Success) return m.Value;
+                                int refRow;
+                                if (int.TryParse(m.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out refRow)
+                                    && refRow == oldRow)
+                                    return m.Groups[1].Value + newRowStr;
+                                return m.Value;
+                            });
+                        }
+                        var refAttr = f.Attribute("ref");   // shared formula: dời vùng ref theo dòng (G5:G16 -> G6:G17), sai thì Excel không mở được
+                        if (refAttr != null && (string)f.Attribute("t") == "shared")
+                            refAttr.Value = Regex.Replace(refAttr.Value, @"([A-Z]+)(\d+)", m => { int rr = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture); return m.Groups[1].Value + (rr >= 5 && rr <= 20 ? rr + 1 : rr).ToString(CultureInfo.InvariantCulture); });
+                        c.Elements(NsMain + "v").Remove();
+                        if ((string)c.Attribute("t") == "str") c.Attribute("t").Remove();
+                    }
+                }
+
+                var sortedCells = row.Elements(NsMain + "c")
+                    .OrderBy(c => ColIndex(ColLetters((string)c.Attribute("r"))))
+                    .ToList();
+                foreach (var c in sortedCells) c.Remove();
+                foreach (var c in sortedCells) row.Add(c);
+            }
+
+            var sortedRows = sd.Elements(NsMain + "row")
+                .OrderBy(x =>
+                {
+                    int rn;
+                    return int.TryParse((string)x.Attribute("r"), NumberStyles.Integer, CultureInfo.InvariantCulture, out rn) ? rn : int.MaxValue;
+                })
+                .ToList();
+            foreach (var r in sortedRows) r.Remove();
+            foreach (var r in sortedRows) sd.Add(r);
+
+            for (int r = 5; r <= 21; r++)
+                SetCellNum(sd, "A" + r.ToString(CultureInfo.InvariantCulture), r - 4);
         }
 
         static void SetTarget(XElement sd, string cellRef, Dictionary<string, double> tMap, string code, double scale)
@@ -521,8 +621,7 @@ namespace MesWeb
 
         static void SetCellText(XElement sd, string cellRef, string text)
         {
-            var c = FindCell(sd, cellRef);
-            if (c == null) return;
+            var c = GetOrCreateCell(sd, cellRef);
             c.SetAttributeValue("t", "inlineStr");
             c.Elements(NsMain + "v").Remove();
             c.Elements(NsMain + "f").Remove();
@@ -532,8 +631,7 @@ namespace MesWeb
 
         static void SetCellNum(XElement sd, string cellRef, double val)
         {
-            var c = FindCell(sd, cellRef);
-            if (c == null) return;
+            var c = GetOrCreateCell(sd, cellRef);
             var ta = c.Attribute("t");
             if (ta != null) ta.Remove();
             c.Elements(NsMain + "f").Remove();
@@ -588,19 +686,6 @@ namespace MesWeb
             return idx;
         }
 
-        static string ColLetter(int colIndex1Based)
-        {
-            string s = "";
-            int n = colIndex1Based;
-            while (n > 0)
-            {
-                n--;
-                s = (char)('A' + (n % 26)) + s;
-                n /= 26;
-            }
-            return s;
-        }
-
         struct OeeWeekAgg
         {
             public long PlanSec, RunSec, StopSec, Shots, Parts, Rej;
@@ -638,263 +723,6 @@ namespace MesWeb
                 Shots = shots, Parts = parts, Rej = rej,
                 A = a, P = p, Q = q, Oee = oee, StopRatio = stopRatio
             };
-        }
-
-        static void AddWeeklySheets(ZipArchive zip, string label, DataTable dtMach, DataTable dtOeeWeek, DataTable dtMachPlanMold,
-            string hdrStyle, string numStyle, string txtStyle)
-        {
-            var doc6 = BuildSheet6WeeklyOee(label, dtMach, dtOeeWeek, hdrStyle, numStyle, txtStyle);
-            AddExtraWorksheet(zip, "sheet6.xml", "OEE tổng hợp tuần", doc6, "rIdKpiW6");
-
-            var doc7 = BuildSheet7WeeklyOverview(label, dtMach, dtOeeWeek, dtMachPlanMold, hdrStyle, numStyle, txtStyle);
-            AddExtraWorksheet(zip, "sheet7.xml", "Tổng quan tuần", doc7, "rIdKpiW7");
-        }
-
-        static void AddExtraWorksheet(ZipArchive zip, string sheetFileName, string sheetName, XDocument sheetDoc, string rId)
-        {
-            string entryPath = "xl/worksheets/" + sheetFileName;
-            var existing = zip.GetEntry(entryPath);
-            if (existing != null) existing.Delete();
-            var entry = zip.CreateEntry(entryPath, CompressionLevel.Optimal);
-            using (var s = entry.Open())
-            using (var w = new StreamWriter(s, new UTF8Encoding(false)))
-                sheetDoc.Save(w, SaveOptions.DisableFormatting);
-
-            UpdateEntryXml(zip, "xl/workbook.xml", doc =>
-            {
-                var sheets = doc.Root.Element(NsMain + "sheets");
-                if (sheets == null) return;
-                int nextId = sheets.Elements(NsMain + "sheet").Select(x => (int?)x.Attribute("sheetId") ?? 0).DefaultIfEmpty(0).Max() + 1;
-                XNamespace nsR = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-                sheets.Add(new XElement(NsMain + "sheet",
-                    new XAttribute("name", sheetName),
-                    new XAttribute("sheetId", nextId),
-                    new XAttribute(nsR + "id", rId)));
-            });
-
-            UpdateEntryXml(zip, "xl/_rels/workbook.xml.rels", doc =>
-            {
-                XNamespace nsRel = doc.Root.Name.Namespace;
-                doc.Root.Add(new XElement(nsRel + "Relationship",
-                    new XAttribute("Id", rId),
-                    new XAttribute("Type", "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"),
-                    new XAttribute("Target", "worksheets/" + sheetFileName)));
-            });
-
-            UpdateEntryXml(zip, "[Content_Types].xml", doc =>
-            {
-                XNamespace nsCt = doc.Root.Name.Namespace;
-                doc.Root.Add(new XElement(nsCt + "Override",
-                    new XAttribute("PartName", "/xl/worksheets/" + sheetFileName),
-                    new XAttribute("ContentType", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml")));
-            });
-        }
-
-        static XDocument BuildSheet6WeeklyOee(string label, DataTable dtMach, DataTable dtOeeWeek,
-            string hdrStyle, string numStyle, string txtStyle)
-        {
-            var sd = new XElement(NsMain + "sheetData");
-            int rowNum = 1;
-            sd.Add(MakeSheetRow(rowNum++, new[] { InlineStrCell("A1", hdrStyle, "OEE TỔNG HỢP TUẦN — " + label) }));
-            rowNum++; // dong trong
-
-            var allRows = dtOeeWeek.Rows.Cast<DataRow>().ToList();
-            string[] colsTail = {
-                "Giờ KH (h)", "Giờ chạy (h)", "Tổng dừng (h)", "Tỉ lệ dừng (%)",
-                "HS thời gian A (%)", "HS tính năng P (%)", "Chất lượng Q (%)", "OEE (%)",
-                "Shot", "Sản phẩm", "SP lỗi"
-            };
-
-            // Khoi 1: TONG TUAN
-            AddOeeBlockHeader(sd, ref rowNum, "Kỳ", colsTail, hdrStyle);
-            AddOeeAggRow(sd, rowNum++, "TỔNG TUẦN", AggOeeRows(allRows), txtStyle, numStyle);
-            rowNum++; // dong trong
-
-            // Khoi 2: Theo ngay
-            sd.Add(MakeSheetRow(rowNum, new[] { InlineStrCell("A" + rowNum, hdrStyle, "Theo ngày") }));
-            rowNum++;
-            AddOeeBlockHeader(sd, ref rowNum, "Ngày", colsTail, hdrStyle);
-            foreach (var grp in allRows.GroupBy(r => ((DateTime)r["ShiftDate"]).Date).OrderBy(g => g.Key))
-                AddOeeAggRow(sd, rowNum++, grp.Key.ToString("dd/MM/yyyy"), AggOeeRows(grp), txtStyle, numStyle);
-            rowNum++; // dong trong
-
-            // Khoi 3: Theo may (sap theo SortOrder, Code)
-            sd.Add(MakeSheetRow(rowNum, new[] { InlineStrCell("A" + rowNum, hdrStyle, "Theo máy") }));
-            rowNum++;
-            AddOeeBlockHeader(sd, ref rowNum, "Mã máy", colsTail, hdrStyle);
-            var byMid = allRows.GroupBy(r => Convert.ToInt32(r["MachineId"])).ToDictionary(g => g.Key, g => g.ToList());
-            var emitted = new HashSet<int>();
-            foreach (DataRow mr in dtMach.Rows)
-            {
-                int mid = Convert.ToInt32(mr["MachineId"]);
-                List<DataRow> list;
-                if (!byMid.TryGetValue(mid, out list)) continue;
-                emitted.Add(mid);
-                AddOeeAggRow(sd, rowNum++, Convert.ToString(mr["Code"]), AggOeeRows(list), txtStyle, numStyle);
-            }
-            foreach (var kv in byMid)
-            {
-                if (emitted.Contains(kv.Key)) continue;
-                AddOeeAggRow(sd, rowNum++, Convert.ToString(kv.Value[0]["MachineCode"]), AggOeeRows(kv.Value), txtStyle, numStyle);
-            }
-
-            return WrapWorksheet(sd, 12);
-        }
-
-        static XDocument BuildSheet7WeeklyOverview(string label, DataTable dtMach, DataTable dtOeeWeek, DataTable dtMachPlanMold,
-            string hdrStyle, string numStyle, string txtStyle)
-        {
-            var sd = new XElement(NsMain + "sheetData");
-            int rowNum = 1;
-            sd.Add(MakeSheetRow(rowNum++, new[] { InlineStrCell("A1", hdrStyle, "TỔNG QUAN TUẦN — " + label) }));
-            rowNum++; // dong trong
-
-            string[] headers = {
-                "Mã máy", "Khuôn đã chạy", "Shot", "Sản phẩm", "SP lỗi",
-                "KH sản lượng (sp)", "Đạt KH (%)", "Giờ KH (h)", "Giờ chạy (h)",
-                "Giờ dừng (h)", "A (%)", "OEE (%)"
-            };
-            var hdrCells = new List<XElement>(headers.Length);
-            for (int i = 0; i < headers.Length; i++)
-                hdrCells.Add(InlineStrCell(ColLetter(i + 1) + rowNum, hdrStyle, headers[i]));
-            sd.Add(MakeSheetRow(rowNum++, hdrCells));
-
-            var allOee = dtOeeWeek.Rows.Cast<DataRow>().ToList();
-            var byMid = allOee.GroupBy(r => Convert.ToInt32(r["MachineId"])).ToDictionary(g => g.Key, g => g.ToList());
-            var planMap = new Dictionary<int, long>();
-            var moldMap = new Dictionary<int, string>();
-            foreach (DataRow r in dtMachPlanMold.Rows)
-            {
-                int mid = Convert.ToInt32(r["MachineId"]);
-                planMap[mid] = LngI(r, "PlanQty");
-                moldMap[mid] = r["MoldCodes"] is DBNull ? "" : Convert.ToString(r["MoldCodes"]);
-            }
-
-            long sumPlanQty = 0;
-            foreach (DataRow mr in dtMach.Rows)
-            {
-                int mid = Convert.ToInt32(mr["MachineId"]);
-                string code = Convert.ToString(mr["Code"]);
-                string molds; if (!moldMap.TryGetValue(mid, out molds)) molds = "";
-                long planQty; planMap.TryGetValue(mid, out planQty);
-                sumPlanQty += planQty;
-
-                List<DataRow> list;
-                bool hasOee = byMid.TryGetValue(mid, out list) && list.Count > 0;
-                OeeWeekAgg agg = hasOee ? AggOeeRows(list) : default(OeeWeekAgg);
-
-                var cells = new List<XElement>(12)
-                {
-                    InlineStrCell("A" + rowNum, txtStyle, code),
-                    InlineStrCell("B" + rowNum, txtStyle, molds),
-                    hasOee ? NumCell("C" + rowNum, numStyle, agg.Shots) : BlankCell("C" + rowNum, numStyle),
-                    hasOee ? NumCell("D" + rowNum, numStyle, agg.Parts) : BlankCell("D" + rowNum, numStyle),
-                    hasOee ? NumCell("E" + rowNum, numStyle, agg.Rej) : BlankCell("E" + rowNum, numStyle),
-                    planQty > 0 ? NumCell("F" + rowNum, numStyle, planQty) : BlankCell("F" + rowNum, numStyle),
-                    (hasOee && planQty > 0) ? NumCell("G" + rowNum, numStyle, Math.Round(agg.Parts * 100.0 / planQty, 1, MidpointRounding.AwayFromZero)) : BlankCell("G" + rowNum, numStyle),
-                    hasOee ? NumCell("H" + rowNum, numStyle, RoundHours(agg.PlanSec)) : BlankCell("H" + rowNum, numStyle),
-                    hasOee ? NumCell("I" + rowNum, numStyle, RoundHours(agg.RunSec)) : BlankCell("I" + rowNum, numStyle),
-                    hasOee ? NumCell("J" + rowNum, numStyle, RoundHours(agg.StopSec)) : BlankCell("J" + rowNum, numStyle),
-                    (hasOee && agg.A.HasValue) ? NumCell("K" + rowNum, numStyle, RoundPct(agg.A.Value)) : BlankCell("K" + rowNum, numStyle),
-                    (hasOee && agg.Oee.HasValue) ? NumCell("L" + rowNum, numStyle, RoundPct(agg.Oee.Value)) : BlankCell("L" + rowNum, numStyle)
-                };
-                sd.Add(MakeSheetRow(rowNum++, cells));
-            }
-
-            // Dong cuoi: TONG XUONG
-            OeeWeekAgg tot = AggOeeRows(allOee);
-            var totCells = new List<XElement>(12)
-            {
-                InlineStrCell("A" + rowNum, hdrStyle, "TỔNG XƯỞNG"),
-                InlineStrCell("B" + rowNum, txtStyle, ""),
-                NumCell("C" + rowNum, numStyle, tot.Shots),
-                NumCell("D" + rowNum, numStyle, tot.Parts),
-                NumCell("E" + rowNum, numStyle, tot.Rej),
-                sumPlanQty > 0 ? NumCell("F" + rowNum, numStyle, sumPlanQty) : BlankCell("F" + rowNum, numStyle),
-                sumPlanQty > 0 ? NumCell("G" + rowNum, numStyle, Math.Round(tot.Parts * 100.0 / sumPlanQty, 1, MidpointRounding.AwayFromZero)) : BlankCell("G" + rowNum, numStyle),
-                NumCell("H" + rowNum, numStyle, RoundHours(tot.PlanSec)),
-                NumCell("I" + rowNum, numStyle, RoundHours(tot.RunSec)),
-                NumCell("J" + rowNum, numStyle, RoundHours(tot.StopSec)),
-                tot.A.HasValue ? NumCell("K" + rowNum, numStyle, RoundPct(tot.A.Value)) : BlankCell("K" + rowNum, numStyle),
-                tot.Oee.HasValue ? NumCell("L" + rowNum, numStyle, RoundPct(tot.Oee.Value)) : BlankCell("L" + rowNum, numStyle)
-            };
-            sd.Add(MakeSheetRow(rowNum, totCells));
-
-            return WrapWorksheet(sd, 12);
-        }
-
-        static void AddOeeBlockHeader(XElement sd, ref int rowNum, string firstCol, string[] tailCols, string hdrStyle)
-        {
-            var cells = new List<XElement>(1 + tailCols.Length)
-            {
-                InlineStrCell("A" + rowNum, hdrStyle, firstCol)
-            };
-            for (int i = 0; i < tailCols.Length; i++)
-                cells.Add(InlineStrCell(ColLetter(i + 2) + rowNum, hdrStyle, tailCols[i]));
-            sd.Add(MakeSheetRow(rowNum++, cells));
-        }
-
-        static void AddOeeAggRow(XElement sd, int rowNum, string firstVal, OeeWeekAgg agg, string txtStyle, string numStyle)
-        {
-            var cells = new List<XElement>(12)
-            {
-                InlineStrCell("A" + rowNum, txtStyle, firstVal),
-                NumCell("B" + rowNum, numStyle, RoundHours(agg.PlanSec)),
-                NumCell("C" + rowNum, numStyle, RoundHours(agg.RunSec)),
-                NumCell("D" + rowNum, numStyle, RoundHours(agg.StopSec)),
-                agg.StopRatio.HasValue ? NumCell("E" + rowNum, numStyle, RoundPct(agg.StopRatio.Value)) : BlankCell("E" + rowNum, numStyle),
-                agg.A.HasValue ? NumCell("F" + rowNum, numStyle, RoundPct(agg.A.Value)) : BlankCell("F" + rowNum, numStyle),
-                agg.P.HasValue ? NumCell("G" + rowNum, numStyle, RoundPct(agg.P.Value)) : BlankCell("G" + rowNum, numStyle),
-                agg.Q.HasValue ? NumCell("H" + rowNum, numStyle, RoundPct(agg.Q.Value)) : BlankCell("H" + rowNum, numStyle),
-                agg.Oee.HasValue ? NumCell("I" + rowNum, numStyle, RoundPct(agg.Oee.Value)) : BlankCell("I" + rowNum, numStyle),
-                NumCell("J" + rowNum, numStyle, agg.Shots),
-                NumCell("K" + rowNum, numStyle, agg.Parts),
-                NumCell("L" + rowNum, numStyle, agg.Rej)
-            };
-            sd.Add(MakeSheetRow(rowNum, cells));
-        }
-
-        static XDocument WrapWorksheet(XElement sd, int colCount)
-        {
-            var cols = new XElement(NsMain + "cols",
-                new XElement(NsMain + "col", new XAttribute("min", 1), new XAttribute("max", 1), new XAttribute("width", 16), new XAttribute("customWidth", 1)),
-                new XElement(NsMain + "col", new XAttribute("min", 2), new XAttribute("max", colCount), new XAttribute("width", 13), new XAttribute("customWidth", 1)));
-            return new XDocument(
-                new XDeclaration("1.0", "UTF-8", "yes"),
-                new XElement(NsMain + "worksheet", cols, sd));
-        }
-
-        static double RoundHours(long sec) { return Math.Round(sec / 3600.0, 1, MidpointRounding.AwayFromZero); }
-        static double RoundPct(double ratio) { return Math.Round(ratio * 100.0, 1, MidpointRounding.AwayFromZero); }
-
-        static XElement MakeSheetRow(int rowNum, IEnumerable<XElement> cells)
-        {
-            var row = new XElement(NsMain + "row", new XAttribute("r", rowNum.ToString(CultureInfo.InvariantCulture)));
-            foreach (var c in cells) row.Add(c);
-            return row;
-        }
-
-        static XElement InlineStrCell(string cellRef, string style, string text)
-        {
-            var c = new XElement(NsMain + "c", new XAttribute("r", cellRef), new XAttribute("t", "inlineStr"));
-            if (!string.IsNullOrEmpty(style)) c.Add(new XAttribute("s", style));
-            c.Add(new XElement(NsMain + "is", new XElement(NsMain + "t", text ?? "")));
-            return c;
-        }
-
-        static XElement NumCell(string cellRef, string style, double val)
-        {
-            var c = new XElement(NsMain + "c", new XAttribute("r", cellRef));
-            if (!string.IsNullOrEmpty(style)) c.Add(new XAttribute("s", style));
-            c.Add(new XElement(NsMain + "v", val.ToString(CultureInfo.InvariantCulture)));
-            return c;
-        }
-
-        static XElement BlankCell(string cellRef, string style)
-        {
-            var c = new XElement(NsMain + "c", new XAttribute("r", cellRef));
-            if (!string.IsNullOrEmpty(style)) c.Add(new XAttribute("s", style));
-            return c;
         }
 
         static XElement MakeTextCell(string cellRef, Dictionary<string, string> styles, string text)
