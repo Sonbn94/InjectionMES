@@ -8,6 +8,12 @@ Mỗi lần cập nhật ghi 1 mục (mới nhất ở trên): ngày, lý do, n�
 
 ---
 
+## 2026-12-19 (h) – KPI Thiết bị: sửa Giờ chạy TĐ + xuất Excel theo tuần (gói `2026-12-19h_kpi_tuan`, chỉ Web)
+**Lý do**: Tỉ lệ TĐ giờ chạy trong Excel KPI lên ~500 % vì cột Giờ chạy TĐ giữ số mẫu cứng của file mẫu; anh Sơn cần xuất theo tuần kèm OEE tổng hợp tuần và dữ liệu Tổng quan (anh Sơn duyệt 19/12/2026).
+**Nội dung**: Sheet "Theo dõi KPI 37 Máy" cột E = IF(OR(B="Tự động",B="Bán tự động"),D,0) (cả tháng và tuần). Trang KPI Thiết bị thêm Kỳ xuất Tháng/Tuần + ô ngày; `GET /api/kpiequip/export?week=` (KpiEquip.Export.cs, WeekWindow trong KpiEquip.cs): tuần thứ Hai 08:00 → thứ Hai 08:00, chốt hết ca đêm hôm qua; giờ KH/chạy từ OeeShift, dừng ngắn/PM từ StatusEvent (cùng logic SQL 106), nhật ký hỏng hóc theo khoảng tuần; thêm sheet "OEE tổng hợp tuần" (tổng / theo ngày / theo máy, A·P·Q·OEE giống trang OEE) và "Tổng quan tuần" (mỗi máy: khuôn, shot, SP, lỗi, KH, % đạt, giờ chạy/dừng, A, OEE + tổng xưởng). Tài liệu LOGIC mục 7d. Lưu ý: KH sản lượng có thể cộng trùng nếu 1 khuôn chạy 2 máy trong cùng ca (giống Chi tiết ca).
+**Kiểm tra**: build 0 lỗi, node --check; MES_THU: xuất tuần 14–20/12 khớp SQL (KH 1858,1 h, chạy 1611,8 h, 167 887 shot, OEE 83,8 %), mở bằng Excel thật 7 sheet / tháng 5 sheet không lỗi; ChayKiemTra kpiequip × 3 cỡ 0 lỗi; mes-reviewer không lỗi nghiêm trọng.
+**Cài đặt**: 19/12/2026 11:38:23 – THÀNH CÔNG; sao lưu `C:\InjectionMES\Backup\2026-12-19h_kpi_tuan_20261219_113815`. Quay lại: chạy lại gói `2026-12-19g_canh_bao_ai_thoi_gian` hoặc khôi phục từ thư mục Backup trên (chỉ Web, không SQL).
+
 ## 2026-12-19 (g) – Cảnh báo AI Agent sắp theo thời gian (gói `2026-12-19g_canh_bao_ai_thoi_gian`, chỉ Web)
 
 **Lý do**: cảnh báo cũ mức HIGH đứng trên cảnh báo mới → nhìn như lộn thứ tự (anh Sơn chọn 19/12/2026).
@@ -3689,3 +3695,5 @@ Dừng MesWeb (`sc stop MesWeb`), đổi `Web\MesWeb_old.exe` thành `MesWeb.exe
 > **Đã cài gói 2026-12-19f_ocr_cat_so** lúc 2026-12-19 10:54:53 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19f_ocr_cat_so_20261219_105444`
 
 > **Đã cài gói 2026-12-19g_canh_bao_ai_thoi_gian** lúc 2026-12-19 11:32:28 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19g_canh_bao_ai_thoi_gian_20261219_113220`
+
+> **Đã cài gói 2026-12-19h_kpi_tuan** lúc 2026-12-19 11:38:23 – THÀNH CÔNG. Sao lưu bản cũ: `C:\InjectionMES\Backup\2026-12-19h_kpi_tuan_20261219_113815`

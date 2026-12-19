@@ -287,6 +287,23 @@ Mỗi lần ghi **Lắp khuôn** (`dbo.MoldChange`, `MoldId IS NOT NULL`) đư�
 
 ---
 
+## 7d. KPI Thiết bị – Giờ chạy TĐ & xuất theo tuần (19/12/2026)
+
+*Nguồn: `src\MesWeb\KpiEquip.cs` (`WeekWindow`), `src\MesWeb\KpiEquip.Export.cs` (`ExportExcel`, `ExportWeeklyExcel`, `FillSheet3Kpi`, `AggOeeRows`)*
+
+- **Cột E (Giờ chạy TĐ) & F (Tỉ lệ TĐ) ở sheet *Theo dõi KPI 37 Máy*:** áp dụng cho cả xuất tháng lẫn xuất tuần. Với mỗi dòng máy $n$, ô $E_n$ đặt công thức `=IF(OR(B{n}="Tự động",B{n}="Bán tự động"),D{n},0)` (đọc mức độ tự động hóa từ cột B sang *Danh sách 37 Máy*); cột F dùng `=IFERROR(E{n}/D{n},0)`. Các dòng mẫu không có máy đặt $E_n = 0$.
+- **Cửa sổ tuần (`GET /api/kpiequip/export?week=yyyy-MM-dd`):** từ **08:00 thứ Hai** của tuần chứa ngày chọn đến **08:00 thứ Hai kế tiếp**, cắt biên theo mốc chốt hết ca đêm (`cutoff` = `08:00` hôm nay nếu $\ge 8\text{h}$, ngược lại `08:00` hôm qua). Nếu `clipEnd <= wStart` (VD thứ Hai trước 8h) → trả lỗi `400`. Trước khi xuất, tự đồng bộ nhật ký hỏng hóc cho tháng chứa `wStart` và `clipEnd - 1s` (khi tuần vắt qua 2 tháng).
+- **Nguồn từng cột tuần:**
+  - *Sheet 1–4* (giống mẫu tháng): `PlannedSec`, `RunSec` từ `dbo.OeeShift` (`ShiftDate >= wStart.Date AND ShiftDate < clipEnd.Date`); `MinorStopCount`, `MinorStopSec`, `PmSec` từ `dbo.StatusEvent` cắt biên `[wStart, clipEnd)` theo đúng logic mục 6.2 `106_KpiChotHetCaDem.sql`; `dtBd` từ `dbo.EquipBreakdownLog` giao `[wStart, clipEnd)`; `MesOnlinePct` để `NULL`.
+  - *Sheet 6 (`OEE tổng hợp tuần`)* & *Sheet 7 (`Tổng quan tuần`)*: tổng hợp từ `dbo.OeeShift` (`[wStart.Date, clipEnd.Date)`), riêng *Khuôn đã chạy* lấy danh sách mã khuôn phân biệt có `Shots > 0` từ `dbo.ShotHour` trong `[wStart, clipEnd)`, *KH sản lượng* lấy từ `dbo.PlanShift` + `dbo.PlanItemMold` ghép theo khuôn chính từng ca (`dbo.ShotHour`, fallback `dbo.MoldChange`).
+- **Công thức A / P / Q / OEE gộp tuần (`AggOeeRows`):**
+  - $A = \min(1,\, \sum\text{RunSec} / \sum\text{PlannedSec})$ (nếu $\sum\text{PlannedSec} > 0$).
+  - $P = \dfrac{\sum(\text{Performance} \times \text{RunSec})}{\sum\text{RunSec}}$ trên các dòng có `Performance != NULL` và `RunSec > 0` (mẫu số $= 0$ thì lấy $1$ nếu có $A$).
+  - $Q = \min\bigl(1,\, (\text{TotalParts} - \min(\text{RejectParts}, \text{TotalParts})) / \text{TotalParts}\bigr)$ (tổng sản phẩm $= 0$ thì lấy $1$ nếu có $A$).
+  - $\text{OEE} = 0$ nếu $\sum\text{RunSec} = 0$, ngược lại $\text{OEE} = A \times P \times Q$; $\text{Giờ dừng} = \max(0,\, \sum\text{PlannedSec} - \sum\text{RunSec})$; $\text{Tỉ lệ dừng} = \text{Giờ dừng} / \sum\text{PlannedSec}$.
+
+---
+
 ## 8. Bảng tra nhanh: Chỗ nào chỉnh trên Web vs chỗ nào cần sửa Code/SQL
 
 | Hạng mục muốn sửa | Chỉnh ngay trên Web (*Cài đặt hệ thống*)? | Cần sửa Code / SQL? |

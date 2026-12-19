@@ -62,6 +62,24 @@ namespace MesWeb
             else cutoffLabel = "Chốt đến hết ca đêm " + clipEnd.AddDays(-1).ToString("dd/MM/yyyy");
         }
 
+        static void WeekWindow(DateTime anyDate, out DateTime wStart, out DateTime wEnd, out DateTime clipEnd, out string label)
+        {
+            int diff = ((int)anyDate.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
+            wStart = anyDate.Date.AddDays(-diff).AddHours(8);
+            wEnd = wStart.AddDays(7);
+
+            DateTime now = DateTime.Now;
+            DateTime cutoff = now.Hour >= 8 ? now.Date.AddHours(8) : now.Date.AddDays(-1).AddHours(8);
+            clipEnd = wEnd <= cutoff ? wEnd : (cutoff <= wStart ? wStart : cutoff);
+            if (clipEnd <= wStart)
+                throw new ApiException(400, "Tuần này chưa có ca nào được chốt.");
+
+            string rangeText = "Tuần " + wStart.ToString("dd/MM/yyyy") + " – " + wEnd.AddDays(-1).ToString("dd/MM/yyyy");
+            label = clipEnd < wEnd
+                ? rangeText + " (chốt đến hết ca đêm " + clipEnd.AddDays(-1).ToString("dd/MM/yyyy") + ")"
+                : rangeText + " (đã chốt tròn tuần)";
+        }
+
         static void AutoSyncFromStatusEvents(string ym)
         {
             // Tu dong dong bo moi lan dung MAYHONG / MAYHONG2 > 1 gio (3600s) trong thang (tinh den het ca dem hom qua 08:00)
